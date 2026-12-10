@@ -167,7 +167,7 @@ chooseQuality quality chooser reader acquisition oid = case quality of
   ChosenQuality.Subtype ordinal distinct family among -> do
     gs <- State.get
     let earlier = ChoiceOrdinal.before ordinal (Game.choiceWithLastKnown Chosen.Subtype acquisition oid gs)
-        -- docs/decisions.md, "Illusionary Terrain's two basic land types differ".
+        -- docs/decisions/illusionary-terrains-two-basic-land-types-differ.md.
         excluded = case distinct of
           ChoiceDistinct.MayRepeat -> []
           ChoiceDistinct.Distinct -> earlier

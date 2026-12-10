@@ -105,7 +105,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "A reversed cast whose payer keeps the mana ability they activated has taken an action, so bob's pass after it restarts the succession of passes (CR 117.4, 734.1; docs/decisions.md, \"Whether a reversed action restarts the pass count\")",
+  "description": "A reversed cast whose payer keeps the mana ability they activated has taken an action, so bob's pass after it restarts the succession of passes (CR 117.4, 734.1; docs/decisions/whether-a-reversed-action-restarts-the-pass-count.md)",
   "note": "Bob underpays Shatter at Ornithopter and keeps the Mountain's mana. Alice is asked again before the Bird's trigger resolves.",
   "timeline": [
     {

@@ -138,9 +138,9 @@ place optional placer oid kinds cap free = do
 -- | CR 123.6b: the object's CONTROLLER, or its owner for a card with none (CR
 -- 108.4a, which Projection.controllerOf answers), chooses where the word goes:
 -- the start, or after any number of the words now in its name, the longest
--- name's where it has several (docs/decisions.md, "Where a name sticker's word
--- goes in an object with several names"). An object whose names hold no word has
--- one position and is not asked.
+-- name's where it has several
+-- (docs/decisions/where-a-name-stickers-word-goes-in-an-object-with-several-names.md).
+-- An object whose names hold no word has one position and is not asked.
 namePosition :: ObjectId.ObjectId -> Game.Type.Game Natural.Natural
 namePosition oid = do
   gs <- State.get

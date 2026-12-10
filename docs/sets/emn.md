@@ -143,10 +143,10 @@ Finished 2026-12-04.
   Bruna, the Fading Light and Gisela, the Broken Blade, and the date. No
   existing row changed, and no card's Oracle text was restamped.
 - Owner review:
-  - #10849 extended `docs/decisions.md`'s "Whether a reversed craft
-    activation fires Market Gnome" to a reversed emerge cast (a kept Ashnod's
-    Altar fires Foul Emissary). No merged unit added a new entry there or in
-    `docs/synthetic-readings.md`.
+  - #10849 extended
+    `docs/decisions/whether-a-reversed-craft-activation-fires-market-gnome.md`
+    to a reversed emerge cast (a kept Ashnod's Altar fires Foul Emissary). No
+    merged unit added a new entry there or in `docs/synthetic-readings/`.
   - Wire-format changes: #10849 `Scratch.casting` (`GameState`),
     `PermanentWasSacrificed.whileCasting` and `SacrificeTrigger.whileCasting`;
     #10863 the `DeclaredThisCombat` filter tag (`DeclaredThisTurn` decodes

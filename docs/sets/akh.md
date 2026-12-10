@@ -118,9 +118,9 @@ Finished 2026-12-01.
   Oracle text, Gideon, Martial Paragon and Gideon of the Trials ("Gideon
   becomes"), matching Scryfall, both kept.
 - Owner review:
-  - #10717 extended `docs/decisions.md`'s madness entry's Site with
-    `Game.discardedThisTurn`. No merged unit added a `docs/decisions.md` or
-    `docs/synthetic-readings.md` entry.
+  - #10717 extended the Site of `docs/decisions/what-moved-a-madness-card.md`
+    with `Game.discardedThisTurn`. No merged unit added a `docs/decisions/` or
+    `docs/synthetic-readings/` entry.
   - Wire-format changes: #10707 `BecameBlocking` gained required
     `blockerSnapshot` and `attackerSnapshot`, and `DeclaredRole` became
     generic in its partner, `Blocked` taking an optional partner beside a

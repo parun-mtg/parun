@@ -25,10 +25,10 @@ import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 --
 -- The one crossing between the two is StaticAbility.lingers: an ability whose
 -- text keeps its effect alive past its own permanent hands a STORED effect over
--- as the permanent leaves, and Parun.Engine.Projection.frozenStaticParts resolves
--- its dynamic set to a TheseObjects at that instant, by analogy with CR 611.2c,
--- which does not itself reach a static ability's effect (docs/decisions.md, "Whether
--- a lingering static effect's set is fixed as its permanent leaves").
+-- as the permanent leaves, and Parun.Engine.Projection.frozenStaticParts
+-- resolves its dynamic set to a TheseObjects at that instant, by analogy with
+-- CR 611.2c, which does not itself reach a static ability's effect
+-- (docs/decisions/whether-a-lingering-static-effects-set-is-fixed-as-its-permanent-leaves.md).
 data Affected
   = -- | CR 611.2c: a fixed id set, NOT a predicate.
     TheseObjects (Set.Set ObjectId.ObjectId)

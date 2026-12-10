@@ -106,7 +106,7 @@
       }
     }
   ],
-  "note": "A Two-Headed Giant Planechase game, alice and dave against bob and carol, seated so that dave, not the active alice, is the planar controller (CR 901.12b). Talon Gates' \"you\" is the planar team (CR 901.12c; docs/decisions.md, \"A plane's you is the planar team\"), and its special action is a \"you\" acting, so either member may take it: alice exiles her Grizzly Bears with two time counters, then dave his Hill Giant with four, each from their own hand (CR 810.5). Read with dave alone as its \"you\", alice is never offered it.",
+  "note": "A Two-Headed Giant Planechase game, alice and dave against bob and carol, seated so that dave, not the active alice, is the planar controller (CR 901.12b). Talon Gates' \"you\" is the planar team (CR 901.12c; docs/decisions/a-planes-you-is-the-planar-team.md), and its special action is a \"you\" acting, so either member may take it: alice exiles her Grizzly Bears with two time counters, then dave his Hill Giant with four, each from their own hand (CR 810.5). Read with dave alone as its \"you\", alice is never offered it.",
   "timeline": [
     {
       "do": {

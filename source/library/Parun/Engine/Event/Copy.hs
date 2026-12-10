@@ -227,9 +227,9 @@ becomeCopyAs batch candidate asCopy oid = do
         Foldable.for_ (Replacement.linkedTrigger (AsCopy.whenYouDo asCopy)) $ \linked ->
           State.modify' (\g -> Delayed.armDelayed DelayedKind.Ordinary linked (Projection.delayedSnapshotOf oid g) oid (Game.acquisitionOf oid g) Nothing controller (Map.singleton Binding.copiedObject (Binding.toObject src2)) (Just TurnWindow.AnyTurn) Nothing g)
       -- CR 707.9e / 122.1: Dominion Saboteur's copied counters, read off the
-      -- copied permanent as the copy is made, ride the printed rows' funnel
-      -- and are taken back with them (docs/decisions.md, "Whether Dominion
-      -- Saboteur's copied counters are a CR 707.9e exception").
+      -- copied permanent as the copy is made, ride the printed rows' funnel and
+      -- are taken back with them
+      -- (docs/decisions/whether-dominion-saboteurs-copied-counters-are-a-cr-707-9e-exception.md).
       gs1 <- State.get
       let countersFor src2 clause =
             Maybe.maybeToList (CopyClause.counters clause)

@@ -816,7 +816,7 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
       -- CR 614.1a: copying a SPELL is an instruction a row can resize (Twinning
       -- Staff), proposed once its count is known: the copies every plan above
       -- yields. Each copy a row adds keeps the original's decisions (CR 707.10;
-      -- docs/decisions.md, "What an additional copy of a spell targets"), and
+      -- docs/decisions/what-an-additional-copy-of-a-spell-targets.md), and
       -- its copier places it among the others (Twinning Staff's ruling), asked
       -- as how many go onto the stack ahead of it. An ability's copies propose
       -- nothing.
@@ -1156,15 +1156,15 @@ armDelayedTrigger resolving source controller legal arm@(ArmDelayedTrigger.MkArm
     Nothing -> pure ()
     Just ability ->
       -- CR 603.7d-f: the controller is the player who controlled the spell or
-      -- ability AS IT RESOLVED, baked in now. A boon's holder replaces it
-      -- (Loch Larent's boon for its target opponent), CR 114.2's "gets an
-      -- emblem" reading of "gets a one-time boon"; one naming no single seat
-      -- arms nothing. The entry is marked a boon for Quantity.Boons. Its
-      -- source stays CR 603.7d's (docs/decisions.md, "Which object a one-time
-      -- boon's damage comes from"). The onset and the duration stay the arming text's, whose
-      -- "you" is still the resolution's controller. The scenario "Loch
-      -- Larent's boon makes the opponent's next creature spell enter tapped
-      -- and stunned" proves it.
+      -- ability AS IT RESOLVED, baked in now. A boon's holder replaces it (Loch
+      -- Larent's boon for its target opponent), CR 114.2's "gets an emblem"
+      -- reading of "gets a one-time boon"; one naming no single seat arms
+      -- nothing. The entry is marked a boon for Quantity.Boons. Its source
+      -- stays CR 603.7d's
+      -- (docs/decisions/which-object-a-one-time-boons-damage-comes-from.md).
+      -- The onset and the duration stay the arming text's, whose "you" is still
+      -- the resolution's controller. The scenario "Loch Larent's boon makes the
+      -- opponent's next creature spell enter tapped and stunned" proves it.
       --
       -- Binding.announcedTargets is left behind: it serves CR 601.2h's payment,
       -- and a copy given new targets (CR 707.10c) still carries the old group.
@@ -1276,7 +1276,7 @@ replace resolving source controller legal (Replace.MkReplace duration uses origi
 -- aladdins-lamp-keeps-its-x-after-it-has-left and
 -- taii-wakeen-adds-x-to-noncombat-damage-after-it-has-left prove them. An entry row's
 -- counter count is settled likewise, reading the spell rather than the
--- permanent: docs/decisions.md, "Whose mana value Runadi's X reads".
+-- permanent: docs/decisions/whose-mana-value-runadis-x-reads.md.
 bakeAmount :: (Quantity.Type.Quantity -> Maybe Integer) -> ReplacementEffect.ReplacementEffect card ability effect -> ReplacementEffect.ReplacementEffect card ability effect
 bakeAmount evaluate re =
   let settled quantity

@@ -111,8 +111,8 @@ conditionOf printingId gs = do
 --
 -- CardsOverMinimum: the deck's size against the minimum of the game's format
 -- (CR 100.2), and never met in a game under no format, which has no minimum to
--- count from (docs/decisions.md, "A deck-size companion in a game under no
--- format").
+-- count from
+-- (docs/decisions/a-deck-size-companion-in-a-game-under-no-format.md).
 --
 -- Player.startingDeck and never the library, which is rule 702.139b's whole
 -- point: the deck as it stood once the sideboard was set aside and before the

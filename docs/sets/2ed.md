@@ -58,10 +58,11 @@ Finished 2026-11-06.
   #6438 (33.5M). Wall clock ~14h, one build lane.
 - Owner review:
   - #6372: #5468 lists Unlimited as not in scope yet, but this run did it.
-  - #6390: decisions.md "Camouflage's piles are block requirements".
+  - #6390: `docs/decisions/camouflages-piles-are-block-requirements.md`.
   - #6412: `Effect.ChooseSector` widened to `Effect.ChooseGroup`, a wire change.
-  - #6436: decisions.md "Where a skipped Grand Melee turn leaves its marker".
-  - #6438: decisions.md "Who is the active player while a turn is skipped".
-  - #6440: decisions.md "What a creature an effect makes block may block";
+  - #6436:
+    `docs/decisions/where-a-skipped-grand-melee-turn-leaves-its-marker.md`.
+  - #6438: `docs/decisions/who-is-the-active-player-while-a-turn-is-skipped.md`.
+  - #6440: `docs/decisions/what-a-creature-an-effect-makes-block-may-block.md`;
     `Effect.RemoveFromCombat` wire change.
   - #6454: `NextDamageOutcome` moves from a bare string to a tagged object.

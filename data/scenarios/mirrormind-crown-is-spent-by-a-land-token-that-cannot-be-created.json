@@ -114,7 +114,7 @@
     "step": "PrecombatMain"
   },
   "description": "Mirrormind Crown is not offered Stark Industries Executive's Treasure after Cackling Counterpart's copy of Dryad Arbor could not be created under Worms of the Earth",
-  "note": "CR 111.5 / 614.17c / 614.1a: the land token can't enter, so it is not created and the Crown is never offered it; it was still the first time alice would create a token this turn (docs/decisions.md, \"Whether a token creation that creates nothing spends Mirrormind Crown's first time\"). An offer for the Treasure is an unscheduled prompt and fails the run.",
+  "note": "CR 111.5 / 614.17c / 614.1a: the land token can't enter, so it is not created and the Crown is never offered it; it was still the first time alice would create a token this turn (docs/decisions/whether-a-token-creation-that-creates-nothing-spends-mirrormind-crowns-first-time.md). An offer for the Treasure is an unscheduled prompt and fails the run.",
   "timeline": [
     {
       "do": {

@@ -1318,9 +1318,9 @@ applyCopyException this own snapshot exception = case exception of
       }
   -- CR 707.9a / 604.3a(2): the quoted ability joins the copiable values as a
   -- characteristic-defining one, so layer 7a measures it (CR 613.4a) rather
-  -- than layer 7b. It REPLACES the copied one: docs/decisions.md, "Whether a
-  -- copy exception granting a power-and-toughness ability strips the copied
-  -- one". The copied boxes stay, since CR 707.9a adds an ability and states no
+  -- than layer 7b. It REPLACES the copied one:
+  -- docs/decisions/whether-a-copy-exception-granting-a-power-and-toughness-ability-strips-the-copied-one.md.
+  -- The copied boxes stay, since CR 707.9a adds an ability and states no
   -- number. The scenarios
   -- colossal-clone-master-copying-tarmogoyf-counts-differently-named-lands and
   -- colossal-clone-master-s-power-and-toughness-ability-applies-before-godhead-of-awe-s
@@ -2571,14 +2571,14 @@ withPrototype oid gs face pc = case (maybe False Object.prototyped (Game.lookupO
 -- keeps every continuous effect that applied to it applying, so a
 -- merge that minted a new one would reorder every layer already on it.
 --
--- The ability fields and no other, beside the record of the graft (PC.mergedDonors).
--- PC.characteristicPT is one: CR 604.3 makes a power-and-toughness CDA an
--- ability, and rule 731.2a's topmost box is only the copiable value layer 7a
--- then overrides (CR 613.4a). It stays characteristic-defining rather than a
--- layer-7b static ability: docs/decisions.md, "Whether an ability a merge
--- grafts is still characteristic-defining". Parun.MutateSpec's "CR 702.140e a
--- Cubwarden merged over or under Tarmogoyf keeps its power and toughness
--- ability" proves it.
+-- The ability fields and no other, beside the record of the graft
+-- (PC.mergedDonors). PC.characteristicPT is one: CR 604.3 makes a
+-- power-and-toughness CDA an ability, and rule 731.2a's topmost box is only the
+-- copiable value layer 7a then overrides (CR 613.4a). It stays
+-- characteristic-defining rather than a layer-7b static ability:
+-- docs/decisions/whether-an-ability-a-merge-grafts-is-still-characteristic-defining.md.
+-- Parun.MutateSpec's "CR 702.140e a Cubwarden merged over or under Tarmogoyf
+-- keeps its power and toughness ability" proves it.
 --
 -- Each side arrives at LAYER 1a, through `copiableCharacteristicsFaceUp` above,
 -- except a face-down component that stays face down under a face-up topmost

@@ -46,12 +46,15 @@ Finished 2026-11-04.
   Wall clock ~15h, two build lanes, including 3h20m lost to a mutation that
   looped the engine until the owner killed it.
 - Owner review:
-  - #6151: decisions.md "Whether an ability's own "prevent" is a
-    self-replacement", read as one, so Power Leak gives no CR 616.1e choice.
-  - #6158: decisions.md "Whether a total cost of {0} opens a mana window", which
-    removes `ChooseExtraManaSource` at {0} (248 scenarios lost that answer).
-  - #6143: decisions.md "Who pays Quenchable Fire's price once the planeswalker
-    changes hands"; Synthetic Standing Bounty deleted for the real card.
+  - #6151:
+    `docs/decisions/whether-an-abilitys-own-prevent-is-a-self-replacement.md`,
+    read as one, so Power Leak gives no CR 616.1e choice.
+  - #6158: `docs/decisions/whether-a-total-cost-of-0-opens-a-mana-window.md`,
+    which removes `ChooseExtraManaSource` at {0} (248 scenarios lost that
+    answer).
+  - #6143:
+    `docs/decisions/who-pays-quenchable-fires-price-once-the-planeswalker-changes-hands.md`;
+    Synthetic Standing Bounty deleted for the real card.
   - #6137: "at the beginning of this turn" sees no effect lasting until that
     turn (Crystalline Resonance's ruling), unproven by a scenario.
   - #6109: the fewest across players is `Negate` over `Greatest`, with no `Least`

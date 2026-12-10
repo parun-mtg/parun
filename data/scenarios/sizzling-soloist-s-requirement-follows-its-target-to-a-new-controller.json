@@ -1,6 +1,6 @@
 {
   "description": "Sizzling Soloist's requirement follows its target to a new controller before that creature's combat phase comes (CR 506.1, 508.1d, 611.2a)",
-  "note": "Alice's two Grizzly Bears trigger the Soloist twice against bob's Hill Giant, the only legal target, in her precombat main phase. In her postcombat main phase she Switcheroos the Giant for her first Bears, so its controller's next combat phase is alice's on turn 3, not bob's on turn 2: there her decline is refused and the Giant attacks. docs/decisions.md, \"Whose combat phase its controller's next combat phase is after a control change\".",
+  "note": "Alice's two Grizzly Bears trigger the Soloist twice against bob's Hill Giant, the only legal target, in her precombat main phase. In her postcombat main phase she Switcheroos the Giant for her first Bears, so its controller's next combat phase is alice's on turn 3, not bob's on turn 2: there her decline is refused and the Giant attacks. docs/decisions/whose-combat-phase-its-controllers-next-combat-phase-is-after-a-control-change.md.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",

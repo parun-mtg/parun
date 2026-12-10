@@ -94,7 +94,7 @@ Finished 2026-11-28.
   matching Scryfall; Valki, God of Lies // Tibalt, Cosmic Impostor's
   bracketed loyalty costs did not, and were reverted.
 - Owner review:
-  - `docs/decisions.md`: no KHM PR added or changed an entry.
+  - `docs/decisions/`: no KHM PR added or changed an entry.
   - Wire-format changes: #10155 (`ManaRestriction.foretells`), #10156
     (`CopyDomain.InSlot`), #10157 (`Object.creator`; `ExiledPile.ForToken`
     became `OfCreator`), #10162 (`CostedSpecialAction.Foretell`,

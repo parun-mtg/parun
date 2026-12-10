@@ -98,7 +98,7 @@ Finished 2026-11-27.
   cards, Hit It! and B'Elanna Torres, Scrapper, as earlier finishes saw;
   both reverted, since their abilities still say the old wording.
 - Owner review:
-  - `docs/decisions.md`: no scheme PR added or changed an entry.
+  - `docs/decisions/`: no scheme PR added or changed an entry.
   - #9977: CR 805.2 gives a team's disputed choice to its primary player,
     who picks the team's joint payment (My Forces Are Innumerable, Bow to My
     Command).

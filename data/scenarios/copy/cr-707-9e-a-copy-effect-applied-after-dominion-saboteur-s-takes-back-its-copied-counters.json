@@ -1,6 +1,6 @@
 {
   "description": "CR 707.9e a copy effect applied after Dominion Saboteur's takes back its copied counters",
-  "note": "Alice's Quicksilver Gargantuan, on the battlefield as its printed self, carries one +1/+1 counter. Dominion Saboteur copies it, so it gains the Gargantuan's own \"enter as a copy\" replacement, which CR 616.2 applies to the same entry: the Saboteur becomes a 7/7 copy of bob's Hill Giant. That second copy effect is applied after the Saboteur's, so the copied counter does not happen and it is 7/7, not 8/8 (docs/decisions.md, \"Whether Dominion Saboteur's copied counters are a CR 707.9e exception\"). The scenario beside it declines the second copy and keeps the counter; the two differ in that one answer.",
+  "note": "Alice's Quicksilver Gargantuan, on the battlefield as its printed self, carries one +1/+1 counter. Dominion Saboteur copies it, so it gains the Gargantuan's own \"enter as a copy\" replacement, which CR 616.2 applies to the same entry: the Saboteur becomes a 7/7 copy of bob's Hill Giant. That second copy effect is applied after the Saboteur's, so the copied counter does not happen and it is 7/7, not 8/8 (docs/decisions/whether-dominion-saboteurs-copied-counters-are-a-cr-707-9e-exception.md). The scenario beside it declines the second copy and keeps the counter; the two differ in that one answer.",
   "board": {
     "seats": [
       {

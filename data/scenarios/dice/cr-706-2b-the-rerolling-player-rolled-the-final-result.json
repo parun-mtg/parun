@@ -1,6 +1,6 @@
 {
   "description": "CR 706.2b the rerolling player rolled the final result",
-  "note": "bob's Goblin Bookie rerolls alice's 3 to 6: the reroll is bob's roll of a 6, and so is the die's final result, so bob's Night Shift of the Living Dead triggers twice (docs/decisions.md, \"Which result a reroll's trigger reads\").",
+  "note": "bob's Goblin Bookie rerolls alice's 3 to 6: the reroll is bob's roll of a 6, and so is the die's final result, so bob's Night Shift of the Living Dead triggers twice (docs/decisions/which-result-a-rerolls-trigger-reads.md).",
   "board": {
     "seats": [
       {

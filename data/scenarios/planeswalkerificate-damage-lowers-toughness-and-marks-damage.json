@@ -43,7 +43,7 @@
     "step": "PrecombatMain"
   },
   "description": "Planeswalkerificate: damage to the planeswalker lowers its toughness past cleanup and marks damage too",
-  "note": "alice's Siege Mastodon, enchanted, is a 3/5 planeswalker. Her Shock deals it 2: CR 120.3c's loyalty loss lowers its toughness to 3 and CR 120.3e marks 2 damage, short of lethal. Cleanup removes the damage and not the lowered toughness (docs/decisions.md, \"What a toughness that is loyalty does\").",
+  "note": "alice's Siege Mastodon, enchanted, is a 3/5 planeswalker. Her Shock deals it 2: CR 120.3c's loyalty loss lowers its toughness to 3 and CR 120.3e marks 2 damage, short of lethal. Cleanup removes the damage and not the lowered toughness (docs/decisions/what-a-toughness-that-is-loyalty-does.md).",
   "timeline": [
     {
       "check": {

@@ -64,12 +64,12 @@ import qualified Parun.Types.TurnScope as TurnScope
 -- compares against, so both readings share it.
 --
 -- A player at 4 OR MORE has max speed, as Gomif, Fast Racer's reminder text
--- says, so every "Max speed --" card in data/cards/ writes CR 702.178a's gate as
--- AtLeast 4 rather than the rule's literal Exactly 4, proven by the scenario
+-- says, so every "Max speed --" card in data/cards/ writes CR 702.178a's gate
+-- as AtLeast 4 rather than the rule's literal Exactly 4, proven by the scenario
 -- speed/cr-702-178a-past-4-the-raceway-keeps-its-max-speed-ability.json, where
--- Gomif lets CR 702.179d's own trigger pass 4. docs/decisions.md, "Whether
--- speed can pass 4". belowMaxSpeed below is CR 702.179d's own "less than 4",
--- the climb's only limit.
+-- Gomif lets CR 702.179d's own trigger pass 4.
+-- docs/decisions/whether-speed-can-pass-4.md. belowMaxSpeed below is CR
+-- 702.179d's own "less than 4", the climb's only limit.
 maxSpeed :: Natural.Natural
 maxSpeed = 4
 

@@ -83,8 +83,9 @@ Finished 2026-11-19.
   Blood Celebrant, and the other 76 DMU names, reprints, already had rows.
   Every DMU name now has a row. It wrote no card.
 - Owner review:
-  - #8914: a `docs/decisions.md` entry, "Whether a mana ability that would
-    remove Karn's Sylex reopens the life route" (it does not).
+  - #8914:
+    `docs/decisions/whether-a-mana-ability-that-would-remove-karns-sylex-reopens-the-life-route.md`
+    (it does not).
   - #8913: wire-format change, `AppliedReduction`'s `coloredOnly` flag
     became an optional `reducesOnly` `ManaFilter` (6 cards respelled: the
     five Defilers and Edgewalker); #8920 then respelled Edgewalker's "only

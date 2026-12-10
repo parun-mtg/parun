@@ -404,8 +404,7 @@ phaseInDue gs =
 -- nothing triggers on its becoming tapped (Oubliette's 2020-08-07 ruling). An
 -- indirect rider (CR 702.26g) names none. So a permanent an effect says can't
 -- become tapped (Event.tapPermitted) phases in tapped all the same:
--- docs/decisions.md, "Whether a permanent that can't become tapped phases in
--- tapped from Oubliette".
+-- docs/decisions/whether-a-permanent-that-cant-become-tapped-phases-in-tapped-from-oubliette.md.
 phasesInAs :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 phasesInAs oid gs = case phasedOutStatus oid gs of
   Just (PhasedOut.Until _ _ (Just status)) -> gs {GameState.objects = Map.adjust (\o -> o {Object.tapped = status}) oid (GameState.objects gs)}

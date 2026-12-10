@@ -88,8 +88,8 @@ Finished 2026-12-01.
   the census counted, and lost or changed none; every XLN name now has one.
   It restamped no card's Oracle text.
 - Owner review:
-  - No merged unit added a `docs/decisions.md` or
-    `docs/synthetic-readings.md` entry.
+  - No merged unit added a `docs/decisions/` or
+    `docs/synthetic-readings/` entry.
   - Wire-format changes: #10626 `Filter.DealtDamageThisTurn` gains
     `sourcesAtLeast` (wire default 1, the old form kept). Additions: #10626
     `Filter.HeldByMatching`.

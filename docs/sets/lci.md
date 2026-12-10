@@ -81,8 +81,8 @@ Finished 2026-11-17.
   restamped one out-of-set card, Blue Mage's Cane, whose MTGJSON text drops
   its job select reminder; the restamp was reverted. It wrote no card.
 - Owner review:
-  - #8312: decisions.md entry, a reversed craft still fires Market Gnome.
-  - #8321: decisions.md entry, an attacked planeswalker is read at
+  - #8312: `docs/decisions/` entry, a reversed craft still fires Market Gnome.
+  - #8321: `docs/decisions/` entry, an attacked planeswalker is read at
     declaration; wire-format change, `PlayerScope.AttackedYouLastTurn`
     became `AttackedYou` (Weathered Sentinels respelled).
   - #8327: contested reading, a negative total power gives a negative base

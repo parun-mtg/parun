@@ -94,7 +94,7 @@
   },
   "description": "Aven Mindcensor keeps Panglacial Wurm below the top four from being cast",
   "final": [],
-  "note": "docs/decisions.md, \"Whether a card outside a narrowed search can be cast while searching\". Alice could pay for the Wurm fifth from the top, and is not offered it: an offer would be a prompt nothing here answers. cast/cr-601-3-a-searching-spell-offers-the-cast-too is the control.",
+  "note": "docs/decisions/whether-a-card-outside-a-narrowed-search-can-be-cast-while-searching.md. Alice could pay for the Wurm fifth from the top, and is not offered it: an offer would be a prompt nothing here answers. cast/cr-601-3-a-searching-spell-offers-the-cast-too is the control.",
   "timeline": [
     {
       "do": {

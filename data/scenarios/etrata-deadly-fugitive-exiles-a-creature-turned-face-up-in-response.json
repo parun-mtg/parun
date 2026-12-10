@@ -54,7 +54,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 118.12 / 118.3: a Hill Giant turned face up in response can't be turned face up again, so Etrata, Deadly Fugitive's granted ability exiles it",
-  "note": "docs/decisions.md, \"Whether Etrata's ability exiles a creature already turned face up\". Alice activates the granted ability, then pays {3}{R} for CR 701.58b's special action with it on the stack; she declines the free cast, so the Giant stays in exile.",
+  "note": "docs/decisions/whether-etratas-ability-exiles-a-creature-already-turned-face-up.md. Alice activates the granted ability, then pays {3}{R} for CR 701.58b's special action with it on the stack; she declines the free cast, so the Giant stays in exile.",
   "timeline": [
     {
       "do": {

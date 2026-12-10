@@ -86,7 +86,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 506.4 / 310.9f whole cards: becoming a battle mid-combat, his first protector is no changed one, so he is still attacked",
-  "note": "alice makes bob's Jace an artifact creature planeswalker, attacks him with Llanowar Elves and casts Synthetic Besiege the Front on him, so he is a battle with no protector (CR 704.5x). bob then casts Synthetic Shifting Allegiance and becomes his first protector: no protector changed (docs/synthetic-readings.md), he is still being attacked, and the spell's second sentence finds the Elf attacking a battle bob protects and exiles it.",
+  "note": "alice makes bob's Jace an artifact creature planeswalker, attacks him with Llanowar Elves and casts Synthetic Besiege the Front on him, so he is a battle with no protector (CR 704.5x). bob then casts Synthetic Shifting Allegiance and becomes his first protector: no protector changed (docs/synthetic-readings/whether-an-attacked-battles-first-protector-is-a-changed-one.md), he is still being attacked, and the spell's second sentence finds the Elf attacking a battle bob protects and exiles it.",
   "timeline": [
     {
       "do": {

@@ -27,7 +27,7 @@
     "turn": 1
   },
   "description": "CR 103.8a: the starting player skips the draw step Sphinx of the Second Sun adds to their first turn too",
-  "note": "Decisions, \"Whether an added draw step on the first turn is skipped\". The added upkeep and untap still happen; only the draw step is skipped, so alice reaches her end step with no card in hand.",
+  "note": "Decisions, docs/decisions/whether-an-added-draw-step-on-the-first-turn-is-skipped.md. The added upkeep and untap still happen; only the draw step is skipped, so alice reaches her end step with no card in hand.",
   "timeline": [
     {
       "do": {

@@ -45,12 +45,13 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 --
 -- Everything is read from `gs`, the board the permanent is still on and still
 -- projecting from, so what is handed over is the effect that was actually
--- applying. Its set is then fixed for good (docs/decisions.md, "Whether a lingering
--- static effect's set is fixed as its permanent leaves"): the
--- noncreature artifacts Titania's Song names at THIS instant, never the live filter -- an artifact
--- that enters after the Song is gone is not animated. Parun.ExpirySpec's
--- whole-card case proves both halves, and its Humility case is the control for
--- the gate: an ability with no such clause hands over nothing and ends at once.
+-- applying. Its set is then fixed for good
+-- (docs/decisions/whether-a-lingering-static-effects-set-is-fixed-as-its-permanent-leaves.md):
+-- the noncreature artifacts Titania's Song names at THIS instant, never the
+-- live filter -- an artifact that enters after the Song is gone is not
+-- animated. Parun.ExpirySpec's whole-card case proves both halves, and its
+-- Humility case is the control for the gate: an ability with no such clause
+-- hands over nothing and ends at once.
 --
 -- The timestamp is the departing permanent's own, the one CR 613.7a already gave
 -- this effect, rather than a fresh one: the card says "this effect CONTINUES",

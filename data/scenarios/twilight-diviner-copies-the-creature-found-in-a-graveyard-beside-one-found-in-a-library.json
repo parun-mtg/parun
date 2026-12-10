@@ -81,7 +81,7 @@
     "step": "PrecombatMain"
   },
   "description": "Twilight Diviner copies the creature found in a graveyard beside one found in a library",
-  "note": "docs/decisions.md, \"Which creatures Twilight Diviner's \\\"they\\\" are in a batch only partly from a graveyard\". Ecological Appreciation puts a graveyard card and a library card onto the battlefield in one event. The Diviner asks nothing, the Piker from the library being no candidate, and copies the Bears; no trigger at all would leave one Bears.",
+  "note": "docs/decisions/which-creatures-twilight-diviners-they-are-in-a-batch-only-partly-from-a-graveyard.md. Ecological Appreciation puts a graveyard card and a library card onto the battlefield in one event. The Diviner asks nothing, the Piker from the library being no candidate, and copies the Bears; no trigger at all would leave one Bears.",
   "timeline": [
     {
       "do": {

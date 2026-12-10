@@ -127,7 +127,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 101.4, 616.1: damage a move lands on Battletide Alchemist's controller after she declined it raises her no question, so it waits to join what a later seat moves onto her",
-  "note": "Alice, active, controls Battletide Alchemist, Arashin Cleric and Pyromancer's Gauntlet and casts Earthquake for 1; bob's and carol's Harm's Way name it and alice. Alice applies her Alchemist first to her own damage and declines, taking 3. Bob, the earlier seat, applies Harm's Way first and moves his 1 onto her; her declined Alchemist modifies none of it, so that damage holds no question and waits for carol's move (docs/decisions.md, \"Whether damage a replacement adds joins a division already owed\"). Carol's 1 joins it, one event, so the Gauntlet adds 2 once (CR 614.5) and alice takes 4 more.",
+  "note": "Alice, active, controls Battletide Alchemist, Arashin Cleric and Pyromancer's Gauntlet and casts Earthquake for 1; bob's and carol's Harm's Way name it and alice. Alice applies her Alchemist first to her own damage and declines, taking 3. Bob, the earlier seat, applies Harm's Way first and moves his 1 onto her; her declined Alchemist modifies none of it, so that damage holds no question and waits for carol's move (docs/decisions/whether-damage-a-replacement-adds-joins-a-division-already-owed.md). Carol's 1 joins it, one event, so the Gauntlet adds 2 once (CR 614.5) and alice takes 4 more.",
   "timeline": [
     {
       "do": {

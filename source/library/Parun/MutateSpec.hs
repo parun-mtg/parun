@@ -907,9 +907,9 @@ spec s registry = Spec.describe s "Mutate" $ do
   -- CR 604.3a / 613.4a: the grafted ability stays characteristic-defining, so
   -- it applies in layer 7a, BEFORE Harmonious Archon's "Non-Archon creatures
   -- have base power and toughness 3/3" in layer 7b, whatever the timestamps.
-  -- docs/decisions.md, "Whether an ability a merge grafts is still
-  -- characteristic-defining", records the reading. A regression fence: parun has
-  -- no layer-7b road for a CDA, so no mutation reaches the other reading.
+  -- docs/decisions/whether-an-ability-a-merge-grafts-is-still-characteristic-defining.md
+  -- records the reading. A regression fence: parun has no layer-7b road for a
+  -- CDA, so no mutation reaches the other reading.
   Spec.it s "CR 604.3a/613.4a Harmonious Archon's 3/3 outranks the Tarmogoyf ability merged under a Cubwarden" $ do
     plains <- S.printingOf s registry "Plains"
     bolt <- S.printingOf s registry "Lightning Bolt"

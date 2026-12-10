@@ -56,7 +56,7 @@
     "step": "PostcombatMain"
   },
   "description": "CR 734.1: Market Gnome exiled by Food Chain while paying for Braided Net's craft triggers, and still does once the craft is reversed and Food Chain kept",
-  "note": "Food Chain exiles the Gnome, the only artifact to craft with, so CR 601.2h / 602.2b find the craft's material unpayable. alice reverses both Islands (asked newest first) and keeps Food Chain, whose exile stands; docs/decisions.md's 'Whether a reversed craft activation fires Market Gnome' keeps the trigger.",
+  "note": "Food Chain exiles the Gnome, the only artifact to craft with, so CR 601.2h / 602.2b find the craft's material unpayable. alice reverses both Islands (asked newest first) and keeps Food Chain, whose exile stands; docs/decisions/whether-a-reversed-craft-activation-fires-market-gnome.md keeps the trigger.",
   "timeline": [
     {
       "player": "alice",

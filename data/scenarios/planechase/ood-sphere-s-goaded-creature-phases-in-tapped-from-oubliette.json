@@ -67,7 +67,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 702.26d: a creature Ood Sphere says can't become tapped still phases in tapped when Oubliette leaves",
-  "note": "alice rolls chaos and goads bob's Grizzly Bears, then Oubliette phases them out and Disenchant destroys it. Phasing keeps the object, so the prohibition still applies, but phasing in tapped is no tap (Oubliette's 2020-08-07 ruling): docs/decisions.md, \"Whether a permanent that can't become tapped phases in tapped from Oubliette\".",
+  "note": "alice rolls chaos and goads bob's Grizzly Bears, then Oubliette phases them out and Disenchant destroys it. Phasing keeps the object, so the prohibition still applies, but phasing in tapped is no tap (Oubliette's 2020-08-07 ruling): docs/decisions/whether-a-permanent-that-cant-become-tapped-phases-in-tapped-from-oubliette.md.",
   "timeline": [
     {
       "do": {

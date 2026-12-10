@@ -264,7 +264,7 @@
     "step": "PrecombatMain"
   },
   "description": "Mangara, the Diplomat does not count a dead attacker's planeswalker that you took control of afterwards.",
-  "note": "docs/decisions.md, \"The seat of a departed attacker's planeswalker\": one Bears is left attacking alice, one is removed from combat, and the one at bob's Mu Yanling dies before alice takes Mu Yanling with Word of Seizing. It left attacking bob's planeswalker, so it adds nothing: no draw.",
+  "note": "docs/decisions/the-seat-of-a-departed-attackers-planeswalker.md: one Bears is left attacking alice, one is removed from combat, and the one at bob's Mu Yanling dies before alice takes Mu Yanling with Word of Seizing. It left attacking bob's planeswalker, so it adds nothing: no draw.",
   "timeline": [
     {
       "do": {

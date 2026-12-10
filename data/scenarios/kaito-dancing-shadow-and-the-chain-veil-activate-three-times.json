@@ -91,7 +91,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 606.3: a The Chain Veil resolution adds one activation to Kaito, Dancing Shadow's twice-this-turn grant, so its loyalty abilities may be activated three times and not a fourth",
-  "note": "docs/decisions.md, \"Whether a Chain Veil grant adds to a twice-each-turn loyalty grant\". Grizzly Bears connects and alice returns it; the Veil is activated after combat.",
+  "note": "docs/decisions/whether-a-chain-veil-grant-adds-to-a-twice-each-turn-loyalty-grant.md. Grizzly Bears connects and alice returns it; the Veil is activated after combat.",
   "timeline": [
     {
       "do": {

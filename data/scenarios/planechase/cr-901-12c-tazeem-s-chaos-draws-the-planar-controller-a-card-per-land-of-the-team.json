@@ -144,7 +144,7 @@
       }
     }
   ],
-  "note": "A Two-Headed Giant Planechase game, alice and dave against bob and carol, alice the active team's primary player and so the planar controller (CR 901.12b). She rolls chaos under her Tazeem, whose ability triggers once, hers (CR 311.7, 901.6). Its \"each land you control\" reads \"you\" as the planar team (CR 901.12c; docs/decisions.md, \"A plane's you is the planar team\"), and its unstated drawer is its controller (CR 608.2c): alice draws three, for her two Forests and dave's one, and dave draws nothing. Each member drawing for their own lands would give alice two and dave one; the team drawing would give each three.",
+  "note": "A Two-Headed Giant Planechase game, alice and dave against bob and carol, alice the active team's primary player and so the planar controller (CR 901.12b). She rolls chaos under her Tazeem, whose ability triggers once, hers (CR 311.7, 901.6). Its \"each land you control\" reads \"you\" as the planar team (CR 901.12c; docs/decisions/a-planes-you-is-the-planar-team.md), and its unstated drawer is its controller (CR 608.2c): alice draws three, for her two Forests and dave's one, and dave draws nothing. Each member drawing for their own lands would give alice two and dave one; the team drawing would give each three.",
   "timeline": [
     {
       "do": {

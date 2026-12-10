@@ -156,6 +156,13 @@ jobs:
             extra-substituters = https://tfausak.cachix.org
             extra-trusted-public-keys = tfausak.cachix.org-1:De2UA/+hOi8kIAUC/6Byb33XQj5lTVY2JzERcNf+k/I=
       - run: nix build --print-build-logs .#checks.x86_64-linux.ormolu
+  doc-citations:
+    name: Doc citations
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: script/check-doc-citations.sh
   # Windows checks out the tree for Nightly and Release (#11744).
   windows-names:
     name: Windows names

@@ -316,8 +316,9 @@ removeCounters :: ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyw
 removeCounters oid kind n = State.modify' (removeCountersPure oid kind n)
 
 -- Modification.LoyaltyIsToughness: are these counters this permanent's loyalty,
--- which its toughness is (docs/decisions.md, "What a toughness that is loyalty
--- does")? Then no counter moves, and `moveToughness` does instead.
+-- which its toughness is
+-- (docs/decisions/what-a-toughness-that-is-loyalty-does.md)? Then no counter
+-- moves, and `moveToughness` does instead.
 loyaltyAsToughness :: ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> GameState.GameState -> Bool
 loyaltyAsToughness oid kind gs =
   kind == CounterKind.Loyalty

@@ -104,7 +104,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 101.4, 616.1: Battletide Alchemist's \"may\" on another player's damage is asked in its controller's APNAP turn, ahead of a later seat's order choice",
-  "note": "Alice, active, controls Battletide Alchemist (X is 1) and activates Pestilence; carol's Harm's Way names it and bob. Bob's damage meets only alice's Alchemist, a question of hers, so it is asked in her turn, after her own and ahead of carol's order choice on carol's damage (docs/decisions.md, \"Whether damage a replacement adds joins a division already owed\"). Alice prevents both; carol applies Harm's Way first and moves her 1 onto bob, joining his event, where the Alchemist's 1 is spent, so he takes it.",
+  "note": "Alice, active, controls Battletide Alchemist (X is 1) and activates Pestilence; carol's Harm's Way names it and bob. Bob's damage meets only alice's Alchemist, a question of hers, so it is asked in her turn, after her own and ahead of carol's order choice on carol's damage (docs/decisions/whether-damage-a-replacement-adds-joins-a-division-already-owed.md). Alice prevents both; carol applies Harm's Way first and moves her 1 onto bob, joining his event, where the Alchemist's 1 is spent, so he takes it.",
   "timeline": [
     {
       "do": {

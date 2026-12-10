@@ -69,7 +69,7 @@ Finished 2026-11-15.
   - #7939: two stacked alternative costs (CR 118.9a) and an untested turn
     reset (#7943).
   - #7942: the ward gate read the post-payment board (#7948).
-  - #7940: no engine defect; its `docs/decisions.md` entry cited neither the
+  - #7940: no engine defect; its `docs/decisions/` entry cited neither the
     Illusionary Mask ruling nor the "nobody turned it" reading, amended by
     the finish.
   - #7954: no rules defect; a stale `slotsOf` comment and an untested "you
@@ -82,10 +82,11 @@ Finished 2026-11-15.
   `parun ingest` run named no pool card as disagreeing with MTGJSON and wrote
   no card.
 - Owner review:
-  - #7940: decisions.md "Who turns up a creature Illusionary Mask's effect
-    turns face up" picks the creature's current controller. The Mask's ruling
-    ("has you turn a face-down creature face up") leans toward the rejected
-    reading, the Mask's user; the owner may prefer that one.
+  - #7940:
+    `docs/decisions/who-turns-up-a-creature-illusionary-masks-effect-turns-face-up.md`
+    picks the creature's current controller. The Mask's ruling ("has you turn a
+    face-down creature face up") leans toward the rejected reading, the Mask's
+    user; the owner may prefer that one.
   - Wire-format changes: #7936 (`Expiry.AtStepOf` carries `StepOfSeats`, a
     seat set), #7939 and #7953 (pay-rather-than grants gain a mana price and
     a `PermissionLimit` budget on `FreeCast`; `CandidateCost.granted`), #7944

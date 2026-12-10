@@ -112,11 +112,14 @@ Finished 2026-11-22.
   here: the set list names cards without `(AFR) NUMBER` suffixes, as every
   set list does, so nothing reads AFR's printings.
 - Owner review:
-  - `docs/decisions.md` entries: "Which result a reroll's trigger reads"
-    (#9373, rewritten in #9378); "Whether a reroll reaches a die before the
-    lowest roll is ignored" (extended in #9396); "Which ventures Keen-Eared
-    Sentry counts" (#9380); "Whether a natural 20 rerolled away was rolled"
-    (#9405, reversed in #9414, its rejected reading reworded in #9441).
+  - `docs/decisions/` entries:
+    `docs/decisions/which-result-a-rerolls-trigger-reads.md` (#9373, rewritten
+    in #9378);
+    `docs/decisions/whether-a-reroll-reaches-a-die-before-the-lowest-roll-is-ignored.md`
+    (extended in #9396);
+    `docs/decisions/which-ventures-keen-eared-sentry-counts.md` (#9380);
+    `docs/decisions/whether-a-natural-20-rerolled-away-was-rolled.md` (#9405,
+    reversed in #9414, its rejected reading reworded in #9441).
   - Wire-format changes: `DieResult` and `RollTrigger` (#9405);
     `DieResult.reading` (#9414); `Prompt.ChooseRollModifier`'s per-candidate
     payload (#9427, #9441, #9451); `Prompt.Rethrow` and `ChooseDieResult`

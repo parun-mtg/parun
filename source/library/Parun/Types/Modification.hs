@@ -495,7 +495,7 @@ data Modification ability
     -- intensity, which no CR rule names.
     Intensify Quantity.Quantity
   | -- | Planeswalkerificate's "its toughness becomes its loyalty", in no CR rule
-    -- (docs/decisions.md, "What a toughness that is loyalty does").
+    -- (docs/decisions/what-a-toughness-that-is-loyalty-does.md).
     LoyaltyIsToughness
   | -- | CR 120.6 / 704.5g: lethal damage to this creature is measured against
     -- its power rather than its toughness (Zilortha, Strength Incarnate).

@@ -66,7 +66,7 @@ Finished 2026-11-08.
 - Cost: not recorded. Wall clock ~44h, from the census PR's opening to the
   last capability PR's merge.
 - Owner review:
-  - #6506: decisions.md "What "a prepared spell" names".
+  - #6506: `docs/decisions/what-a-prepared-spell-names.md`.
   - Wire-format changes: #6519 Undesignate (Eliminate the Impossible and
     Deadly Complication rewritten), #6657 `CostModifier.perTarget` (Hinata,
     Dawn-Crowned and Battlefield Thaumaturge rewritten).

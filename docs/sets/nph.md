@@ -83,5 +83,5 @@ Finished 2026-12-07.
   PRs' turns not recorded), as each tracker entry wrote it. The finish
   unit's is on its own PR. Wall clock about 4h for the run. Weekly quota:
   not recorded.
-- Owner review: none. No `docs/decisions.md` entry or wire-format change
+- Owner review: none. No `docs/decisions/` entry or wire-format change
   beyond #11446's `Equip` codec change.

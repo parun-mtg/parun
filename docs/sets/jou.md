@@ -68,4 +68,4 @@ Finished 2026-12-06.
 - Owner review: #11167 touched the zone-change path, damage and quantity
   readers (`ceaseCombat` prunes a departed blocker); #11169 added a
   `sourceBlocked` field on `Filter.Context`. No PR on the tracker is recorded
-  as adding a `docs/decisions.md` entry or a contested reading.
+  as adding a `docs/decisions/` entry or a contested reading.

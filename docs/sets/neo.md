@@ -101,7 +101,7 @@ Finished 2026-11-20.
   MTGJSON of 2026-11-19. It gained 237 rows and lost none: the 236 NEO names
   the run added, and Quarry Hauler. The other 51 NEO names, reprints, already
   had rows. Every NEO name now has a row. It wrote no card.
-- Owner review: no `docs/decisions.md` entry this run.
+- Owner review: no `docs/decisions/` entry this run.
   - Wire-format changes respelling cards: #9093 (`CastRepetition.UpTo`
     became `{casts, total?}`; Baron Helmut Zemo, Doom Reigns Supreme, Plargg
     and Nassari, Talent of the Telepath respelled), #9094

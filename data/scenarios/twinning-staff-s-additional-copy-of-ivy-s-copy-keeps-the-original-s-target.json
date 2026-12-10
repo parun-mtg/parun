@@ -60,7 +60,7 @@
       }
     }
   ],
-  "note": "docs/decisions.md, What an additional copy of a spell targets: Ivy's copy targets Ivy, and the additional copy may keep bob's hexproof Gladecover Scout, the original's target, though alice could not choose it anew (CR 707.10c); it then has no legal target (CR 608.2b). Placed beneath Ivy's copy, which resolves first.",
+  "note": "docs/decisions/what-an-additional-copy-of-a-spell-targets.md: Ivy's copy targets Ivy, and the additional copy may keep bob's hexproof Gladecover Scout, the original's target, though alice could not choose it anew (CR 707.10c); it then has no legal target (CR 608.2b). Placed beneath Ivy's copy, which resolves first.",
   "timeline": [
     {
       "do": "Pass",

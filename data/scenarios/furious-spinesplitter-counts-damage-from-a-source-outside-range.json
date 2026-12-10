@@ -1,5 +1,5 @@
 {
-  "description": "CR 801.11: Furious Spinesplitter counts an opponent in range whoever dealt the damage (docs/decisions.md, \"Which range a tally of what happened reads through\")",
+  "description": "CR 801.11: Furious Spinesplitter counts an opponent in range whoever dealt the damage (docs/decisions/which-range-a-tally-of-what-happened-reads-through.md)",
   "note": "Every seat has range 1. Carol, outside Alice's range, Shocks Bob, inside it.",
   "board": {
     "active": "alice",

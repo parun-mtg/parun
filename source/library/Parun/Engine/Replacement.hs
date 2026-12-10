@@ -626,7 +626,7 @@ applicable affecting asOf gs event =
 -- as you have" reads the total before it (Elderscale Wurm's ruling of 2012-07-01:
 -- "If you have less than 7 life, damage dealt to you reduces your life total as
 -- normal"). What the floor does beside a loss in the same event is
--- docs/decisions.md's "How a life floor treats a loss in the same damage event".
+-- docs/decisions/how-a-life-floor-treats-a-loss-in-the-same-damage-event.md.
 changesLoss :: GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Bool
 changesLoss gs event candidate = case (ReplacementCandidate.effect candidate, event) of
   (ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ rewrite), ProposedEvent.WouldLoseLife _ pid n) ->
@@ -915,9 +915,10 @@ confinedToSource pat = case pat of
 -- 731.2d), still reach the cards among its components? It does when it fails
 -- the permanent only for being a token: the rest of what it names is read off
 -- the permanent, whose components have no characteristics apart from it until
--- they arrive (docs/decisions.md's "Which rows CR 731.3e counts as reaching
--- only cards"). The rule's first sentence needs nothing here, since a filter
--- that excludes tokens already admits a merged permanent that is no token.
+-- they arrive
+-- (docs/decisions/which-rows-cr-731-3e-counts-as-reaching-only-cards.md). The
+-- rule's first sentence needs nothing here, since a filter that excludes tokens
+-- already admits a merged permanent that is no token.
 reachesCardComponents :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> Bool
 reachesCardComponents viewOf gs candidate filter_ oid =
   Filter.token (viewOf oid)
@@ -1237,10 +1238,10 @@ matchesPrinted viewOf gs event candidate =
           let causing = Scratch.causing (GameState.scratch gs)
            in matchesPlayer gs candidate (DrawR.whose pat) pid
                 && stocked gs (DrawR.rewrite pat) pid
-                -- CR 504.1: "the first one they draw in each of their draw steps"
-                -- is the drawer's own turn-based draw, for Alhammarret's Archive
-                -- too; see docs/decisions.md, "Which draw is the first one drawn
-                -- in a draw step".
+                -- CR 504.1: "the first one they draw in each of their draw
+                -- steps" is the drawer's own turn-based draw, for Alhammarret's
+                -- Archive too; see
+                -- docs/decisions/which-draw-is-the-first-one-drawn-in-a-draw-step.md.
                 && not (DrawR.exceptFirstInDrawStep pat && kind == DrawKind.TurnBased pid)
                 -- CR 609.1: which spell or ability causes the draw, read live
                 -- (Scratch.causing) as ZoneChangePattern.causedBy is: the keyword
@@ -1267,8 +1268,8 @@ matchesPrinted viewOf gs event candidate =
         -- printed rewrite changes the event.
         --
         -- A SetTo row watches one performance and not an instruction a row
-        -- already made several (docs/decisions.md, "Two Plots That Span
-        -- Centuries set five schemes in motion").
+        -- already made several
+        -- (docs/decisions/two-plots-that-span-centuries-set-five-schemes-in-motion.md).
         (ReplacementEffect.InstructionR row, ProposedEvent.WouldPerform instruction _ pid n) ->
           InstructionR.instruction row == instruction
             && matchesPlayer gs candidate (InstructionR.whose row) pid
@@ -3988,8 +3989,8 @@ isRow floating active =
 -- and to the player is one instance. Proved by the scenario
 -- awe-strike-prevents-a-tramplers-damage-to-its-blocker-and-the-player. A
 -- shield describing its source (Circle of Solace) is spent the same way, over
--- every source it covered: docs/decisions.md, "Whether a described one-hit
--- shield covers two sources at once".
+-- every source it covered:
+-- docs/decisions/whether-a-described-one-hit-shield-covers-two-sources-at-once.md.
 --
 -- Only a prevention that prevented some damage spends the row: CR 609.7b /
 -- 615.12's shield preventing none is not used up, and `preventionBy` records
@@ -4148,15 +4149,15 @@ splitDamage covered event = case event of
 -- its chosen source is already damaging moves 2 of a 3 back where they started,
 -- and the recipient is dealt 3 once.
 --
--- Nothing in the CR individuates simultaneous damage more finely than by source.
--- CR 615.7 puts its allocation question only to damage dealt "by two or more
--- applicable sources at the same time"; CR 120.4a computes excess against "damage
--- from other sources that would be dealt at the same time"; CR 120.9 scopes a
--- trigger's "damage dealt" to the sources it names. CR 701.14c is the rule's own
--- worked instance of this collapse: a creature that fights itself "deals damage
--- to itself equal to twice its power" -- one blow, not its power twice.
--- docs/decisions.md, "Whether one instruction naming a recipient twice deals
--- one damage event".
+-- Nothing in the CR individuates simultaneous damage more finely than by
+-- source. CR 615.7 puts its allocation question only to damage dealt "by two or
+-- more applicable sources at the same time"; CR 120.4a computes excess against
+-- "damage from other sources that would be dealt at the same time"; CR 120.9
+-- scopes a trigger's "damage dealt" to the sources it names. CR 701.14c is the
+-- rule's own worked instance of this collapse: a creature that fights itself
+-- "deals damage to itself equal to twice its power" -- one blow, not its power
+-- twice.
+-- docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md.
 --
 -- Keyed on the whole event but its amount, so two events merge only when their
 -- source, their recipient, their kind and every CR 702 deal-time rider agree --
@@ -4189,18 +4190,18 @@ splitDamage covered event = case event of
 oneEventPerRecipient :: [DamageEvent.DamageEvent] -> [DamageEvent.DamageEvent]
 oneEventPerRecipient = fmap fst . oneThreadPerRecipient (\_ _ -> Set.empty) . fmap (\event -> (event, Set.empty))
 
--- `oneEventPerRecipient` over threads still to settle: the joined thread carries
--- every effect that applied to any part, since each modified the one event (CR
--- 614.5), except the rows `perPlayer` names for it, whose controller may
--- decline them: Battletide Alchemist's choice is made for each player
--- separately (its ruling), so a part moved off another player carries no
--- answer for this one, and `earlierAnswer` supplies one already given here.
+-- `oneEventPerRecipient` over threads still to settle: the joined thread
+-- carries every effect that applied to any part, since each modified the one
+-- event (CR 614.5), except the rows `perPlayer` names for it, whose controller
+-- may decline them: Battletide Alchemist's choice is made for each player
+-- separately (its ruling), so a part moved off another player carries no answer
+-- for this one, and `earlierAnswer` supplies one already given here.
 -- `perPlayer` is told whether parts joined: a lone part joins only an event
 -- this recipient already settled in the batch, so it drops just the rows
--- answered there, and keeps the rest under CR 614.5. docs/decisions.md,
--- "Whether one instruction naming a recipient twice deals one damage event".
--- Event.settleThreads joins what redirects landed together before their next
--- CR 616.1 loop, so a flat bonus there applies once.
+-- answered there, and keeps the rest under CR 614.5.
+-- docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md.
+-- Event.settleThreads joins what redirects landed together before their next CR
+-- 616.1 loop, so a flat bonus there applies once.
 oneThreadPerRecipient :: (Bool -> DamageEvent.DamageEvent -> Set.Set CandidateId.CandidateId) -> [DamageThread] -> [DamageThread]
 oneThreadPerRecipient perPlayer threads =
   let key event = event {DamageEvent.amount = 0}
@@ -4940,9 +4941,10 @@ allocatedOut allowances candidate = Map.lookup (ReplacementCandidate.identity ca
 -- A damage batch's record so far: the preventions CR 615.13 reports, and what
 -- each CR 615.10 floor or half let through (a Passage: the row, and the event
 -- as it left that row). A redirect can land a second event of one source on one
--- recipient at one time, which docs/decisions.md's "Whether one instruction
--- naming a recipient twice deals one damage event" makes one event, so a row's
--- amount spans both (`ceilingLeft`, `floorLeft`, `halfLeft`).
+-- recipient at one time, which
+-- docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md
+-- makes one event, so a row's amount spans both (`ceilingLeft`, `floorLeft`,
+-- `halfLeft`).
 type Tally = ([Prevention.Prevention], [Passage])
 
 type Passage = (CandidateId.CandidateId, DamageEvent.DamageEvent)
@@ -5051,11 +5053,10 @@ passageBy candidate before after = case (ReplacementCandidate.effect candidate, 
 -- if nobody may decline the row, whose passages a floor or half keeps for CR
 -- 615.10 (`passageBy`; the scenario
 -- temple-altisaurs-prevent-all-of-a-part-moved-onto-a-dinosaur-they-let-1-through-to
--- proves it). A
--- redirect landing more of that damage there joins the one event (docs/decisions.md,
--- "Whether one instruction naming a recipient twice deals one damage event"), so
--- the answer covers it: Battletide Alchemist's choice for each player is made
--- once (its ruling). Proved by the scenarios
+-- proves it). A redirect landing more of that damage there joins the one event
+-- (docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md),
+-- so the answer covers it: Battletide Alchemist's choice for each player is
+-- made once (its ruling). Proved by the scenarios
 -- battletide-alchemist-asks-once-per-player-though-more-damage-joins-hers and
 -- battletide-alchemist-declined-once-stays-declined-for-more-damage-joining-it.
 earlierAnswer :: Tally -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Bool

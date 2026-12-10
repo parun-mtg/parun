@@ -57,7 +57,7 @@
       }
     }
   ],
-  "note": "Strict Proctor's ruling of 2021-04-16: a permanent entering with counters is not a triggered ability; docs/decisions.md, \"An entry's own triggers are the zone change's\". The chapter ability resolves and makes its Knight.",
+  "note": "Strict Proctor's ruling of 2021-04-16: a permanent entering with counters is not a triggered ability; docs/decisions/an-entrys-own-triggers-are-the-zone-changes.md. The chapter ability resolves and makes its Knight.",
   "timeline": [
     {
       "do": {

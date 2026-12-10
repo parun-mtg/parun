@@ -608,7 +608,7 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
     Spec.assertEqWith s "CR 901.10 bob turns up Tazeem in place of alice's Academy" (faceUpNames gone) [cardName "Tazeem"]
     Spec.assertEqWith s "CR 901.15b and the Caldaia is still in the deck" (deckNames S.bob gone) [cardName "The Caldaia"]
 
-  -- docs/decisions.md, "Who owns a face-up card off the communal planar deck":
+  -- docs/decisions/who-owns-a-face-up-card-off-the-communal-planar-deck.md:
   -- bob turned up the starting Academy from alice's cards, so it is his, and
   -- leaves with him when he concedes on carol's turn. carol turns up Tazeem.
   Spec.it s "CR 901.15b a face-up card is owned by the planar controller who turned it up" $ do
@@ -895,7 +895,7 @@ grandMeleeSpec s registry =
 
         -- CR 807.4g: seat 4's departure designates seat 0's marker for removal (CR
         -- 807.4e), so as seat 0's turn ends its Tazeem goes to the bottom
-        -- (docs/decisions.md, "Where a removed turn marker's planes go"), before
+        -- (docs/decisions/where-a-removed-turn-markers-planes-go.md), before
         -- seat 5 begins its turn.
         Spec.it s "CR 807.4g a removed turn marker's plane goes to the bottom" $ do
           board <- meleePlanarBoard s registry 8 [(seat 0, ["Tazeem", "Naya"]), (seat 4, ["Academy at Tolaria West"])]
@@ -933,10 +933,10 @@ grandMeleeSpec s registry =
           Spec.assertEqWith s "the premise: seat 4's combat began after it" (fmap TurnRegisters.phase (registersOf 2 fourBegan)) (Just (Phase.Combat CombatStep.DeclareAttackers))
           Spec.assertEqWith s "CR 506.1 Glen Elendra's first target is the Bears" (fmap (Map.lookup yours) offers) [Just (Set.singleton (Recipient.ToCreature zeros))]
 
-        -- CR 807.4b / 901.14a: seat 4's starting Two Streams Facility triggers at
-        -- the first upkeep of marker 2's opening turn (docs/decisions.md, "Which
-        -- upkeep is the first of a Grand Melee game"), and only seats 3 to 5, in
-        -- seat 4's range, choose (CR 801.10, 901.13).
+        -- CR 807.4b / 901.14a: seat 4's starting Two Streams Facility triggers
+        -- at the first upkeep of marker 2's opening turn
+        -- (docs/decisions/which-upkeep-is-the-first-of-a-grand-melee-game.md),
+        -- and only seats 3 to 5, in seat 4's range, choose (CR 801.10, 901.13).
         Spec.it s "CR 807.4b a later Grand Melee starting plane has the first upkeep of the game" $ do
           board <- meleePlanarBoard s registry 8 [(seat 0, ["Tazeem"]), (seat 4, ["Two Streams Facility"])]
           let zeros = Melee.untilPhase Phase.PrecombatMain board

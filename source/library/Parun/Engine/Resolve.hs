@@ -1164,12 +1164,13 @@ asCostWhenNamed indexed cIdx body =
 -- of its CR 118.12 gate) and `after` -- CR 603.12's own test,
 -- `happenedBetween`. An optional one needs no such test: CR 608.2d already
 -- declines it where it is impossible (`exercises`), and a draw out of a
--- face-down pile names only a card it admits (docs/decisions.md, "A
--- resolution-time draw out of a face-down pile"). Parun.ResolveSpec's "CR
--- 118.12 Victimize with no creature to sacrifice returns nothing" proves it on
--- the spell loop, and "CR 118.12 Gristle Glutton with an empty hand draws
--- nothing" on the ability loop. The two CR 701.55d limb sites are a REGRESSION
--- FENCE: no "If you do" in data/cards/ hangs off a villainous limb.
+-- face-down pile names only a card it admits
+-- (docs/decisions/a-resolution-time-draw-out-of-a-face-down-pile.md).
+-- Parun.ResolveSpec's "CR 118.12 Victimize with no creature to sacrifice
+-- returns nothing" proves it on the spell loop, and "CR 118.12 Gristle Glutton
+-- with an empty hand draws nothing" on the ability loop. The two CR 701.55d
+-- limb sites are a REGRESSION FENCE: no "If you do" in data/cards/ hangs off a
+-- villainous limb.
 recordTaken :: Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool -> GameState.GameState -> GameState.GameState -> ClauseIndex.ClauseIndex -> Set.Set ClauseIndex.ClauseIndex -> Set.Set ClauseIndex.ClauseIndex
 recordTaken clause admitted before after cIdx ran =
   let happened = case Clause.optionality clause of

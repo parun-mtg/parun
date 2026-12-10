@@ -107,8 +107,8 @@ Finished 2026-11-30.
   and lost or changed none; every RIX name now has one. It restamped no
   card's Oracle text.
 - Owner review:
-  - No merged unit added a `docs/decisions.md` or
-    `docs/synthetic-readings.md` entry.
+  - No merged unit added a `docs/decisions/` or
+    `docs/synthetic-readings/` entry.
   - Wire-format changes: #10579 `CostComponent.ExileThis` folded into
     `MoveThisFrom {zone: Battlefield}`, 31 cards rewritten; #10581
     `Operand.YourCounters` renamed `Operand.Yours`, taking a

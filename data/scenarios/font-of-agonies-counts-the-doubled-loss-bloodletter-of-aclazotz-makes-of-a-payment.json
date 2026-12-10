@@ -61,7 +61,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 119.4 / 614.1: under Bloodletter of Aclazotz, Alice paying 2 life on Bob's turn loses 4, and Font of Agonies gets 4 blood counters",
-  "note": "See docs/decisions.md, \"How much life a replaced payment pays\". A count of 2 would be the charged amount rather than the loss.",
+  "note": "See docs/decisions/how-much-life-a-replaced-payment-pays.md. A count of 2 would be the charged amount rather than the loss.",
   "timeline": [
     {
       "do": {

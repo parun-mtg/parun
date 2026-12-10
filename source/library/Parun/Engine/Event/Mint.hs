@@ -70,7 +70,7 @@ placeObject pid mkObj dest position = do
 --
 -- Not routed through Event.changeZone for that shared reason: a zone change
 -- would announce a departure from a zone the card was never in.
--- docs/decisions.md, "Whether conjuring a card is a zone change".
+-- docs/decisions/whether-conjuring-a-card-is-a-zone-change.md.
 --
 -- The MATERIALIZATION only. A battlefield destination is an entry as well, and
 -- CR 616.1's loop and the CR 603.6a scan run after this rather than inside it --

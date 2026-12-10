@@ -70,4 +70,4 @@ Finished 2026-12-08.
   and restamped no card.
 - Owner review: wire-format changes: `LastKnown` (#11617, #11628),
   `EntryRewrite`, `RevealAnyNumber` and `Filter` (#11623), `CoEntering`
-  (#11631). No PR touched `docs/decisions.md`.
+  (#11631). No PR touched `docs/decisions/`.

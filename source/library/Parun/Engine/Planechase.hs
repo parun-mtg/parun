@@ -281,7 +281,7 @@ playersLeft before pids = do
 
 -- | CR 807.4g: a face-up plane or phenomenon card whose Grand Melee turn marker
 -- is gone goes to the bottom of its owner's planar deck, and nobody
--- planeswalks (docs/decisions.md, "Where a removed turn marker's planes go").
+-- planeswalks (docs/decisions/where-a-removed-turn-markers-planes-go.md).
 -- Nothing outside Grand Melee. Parun.PlanechaseSpec's "CR 807.4g a removed
 -- turn marker's plane goes to the bottom" proves it.
 markerlessToBottom :: Game.Type.Game ()
@@ -354,8 +354,8 @@ spentPhenomena waiting gs =
 -- Melee it comes under the turn marker given (Object.planarMarker).
 --
 -- Off the communal deck, the card keeps the owner CR 901.15b gave it there:
--- `pid`, the planar controller at every caller. See docs/decisions.md, "Who
--- owns a face-up card off the communal planar deck".
+-- `pid`, the planar controller at every caller. See
+-- docs/decisions/who-owns-a-face-up-card-off-the-communal-planar-deck.md.
 turnUpTop :: Maybe Natural.Type.Natural -> PlayerId.PlayerId -> Game.Type.Game (Maybe ObjectId.ObjectId)
 turnUpTop marker pid = do
   gs <- State.get
@@ -483,10 +483,9 @@ rollFor thrown cause pid = do
       let face = faceOf rolled
       chaos <- State.gets (PlayerEffect.isChaosRoll pid face)
       State.modify' (Event.recordEvent (GameEvent.PlanarDieRolled (PlanarDieRolled.MkPlanarDieRolled pid (Just face) cause)))
-      -- CR 901.9b: the chaos symbol makes chaos ensue, and so does a blank
-      -- roll Chaotic Aether makes a chaos roll, which stays a blank roll
-      -- (docs/decisions.md, "Whether Chaotic Aether's chaos roll is still a
-      -- blank roll").
+      -- CR 901.9b: the chaos symbol makes chaos ensue, and so does a blank roll
+      -- Chaotic Aether makes a chaos roll, which stays a blank roll
+      -- (docs/decisions/whether-chaotic-aethers-chaos-roll-is-still-a-blank-roll.md).
       Monad.when chaos (State.modify' (Event.recordEvent (GameEvent.ChaosEnsued Nothing)))
 
 -- | CR 901.8: the planeswalking ability, paired with each player, for

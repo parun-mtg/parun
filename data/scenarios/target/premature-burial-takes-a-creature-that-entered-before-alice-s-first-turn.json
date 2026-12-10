@@ -66,7 +66,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 608.2i Premature Burial takes a creature that entered before alice's first turn: with no last turn, the window has no lower bound",
-  "note": "Bob casts Grizzly Bears on turn 1, before alice has had a turn, and alice's Premature Burial destroys them on her turn 2. The reading is docs/decisions.md's entry on what the window spans before your first turn; the Bears are the only legal target, so no target prompt is asked.",
+  "note": "Bob casts Grizzly Bears on turn 1, before alice has had a turn, and alice's Premature Burial destroys them on her turn 2. The reading is docs/decisions/what-since-your-last-turn-ended-spans-before-your-first-turn.md; the Bears are the only legal target, so no target prompt is asked.",
   "timeline": [
     {
       "do": {

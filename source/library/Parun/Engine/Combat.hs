@@ -197,11 +197,11 @@ skipEmptyCombat gs =
 -- The seat and not the nearest survivor: CR 803.1a's second sentence says that
 -- if the nearest opponent to the left is more than one seat away the player
 -- can't attack, so the adjacent SEAT being empty is no attack rather than a
--- fallback to whoever is beyond it. That is what filtering the neighbouring seat
--- through the still-playing list expresses -- Game.turnOrderFrom keeps a departed
--- seat, so it is the emptied seat itself that is named and then dropped. Later
--- turns too: docs/decisions.md, "Whether attack left closes up over a seat that
--- emptied".
+-- fallback to whoever is beyond it. That is what filtering the neighbouring
+-- seat through the still-playing list expresses -- Game.turnOrderFrom keeps a
+-- departed seat, so it is the emptied seat itself that is named and then
+-- dropped. Later turns too:
+-- docs/decisions/whether-attack-left-closes-up-over-a-seat-that-emptied.md.
 --
 -- CR 801.3 cuts the same list to the opponents within the attacking player's range
 -- of influence, and so needs no clause for planeswalkers and battles either; no
@@ -238,8 +238,8 @@ attackableBy pid gs =
         -- CR 809.3c: either neighbour, over CR 801.2c's seats rather than the
         -- roster (Game.neighbours), so a seat emptied before this turn has
         -- closed up. Under shared team turns each attacking player's own
-        -- neighbours: docs/decisions.md, "Whether an Emperor game's shared
-        -- team turns keep the adjacent attack".
+        -- neighbours:
+        -- docs/decisions/whether-an-emperor-games-shared-team-turns-keep-the-adjacent-attack.md.
         Just AttackOption.Adjacent -> beside opponents
         -- Exhaustive rather than a wildcard, so a further attack option is named
         -- by -Werror here instead of silently inheriting CR 507.1's
@@ -377,8 +377,8 @@ targetDefender target gs = case target of
 -- player's list alone. Folded onto every list instead, CR 802.4b's separate
 -- judgement of each player's blocks let two players block it at once.
 -- Parun.PlaneswalkerCombatSpec's SplitDefendingPlayer group is the three-seat
--- board that tells the readings apart. docs/decisions.md, "Who may block a
--- creature attacking nothing".
+-- board that tells the readings apart.
+-- docs/decisions/who-may-block-a-creature-attacking-nothing.md.
 --
 -- A creature attacking a player who has left the game keeps naming that player,
 -- who defends nothing any more, so it is on no list: CR 800.4e drops its damage,
@@ -1819,7 +1819,7 @@ blockCeilingGiven board pid gs =
       arity = blockArityGiven candidates gs
       -- CR 509.1 / Camouflage: each pile's creature able to block the attacker
       -- the pile was assigned to does so, read as one requirement per pair
-      -- (docs/decisions.md, "Camouflage's piles are block requirements").
+      -- (docs/decisions/camouflages-piles-are-block-requirements.md).
       piled :: Map.Map (ObjectId.ObjectId, ObjectId.ObjectId) Natural.Type.Natural
       piled = case Combat.pileBlocks (TurnRegisters.combat (GameState.turn gs)) of
         Nothing -> Map.empty
@@ -2072,7 +2072,7 @@ becomeBlockedAlone oid gs =
 -- printed words ask: "all creatures that the other is blocked by", one creature
 -- at a time. Rule 509.1b's SET-shaped restrictions (menace, CR 702.111b;
 -- Charging Rhino) are asked too, over each target's blockers after the switch
--- (docs/decisions.md, "What a creature an effect makes block may block").
+-- (docs/decisions/what-a-creature-an-effect-makes-block-may-block.md).
 --
 -- The DEPARTED attacker keeps its key, which is CR 509.1h: a creature remains
 -- blocked even when every creature blocking it is gone, and CR 510.1c then
@@ -2286,12 +2286,12 @@ removeUnblocking oid gs =
 
 -- CR 509.3a's effect road for ONE creature (False Orders): it blocks an
 -- attacking creature `chooser` picks. The candidates are the attackers it could
--- block (docs/decisions.md, "What a creature an effect makes block may
--- block"): canBlock and pairAllowed, Sorrow's Path's gate, plus the
--- per-attacker counts of blockerCountsAllowedGiven, over attackers attacking
--- its controller, a planeswalker they control or a battle they protect (CR
--- 509.1a), less any it already blocks (CR 509.3b). Through
--- Game.chooseAmong, so elided at one candidate and a no-op at none.
+-- block (docs/decisions/what-a-creature-an-effect-makes-block-may-block.md):
+-- canBlock and pairAllowed, Sorrow's Path's gate, plus the per-attacker counts
+-- of blockerCountsAllowedGiven, over attackers attacking its controller, a
+-- planeswalker they control or a battle they protect (CR 509.1a), less any it
+-- already blocks (CR 509.3b). Through Game.chooseAmong, so elided at one
+-- candidate and a no-op at none.
 --
 -- Its events are exchangeBlocks': BecameBlocking per pair, BlocksDeclared when
 -- it was not a blocking creature (CR 509.3a), and AttackerBlocked for an
@@ -2463,9 +2463,8 @@ noteAttackingNothing gs =
       -- was a battle too while this creature attacked it (attackedControlledBy
       -- holds an entry only then) and has stopped being one is removed unless
       -- its protector controls it. CR 310.9g keeps the protector to compare;
-      -- one with no protector is removed (docs/synthetic-readings.md, "Whether
-      -- an attacked planeswalker that stops being an unprotected battle is
-      -- removed from combat").
+      -- one with no protector is removed
+      -- (docs/synthetic-readings/whether-an-attacked-planeswalker-that-stops-being-an-unprotected-battle-is-removed-from-combat.md).
       walkerUnprotected attacker pw =
         Map.member attacker (Combat.attackedControlledBy c)
           && not (Battle.isBattle (Projection.project pw gs))
@@ -3178,9 +3177,9 @@ attemptAttackDeclaration perform pid asked forced rejected = do
             -- player becomes an attacking creature. After the payment, which is
             -- the rules' own order, and which can sacrifice a chosen creature
             -- (Ashnod's Altar, Exalted Dragon's land). One that left never
-            -- attacked, so it leaves CR 508.1a's record too and every event below
-            -- is over `survivors` (docs/decisions.md, "Attacks alone after a
-            -- sacrificed co-attacker").
+            -- attacked, so it leaves CR 508.1a's record too and every event
+            -- below is over `survivors`
+            -- (docs/decisions/attacks-alone-after-a-sacrificed-co-attacker.md).
             do
               gsPaid <- State.get
               let survivors = filter (\oid -> stillChosen (attackerOf oid) oid gsPaid) attacking
@@ -3505,13 +3504,13 @@ putOntoBattlefieldAttacking choice oid = do
       -- CR 801.3 / 508.4: under shared team turns, only the targets within
       -- the creature's own controller's reach.
       targets = filter (withinControllerReach oid gs) (declarableTargets gs)
-      -- CR 702.116a's "that player or a planeswalker they control", narrowing the
-      -- CR 508.4 candidates above rather than the board: a planeswalker no
+      -- CR 702.116a's "that player or a planeswalker they control", narrowing
+      -- the CR 508.4 candidates above rather than the board: a planeswalker no
       -- defending player controls is not among them to begin with, and a battle
       -- that seat protects is not "a planeswalker they control". An empty
-      -- narrowing takes CR 508.4a's no-op below, by analogy, the creature entering
-      -- unattacking (docs/decisions.md, "Whether a myriad token attacks an opponent
-      -- who is not a defending player").
+      -- narrowing takes CR 508.4a's no-op below, by analogy, the creature
+      -- entering unattacking
+      -- (docs/decisions/whether-a-myriad-token-attacks-an-opponent-who-is-not-a-defending-player.md).
       narrowed = case choice of
         AttackChoice.Any -> targets
         AttackChoice.Specified _ -> targets
@@ -3635,8 +3634,8 @@ joinAttack chooser alongside oid = do
 -- (Capricopian's ruling that "whenever this creature attacks" does not
 -- trigger).
 --
--- Its band moves with it (CR 702.22d, 702.22e): docs/decisions.md, "A
--- reselected attacker takes its band along".
+-- Its band moves with it (CR 702.22d, 702.22e):
+-- docs/decisions/a-reselected-attacker-takes-its-band-along.md.
 reselectAttack :: Set.Set AttackTargetKind.AttackTargetKind -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 reselectAttack kinds chooser oid = do
   gs <- State.get
@@ -3935,8 +3934,7 @@ pileBlocksFor declarers = do
 -- CR 613.11 / 509.1a: who divides `p`'s creatures into piles -- `p`, as
 -- Camouflage says, unless a later row hands `p`'s choice of blockers to its
 -- controller (Odric, Master Tactician), applying after the piles' row in
--- timestamp order (docs/decisions.md, "Camouflage's piles are block
--- requirements").
+-- timestamp order (docs/decisions/camouflages-piles-are-block-requirements.md).
 pileChooser :: PlayerId.PlayerId -> Game.Type.Game PlayerId.PlayerId
 pileChooser p = do
   gs <- State.get

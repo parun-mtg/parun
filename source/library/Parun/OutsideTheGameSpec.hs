@@ -713,10 +713,11 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
   -- CR 601.2a over CR 730.4: Spawnsire of Ulamog's {20} casts Eldrazi cards
   -- alice owns from outside the game, and in a subgame that reaches her
   -- main-game permanents. A melded Hanweir, the Writhing Township is an Eldrazi
-  -- Ooze, but one object of two cards, and a cast moves one card: nothing stands
-  -- in for it (docs/decisions.md, "Whether a subgame's play permission reaches a
-  -- merged main-game permanent"). Her main-game Breaker of Armies is one card,
-  -- and is cast. The answerer casts the township whenever it is offered.
+  -- Ooze, but one object of two cards, and a cast moves one card: nothing
+  -- stands in for it
+  -- (docs/decisions/whether-a-subgames-play-permission-reaches-a-merged-main-game-permanent.md).
+  -- Her main-game Breaker of Armies is one card, and is cast. The answerer
+  -- casts the township whenever it is offered.
   Spec.it s "CR 601.2a/730.4 Spawnsire of Ulamog in a subgame cannot cast a melded main-game Hanweir, and casts a lone main-game Eldrazi" $ do
     mountain <- S.printingOf s registry "Mountain"
     wastes <- S.printingOf s registry "Wastes"
@@ -1041,8 +1042,8 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 903.11: in a Commander game her hand gets nothing" (printingsIn Zone.Hand S.alice (resolveWish exercising wishId (withZirda commanded))) []
     Spec.assertEqWith s "with no commander the same wish brings Zirda in" (printingsIn Zone.Hand S.alice (resolveWish exercising wishId (withZirda board))) [zirda]
   -- CR 730.2c / 903.11: a subgame of a Commander game is one, so its wish
-  -- reaches no main-game card either. docs/decisions.md, "Whether a subgame of a
-  -- Commander game is one".
+  -- reaches no main-game card either.
+  -- docs/decisions/whether-a-subgame-of-a-commander-game-is-one.md.
   Spec.it s "CR 730.2c/903.11 a wish in a subgame of a Commander game reaches no main-game creature" $ do
     bear <- S.printingOf s registry "Prodigal Sorcerer"
     shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"

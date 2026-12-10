@@ -125,8 +125,8 @@ Finished 2026-12-03.
   Scribe (#10823). No existing row changed, and no card's Oracle text was
   restamped.
 - Owner review:
-  - No merged unit added a `docs/decisions.md` or
-    `docs/synthetic-readings.md` entry.
+  - No merged unit added a `docs/decisions/` or
+    `docs/synthetic-readings/` entry.
   - Wire-format changes: #10812 `CounterTrigger.kind` gained the
     `OfPlayerKind` tag (`OfKind` and `OfAnyKind` decode unchanged); #10823
     `CounterTrigger.scope`, defaulted with no key.

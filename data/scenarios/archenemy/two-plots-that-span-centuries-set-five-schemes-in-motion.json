@@ -85,7 +85,7 @@
     "step": "Upkeep"
   },
   "description": "Two Plots That Span Centuries set five schemes in motion",
-  "note": "docs/decisions.md, \"Two Plots That Span Centuries set five schemes in motion\". My Laughter Echoes resolves first and sets Plots in motion again, so Plots' ability resolves twice. On turn 3 one effect makes the turn-based action three schemes, and the other makes the first of those three more: five come off the deck, one at a time.",
+  "note": "docs/decisions/two-plots-that-span-centuries-set-five-schemes-in-motion.md. My Laughter Echoes resolves first and sets Plots in motion again, so Plots' ability resolves twice. On turn 3 one effect makes the turn-based action three schemes, and the other makes the first of those three more: five come off the deck, one at a time.",
   "timeline": [
     {
       "do": {

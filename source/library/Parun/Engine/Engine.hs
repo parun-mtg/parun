@@ -582,16 +582,16 @@ discardToHandSize pid = do
         -- One event group: rule 514.1's discard is one action.
         Event.simultaneously (Monad.mapM_ (Event.discard (Resolve.settleWith playSubgame) DiscardCause.Ordinary pid) toDiscard)
 
--- CR 103.8a: in a two-player game the player who plays first skips the draw step
--- of their first turn; CR 103.8b / 810.6, in Two-Headed Giant the team who plays
--- first does, every member of it being an active player on that turn (CR
+-- CR 103.8a: in a two-player game the player who plays first skips the draw
+-- step of their first turn; CR 103.8b / 810.6, in Two-Headed Giant the team who
+-- plays first does, every member of it being an active player on that turn (CR
 -- 805.4a); CR 103.8c and CR 800.7, in other multiplayer games nobody does. CR
--- 800.1 makes a multiplayer game one that BEGINS with more than two players, and
--- seating is the permanent roster, so a three-player game down to two
--- survivors still does not skip. The whole step is skipped (CR 500.11), not just
--- its draw: runStep asks this ahead of the replacement system. Every draw step
--- of that turn, a CR 500.8 added one included (docs/decisions.md, "Whether an
--- added draw step on the first turn is skipped").
+-- 800.1 makes a multiplayer game one that BEGINS with more than two players,
+-- and seating is the permanent roster, so a three-player game down to two
+-- survivors still does not skip. The whole step is skipped (CR 500.11), not
+-- just its draw: runStep asks this ahead of the replacement system. Every draw
+-- step of that turn, a CR 500.8 added one included
+-- (docs/decisions/whether-an-added-draw-step-on-the-first-turn-is-skipped.md).
 skipsDraw :: GameState.GameState -> Bool
 skipsDraw gs =
   Turn.isFirstTurnOfGame gs
@@ -950,8 +950,8 @@ triggeredEvent :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (Batt
 triggeredEvent samples gs pending =
   let -- CR 603.6a: the permanent whose entering the firing event was, by
       -- Parun.Engine.Event.Trigger's reading for Yarok, the Desecrated
-      -- (docs/decisions.md, "A silenced entry silences its departure" and "An
-      -- entry's own triggers are the zone change's").
+      -- (docs/decisions/a-silenced-entry-silences-its-departure.md and
+      -- docs/decisions/an-entrys-own-triggers-are-the-zone-changes.md).
       entrantOf logged = foldMap (Set.singleton . ZoneChange.object) (Game.enteredBattlefieldChange (LoggedEvent.event logged))
    in GameEvent.AbilityTriggered
         AbilityTriggered.MkAbilityTriggered
@@ -1001,7 +1001,7 @@ perGameRecord pending = case TriggeredAbility.limit (PendingTrigger.ability pend
 -- when they hold priority in another running turn's window and no object on
 -- a stack caused it to trigger, the worked turn's offered first and the rest
 -- in the order the turns take units (runMarkedUnit); otherwise on the worked
--- turn's (docs/decisions.md, "Which stack a Grand Melee trigger goes on").
+-- turn's (docs/decisions/which-stack-a-grand-melee-trigger-goes-on.md).
 -- One put on a parked stack restarts that stack's passes (CR 117.4). An
 -- object on a parked stack causes nothing, so only the worked turn's
 -- TurnRegisters.stackCaused is read. Parun.GrandMeleeSpec's "CR 807.5b a
@@ -1525,10 +1525,10 @@ settleHanding = snd <$> performSettleHanding
 -- Ends by closing CR 701.20a's window for a revealed card whose ability was not
 -- put on the stack: a player would receive priority now.
 --
--- In Grand Melee the log scanned is the worked turn's, so a trigger goes on
--- the stack of the turn in which its event happened unless CR 807.5b lets its
--- controller choose (placeChosen; docs/decisions.md, "Which stack a Grand
--- Melee trigger goes on").
+-- In Grand Melee the log scanned is the worked turn's, so a trigger goes on the
+-- stack of the turn in which its event happened unless CR 807.5b lets its
+-- controller choose (placeChosen;
+-- docs/decisions/which-stack-a-grand-melee-trigger-goes-on.md).
 performSettle :: Game.Type.Game Bool
 performSettle = fst <$> performSettleHanding
 
@@ -1727,7 +1727,7 @@ grantAfterSettle standing holder = do
 -- on `before`. The pass count restarts (CR 117.4), unless CR 734.1 reversed
 -- the action whole -- noted in Bookkeeping.undone, no mana ability it
 -- activated kept -- which leaves the passes before it standing (CR 734.2).
--- See docs/decisions.md, "Whether a reversed action restarts the pass count".
+-- See docs/decisions/whether-a-reversed-action-restarts-the-pass-count.md.
 grantAfterAction :: GameState.GameState -> PlayerId.PlayerId -> Game.Type.Game (Maybe (Snapshot.Snapshot, GameState.GameState))
 grantAfterAction before p = do
   after <- State.get
@@ -1840,13 +1840,13 @@ priorityDecision handed trail = do
                       -- CR 800.4a: priority passes to the next still-playing
                       -- player; nextStillPlaying looks `p` up in the full
                       -- seating order, so it finds the successor even though
-                      -- leaveGame has already run. The pass count restarts
-                      -- (CR 117.4); the CR does not settle that directly,
-                      -- but not resetting risks resolving a spell a player
-                      -- would have responded to. See docs/decisions.md,
-                      -- "Whether a concession restarts the pass count".
-                      -- CR 117.5: the departure changed the board, so the
-                      -- next player's priority waits on a settle.
+                      -- leaveGame has already run. The pass count restarts (CR
+                      -- 117.4); the CR does not settle that directly, but not
+                      -- resetting risks resolving a spell a player would have
+                      -- responded to. See
+                      -- docs/decisions/whether-a-concession-restarts-the-pass-count.md.
+                      -- CR 117.5: the departure changed the board, so the next
+                      -- player's priority waits on a settle.
                       next <-
                         State.gets
                           ( \g ->
@@ -2364,9 +2364,9 @@ takeMarkedTurn = do
   beginReady
 
 -- CR 807.4b / 807.4d: begin the turn of each marker with none under way whose
--- holder can begin, in number order (docs/decisions.md, "In what order Grand
--- Melee's running turns are asked"), and the first such marker regardless
--- when no turn would otherwise run.
+-- holder can begin, in number order
+-- (docs/decisions/in-what-order-grand-melees-running-turns-are-asked.md), and
+-- the first such marker regardless when no turn would otherwise run.
 beginReady :: Game.Type.Game ()
 beginReady = do
   gs <- State.get
@@ -2382,15 +2382,14 @@ beginReady = do
 -- 702.26n).
 --
 -- CR 500.11: a skipped turn passes its marker on as at the end of a turn
--- (docs/decisions.md, "Where a skipped Grand Melee turn leaves its marker").
+-- (docs/decisions/where-a-skipped-grand-melee-turn-leaves-its-marker.md).
 beginMarked :: TurnMarker.TurnMarker -> Game.Type.Game ()
 beginMarked marker = do
   State.modify' (workOn (TurnMarker.number marker))
   gs <- State.get
   let pid = TurnMarker.holder marker
       (entry, begun) = GrandMelee.begin marker gs
-      -- docs/decisions.md, "When a departed Grand Melee player's turn would
-      -- have begun".
+      -- docs/decisions/when-a-departed-grand-melee-players-turn-would-have-begun.md.
       departedSeats = GrandMelee.departedRightOf pid begun
   State.put (List.foldl' (flip wouldHaveBegun) begun departedSeats)
   begins <- Event.beginsPhase (SkipWindow.WholeTurn (maybe TurnKind.AnyTurn (const TurnKind.ExtraTurn) entry)) pid
@@ -2438,7 +2437,7 @@ unbegunRegisters gs =
 -- CR 807.4b / 807.5: one unit of one running Grand Melee turn -- a step's
 -- start, one priority decision, or a step's end -- the turns taking units in
 -- marker-number order, round and round from the turn worked last
--- (docs/decisions.md, "In what order Grand Melee's running turns are asked").
+-- (docs/decisions/in-what-order-grand-melees-running-turns-are-asked.md).
 -- Every marker whose holder can begin has begun first, the last to begin
 -- being the one worked. A turn running alone takes its step whole, as runStep
 -- does outside the variant. A priority holder reached with priority for
@@ -2622,10 +2621,10 @@ beginTurn extra pid = newTurn extra pid . closeTurn
 
 -- CR 500.7 / 608.2i: GameState.turn is over. Its log and tallies join the
 -- game-long records, and it is left as a turn that has not begun holds it, for
--- newTurn. Grand Melee closes a turn as it ends
--- (takeMarkedTurn), so its "last turn" is the one that ended most recently
--- (docs/decisions.md, "What "this turn" and "last turn" read in Grand
--- Melee"); every other game, as the next begins (beginTurn).
+-- newTurn. Grand Melee closes a turn as it ends (takeMarkedTurn), so its "last
+-- turn" is the one that ended most recently
+-- (docs/decisions/what-this-turn-and-last-turn-read-in-grand-melee.md); every
+-- other game, as the next begins (beginTurn).
 closeTurn :: GameState.GameState -> GameState.GameState
 closeTurn gs =
   let -- `gs` still holds the OUTGOING active players.
@@ -2726,8 +2725,7 @@ newTurn extra pid gs =
       -- shared team turns option.
       takers = filter (Turn.sharesTurn gs pid) (GameState.seating gs)
       -- CR 500.1 / Topsy Turvy: the order of the turn's phases, fixed as it
-      -- begins (docs/decisions.md, "When reversing a turn's phases takes
-      -- effect").
+      -- begins (docs/decisions/when-reversing-a-turns-phases-takes-effect.md).
       reversed = PlayerEffect.phasesReversed pid gs
       -- CR 807.4b: the players taking a parked Grand Melee turn, whose
       -- control (CR 724.1b) runs on through this one's beginning.
@@ -2965,10 +2963,11 @@ skipWholePhase phase = do
 -- end of combat" effects though its last step is skipped (Resolve's EndCombatPhase
 -- arm). CR 725.1d skips nothing here, routing an ended turn THROUGH the cleanup step.
 --
--- Run whole here by reading (docs/synthetic-readings.md, "Whether a skipped
--- ending phase removes marked damage"): CR 611.2a ends the durations with the
--- turn, and CR 614.10a alone would leave the damage, so a 5/4 with 3 marked damage
--- whose pump ended alone would revert to a 2/1 that CR 704.5g destroys. Scenario
+-- Run whole here by reading
+-- (docs/synthetic-readings/whether-a-skipped-ending-phase-removes-marked-damage.md):
+-- CR 611.2a ends the durations with the turn, and CR 614.10a alone would leave
+-- the damage, so a 5/4 with 3 marked damage whose pump ended alone would revert
+-- to a 2/1 that CR 704.5g destroys. Scenario
 -- cr-514-2-a-pumped-creature-with-damage-marked-on-it-neither-dies-to-its-own-shrinking
 -- pins the reading.
 --
@@ -2984,8 +2983,7 @@ skipWholePhase phase = do
 -- cr-514-2-retained-mana-is-not-spendable-once-the-skipped-turn-is-over proves that.
 --
 -- In Grand Melee, every permanent and pool, other turns running or not
--- (docs/decisions.md, "Whether Grand Melee's cleanup and pool emptying reach
--- every turn").
+-- (docs/decisions/whether-grand-melees-cleanup-and-pool-emptying-reach-every-turn.md).
 --
 -- One event group (Event.simultaneously), whose control changes are sampled
 -- inside it: a "this turn" delayed trigger the sweep ends sees them, its

@@ -106,7 +106,7 @@ substitutes candidate = case ReplacementCandidate.controller candidate of
 -- reflipping either leaving the same flip, `keepCoin`'s posture; the scenario
 -- coin/cr-705-1-goblin-bookie-is-asked-once-over-krark-s-thumb-s-coins-showing-the-same-face
 -- proves it.
--- docs/decisions.md, "What Goblin Bookie's reflip is", says why a reflip is
+-- docs/decisions/what-goblin-bookies-reflip-is.md, says why a reflip is
 -- neither a new flip nor called again.
 settleCoins :: (PlayerId.PlayerId -> NonEmpty.NonEmpty CoinFace.CoinFace -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> Throw.Throw -> Maybe CoinFace.CoinFace -> [StatedFlip.StatedFlip] -> Game.Type.Game [(CoinFace.CoinFace, Bool, GameEvent.GameEvent)]
 settleCoins reflip flipper settled called stated = do

@@ -10,6 +10,6 @@ data RollEnd
     Highest
   | -- | The one player whose result was the lowest, the players tied for it
     -- rerolling until one is (Ricochet's "reroll to break ties, if
-    -- necessary"; docs/decisions.md, "Who rerolls Ricochet's tie").
+    -- necessary"; docs/decisions/who-rerolls-ricochets-tie.md).
     LowestBreakingTies
   deriving (Bounded, Enum, Eq, Ord, Show)

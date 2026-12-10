@@ -75,7 +75,7 @@
     "step": "PrecombatMain"
   },
   "description": "Molten Impact's boon deals its damage as the red sorcery under Torbran",
-  "note": "Torbran makes the sorcery's 4 into 6 at the 2/2 Bears, noting 4. The boon's damage is the sorcery's (docs/decisions.md, \"Which object a one-time boon's damage comes from\"), a red source alice controls, so Torbran makes its 4 into 6 and the 6/6 Dreadmaw dies.",
+  "note": "Torbran makes the sorcery's 4 into 6 at the 2/2 Bears, noting 4. The boon's damage is the sorcery's (docs/decisions/which-object-a-one-time-boons-damage-comes-from.md), a red source alice controls, so Torbran makes its 4 into 6 and the 6/6 Dreadmaw dies.",
   "timeline": [
     {
       "do": {

@@ -63,7 +63,7 @@
     "turn": 3
   },
   "description": "CR 504.1 / 614.5: Aladdin's Lamp replaces alice's normal draw, which Chains of Mephistopheles exempts, and the draw it makes is a new one, which Chains takes",
-  "note": "docs/decisions.md, \"Which draw is the first one drawn in a draw step\". An inner draw inheriting the normal draw's exemption would raise no ChooseDiscard and leave the Grizzly Bears in hand.",
+  "note": "docs/decisions/which-draw-is-the-first-one-drawn-in-a-draw-step.md. An inner draw inheriting the normal draw's exemption would raise no ChooseDiscard and leave the Grizzly Bears in hand.",
   "timeline": [
     {
       "do": {

@@ -2539,28 +2539,29 @@ eventTriggersGiven scope standing events gs =
             pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.unions [Binding.triggeredCostRecord bindings, devouredRecord gs oid ab, arrivalsIfRead ab (Event.Binding.eventBindingsOver board gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event)]) Nothing (Just logged) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (delayedAsTriggered board oid gs) Nothing
             -- CR 603.2d: a permanent entering may make an ability of a
             -- permanent trigger additional times (Yarok, the Desecrated),
-            -- whichever side of the move its condition names (docs/decisions.md,
-            -- "A silenced entry silences its departure"), but not an event
-            -- riding the entry (docs/decisions.md, "An entry's own triggers are
-            -- the zone change's"); so may a creature dying (Teysa Karlov), for
-            -- every card the death puts into a graveyard, a melded or merged
-            -- creature's second included (CR 713.8, 731.3), but
-            -- not an event causing the death, a sacrifice being its own
-            -- (GameEvent.PermanentSacrificed, Teysa's ruling). Whose abilities
-            -- it doubles is the effect's (EntriesTrigger.bearers): a permanent
-            -- for Yarok and Teysa (CR 110.1), so not a card in a graveyard
-            -- watching lands enter (Bloodghast), and The Masamune's creature
-            -- and its controller's emblems (CR 114.4). A "triggers only
-            -- once" limit still caps the instances: the additional instance is a
-            -- second triggering (Yarok's ruling of 2019-07-12), and CR 101.2 puts
-            -- the limit over it. Delayed and reflexive triggers
-            -- are gathered elsewhere and never multiplied, as CR 603.2d asks.
-            -- Each effect adds its own, so one that names the bearer (Sanctum
-            -- of All) adds to one that names the entry. So may a creature
-            -- attacking (Windcrag Siege), counted over the creatures whose
-            -- attacking was the event (Binding.attackCausers, Firebender
-            -- Ascension's reading). So may the controller gaining life (Dr.
-            -- Beverly Crusher), the gain being the event.
+            -- whichever side of the move its condition names
+            -- (docs/decisions/a-silenced-entry-silences-its-departure.md),
+            -- but not an event riding the entry
+            -- (docs/decisions/an-entrys-own-triggers-are-the-zone-changes.md);
+            -- so may a creature dying (Teysa Karlov), for every card the death
+            -- puts into a graveyard, a melded or merged creature's second
+            -- included (CR 713.8, 731.3), but not an event causing the death, a
+            -- sacrifice being its own (GameEvent.PermanentSacrificed, Teysa's
+            -- ruling). Whose abilities it doubles is the effect's
+            -- (EntriesTrigger.bearers): a permanent for Yarok and Teysa (CR
+            -- 110.1), so not a card in a graveyard watching lands enter
+            -- (Bloodghast), and The Masamune's creature and its controller's
+            -- emblems (CR 114.4). A "triggers only once" limit still caps the
+            -- instances: the additional instance is a second triggering
+            -- (Yarok's ruling of 2019-07-12), and CR 101.2 puts the limit over
+            -- it. Delayed and reflexive triggers are gathered elsewhere and
+            -- never multiplied, as CR 603.2d asks. Each effect adds its own, so
+            -- one that names the bearer (Sanctum of All) adds to one that names
+            -- the entry. So may a creature attacking (Windcrag Siege), counted
+            -- over the creatures whose attacking was the event
+            -- (Binding.attackCausers, Firebender Ascension's reading). So may
+            -- the controller gaining life (Dr. Beverly Crusher), the gain being
+            -- the event.
             additional (cond, ab) =
               Match.additionalTriggers gs (controllerFor cond) oid ab (LoggedEvent.group logged) (looksBack cond)
                 + Match.additionalAttackTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) (Event.Binding.attackCausers board gs oid (controllerFor cond) cond event)

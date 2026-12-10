@@ -1,6 +1,6 @@
 {
   "description": "CR 603.10a / 613.11 Hushwing Gryff silences a reanimated card's own leaves-your-graveyard trigger",
-  "note": "Oglor's upkeep look buries Goblin Piker, which perpetually gains \"when this card leaves your graveyard\"; Zombify then moves it onto the battlefield under bob's Gryff. That move is the Piker entering, so its own departure trigger is silenced too (docs/decisions.md, \"A silenced entry silences its departure\") and no Zombie is made.",
+  "note": "Oglor's upkeep look buries Goblin Piker, which perpetually gains \"when this card leaves your graveyard\"; Zombify then moves it onto the battlefield under bob's Gryff. That move is the Piker entering, so its own departure trigger is silenced too (docs/decisions/a-silenced-entry-silences-its-departure.md) and no Zombie is made.",
   "board": {
     "active": "alice",
     "step": "Untap",

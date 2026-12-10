@@ -1,6 +1,6 @@
 {
   "description": "CR 614.1a Growing Dread puts a +1/+1 counter on a Craw Wurm Illusionary Mask turns face up instead of being dealt a Lightning Bolt's damage",
-  "note": "The masked Craw Wurm scenario beside it, with Growing Dread on alice's side: the Mask's replacement names no player, and alice, the Wurm's controller, turns it face up (docs/decisions.md, \"Who turns up a creature Illusionary Mask's effect turns face up\").",
+  "note": "The masked Craw Wurm scenario beside it, with Growing Dread on alice's side: the Mask's replacement names no player, and alice, the Wurm's controller, turns it face up (docs/decisions/who-turns-up-a-creature-illusionary-masks-effect-turns-face-up.md).",
   "board": {
     "seats": [
       {

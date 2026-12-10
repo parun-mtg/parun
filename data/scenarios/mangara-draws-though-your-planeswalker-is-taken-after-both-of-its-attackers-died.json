@@ -244,7 +244,7 @@
     "step": "PrecombatMain"
   },
   "description": "Mangara, the Diplomat still draws when your planeswalker changes controllers after both creatures attacking it died.",
-  "note": "docs/decisions.md, \"The seat of a departed attacker's planeswalker\": both Bears at Garruk are Bolted, then bob takes Garruk with Word of Seizing. They left attacking a planeswalker alice controlled, so losing it takes nothing away: a draw.",
+  "note": "docs/decisions/the-seat-of-a-departed-attackers-planeswalker.md: both Bears at Garruk are Bolted, then bob takes Garruk with Word of Seizing. They left attacking a planeswalker alice controlled, so losing it takes nothing away: a draw.",
   "timeline": [
     {
       "do": {

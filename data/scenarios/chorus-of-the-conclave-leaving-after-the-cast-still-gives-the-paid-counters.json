@@ -116,7 +116,7 @@
     "step": "PrecombatMain"
   },
   "description": "Chorus of the Conclave returned to hand while the Grizzly Bears it was paid for are on the stack still gives them their two +1/+1 counters",
-  "note": "Two paid as the Bears are cast; Unsummon then returns Chorus before the Bears resolve. The counters were fixed as the cost was paid (docs/decisions.md, \"Whether Chorus of the Conclave's counters need Chorus as the creature enters\").",
+  "note": "Two paid as the Bears are cast; Unsummon then returns Chorus before the Bears resolve. The counters were fixed as the cost was paid (docs/decisions/whether-chorus-of-the-conclaves-counters-need-chorus-as-the-creature-enters.md).",
   "timeline": [
     {
       "do": {

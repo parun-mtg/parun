@@ -60,7 +60,7 @@ Finished 2026-11-26.
   cards, Hit It! and B'Elanna Torres, Scrapper, as #9825 and #9837 saw;
   both reverted, since their abilities still say the old wording.
 - Owner review:
-  - `docs/decisions.md`: no PVAN PR added or changed an entry.
+  - `docs/decisions/`: no PVAN PR added or changed an entry.
   - Wire-format changes: none. #9825 widened tooling only
     (`candidates.jq` keeps a vanguard card with its modifiers, `parun
     translate` reads mtgish's `Vanguard` lines, `Ingest.reprint` stamps the

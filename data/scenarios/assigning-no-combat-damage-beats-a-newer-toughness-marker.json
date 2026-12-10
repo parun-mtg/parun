@@ -93,7 +93,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Assigning none beats a newer assigns-toughness effect (docs/decisions.md, \"Whether assigning no combat damage beats assigning toughness\")",
+  "description": "Assigning none beats a newer assigns-toughness effect (docs/decisions/whether-assigning-no-combat-damage-beats-assigning-toughness.md)",
   "note": "Vedalken Orrery casts Gauntlets of Light after the may resolves: the Pass leaves the trigger to resolve first, and the Giant is still 3/3 before the cast. The pair of the older board.",
   "timeline": [
     {

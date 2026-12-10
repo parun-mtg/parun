@@ -495,7 +495,7 @@ spec s registry = Spec.describe s "Vanguard" $ do
     Spec.assertEqWith s "so she drew no card on that turn, holding the seven she kept" (handOf S.alice none) 7
     Spec.assertEqWith s "bob, under no vanguard, drew on his turn" (length (Game.zoneMembers Zone.Library S.bob none)) 22
 
-  -- docs/decisions.md, "When a vanguard's game-start actions are taken": with
+  -- docs/decisions/when-a-vanguards-game-start-actions-are-taken.md: with
   -- the starting life totals (CR 103.4), before CR 103.6's opening-hand
   -- actions, so no Leyline of Vitality alice began the game with sees her Elf
   -- enter. The proof is the Elf beside seven Leylines and no life gained.

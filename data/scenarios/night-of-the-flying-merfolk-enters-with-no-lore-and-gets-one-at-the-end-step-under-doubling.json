@@ -60,7 +60,7 @@
       }
     }
   ],
-  "note": "Bedtime story: no lore counter as it enters, so none for Doubling Season to double, and none by the postcombat main phase. The end step's counter is a turn-based action (docs/decisions.md, \"Bedtime story's lore counter is a turn-based action\"), so Doubling Season leaves it at one and only chapter I fires; its two Merfolk are doubled to four.",
+  "note": "Bedtime story: no lore counter as it enters, so none for Doubling Season to double, and none by the postcombat main phase. The end step's counter is a turn-based action (docs/decisions/bedtime-storys-lore-counter-is-a-turn-based-action.md), so Doubling Season leaves it at one and only chapter I fires; its two Merfolk are doubled to four.",
   "timeline": [
     {
       "do": {

@@ -1309,9 +1309,10 @@ playedLand = SlotName.MkSlotName (Text.pack "thatPlayedLand")
 -- Windrider's "those creatures" -- and, as a DealDamage `damaged` slot holds
 -- them, every PLAYER it targeted: Zevlor, Elturel Exile's "each other
 -- opponent". Read off the stack object when the trigger binds, so a target
--- changed later (CR 115.7) is not seen (docs/decisions.md, "Which objects a
--- cast trigger's "those creatures" names"). An empty group where the spell
--- targets no object. Not a target, `castSpell`'s posture.
+-- changed later (CR 115.7) is not seen
+-- (docs/decisions/which-objects-a-cast-triggers-those-creatures-names.md). An
+-- empty group where the spell targets no object. Not a target, `castSpell`'s
+-- posture.
 castSpellTargets :: SlotName.SlotName
 castSpellTargets = SlotName.MkSlotName (Text.pack "thatSpellsTargets")
 
@@ -1499,7 +1500,7 @@ attackingCreature = SlotName.MkSlotName (Text.pack "thatAttackingCreature")
 -- Fayden, Helping Hand's "choose a different opponent") -- Nihiloor's "for
 -- each opponent, tap up to one untapped creature you control", where the
 -- creature chosen for one opponent is no choice for the next though none is
--- tapped yet (docs/decisions.md, "One creature per opponent for Nihiloor").
+-- tapped yet (docs/decisions/one-creature-per-opponent-for-nihiloor.md).
 -- Stamped by Parun.Engine.Resolve.Arms.Zones's forEach for each member's step
 -- and gone when the loop ends.
 --

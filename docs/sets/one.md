@@ -75,7 +75,7 @@ Finished 2026-11-19.
   finish (#8813) last regenerated it. Every ONE name now has a row. It wrote
   no card; it emptied the out-of-set Blue Mage's Cane, reverted.
 - Owner review:
-  - #8794: a `docs/decisions.md` entry (a Chain Veil grant beside Kaito's
+  - #8794: a `docs/decisions/` entry (a Chain Veil grant beside Kaito's
     twice-each-turn grant gives three activations), and a wire-format
     change, `LoyaltyClause`'s codec made tagged (four cards respelled).
   - #8800: wire-format change, `DamageRewrite.SetAmount` folded into `Scale

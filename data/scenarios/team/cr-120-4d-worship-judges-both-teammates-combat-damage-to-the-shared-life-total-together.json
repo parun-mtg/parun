@@ -47,7 +47,7 @@
     "twoHeadedGiant": true
   },
   "description": "CR 120.4d / 810.9a Worship judges both teammates' combat damage to the shared life total together",
-  "note": "A Two-Headed Giant game with alice and bob's team at 5. Alice controls Worship and Grizzly Bears. Carol's two Centaur Coursers attack alice and bob, unblocked, so the damage event is [3 to alice, 3 to bob] (CR 510.2). Worship reads the team's total (CR 810.9a) and the event's other results first (docs/decisions.md, \"How a life floor treats a loss in the same damage event\"): bob's 3 takes the team to 2, and Worship lets alice's damage take it only to 1, whichever teammate is settled first. Its pair seats Worship on the other teammate.",
+  "note": "A Two-Headed Giant game with alice and bob's team at 5. Alice controls Worship and Grizzly Bears. Carol's two Centaur Coursers attack alice and bob, unblocked, so the damage event is [3 to alice, 3 to bob] (CR 510.2). Worship reads the team's total (CR 810.9a) and the event's other results first (docs/decisions/how-a-life-floor-treats-a-loss-in-the-same-damage-event.md): bob's 3 takes the team to 2, and Worship lets alice's damage take it only to 1, whichever teammate is settled first. Its pair seats Worship on the other teammate.",
   "timeline": [
     {
       "do": {

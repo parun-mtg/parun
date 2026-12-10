@@ -408,15 +408,15 @@ amongPending under members body = do
 -- CR 616.1 / 101.4c: the order `members`, entering the battlefield in one
 -- event, apply their as-enters replacements in. CR 616.1g's Voice of All
 -- example applies two entering objects' effects "in either order", and an
--- as-enters action happens as its effect is applied (CR 614.1c), so
--- the order is observable. Each member's seat is the player it enters under,
--- `under` or else its owner; the members carrying an entry replacement of
--- their own take the slots they hold in the gathered order, seat by seat in
--- APNAP order, each seat permuting its own by Prompt.OrderEntries:
--- docs/decisions.md, "Which seat's simultaneous as-enters effects apply
--- first". Under the shared team turns option the active team names its seats'
--- order (CR 805.6, inActiveTeamOrder), asked where two of the team's members
--- conflict. Every other member keeps its slot.
+-- as-enters action happens as its effect is applied (CR 614.1c), so the order
+-- is observable. Each member's seat is the player it enters under, `under` or
+-- else its owner; the members carrying an entry replacement of their own take
+-- the slots they hold in the gathered order, seat by seat in APNAP order, each
+-- seat permuting its own by Prompt.OrderEntries:
+-- docs/decisions/which-seats-simultaneous-as-enters-effects-apply-first.md.
+-- Under the shared team turns option the active team names its seats' order (CR
+-- 805.6, inActiveTeamOrder), asked where two of the team's members conflict.
+-- Every other member keeps its slot.
 --
 -- Asked where two or more of a seat's members carry an entry replacement of
 -- their own and the order is observable: one member's rows change a pool
@@ -572,10 +572,10 @@ shownCard event = case event of
 -- CR 614.1a: this player would have created one or more tokens, whatever came
 -- of it: CR 111.5, 303.4g and 303.4i each leave uncreated a token an effect
 -- would still have created, the one a replacement substituted included.
--- docs/decisions.md, "Whether a token creation that creates nothing
--- spends Mirrormind Crown's first time". Inside a CR 608.2f action
--- (`together`) the fact is held until the action ends, as its entries are:
--- the action's later calls are the same creation. Proved by the scenarios
+-- docs/decisions/whether-a-token-creation-that-creates-nothing-spends-mirrormind-crowns-first-time.md.
+-- Inside a CR 608.2f action (`together`) the fact is held until the action
+-- ends, as its entries are: the action's later calls are the same creation.
+-- Proved by the scenarios
 -- mirrormind-crown-stays-spent-once-its-land-copies-cannot-be-created and
 -- mirrormind-crown-is-spent-by-a-land-token-that-cannot-be-created.
 noteWouldCreate :: PlayerId.PlayerId -> Game.Type.Game ()
@@ -613,12 +613,13 @@ recordMintedArrival zone newId = do
 --
 -- The team's choice is its primary player's (CR 805.2), asked one drawer at a
 -- time through Prompt.ChooseActivePlayer, so the team sees each teammate's
--- draws before naming the next: docs/decisions.md, "When a team sharing a turn
--- settles the order its players draw in". The scenarios "CR 805.6a the active
--- team names which teammate draws first" and "CR 121.2d the active team names
--- which teammate draws first for Temple Bell" prove the choice, and
--- "CR 805.6a the active team names which teammate draws first with no
--- replacement" proves it is asked where no replacement effect applies.
+-- draws before naming the next:
+-- docs/decisions/when-a-team-sharing-a-turn-settles-the-order-its-players-draw-in.md.
+-- The scenarios "CR 805.6a the active team names which teammate draws first"
+-- and "CR 121.2d the active team names which teammate draws first for Temple
+-- Bell" prove the choice, and "CR 805.6a the active team names which teammate
+-- draws first with no replacement" proves it is asked where no replacement
+-- effect applies.
 inDrawOrder :: [PlayerId.PlayerId] -> (PlayerId.PlayerId -> Game.Type.Game a) -> Game.Type.Game [a]
 inDrawOrder drawers act =
   reverse <$> inActiveTeamOrder (\_ _ -> True) drawers (\pid results -> (: results) <$> act pid) []
@@ -626,11 +627,11 @@ inDrawOrder drawers act =
 -- CR 805.6 / 805.2: fold `act` over these players, the active team's first in
 -- the order that team likes, the rest in the order given, which the caller
 -- makes turn order. The team's primary player names the next teammate after
--- each one acts, while `asked` holds of the teammates left: docs/decisions.md,
--- "When a team sharing a turn settles the order its players draw in". Seat
--- order otherwise, and without the shared team turns option, where the active
--- team is one seat. A nonactive team is not asked: docs/decisions.md, "Whether
--- a nonactive team names its players' order".
+-- each one acts, while `asked` holds of the teammates left:
+-- docs/decisions/when-a-team-sharing-a-turn-settles-the-order-its-players-draw-in.md.
+-- Seat order otherwise, and without the shared team turns option, where the
+-- active team is one seat. A nonactive team is not asked:
+-- docs/decisions/whether-a-nonactive-team-names-its-players-order.md.
 inActiveTeamOrder :: (GameState.GameState -> [PlayerId.PlayerId] -> Bool) -> [PlayerId.PlayerId] -> (PlayerId.PlayerId -> b -> Game.Type.Game b) -> b -> Game.Type.Game b
 inActiveTeamOrder asked players act acc = do
   gs <- State.get

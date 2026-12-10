@@ -51,7 +51,7 @@
     "step": "PrecombatMain"
   },
   "description": "Magitek Scythe already attached to its target by Sigarda's Aid offers no attach, so its creature gains nothing",
-  "note": "Sigarda's Aid and the Scythe trigger on the Scythe entering, both targeting the Bears, and the Aid's resolves first, equipping them. The Scythe's attach to the creature it already equips does nothing (CR 701.3b), which docs/decisions.md reads as impossible under CR 608.2d: the \"you may\" is not offered (an unscheduled prompt would fail this run) and its riders never apply, so the equipped Bears are a 4/3 without first strike and bob may decline to block them.",
+  "note": "Sigarda's Aid and the Scythe trigger on the Scythe entering, both targeting the Bears, and the Aid's resolves first, equipping them. The Scythe's attach to the creature it already equips does nothing (CR 701.3b), which docs/decisions/whether-an-attach-to-the-host-it-is-already-on-can-be-chosen.md reads as impossible under CR 608.2d: the \"you may\" is not offered (an unscheduled prompt would fail this run) and its riders never apply, so the equipped Bears are a 4/3 without first strike and bob may decline to block them.",
   "timeline": [
     {
       "do": {

@@ -50,12 +50,12 @@ lifeChanged :: LifeDirection.LifeDirection -> Maybe LifeLossCause.LifeLossCause 
 lifeChanged direction cause pid amount gs =
   lifeChangeEvent direction (LifeChange.MkLifeChange {LifeChange.player = pid, LifeChange.amount = amount, LifeChange.first = firstLifeChange direction pid (Turn.eventsThisTurn gs), LifeChange.cause = cause, LifeChange.causedBy = lifeCause gs})
 
--- CR 609.1 / 614.1a: the cause of a life gain or loss being made: the spell or ability
--- whose effect is being performed (Scratch.causing), or for one a
--- replacement's queued effects make, the cause of the event they substitute
--- for (Scratch.substituting), so The Darkness Crystal's gain in place of a
--- death Wrath of God causes is Wrath of God's. See docs/decisions.md, "Which spell
--- or ability causes a gain or a draw a replacement substitutes".
+-- CR 609.1 / 614.1a: the cause of a life gain or loss being made: the spell or
+-- ability whose effect is being performed (Scratch.causing), or for one a
+-- replacement's queued effects make, the cause of the event they substitute for
+-- (Scratch.substituting), so The Darkness Crystal's gain in place of a death
+-- Wrath of God causes is Wrath of God's. See
+-- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
 lifeCause :: GameState.GameState -> Maybe Cause.Cause
 lifeCause gs =
   let scratch = GameState.scratch gs

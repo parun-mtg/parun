@@ -75,7 +75,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 400.7k Shadow of the Grave: a madness card another effect moved before its trigger resolved stays in the graveyard, as docs/decisions.md's 'What moved a madness card' reads it",
+  "description": "CR 400.7k Shadow of the Grave: a madness card another effect moved before its trigger resolved stays in the graveyard, as docs/decisions/what-moved-a-madness-card.md reads it",
   "note": "Pull from Eternity puts the exiled Arrogant Wurm into the graveyard ahead of its madness trigger, so the card there is a new object no discard and no madness trigger moved (CR 400.7).",
   "timeline": [
     {
