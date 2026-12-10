@@ -1,0 +1,180 @@
+{
+ "description": "Jaya Ballard: {R}, {T}, discard a card: destroy target blue permanent",
+ "note": "Bob has two blue creatures and a red Hill Giant (red, so no legal target by colour); Jaya destroys the Coral Merfolk and the Serpent and Giant stay. The discard and tap are paid.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "manaPool": "R",
+    "battlefield": [
+     {
+      "card": "Jaya Ballard, Task Mage",
+      "label": "jaya",
+      "ready": true
+     }
+    ],
+    "hand": [
+     {
+      "card": "Swamp",
+      "label": "junk"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Coral Merfolk",
+      "label": "merfolk"
+     },
+     {
+      "card": "Sea Serpent",
+      "label": "serpent"
+     },
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$jaya",
+     "ability": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "ChooseTargets": {
+     "target": [
+      "$merfolk"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "OrderCostComponents",
+     "with": [
+      0,
+      1
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Graveyard",
+     "card": "Coral Merfolk",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Battlefield",
+     "card": "Sea Serpent",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Battlefield",
+     "card": "Hill Giant",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Swamp",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$jaya",
+     "tapped": true
+    }
+   }
+  }
+ ]
+}
