@@ -45,12 +45,7 @@
           "type": "Suspend",
           "value": {
             "cost": {
-              "mana": [
-                {
-                  "type": "Generic",
-                  "value": 0
-                }
-              ]
+              "mana": []
             },
             "counters": {
               "type": "Literal",
