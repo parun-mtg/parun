@@ -1059,6 +1059,21 @@ affordableX modes mCeiling extra spending narrowing pid oid gs cost =
         then Maybe.fromMaybe 0 (Maybe.listToMaybe (reverse (filter payableAt (gateXs spell pid oid gs cost))))
         else Cost.greatestPayableX mCeiling payableAt cost
 
+-- CR 601.2b: the greatest amount of mana (Chorus of the Conclave) announceable
+-- under the slot, announced ahead of X: the greatest at any X a gate asks
+-- (gateXs), each climbed in the amount alone, which only adds generic mana. Never
+-- through the cost's own {X}: a reduction reading X (Torgaar, Famine
+-- Incarnate's) would read the amount as X. Parun.CostSpec's "Chorus of the
+-- Conclave's amount is bounded past Torgaar's dearer least X" proves it.
+affordableAmount :: Seq.Seq ModeIndex.ModeIndex -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> SlotName.SlotName -> Cost.Type.Cost Keyword.Type.Keyword -> Natural.Type.Natural
+affordableAmount modes extra spending narrowing pid oid gs slot cost =
+  let boardReads@(MkProposalReads _ spell effects) = proposalReads pid oid gs
+      board = Snapshot.whole gs
+      sources = castSources board effects pid gs
+      payableAt x n = payableCostAt (Just modes) board sources x extra spending narrowing boardReads pid oid gs (Cost.substituteCounts (Map.singleton slot n) cost)
+      climb x n = if payableAt x (n + 1) then climb x (n + 1) else n
+   in maximum (0 : fmap (\x -> climb x 0) (filter (\x -> payableAt x 0) (gateXs spell pid oid gs cost)))
+
 -- CR 118.8a: "Any number of additional costs may be applied to a spell as it's
 -- being cast", summed into the total by CR 601.2f. So a card printing two entwine
 -- abilities is asked ONE question at the combined price, and Nothing here means
@@ -4843,11 +4858,8 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               let announceCount announced slot = case announced of
                     Nothing -> pure Nothing
                     Just named -> do
-                      let atLeastX = Cost.substituteX (leastX (Just face) unannouncedCost) unannouncedCost
-                          -- An amount of mana (Chorus of the Conclave) is
-                          -- climbed as X's own {X} would be, X at its least.
-                          greatest
-                            | Cost.paysManaAmount slot unannouncedCost = affordableX chosenModes Nothing chosenReductions chosenSpending chosenNarrowing pid sid gsCounting (Cost.manaAmountAsX slot atLeastX)
+                      let greatest
+                            | Cost.paysManaAmount slot unannouncedCost = affordableAmount chosenModes chosenReductions chosenSpending chosenNarrowing pid sid gsCounting slot unannouncedCost
                             | otherwise = maximum (0 : countValues pid sid gsCounting (leastX (Just face) unannouncedCost) unannouncedCost slot)
                       decision <- Game.choose (Prompt.ChooseX decider pid sid slot 0 greatest)
                       pure $ case decision of
