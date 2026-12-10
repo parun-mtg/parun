@@ -67,7 +67,7 @@
                           },
                           "players": {
                             "type": "Relative",
-                            "value": "Opponent"
+                            "value": "AnotherPlayer"
                           },
                           "quantity": {
                             "type": "Literal",
