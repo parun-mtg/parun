@@ -49,6 +49,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Format as Format
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.GameExit as GameExit
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GraveyardOrder as GraveyardOrder
@@ -1587,7 +1588,7 @@ applyCrossings finalSub parent =
       -- Witness draws when a subgame takes a face-down permanent" proves it.
       cross g oid =
         let gone = Event.leaveTheGame g g oid
-            left zone = GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame oid zone)
+            left zone = GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame oid zone GameExit.IntoSubgame)
             recordLeft zone = case Event.leavingReveals g oid of
               [] -> Event.recordEvent (left zone)
               revealed -> Event.simultaneouslyPure (Event.recordEvent (left zone) . (\g1 -> List.foldl' (flip Event.recordEvent) g1 revealed))

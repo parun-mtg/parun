@@ -1081,6 +1081,8 @@ library
     Parun.Codec.GainControlSpec
     Parun.Codec.GameEvent
     Parun.Codec.GameEventSpec
+    Parun.Codec.GameExit
+    Parun.Codec.GameExitSpec
     Parun.Codec.GameLossR
     Parun.Codec.GameLossRSpec
     Parun.Codec.GameOutcome
@@ -3232,6 +3234,7 @@ library
     Parun.Types.GainControl
     Parun.Types.Game
     Parun.Types.GameEvent
+    Parun.Types.GameExit
     Parun.Types.GameLossR
     Parun.Types.GameOutcome
     Parun.Types.GameSettings

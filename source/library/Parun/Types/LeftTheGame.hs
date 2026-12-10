@@ -2,6 +2,7 @@
 
 module Parun.Types.LeftTheGame where
 
+import qualified Parun.Types.GameExit as GameExit
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Zone as Zone
 
@@ -12,6 +13,8 @@ data LeftTheGame = MkLeftTheGame
     -- information is filed under.
     object :: ObjectId.ObjectId,
     -- | The zone it left (CR 400.7).
-    from :: Zone.Zone
+    from :: Zone.Zone,
+    -- | Why it left (CR 730.4a, CR 800.4a).
+    cause :: GameExit.GameExit
   }
   deriving (Eq, Ord, Show)

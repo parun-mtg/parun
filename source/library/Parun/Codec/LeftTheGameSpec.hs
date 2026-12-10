@@ -6,6 +6,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LeftTheGame as LeftTheGame
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.GameExit as GameExit
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Zone as Zone
@@ -13,14 +14,15 @@ import qualified Parun.Types.Zone as Zone
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LeftTheGame" $ do
   -- CR 730.4a: a card a subgame took out of a main-game graveyard.
-  Spec.it s "MkLeftTheGame, both keys" $
+  Spec.it s "MkLeftTheGame, every key" $
     Common.assertCodec
       s
       LeftTheGame.codec
       ( LeftTheGame.MkLeftTheGame
           { LeftTheGame.object = ObjectId.MkObjectId 7,
-            LeftTheGame.from = Zone.Graveyard
+            LeftTheGame.from = Zone.Graveyard,
+            LeftTheGame.cause = GameExit.IntoSubgame
           }
       )
-      " {\"object\":7,\"from\":\"Graveyard\"} "
+      " {\"object\":7,\"from\":\"Graveyard\",\"cause\":\"IntoSubgame\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s LeftTheGame.codec

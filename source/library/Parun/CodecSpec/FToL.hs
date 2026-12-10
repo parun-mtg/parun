@@ -31,6 +31,7 @@ import qualified Parun.Codec.FromOutsideTheGameSpec
 import qualified Parun.Codec.FromReferenceSpec
 import qualified Parun.Codec.GainControlSpec
 import qualified Parun.Codec.GameEventSpec
+import qualified Parun.Codec.GameExitSpec
 import qualified Parun.Codec.GameLossRSpec
 import qualified Parun.Codec.GameOutcomeSpec
 import qualified Parun.Codec.GameSettingsSpec
@@ -156,6 +157,7 @@ spec s = do
   Parun.Codec.FromReferenceSpec.spec s
   Parun.Codec.GainControlSpec.spec s
   Parun.Codec.GameEventSpec.spec s
+  Parun.Codec.GameExitSpec.spec s
   Parun.Codec.GameLossRSpec.spec s
   Parun.Codec.ForbiddenActSpec.spec s
   Parun.Codec.ForbiddenPaymentSpec.spec s

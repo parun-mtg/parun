@@ -72,6 +72,7 @@ import qualified Parun.Types.Exploited as Exploited
 import qualified Parun.Types.FacedDilemma as FacedDilemma
 import qualified Parun.Types.FloatingCandidate as FloatingCandidate
 import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.GameExit as GameExit
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -625,8 +626,8 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     Common.assertCodec
       s
       GameEvent.codec
-      (GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame (ObjectId.MkObjectId 7) Zone.Battlefield))
-      " {\"type\":\"LeftTheGame\",\"value\":{\"object\":7,\"from\":\"Battlefield\"}} "
+      (GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame (ObjectId.MkObjectId 7) Zone.Battlefield GameExit.OwnerLeft))
+      " {\"type\":\"LeftTheGame\",\"value\":{\"object\":7,\"from\":\"Battlefield\",\"cause\":\"OwnerLeft\"}} "
   -- CR 702.26n. The new object in exile.
   Spec.it s "ArrivedUnseen" $
     Common.assertCodec
