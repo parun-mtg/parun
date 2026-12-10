@@ -9,15 +9,16 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Supertype as Supertype
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ProductionTag" $ do
-  Spec.it s "Snow" $
+  Spec.it s "Supertype" $
     Common.assertCodec
       s
       ProductionTag.codec
-      ProductionTag.Snow
-      " \"Snow\" "
+      (ProductionTag.Supertype Supertype.Snow)
+      " {\"Supertype\":\"Snow\"} "
   Spec.it s "Subtype" $
     Common.assertCodec
       s

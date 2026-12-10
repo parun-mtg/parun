@@ -1,0 +1,55 @@
+{
+  "faces": [
+    {
+      "castingRestrictions": [
+        {
+          "type": "SpendOnly",
+          "value": {
+            "type": "ProducedBy",
+            "value": {
+              "Supertype": "Basic"
+            }
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Imperiosaur",
+      "oracleText": "Spend only mana produced by basic lands to cast this spell.",
+      "power": {
+        "type": "Literal",
+        "value": 5
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 5
+      },
+      "typeLine": {
+        "subtypes": [
+          "Dinosaur"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

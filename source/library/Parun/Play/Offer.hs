@@ -500,7 +500,10 @@ sourcedName noun view entry =
 unitName :: ManaUnit.ManaUnit -> Text.Text
 unitName unit =
   let notes =
-        (Monad.guard (Set.member ProductionTag.Snow (ManaUnit.tags unit)) *> [Text.pack "from a snow source"])
+        ( do
+            ProductionTag.Supertype st <- Set.toList (ManaUnit.tags unit)
+            pure (Text.pack "from a " <> Oracle.Filter.supertype st <> Text.pack " source")
+        )
           <> ( do
                  ProductionTag.Subtype st <- Set.toList (ManaUnit.tags unit)
                  pure (Text.pack "from a " <> Subtype.subtypeWord st)

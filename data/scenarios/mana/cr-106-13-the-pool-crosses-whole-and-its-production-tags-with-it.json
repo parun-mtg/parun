@@ -136,7 +136,9 @@
                 "value": "Red"
               },
               "tags": [
-                "Snow"
+                {
+                  "Supertype": "Snow"
+                }
               ],
               "retention": "Ordinary",
               "restriction": null,

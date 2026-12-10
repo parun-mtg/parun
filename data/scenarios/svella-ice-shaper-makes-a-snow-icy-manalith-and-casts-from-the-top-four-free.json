@@ -179,7 +179,9 @@
                 "rider": null,
                 "sourceChoices": null,
                 "tags": [
-                  "Snow",
+                  {
+                    "Supertype": "Snow"
+                  },
                   {
                     "CardType": "Artifact"
                   }

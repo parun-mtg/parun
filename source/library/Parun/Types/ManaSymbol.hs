@@ -89,7 +89,7 @@ data ManaSymbol
     -- mana -- ANY type pays it. Not a Generic 1 either, because CR 107.4h
     -- separates the two: generic-mana reductions do not affect {S}. So this is
     -- the first symbol whose payability turns on how a mana was PRODUCED rather
-    -- than on what it is -- Parun.Types.ProductionTag.Snow is that fact.
+    -- than on what it is -- Parun.Types.ProductionTag.Supertype is that fact.
     --
     -- CR 107.4h's third sentence -- {S} referring to snow-produced mana SPENT to
     -- pay a cost -- is a different reading of the same symbol and lives

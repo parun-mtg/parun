@@ -10,6 +10,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ProductionTag as ProductionTag
+import qualified Parun.Types.Supertype as Supertype
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaFilter" $ do
@@ -47,7 +48,7 @@ spec s = Spec.describe s "Parun.Codec.ManaFilter" $ do
     Common.assertCodec
       s
       ManaFilter.codec
-      (ManaFilter.Produced ProductionTag.Snow)
-      " {\"type\":\"Produced\",\"value\":\"Snow\"} "
+      (ManaFilter.Produced (ProductionTag.Supertype Supertype.Snow))
+      " {\"type\":\"Produced\",\"value\":{\"Supertype\":\"Snow\"}} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s ManaFilter.codec

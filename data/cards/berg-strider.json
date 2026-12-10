@@ -54,7 +54,9 @@
                         "comparison": "Exactly",
                         "measured": {
                           "type": "TagWasSpent",
-                          "value": "Snow"
+                          "value": {
+                            "Supertype": "Snow"
+                          }
                         },
                         "threshold": {
                           "type": "Literal",

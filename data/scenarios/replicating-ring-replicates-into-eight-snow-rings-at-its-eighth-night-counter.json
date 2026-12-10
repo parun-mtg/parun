@@ -274,7 +274,9 @@
                   "value": "Red"
                 },
                 "tags": [
-                  "Snow",
+                  {
+                    "Supertype": "Snow"
+                  },
                   {
                     "CardType": "Artifact"
                   }
@@ -304,7 +306,9 @@
                 "value": "Red"
               },
               "tags": [
-                "Snow",
+                {
+                  "Supertype": "Snow"
+                },
                 {
                   "CardType": "Artifact"
                 }
@@ -333,7 +337,9 @@
                   "value": "Green"
                 },
                 "tags": [
-                  "Snow",
+                  {
+                    "Supertype": "Snow"
+                  },
                   {
                     "CardType": "Artifact"
                   }
@@ -363,7 +369,9 @@
                 "value": "Red"
               },
               "tags": [
-                "Snow",
+                {
+                  "Supertype": "Snow"
+                },
                 {
                   "CardType": "Artifact"
                 }
@@ -379,7 +387,9 @@
                 "value": "Green"
               },
               "tags": [
-                "Snow",
+                {
+                  "Supertype": "Snow"
+                },
                 {
                   "CardType": "Artifact"
                 }

@@ -120,6 +120,7 @@ import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.TimeTravelChoice as TimeTravelChoice
@@ -1264,7 +1265,7 @@ combatReplaySpec s =
         -- returning the head would pass one leg by accident.
         Spec.it s "ChooseManaToSpend round-trips through the transcript" $ do
           let plain = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Red, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
-              snow = plain {ManaUnit.tags = Set.singleton ProductionTag.Snow}
+              snow = plain {ManaUnit.tags = Set.singleton (ProductionTag.Supertype Supertype.Snow)}
               p = Prompt.ChooseManaToSpend decider S.alice (plain :| [snow])
           Spec.assertEqWith s "the plain one round trips" (Replay.decode p (Replay.encode p plain)) (Just plain)
           Spec.assertEqWith s "the snow one round trips" (Replay.decode p (Replay.encode p snow)) (Just snow)

@@ -62,7 +62,7 @@ data ManaProduction
     --
     -- Carries NO snow-ness. CR 107.4h asks whether the SOURCE is snow (CR
     -- 106.3), never which symbol the effect was written with, so the
-    -- Parun.Types.ProductionTag.Snow tag is decided exactly as it is for every
+    -- Parun.Types.ProductionTag.Supertype tag is decided exactly as it is for every
     -- other production -- and a nonsnow permanent that adds {S} adds mana that
     -- cannot pay {S}.
     SnowSymbol

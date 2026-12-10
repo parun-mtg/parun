@@ -1655,7 +1655,7 @@ productionTagsGiven :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameS
 productionTagsGiven here oid gs =
   let characteristics = maybe here LastKnown.characteristics (Game.lastKnownOf oid gs)
    in Set.unions
-        [ if Set.member Supertype.Snow (PC.supertypes characteristics) then Set.singleton ProductionTag.Snow else Set.empty,
+        [ Set.map ProductionTag.Supertype (Set.intersection taggedSupertypes (PC.supertypes characteristics)),
           -- Forsworn Paladin's "mana from a Treasure" and Bat Colony's "mana from a
           -- Cave", read off the same source and by the same rule: CR 106.3 names the
           -- source, and having a subtype is CR 205.3a where being snow is CR
@@ -1668,6 +1668,15 @@ productionTagsGiven here oid gs =
           -- once, which is why this stays a union.
           Set.map ProductionTag.CardType (Set.intersection taggedCardTypes (PC.cardTypes characteristics))
         ]
+
+-- The supertypes a unit's ProductionTag.Supertype records of its source: snow,
+-- which {S} asks about (CR 107.4h), and basic, Imperiosaur's. taggedSubtypes's
+-- reason for not stamping them all, and its lint.
+--
+-- Not implemented: Imperiosaur's "basic lands" asking for the land type too, so
+-- a basic permanent that stopped being a land still pays it (#11970).
+taggedSupertypes :: Set.Set Supertype.Supertype
+taggedSupertypes = Set.fromList [Supertype.Basic, Supertype.Snow]
 
 -- The subtypes a unit's ProductionTag.Subtype records of its source: the ones a
 -- card asks about, Forsworn Paladin's Treasure and Bat Colony's Cave. Stamping
@@ -2561,7 +2570,7 @@ waysOf symbol = case symbol of
   -- made structural, since generic-mana reductions don't affect {S} costs. Every
   -- type (CR 106.1b) and one tag, so nothing about the mana's identity is asked
   -- and everything about its provenance is.
-  ManaSymbol.Snow -> [(Just ((ofTypes everyManaType) {demandTags = Set.singleton ProductionTag.Snow}), 0, 0)]
+  ManaSymbol.Snow -> [(Just ((ofTypes everyManaType) {demandTags = Set.singleton (ProductionTag.Supertype Supertype.Snow)}), 0, 0)]
   -- Unreachable in payment: substituteX removes every Variable before canPay --
   -- at CR 601.2b for a cast or an activation, and at
   -- Parun.Engine.Resolve.Effect.payGatePaid for CR 118.12's cost paid on resolution.

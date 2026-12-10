@@ -4,6 +4,7 @@ module Parun.Types.ProductionTag where
 
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Supertype as Supertype
 
 -- | A fact about the EVENT that produced one unit of mana, captured as the mana is
 -- added and carried by the unit for as long as it exists.
@@ -15,16 +16,16 @@ import qualified Parun.Types.Subtype as Subtype
 -- constructor is the same kind of act as casing on a Phase -- never an effect's
 -- identity.
 data ProductionTag
-  = -- | CR 107.4h: {S} is paid with mana of any type produced by a snow source
-    -- (CR 106.3).
+  = -- | The mana's source (CR 106.3) was a permanent with that supertype (CR
+    -- 205.4a): snow for {S} (CR 107.4h), basic for Imperiosaur's "mana produced
+    -- by basic lands" (CR 205.4c).
     --
     -- The tag says the mana WAS so produced; whether the permanent that made it
     -- is still on the battlefield, or still snow, is no longer asked. That is why
     -- this is a tag and not a lookup -- mana outlives its source.
     --
-    -- Neither a mana type nor a colour (CR 107.4h), so it sits here rather than
-    -- in Parun.Types.ManaType.
-    Snow
+    -- Stamped only for the supertypes Parun.Engine.Mana.taggedSupertypes lists.
+    Supertype Supertype.Supertype
   | -- | "Mana from a Treasure" (Forsworn Paladin), "mana from a Cave" (Bat
     -- Colony): the mana's source (CR 106.3) was a permanent with that subtype.
     --

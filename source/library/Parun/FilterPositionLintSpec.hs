@@ -34,6 +34,7 @@ import qualified Parun.Codec.Modification as Modification.Codec
 import qualified Parun.Codec.Operand as Operand.Codec
 import qualified Parun.Codec.PlayerRef as PlayerRef.Codec
 import qualified Parun.Codec.Subtype as Subtype.Codec
+import qualified Parun.Codec.Supertype as Supertype.Codec
 import qualified Parun.Codec.TriggerCondition as TriggerCondition.Codec
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
@@ -2280,8 +2281,9 @@ assertAuthors s registry pool label counts authors = do
   Spec.assertEqWith s "and they are the pool's only ones" (sum (fmap (uncurry (+) . facesCount . snd) pool)) (sum (fmap snd authors))
 
 -- Every ProductionTag payload under that key in a card's encoding, by
--- Parun.Codec.ProductionTag's keyed spelling: the one-key object {"Subtype": ...}
--- or {"CardType": ...}, which no other codec a card reaches writes.
+-- Parun.Codec.ProductionTag's keyed spelling: the one-key object
+-- {"Supertype": ...}, {"Subtype": ...} or {"CardType": ...}, which no other
+-- codec a card reaches writes.
 productionTagPayloads :: String -> CardSpec.Surveyed -> [Value.Value]
 productionTagPayloads key =
   let go value = case value of
@@ -2312,14 +2314,16 @@ producedByOffends face =
         _ -> False
    in go (CardSpec.encodeFace face {Face.alternativeCosts = [], Face.castingRestrictions = filter (not . spendRule) (Face.castingRestrictions face)})
 
--- A face asking about mana from a subtype or card type
+-- A face asking about mana from a supertype, subtype or card type
 -- Parun.Engine.Mana.productionTagsGiven never stamps, which would answer 0
 -- however the spell was paid for.
 untaggedTagOffends :: CardSpec.Surveyed -> Bool
 untaggedTagOffends face =
-  let stampedSubtypes = fmap (Codec.encode Subtype.Codec.codec) (Set.toList Mana.taggedSubtypes)
+  let stampedSupertypes = fmap (Codec.encode Supertype.Codec.codec) (Set.toList Mana.taggedSupertypes)
+      stampedSubtypes = fmap (Codec.encode Subtype.Codec.codec) (Set.toList Mana.taggedSubtypes)
       stampedCardTypes = fmap (Codec.encode CardType.Codec.codec) (Set.toList Mana.taggedCardTypes)
-   in any (\x -> notElem x stampedSubtypes) (productionTagPayloads "Subtype" face)
+   in any (\x -> notElem x stampedSupertypes) (productionTagPayloads "Supertype" face)
+        || any (\x -> notElem x stampedSubtypes) (productionTagPayloads "Subtype" face)
         || any (\x -> notElem x stampedCardTypes) (productionTagPayloads "CardType" face)
 
 -- How many Filter.IsFaceDown atoms an encoding asks of an object that may have
@@ -5871,14 +5875,18 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 ]
             }
     Spec.assertEqWith s "and one in an affected set is seen" (yoursCounts (CardSpec.survey planted), yoursOffends (CardSpec.survey planted)) ((0, 1), True)
-  -- CR 106.3: a unit records only the subtypes Mana.taggedSubtypes and card
-  -- types Mana.taggedCardTypes list, so a card asking about mana from any other
-  -- would read 0 for every payment.
-  Spec.it s "CR 106.3 no card asks about mana from a subtype or card type the engine does not stamp" $ do
+  -- CR 106.3: a unit records only the supertypes Mana.taggedSupertypes,
+  -- subtypes Mana.taggedSubtypes and card types Mana.taggedCardTypes list, so a
+  -- card asking about mana from any other would read 0 for every payment.
+  Spec.it s "CR 106.3 no card asks about mana from a supertype, subtype or card type the engine does not stamp" $ do
     let offenders = fmap fst (filter (any untaggedTagOffends . snd) pool)
-    Spec.assertEqWith s "every production-tag subtype and card type is stamped" (fmap (S.nameOf . Printing.card) offenders) []
-    -- Not vacuous: Bat Colony's Cave and Shadow the Hedgehog's artifact are seen
-    -- and accepted, and the same count over a Forest or a land is rejected.
+    Spec.assertEqWith s "every production-tag supertype, subtype and card type is stamped" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: Imperiosaur's basic, Bat Colony's Cave and Shadow the
+    -- Hedgehog's artifact are seen and accepted, and the same count over a
+    -- legendary source, a Forest or a land is rejected.
+    imperiosaur <- S.printingOf s registry "Imperiosaur"
+    Spec.assertBool s (not (null (productionTagPayloads "Supertype" (CardSpec.survey (S.combinedFace imperiosaur))))) "Imperiosaur's basic tag is seen"
+    Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (S.combinedFace imperiosaur)))) "and accepted"
     colony <- S.printingOf s registry "Bat Colony"
     Spec.assertBool s (not (null (productionTagPayloads "Subtype" (CardSpec.survey (S.combinedFace colony))))) "Bat Colony's Cave tag is seen"
     Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (S.combinedFace colony)))) "and accepted"
@@ -5891,6 +5899,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             { Face.spell =
                 Mint.oneModeTargeting Map.empty (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ManaSpent (ManaSpent.Tagged tag)) Nothing Nothing)))
             }
+    Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Supertype Supertype.Legendary)))) "a count of mana from a legendary source is an offence"
+    Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Supertype Supertype.Snow))))) "and the same count from a snow source is not"
     Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Subtype Subtype.Forest)))) "a count of mana from a Forest is an offence"
     Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Subtype Subtype.Cave))))) "and the same count from a Cave is not"
     Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.CardType CardType.Land)))) "a count of mana from a land is an offence"

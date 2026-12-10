@@ -78,7 +78,9 @@
                     "type": "ManaSpent",
                     "value": {
                       "type": "Tagged",
-                      "value": "Snow"
+                      "value": {
+                        "Supertype": "Snow"
+                      }
                     }
                   },
                   "slot": "snow"

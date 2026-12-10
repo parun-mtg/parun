@@ -65,6 +65,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementEntry as ReplacementEntry
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
@@ -137,7 +138,7 @@ celestialDawnSpec s registry = Spec.describe s "Celestial Dawn" $ do
   -- spent AS without making a nonsnow mana snow.
   Spec.it s "CR 107.4h the clause does not make a nonsnow white mana pay {S}" $ do
     dawn <- S.printingOf s registry "Celestial Dawn"
-    let snowWhite = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.White, ManaUnit.tags = Set.singleton ProductionTag.Snow, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
+    let snowWhite = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.White, ManaUnit.tags = Set.singleton (ProductionTag.Supertype Supertype.Snow), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
         (plainBoard, _) = ManaSourceSpec.dawnBoards dawn [ManaSourceSpec.plainOf (ManaType.Colored Color.White)]
         (snowBoard, _) = ManaSourceSpec.dawnBoards dawn [snowWhite]
     Spec.assertBool s (not (ManaSourceSpec.payable S.alice snowCost plainBoard)) "the nonsnow white mana does not pay {S}"
@@ -261,7 +262,7 @@ snowRed :: ManaUnit.ManaUnit
 snowRed =
   ManaUnit.MkManaUnit
     { ManaUnit.manaType = ManaType.Colored Color.Red,
-      ManaUnit.tags = Set.singleton ProductionTag.Snow,
+      ManaUnit.tags = Set.singleton (ProductionTag.Supertype Supertype.Snow),
       ManaUnit.retention = ManaRetention.Ordinary,
       ManaUnit.restrictions = Set.empty,
       ManaUnit.rider = Nothing,
@@ -1851,7 +1852,7 @@ bergStriderSpec s registry = Spec.describe s "BergStrider" $ do
   Spec.it s "CR 400.7d the permanent carries the mana its spell was paid with" $ do
     snowBoard <- bergBoard s registry True
     plainBoard <- bergBoard s registry False
-    Spec.assertEqWith s "the snow board's Berg Strider remembers a snow tag" (bergSpentTags snowBoard) (Set.singleton ProductionTag.Snow)
+    Spec.assertEqWith s "the snow board's Berg Strider remembers a snow tag" (bergSpentTags snowBoard) (Set.singleton (ProductionTag.Supertype Supertype.Snow))
     Spec.assertEqWith s "the nonsnow board's remembers the payment with no tag on it" (bergSpentTags plainBoard) Set.empty
     Spec.assertEqWith s "and both spent five mana" (bergSpentCount snowBoard, bergSpentCount plainBoard) (5, 5)
 
@@ -1939,8 +1940,8 @@ borealOutriderSpec s registry = Spec.describe s "BorealOutrider" $ do
   Spec.it s "CR 107.4h both snow boards spend one snow mana, and the clause parts them on color" $ do
     matchingBoard <- outriderBoard s registry "Snow-Covered Forest" "Mountain"
     offColorBoard <- outriderBoard s registry "Forest" "Snow-Covered Mountain"
-    Spec.assertEqWith s "the matching board's spell remembers a snow tag" (guardSpentTags matchingBoard) (Set.singleton ProductionTag.Snow)
-    Spec.assertEqWith s "and so does the off-color board's" (guardSpentTags offColorBoard) (Set.singleton ProductionTag.Snow)
+    Spec.assertEqWith s "the matching board's spell remembers a snow tag" (guardSpentTags matchingBoard) (Set.singleton (ProductionTag.Supertype Supertype.Snow))
+    Spec.assertEqWith s "and so does the off-color board's" (guardSpentTags offColorBoard) (Set.singleton (ProductionTag.Supertype Supertype.Snow))
     Spec.assertEqWith s "and both spent two mana" (guardSpentCount matchingBoard, guardSpentCount offColorBoard) (2, 2)
 
 -- Alice casts Tomakul Honor Guard, a green 3/1 costing {1}{G}, off exactly two
