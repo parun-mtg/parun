@@ -184,6 +184,7 @@ import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Undoing as Undoing
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.VariableChoice as VariableChoice
+import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
@@ -4024,6 +4025,26 @@ installPermissionEntry caster permission spell gs = case permission of
         snd (Replacement.replacementRow src caster Binding.castSpell spell (Replacement.entryRewriting Binding.castSpell (EntryRewrite.WithCounters counters)) gs)
   _ -> gs
 
+-- CR 614.1d / 601.2i: "If you do, that creature enters with that many
+-- additional +1/+1 counters on it" (Chorus of the Conclave), the payoff of each
+-- optional addition the cast of `spell` paid: one floating EntryR row naming
+-- the spell per addition, installPermissionEntry's road, its amounts fixed now
+-- off the counts announced on the spell (CR 601.2b). Fixed rather than read at
+-- entry, because the row follows the spell onto the permanent (CR 400.7), which
+-- carries none of the spell's bindings. A kind fixed at none is dropped, and a
+-- payoff left with no kind installs no row. Created as the cost is paid, so the
+-- addition's source leaving the battlefield after the cast takes nothing back
+-- (docs/decisions.md, "Whether Chorus of the Conclave's counters need Chorus as
+-- the creature enters"). The scenarios chorus-of-the-conclave-* prove it.
+installAdditionEntries :: PlayerId.PlayerId -> [WithCounters.WithCounters] -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+installAdditionEntries caster payoffs spell gs0 =
+  let fixed (WithCounters.MkWithCounters counters) =
+        WithCounters.MkWithCounters (Map.filter (/= Quantity.Literal 0) (fmap (Quantity.Literal . toInteger . Cost.xValue Nothing caster spell gs0) counters))
+      install gs payoff
+        | Map.null (WithCounters.counters payoff) = gs
+        | otherwise = snd (Replacement.replacementRow spell caster Binding.castSpell spell (Replacement.entryRewriting Binding.castSpell (EntryRewrite.WithCounters payoff)) gs)
+   in List.foldl' install gs0 (fmap fixed payoffs)
+
 -- CR 614.1a / 608.2n / 701.6a: "If a spell cast this way would be put into a
 -- graveyard, exile it instead" (The Great Work; Glimpse the Cosmos's own,
 -- through ownPayingWays), the exile rider of the
@@ -4845,7 +4866,13 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               let announceCount announced slot = case announced of
                     Nothing -> pure Nothing
                     Just named -> do
-                      decision <- Game.choose (Prompt.ChooseX decider pid sid slot 0 (maximum (0 : countValues pid sid gsCounting (leastX (Just face) unannouncedCost) unannouncedCost slot)))
+                      let atLeastX = Cost.substituteX (leastX (Just face) unannouncedCost) unannouncedCost
+                          -- An amount of mana (Chorus of the Conclave) is
+                          -- climbed as X's own {X} would be, X at its least.
+                          greatest
+                            | Cost.paysManaAmount slot unannouncedCost = affordableX chosenModes Nothing chosenReductions chosenSpending chosenNarrowing pid sid gsCounting (Cost.manaAmountAsX slot atLeastX)
+                            | otherwise = maximum (0 : countValues pid sid gsCounting (leastX (Just face) unannouncedCost) unannouncedCost slot)
+                      decision <- Game.choose (Prompt.ChooseX decider pid sid slot 0 greatest)
                       pure $ case decision of
                         XDecision.Announces n -> Just (Map.insert slot n named)
                         XDecision.Withdraws -> Nothing
@@ -5325,6 +5352,9 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- CR 614.1d: so is its entry rider, as a row naming the
                               -- spell.
                               State.modify' (installPermissionEntry pid permissionUsed sid)
+                              -- CR 614.1d: and each paid optional addition's
+                              -- entry counters (Chorus of the Conclave).
+                              State.modify' (installAdditionEntries pid (CandidateCost.entersWith chosenCandidate) sid)
                               -- CR 614.1a: and its exile rider, likewise.
                               State.modify' (installPermissionExile pid permissionUsed sid)
                               -- CR 205.1b: and its added creature types, as effects
