@@ -1,0 +1,221 @@
+{
+ "description": "CR 603.2 / 105.4: Paradise Plume's controller may gain 1 life whenever any player casts a spell of the chosen color, an opponent's included",
+ "note": "Alice chooses red as the Plume enters; bob's red Shock then lets alice gain 1 life, and bob's black Dark Ritual does not. A third seat is not needed: the caster is the opponent in both.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Island",
+      "label": "i1"
+     },
+     {
+      "card": "Island",
+      "label": "i2"
+     },
+     {
+      "card": "Island",
+      "label": "i3"
+     },
+     {
+      "card": "Island",
+      "label": "i4"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Paradise Plume",
+      "label": "plume"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "manaPool": "RB",
+    "hand": [
+     {
+      "card": "Shock",
+      "label": "shock"
+     },
+     {
+      "card": "Dark Ritual",
+      "label": "div"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$plume",
+     "mana": [
+      "$i1",
+      "$i2",
+      "$i3",
+      "$i4"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseColor",
+     "with": "Red"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": {
+    "Cast": {
+     "object": "$shock",
+     "targets": [
+      "$alice"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "ChooseOptional": "Exercises"
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "Life": {
+     "player": "alice",
+     "life": 19
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": {
+    "Cast": {
+     "object": "$div"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "Life": {
+     "player": "alice",
+     "life": 19
+    }
+   }
+  }
+ ]
+}

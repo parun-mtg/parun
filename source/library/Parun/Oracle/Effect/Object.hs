@@ -496,6 +496,7 @@ searched context s =
           && not (Search.outsideTheGame s)
           && not (Search.upTo s)
           && Map.null (Search.counters s)
+          && Maybe.isNothing (Search.under s)
           && Maybe.isNothing (Search.subject s)
           && Maybe.isNothing (Search.slot s)
           && Maybe.isNothing (Search.handSlot s)

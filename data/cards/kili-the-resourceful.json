@@ -44,7 +44,7 @@
             }
           },
           "effect": {
-            "type": "AlternativeActivationCost",
+            "type": "AlternativeKeywordCost",
             "value": {
               "cost": {
                 "mana": []

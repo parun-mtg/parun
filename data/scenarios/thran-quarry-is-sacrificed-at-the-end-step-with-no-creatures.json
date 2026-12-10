@@ -1,0 +1,20 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [{"card": "Thran Quarry", "label": "quarry"}],
+        "name": "alice"
+      },
+      {"battlefield": [{"card": "Hill Giant", "label": "giant"}], "name": "bob"}
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Thran Quarry: sacrificed at the beginning of the end step when you control no creatures",
+  "note": "Bob's Hill Giant is no help: it counts only creatures you control.",
+  "timeline": [
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "EndStep", "turn": 1},
+    {"check": {"Count": {"card": "Thran Quarry", "count": 1, "player": "alice", "zone": "Graveyard"}}, "player": "alice", "step": "EndStep", "turn": 1}
+  ]
+}

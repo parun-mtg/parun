@@ -9,11 +9,12 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.RuleWaiver as RuleWaiver
 
--- | CR 702.3b / 302.6 / 514.2 / 702.9b / 613.11: one printed permission
--- lifting a rule for the creatures it names -- "this creature can attack as
--- though it didn't have defender" (Prison Barricade kicked), "can attack as
--- though it had haste" (Instill Energy), "can block Dragons as though it had
--- reach" (Dragon Hunter), "you may activate abilities of creatures you control
+-- | CR 702.3b / 302.6 / 514.2 / 702.9b / 702.28b / 613.11: one printed
+-- permission lifting a rule for the creatures it names -- "this creature can
+-- attack as though it didn't have defender" (Prison Barricade kicked), "can
+-- attack as though it had haste" (Instill Energy), "can block Dragons as though
+-- it had reach" (Dragon Hunter), "can block creatures with shadow as though they
+-- didn't have shadow" (Aetherflame Wall), "you may activate abilities of creatures you control
 -- as though those creatures had haste" (Thousand-Year Elixir), "damage isn't
 -- removed from this creature during cleanup steps" (Ancient Adamantoise).
 --

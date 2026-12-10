@@ -19,6 +19,7 @@ import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Gift as Gift
 import qualified Parun.Codec.ManaCostSource as ManaCostSource
 import qualified Parun.Codec.MoveCardsFromGraveyard as MoveCardsFromGraveyard
+import qualified Parun.Codec.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Codec.MoveThisFrom as MoveThisFrom
 import qualified Parun.Codec.ReturnPermanents as ReturnPermanents
 import qualified Parun.Codec.Sacrifice as Sacrifice
@@ -94,7 +95,7 @@ codec keywordCodec =
       Arm.payload "ExileCardsTotalling" (ExileCardsTotalling.codec keywordCodec) CostComponent.ExileCardsTotalling (\x -> case x of CostComponent.ExileCardsTotalling y -> Just y; _ -> Nothing),
       Arm.payload "ExileTopFromGraveyard" (Filter.codec keywordCodec) CostComponent.ExileTopFromGraveyard (\x -> case x of CostComponent.ExileTopFromGraveyard y -> Just y; _ -> Nothing),
       Arm.payload "PutExiledIntoGraveyard" (Filter.codec keywordCodec) CostComponent.PutExiledIntoGraveyard (\x -> case x of CostComponent.PutExiledIntoGraveyard y -> Just y; _ -> Nothing),
-      Arm.payload "ExileCardsFromHand" (CardsFromHand.exileCodec keywordCodec) CostComponent.ExileCardsFromHand (\x -> case x of CostComponent.ExileCardsFromHand y -> Just y; _ -> Nothing),
+      Arm.payload "MoveCardsFromHand" (MoveCardsFromHand.codec keywordCodec) CostComponent.MoveCardsFromHand (\x -> case x of CostComponent.MoveCardsFromHand y -> Just y; _ -> Nothing),
       Arm.payload "RevealCardsFromHand" (CardsFromHand.codec keywordCodec) CostComponent.RevealCardsFromHand (\x -> case x of CostComponent.RevealCardsFromHand y -> Just y; _ -> Nothing),
       Arm.payload "Behold" (Behold.codec keywordCodec) CostComponent.Behold (\x -> case x of CostComponent.Behold y -> Just y; _ -> Nothing),
       Arm.payload "BeholdAndExile" (Filter.codec keywordCodec) CostComponent.BeholdAndExile (\x -> case x of CostComponent.BeholdAndExile y -> Just y; _ -> Nothing),
@@ -147,7 +148,7 @@ tagOf x = case x of
   CostComponent.ExileCardsTotalling {} -> "ExileCardsTotalling"
   CostComponent.ExileTopFromGraveyard {} -> "ExileTopFromGraveyard"
   CostComponent.PutExiledIntoGraveyard {} -> "PutExiledIntoGraveyard"
-  CostComponent.ExileCardsFromHand {} -> "ExileCardsFromHand"
+  CostComponent.MoveCardsFromHand {} -> "MoveCardsFromHand"
   CostComponent.RevealCardsFromHand {} -> "RevealCardsFromHand"
   CostComponent.Behold {} -> "Behold"
   CostComponent.BeholdAndExile {} -> "BeholdAndExile"

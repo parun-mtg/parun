@@ -1,0 +1,166 @@
+{
+  "description": "Defensive Formation has the attacked player assign a trampler's damage among its blockers",
+  "note": "alice's two Colossal Dreadmaws (6/6 trample) attack bob and carol, each blocked by Grizzly Bears and Goblin Piker. bob controls Defensive Formation, so bob, not alice, assigns the Dreadmaw attacking him, and puts all 6 on his blockers; carol has none, so alice assigns hers and tramples 3 over. Three seats keep 'attacking you' from being every attacker.",
+  "board": {
+    "active": "alice",
+    "step": "DeclareAttackers",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Colossal Dreadmaw",
+            "label": "at-bob",
+            "ready": true
+          },
+          {
+            "card": "Colossal Dreadmaw",
+            "label": "at-carol",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Defensive Formation"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bob-bears",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bob-piker",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "carol",
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "carol-bears",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "carol-piker",
+            "ready": true
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "$at-bob",
+          "$at-carol"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "source": "$at-bob",
+      "do": {
+        "ChooseAttackTarget": "$bob"
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "source": "$at-carol",
+      "do": {
+        "ChooseAttackTarget": "$carol"
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "bob",
+      "do": {
+        "Block": {
+          "$bob-bears": [
+            "$at-bob"
+          ],
+          "$bob-piker": [
+            "$at-bob"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "carol",
+      "do": {
+        "Block": {
+          "$carol-bears": [
+            "$at-carol"
+          ],
+          "$carol-piker": [
+            "$at-carol"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "bob",
+      "source": "$at-bob",
+      "do": {
+        "AssignDamage": {
+          "$bob-bears": 4,
+          "$bob-piker": 2
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "source": "$at-carol",
+      "do": {
+        "AssignDamage": {
+          "$carol-bears": 2,
+          "$carol-piker": 1,
+          "$carol": 3
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "EndOfCombat",
+      "player": "alice",
+      "check": {
+        "Life": {
+          "player": "bob",
+          "life": 20
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "EndOfCombat",
+      "player": "alice",
+      "check": {
+        "Life": {
+          "player": "carol",
+          "life": 17
+        }
+      }
+    }
+  ]
+}

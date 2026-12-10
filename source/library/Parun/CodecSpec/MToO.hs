@@ -57,6 +57,7 @@ import qualified Parun.Codec.MonarchWatchSpec
 import qualified Parun.Codec.MorphSpec
 import qualified Parun.Codec.MorphVariantSpec
 import qualified Parun.Codec.MoveCardsFromGraveyardSpec
+import qualified Parun.Codec.MoveCardsFromHandSpec
 import qualified Parun.Codec.MoveCountersSpec
 import qualified Parun.Codec.MoveDurationSpec
 import qualified Parun.Codec.MoveManaSpec
@@ -115,6 +116,7 @@ spec s = do
   Parun.Codec.ManaScaleSpec.spec s
   Parun.Codec.ManaRSpec.spec s
   Parun.Codec.MoveCardsFromGraveyardSpec.spec s
+  Parun.Codec.MoveCardsFromHandSpec.spec s
   Parun.Codec.ObjectLinkSpec.spec s
   Parun.Codec.ObjectViewSpec.spec s
   Parun.Codec.MadnessCostSpec.spec s

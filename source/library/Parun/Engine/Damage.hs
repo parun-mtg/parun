@@ -38,6 +38,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatDamageObligation as CombatDamageObligation
 import qualified Parun.Types.CombatDamageOption as CombatDamageOption
+import qualified Parun.Types.ControllerGrant as ControllerGrant
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterKind as CounterKind
@@ -59,6 +60,7 @@ import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prevention as Prevention
+import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RuleWaiver as RuleWaiver
@@ -374,6 +376,16 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
             -- Defender.defenderOfAttack so the two cannot drift. Read once, for CR
             -- 702.19c's third recipient below and for CR 702.22j's chooser.
             defending = Defender.defenderOfAttack Projection.viewWithLastKnownAnywhere attacker target gs
+            -- Who assigns this creature's combat damage in place of its
+            -- controller `pid`: the player it is attacking, while that player
+            -- controls ControllerGrant.AssignsAttackersCombatDamage (Defensive
+            -- Formation), trample's division and every alternative assignment
+            -- included (the card's ruling). An attacker of a planeswalker or a
+            -- battle is not attacking its controller.
+            assignerFor pid = case attacked of
+              Just (Recipient.ToPlayer you)
+                | any (\oid -> Set.member ControllerGrant.AssignsAttackersCombatDamage (PC.controllerGrants (Projection.project oid gs))) (Projection.controls you gs) -> you
+              _ -> pid
             -- CR 702.19b: the trample-through recipient is whatever the creature
             -- is attacking, at threshold 0 -- there is no minimum to assign to it.
             --
@@ -424,12 +436,13 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
                       Nothing -> pure (Nothing, Right [], Map.empty)
                       -- No blocker, so CR 702.22j's inversion cannot apply and CR
                       -- 702.19c's "as the attacking creature's controller chooses"
-                      -- stands unqualified.
+                      -- stands unqualified; assignerFor cannot apply to an
+                      -- attacker of a planeswalker.
                       Just pid -> divide pid defenderEntries
               _ -> pure (Nothing, Right allToAttacked, Map.empty)
             divide = divideAssignment gs announced attacker power
             live = filter (\oid -> onBattlefield oid gs) (Set.toList recorded)
-            -- The controller's "you may", asked just before the creature
+            -- The assigner's "you may", asked just before the creature
             -- assigns (Siege Behemoth's ruling). An assignment it was asked
             -- for is that player's, so CR 510.1e's return asks it again. A
             -- forced option (Outmaneuver) leaves nothing to ask, banding or not.
@@ -451,7 +464,7 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
               Just pid
                 | Projection.hasCombatDamageOption CombatDamageOption.ToDefendingCreature attacker gs,
                   not (null defendingCreatures) ->
-                    offer CombatDamageOption.ToDefendingCreature pid (toCreature pid) toDefender
+                    offer CombatDamageOption.ToDefendingCreature (assignerFor pid) (toCreature (assignerFor pid)) toDefender
               _ -> toDefender
             toCreature pid = do
               chosen <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who attacker pool Seq.empty Nothing) pid defendingCreatures
@@ -468,7 +481,7 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
                 | Projection.hasCombatDamageOption CombatDamageOption.AsThoughUnblocked attacker gs,
                   not (null live) || (not trample && Maybe.isJust attacked) ->
                     let banded = any (\b -> Projection.hasKeyword Keyword.Banding b gs) live || not (null (Combat.bandingWithOther live gs))
-                     in offer CombatDamageOption.AsThoughUnblocked (if banded then Maybe.fromMaybe pid defending else pid) toDefender blocked
+                     in offer CombatDamageOption.AsThoughUnblocked (if banded then Maybe.fromMaybe pid defending else assignerFor pid) toDefender blocked
               _ -> blocked
         if not (Combat.isBlocked attacker gs)
           then -- CR 510.1b, or its option: never blocked.
@@ -490,7 +503,7 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
             blockers -> case Projection.controllerOf attacker gs of
               Nothing -> pure (Nothing, Right [], Map.empty)
               -- CR 702.19b: the attacker's controller chooses how to assign the
-              -- excess -- unless CR 702.22j inverts it.
+              -- excess -- unless CR 702.22j or assignerFor moves the choice.
               Just pid -> do
                 -- CR 702.22j: with a banding creature among the blockers, or a
                 -- [quality] creature with "bands with other [quality]" and another
@@ -517,7 +530,7 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
                 -- nobody: its protector left mid-combat, and CR 704.5x withholds
                 -- the repair while it is being attacked.
                 let banded = any (\b -> Projection.hasKeyword Keyword.Banding b gs) blockers || not (null (Combat.bandingWithOther blockers gs))
-                    chooser = if banded then Maybe.fromMaybe pid defending else pid
+                    chooser = if banded then Maybe.fromMaybe pid defending else assignerFor pid
                     thresholdOf b = if trample then lethalFrom gs attacker b else 0
                     blockerEntries = fmap (\b -> (Recipient.ToCreature b, thresholdOf b)) blockers
                 divide chooser (blockerEntries <> (if trample then defenderEntries else []))
