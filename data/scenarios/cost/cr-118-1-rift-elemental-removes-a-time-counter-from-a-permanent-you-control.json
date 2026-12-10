@@ -1,0 +1,38 @@
+{
+  "description": "CR 118.1 Rift Elemental removes a time counter from a permanent alice controls, chosen over her suspended card",
+  "note": "Rift Elemental's cost removes a time counter from a permanent alice controls or a suspended card alice owns. alice's Grizzly Bears and suspended Ancestral Vision are both candidates, so alice is asked; bob's Grizzly Bears, which alice does not control, is not one, and naming it is refused. alice picks the Bears: they go from 2 to 1, the Vision keeps 3, bob's Bears keep 5, and Rift Elemental is 3/1.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Mountain", "label": "mountain-1", "ready": true },
+          { "card": "Mountain", "label": "mountain-2", "ready": true },
+          { "card": "Rift Elemental", "label": "rift" },
+          { "card": "Grizzly Bears", "label": "bears", "counters": [{ "key": { "type": "Time" }, "value": 2 }] }
+        ],
+        "exile": [
+          { "card": "Ancestral Vision", "label": "vision", "counters": [{ "key": { "type": "Time" }, "value": 3 }] }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Grizzly Bears", "label": "bobs-bears", "counters": [{ "key": { "type": "Time" }, "value": 5 }] }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": { "Answer": { "prompt": "ChooseCounterRemoval", "with": "$bobs-bears" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseCounterRemoval", "with": "$bears" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$rift", "mana": ["$mountain-1", "$mountain-2"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Counters": { "object": "$bears", "kind": { "type": "Time" }, "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Counters": { "object": "$vision", "kind": { "type": "Time" }, "count": 3 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Counters": { "object": "$bobs-bears", "kind": { "type": "Time" }, "count": 5 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "PowerToughness": { "object": "$rift", "power": 3, "toughness": 1 } } }
+  ]
+}

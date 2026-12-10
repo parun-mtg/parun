@@ -928,6 +928,21 @@ zoneMembers zone pid gs =
         Zone.Ante -> ownedShared (GameState.ante gs)
         Zone.Stack -> filter ownedBy (allStacks gs)
 
+-- Every object in a zone, whoever owns it: each player's pile for a per-player
+-- zone (CR 400.1), every stack's for the stack.
+everyMember :: Zone.Zone -> GameState.GameState -> [ObjectId.ObjectId]
+everyMember zone gs =
+  let piles m = foldMap (foldr (:) []) (Map.elems m)
+   in case zone of
+        Zone.Library -> piles (GameState.library gs)
+        Zone.Hand -> piles (GameState.hand gs)
+        Zone.Graveyard -> piles (GameState.graveyard gs)
+        Zone.Battlefield -> Set.toList (GameState.battlefield gs)
+        Zone.Exile -> Set.toList (GameState.exile gs)
+        Zone.Command -> Set.toList (GameState.command gs)
+        Zone.Ante -> Set.toList (GameState.ante gs)
+        Zone.Stack -> allStacks gs
+
 -- CR 602.2's off-battlefield candidates: this player's own cards in a hand, a
 -- graveyard, the command zone or exile, whose owner activates them (CR 108.4a).
 -- Parun.Engine.Activatable.activationSourcesGiven and

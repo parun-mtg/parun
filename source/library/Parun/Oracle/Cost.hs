@@ -236,7 +236,7 @@ component self named c =
           word <- counterWord named kind
           removed <- counted (word <> Text.pack " ") (toInteger n)
           [Text.pack "Remove " <> removed <> Text.pack " from " <> self]
-        CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents amount which f spread) -> do
+        CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents amount which f spread _) -> do
           word <- case which of
             WhichCounters.OfKind kind -> fmap (<> Text.pack " ") (counterWord named kind)
             WhichCounters.OfAnyKind -> [Text.empty]
