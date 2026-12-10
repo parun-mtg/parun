@@ -93,6 +93,7 @@ import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.DiceReading as DiceReading
 import qualified Parun.Types.DrawKind as DrawKind
+import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.ExchangeBlocks as ExchangeBlocks
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.FaceDownState as FaceDownState
@@ -908,9 +909,16 @@ search settle performManaAbility runSubgame resolving source controller legal (S
             -- A ref naming no one player leaves it the searcher's: an ability
             -- whose one target is gone does not resolve (CR 608.2b), and no
             -- card prints a ref naming several.
-            underFor searcher = case fmap inApnapOrder underRef of
-              Just [player] -> player
-              _ -> searcher
+            --
+            -- Unprinted: EntryController.Owner on a search, which hands the find
+            -- to the owner of the zones searched; Parun.EffectLintSpec keeps it
+            -- out of card data.
+            underFor searcher owner = case underRef of
+              Just (EntryController.Instructed who) -> case inApnapOrder who of
+                [player] -> player
+                _ -> searcher
+              Just EntryController.Owner -> owner
+              Nothing -> searcher
             ownersFor searcher = case ownerRef of
               PlayerRef.Candidate -> [searcher]
               _ -> inApnapOrder ownerRef
@@ -1260,7 +1268,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
             present <- State.gets (\x -> stillThere x oid)
             moved <- case (present, exiler) of
               (False, _) -> pure []
-              (True, Nothing) -> Common.putFound settle resolving before searcher (underFor searcher) host destination entering oid
+              (True, Nothing) -> Common.putFound settle resolving before searcher (underFor searcher owner) host destination entering oid
               (True, Just agent) -> [] <$ (Common.exileFoundFor agent =<< Event.changeZoneInBatchReturning settle before oid Zone.Exile)
             pure (moved, if List.elem oid (Game.zoneMembers Zone.Hand owner before) then moved else [])
           -- CR 400.11b: a card found outside the game is brought in rather

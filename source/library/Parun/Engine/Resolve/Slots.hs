@@ -485,14 +485,19 @@ tokenBoxQuantities card =
 -- an entry rider holds.
 riderPlayerRefs :: EntryRiders.EntryRiders count ability -> [PlayerRef.PlayerRef]
 riderPlayerRefs riders =
-  let instructed = case EntryRiders.under riders of
-        EntryController.Instructed who -> [who]
-        EntryController.Owner -> []
+  let instructed = entryControllerRefs (EntryRiders.under riders)
       chooser = case EntryRiders.attachedTo riders of
         Just (EntryHost.Chosen _ who _) -> Maybe.maybeToList who
         Just (EntryHost.Specified _) -> []
         Nothing -> []
    in instructed <> chooser
+
+-- CR 110.2a's instructed player, the one reference whose control an entry is
+-- under holds. An owner is none.
+entryControllerRefs :: EntryController.EntryController -> [PlayerRef.PlayerRef]
+entryControllerRefs under = case under of
+  EntryController.Instructed who -> [who]
+  EntryController.Owner -> []
 
 riderSlots :: EntryRiders.EntryRiders count ability -> Map.Map SlotName.SlotName SlotArity.SlotArity
 riderSlots riders =
@@ -898,7 +903,7 @@ effectPlayerRefs effect = case effect of
   Effect.Firebend (ManaAddition.MkManaAddition ref production _ _ _ _ _ _) -> ref : productionPlayerRefs production
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities ref _) -> [ref]
   Effect.MoveMana (MoveMana.MkMoveMana from to) -> from : Maybe.maybeToList to
-  Effect.Search (Search.MkSearch searcher owner _ _ _ _ _ _ _ _ under _ _ _ _ _ _ _ _ _) -> searcher : owner : Maybe.maybeToList under
+  Effect.Search (Search.MkSearch searcher owner _ _ _ _ _ _ _ _ under _ _ _ _ _ _ _ _ _) -> searcher : owner : foldMap entryControllerRefs under
   Effect.ExileAllGraveyards -> []
   Effect.RestartGame {} -> []
   Effect.ControlPlayerNext {} -> []
