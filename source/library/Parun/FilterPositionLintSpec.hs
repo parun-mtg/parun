@@ -526,8 +526,7 @@ matchingIntoItselves value = case value of
   Value.Number _ -> []
 
 -- Every encoded cost change whose `matching` reads the spell's targets
--- (Parun.Engine.Filter's atoms over a view's `targets`, `targetViews` or
--- `targetCount`): Parun.Engine.Cast's gate prices a cast before
+-- (readsSpellTargets): Parun.Engine.Cast's gate prices a cast before
 -- CR 601.2c and searches the aimings only for a change reading them through
 -- `whichTargets` or `perTarget` (Parun.Engine.PlayerEffect.spellCostReadsTargets).
 targetBlindCostChanges :: Value.Value -> [Value.Value]
@@ -535,7 +534,7 @@ targetBlindCostChanges value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
         named k p = String.unwrap (Pair.name p) == Text.pack k
-        readsTargets v = any (\tag -> jsonAtoms (Text.pack tag) v > 0) ["TargetsSource", "TargetsOnlyOne", "HasSingleTarget", "TargetsMatching", "TargetsPlayer"]
+        readsTargets v = either (const False) readsSpellTargets (Codec.decode (Filter.Codec.codec Keyword.Codec.codec) v)
         blind v = case v of
           Value.Object inner -> any (\p -> named "matching" p && readsTargets (Pair.value p)) (Object.unwrap inner)
           _ -> False
@@ -550,6 +549,147 @@ targetBlindCostChanges value = case value of
   Value.Null _ -> []
   Value.Boolean _ -> []
   Value.Number _ -> []
+
+-- Whether a Filter asks about the candidate's CR 115.1 targets: the atoms
+-- Parun.Engine.Filter.matches answers from a view's `targets`, `targetViews` or
+-- `targetCount`, and the nests it judges against the same candidate.
+-- Exhaustive, not over Parun.Engine.Children: a classification, every atom judged by someone reading it.
+readsSpellTargets :: Filter.Type.Filter keyword -> Bool
+readsSpellTargets predicate = case predicate of
+  Filter.Type.And fs -> any readsSpellTargets fs
+  Filter.Type.Or fs -> any readsSpellTargets fs
+  Filter.Type.Not f -> readsSpellTargets f
+  Filter.Type.Unwritten f -> readsSpellTargets f
+  Filter.Type.Controls {} -> False
+  Filter.Type.Measures {} -> False
+  Filter.Type.ManaValueParity {} -> False
+  Filter.Type.ManaCostRepeatsSymbol {} -> False
+  Filter.Type.ManaCostHasSymbol {} -> False
+  Filter.Type.HasManaCost {} -> False
+  Filter.Type.HasCardType {} -> False
+  Filter.Type.HasSupertype {} -> False
+  Filter.Type.HasColor {} -> False
+  Filter.Type.Shares {} -> False
+  Filter.Type.HasSubtype {} -> False
+  Filter.Type.ProducesColorOf {} -> False
+  Filter.Type.HasName {} -> False
+  Filter.Type.NameWordsAtLeast {} -> False
+  Filter.Type.HasNameOriginallyPrintedIn {} -> False
+  Filter.Type.HasKeyword {} -> False
+  Filter.Type.HasKeywordFamily {} -> False
+  Filter.Type.HasProtectionFrom {} -> False
+  Filter.Type.ControllerIsOwner {} -> False
+  Filter.Type.HeldBy {} -> False
+  Filter.Type.ControlledByRole {} -> False
+  Filter.Type.HeldByBound {} -> False
+  Filter.Type.HeldByPlayer {} -> False
+  Filter.Type.HeldByRecipient {} -> False
+  Filter.Type.HeldByMatching {} -> False
+  Filter.Type.IsSource {} -> False
+  Filter.Type.BecameSource {} -> False
+  Filter.Type.PaidWithManaFromSource {} -> False
+  Filter.Type.IsObject {} -> False
+  Filter.Type.TargetsSource {} -> True
+  Filter.Type.HasSingleTarget {} -> True
+  Filter.Type.TargetsOnlyOne {} -> True
+  Filter.Type.TargetsMatching {} -> True
+  Filter.Type.TargetsPlayer {} -> True
+  Filter.Type.IsBound {} -> False
+  Filter.Type.IsTarget {} -> False
+  Filter.Type.CouldBeTargetedBy {} -> False
+  Filter.Type.ControllerRelatesToBound {} -> False
+  Filter.Type.HasChosenName {} -> False
+  Filter.Type.HasChosenColor {} -> False
+  Filter.Type.HasChosenSubtype {} -> False
+  Filter.Type.HasChosenCardType {} -> False
+  Filter.Type.Noted {} -> False
+  Filter.Type.IsExiledWithSource {} -> False
+  Filter.Type.IsLastExiledWithSource {} -> False
+  Filter.Type.IsChosenObject {} -> False
+  Filter.Type.OfChosenPlayer {} -> False
+  Filter.Type.NameStartsLikeCarrierSticker {} -> False
+  Filter.Type.OfRelatedPlayer {} -> False
+  Filter.Type.OfSpecificPlayer {} -> False
+  Filter.Type.OfBoundPlayer {} -> False
+  Filter.Type.IsPlayer {} -> False
+  Filter.Type.IsPlayerInRole {} -> False
+  Filter.Type.IsControllerOfBound {} -> False
+  Filter.Type.CardsInZoneAtLeast {} -> False
+  Filter.Type.HoldsBoundAtLeast {} -> False
+  Filter.Type.TappedForManaThisTurn {} -> False
+  Filter.Type.IsAttacking {} -> False
+  Filter.Type.IsAttackingPlayer {} -> False
+  Filter.Type.IsAttackingPlaneswalker {} -> False
+  Filter.Type.IsAttackingBattle {} -> False
+  Filter.Type.IsBlocking {} -> False
+  Filter.Type.HasBlockStatus {} -> False
+  Filter.Type.DeclaredThisTurn {} -> False
+  Filter.Type.CouldAttackThisTurn {} -> False
+  Filter.Type.DeclaredAttackerThisCombat {} -> False
+  Filter.Type.DeclaredAttackedThisCombat {} -> False
+  Filter.Type.DeclaredBlockerThisCombat {} -> False
+  Filter.Type.HadToAttackThisCombat {} -> False
+  Filter.Type.IsGoaded {} -> False
+  Filter.Type.LeftLibraryThisTurn {} -> False
+  Filter.Type.CantPayKeywordCost {} -> False
+  Filter.Type.DealtDamageThisTurn {} -> False
+  Filter.Type.LostLifeThisTurn {} -> False
+  Filter.Type.ActivatedThisTurn {} -> False
+  Filter.Type.ActedThisTurn {} -> False
+  Filter.Type.DealtDamageTo {} -> False
+  Filter.Type.EnteredThisTurn {} -> False
+  Filter.Type.CountersMovedThisTurn {} -> False
+  Filter.Type.CrewedThisTurn {} -> False
+  Filter.Type.ConvokedSourceThisTurn {} -> False
+  Filter.Type.SaddledSourceThisTurn {} -> False
+  Filter.Type.ControlledSinceTurnBegan {} -> False
+  Filter.Type.AttachedTo {} -> False
+  Filter.Type.BeforeMove {} -> False
+  Filter.Type.HasAttached {} -> False
+  Filter.Type.IsAttachedTo {} -> False
+  Filter.Type.IsEvaluated {} -> False
+  Filter.Type.IsHostOfSource {} -> False
+  Filter.Type.EnteredWithSource {} -> False
+  Filter.Type.CounterLinkedToSource {} -> False
+  Filter.Type.AttachedNoLaterThanSource {} -> False
+  Filter.Type.CanHostSubject {} -> False
+  Filter.Type.CanAttachToSubject {} -> False
+  Filter.Type.HasEntryHost {} -> False
+  Filter.Type.HostOfSubjectHasCardType {} -> False
+  Filter.Type.IsCommander {} -> False
+  Filter.Type.IsToken {} -> False
+  Filter.Type.IsCard {} -> False
+  Filter.Type.IsActivatedAbility {} -> False
+  Filter.Type.IsAbility {} -> False
+  Filter.Type.IsEmblem {} -> False
+  Filter.Type.FromSource {} -> False
+  Filter.Type.IsTapped {} -> False
+  Filter.Type.IsFaceDown {} -> False
+  Filter.Type.RepresentedByCard {} -> False
+  Filter.Type.IsExiledFaceDown {} -> False
+  Filter.Type.HasExileMark {} -> False
+  Filter.Type.Transformed {} -> False
+  Filter.Type.IsDoubleFaced {} -> False
+  Filter.Type.IsRingBearer {} -> False
+  Filter.Type.IsPaired {} -> False
+  Filter.Type.IsPairedWith {} -> False
+  Filter.Type.BlockPartnerOfSource {} -> False
+  Filter.Type.HasDesignation {} -> False
+  Filter.Type.HasCounters {} -> False
+  Filter.Type.HasCountersOfAnyKind {} -> False
+  Filter.Type.HasSticker {} -> False
+  Filter.Type.Stickered {} -> False
+  Filter.Type.HasActivatedAbility {} -> False
+  Filter.Type.HasAbility {} -> False
+  Filter.Type.IsInZone {} -> False
+  Filter.Type.WasCastFrom {} -> False
+  Filter.Type.TagWasSpent {} -> False
+  Filter.Type.Paid {} -> False
+  Filter.Type.EnteredUsing {} -> False
+  Filter.Type.IsPrototyped {} -> False
+  Filter.Type.IsPreparedSpell {} -> False
+  Filter.Type.IsModal {} -> False
+  Filter.Type.HasInsetFrame {} -> False
 
 -- Every encoded rule permission's `against` carrying a "permanents" key.
 filteredWaivers :: Value.Value -> [Value.Value]

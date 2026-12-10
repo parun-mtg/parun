@@ -15,7 +15,7 @@
         }
       ],
       "name": "Gaea's Bounty",
-      "oracleText": "x",
+      "oracleText": "Search your library for up to two Forest cards, reveal those cards, put them into your hand, then shuffle.",
       "spell": {
         "modes": [
           {

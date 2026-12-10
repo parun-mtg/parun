@@ -1026,9 +1026,9 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
         (not (Filter.matches self devoidBigCreature (Filter.Type.IsObject (ObjectId.MkObjectId 7))))
         "no identity"
 
-  -- CR 115.1. The gameplay-level proofs are Parun.CastSpec's Terror of the Peaks
-  -- group (a tax priced by what the spell targets) and its Shell of the Last
-  -- Kappa group (a target filter over the same); these cases pin the two atoms.
+  -- CR 115.1. The gameplay-level proof is heroic's scenario pair, "Akroan Line
+  -- Breaker's heroic trigger" firing for a spell targeting it and not for one
+  -- targeting another creature; these cases pin the atom.
   Spec.describe s "TargetsSource" $ do
     Spec.it s "matches when the source is among the candidate's targets" $ do
       Spec.assertBool s (Filter.matches (Filter.contextFor Teams.none (Just (PlayerId.MkPlayerId 0)) (Just (ObjectId.MkObjectId 9))) targetingSpell Filter.Type.TargetsSource) "targets the source"

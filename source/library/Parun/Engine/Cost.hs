@@ -8653,7 +8653,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- cost effect adds per target (Terror of the Peaks' `whichTargets`) reached
   -- the gate under SOME aiming only, so for the one CR 601.2c chose
   -- `payComponent`'s guard is the only CR 119.4 check it gets.
-  -- Parun.CastRestrictionSpec's Terror of the Peaks group is the proof.
+  -- The cast-restriction scenario "CR 601.2h a caster without the life to pay
+  -- has the cast rewound" is the proof.
   CostComponent.PayLife amount -> paidAnnounced amount $ \n -> do
     _ <- Event.payLife (ManaAbilityPerformer.settle perform) pid n
     pure bindsNothing
