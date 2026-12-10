@@ -1,0 +1,215 @@
+{
+ "description": "Lotus Bloom: when its last time counter is removed it is cast free, and {T}, sacrifice it adds three mana of any one color",
+ "note": "The last time counter comes off at alice's upkeep and she casts it free. Tapping and sacrificing it adds BBB, which pays for Murder (the three mana are the whole payment) on bob's Hill Giant.",
+ "board": {
+  "active": "alice",
+  "step": "Upkeep",
+  "seats": [
+   {
+    "name": "alice",
+    "exile": [
+     {
+      "card": "Lotus Bloom",
+      "label": "lotus",
+      "counters": [
+       {
+        "key": {
+         "type": "Time"
+        },
+        "value": 1
+       }
+      ]
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Murder",
+      "label": "m"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "OfferedCast",
+     "with": "Exercises"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Battlefield",
+     "card": "Lotus Bloom",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": {
+    "Take": {
+     "action": "ActivateManaAbility Lotus Bloom",
+     "yields": [
+      [
+       {
+        "manaType": {
+         "type": "Colored",
+         "value": "Black"
+        },
+        "tags": [
+         {
+          "CardType": "Artifact"
+         }
+        ],
+        "retention": "Ordinary",
+        "restriction": null,
+        "rider": null,
+        "sourceChoices": null
+       },
+       {
+        "manaType": {
+         "type": "Colored",
+         "value": "Black"
+        },
+        "tags": [
+         {
+          "CardType": "Artifact"
+         }
+        ],
+        "retention": "Ordinary",
+        "restriction": null,
+        "rider": null,
+        "sourceChoices": null
+       },
+       {
+        "manaType": {
+         "type": "Colored",
+         "value": "Black"
+        },
+        "tags": [
+         {
+          "CardType": "Artifact"
+         }
+        ],
+        "retention": "Ordinary",
+        "restriction": null,
+        "rider": null,
+        "sourceChoices": null
+       }
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Lotus Bloom",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$m"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Graveyard",
+     "card": "Hill Giant",
+     "count": 1
+    }
+   }
+  }
+ ]
+}
