@@ -3487,11 +3487,11 @@ mayPlotFrom pid zone oid gs =
           )
     )
 
--- CR 118.9 / Omniscience, Dream Halls, Leyline of Mutation: what may `pid` pay
--- rather than `oid`'s mana cost, because an EFFECT applies that alternative
--- cost to it? One mana price and list of components per distinct cost, {0} and
--- empty for "without paying its mana cost", each with the budget it spends
--- (freeCastBudget).
+-- CR 118.9 / Omniscience, Dream Halls, Leyline of Mutation, Kentaro, the Smiling
+-- Cat: what may `pid` pay rather than `oid`'s mana cost, because an EFFECT
+-- applies that alternative cost to it? One price and list of components per
+-- distinct cost, {0} and empty for "without paying its mana cost", each with the
+-- budget it spends (freeCastBudget).
 --
 -- The typed question Parun.Engine.Cost.candidateCostsFor asks wherever it
 -- offers the printed cost, so that module never sees a PlayerEffect
@@ -3515,13 +3515,13 @@ mayPlotFrom pid zone oid gs =
 -- A grant's `from` is the GRANTEE's zone: Omniscience's "from YOUR hand" says
 -- nothing of alice's cast from bob's hand under Sen Triplets (see #2169), so
 -- the card's owner is asked beside its zone.
-ratherThanManaCost :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(ManaCost.ManaCost, [CostComponent.CostComponent Keyword.Type.Keyword], Maybe (ObjectId.ObjectId, FreeCast.FreeCast))]
+ratherThanManaCost :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(PermissionCost.PermissionCost, [CostComponent.CostComponent Keyword.Type.Keyword], Maybe (ObjectId.ObjectId, FreeCast.FreeCast))]
 ratherThanManaCost pid oid gs =
   let inTheirOwn zone = Game.zoneOf oid gs == Just zone && fmap Object.owner (Game.lookupObject oid gs) == Just pid
       allows (source, effect) = case effect of
         PlayerEffect.PayRatherThanManaCost grant -> do
           budget <- freeCastBudget pid source grant gs
-          if all inTheirOwn (FreeCast.from grant) && freeCastAdmits pid source grant oid gs then Just (FreeCast.mana grant, FreeCast.instead grant, budget) else Nothing
+          if all inTheirOwn (FreeCast.from grant) && freeCastAdmits pid source grant oid gs then Just (FreeCast.price grant, FreeCast.instead grant, budget) else Nothing
         PlayerEffect.CantGetCounters _ -> Nothing
         PlayerEffect.StateCoinFlip _ -> Nothing
         PlayerEffect.ModifyDieRoll _ -> Nothing

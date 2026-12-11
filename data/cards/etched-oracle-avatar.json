@@ -8,43 +8,46 @@
           "effect": {
             "type": "PayRatherThanManaCost",
             "value": {
-              "mana": [
-                {
-                  "type": "OfType",
-                  "value": {
-                    "type": "Colored",
-                    "value": "White"
+              "price": {
+                "type": "InsteadOfManaCost",
+                "value": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Blue"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Black"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Green"
+                    }
                   }
-                },
-                {
-                  "type": "OfType",
-                  "value": {
-                    "type": "Colored",
-                    "value": "Blue"
-                  }
-                },
-                {
-                  "type": "OfType",
-                  "value": {
-                    "type": "Colored",
-                    "value": "Black"
-                  }
-                },
-                {
-                  "type": "OfType",
-                  "value": {
-                    "type": "Colored",
-                    "value": "Red"
-                  }
-                },
-                {
-                  "type": "OfType",
-                  "value": {
-                    "type": "Colored",
-                    "value": "Green"
-                  }
-                }
-              ],
+                ]
+              },
               "spells": {
                 "type": "And",
                 "value": []

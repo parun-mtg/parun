@@ -21,12 +21,15 @@
           "effect": {
             "type": "PayRatherThanManaCost",
             "value": {
-              "mana": [
-                {
-                  "type": "Generic",
-                  "value": 1
-                }
-              ],
+              "price": {
+                "type": "InsteadOfManaCost",
+                "value": [
+                  {
+                    "type": "Generic",
+                    "value": 1
+                  }
+                ]
+              },
               "spells": {
                 "type": "HasSubtype",
                 "value": "Rune"
