@@ -7,8 +7,9 @@
   list's format, until one is asked for. A list with no header is checked
   against the format the other's names.
 - **Rejected**: Either list's, which picks the construction rules for both
-  players on one's say; no format, which silently drops a companion condition
-  both decks were built for (Yorion, Sky Nomad).
+  players on one's say; no format, which silently counts a companion
+  condition from constructed's sixty (Yorion, Sky Nomad), whatever the decks
+  were built for.
 - **Site**: `Parun.Play.Command.gameFormat`, read by `settle`, whose haddock
   cites this entry. Proved by `Parun.LegalitySpec`'s
   "parun play refuses lists whose headers name different formats".
