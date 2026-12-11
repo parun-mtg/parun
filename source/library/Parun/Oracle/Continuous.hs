@@ -316,6 +316,14 @@ static context attached enchants a =
         -- it gets an additional +1/+0.").
         change <- verb : fmap (\rest -> Text.pack "gets an additional " <> rest) (Maybe.maybeToList (Text.stripPrefix (Text.pack "gets ") verb))
         [Prose.sentence (Text.pack "as long as " <> word <> Text.pack " creature is " <> Prose.listing "and" qualities <> Text.pack ", it " <> change <> defined)]
+      -- Free: a noncreature type that is a creature, read from the conjunction
+      -- of its type and "creature" (Earth Surge's "Each land gets +2/+2 as long
+      -- as it's a creature.").
+      animated = do
+        Affected.Matching (Filter.Type.And [Filter.Type.HasCardType kind, Filter.Type.HasCardType creature]) <- [StaticAbility.affected a]
+        Monad.guard (creature == CardType.Creature && kind /= CardType.Creature && Maybe.isNothing attached)
+        (verb, defined) <- modifications Static Filter.Singular False context (Foldable.toList (StaticAbility.modifications a))
+        [Prose.sentence (Text.pack "each " <> Filter.cardType Filter.Singular kind <> Text.pack " " <> verb <> defined <> Text.pack " as long as it's a creature")]
       hosted = Filter.Type.HasAttached Filter.Type.IsSource
       quality f = case f of
         Filter.Type.HasSupertype s -> Just (Filter.supertype s)
@@ -341,6 +349,7 @@ static context attached enchants a =
                       stated : fmap (\word -> word <> stated) (Trigger.effectWord stated)
                   )
                     <> hostIs
+                    <> animated
                 Just c -> do
                   words' <- Trigger.condition context c
                   word <- Trigger.abilityWord words'
