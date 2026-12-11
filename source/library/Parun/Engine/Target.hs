@@ -1492,7 +1492,7 @@ cappedWalk apart matched ranges slots =
 -- Unprinted: a Differing slot taking several targets beside a slot holding
 -- some of its candidates, which is left to the capped walk (cappedWalk).
 -- Parun.AbilitySlotLintSpec's "no card writes a joint check only the capped
--- walk prices" keeps it out of card data.
+-- walk prices" keeps it off every spell.
 matchedSlots :: Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural) -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName
 matchedSlots ranges slots sets =
   let referents name = Set.map aimedAt (Map.findWithDefault Set.empty name sets)

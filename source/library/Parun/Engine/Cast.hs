@@ -892,7 +892,7 @@ payableCountedAtGiven modes board sources x extra spending narrowing (MkProposal
 -- beside a slot taking several targets, or a Differing slot taking several
 -- shares candidates with a sibling (Target.cappedWalk, Target.matchedSlots).
 -- Parun.AbilitySlotLintSpec's "no card writes a joint check only the capped
--- walk prices" keeps it out of card data.
+-- walk prices" keeps it off every spell.
 castAimable :: (Ord k) => (Recipient.Recipient -> k) -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ([Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)], Bool)
 castAimable key announced x pid oid gs = case Game.faceOf oid gs of
   Nothing -> ([], False)
