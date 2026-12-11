@@ -1999,12 +1999,13 @@ attachedToBoundOffends card =
 
 -- How many unhopped CR 110.2 shared-controller atoms (Hop.Itself) this card carries inside a MODE's
 -- target slot filter, an attach effect's destination, a stored combat
--- restriction class, an effect's ObjectRef or a clause's if, and how many anywhere else. The
+-- restriction class, an effect's ObjectRef, a clause's if or a resolution's
+-- amount, and how many anywhere else. The
 -- second number is the offence; the first is what Bioshift and Glamer Spinners
 -- legitimately have one of.
 controllerRelatesToBoundCounts :: CardSpec.Surveyed -> (Int, Int)
 controllerRelatesToBoundCounts card =
-  let total wanted = sum (fmap (\(_, f) -> relatesToBoundAtoms Hop.Itself (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.InTargetSlot, CardSpec.AttachDestination, CardSpec.StoredClassFramed, CardSpec.StoredBlockersFramed, CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed] == wanted) (CardSpec.surveyedFilters card)))
+  let total wanted = sum (fmap (\(_, f) -> relatesToBoundAtoms Hop.Itself (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.InTargetSlot, CardSpec.AttachDestination, CardSpec.StoredClassFramed, CardSpec.StoredBlockersFramed, CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.ResolutionAmountFramed] == wanted) (CardSpec.surveyedFilters card)))
    in (total True, total False)
 
 -- CR 110.2's shared-controller comparison is answerable only where
@@ -2012,11 +2013,12 @@ controllerRelatesToBoundCounts card =
 -- one site that matches a MODE's target slot Filter, and
 -- Parun.Engine.Resolve.Slots.effectContext, which an attach effect's destination
 -- and an effect's ObjectRef are matched against, a clause's if (CR 608.2c) is
--- evaluated in, and which
+-- evaluated in, a resolution's amount is read in (Weight of Spires), and which
 -- Parun.Engine.Resolve.Common.storedClass bakes a stored class's atom from. EntryAttachDestination's bare Context is not one. This is framedNameOffends' sweep one characteristic over, and
 -- the one place the two differ is what makes it load-bearing rather than tidy:
 -- that atom is a silent False outside its position and this one is a silent TRUE,
--- so an atom in a Count filter, an affected set or a search filter would ADMIT
+-- so an atom in a Count filter read outside a resolution, an affected set or a
+-- search filter would ADMIT
 -- what the card excludes rather than nothing at all.
 --
 -- Two offences under one name, framedNameOffends' two: the traversal found
@@ -3065,7 +3067,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- where Filter.Context.slotControllers has no key for its slot, so an atom
   -- outside the positions filling it admits every candidate the card meant to
   -- exclude rather than none. See controllerRelatesToBoundOffends.
-  Spec.it s "CR 110.2 no card asks ControllerRelatesToBound outside a mode's target slot, an attach destination, a stored class, an effect's object or a clause's if" $ do
+  Spec.it s "CR 110.2 no card asks ControllerRelatesToBound outside a mode's target slot, an attach destination, a stored class, an effect's object, a clause's if or a resolution's amount" $ do
     let offenders = fmap fst (filter (any controllerRelatesToBoundOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only in an admitted position" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: the pool authors the atom, and the cards that do are ACCEPTED
@@ -3110,7 +3112,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Mutiny", 1), -- its second target slot, Bioshift's shape
         ("Bonfire of the Damned", 1), -- its damage's object, Flame Wave's sentence
         ("Lavalanche", 1), -- its damage's object, Bonfire of the Damned's sentence
-        ("Searing Blaze", 1) -- its second target slot, Huntmaster of the Fells's shape
+        ("Searing Blaze", 1), -- its second target slot, Huntmaster of the Fells's shape
+        ("Weight of Spires", 1) -- its damage amount's Count filter, relative to the target's controller
       ]
     -- The REJECTING direction, hand-built for the reason every sibling lint's is:
     -- a card that offends must not be loadable, so no file can carry one. Buried

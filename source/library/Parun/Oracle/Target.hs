@@ -304,6 +304,7 @@ counting context c =
       controls f = case f of
         Filter.Type.HeldByBound Holder.Controller _ -> True
         Filter.Type.HeldByRecipient Holder.Controller -> True
+        Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself _ -> True
         _ -> False
       (controllers, rest) = (filter controls conjuncts, filter (not . controls) conjuncts)
       -- Free for kinds of permanent one object may be several of: "permanents
@@ -327,6 +328,8 @@ counting context c =
       controllerOf f = case f of
         Filter.Type.HeldByBound Holder.Controller s -> [(Text.pack "that player controls", [])] <> fmap (\r -> (wording r <> Text.pack " controls", mentions r)) (target context s)
         Filter.Type.HeldByRecipient Holder.Controller -> [(Text.pack "they control", [])]
+        -- "that creature's controller controls" (Weight of Spires).
+        Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself s -> fmap (\(r, _) -> (wording r <> Text.pack " controls", mentions r)) (player context (PlayerRef.HolderOfBound Holder.Controller Hop.Itself s))
         _ -> []
    in case (Count.aggregation c, Count.scope c) of
         (Aggregation.Members, Scope.InZone (InZone.MkInZone zone whose)) -> (<> kinds zone whose) $ do
