@@ -5227,11 +5227,11 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         planted = base {Face.rulePermissions = fmap narrow (Face.rulePermissions base)}
     Spec.assertEqWith s "a planted filter is seen" (length (found planted)) 1
   -- Parun.Engine.RulePermission.blockWaived reads the attackers filter of a
-  -- RuleWaiver.FlyingEvasion or RuleWaiver.ShadowEvasion waiver alone, so a card writing it on another
+  -- RuleWaiver.FlyingEvasion, RuleWaiver.ShadowEvasion or RuleWaiver.LandwalkEvasion waiver alone, so a card writing it on another
   -- waiver would be silently wider.
   Spec.it s "CR 509.1a no card writes an attackers filter on a waiver blocking does not ask" $ do
     hunter <- S.printingOf s registry "Dragon Hunter"
-    let misfiledAttackers = misfiledWaiverField "attackers" ["FlyingEvasion", "ShadowEvasion"]
+    let misfiledAttackers = misfiledWaiverField "attackers" ["FlyingEvasion", "ShadowEvasion", "LandwalkEvasion"]
         found = misfiledAttackers . CardSpec.encodeFace
         offenders = fmap fst (filter (not . all (null . misfiledAttackers . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "no rule permission carries one" (fmap (S.nameOf . Printing.card) offenders) []
