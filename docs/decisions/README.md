@@ -89,6 +89,7 @@ exist and on an entry the index misses.
 - [Who may block a creature attacking nothing](who-may-block-a-creature-attacking-nothing.md)
 - [Attacks alone after a sacrificed co-attacker](attacks-alone-after-a-sacrificed-co-attacker.md)
 - [Which defending player Cunning Giant attacking nothing reads](which-defending-player-cunning-giant-attacking-nothing-reads.md)
+- [A quiet War's Toll obeys what an attack could](a-quiet-wars-toll-obeys-what-an-attack-could.md)
 - [Who sends a trampler's excess past a banding blocker](who-sends-a-tramplers-excess-past-a-banding-blocker.md)
 - [Whether conjuring a card is a zone change](whether-conjuring-a-card-is-a-zone-change.md)
 - [Which object a one-time boon's damage comes from](which-object-a-one-time-boons-damage-comes-from.md)

@@ -129,7 +129,12 @@ instances candidates targets gs =
 -- creature. Proved by the Firkraag, Cunning Instigator scenario whose Alluring
 -- Siren names a player the creature cannot attack (CR 803.1a). A requirement
 -- conditioned on the declaration (War's Toll) requires its creatures only when
--- `declared` holds one of its trigger creatures.
+-- `declared` holds one of its trigger creatures, proved by the War's Toll
+-- scenario marking every creature as having had to attack. The untriggered
+-- half is a fence: an entry's triggers are every creature of its side, so an
+-- untriggered entry's creatures all stay home, and
+-- Filter.HadToAttackThisCombat's one reader (Firkraag, Cunning Instigator) asks
+-- it of a creature dealing combat damage.
 required :: [ObjectId.ObjectId] -> [AttackTarget.AttackTarget] -> Set.Set ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 required candidates targets declared gs =
   let gathered = gathering candidates targets gs

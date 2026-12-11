@@ -39,8 +39,9 @@ import qualified Numeric.Natural as Natural
 --
 -- `conditional` is CR 508.1d's "attacks if some condition is met" where the
 -- condition is the declaration itself (War's Toll). Keyed by the TRIGGER atoms:
--- a declaration holding none of them obeys every requirement of the entry, its
--- count, and one holding any obeys those its pairs name, read as `pairs` is.
+-- a declaration holding none of them obeys its count, and one holding any obeys
+-- those its pairs name, read as `pairs` is. Gathered as every requirement the
+-- entry states; 'settled' lowers it to what a declaration can obey.
 -- Not monotone, so the attacking maximization branches on each key
 -- (Parun.Engine.Combat.ceilingUnder); only the attacking side states one.
 data Instances key = MkInstances
@@ -126,6 +127,12 @@ resolved quiet instances =
     { pairs = Map.unionsWith (+) (pairs instances : fmap snd (Map.elems (Map.withoutKeys (conditional instances) quiet))),
       conditional = Map.empty
     }
+
+-- Each `conditional` entry credited with `achievable` of its pairs in place of
+-- the count it was gathered with.
+settled :: (Map.Map key Natural.Natural -> Natural.Natural) -> Instances key -> Instances key
+settled achievable instances =
+  instances {conditional = fmap (\(_, these) -> (achievable these, these)) (conditional instances)}
 
 -- The group half of 'met' alone, which is what a search that tracks the two
 -- halves separately adds as it pins a witness.

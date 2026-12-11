@@ -849,16 +849,26 @@ barredAnnouncements candidates gs =
 -- must be judging the same board.
 attackCeilingGiven :: CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> GameState.GameState -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget)
 attackCeilingGiven limits alone barred candidates gs =
-  -- CR 508.1d's cost clause. AttackCost.costsOn is asked of the ANNOUNCEMENT,
-  -- which is the question that rule's cards ask.
-  ceilingUnder
-    (\oid target -> null (AttackCost.costsOn oid target gs))
-    (AttackRequirement.instances candidates (declarableTargets gs) gs)
-    limits
-    alone
-    barred
-    candidates
-    gs
+  let -- CR 508.1d's cost clause. AttackCost.costsOn is asked of the
+      -- ANNOUNCEMENT, which is the question that rule's cards ask.
+      freely oid target = null (AttackCost.costsOn oid target gs)
+      -- A declaration a conditional requirement leaves quiet obeys as many of
+      -- its requirements as the best free declaration could
+      -- (docs/decisions/a-quiet-wars-toll-obeys-what-an-attack-could.md), so a
+      -- creature kept home by a cost or a restriction requires nothing. Settled
+      -- once here, with the true `freely`, so couldAttack's narrowed searches
+      -- score against the same credits.
+      achievable these =
+        let only = Requirement.MkInstances {Requirement.pairs = these, Requirement.groups = Map.empty, Requirement.exactly = Map.empty, Requirement.conditional = Map.empty}
+         in Requirement.met only (Set.fromList (Map.toList (snd (ceilingPlain freely only limits alone barred candidates gs))))
+   in ceilingUnder
+        freely
+        (Requirement.settled achievable (AttackRequirement.instances candidates (declarableTargets gs) gs))
+        limits
+        alone
+        barred
+        candidates
+        gs
 
 -- attackCeilingGiven's search over the announcements `freely` admits and the
 -- requirement instances given, so couldAttack can ask it with costs left to
@@ -867,11 +877,12 @@ attackCeilingGiven limits alone barred candidates gs =
 -- CR 508.1d's requirements conditioned on the declaration (War's Toll,
 -- Requirement.conditional) are not monotone, so the search runs once per
 -- subset of their trigger sets left QUIET: those trigger atoms barred and their
--- requirements obeyed whole, every other entry's pairs searched as pairs. Exact:
--- the optimal declaration is one of the branch leaving quiet exactly the trigger
--- sets it avoids, scoring its own count there; no branch scores a declaration
--- above its own count; and each branch's witness is legal and re-scored by
--- Requirement.met.
+-- entries credited as settled, every other entry's pairs searched as pairs.
+-- Exact: the optimal declaration is one of the branch leaving quiet exactly the
+-- trigger sets it avoids, scoring its own count there; no branch scores a
+-- declaration above its own count, an entry's credit being the most of its
+-- pairs any free declaration obeys; and each branch's witness is legal and
+-- re-scored by Requirement.met.
 -- The cost is a factor of two per DISTINCT trigger set. All quiet is tried
 -- first, so a tie keeps the declaration attacking least.
 ceilingUnder :: (ObjectId.ObjectId -> AttackTarget.AttackTarget -> Bool) -> Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget) -> CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> GameState.GameState -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget)
