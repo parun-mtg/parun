@@ -23,6 +23,7 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Source as Source
@@ -258,6 +259,10 @@ data LastKnown = MkLastKnown
     -- data/scenarios/karai-future-of-the-foot-still-returns-the-card-to-the-
     -- battlefield-after-she-dies.json is the proof.
     castUsing :: !(Maybe Keyword.Keyword),
+    -- | CR 702.47a / 608.2h: the cards spliced onto the spell it was --
+    -- Object.spliced as it left, which CR 702.47e strips from what follows but
+    -- not from what the spell was; Minamo's Meddling's scenario proves it.
+    spliced :: !(Seq.Seq PrintingId.PrintingId),
     -- | CR 400.7 / 608.2h: the keyword whose ability put it onto the battlefield
     -- -- Object.enteredUsing as it left, for Malfegor Avatar's "is exiled, if it
     -- was unearthed".

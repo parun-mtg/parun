@@ -2279,8 +2279,8 @@ frontFaceOfPrinting gs pid = maybe Seq.empty (Seq.singleton . Card.frontFace . P
 -- CR 702.47c: the rules text each card spliced onto a spell gave it, as mode
 -- instances after the spell's own (CR 702.47b's "the effects of the main spell
 -- must happen first"), numbered in the order its controller chose. The ONE reader
--- of Object.spliced, so the announcement's targets, CR 608.2b's re-check and the
--- resolution see the same text.
+-- of Object.spliced's TEXT, so the announcement's targets, CR 608.2b's re-check
+-- and the resolution see the same text; splicedNamesOf below reads its names.
 --
 -- Every mode of the card, each once. No printing with splice is modal: Scryfall
 -- keyword:splice o:"choose one" and o:"choose two", 2026-09-22, no hit -- such a
@@ -2292,6 +2292,15 @@ splicedModes obj gs =
             every = Seq.fromList (fmap ModeIndex.MkModeIndex (List.genericTake (Modal.modeCount modal) [0 ..]))
          in fmap (\(mi, mode) -> (mi {ModeInstance.splice = k}, mode)) (Card.chosenModes every face)
    in concat (zipWith spliceOf [1 ..] (concatMap (Foldable.toList . frontFaceOfPrinting gs) (Object.spliced obj)))
+
+-- CR 702.47a / 608.2h: the names of the cards spliced onto the spell this id
+-- names, live or as it last existed (LastKnown.spliced), so a countered spell
+-- still answers: Minamo's Meddling's "a card spliced onto that spell", read after
+-- its Counter. Each card's names as it is in the hand it stayed in (CR 709.4a).
+splicedNamesOf :: ObjectId.ObjectId -> GameState.GameState -> Set.Set CardName.CardName
+splicedNamesOf oid gs =
+  let printings = Maybe.fromMaybe Seq.empty (liveOrLastKnown Object.spliced LastKnown.spliced oid gs)
+   in foldMap (\pid -> foldMap (Card.combinedNames . Printing.card) (printingOf pid gs)) printings
 
 -- CR 702.47d: the target slots the spliced text adds, under the names
 -- Modal.instanceSlot gives them apart from the spell's own.

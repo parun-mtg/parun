@@ -38,7 +38,8 @@ codec filterCodec =
           anyBound "AnyBound" SelfInclusion.IncludesCandidate,
           anyBound "AnyOtherBound" SelfInclusion.ExcludesCandidate,
           Arm.nullary "YourCommander" Anchor.YourCommander,
-          Arm.nullary "Host" Anchor.Host
+          Arm.nullary "Host" Anchor.Host,
+          Arm.payload "Spliced" SlotName.codec Anchor.Spliced (\x -> case x of Anchor.Spliced y -> Just y; _ -> Nothing)
         ]
 
 -- | The slot whose objects the group ranges over, and the filter admitting them.
@@ -76,3 +77,4 @@ tagOf x = case x of
   Anchor.AnyObject (AnchorPool.BoundAt _) SelfInclusion.ExcludesCandidate _ -> "AnyOtherBound"
   Anchor.YourCommander {} -> "YourCommander"
   Anchor.Host {} -> "Host"
+  Anchor.Spliced {} -> "Spliced"

@@ -772,8 +772,9 @@ data Object = MkObject
     unannounced :: Bool,
     -- | CR 702.47a: the cards spliced onto this SPELL, in the order CR 702.47b
     -- has its controller choose. Stamped by Parun.Engine.Cast at CR 601.2b and
-    -- read by Parun.Engine.Resolve.splicedModes, which gives the spell each
-    -- card's rules text (CR 702.47c).
+    -- read by Game.splicedModes, which gives the spell each
+    -- card's rules text (CR 702.47c), and by Game.splicedNamesOf, which names
+    -- the cards, through LastKnown.spliced once the spell is gone (CR 608.2h).
     --
     -- The PRINTING, not the card: the card stays in its owner's hand and may be
     -- discarded or cast (CR 702.47a's example), and the text the spell gained is

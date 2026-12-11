@@ -1797,6 +1797,7 @@ framedBySlots gs recipients context =
         { Filter.slotObjects = objects,
           Filter.slotPlayers = Binding.playersBySlot recipients,
           Filter.slotNames = over Filter.names,
+          Filter.slotSplicedNames = fmap (foldMap (\oid -> Game.splicedNamesOf oid gs) . objectsOf) recipients,
           Filter.slotControllers = over (maybe Set.empty Set.singleton . Filter.controller),
           Filter.slotCreatureTypes = fmap (Map.unionsWith Set.union . fmap (\view -> Map.singleton (Filter.controller view) (Set.filter Subtype.isCreatureType (Filter.subtypes view))) . Maybe.mapMaybe lastKnown . Set.toList . objectsOf) recipients,
           Filter.slotCardTypes = over Filter.cardTypes,
@@ -5544,6 +5545,7 @@ filterReadsPeers f = case f of
     Anchor.AnyObject {} -> True
     Anchor.Host -> True
     Anchor.Bound _ _ -> False
+    Anchor.Spliced _ -> False
     Anchor.Evaluated -> False
     Anchor.Source -> False
     Anchor.YourCommander -> False

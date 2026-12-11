@@ -1709,10 +1709,11 @@ decodedAtoms tag wanted value =
         Value.Number _ -> 0
 
 -- The CR 709.4a atoms Parun.Engine.Projection.framedBySlots answers, in an
--- encoding: Filter.Shares Name at a Bound anchor (Filter.Context.slotNames) or
--- the pooled atoms below (pooledAtoms).
+-- encoding: Filter.Shares Name at a Bound or Spliced anchor
+-- (Filter.Context.slotNames, slotSplicedNames) or the pooled atoms below
+-- (pooledAtoms).
 framedNameAtoms :: Value.Value -> Int
-framedNameAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares Trait.Name (Anchor.Bound _ _) -> True; _ -> pooledAtom atom)
+framedNameAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares Trait.Name (Anchor.Bound _ _) -> True; Filter.Type.Shares Trait.Name (Anchor.Spliced _) -> True; _ -> pooledAtom atom)
 
 -- Name, Controller, Color, CreatureType or CardType at AnyObject's Permanents,
 -- GraveyardCards, SpellsCastThisTurn or BoundAt (Filter.Context.battlefieldViews,
@@ -2887,6 +2888,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Reap Intellect", 1), -- its search's filter, against its loop's member
         ("Kotose, the Silent Spider", 1), -- its search's filter, against its exiled target
         ("Counterbore", 1), -- its search's filter, against its countered target
+        ("Minamo's Meddling", 1), -- its hand sweep's filter, Spliced against its countered target
         ("Infernal Tutor", 1), -- its search's filter, against its revealed card
         ("Extirpate", 1), -- its search's filter, against its graveyard target
         ("Dichotomancy", 1), -- its search's filter, against its loop's member
