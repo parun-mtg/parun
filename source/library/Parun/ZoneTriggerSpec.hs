@@ -2033,10 +2033,10 @@ representativeEvents cond =
         -- CR 603.2's own event, carrying the watched action, on `departed`: under
         -- the trivial Filter the pair really matches, and under Self it does not,
         -- which pins the floor for a matching pair too. Once spending no mana and
-        -- once spending some, a PayGate.marks payment's (Binding.paidMana).
+        -- once spending some, a PayGate.marks payment's (Binding.paidMana), by Alice.
         TriggerCondition.PermanentActs watched ->
-          let acted spent = noTable (GameEvent.PermanentActed (PermanentActed.MkPermanentActed (PermanentActed.action (PermanentActsTrigger.acted watched)) departed Nothing spent))
-           in acted Nothing :| [acted (Just (Mana.MkMana [ManaSpec.plain ManaType.Colorless]))]
+          let acted spent payers = noTable (GameEvent.PermanentActed (PermanentActed.MkPermanentActed (PermanentActed.action (PermanentActsTrigger.acted watched)) departed Nothing spent payers))
+           in acted Nothing [] :| [acted (Just (Mana.MkMana [ManaSpec.plain ManaType.Colorless])) [S.alice]]
         -- CR 708.9's reveal, the only event this condition admits.
         TriggerCondition.FaceDownPermanentLeavesRevealed -> one (GameEvent.Revealed (Revealed.MkRevealed S.alice departed RevealCause.LeavingFaceDown S.emptyCharacteristics))
         -- CR 702.112b's own event, and the only one this condition admits, on
@@ -2630,7 +2630,7 @@ everyTriggerCondition =
       action <- [minBound .. maxBound]
       subject <- [ActingPermanent.Self, ActingPermanent.Matching (Filter.Type.And [])]
       batching <- [minBound .. maxBound]
-      pure (TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action subject Nothing ()) batching))
+      pure (TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action subject Nothing () Nothing) batching))
 
 -- CR 702.46 soulshift N, the first minted keyword ability that TARGETS A CARD IN
 -- A GRAVEYARD -- CR 115.2's clause (a) pool, which until now only card data

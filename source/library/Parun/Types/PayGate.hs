@@ -180,9 +180,10 @@ data PayGate = MkPayGate
     offeredAt :: Maybe ClauseIndex.ClauseIndex,
     -- | The act CR 113.7a's source performs when anybody pays this offer,
     -- recorded as Parun.Types.GameEvent's PermanentActed with the mana every
-    -- payer spent -- CR 702.30a's echo cost being paid, which Shah of Naar Isle
-    -- watches, and CR 702.24a's cumulative upkeep, which Balduvian Fallen
-    -- counts. Nothing is the case every printed gate writes. Recorded once, by the clause that makes the
+    -- payer spent and every player who paid -- CR 702.30a's echo cost being
+    -- paid, which Shah of Naar Isle watches, and CR 702.24a's cumulative upkeep,
+    -- which Balduvian Fallen counts and Hibernation's End's "you pay" asks the
+    -- payer of. Nothing is the case every printed gate writes. Recorded once, by the clause that makes the
     -- offer, and not read on a loop's per-member offer (Parun.Types.ForEach).
     marks :: Maybe PermanentAction.PermanentAction
   }

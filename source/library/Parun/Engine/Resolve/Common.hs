@@ -5333,7 +5333,7 @@ exploreOne settle resolving oid = do
       -- case, that rule firing even when the actions were impossible. An empty
       -- library revealed no card, so the explore was of neither a land card nor
       -- a nonland card.
-      State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Explore oid revealed Nothing)))
+      State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Explore oid revealed Nothing [])))
 
 -- CR 701.50d: one permanent's connive N. Rule 701.50a's bare connive is this
 -- with N of one, so there is no second road.
@@ -5398,7 +5398,7 @@ conniveOne settle proposed oid = Monad.when (proposed > 0) $ do
     -- impossible -- exploreOne's CR 701.44b line. Inside the Just, since an id
     -- nobody ever controlled connives nothing; CR 701.50e's zero never reaches
     -- here, the guard above having returned.
-    State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Connive oid Nothing Nothing)))
+    State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Connive oid Nothing Nothing [])))
 
 -- CR 702.26e: the objects a resolving effect that changes characteristics or
 -- control freezes (CR 611.2c), less every phased-out permanent -- even one it

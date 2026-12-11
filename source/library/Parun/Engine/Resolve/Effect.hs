@@ -2410,9 +2410,10 @@ payOffers runSubgame resolving source controller offer legal gate offers = do
   -- PayGate.marks: the source performs the act once anybody has paid (CR
   -- 702.30a's echo cost, Shah of Naar Isle), carrying the mana every payer
   -- spent (Binding.paidMana): CR 702.24a's cumulative upkeep, whose payment
-  -- Balduvian Fallen counts.
+  -- Balduvian Fallen counts -- and every player who paid, Hibernation's End's
+  -- "whenever you pay".
   Foldable.for_ (PayGate.marks gate) $ \action ->
-    Monad.when (any (Maybe.isJust . snd) answered) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action source Nothing (Binding.Type.mana =<< Map.lookup Binding.paidMana paid)))))
+    Monad.when (any (Maybe.isJust . snd) answered) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action source Nothing (Binding.Type.mana =<< Map.lookup Binding.paidMana paid) (fmap fst (filter (Maybe.isJust . snd) (Foldable.toList answered)))))))
   pure (Map.fromList (fmap (Bifunctor.second Maybe.isJust) (Foldable.toList answered)))
 
 -- CR 805.2 / 118.12: a Jointly gate's one offer to `team`, the players it

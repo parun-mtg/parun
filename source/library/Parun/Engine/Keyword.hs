@@ -6171,7 +6171,7 @@ soulbondOtherEnters =
 -- data/scenarios/condition's One with the Stars Raptor pair proves it.
 evolve :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 evolve =
-  let effect = Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Evolve Binding.triggerSource () ())
+  let effect = Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Evolve Binding.triggerSource () () ())
       entrantExceeds quantity =
         Condition.Compares
           ( Compares.MkCompares
@@ -6558,7 +6558,7 @@ mentorTarget = SlotName.MkSlotName (Text.pack "mentored")
 -- any other +1/+1 counter arriving.
 training :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 training =
-  let effect = Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Train Binding.triggerSource () ())
+  let effect = Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Train Binding.triggerSource () () ())
    in Mint.trigger
         ( TriggerCondition.Attacks
             ( AttackTrigger.Attacker

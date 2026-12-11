@@ -2,8 +2,11 @@
 
 module Parun.Codec.PermanentActsTriggerSpec where
 
+import qualified Data.Either as Either
+import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PermanentActsTrigger as PermanentActsTrigger
+import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActingPermanent as ActingPermanent
@@ -13,6 +16,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PermanentActsTrigger" $ do
@@ -21,20 +25,32 @@ spec s = Spec.describe s "Parun.Codec.PermanentActsTrigger" $ do
     Common.assertCodec
       s
       PermanentActsTrigger.codec
-      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.PhaseOut ActingPermanent.Self Nothing ()) Batching.EachOccurrence)
+      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.PhaseOut ActingPermanent.Self Nothing () Nothing) Batching.EachOccurrence)
       " {\"action\":\"PhaseOut\",\"permanent\":{\"type\":\"Self\"}} "
   -- The War Doctor: one or more other permanents.
   Spec.it s "round-trips OneOrMore" $
     Common.assertCodec
       s
       PermanentActsTrigger.codec
-      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.PhaseOut (ActingPermanent.Matching (Filter.Not Filter.IsSource)) Nothing ()) Batching.OneOrMore)
+      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.PhaseOut (ActingPermanent.Matching (Filter.Not Filter.IsSource)) Nothing () Nothing) Batching.OneOrMore)
       " {\"action\":\"PhaseOut\",\"permanent\":{\"type\":\"Matching\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"IsSource\"}}},\"batching\":\"OneOrMore\"} "
   -- Nicanzil, Current Conductor: the revealed card's Filter survives the trip.
   Spec.it s "round-trips a revealed-card Filter" $
     Common.assertCodec
       s
       PermanentActsTrigger.codec
-      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.Explore ActingPermanent.Self (Just (Filter.HasCardType CardType.Land)) ()) Batching.EachOccurrence)
+      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.Explore ActingPermanent.Self (Just (Filter.HasCardType CardType.Land)) () Nothing) Batching.EachOccurrence)
       " {\"action\":\"Explore\",\"permanent\":{\"type\":\"Self\"},\"revealed\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
+  -- Hibernation's End: the payer's relation survives the trip.
+  Spec.it s "round-trips a payer" $
+    Common.assertCodec
+      s
+      PermanentActsTrigger.codec
+      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.PayCumulativeUpkeep ActingPermanent.Self Nothing () (Just PlayerRelation.You)) Batching.EachOccurrence)
+      " {\"action\":\"PayCumulativeUpkeep\",\"permanent\":{\"type\":\"Self\"},\"payer\":\"You\"} "
+  Spec.it s "rejects a payer beside an action nobody pays for" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode PermanentActsTrigger.codec =<< Common.parse (Text.pack "{\"action\":\"Explore\",\"permanent\":{\"type\":\"Self\"},\"payer\":\"You\"}")))
+      "expected a decode failure"
   Spec.it s "has a schema" $ Common.assertHasSchema s PermanentActsTrigger.codec

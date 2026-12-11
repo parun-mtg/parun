@@ -2381,9 +2381,15 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- recorded, the card as it was revealed (Nicanzil, Current Conductor's ruling
         -- of 2023-11-10), never the card now; an act that revealed nothing matches no
         -- such Filter. The scenarios nicanzil-current-conductor-* prove it.
+        --
+        -- A payer relation asks that one of the players who paid for the act holds
+        -- it against `you`, the bearer's controller (CR 109.5): Hibernation's End's
+        -- "whenever you pay", proved by
+        -- data/scenarios/hibernations-end-does-not-trigger-when-another-player-pays-its-cumulative-upkeep.
         TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger watched _) -> case event of
           GameEvent.PermanentActed acted ->
             PermanentActed.action acted == PermanentActed.action watched
+              && maybe True (\relation -> any (PlayerRelation.holds (Game.teams gs) relation you) (PermanentActed.payer acted)) (PermanentActed.payer watched)
               && ( case PermanentActed.permanent watched of
                      ActingPermanent.Self -> PermanentActed.permanent acted == bearer
                      ActingPermanent.Matching f ->

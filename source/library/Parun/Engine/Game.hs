@@ -5199,7 +5199,7 @@ tappedOf event = case event of
 -- 702.140d).
 mutatedOf :: GameEvent.GameEvent -> Maybe ObjectId.ObjectId
 mutatedOf event = case event of
-  GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Mutate oid _ _) -> Just oid
+  GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Mutate oid _ _ _) -> Just oid
   _ -> Nothing
 
 -- The creature an event records being declared as an attacker (CR 508.1a).
