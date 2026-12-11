@@ -1779,13 +1779,25 @@ pooledAtom atom = case atom of
 -- Glass, offerRestrictionCriteria), which Parun.Engine.Resolve.Effect.offerCastOnce
 -- matches per half (CR 709.3a, 716.3a) in the context its reference was gathered
 -- through.
+--
+-- A fifth admits the battlefield pool's atoms alone (permanentPoolAtoms): a
+-- static ability's or a restriction's affected set (Konda's Banner), which
+-- Parun.Engine.Projection.affectedContext frames through
+-- Parun.Engine.SourceContext.framedWith. Every other source-framed position
+-- answers them too, and stays refused until a card wants one.
 framedNameCounts :: CardSpec.Surveyed -> (Int, Int)
 framedNameCounts card =
   let total wanted = sum (fmap (\(_, f) -> framedNameAtoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.InTargetSlot, CardSpec.SearchFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.SourceHostFramed, CardSpec.InterveningFramed, CardSpec.ClauseGateFramed, CardSpec.StoredPlayerEffectFramed] == wanted) (CardSpec.surveyedFilters card)))
       inside =
         sum (fmap (framedNameAtoms . atomJson) (discardCostCriteria (CardSpec.surveyedFace card) <> choiceCriteria (CardSpec.surveyedFace card)))
           + sum (fmap (pooledAtoms . atomJson) (castTriggerCriteria (CardSpec.surveyedFace card) <> offerRestrictionCriteria (CardSpec.surveyedFace card)))
+          + sum (fmap (\(_, f) -> permanentPoolAtoms (atomJson f)) (filter ((== CardSpec.AffectedSetFramed) . fst) (CardSpec.surveyedFilters card)))
    in (total True + inside, total False - inside)
+
+-- The pooled atoms at AnyObject's Permanents alone, in an encoding: the ones
+-- Parun.Engine.SourceContext.framedWith answers too.
+permanentPoolAtoms :: Value.Value -> Int
+permanentPoolAtoms = decodedAtoms "Shares" (\atom -> pooledAtom atom && case atom of Filter.Type.Shares _ (Anchor.AnyObject AnchorPool.Permanents _ _) -> True; _ -> False)
 
 -- The spell filters of this face's printed CR 601.2i cast triggers that count
 -- no casts (no SpellCast.ordinal), each among cardFilters'
@@ -2078,6 +2090,9 @@ hostFramed framing = case framing of
   CardSpec.PlayerEffectFramed -> True
   CardSpec.ReplacementRowFramed -> True
   CardSpec.StoredClassFramed -> True
+  -- Projection.affectedContext and staticContext read SourceContext.framedWith
+  -- (Konda's Banner).
+  CardSpec.AffectedSetFramed -> True
   _ -> False
 
 -- CR 303.4b's "enchanted" is answerable only where Filter.Context.sourceAttachedTo
@@ -2839,14 +2854,15 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- an activated ability's discard cost criterion (framedNameCounts; Key to
   -- the Side-Door's scenario), and, for the pooled atoms alone, the spell
   -- filter of a cast trigger with no ordinal (castTriggerCriteria; Volo, Guide
-  -- to Monsters's scenarios). That set
+  -- to Monsters's scenarios), and, for the battlefield pool's atoms alone, a
+  -- static ability's affected set (Konda's Banner's scenario). That set
   -- is narrower than the set that would answer -- framedNameCounts says why
   -- -- so this rejects in the safe direction only. See framedNameOffends
   -- for the two offences and Framing for why CR 303.4a's enchant slot is not one
   -- of the safe positions.
-  Spec.it s "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if, a stored player effect, a discard cost, a cast trigger's spell or a cast offer's restriction" $ do
+  Spec.it s "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if, a stored player effect, a discard cost, a cast trigger's spell, a cast offer's restriction or an affected set" $ do
     let offenders = fmap fst (filter (any framedNameOffends . snd) pool)
-    Spec.assertEqWith s "the atom sits only in a target slot's, a search's, a hand sweep's, a resolution's amount's, an effect object's, a clause if's, a stored player effect's, a discard cost's, a cast trigger spell's or a cast offer restriction's filter" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "the atom sits only in a target slot's, a search's, a hand sweep's, a resolution's amount's, an effect object's, a clause if's, a stored player effect's, a discard cost's, a cast trigger spell's, a cast offer restriction's or an affected set's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous, the way the sibling sweeps would be alone: the pool authors the
     -- atom, and the cards that do are ACCEPTED here rather than skipped -- one in
     -- each admitted position, so no member of the set is unwitnessed.
@@ -2918,6 +2934,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Secret Salvage", 1), -- its search's filter, against its exiled target
         ("Light-Paws, Emperor's Voice", 1), -- its search's filter, negated, at AnyPermanent
         ("Volo, Guide to Monsters", 2), -- its cast trigger's spell filter, negated, at AnyPermanent and AnyGraveyardCard
+        ("Konda's Banner", 2), -- its two static abilities' affected sets, at AnyPermanent
         ("Frostpyre Arcanist", 1), -- its search's filter, at AnyGraveyardCard
         ("Pyromancer Ascension", 1), -- its cast trigger's spell filter, at AnyGraveyardCard held by the caster
         ("Dragonlord Kolaghan", 1), -- its cast trigger's spell filter, at AnyGraveyardCard held by the caster
@@ -3715,6 +3732,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Ray of Frost", 3), -- a CR 604.2 clause, a CR 603.4 clause and an Effect.Tap's ObjectRef
         ("Scourge of the Nobilis", 2), -- two CR 604.2 clauses, one per colour of its host
         ("Edge of the Divinity", 2), -- a CR 604.2 clause per colour, Ray of Frost's static
+        ("Konda's Banner", 2), -- its two static abilities' affected sets, inside AnyPermanent
         ("Favor of the Overbeing", 2), -- Edge of the Divinity's wording
         ("Gift of the Deity", 2), -- Edge of the Divinity's wording
         ("Runes of the Deus", 2), -- Edge of the Divinity's wording
