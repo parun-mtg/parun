@@ -2823,8 +2823,8 @@ saddle n =
 -- (docs/decisions/whether-a-crew-power-offset-raises-a-toughness-crewer.md).
 -- Otherwise each grant applies to the power in turn, CR 613.11's timestamp
 -- order, a FENCE: no card in the pool grants an offset or a multiplier to
--- another creature, so no board stacks two kinds. Sulu, Heroic Helmsman's
--- multiplier is proved by the scenarios
+-- another creature, so no board stacks two kinds (gap #12137). Sulu, Heroic
+-- Helmsman's multiplier is proved by the scenarios
 -- `sulu-heroic-helmsman-crews-a-crew-6-vehicle-alone-where-a-bear-of-his-power-cannot`
 -- and `sulu-heroic-helmsman-stations-six-charge-counters-off-his-power-of-two`.
 tapsCounted :: [TapCount.TapCount] -> Maybe Integer -> Maybe Integer -> Maybe Integer

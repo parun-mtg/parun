@@ -2689,7 +2689,7 @@ recordCounteredWith source acquisition logged gs =
 -- CR 615.5 / 609.1: off the stack, an instruction of the effect being
 -- performed (Scratch.causing) from the same source and controller keeps its
 -- kind, so a prevention's additional effect, run as its installing spell's
--- (Resolve.Effect.runPreventionRider), stays that spell's instruction. The
+-- (Resolve.Effect.runRider), stays that spell's instruction. The
 -- scenario firesong-and-sunspeaker-triggers-on-the-life-reverse-damage-gains-from-a-prevented-bolt
 -- proves it.
 causeOf :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Cause.Cause

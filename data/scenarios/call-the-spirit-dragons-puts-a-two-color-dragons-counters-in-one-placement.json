@@ -94,7 +94,7 @@
       }
     }
   ],
-  "note": "Adult Gold Dragon is alice's only Dragon, so it is chosen for white and for red. Hardened Scales adds one to a placement: one placement of two gives 3 counters, two placements of one would give 4.",
+  "note": "docs/decisions/a-dragon-chosen-for-two-colours-gets-its-counters-in-one-placement.md. Adult Gold Dragon is alice's only Dragon, so it is chosen for white and for red. Hardened Scales adds one to a placement: one placement of two gives 3 counters, two placements of one would give 4.",
   "timeline": [
     {
       "do": "Pass",
