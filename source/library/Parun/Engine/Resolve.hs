@@ -1062,8 +1062,8 @@ resolveChosenModes runSubgame stackId srcId modes = do
             Monad.unless removed (recordAbilityFinished effectController obj)
 
 -- CR 802.2a: the one defending player (CR 506.2) a resolving ability's
--- "defending player" names where neither its source nor a creature it bound is
--- attacking (Kusari-Gama's damager), chosen by its controller from among them,
+-- "defending player" names where neither its source nor the damager it bound
+-- (Kusari-Gama's) is or was attacking, chosen by its controller from among them,
 -- bound for Projection.framedBySlots under Binding.chosenDefendingPlayers.
 -- Asked only of text reading the role, and elided at one defending player
 -- (Game.chooseAmong). As the ability resolves rather than as it is put on the
