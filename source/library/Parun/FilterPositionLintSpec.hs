@@ -152,7 +152,7 @@ import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DurationEvent as DurationEvent
-import qualified Parun.Types.EachCardInHand as EachCardInHand
+import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntersWith as EntersWith
@@ -175,6 +175,7 @@ import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.HandAction as HandAction
+import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
@@ -1779,13 +1780,25 @@ pooledAtom atom = case atom of
 -- Glass, offerRestrictionCriteria), which Parun.Engine.Resolve.Effect.offerCastOnce
 -- matches per half (CR 709.3a, 716.3a) in the context its reference was gathered
 -- through.
+--
+-- A fifth admits the battlefield pool's atoms alone (permanentPoolAtoms): a
+-- static ability's or a restriction's affected set (Konda's Banner), which
+-- Parun.Engine.Projection.affectedContext frames through
+-- Parun.Engine.SourceContext.framedWith. Every other source-framed position
+-- answers them too, and stays refused until a card wants one.
 framedNameCounts :: CardSpec.Surveyed -> (Int, Int)
 framedNameCounts card =
   let total wanted = sum (fmap (\(_, f) -> framedNameAtoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.InTargetSlot, CardSpec.SearchFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.SourceHostFramed, CardSpec.InterveningFramed, CardSpec.ClauseGateFramed, CardSpec.StoredPlayerEffectFramed] == wanted) (CardSpec.surveyedFilters card)))
       inside =
         sum (fmap (framedNameAtoms . atomJson) (discardCostCriteria (CardSpec.surveyedFace card) <> choiceCriteria (CardSpec.surveyedFace card)))
           + sum (fmap (pooledAtoms . atomJson) (castTriggerCriteria (CardSpec.surveyedFace card) <> offerRestrictionCriteria (CardSpec.surveyedFace card)))
+          + sum (fmap (\(_, f) -> permanentPoolAtoms (atomJson f)) (filter ((== CardSpec.AffectedSetFramed) . fst) (CardSpec.surveyedFilters card)))
    in (total True + inside, total False - inside)
+
+-- The pooled atoms at AnyObject's Permanents alone, in an encoding: the ones
+-- Parun.Engine.SourceContext.framedWith answers too.
+permanentPoolAtoms :: Value.Value -> Int
+permanentPoolAtoms = decodedAtoms "Shares" (\atom -> pooledAtom atom && case atom of Filter.Type.Shares _ (Anchor.AnyObject AnchorPool.Permanents _ _) -> True; _ -> False)
 
 -- The spell filters of this face's printed CR 601.2i cast triggers that count
 -- no casts (no SpellCast.ordinal), each among cardFilters'
@@ -2078,6 +2091,9 @@ hostFramed framing = case framing of
   CardSpec.PlayerEffectFramed -> True
   CardSpec.ReplacementRowFramed -> True
   CardSpec.StoredClassFramed -> True
+  -- Projection.affectedContext and staticContext read SourceContext.framedWith
+  -- (Konda's Banner).
+  CardSpec.AffectedSetFramed -> True
   _ -> False
 
 -- CR 303.4b's "enchanted" is answerable only where Filter.Context.sourceAttachedTo
@@ -2704,6 +2720,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Brain Pry", 1), -- its discard's ObjectRef
         ("Isperia the Inscrutable", 1), -- its clause gate
         ("Lost Legacy", 1), -- its own search
+        ("Cranial Extraction", 1), -- Lost Legacy's search
         ("The Rise of Sozin", 1), -- its chapter II's search
         ("Predict", 1), -- its own mill tally
         ("Lammastide Weave", 1), -- its own mill tally
@@ -2748,6 +2765,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Sphinx Ambassador", 1), -- its move clause's gate
         ("Diviner's Lockbox", 1), -- its sacrifice clause's gate
         ("Magus of the Scroll", 1), -- its damage clause's gate
+        ("Mindblaze", 1), -- its damage clause's gate
         ("Tamiyo, Collector of Tales", 1), -- its +1's move from among the revealed cards
         ("The Stone Brain", 1), -- its own search, Ancient Vendetta's shape
         ("Curse of Silence", 2), -- Anointed Peacekeeper's tax and its trigger condition
@@ -2837,14 +2855,15 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- an activated ability's discard cost criterion (framedNameCounts; Key to
   -- the Side-Door's scenario), and, for the pooled atoms alone, the spell
   -- filter of a cast trigger with no ordinal (castTriggerCriteria; Volo, Guide
-  -- to Monsters's scenarios). That set
+  -- to Monsters's scenarios), and, for the battlefield pool's atoms alone, a
+  -- static ability's affected set (Konda's Banner's scenario). That set
   -- is narrower than the set that would answer -- framedNameCounts says why
   -- -- so this rejects in the safe direction only. See framedNameOffends
   -- for the two offences and Framing for why CR 303.4a's enchant slot is not one
   -- of the safe positions.
-  Spec.it s "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if, a stored player effect, a discard cost, a cast trigger's spell or a cast offer's restriction" $ do
+  Spec.it s "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if, a stored player effect, a discard cost, a cast trigger's spell, a cast offer's restriction or an affected set" $ do
     let offenders = fmap fst (filter (any framedNameOffends . snd) pool)
-    Spec.assertEqWith s "the atom sits only in a target slot's, a search's, a hand sweep's, a resolution's amount's, an effect object's, a clause if's, a stored player effect's, a discard cost's, a cast trigger spell's or a cast offer restriction's filter" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "the atom sits only in a target slot's, a search's, a hand sweep's, a resolution's amount's, an effect object's, a clause if's, a stored player effect's, a discard cost's, a cast trigger spell's, a cast offer restriction's or an affected set's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous, the way the sibling sweeps would be alone: the pool authors the
     -- atom, and the cards that do are ACCEPTED here rather than skipped -- one in
     -- each admitted position, so no member of the set is unwitnessed.
@@ -2916,6 +2935,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Secret Salvage", 1), -- its search's filter, against its exiled target
         ("Light-Paws, Emperor's Voice", 1), -- its search's filter, negated, at AnyPermanent
         ("Volo, Guide to Monsters", 2), -- its cast trigger's spell filter, negated, at AnyPermanent and AnyGraveyardCard
+        ("Konda's Banner", 2), -- its two static abilities' affected sets, at AnyPermanent
         ("Frostpyre Arcanist", 1), -- its search's filter, at AnyGraveyardCard
         ("Pyromancer Ascension", 1), -- its cast trigger's spell filter, at AnyGraveyardCard held by the caster
         ("Dragonlord Kolaghan", 1), -- its cast trigger's spell filter, at AnyGraveyardCard held by the caster
@@ -3284,7 +3304,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     --
     -- Exactly, against the mana value: Chthonian Nightmare, Shelob, Dread
     -- Weaver, Ink-Eyes, Servant of Oni Avatar, Gelatinous Cube, Geth, Lord of the Vault, Likeness Looter, Lazav, the Multifarious, League Guildmage (a spell's), Linessa, Zephyr Mage (an activated ability's announced X), The Mycosynth Gardens, Rydia, Summoner of Mist, Tamiyo, Compleated Sage, Sorin, Vengeful Bloodlord (an activated ability's announced X), Synthetic Counted, Announced, Wide, Paired, Total and Divided
-    -- Verdict, Synthetic Wide Muster on a modal trigger, Spell Blast, Detonate, Disembowel, Deepfire Elemental (an activated ability's announced X), Molder, Lullmage's Domination, Entrancing Melody and Stolen by the Fae in a slot, and Fear of Change and Ornate Imitations in a reference
+    -- Verdict, Synthetic Wide Muster on a modal trigger, Spell Blast, Detonate, Disembowel, Deepfire Elemental and Hearth Kami (an activated ability's announced X), Molder, Lullmage's Domination, Entrancing Melody and Stolen by the Fae in a slot, and Fear of Change and Ornate Imitations in a reference
     -- pick, at the top level and
     -- inside a ForEachNumber body; Momir Vig, Simic Visionary Avatar and Sliver
     -- Queen Avatar in a copy's reference pick, whose bounds are the X paid and
@@ -3396,6 +3416,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Detonate", 1),
         ("Disembowel", 1),
         ("Deepfire Elemental", 1),
+        ("Hearth Kami", 1),
         ("Molder", 1),
         ("Lullmage's Domination", 1),
         ("Entrancing Melody", 1),
@@ -3712,6 +3733,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Ray of Frost", 3), -- a CR 604.2 clause, a CR 603.4 clause and an Effect.Tap's ObjectRef
         ("Scourge of the Nobilis", 2), -- two CR 604.2 clauses, one per colour of its host
         ("Edge of the Divinity", 2), -- a CR 604.2 clause per colour, Ray of Frost's static
+        ("Konda's Banner", 2), -- its two static abilities' affected sets, inside AnyPermanent
         ("Favor of the Overbeing", 2), -- Edge of the Divinity's wording
         ("Gift of the Deity", 2), -- Edge of the Divinity's wording
         ("Runes of the Deus", 2), -- Edge of the Divinity's wording
@@ -3738,6 +3760,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Bronzehide Lion", 1), -- the quoted ability its CR 611.2e return grants
         ("Freed from the Real", 2), -- an activated tap and untap
         ("Instill Energy", 1), -- an activated untap
+        ("Aura of Dominion", 1), -- Instill Energy's activated untap, its cost a tap of a creature
         ("Burden of Guilt", 1), -- an activated tap
         ("Pooling Venom", 1), -- an activated destroy of its host
         ("Call to the Kindred", 1), -- its upkeep put's filter, a Shares anchor
@@ -3762,6 +3785,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Claustrophobia", 1), -- Bewitching Leechcraft's entering tap
         ("Charmed Sleep", 1), -- Claustrophobia's wording
         ("Encase in Ice", 1), -- Claustrophobia's wording
+        ("Mystic Restraints", 1), -- Claustrophobia's wording
         ("Paralyze", 2), -- the entering tap and the paid untap
         ("Erosion", 1), -- the destroy a refused payment leaves
         ("Soul Tithe", 1), -- an upkeep trigger's ForEach over its host, Erosion's atom
@@ -4790,13 +4814,16 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             }
     Spec.assertEqWith s "a planted atom is seen" (atoms planted) 1
   -- CR 508.5's atom is answerable only where the CONTEXT supplies a defending
-  -- player, and three callers fill Filter.Context.defendingPlayers:
+  -- player, and four callers fill Filter.Context.defendingPlayers:
   -- Parun.Engine.Target.admittedGiven for a target slot (CR 702.39a's provoke,
   -- Sensational Spider-Man, Yare), Parun.Engine.CombatRestriction.inForce for a
   -- CR 508.1c gate (Armored Galleon) and Parun.Engine.SourceContext.framedWith,
   -- which answers only for a source that is itself attacking or was removed from
   -- combat, so a static ability affecting just its source (Gaea's Liege) and the
-  -- source's own "whenever this creature attacks" ability (Swathcutter Giant). A
+  -- source's own "whenever this creature attacks" ability (Swathcutter Giant).
+  -- Parun.Engine.Projection.framedBySlots answers for a source with no attack
+  -- from the attacking creature its ability bound, so a damage trigger, which
+  -- binds its one damager (Kusari-Gama). A
   -- combat restriction GRANTED as a Rules ability is inForce's too, through
   -- Projection.grantedRuleAbilities (Veiled Serpent). Any OTHER position -- an
   -- Aura's or anthem's static, a search filter, another triggered ability -- goes
@@ -4804,7 +4831,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- what it sweeps is the atom outside a combat restriction and those abilities,
   -- by re-encoding each face with those dropped, and outside a mode's target slot
   -- or a granted combat restriction, by subtracting what each holds.
-  Spec.it s "CR 508.5 no card writes ControlledByRole Defending outside a combat restriction, an ability of its own attacking source or a target slot" $ do
+  Spec.it s "CR 508.5 no card writes ControlledByRole Defending outside a combat restriction, an ability of its own attacking source, a damage trigger or a target slot" $ do
     let needle = atomJson (Filter.Type.ControlledByRole TurnRole.Defending)
         atoms c = occurrences needle (CardSpec.encodeFace c)
         inSlots c =
@@ -4814,12 +4841,13 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 pure (occurrences needle (atomJson f))
             )
         onItsSource ability = StaticAbility.affected ability == Affected.Matching Filter.Type.IsSource
-        onItsAttack ability = case TriggeredAbility.condition ability of
+        framedTrigger ability = case TriggeredAbility.condition ability of
           TriggerCondition.Attacks (AttackTrigger.Attacker trigger) -> AttackerTrigger.creature trigger == Filter.Type.IsSource
+          TriggerCondition.DealsDamage {} -> True
           _ -> False
         granted = occurrences needle . Codec.encode (GrantedAbility.Codec.codec Card.codec) . GrantedAbility.Rules
         inGrantedGates c = sum (fmap (\rules -> granted rules - granted rules {RuleAbilities.combatRestrictions = []}) (CardSpec.grantedRuleAbilities c))
-        elsewhere c = let bare = c {Face.combatRestrictions = [], Face.staticAbilities = filter (not . onItsSource) (Face.staticAbilities c), Face.triggeredAbilities = filter (not . onItsAttack) (Face.triggeredAbilities c)} in atoms bare - inSlots bare - inGrantedGates bare
+        elsewhere c = let bare = c {Face.combatRestrictions = [], Face.staticAbilities = filter (not . onItsSource) (Face.staticAbilities c), Face.triggeredAbilities = filter (not . framedTrigger) (Face.triggeredAbilities c)} in atoms bare - inSlots bare - inGrantedGates bare
         -- Only a face whose encoding holds the atom can hold it elsewhere.
         offenders = fmap fst (filter (any (\c -> CardSpec.surveyedMayHold needle c && occurrences needle (CardSpec.surveyedEncoding c) /= 0 && elsewhere (CardSpec.surveyedFace c) /= 0) . snd) pool)
     Spec.assertEqWith s "the atom is the engine's alone outside a gate" (fmap (S.nameOf . Printing.card) offenders) []
@@ -4877,6 +4905,14 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "the Serpent's granted gate carries the atom" (atoms serpentFace) 1
     Spec.assertEqWith s "and as a granted gate it is accepted" (elsewhere serpentFace) 0
     Spec.assertEqWith s "and in a granted counter restriction it is not" (elsewhere grantedCounter) 1
+    -- Seven: Kusari-Gama's damage trigger carries the atom and is accepted, and
+    -- the same effect as a static's affected set is not.
+    gama <- S.printingOf s registry "Kusari-Gama"
+    let gamaFace = S.combinedFace gama
+        asStatic = gamaFace {Face.triggeredAbilities = [], Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching (Filter.Type.ControlledByRole TurnRole.Defending)) Nothing]}
+    Spec.assertEqWith s "Kusari-Gama's trigger carries the atom" (atoms gamaFace) 1
+    Spec.assertEqWith s "and on a damage trigger it is accepted" (elsewhere gamaFace) 0
+    Spec.assertEqWith s "and outside it it is not" (elsewhere asStatic) 1
   -- CR 802.2a: a source with no attack chooses its defending player through
   -- the targets (Parun.Engine.Target.targetsChoseDefending), which settles the
   -- choice only where a slot's filter conjoins the atom. Anywhere else in a
@@ -5041,27 +5077,29 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "the control: Spellwild Ouphe as printed is accepted" (length (found face)) 0
     Spec.assertEqWith s "a planted TargetsSource matching is seen" (length (found planted)) 1
   -- Parun.Types.ChooseNumber's selection at random reads a bound and no
-  -- chooser: every random number printed ranges from 0 to a stated most, and
-  -- nobody chooses it.
-  Spec.it s "no card writes a random ChooseNumber with no bound or a chooser" $ do
+  -- chooser or floor: every random number printed ranges from 0 to a stated
+  -- most, and nobody chooses it.
+  Spec.it s "no card writes a random ChooseNumber with no bound, a chooser or a floor" $ do
     ps <- S.allPrintings s corpus
     jaya <- S.printingOf s registry "Jaya Ballard Avatar"
     let randoms face = do
           Effect.ChooseNumber n <- CardSpec.cardAuthoredEffects face
           Monad.guard (ChooseNumber.selection n == CardSelection.AtRandom)
           pure n
-        unprinted n = Maybe.isNothing (ChooseNumber.upTo n) || ChooseNumber.chooser n /= PlayerRef.Relative PlayerRelation.You
+        unprinted n = Maybe.isNothing (ChooseNumber.upTo n) || ChooseNumber.chooser n /= PlayerRef.Relative PlayerRelation.You || ChooseNumber.least n /= 0
         found = filter unprinted . randoms
         offenders = filter (CardSpec.anyFace (not . null . found) . Printing.card) ps
-    Spec.assertEqWith s "no card writes either" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "no card writes any" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: Jaya's random number is read, and each shape planted is seen.
     Spec.assertEqWith s "Jaya's random number is read" (length (randoms (S.combinedFace jaya))) 1
     let plant n = (S.combinedFace jaya) {Face.spell = Mint.oneModeTargeting Map.empty (Seq.singleton (Effect.ChooseNumber n))}
         number = SlotName.MkSlotName (Text.pack "number")
-        unbounded = ChooseNumber.MkChooseNumber number Nothing (PlayerRef.Relative PlayerRelation.You) CardSelection.AtRandom
-        chosen = ChooseNumber.MkChooseNumber number (Just (Quantity.Type.Literal 4)) (PlayerRef.InSlot number) CardSelection.AtRandom
+        unbounded = ChooseNumber.MkChooseNumber number 0 Nothing (PlayerRef.Relative PlayerRelation.You) CardSelection.AtRandom
+        chosen = ChooseNumber.MkChooseNumber number 0 (Just (Quantity.Type.Literal 4)) (PlayerRef.InSlot number) CardSelection.AtRandom
+        floored = ChooseNumber.MkChooseNumber number 1 (Just (Quantity.Type.Literal 4)) (PlayerRef.Relative PlayerRelation.You) CardSelection.AtRandom
     Spec.assertEqWith s "a planted unbounded random number is seen" (length (found (plant unbounded))) 1
     Spec.assertEqWith s "a planted random number with a chooser is seen" (length (found (plant chosen))) 1
+    Spec.assertEqWith s "a planted random number with a floor is seen" (length (found (plant floored))) 1
   -- Parun.Types.ChooseGroup's selection at random reads piles and nothing
   -- else: every random group printed is a pile nobody chooses, about no object.
   Spec.it s "no card writes a random ChooseGroup over sectors, with a chooser or about an object" $ do
@@ -5685,11 +5723,11 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       (framedNameOffends (CardSpec.survey searched), framedNameCounts (CardSpec.survey searched))
       (False, (1, 0))
     -- The THIRD accepted position, and the one that separates this lint from a
-    -- rule about ObjectRefs: EachCardInHand's own filter is matched in the
+    -- rule about ObjectRefs: EachCardInHiddenZone's own filter is matched in the
     -- resolution's context (Resolve.Slots.objectRefObjects), where the
     -- EachMatching set planted above is not a position slotNames reaches -- the
     -- two sit in the same field of the same effect and answer differently.
-    let sweptHand = base {Face.spell = spellOf [Effect.Reveal (Reveal.MkReveal (ObjectRef.EachCardInHand (EachCardInHand.MkEachCardInHand (ZoneScope.ControllerOfBound slot) (Just buried))) Nothing Nothing)] Map.empty}
+    let sweptHand = base {Face.spell = spellOf [Effect.Reveal (Reveal.MkReveal (ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone HiddenZone.Hand (ZoneScope.ControllerOfBound slot) (Just buried))) Nothing Nothing)] Map.empty}
     Spec.assertEqWith
       s
       "a buried atom in a hand sweep's filter is accepted"

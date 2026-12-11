@@ -27,7 +27,7 @@ data Discard
     -- not arise; the ref may name it at random (Hymn to Tourach) or by another
     -- player's choice (Duress), that rule's two exceptions. The discarding
     -- player is per card: rule 701.9a moves each one from its OWNER's hand, and a
-    -- ref reaching several hands (Parun.Types.EachCardInHand) can name cards
+    -- ref reaching several hands (Parun.Types.EachCardInHiddenZone) can name cards
     -- belonging to several owners at once.
     These TheseDiscard.TheseDiscard
   | -- | CR 701.9b / 107.1c: the reference names the players, each of whom picks

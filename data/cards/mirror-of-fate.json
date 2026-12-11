@@ -58,7 +58,16 @@
                         "type": "MoveToZone",
                         "value": {
                           "ref": {
-                            "type": "EachCardInYourLibrary"
+                            "type": "EachCardInHiddenZone",
+                            "value": {
+                              "scope": {
+                                "type": "Scoped",
+                                "value": {
+                                  "type": "You"
+                                }
+                              },
+                              "zone": "Library"
+                            }
                           },
                           "zone": "Exile"
                         }

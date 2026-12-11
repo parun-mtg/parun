@@ -48,12 +48,13 @@
                       "type": "These",
                       "value": {
                         "cards": {
-                          "type": "EachCardInHand",
+                          "type": "EachCardInHiddenZone",
                           "value": {
-                            "hands": {
+                            "scope": {
                               "type": "InSlot",
                               "value": "player"
-                            }
+                            },
+                            "zone": "Hand"
                           }
                         },
                         "discarded": "discarded"

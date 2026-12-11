@@ -66,12 +66,13 @@
                     "type": "Reveal",
                     "value": {
                       "ref": {
-                        "type": "EachCardInHand",
+                        "type": "EachCardInHiddenZone",
                         "value": {
-                          "hands": {
+                          "scope": {
                             "type": "ControllerOfBound",
                             "value": "target"
-                          }
+                          },
+                          "zone": "Hand"
                         }
                       }
                     }
@@ -80,7 +81,7 @@
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
-                        "type": "EachCardInHand",
+                        "type": "EachCardInHiddenZone",
                         "value": {
                           "filter": {
                             "type": "Shares",
@@ -96,10 +97,11 @@
                               }
                             }
                           },
-                          "hands": {
+                          "scope": {
                             "type": "ControllerOfBound",
                             "value": "target"
-                          }
+                          },
+                          "zone": "Hand"
                         }
                       },
                       "zone": "Exile"

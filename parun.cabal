@@ -908,8 +908,8 @@ library
     Parun.Codec.EachCardInExiledPileSpec
     Parun.Codec.EachCardInGraveyard
     Parun.Codec.EachCardInGraveyardSpec
-    Parun.Codec.EachCardInHand
-    Parun.Codec.EachCardInHandSpec
+    Parun.Codec.EachCardInHiddenZone
+    Parun.Codec.EachCardInHiddenZoneSpec
     Parun.Codec.Earthbend
     Parun.Codec.Echo
     Parun.Codec.EchoSpec
@@ -2480,6 +2480,8 @@ library
     Parun.Extra.EitherSpec
     Parun.Extra.Exception
     Parun.Extra.ExceptionSpec
+    Parun.Extra.Generics
+    Parun.Extra.GenericsSpec
     Parun.Extra.Int
     Parun.Extra.Integer
     Parun.Extra.IntegerSpec
@@ -3146,7 +3148,7 @@ library
     Parun.Types.EachCardFromAmong
     Parun.Types.EachCardInExiledPile
     Parun.Types.EachCardInGraveyard
-    Parun.Types.EachCardInHand
+    Parun.Types.EachCardInHiddenZone
     Parun.Types.Earthbend
     Parun.Types.Echo
     Parun.Types.Effect

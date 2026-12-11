@@ -27,7 +27,7 @@ import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
-import qualified Parun.Types.EachCardInHand as EachCardInHand
+import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FromAnywhere as FromAnywhere
@@ -145,39 +145,20 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- The arm above's zone with a scope and a filter, which is what reaching
   -- ANOTHER player's hand costs: CR 400.1 makes "whose" a question, and the
   -- filter is what a printed reveal (CR 701.20a) lets a card state.
-  Spec.it s "EachCardInHand" $
+  Spec.it s "EachCardInHiddenZone over a hand" $
     Common.assertCodec
       s
       ObjectRef.codec
-      (ObjectRef.EachCardInHand (EachCardInHand.MkEachCardInHand (ZoneScope.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Just (Filter.Not (Filter.HasCardType CardType.Land)))))
-      " {\"type\":\"EachCardInHand\",\"value\":{\"hands\":{\"type\":\"InSlot\",\"value\":\"target\"},\"filter\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}}} "
-  -- An absent filter is the whole hand, which is Amnesia's reveal: the key is
-  -- omitted rather than written null, so the shorter spelling is the unfiltered
-  -- one.
-  Spec.it s "EachCardInHand, no filter" $
+      (ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone HiddenZone.Hand (ZoneScope.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Just (Filter.Not (Filter.HasCardType CardType.Land)))))
+      " {\"type\":\"EachCardInHiddenZone\",\"value\":{\"zone\":\"Hand\",\"scope\":{\"type\":\"InSlot\",\"value\":\"target\"},\"filter\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}}} "
+  -- The other hidden per-player zone, unfiltered: Mindblaze's "target player
+  -- reveals their library", the whole of it, so the key is omitted.
+  Spec.it s "EachCardInHiddenZone over a library, no filter" $
     Common.assertCodec
       s
       ObjectRef.codec
-      (ObjectRef.EachCardInHand (EachCardInHand.MkEachCardInHand (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) Nothing))
-      " {\"type\":\"EachCardInHand\",\"value\":{\"hands\":{\"type\":\"Scoped\",\"value\":{\"type\":\"You\"}}}} "
-  -- No player, like EachCardInYourHand above and for its rule: CR 400.2 makes a
-  -- library hidden too, so this arm names only the resolving controller's own.
-  -- The bare tag is the whole zone, which is what Leveler takes.
-  Spec.it s "EachCardInYourLibrary" $
-    Common.assertCodec
-      s
-      ObjectRef.codec
-      (ObjectRef.EachCardInYourLibrary Nothing)
-      " {\"type\":\"EachCardInYourLibrary\"} "
-  -- And the narrowed sweep, Caldera Breaker's "all Mountain cards": an absent key
-  -- and a stated filter are different refs, so the optional payload has to
-  -- survive the trip rather than being dropped to the bare tag.
-  Spec.it s "EachCardInYourLibrary narrowed by a filter" $
-    Common.assertCodec
-      s
-      ObjectRef.codec
-      (ObjectRef.EachCardInYourLibrary (Just (Filter.HasSubtype Subtype.Mountain)))
-      " {\"type\":\"EachCardInYourLibrary\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Mountain\"}} "
+      (ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone HiddenZone.Library (ZoneScope.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing))
+      " {\"type\":\"EachCardInHiddenZone\",\"value\":{\"zone\":\"Library\",\"scope\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
   -- Static Discharge's "cards you own named Static Discharge": the owner is CR
   -- 109.5's "you", so the Filter is the whole payload.
   Spec.it s "EachCard" $
@@ -514,15 +495,15 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   Spec.it s "every arm carries a distinct tag" $
     Spec.assertEqWith
       s
-      "a slot, a battlefield sweep, a graveyard sweep, your own hand sweep, a scoped hand sweep, your own library sweep, every card you own, the linked exile sweep, the stack's spells, the stack's abilities, the whole stack, a seat, a library's top cards, a walk of a library, a graveyard's top card, a chosen graveyard card, a chosen card in hand, a chosen card from among a group, every card from among a group, a random card in hand, a random card in a graveyard, a random card in a library, a battlefield choice, the source with one chosen permanent and what is attached to a bound object all encode differently"
+      "a slot, a battlefield sweep, a graveyard sweep, your own hand sweep, a scoped hand sweep, a scoped library sweep, every card you own, the linked exile sweep, the stack's spells, the stack's abilities, the whole stack, a seat, a library's top cards, a walk of a library, a graveyard's top card, a chosen graveyard card, a chosen card in hand, a chosen card from among a group, every card from among a group, a random card in hand, a random card in a graveyard, a random card in a library, a battlefield choice, the source with one chosen permanent and what is attached to a bound object all encode differently"
       ( Set.size
           ( Set.fromList
               [ Codec.encode ObjectRef.codec (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))),
                 Codec.encode ObjectRef.codec (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)),
                 Codec.encode ObjectRef.codec (ObjectRef.EachCardInGraveyard (EachCardInGraveyard.MkEachCardInGraveyard (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer)) (Filter.HasCardType CardType.Creature))),
                 Codec.encode ObjectRef.codec ObjectRef.EachCardInYourHand,
-                Codec.encode ObjectRef.codec (ObjectRef.EachCardInHand (EachCardInHand.MkEachCardInHand (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) Nothing)),
-                Codec.encode ObjectRef.codec (ObjectRef.EachCardInYourLibrary Nothing),
+                Codec.encode ObjectRef.codec (ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone HiddenZone.Hand (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) Nothing)),
+                Codec.encode ObjectRef.codec (ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone HiddenZone.Library (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) Nothing)),
                 Codec.encode ObjectRef.codec (ObjectRef.EachCard (Filter.HasCardType CardType.Creature)),
                 Codec.encode ObjectRef.codec (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing)),
                 Codec.encode ObjectRef.codec (ObjectRef.EachSpell (Filter.Not Filter.IsSource)),

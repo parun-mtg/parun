@@ -121,19 +121,28 @@
                       "type": "MoveToZone",
                       "value": {
                         "ref": {
-                          "type": "EachCardInYourLibrary",
+                          "type": "EachCardInHiddenZone",
                           "value": {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "IsBound",
-                                "value": "revealed"
-                              },
-                              {
-                                "type": "HasCardType",
-                                "value": "Creature"
+                            "filter": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "IsBound",
+                                  "value": "revealed"
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                }
+                              ]
+                            },
+                            "scope": {
+                              "type": "Scoped",
+                              "value": {
+                                "type": "You"
                               }
-                            ]
+                            },
+                            "zone": "Library"
                           }
                         },
                         "zone": "Graveyard"

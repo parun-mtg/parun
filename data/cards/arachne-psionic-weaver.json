@@ -87,12 +87,13 @@
                     "type": "LookAt",
                     "value": {
                       "ref": {
-                        "type": "EachCardInHand",
+                        "type": "EachCardInHiddenZone",
                         "value": {
-                          "hands": {
+                          "scope": {
                             "type": "InSlot",
                             "value": "opponent"
-                          }
+                          },
+                          "zone": "Hand"
                         }
                       },
                       "slot": "looked"

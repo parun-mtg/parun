@@ -83,7 +83,7 @@
                             "withoutPayingManaCost": true
                           },
                           "ref": {
-                            "type": "EachCardInHand",
+                            "type": "EachCardInHiddenZone",
                             "value": {
                               "filter": {
                                 "type": "Or",
@@ -98,12 +98,13 @@
                                   }
                                 ]
                               },
-                              "hands": {
+                              "scope": {
                                 "type": "Scoped",
                                 "value": {
                                   "type": "You"
                                 }
-                              }
+                              },
+                              "zone": "Hand"
                             }
                           }
                         }

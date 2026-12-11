@@ -24,14 +24,15 @@
                         "type": "MoveToZone",
                         "value": {
                           "ref": {
-                            "type": "EachCardInHand",
+                            "type": "EachCardInHiddenZone",
                             "value": {
-                              "hands": {
+                              "scope": {
                                 "type": "Scoped",
                                 "value": {
                                   "type": "AnyPlayer"
                                 }
-                              }
+                              },
+                              "zone": "Hand"
                             }
                           },
                           "riders": {
@@ -98,14 +99,15 @@
                           "type": "These",
                           "value": {
                             "cards": {
-                              "type": "EachCardInHand",
+                              "type": "EachCardInHiddenZone",
                               "value": {
-                                "hands": {
+                                "scope": {
                                   "type": "Scoped",
                                   "value": {
                                     "type": "AnyPlayer"
                                   }
-                                }
+                                },
+                                "zone": "Hand"
                               }
                             },
                             "discarded": "discarded"

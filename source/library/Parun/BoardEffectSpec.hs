@@ -1582,7 +1582,7 @@ banisherPriestSpec s registry =
               Spec.assertEqWith s "the Giant is back on the battlefield under bob's control" (controlledNames S.bob after) [Just (named "Hill Giant")]
               Spec.assertEqWith s "and alice, who exiled it, controls only her three Plains" (controlledNames S.alice after) (List.sort (fmap (Just . named) ["Plains", "Plains", "Plains"]))
 
--- ObjectRef.EachCardInYourLibrary under Effect.MoveToZone: CR 400.12's
+-- ObjectRef.EachCardInHiddenZone over a library under Effect.MoveToZone: CR 400.12's
 -- whole-zone instruction over CR 400.1's other hidden per-player zone, where
 -- Ignorant Bliss' EachCardInYourHand takes the first.
 --
@@ -1699,7 +1699,7 @@ calderaBreakerAnswer angel giant p = case p of
       sets
   _ -> S.identityAnswer p
 
--- ObjectRef.EachCardInYourLibrary with a STATED filter, the sweep levelerSpec
+-- ObjectRef.EachCardInHiddenZone over a library with a STATED filter, the sweep levelerSpec
 -- above takes bare: CR 109.2a's "card" beside the name of a zone, where the bare
 -- form is CR 400.12's instruction to the zone itself.
 --

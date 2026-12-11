@@ -2,6 +2,7 @@
 
 module Parun.Types.ChooseNumber where
 
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
@@ -20,6 +21,9 @@ import qualified Parun.Types.SlotName as SlotName
 -- 101.3).
 data ChooseNumber = MkChooseNumber
   { slot :: SlotName.SlotName,
+    -- | The least number the chooser may name (CR 608.2d): Mindblaze's "a
+    -- number greater than 0" is 1, "any number" 0.
+    least :: Natural.Natural,
     upTo :: Maybe Quantity.Quantity,
     chooser :: PlayerRef.PlayerRef,
     -- | Whether the chooser picks the number or randomness does, each number
@@ -27,9 +31,10 @@ data ChooseNumber = MkChooseNumber
     -- of damage chosen at random from 0 to X"); at random, nobody chooses and
     -- the chooser is unread.
     --
-    -- Unprinted: a random number with no bound, or with a chooser; Parun.FilterPositionLintSpec's
-    -- "no card writes a random ChooseNumber with no bound or a chooser" keeps
-    -- both out of card data.
+    -- Unprinted: a random number with no bound, with a chooser, or with a
+    -- floor; Parun.FilterPositionLintSpec's
+    -- "no card writes a random ChooseNumber with no bound, a chooser or a
+    -- floor" keeps all three out of card data.
     selection :: CardSelection.CardSelection
   }
   deriving (Eq, Ord, Show)

@@ -26,6 +26,7 @@ import qualified Parun.Engine.Sector as Sector
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.TextWord as TextWord
 import qualified Parun.Engine.Turn as Turn
+import qualified Parun.Extra.Generics as Generics
 import qualified Parun.Extra.Natural as Natural.Extra
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
@@ -2130,8 +2131,8 @@ data Context = MkContext
     -- read: with no other candidate to compare against, every comparison holds.
     candidateMeasures :: Maybe (Map.Map ObjectId.ObjectId View),
     -- CR 109.2: the projected view of every permanent, for Shares at
-    -- Anchor.AnyObject's Permanents. Filled lazily by Parun.Engine.Projection.framedBySlots;
-    -- empty in contextFor below, so the atom is vacuously False there, and
+    -- Anchor.AnyObject's Permanents. Filled lazily by Parun.Engine.Projection.framedBySlots
+    -- and Parun.Engine.SourceContext.framedWith; empty in contextFor below, so the atom is vacuously False there, and
     -- Parun.FilterPositionLintSpec keeps a card to the positions it is filled in.
     battlefieldViews :: Seq.Seq View,
     -- CR 404.1: the projected view of every card in every graveyard, for Shares
@@ -2310,25 +2311,10 @@ measuresOf view =
         pure (measure, n)
     )
 
--- | Every Measure, each keyword family's total among them.
+-- | Every Measure, each keyword family's total among them, derived from the
+-- type: Parun.FilterSpec's "measuresOf" case proves none is left out.
 everyMeasure :: [Measure.Measure]
-everyMeasure =
-  [ Measure.Power,
-    Measure.Toughness,
-    Measure.TotalPowerAndToughness,
-    Measure.BasePower,
-    Measure.BaseToughness,
-    Measure.ManaValue,
-    Measure.ColorCount,
-    Measure.CreatureTypeCount,
-    Measure.Loyalty,
-    Measure.UnlockedDoors,
-    Measure.LockedDoors,
-    Measure.ModesChosen,
-    Measure.ActivatedAbilityCount,
-    Measure.CastOrdinal
-  ]
-    <> fmap Measure.TotalKeywordValue [minBound .. maxBound]
+everyMeasure = Generics.every
 
 -- CR 608.2d: the candidates a choice or a trigger offers for a Filter that may compare each
 -- against every other one (Operand.OfEachOtherCandidate) -- "the greatest power

@@ -13,7 +13,7 @@ import qualified Parun.Types.DamageSources as DamageSources
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
-import qualified Parun.Types.EachCardInHand as EachCardInHand
+import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FromAnywhere as FromAnywhere
 import qualified Parun.Types.Keyword as Keyword
@@ -47,15 +47,12 @@ data ObjectRef
     -- nullary because CR 400.2's hidden zone and CR 109.5's "you" leave neither a
     -- player nor a filter to state.
     EachCardInYourHand
-  | -- | CR 109.2a / Amnesia: every card the optional Filter matches in the hands
-    -- the payload's ZoneScope names.
-    EachCardInHand EachCardInHand.EachCardInHand
-  | -- | CR 400.12 / 109.2a / Leveler, Caldera Breaker: every card in the resolving
-    -- controller's library that the optional Filter matches. Not CR 701.23a's
-    -- search, so no search trigger fires and CR 701.24 shuffles nothing -- proved
-    -- by Parun.MassEffectSpec's "CR 701.23a a sweep is not a search, and CR 701.24
-    -- shuffles nothing".
-    EachCardInYourLibrary (Maybe (Filter.Filter Keyword.Keyword))
+  | -- | CR 400.1 / 109.2a / Amnesia, Leveler, Mindblaze: every card the
+    -- optional Filter matches in the hands or libraries the payload names. Not
+    -- CR 701.23a's search, so no search trigger fires and CR 701.24 shuffles
+    -- nothing -- proved by Parun.MassEffectSpec's "CR 701.23a a sweep is not a
+    -- search, and CR 701.24 shuffles nothing".
+    EachCardInHiddenZone EachCardInHiddenZone.EachCardInHiddenZone
   | -- | CR 108.2: every card the Filter matches, in every zone at once --
     -- Static Discharge's "cards you own" (HeldBy Owner) and Glimmervoid Basin's
     -- "card not on the battlefield". Never a token or a copy, which CR 108.2
@@ -157,7 +154,7 @@ data ObjectRef
   | -- | CR 508.1b / 608.2h: the player, planeswalker or battle the creature a slot
     -- holds is attacking, or was attacking as it left (Scorch Spitter).
     AttackedBy SlotName.SlotName
-  | -- | CR 303.4b / 301.5a / 608.2h: the object the one a slot holds is attached to, or was as that one left, by that id (Spellweaver Volute).
+  | -- | CR 303.4b / 301.5a / 608.2h: the object the one a slot holds is attached to, or was as that one left, by that id (Spellweaver Volute, Oathkeeper, Takeno's Daisho).
     HostOfBound SlotName.SlotName
   | -- | CR 120.1 / 608.2h: who controlled the latest source the Filter admits to damage you this turn, as it dealt it.
     LastDamagerController (Filter.Filter Keyword.Keyword)

@@ -3,12 +3,14 @@
   - default: false
   - name:
     - ApplicativeDo
+    - DeriveGeneric # Parun.Extra.Generics.every lists a payload-carrying sum's values
     - FlexibleContexts
     - GADTs
     - RankNTypes
     - Safe # every module but the trustworthy layer's wrappers
     - ScopedTypeVariables
     - Trustworthy # the trustworthy layer's wrappers, and nowhere else
+    - TypeOperators # GHC.Generics' :+: and :*:, in Parun.Extra.Generics
 
 # Hint groups beyond the default set.
 # dollar:     prefer `f . g $ h x` over `f $ g $ h x`

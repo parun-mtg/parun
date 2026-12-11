@@ -97,12 +97,13 @@
                         "type": "Reveal",
                         "value": {
                           "ref": {
-                            "type": "EachCardInHand",
+                            "type": "EachCardInHiddenZone",
                             "value": {
-                              "hands": {
+                              "scope": {
                                 "type": "InSlot",
                                 "value": "thatPlayer"
-                              }
+                              },
+                              "zone": "Hand"
                             }
                           },
                           "slot": "revealed"

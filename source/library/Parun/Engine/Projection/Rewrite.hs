@@ -382,7 +382,7 @@ swapWordIn family pairs s = case swapTextWordIn (Set.singleton family) pairs (Te
 --
 -- Proved by the scenario
 -- cr-612-2-a-sleighted-disorder-burns-each-player-who-controls-a-green-creature
--- (Players' Filter). EachCardInYourLibrary's, RandomCard's and
+-- (Players' Filter). EachCardInHiddenZone's, RandomCard's and
 -- RandomCardInGraveyard's Filters are regression fences: no printing in the
 -- pool changes the text of an ability that writes one with such a word.
 rewriteObjectRef :: [(TextWord.TextWord, TextWord.TextWord)] -> ObjectRef.ObjectRef -> ObjectRef.ObjectRef

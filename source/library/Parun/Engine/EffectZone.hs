@@ -127,8 +127,7 @@ zonesFunctionedAgainst itself delayed effect =
           ObjectRef.EachMatching _ -> Set.empty
           ObjectRef.EachCardInGraveyard {} -> Set.empty
           ObjectRef.EachCardInYourHand -> Set.empty
-          ObjectRef.EachCardInHand {} -> Set.empty
-          ObjectRef.EachCardInYourLibrary _ -> Set.empty
+          ObjectRef.EachCardInHiddenZone _ -> Set.empty
           ObjectRef.EachCard _ -> Set.empty
           ObjectRef.EachCardInExiledPile _ -> Set.empty
           ObjectRef.EachCardEncodedOnSource {} -> Set.empty
