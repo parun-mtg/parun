@@ -38,12 +38,13 @@
                     "type": "Reveal",
                     "value": {
                       "ref": {
-                        "type": "EachCardInHand",
+                        "type": "EachCardInHiddenZone",
                         "value": {
-                          "hands": {
+                          "scope": {
                             "type": "InSlot",
                             "value": "opponent"
-                          }
+                          },
+                          "zone": "Hand"
                         }
                       },
                       "slot": "revealed"

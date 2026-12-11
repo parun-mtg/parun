@@ -36,12 +36,13 @@
                     "type": "Reveal",
                     "value": {
                       "ref": {
-                        "type": "EachCardInHand",
+                        "type": "EachCardInHiddenZone",
                         "value": {
-                          "hands": {
+                          "scope": {
                             "type": "InSlot",
                             "value": "target"
-                          }
+                          },
+                          "zone": "Hand"
                         }
                       }
                     }
@@ -57,7 +58,7 @@
                         "type": "AllOf",
                         "value": [
                           {
-                            "type": "EachCardInHand",
+                            "type": "EachCardInHiddenZone",
                             "value": {
                               "filter": {
                                 "type": "And",
@@ -78,10 +79,11 @@
                                   }
                                 ]
                               },
-                              "hands": {
+                              "scope": {
                                 "type": "InSlot",
                                 "value": "target"
-                              }
+                              },
+                              "zone": "Hand"
                             }
                           },
                           {

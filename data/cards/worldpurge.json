@@ -135,7 +135,7 @@
                         "value": "AnyPlayer"
                       },
                       "ref": {
-                        "type": "EachCardInHand",
+                        "type": "EachCardInHiddenZone",
                         "value": {
                           "filter": {
                             "type": "Not",
@@ -144,12 +144,13 @@
                               "value": "kept"
                             }
                           },
-                          "hands": {
+                          "scope": {
                             "type": "Scoped",
                             "value": {
                               "type": "AnyPlayer"
                             }
-                          }
+                          },
+                          "zone": "Hand"
                         }
                       }
                     }

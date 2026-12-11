@@ -8,8 +8,8 @@ import qualified Parun.Types.SlotName as SlotName
 
 -- | CR 400.1's WHOSE, for the zones that rule gives each player their own of:
 -- which graveyards Parun.Types.Pool.CardsInGraveyard draws from and
--- Parun.Types.ObjectRef.EachCardInGraveyard sweeps, which hands
--- Parun.Types.ObjectRef.EachCardInHand sweeps, and which graveyards
+-- Parun.Types.ObjectRef.EachCardInGraveyard sweeps, which hands and libraries
+-- Parun.Types.ObjectRef.EachCardInHiddenZone sweeps, and which graveyards
 -- Parun.Types.ObjectRef.ChosenCardInGraveyard offers candidates out of. No
 -- arm names a zone, which is what lets one type answer for all of them.
 --

@@ -21,14 +21,15 @@
                         "type": "Reveal",
                         "value": {
                           "ref": {
-                            "type": "EachCardInHand",
+                            "type": "EachCardInHiddenZone",
                             "value": {
-                              "hands": {
+                              "scope": {
                                 "type": "Scoped",
                                 "value": {
                                   "type": "You"
                                 }
-                              }
+                              },
+                              "zone": "Hand"
                             }
                           },
                           "revealer": {
@@ -72,12 +73,13 @@
                         "type": "Reveal",
                         "value": {
                           "ref": {
-                            "type": "EachCardInHand",
+                            "type": "EachCardInHiddenZone",
                             "value": {
-                              "hands": {
+                              "scope": {
                                 "type": "InSlot",
                                 "value": "target"
-                              }
+                              },
+                              "zone": "Hand"
                             }
                           },
                           "revealer": {

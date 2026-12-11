@@ -47,12 +47,13 @@
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
-                        "type": "EachCardInHand",
+                        "type": "EachCardInHiddenZone",
                         "value": {
-                          "hands": {
+                          "scope": {
                             "type": "InSlot",
                             "value": "target"
-                          }
+                          },
+                          "zone": "Hand"
                         }
                       },
                       "zone": "Exile"

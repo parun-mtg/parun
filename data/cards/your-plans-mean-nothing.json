@@ -23,12 +23,13 @@
                           "type": "These",
                           "value": {
                             "cards": {
-                              "type": "EachCardInHand",
+                              "type": "EachCardInHiddenZone",
                               "value": {
-                                "hands": {
+                                "scope": {
                                   "type": "InSlot",
                                   "value": "targets"
-                                }
+                                },
+                                "zone": "Hand"
                               }
                             },
                             "discarded": "discarded"

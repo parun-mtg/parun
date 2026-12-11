@@ -139,18 +139,19 @@
                         "type": "MoveToZone",
                         "value": {
                           "ref": {
-                            "type": "EachCardInLibrary",
+                            "type": "EachCardInHiddenZone",
                             "value": {
                               "filter": {
                                 "type": "HasSubtype",
                                 "value": "Mountain"
                               },
-                              "libraries": {
+                              "scope": {
                                 "type": "Scoped",
                                 "value": {
                                   "type": "You"
                                 }
-                              }
+                              },
+                              "zone": "Library"
                             }
                           },
                           "slot": "exiled",

@@ -28,7 +28,7 @@
                             "withoutPayingManaCost": true
                           },
                           "ref": {
-                            "type": "EachCardInHand",
+                            "type": "EachCardInHiddenZone",
                             "value": {
                               "filter": {
                                 "type": "Not",
@@ -37,10 +37,11 @@
                                   "value": "Land"
                                 }
                               },
-                              "hands": {
+                              "scope": {
                                 "type": "InSlot",
                                 "value": "target"
-                              }
+                              },
+                              "zone": "Hand"
                             }
                           },
                           "slot": "freeSpell"

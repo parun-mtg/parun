@@ -235,8 +235,7 @@ import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
-import qualified Parun.Types.EachCardInHand as EachCardInHand
-import qualified Parun.Types.EachCardInLibrary as EachCardInLibrary
+import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Earthbend as Earthbend
 import qualified Parun.Types.Echo as Echo
 import qualified Parun.Types.Effect as Effect
@@ -3643,8 +3642,7 @@ objectRefChildren c ref = case ref of
   ObjectRef.EachMatching filter_ -> ObjectRef.EachMatching <$> refFilter c filter_
   ObjectRef.EachCardInGraveyard (EachCardInGraveyard.MkEachCardInGraveyard graveyards filter_) -> fmap ObjectRef.EachCardInGraveyard (EachCardInGraveyard.MkEachCardInGraveyard <$> refZones c graveyards <*> refFilter c filter_)
   ObjectRef.EachCardInYourHand -> pure ref
-  ObjectRef.EachCardInHand (EachCardInHand.MkEachCardInHand hands filter_) -> fmap ObjectRef.EachCardInHand (EachCardInHand.MkEachCardInHand <$> refZones c hands <*> traverse (refFilter c) filter_)
-  ObjectRef.EachCardInLibrary (EachCardInLibrary.MkEachCardInLibrary libraries filter_) -> fmap ObjectRef.EachCardInLibrary (EachCardInLibrary.MkEachCardInLibrary <$> refZones c libraries <*> traverse (refFilter c) filter_)
+  ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone hidden zoneScope filter_) -> fmap ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone hidden <$> refZones c zoneScope <*> traverse (refFilter c) filter_)
   ObjectRef.EachCard filter_ -> ObjectRef.EachCard <$> refFilter c filter_
   ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile pile filter_) -> fmap ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile pile <$> traverse (refFilter c) filter_)
   ObjectRef.EachCardEncodedOnSource filter_ -> ObjectRef.EachCardEncodedOnSource <$> traverse (refFilter c) filter_

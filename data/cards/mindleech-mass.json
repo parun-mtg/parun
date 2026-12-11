@@ -73,12 +73,13 @@
                         "type": "LookAt",
                         "value": {
                           "ref": {
-                            "type": "EachCardInHand",
+                            "type": "EachCardInHiddenZone",
                             "value": {
-                              "hands": {
+                              "scope": {
                                 "type": "InSlot",
                                 "value": "thatPlayer"
-                              }
+                              },
+                              "zone": "Hand"
                             }
                           },
                           "slot": "looked"
@@ -98,12 +99,13 @@
                             "withoutPayingManaCost": true
                           },
                           "ref": {
-                            "type": "EachCardInHand",
+                            "type": "EachCardInHiddenZone",
                             "value": {
-                              "hands": {
+                              "scope": {
                                 "type": "InSlot",
                                 "value": "thatPlayer"
-                              }
+                              },
+                              "zone": "Hand"
                             }
                           }
                         }

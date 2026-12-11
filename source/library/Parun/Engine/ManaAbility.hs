@@ -46,6 +46,7 @@ import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Designate as Designate
+import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.ExchangeCardZones as ExchangeCardZones
 import qualified Parun.Types.ExchangeZones as ExchangeZones
@@ -1315,21 +1316,22 @@ refReachesLibrary ref = case ref of
   -- The arm above's reason: the cards are named by their POSITION in a
   -- library, whatever ends the walk that finds them.
   ObjectRef.TopOfLibraryUntil walk -> Maybe.isNothing (TopOfLibraryUntil.deck walk)
-  -- TRUE, one of the two sweeping arms that are: CR 605.1a's fourth clause asks
-  -- whether the effect moves a card to or from a LIBRARY, and this one names
-  -- cards in libraries. A regression fence rather than a
-  -- proven line: rule 605.1a classifies ACTIVATED abilities, and every printing
-  -- of this arm puts it under a triggered ability or a spell, so no card in the
-  -- pool can tell True from False here. Kept because the rule states it.
-  ObjectRef.EachCardInLibrary _ -> True
-  -- TRUE for the arm above's reason, among the other zones it names; a
+  -- TRUE over a library, FALSE over a hand, RandomCard's answer below: CR
+  -- 605.1a's fourth clause asks whether the effect moves a card to or from a
+  -- LIBRARY. The TRUE is a regression fence rather than a proven line: rule
+  -- 605.1a classifies ACTIVATED abilities, and every library printing of this
+  -- arm puts it under a triggered ability or a spell, so no card in the pool can
+  -- tell True from False here. Kept because the rule states it.
+  ObjectRef.EachCardInHiddenZone sweep -> case EachCardInHiddenZone.zone sweep of
+    HiddenZone.Hand -> False
+    HiddenZone.Library -> True
+  -- TRUE for the arm above's library reason, among the other zones it names; a
   -- regression fence for the same reason too.
   ObjectRef.EachCard _ -> True
   ObjectRef.InSlot _ -> False
   ObjectRef.EachMatching _ -> False
   ObjectRef.EachCardInGraveyard {} -> False
   ObjectRef.EachCardInYourHand -> False
-  ObjectRef.EachCardInHand {} -> False
   ObjectRef.EachCardInExiledPile _ -> False
   ObjectRef.EachCardEncodedOnSource {} -> False
   ObjectRef.EachSpell _ -> False

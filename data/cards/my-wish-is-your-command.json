@@ -21,14 +21,15 @@
                         "type": "Reveal",
                         "value": {
                           "ref": {
-                            "type": "EachCardInHand",
+                            "type": "EachCardInHiddenZone",
                             "value": {
-                              "hands": {
+                              "scope": {
                                 "type": "Scoped",
                                 "value": {
                                   "type": "Opponent"
                                 }
-                              }
+                              },
+                              "zone": "Hand"
                             }
                           }
                         }
@@ -40,7 +41,7 @@
                             "withoutPayingManaCost": true
                           },
                           "ref": {
-                            "type": "EachCardInHand",
+                            "type": "EachCardInHiddenZone",
                             "value": {
                               "filter": {
                                 "type": "And",
@@ -61,12 +62,13 @@
                                   }
                                 ]
                               },
-                              "hands": {
+                              "scope": {
                                 "type": "Scoped",
                                 "value": {
                                   "type": "Opponent"
                                 }
-                              }
+                              },
+                              "zone": "Hand"
                             }
                           }
                         }

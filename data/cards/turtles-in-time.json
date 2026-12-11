@@ -57,12 +57,13 @@
                         "type": "AllOf",
                         "value": [
                           {
-                            "type": "EachCardInHand",
+                            "type": "EachCardInHiddenZone",
                             "value": {
-                              "hands": {
+                              "scope": {
                                 "type": "InSlot",
                                 "value": "thoseWhoMay"
-                              }
+                              },
+                              "zone": "Hand"
                             }
                           },
                           {
