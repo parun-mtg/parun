@@ -77,6 +77,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastWindow as CastWindow
+import qualified Parun.Types.ChosenCounters as ChosenCounters
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
@@ -255,6 +256,12 @@ doorSpec s registry =
       -- CR 122.6 puts any number of counters on any creature, so no N outruns a
       -- 2/1 -- rule 701.68b's "unable" has only the cause the rule itself names.
       Spec.assertBool s (Cost.canPayComponent Map.empty S.alice oid (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 9) Nothing)) gs) "and no N is too large for a candidate that exists"
+    -- CR 118.3: a plain counter cost's permanent is a criterion like a
+    -- sacrifice's, so one reading a bound slot is seen by the per-aiming gate.
+    Spec.it s "a plain counter cost whose permanent reads a bound slot reads a bound slot" $ do
+      let plainOn f = Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 1) (Just (ChosenCounters.MkChosenCounters CounterKind.PlusOnePlusOne f)))]
+      Spec.assertBool s (Cost.readsBoundSlot (plainOn (Filter.Type.IsBound (SlotName.MkSlotName (Text.pack "target"))))) "the bound filter is read"
+      Spec.assertBool s (not (Cost.readsBoundSlot (plainOn (Filter.Type.HasCardType CardType.Creature)))) "a slotless filter is not"
     -- CR 702.29a's "Discard this card", the exact mirror of SacrificeThis
     -- above: one names a permanent its controller owns the choice of, the other
     -- names a card in a hand. Asked of the ZONE and the OWNER, because CR 108.4
