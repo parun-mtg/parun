@@ -69,7 +69,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 510.3a, 603.2, 122.1: Borborygmos's combat damage to a player puts a +1/+1 counter on each creature its controller controls",
-  "note": "Alice's Grizzly Bears stays home and still gets a counter; bob's untapped-but-not-blocking Hill Giant gets none.",
+  "note": "Alice's Grizzly Bears stays home and still gets a counter; bob's Hill Giant, which does not block, gets none.",
   "timeline": [
     {
       "do": {

@@ -68,7 +68,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 503.1a, 603.2, 701.26a: Harrier Griffin taps target creature at the beginning of its controller's upkeep",
-  "note": "Bob's two untapped creatures; the targeted one is tapped, the other stays untapped.",
+  "note": "Bob has two untapped creatures; the targeted one is tapped, the other stays untapped.",
   "timeline": [
     {
       "do": {

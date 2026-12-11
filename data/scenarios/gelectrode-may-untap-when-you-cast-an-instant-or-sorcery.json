@@ -65,7 +65,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.2, 701.26a, 603.5: Gelectrode may untap itself whenever its controller casts an instant or sorcery spell",
+  "description": "CR 603.2, 701.26b, 603.5: Gelectrode may untap itself whenever its controller casts an instant or sorcery spell",
   "note": "Gelectrode pings bob, untaps on the Shock and pings again: 1 + 2 + 1.",
   "timeline": [
     {

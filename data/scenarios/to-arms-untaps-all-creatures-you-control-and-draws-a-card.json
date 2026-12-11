@@ -80,7 +80,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.26a, 121.1: To Arms! untaps all creatures its controller controls and draws a card",
+  "description": "CR 701.26b, 121.1: To Arms! untaps all creatures its controller controls and draws a card",
   "note": "Bob's tapped creature stays tapped.",
   "timeline": [
     {
