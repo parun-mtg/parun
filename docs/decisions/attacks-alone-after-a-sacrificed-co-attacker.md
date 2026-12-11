@@ -16,6 +16,6 @@
   never attacked would trigger "whenever a creature attacks" from the
   graveyard and make its co-attacker share an attack it never made.
 - **Site**: `Parun.Engine.Combat.attemptAttackDeclaration`'s `survivors`,
-  proved by data/scenarios/combat-cost's "CR 506.5 / 508.1k a co-attacker
-  sacrificed to Exalted Dragon leaves the Dragon attacking alone".
+  proved by the scenario
+  `combat-cost/cr-506-5-a-co-attacker-sacrificed-to-exalted-dragon-leaves-the-dragon-attacking-alone`.
 - **Issue**: #6245.

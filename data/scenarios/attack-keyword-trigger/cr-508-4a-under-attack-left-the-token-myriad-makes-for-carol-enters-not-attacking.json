@@ -1,0 +1,91 @@
+{
+  "board": {
+    "active": "alice",
+    "attackOption": "Leftward",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Wyrm's Crossing Patrol",
+            "label": "patrol",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      },
+      {
+        "name": "carol"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 508.4a under attack left, the token myriad makes for carol enters not attacking",
+  "note": "docs/decisions/whether-a-myriad-token-attacks-an-opponent-who-is-not-a-defending-player.md: under CR 803's attack left, bob alone is defending. carol is still an opponent other than defending player, so a copy is made for her, and it enters attacking no one.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$patrol"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseLoopMembers",
+          "with": [
+            [
+              "Player",
+              "carol"
+            ]
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Wyrm's Crossing Patrol",
+          "count": 2,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Attackers": {
+          "attackers": {
+            "$patrol": "$bob"
+          }
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 20,
+          "player": "carol"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}

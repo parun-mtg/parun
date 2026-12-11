@@ -11,6 +11,7 @@
 - **Rejected**: Attacking that player as written: it makes an attack on a player
   CR 506.2a left out of combat.
 - **Site**: `Parun.Engine.Keyword`'s `myriad` and
-  `Parun.Engine.Combat.putOntoBattlefieldAttacking`'s narrowing. No test yet: the
-  myriad tests run under CR 802's option.
+  `Parun.Engine.Combat.putOntoBattlefieldAttacking`'s narrowing, proved by
+  the scenario
+  `cr-508-4a-under-attack-left-the-token-myriad-makes-for-carol-enters-not-attacking`.
 - **Issue**: none.

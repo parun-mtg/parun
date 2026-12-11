@@ -9,5 +9,6 @@
   creature attacking nothing".
 - **Rejected**: Its controller choosing among all of them, under CR 802.2a's last
   sentence: that has no tie to the attack.
-- **Site**: `Parun.Engine.Damage.attackerAssignment`. No test yet.
+- **Site**: `Parun.Engine.Damage.attackerAssignment`, proved by the scenario
+  `cr-506-4c-cunning-giant-attacking-nothing-reads-the-player-whose-gideon-it-attacked`.
 - **Issue**: #5437.
