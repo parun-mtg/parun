@@ -41,8 +41,10 @@
               "rewrite": {
                 "type": "PreventUpTo",
                 "value": {
-                  "type": "Literal",
-                  "value": 2
+                  "amount": {
+                    "type": "Literal",
+                    "value": 2
+                  }
                 }
               }
             }

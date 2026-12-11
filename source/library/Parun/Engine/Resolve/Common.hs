@@ -2089,7 +2089,7 @@ damageRewriteRecipients rewrite = case rewrite of
   DamageRewrite.PreventRemovingCounters _ -> []
   DamageRewrite.PreventNext _ -> []
   DamageRewrite.PreventAllBut _ -> []
-  DamageRewrite.PreventUpTo _ -> []
+  DamageRewrite.PreventUpTo _ _ -> []
   DamageRewrite.PreventHalf _ -> []
   DamageRewrite.Scale _ -> []
   -- The nested effects name objects through SLOTS rather than baked ids, and

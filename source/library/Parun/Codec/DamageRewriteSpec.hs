@@ -11,6 +11,7 @@ import qualified Parun.Codec.Effect as Effect
 import qualified Parun.Codec.GrantedAbility as GrantedAbility
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.CeilingSpan as CeilingSpan
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DamageRewrite as DamageRewrite
 import qualified Parun.Types.Destroy as Destroy
@@ -73,8 +74,15 @@ spec s = Spec.describe s "Parun.Codec.DamageRewrite" $ do
     Common.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (DamageRewrite.PreventUpTo (Quantity.Literal 1))
-      " {\"type\":\"PreventUpTo\",\"value\":{\"type\":\"Literal\",\"value\":1}} "
+      (DamageRewrite.PreventUpTo CeilingSpan.EachRecipient (Quantity.Literal 1))
+      " {\"type\":\"PreventUpTo\",\"value\":{\"amount\":{\"type\":\"Literal\",\"value\":1}}} "
+  -- Cover of Winter's one ceiling over every recipient of a source's damage.
+  Spec.it s "PreventUpTo AcrossRecipients" $
+    Common.assertCodec
+      s
+      (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
+      (DamageRewrite.PreventUpTo CeilingSpan.AcrossRecipients (Quantity.Literal 1))
+      " {\"type\":\"PreventUpTo\",\"value\":{\"amount\":{\"type\":\"Literal\",\"value\":1},\"span\":\"AcrossRecipients\"}} "
   -- CR 615.1a / 107.1a: Gisela, Blade of Goldnight's half, rounded up.
   Spec.it s "PreventHalf" $
     Common.assertCodec

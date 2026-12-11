@@ -106,6 +106,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CausedBy as CausedBy
+import qualified Parun.Types.CeilingSpan as CeilingSpan
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChooseGroup as ChooseGroup
@@ -890,7 +891,7 @@ engineMintedDamage rewrite = case rewrite of
   DamageRewrite.PreventAllBut _ -> False
   -- CR 702.64a's ceiling is the same kind of printed amount, and rule 702.64a is
   -- the rulebook rather than a card, so nothing here is baked either.
-  DamageRewrite.PreventUpTo _ -> False
+  DamageRewrite.PreventUpTo _ _ -> False
   -- Gisela, Blade of Goldnight prints hers.
   DamageRewrite.PreventHalf _ -> False
   DamageRewrite.Scale _ -> False
@@ -1131,7 +1132,8 @@ riderWithoutPreventionOffends replacement = case replacement of
 -- Damage.alsoDealt reach a row without going through it, so a rider, a
 -- non-preventing rewrite or a counter removal would apply unasked; and
 -- Replacement.askAllocation divides a countdown, and Replacement.allocations a
--- counter supply, as a shield nobody may decline. Battletide Alchemist is the
+-- counter supply or a ceiling spanning recipients, as a shield nobody may
+-- decline. Battletide Alchemist is the
 -- pool's optional row.
 optionalDamageOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 optionalDamageOffends replacement = case replacement of
@@ -1140,6 +1142,7 @@ optionalDamageOffends replacement = case replacement of
           DamageRewrite.PreventNext _ -> True
           DamageRewrite.PreventRemovingShieldCounter -> True
           DamageRewrite.PreventRemovingCounters _ -> True
+          DamageRewrite.PreventUpTo CeilingSpan.AcrossRecipients _ -> True
           _ -> False
      in optional && (not (null riders) || not (preventsDamage rewrite) || actsUnasked)
   _ -> False
@@ -1153,7 +1156,7 @@ preventsDamage rewrite = case rewrite of
   DamageRewrite.PreventAll -> True
   DamageRewrite.PreventNext _ -> True
   DamageRewrite.PreventAllBut _ -> True
-  DamageRewrite.PreventUpTo _ -> True
+  DamageRewrite.PreventUpTo _ _ -> True
   DamageRewrite.PreventHalf _ -> True
   DamageRewrite.PreventRemovingShieldCounter -> True
   DamageRewrite.PreventRemovingCounters _ -> True
@@ -4205,14 +4208,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (any riderWithoutPreventionOffends printed)) "the real Capridor hangs it off a prevention"
     Spec.assertBool s (any (riderWithoutPreventionOffends . unprevent) printed) "and the same rider on a doubling is rejected"
   -- See optionalDamageOffends.
-  Spec.it s "no card makes a damage row optional unless it is a rider-less prevention and no countdown" $ do
+  Spec.it s "no card makes a damage row optional unless it is a rider-less prevention and nothing divided" $ do
     let offenders = fmap fst (filter (any (any optionalDamageOffends . CardSpec.surveyedReplacementEffects) . snd) pool)
         optionalRow replacement = case replacement of
           ReplacementEffect.DamageR r -> DamageR.optional r
           _ -> False
     Spec.assertBool s (any (any (any optionalRow . CardSpec.surveyedReplacementEffects) . snd) pool) "the pool has an optional damage row"
     Spec.assertEqWith s "and every one is a rider-less prevention" (fmap (S.nameOf . Printing.card) offenders) []
-  Spec.it s "the lint itself catches an optional row with a rider, a rewrite that prevents nothing, a countdown or a counter removal" $ do
+  Spec.it s "the lint itself catches an optional row with a rider, a rewrite that prevents nothing, a countdown, a counter removal or a ceiling spanning recipients" $ do
     alchemist <- S.printingOf s registry "Battletide Alchemist"
     capridor <- S.printingOf s registry "Stormwild Capridor"
     let printed = CardSpec.cardReplacementEffects (S.combinedFace alchemist)
@@ -4229,7 +4232,8 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (any (optionalDamageOffends . rewritten (DamageRewrite.Scale (Scaling.Multiply 2))) printed) "the same row doubling is rejected"
     Spec.assertBool s (any (optionalDamageOffends . rewritten (DamageRewrite.PreventNext 2)) printed) "the same row as a countdown is rejected"
     Spec.assertBool s (any (optionalDamageOffends . rewritten DamageRewrite.PreventRemovingShieldCounter) printed) "the same row removing a shield counter is rejected"
-    Spec.assertBool s (any (optionalDamageOffends . rewritten (DamageRewrite.PreventRemovingCounters CounterKind.PlusOnePlusOne)) printed) "and the same row removing +1/+1 counters is rejected"
+    Spec.assertBool s (any (optionalDamageOffends . rewritten (DamageRewrite.PreventRemovingCounters CounterKind.PlusOnePlusOne)) printed) "the same row removing +1/+1 counters is rejected"
+    Spec.assertBool s (any (optionalDamageOffends . rewritten (DamageRewrite.PreventUpTo CeilingSpan.AcrossRecipients (Quantity.Type.Literal 1))) printed) "and the same row spanning recipients is rejected"
   -- CR 614.1a: a token row has to DO something. See idleTokenRowOffends.
   Spec.it s "no card prints a token replacement that neither scales nor appends" $ do
     let offenders = fmap fst (filter (any (any idleTokenRowOffends . CardSpec.surveyedReplacementEffects) . snd) pool)

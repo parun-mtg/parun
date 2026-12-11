@@ -5,6 +5,7 @@ module Parun.Codec.DamageRewrite where
 
 import qualified Data.Typeable as Typeable
 import qualified Numeric.Natural as Natural
+import qualified Parun.Codec.CeilingSpan as CeilingSpan
 import qualified Parun.Codec.CounterKind as CounterKind
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
@@ -16,7 +17,9 @@ import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Types.CeilingSpan as CeilingSpan.Type
 import qualified Parun.Types.DamageRewrite as DamageRewrite
+import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient.Type
 
 -- | The wire format is unchanged by the conversion to a bundle.
@@ -36,7 +39,7 @@ codec effectCodec =
       Arm.payload "PreventRemovingCounters" (CounterKind.codec Keyword.codec) DamageRewrite.PreventRemovingCounters (\x -> case x of DamageRewrite.PreventRemovingCounters y -> Just y; _ -> Nothing),
       Arm.payload "PreventNext" Common.natural DamageRewrite.PreventNext (\x -> case x of DamageRewrite.PreventNext y -> Just y; _ -> Nothing),
       Arm.payload "PreventAllBut" Common.natural DamageRewrite.PreventAllBut (\x -> case x of DamageRewrite.PreventAllBut y -> Just y; _ -> Nothing),
-      Arm.payload "PreventUpTo" Quantity.codec DamageRewrite.PreventUpTo (\x -> case x of DamageRewrite.PreventUpTo y -> Just y; _ -> Nothing),
+      Arm.payload "PreventUpTo" preventUpTo (uncurry DamageRewrite.PreventUpTo) (\x -> case x of DamageRewrite.PreventUpTo span_ y -> Just (span_, y); _ -> Nothing),
       Arm.payload "PreventHalf" Rounding.codec DamageRewrite.PreventHalf (\x -> case x of DamageRewrite.PreventHalf y -> Just y; _ -> Nothing),
       Arm.payload "Scale" Scaling.codec DamageRewrite.Scale (\x -> case x of DamageRewrite.Scale y -> Just y; _ -> Nothing),
       Arm.payload "Redirect" Recipient.codec DamageRewrite.Redirect (\x -> case x of DamageRewrite.Redirect y -> Just y; _ -> Nothing),
@@ -56,6 +59,13 @@ redirectNext = Fields.object $ do
   remaining <- Fields.required "remaining" Common.natural fst
   to <- Fields.required "to" Recipient.codec snd
   pure (remaining, to)
+
+-- | The ceiling and what it spans, the span absent for the usual one recipient.
+preventUpTo :: Codec.Codec (CeilingSpan.Type.CeilingSpan, Quantity.Type.Quantity)
+preventUpTo = Fields.object $ do
+  span_ <- Fields.defaulted "span" CeilingSpan.Type.EachRecipient CeilingSpan.codec fst
+  amount <- Fields.required "amount" Quantity.codec snd
+  pure (span_, amount)
 
 tagOf :: DamageRewrite.DamageRewrite effect -> String
 tagOf x = case x of

@@ -2585,7 +2585,7 @@ apply settle batch applied batchPrevented candidate event =
           -- The ceiling is read HERE, as this event would happen (CR 615.1), against
           -- the row's own context: Shield of the Avatar's "creatures you control" is
           -- the candidate controller's, counted afresh for each event.
-          DamageRewrite.PreventUpTo _ -> do
+          DamageRewrite.PreventUpTo _ _ -> do
             gs <- State.get
             Replacement.consume (ReplacementCandidate.identity candidate)
             let amount = DamageEvent.amount de

@@ -33,6 +33,7 @@ import qualified Parun.Codec.CastingSpec
 import qualified Parun.Codec.CastsCountedSpec
 import qualified Parun.Codec.CasualtySpec
 import qualified Parun.Codec.CausedActSpec
+import qualified Parun.Codec.CeilingSpanSpec
 import qualified Parun.Codec.ChangeCountSpec
 import qualified Parun.Codec.ChangeModeSpec
 import qualified Parun.Codec.ChangeTextSpec
@@ -234,6 +235,7 @@ spec s = do
   Parun.Codec.CoinFlippedSpec.spec s
   Parun.Codec.CoinReadingSpec.spec s
   Parun.Codec.ColorAmongSpec.spec s
+  Parun.Codec.CeilingSpanSpec.spec s
   Parun.Codec.ChangeCountSpec.spec s
   Parun.Codec.ChangeModeSpec.spec s
   Parun.Codec.ChoiceDistinctSpec.spec s

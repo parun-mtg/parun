@@ -4,6 +4,7 @@ module Parun.Types.DamageRewrite where
 
 import qualified Data.Sequence as Seq
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.CeilingSpan as CeilingSpan
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -138,7 +139,12 @@ data DamageRewrite effect
     --
     -- Power Leak's "prevent X of that damage" is this ceiling on a CR 614.15
     -- self-replacement with Uses.Once, its X settled as the row is installed.
-    PreventUpTo Quantity.Quantity
+    --
+    -- The CeilingSpan widens "per recipient" to the source's every recipient,
+    -- divided as CR 615.7's countdown is (Parun.Engine.Replacement.allocations),
+    -- proved by the scenario
+    -- cover-of-winter-prevents-x-of-a-tramplers-damage-in-all-divided-by-you.
+    PreventUpTo CeilingSpan.CeilingSpan Quantity.Quantity
   | -- | CR 615.1a / 107.1a: prevent half of each applicable damage event, rounded as printed.
     --
     -- Proved by the scenario
