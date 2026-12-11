@@ -8,6 +8,6 @@
   playing speaks for it. Not asked for a team of one.
 - **Rejected**: One winner taking all: CR 407.2's "the winner" has several (CR
   104.2c). The card's owner keeping it.
-- **Site**: `Parun.Engine.Ante.payOut`, proved by the scenario "CR 407.2 /
-  104.2c the winning team's primary player shares out the ante".
+- **Site**: `Parun.Engine.Ante.payOut`, proved by the scenario
+  `ante-the-winning-teams-primary-player-shares-out-the-ante`.
 - **Issue**: none.

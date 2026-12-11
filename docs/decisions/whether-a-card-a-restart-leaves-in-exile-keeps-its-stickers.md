@@ -4,10 +4,10 @@
   CR 123.5 has nothing to say. Karn Liberated's ruling has it that no action
   taken in the restarted game applies to the new one, and putting on a sticker
   was one.
-- **Rules**: CR 123.5, 728.1, 728.5; Karn Liberated's ruling, "No actions taken
-  in the game that was restarted apply to the new game"; adjacent, Tug of War's
-  ruling of 2022-10-07, "removes all stickers from it", on a commander going
-  into a subgame; CR of 2026-11-06.
+- **Rules**: CR 123.5, 728.1, 728.5; Karn Liberated's ruling of 2020-08-07,
+  "No actions taken in the game that was restarted apply to the new game";
+  adjacent, Tug of War's ruling of 2022-10-07, "removes all stickers from it",
+  on a commander going into a subgame; CR of 2026-11-06.
 - **Decision**: It keeps them. It stays the same object, as its CR 728.4 "those
   cards" read needs. Every other card's stickers come off.
 - **Rejected**: it loses them under the ruling, whose example is an effect

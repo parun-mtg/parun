@@ -10,5 +10,6 @@
   Neither rule says.
 - **Site**: `Parun.Engine.Damage`'s `counterResults`. `Parun.DamageSpec`'s "CR
   120.3b/120.3g infect and toxic stack: poison is amount plus N, and no life is
-  lost" proves the sum; no test tells one placement from two.
+  lost" proves the sum, and "CR 120.3b/120.3g infect and toxic poison is one
+  placement: Vorinclex halves the sum" the one placement.
 - **Issue**: none.
