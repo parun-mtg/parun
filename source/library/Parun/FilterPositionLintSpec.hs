@@ -2701,6 +2701,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       [ ("Ancient Vendetta", 1), -- its own search
         ("Dementia Sliver", 1), -- its granted ability's condition
         ("Tunnel Vision", 5), -- its reveal, its two counts and its two moves
+        ("Brain Pry", 1), -- its discard's ObjectRef
         ("Isperia the Inscrutable", 1), -- its clause gate
         ("Lost Legacy", 1), -- its own search
         ("The Rise of Sozin", 1), -- its chapter II's search
