@@ -39,8 +39,10 @@
               "measured": {
                 "type": "IsMonarch",
                 "value": {
-                  "type": "Relative",
-                  "value": "You"
+                  "player": {
+                    "type": "Relative",
+                    "value": "You"
+                  }
                 }
               },
               "threshold": {
@@ -103,8 +105,10 @@
                       {
                         "type": "BecomeMonarch",
                         "value": {
-                          "type": "InSlot",
-                          "value": "opponent"
+                          "player": {
+                            "type": "InSlot",
+                            "value": "opponent"
+                          }
                         }
                       },
                       {

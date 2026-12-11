@@ -35,6 +35,7 @@ import qualified Parun.Codec.CounterChange as CounterChange
 import qualified Parun.Codec.Countering as Countering
 import qualified Parun.Codec.CountersPlaced as CountersPlaced
 import qualified Parun.Codec.Crewing as Crewing
+import qualified Parun.Codec.Crowned as Crowned
 import qualified Parun.Codec.DamageEvent as DamageEvent
 import qualified Parun.Codec.DamagePrevented as DamagePrevented
 import qualified Parun.Codec.Daytime as Daytime
@@ -103,7 +104,7 @@ codec =
       Arm.payload "StepBegan" StepBegan.codec GameEvent.StepBegan (\x -> case x of GameEvent.StepBegan y -> Just y; _ -> Nothing),
       Arm.payload "SpellCast" SpellWasCast.codec GameEvent.SpellCast (\x -> case x of GameEvent.SpellCast y -> Just y; _ -> Nothing),
       Arm.payload "SpellCopied" SpellWasCopied.codec GameEvent.SpellCopied (\x -> case x of GameEvent.SpellCopied y -> Just y; _ -> Nothing),
-      Arm.payload "BecameMonarch" PlayerId.codec GameEvent.BecameMonarch (\x -> case x of GameEvent.BecameMonarch y -> Just y; _ -> Nothing),
+      Arm.payload "BecameMonarch" (Crowned.codec PlayerId.codec) GameEvent.BecameMonarch (\x -> case x of GameEvent.BecameMonarch y -> Just y; _ -> Nothing),
       Arm.payload "TookInitiative" PlayerId.codec GameEvent.TookInitiative (\x -> case x of GameEvent.TookInitiative y -> Just y; _ -> Nothing),
       Arm.payload "Discarded" Discarded.codec GameEvent.Discarded (\x -> case x of GameEvent.Discarded y -> Just y; _ -> Nothing),
       Arm.payload "Milled" Milled.codec GameEvent.Milled (\x -> case x of GameEvent.Milled y -> Just y; _ -> Nothing),

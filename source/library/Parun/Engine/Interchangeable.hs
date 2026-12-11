@@ -375,7 +375,7 @@ representatives pcs gs candidates =
 --   * GameState.players, GameState.pendingControl,
 --     GameState.control (keyed by a player, and every PlayerControl on the stack
 --     names a Decider, a lifetime and rule 724.7's restriction -- no object),
---     GameState.monarch, GameState.initiative, GameState.drewFromEmpty,
+--     GameState.crowns, GameState.initiative, GameState.drewFromEmpty,
 --     GameState.loopInvolvement, GameState.extraTurns, GameState.turnMarkers,
 --     TurnRegisters.turnResume
 --     and the per-player

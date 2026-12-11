@@ -1565,7 +1565,8 @@ searchLibrary who steps = case steps of
               Search.exactly = False,
               Search.andOr = False,
               Search.top = Nothing,
-              Search.selection = CardSelection.ByChoice
+              Search.selection = CardSelection.ByChoice,
+              Search.total = Nothing
             }
       )
   [] -> Left (Text.pack "_Action:SearchLibrary")

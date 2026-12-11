@@ -51,7 +51,6 @@ import qualified Parun.Codec.ModificationSpec
 import qualified Parun.Codec.ModifiedRollSpec
 import qualified Parun.Codec.ModifyPowerToughnessSpec
 import qualified Parun.Codec.ModifyTargetSpec
-import qualified Parun.Codec.MonarchIsSpec
 import qualified Parun.Codec.MonarchTargetSpec
 import qualified Parun.Codec.MonarchWatchSpec
 import qualified Parun.Codec.MorphSpec
@@ -161,7 +160,6 @@ spec s = do
   Parun.Codec.ModifiedRollSpec.spec s
   Parun.Codec.ModifyPowerToughnessSpec.spec s
   Parun.Codec.ModifyTargetSpec.spec s
-  Parun.Codec.MonarchIsSpec.spec s
   Parun.Codec.MonarchTargetSpec.spec s
   Parun.Codec.MonarchWatchSpec.spec s
   Parun.Codec.MorphSpec.spec s

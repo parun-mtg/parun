@@ -3483,7 +3483,9 @@ adjustLife pid delta gs =
 --
 -- CR 801.2c: seats are counted over the players in the game as this turn
 -- began, so a seat emptied mid-turn closes up only when the next turn begins
--- (GameState.departedThisTurn). A departed player is in nobody's range.
+-- (GameState.departedThisTurn). A departed player is in nobody's range; their
+-- own range is their seat's for the rest of the turn they left, then nobody's
+-- (docs/decisions/what-range-a-departed-players-effects-reach.md).
 inRangeOf :: PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool
 inRangeOf you candidate gs = inRangeSeated (List.elem candidate (stillPlaying gs)) you candidate gs
 
@@ -3503,7 +3505,7 @@ inRangeSeated seated you candidate gs =
       let seats = seatsThisTurn gs
        in case (List.elemIndex you seats, List.elemIndex candidate seats) of
             (Just mine, Just theirs)
-              | List.elem you (stillPlaying gs) && seated ->
+              | seated ->
                   let apart = abs (mine - theirs)
                    in toInteger (min apart (length seats - apart)) <= toInteger range
             _ -> False

@@ -1854,7 +1854,8 @@ cycling cost searchFor =
                 Search.exactly = False,
                 Search.andOr = False,
                 Search.top = Nothing,
-                Search.selection = CardSelection.ByChoice
+                Search.selection = CardSelection.ByChoice,
+                Search.total = Nothing
               }
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
@@ -2055,7 +2056,8 @@ searchForSameManaValue cost filter_ destination =
               Search.exactly = False,
               Search.andOr = False,
               Search.top = Nothing,
-              Search.selection = CardSelection.ByChoice
+              Search.selection = CardSelection.ByChoice,
+              Search.total = Nothing
             }
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
@@ -2820,11 +2822,14 @@ saddle n =
 --
 -- A UsingToughness grant replaces the power, and the power offsets and
 -- multipliers then go unread
--- (docs/decisions/whether-a-crew-power-offset-raises-a-toughness-crewer.md).
+-- (docs/decisions/whether-a-crew-power-offset-raises-a-toughness-crewer.md),
+-- proved by the scenario
+-- `interface-ace-under-stoic-star-captain-crews-with-its-toughness-the-offset-unread`.
 -- Otherwise each grant applies to the power in turn, CR 613.11's timestamp
--- order, a FENCE: no card in the pool grants an offset or a multiplier to
--- another creature, so no board stacks two kinds (gap #12137). Sulu, Heroic
--- Helmsman's multiplier is proved by the scenarios
+-- order, proved by the scenarios
+-- `sulu-heroic-helmsman-stations-twelve-under-an-earlier-stoic-star-captain`
+-- and `sulu-heroic-helmsman-stations-eight-under-a-later-stoic-star-captain`.
+-- Sulu, Heroic Helmsman's multiplier alone is proved by the scenarios
 -- `sulu-heroic-helmsman-crews-a-crew-6-vehicle-alone-where-a-bear-of-his-power-cannot`
 -- and `sulu-heroic-helmsman-stations-six-charge-counters-off-his-power-of-two`.
 tapsCounted :: [TapCount.TapCount] -> Maybe Integer -> Maybe Integer -> Maybe Integer
@@ -7813,7 +7818,8 @@ partnerWith name =
               Search.exactly = False,
               Search.andOr = False,
               Search.top = Nothing,
-              Search.selection = CardSelection.ByChoice
+              Search.selection = CardSelection.ByChoice,
+              Search.total = Nothing
             }
    in Mint.triggerOf
         (TriggerCondition.Enters EntersTrigger.defaultValue)

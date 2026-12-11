@@ -1,0 +1,68 @@
+{
+  "board": {
+    "active": "bob",
+    "headChef": "alice",
+    "seats": [
+      {
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "Combat damage to the head chef makes the attacker's controller the head chef, and nobody the monarch",
+  "note": "The head chef's steal is CR 726.2's, its own crown's: bob's Grizzly Bears connect with alice, the head chef, and bob takes that crown. Nobody is the monarch before or after, so a steal that crowned the monarch instead would show here.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$bears"
+        ]
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Monarch": {
+          "crown": "HeadChef",
+          "player": "bob"
+        }
+      },
+      "player": "bob",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Monarch": {
+          "player": null
+        }
+      },
+      "player": "bob",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 18,
+          "player": "alice"
+        }
+      },
+      "player": "bob",
+      "step": "PostcombatMain",
+      "turn": 1
+    }
+  ]
+}

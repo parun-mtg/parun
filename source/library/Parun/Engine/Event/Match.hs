@@ -94,6 +94,8 @@ import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.CountersPlaced as CountersPlaced
 import qualified Parun.Types.CrewRole as CrewRole
 import qualified Parun.Types.Crewing as Crewing
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamagePrevented as DamagePrevented
 import qualified Parun.Types.DamageRecipient as DamageRecipient
@@ -1461,10 +1463,10 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                   && Game.damageCounts (DealtDamage.kind dealt) (DealtDamage.by dealt) ev
                   && dealtToRelated board gs (\pid -> PlayerEffect.inScopeWithin (Just bearer) (Just you) pid you gs (DealtDamage.recipient dealt)) (PlayerIsDealtDamage.orTheirPlaneswalkers watched) (DamageEvent.target ev)
           _ -> False
-        -- CR 726.2: a creature dealt combat damage to the monarch, who is "you" --
+        -- CR 726.2: a creature dealt combat damage to the crown's holder, who is "you" --
         -- the ability's controller (Event.Trigger.inherentTriggers). The damager is
         -- read off the event's sample, for combatDamagerOn's reason.
-        TriggerCondition.CreatureDealtCombatDamageToMonarch -> case event of
+        TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> case event of
           GameEvent.DamageDealt _ -> Maybe.isJust (Event.Binding.combatDamagerOn board you event)
           _ -> False
         -- CR 727.2, the same reading one rule over, the holder being "you". Firing
@@ -1584,15 +1586,15 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                                 )
                             )
                 _ -> False
-        -- CR 121.1: a card was DRAWN, by a player the relation admits, and it was that
+        -- CR 121.1: a card was DRAWN, by a player the scope admits, and it was that
         -- player's `nth` draw of the turn. The ordinal comes off the event, which
         -- Event.drawCard stamped from TurnRegisters.drawsThisTurn as the draw happened;
         -- CR 109.5 fixes "you" as the ability's controller (CR 603.3a), and an
         -- opponent is every other player for the reason a Discarder discard gives.
         --
-        -- The bearer is NOT part of the match, exactly as for a Discarder discard: Erudite
-        -- Wizard is a creature watching a library, and the card drawn is nothing to do
-        -- with it.
+        -- The bearer names a drawer only through the scope (Psychic Possession's
+        -- "enchanted opponent", CR 303.4b, as PlayerIsDealtDamage reads Grievous
+        -- Wound's); the card drawn is nothing to do with it.
         --
         -- Equality on the ordinal, which is what makes "your second card" fire once in
         -- a turn with five draws; no ordinal fires on every draw, one event per card
@@ -1609,9 +1611,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- `exceptFirstInDrawStep` drops the drawer's own CR 504.1 draw, read off
         -- the event as Parun.Engine.Replacement's DrawR arm reads its proposal
         -- (docs/decisions/which-draw-is-the-first-one-drawn-in-a-draw-step.md).
-        TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard relation nth within exceptTurnBased) -> case event of
+        TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth within exceptTurnBased) -> case event of
           GameEvent.Drew (Drew.MkDrew drawer ordinal turnBased) ->
-            PlayerRelation.holds (Game.teams gs) relation you drawer
+            PlayerEffect.inScopeWithin (Just bearer) (Just you) drawer you gs drawers
               && not (exceptTurnBased && turnBased)
               && case within of
                 Nothing -> maybe True (== ordinal) nth
@@ -1636,7 +1638,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- the whole comparison and there is no filter to apply. The bearer is NOT part
         -- of the match: Custodi Lich watches a designation, not itself.
         TriggerCondition.PlayerBecomesMonarch relation -> case event of
-          GameEvent.BecameMonarch crowned -> PlayerRelation.holds (Game.teams gs) relation you crowned
+          GameEvent.BecameMonarch (Crowned.MkCrowned Crown.Monarch crowned) -> PlayerRelation.holds (Game.teams gs) relation you crowned
           _ -> False
         -- CR 508.3, as a function of Parun.Types.AttackTrigger's arity and fields:
         -- attacks.

@@ -16,4 +16,6 @@ data RuleWaiver
     FlyingEvasion
   | -- | CR 702.28b: "can block creatures with shadow as though they didn't have shadow".
     ShadowEvasion
+  | -- | CR 702.14c: "can block creatures with landwalk abilities as though they didn't have those abilities".
+    LandwalkEvasion
   deriving (Bounded, Enum, Eq, Ord, Show)

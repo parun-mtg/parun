@@ -28,6 +28,7 @@ module Parun.Engine.ActivationProhibition where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.IgnoredAbility as IgnoredAbility
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
@@ -37,11 +38,9 @@ import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivationProhibition as ActivationProhibition
 import qualified Parun.Types.Cost as Cost
-import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -127,7 +126,7 @@ cantActivateGiven pcs grants rows asked cost candidates gs =
       -- Parun.Engine.CombatRestriction.restrictedIn applies to the other half of
       -- that one sentence.
       fromProhibition (source, changes, prohibition) =
-        if maybe True (== asked) (ActivationProhibition.kind prohibition) && reachesCost (ActivationProhibition.costs prohibition) cost
+        if maybe True (== asked) (ActivationProhibition.kind prohibition) && Filter.reachesCost (ActivationProhibition.costs prohibition) cost
           then
             filter
               (\candidate -> named pcs grants source changes prohibition candidate gs && not (IgnoredAbility.ignoredForSubject candidate source (ActivationProhibition.name prohibition) gs))
@@ -187,13 +186,6 @@ named pcs grants source changes prohibition candidate gs =
         candidate
         (if null changes then affected else Projection.rewriteAffected changes affected)
         gs
-
--- CR 107.5: whether a prohibition reaching these costs reaches this one.
--- {Q} is CR 107.6's own symbol, and tapping OTHER permanents names no symbol.
-reachesCost :: ProhibitedCost.ProhibitedCost -> Cost.Cost Keyword.Keyword -> Bool
-reachesCost reach cost = case reach of
-  ProhibitedCost.EveryCost -> True
-  ProhibitedCost.WithTapSymbol -> elem CostComponent.TapThis (Cost.components cost)
 
 -- The same question about ONE permanent, which is what both gates hold: an
 -- activation window is asked about the ability's own source and printed cost.

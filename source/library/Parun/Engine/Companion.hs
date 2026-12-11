@@ -60,6 +60,7 @@ import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.RuleFamily as RuleFamily.Type
 
 -- CR 116.2g: what the special action costs -- "may pay {3} to put that card from
 -- outside the game into their hand".
@@ -110,9 +111,8 @@ conditionOf printingId gs = do
 -- Land))@; its ruling's artifact creature, artifact and creature share none.
 --
 -- CardsOverMinimum: the deck's size against the minimum of the game's format
--- (CR 100.2), and never met in a game under no format, which has no minimum to
--- count from
--- (docs/decisions/a-deck-size-companion-in-a-game-under-no-format.md).
+-- (CR 100.2), and constructed's sixty (CR 100.2a) in a game under no format,
+-- which Yorion, Sky Nomad's ruling of 2020-04-17 calls casual freeform play.
 --
 -- Player.startingDeck and never the library, which is rule 702.139b's whole
 -- point: the deck as it stood once the sideboard was set aside and before the
@@ -158,9 +158,9 @@ fulfilled condition pid gs =
                ) of
             [] -> True
             first : rest -> not (Set.null (List.foldl' Set.intersection first rest))
-        CompanionCondition.CardsOverMinimum extra -> case GameSettings.format (MatchScope.settings (GameState.match gs)) of
-          Nothing -> False
-          Just format -> sum (fmap snd deck) >= RuleFamily.minimumDeckSize (Format.rules format) + extra
+        CompanionCondition.CardsOverMinimum extra ->
+          let family = maybe RuleFamily.Type.Constructed Format.rules (GameSettings.format (MatchScope.settings (GameState.match gs)))
+           in sum (fmap snd deck) >= RuleFamily.minimumDeckSize family + extra
 
 -- CR 103.2b: the cards this player may reveal as a companion -- the ones they own
 -- outside the game that have a companion ability whose condition their starting

@@ -57,6 +57,8 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Countering as Countering
 import qualified Parun.Types.CountersPlaced as CountersPlaced
 import qualified Parun.Types.Crewing as Crewing
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamagePrevented as DamagePrevented
@@ -211,8 +213,8 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     Common.assertCodec
       s
       GameEvent.codec
-      (GameEvent.BecameMonarch (PlayerId.MkPlayerId 0))
-      " {\"type\":\"BecameMonarch\",\"value\":0} "
+      (GameEvent.BecameMonarch (Crowned.MkCrowned Crown.HeadChef (PlayerId.MkPlayerId 0)))
+      " {\"type\":\"BecameMonarch\",\"value\":{\"crown\":\"HeadChef\",\"player\":0}} "
   Spec.it s "TookInitiative" $
     Common.assertCodec
       s

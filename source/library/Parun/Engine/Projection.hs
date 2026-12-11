@@ -1025,9 +1025,11 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
           pc {PC.controllerGrants = Set.insert grant (PC.controllerGrants pc)}
         -- CR 613.11: an ACCUMULATION, unlike the marker above -- each grant is
         -- its own "as though"
-        -- (docs/decisions/whether-two-crew-power-offsets-add.md), appended so
-        -- Parun.Engine.Keyword.tapsCounted reads them in the timestamp order CR
-        -- 613.11 applies them in.
+        -- (docs/decisions/whether-two-crew-power-offsets-add.md, proved by the
+        -- scenario
+        -- `hotshot-mechanic-under-stoic-star-captain-crews-a-crew-6-vehicle-alone-adding-both-offsets`),
+        -- appended so Parun.Engine.Keyword.tapsCounted reads them in the
+        -- timestamp order CR 613.11 applies them in.
         Modification.TapsCounting keywords count ->
           pc {PC.tapCounts = Map.unionWith (<>) (PC.tapCounts pc) (fmap (\permanent -> [(permanent, count)]) keywords)}
         -- Alchemy's "intensifies by N": an object with no starting intensity
@@ -5392,7 +5394,7 @@ filterReads f = case f of
   -- that intrinsic ability is a REGRESSION FENCE rather than a proved
   -- behaviour: no card in data/cards/ writes a mana-ability kind of this atom
   -- into an Affected or a Count position.
-  Filter.Type.HasActivatedAbility _ -> everyAspect
+  Filter.Type.HasActivatedAbility _ _ -> everyAspect
   -- CR 113.1a: the atom above's reads, of which its field is a disjunct
   -- (Count.characteristicsHaveAbility).
   Filter.Type.HasAbility -> everyAspect
@@ -5452,7 +5454,7 @@ filterReads f = case f of
 -- Filter.View fields viewOfCharacteristics fills through `peers` --
 -- attachedToView, attachedViews, blockedViews, blocksThisTurn,
 -- attackingPlaneswalkerController, attackingBattleProtector and
--- activatedAbilityKinds -- and the
+-- activatedAbilityCosts -- and the
 -- OfEachOtherCandidate operand's Filter.Context.candidateMeasures, since
 -- Filter.matches reads no other channel into a second object and every other
 -- field of that view comes from the candidate's own partial or from the
@@ -5484,7 +5486,7 @@ filterReadsPeers f = case f of
   -- through Condition.holds, which takes `peers` to any object at all.
   -- Parun.ProjectionSpec's "CR 613.8a the Nexus satisfies the Ogre's gate, so the
   -- Ogre joins the Conversion's set" proves it.
-  Filter.Type.HasActivatedAbility _ -> True
+  Filter.Type.HasActivatedAbility _ _ -> True
   -- The atom above's gate, its field being a disjunct of this one's.
   Filter.Type.HasAbility -> True
   -- Over-declared, as filterReads over-declares the same two: viewOfCharacteristics

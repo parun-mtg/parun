@@ -283,7 +283,7 @@ spec s registry = Spec.describe s "Record" $ do
         (_, (unformatted, _)) = watched (Just 1) 1 GameSettings.plain bots Map.empty matchup
         offers = Seq.length . Seq.filter ((== Just (Text.pack "ChooseCompanion")) . answered)
     Spec.assertEqWith s "CR 103.2b: each seat is offered Yorion" (offers timeline) 2
-    Spec.assertEqWith s "CR 100.2: under no format, neither is" (offers unformatted) 0
+    Spec.assertEqWith s "CR 100.2a: under no format, sixty cards are none over sixty" (offers unformatted) 0
     replaysClean s registry (savedUnder limited Map.empty matchup timeline)
 
   -- The lobby's options reach the game through Game.run and its saved game

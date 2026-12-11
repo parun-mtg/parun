@@ -991,7 +991,7 @@ playerRefPositions =
    in [ ("add-mana", Effect.AddMana (ManaAddition.MkManaAddition (plantedPlayer "am") (ManaProduction.AnyColor ColorSpread.OneColor) (Quantity.Type.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False), [plantedPlayer "am"]),
         ("add-mana-pooled", Effect.AddMana (ManaAddition.MkManaAddition (plantedPlayer "amp") (ManaProduction.Pooled (ManaCount.MkManaCount (plantedPlayer "amp-pool") ManaFilter.Any)) (Quantity.Type.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False), [plantedPlayer "amp", plantedPlayer "amp-pool"]),
         ("firebend", Effect.Firebend (ManaAddition.MkManaAddition (plantedPlayer "fb") (ManaProduction.AnyColor ColorSpread.OneColor) (Quantity.Type.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False), [plantedPlayer "fb"]),
-        ("search", Effect.Search (Search.MkSearch (plantedPlayer "se-searcher") (plantedPlayer "se-owner") Set.empty False Nothing (Filter.Type.And []) Seq.empty False SearchDestination.Battlefield Map.empty (Just (EntryController.Instructed (plantedPlayer "se-under"))) Nothing Nothing Nothing Nothing Set.empty False False Nothing CardSelection.ByChoice), [plantedPlayer "se-searcher", plantedPlayer "se-owner", plantedPlayer "se-under"]),
+        ("search", Effect.Search (Search.MkSearch (plantedPlayer "se-searcher") (plantedPlayer "se-owner") Set.empty False Nothing (Filter.Type.And []) Seq.empty False SearchDestination.Battlefield Map.empty (Just (EntryController.Instructed (plantedPlayer "se-under"))) Nothing Nothing Nothing Nothing Set.empty False False Nothing CardSelection.ByChoice Nothing), [plantedPlayer "se-searcher", plantedPlayer "se-owner", plantedPlayer "se-under"]),
         ("draw", Effect.Draw (Draw.MkDraw (plantedPlayer "dr") one Nothing Nothing), [plantedPlayer "dr"]),
         ("put-counters-putter", Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] one (ObjectRef.EachMatching (Filter.Type.And [])) Nothing Nothing (Just (plantedPlayer "pp"))), [plantedPlayer "pp"]),
         ("mill", Effect.Mill (Mill.MkMill (plantedPlayer "mi") one Nothing Nothing), [plantedPlayer "mi"]),
@@ -4505,7 +4505,7 @@ triggerConditionFilters triggerCondition =
         -- swept the same way as a OneOrMore Leaves: answering [] here would exempt
         -- Pia Nalaar's "artifact creatures you control" from every corpus filter lint.
         TriggerCondition.PermanentsDealDamageToPlayer p -> unframed [PermanentsDealDamageToPlayer.filter p] <> foldMap (frame Unframed . conditionFilters) (PermanentsDealDamageToPlayer.while p)
-        TriggerCondition.CreatureDealtCombatDamageToMonarch -> []
+        TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> []
         TriggerCondition.CreaturesDealtCombatDamageToInitiative -> []
         TriggerCondition.PlayerTookInitiative -> []
         -- CR 508.3 names a quality of the attacker (rule 702.83a's "a creature you
@@ -5242,11 +5242,12 @@ untapRestrictionFilters restriction =
   fmap ((,) AffectedSetFramed) (affectedFilters (UntapRestriction.affected restriction))
     <> foldMap conditionFilters (UntapRestriction.while restriction)
 
--- CR 508.1d's subject, plus the CR 604.2 clause the second reading of that rule
--- rides on (Otarian Juggernaut's threshold), whose Count holds a Filter.
+-- CR 508.1d's subject and the attackers its declaration condition names (War's
+-- Toll), plus the CR 604.2 clause the second reading of that rule rides on
+-- (Otarian Juggernaut's threshold), whose Count holds a Filter.
 attackRequirementFilters :: AttackRequirement.AttackRequirement -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 attackRequirementFilters requirement =
-  unframed (affectedFilters (AttackRequirement.subject requirement))
+  unframed (affectedFilters (AttackRequirement.subject requirement) <> foldMap affectedFilters (AttackRequirement.ifAttacking requirement))
     <> foldMap conditionFilters (AttackRequirement.while requirement)
 
 combatRestrictionFilters :: CombatRestriction.CombatRestriction -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
@@ -5959,12 +5960,13 @@ effectFilters effect = case effect of
   -- THE one search-framed position. CR 701.3a from the candidate's side:
   -- Auratouched Mage's "an Aura card that could enchant it", where the host is
   -- fixed for the whole evaluation and the Aura varies per candidate.
-  Effect.Search (Search.MkSearch _ _ _ _ _ f descriptions _ _ counters _ _ _ _ _ _ _ _ top _) ->
+  Effect.Search (Search.MkSearch _ _ _ _ _ f descriptions _ _ counters _ _ _ _ _ _ _ _ top _ total) ->
     searchFramed (f : Foldable.toList descriptions)
       -- The entry counters' kinds and counts, riderFilters' first two halves.
       <> concatMap counterKindFilters (Map.keys counters)
       <> concatMap quantityFilters (Map.elems counters)
       <> foldMap quantityFilters top
+      <> concatMap quantityFilters (Resolve.totalCapQuantities total)
   Effect.ExileAllGraveyards -> []
   Effect.Proliferate _ -> []
   Effect.Rethrow -> []

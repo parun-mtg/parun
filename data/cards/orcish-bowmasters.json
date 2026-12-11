@@ -42,7 +42,9 @@
                 "type": "PlayerDrawsNthCard",
                 "value": {
                   "exceptFirstInDrawStep": true,
-                  "player": "Opponent"
+                  "player": {
+                    "type": "Opponent"
+                  }
                 }
               }
             ]

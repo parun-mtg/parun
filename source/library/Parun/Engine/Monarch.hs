@@ -5,14 +5,18 @@ module Parun.Engine.Monarch where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
+import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
@@ -30,29 +34,33 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.StepBegins as StepBegins
+import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
 
--- CR 726.2's end step draw. Controller-scoped to the monarch, so
--- @Relative You@ plus the monarch as "you" is exactly the monarch's own end
--- step.
-endStepDraw :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-endStepDraw =
+-- CR 726.2's end step draw, and the head chef's Food in its place.
+-- Controller-scoped to the holder, so @Relative You@ plus the holder as "you"
+-- is exactly the holder's own end step.
+endStepReward :: Crown.Crown -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+endStepReward crown_ =
   Mint.trigger
     (TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You))))
-    (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing Nothing)))
+    ( Seq.singleton $ case crown_ of
+        Crown.Monarch -> Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing Nothing)
+        Crown.HeadChef -> Keyword.giftToken (PlayerRef.Relative PlayerRelation.You) TapState.Untapped Keyword.foodToken
+    )
 
--- CR 726.2's crown steal. Controlled by the current monarch; makes a DIFFERENT
--- player (the damager's controller) the monarch.
-crownSteal :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-crownSteal =
+-- CR 726.2's crown steal. Controlled by the current holder; makes a DIFFERENT
+-- player (the damager's controller) the holder.
+crownSteal :: Crown.Crown -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+crownSteal crown_ =
   Mint.trigger
-    TriggerCondition.CreatureDealtCombatDamageToMonarch
-    (Seq.singleton (Effect.BecomeMonarch MonarchTarget.ControllerOfSource))
+    (TriggerCondition.CreatureDealtCombatDamageToMonarch crown_)
+    (Seq.singleton (Effect.BecomeMonarch (Crowned.MkCrowned crown_ MonarchTarget.ControllerOfSource)))
 
--- CR 726.2: the monarch's inherent abilities, each paired with its controller,
--- for Event.Trigger.inherentTriggers. Present only while there is a monarch,
+-- CR 726.2: each crown's inherent abilities, each paired with its controller,
+-- for Event.Trigger.inherentTriggers. Present only while the crown is held,
 -- and controlled by "the player who was the monarch at the time the abilities
 -- triggered", which is the monarch read here.
 --
@@ -65,11 +73,11 @@ crownSteal =
 -- damage to the monarch crowns the active player, not the damager's
 -- controller".
 abilities :: GameState.GameState -> [(PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]
-abilities gs = case GameState.monarch gs of
-  Nothing -> []
-  Just monarch -> [(monarch, endStepDraw), (monarch, crownSteal)]
+abilities gs = do
+  (crown_, holder) <- Map.toList (GameState.crowns gs)
+  [(holder, endStepReward crown_), (holder, crownSteal crown_)]
 
--- CR 726.1 / CR 726.3: crown a player. The ONE writer of GameState.monarch once
+-- CR 726.1 / CR 726.3: crown a player. The ONE writer of GameState.crowns once
 -- a game is under way (Parun.Engine.Setup only ever initialises it to Nothing, and
 -- CR 726.4's third sentence below un-crowns rather than crowns), so everything
 -- that must happen AS a player becomes the monarch happens here: the crown moves,
@@ -98,9 +106,11 @@ abilities gs = case GameState.monarch gs of
 -- between two settles at all. data/scenarios/library-order/'s "a crown that goes
 -- to an opponent and back inside one resolution still frees the prisoner" is the
 -- proof (see #208).
-crown :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
-crown pid gs =
-  if GameState.monarch gs == Just pid
+--
+-- The watches are the monarch's alone: Palace Jailer names that crown.
+crown :: Crown.Crown -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+crown crown_ pid gs =
+  if Map.lookup crown_ (GameState.crowns gs) == Just pid
     then gs
     else
       let -- "An opponent" is CR 102.3's: every player not on the entry
@@ -116,13 +126,13 @@ crown pid gs =
           -- stored.
           mark watch = case ReturnWatch.ending watch of
             ReturnEnding.OpponentCrowned crowned
-              | Game.areOpponents gs (MonarchWatch.controller crowned) pid && Maybe.isNothing (MonarchWatch.due crowned) ->
+              | crown_ == Crown.Monarch && Game.areOpponents gs (MonarchWatch.controller crowned) pid && Maybe.isNothing (MonarchWatch.due crowned) ->
                   watch {ReturnWatch.ending = ReturnEnding.OpponentCrowned crowned {MonarchWatch.due = Just (Bookkeeping.nextEventGroup (GameState.bookkeeping gs))}}
             _ -> watch
        in Event.recordEvent
-            (GameEvent.BecameMonarch pid)
+            (GameEvent.BecameMonarch (Crowned.MkCrowned crown_ pid))
             gs
-              { GameState.monarch = Just pid,
+              { GameState.crowns = Map.insert crown_ pid (GameState.crowns gs),
                 GameState.movedUntil = fmap mark (GameState.movedUntil gs)
               }
 
@@ -148,17 +158,21 @@ crown pid gs =
 -- separating them lets a later caller move the crown silently. A rule rather than an effect moves it here, which changes
 -- nothing -- CR 726.2's stolen crown is a rule too and goes the same way.
 --
--- CR 726.4's third sentence is the ONE arm that writes GameState.monarch
+-- CR 726.4's third sentence is the ONE arm that writes GameState.crowns
 -- directly, and rightly: it crowns nobody, so it records no event and marks no
 -- watch. "An opponent becomes the monarch" is never satisfied by there being no
 -- monarch.
+--
+-- Each crown the leaver holds passes on alone, in Crown's order; only the
+-- monarch's is gated by "can't become the monarch" (Jared Carthalion).
 reassignOnDeparture :: PlayerId.PlayerId -> Game.Type.Game ()
-reassignOnDeparture leaving = do
-  held <- State.gets GameState.monarch
+reassignOnDeparture leaving = Monad.forM_ [minBound .. maxBound] $ \crown_ -> do
+  held <- State.gets (Map.lookup crown_ . GameState.crowns)
   Monad.when (held == Just leaving) $ do
     gs <- State.get
-    let eligible pid = List.elem pid (Game.stillPlaying gs) && not (PlayerEffect.prohibitsBecomingMonarch pid gs)
+    let barred pid = crown_ == Crown.Monarch && PlayerEffect.prohibitsBecomingMonarch pid gs
+        eligible pid = List.elem pid (Game.stillPlaying gs) && not (barred pid)
     crowned <- Game.heirOnDeparture eligible
     State.modify' $ \g -> case crowned of
-      Nothing -> g {GameState.monarch = Nothing}
-      Just pid -> crown pid g
+      Nothing -> g {GameState.crowns = Map.delete crown_ (GameState.crowns g)}
+      Just pid -> crown crown_ pid g

@@ -105,14 +105,18 @@
                 "type": "PlayerDrawsNthCard",
                 "value": {
                   "nth": 1,
-                  "player": "You"
+                  "player": {
+                    "type": "You"
+                  }
                 }
               },
               {
                 "type": "PlayerDrawsNthCard",
                 "value": {
                   "nth": 2,
-                  "player": "You"
+                  "player": {
+                    "type": "You"
+                  }
                 }
               }
             ]

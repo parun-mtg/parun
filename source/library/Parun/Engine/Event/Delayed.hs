@@ -191,7 +191,7 @@ controllerTurnScoped cond = case cond of
   -- "during your turn".
   TriggerCondition.PlayerIsDealtDamage watched -> Turn.isControllersTurn (PlayerIsDealtDamage.scope watched)
   TriggerCondition.PermanentsDealDamageToPlayer _ -> False
-  TriggerCondition.CreatureDealtCombatDamageToMonarch -> False
+  TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> False
   TriggerCondition.CreaturesDealtCombatDamageToInitiative -> False
   TriggerCondition.PlayerTookInitiative -> False
   TriggerCondition.SelfRevealedForMiracle -> False

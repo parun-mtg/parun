@@ -38,7 +38,6 @@ exist and on an entry the index misses.
 ## Index
 
 - [The format of a game whose lists' headers disagree](the-format-of-a-game-whose-lists-headers-disagree.md)
-- [A deck-size companion in a game under no format](a-deck-size-companion-in-a-game-under-no-format.md)
 - [What a creature an effect makes block may block](what-a-creature-an-effect-makes-block-may-block.md)
 - [Where a player's event team comes from](where-a-players-event-team-comes-from.md)
 - [Who is the active player while a turn is skipped](who-is-the-active-player-while-a-turn-is-skipped.md)
@@ -150,6 +149,7 @@ exist and on an entry the index misses.
 - [Whether Alternating Teams teammates review hands across an emptied seat](whether-alternating-teams-teammates-review-hands-across-an-emptied-seat.md)
 - [Whether a player leaving ends a control-on-entry replacement](whether-a-player-leaving-ends-a-control-on-entry-replacement.md)
 - [Which range a tally of what happened reads through](which-range-a-tally-of-what-happened-reads-through.md)
+- [What range a departed player's effects reach](what-range-a-departed-players-effects-reach.md)
 - [Which active player a targeting ability names under shared team turns](which-active-player-a-targeting-ability-names-under-shared-team-turns.md)
 - [Who owns a face-up card off the communal planar deck](who-owns-a-face-up-card-off-the-communal-planar-deck.md)
 - [A silenced entry silences its departure](a-silenced-entry-silences-its-departure.md)

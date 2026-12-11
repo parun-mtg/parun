@@ -47,6 +47,7 @@ import qualified Parun.Types.CostStep as CostStep
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterKindFor as CounterKindFor
 import qualified Parun.Types.CounterSpread as CounterSpread
+import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Decider as Decider
@@ -165,8 +166,8 @@ combatReplaySpec s =
       -- CR 726.2's own pair, one borne and one sourceless: the crown steal hung
       -- on an object and the inherent end-step draw hung on nothing.
       orderEntries =
-        [ TriggerEntry.MkTriggerEntry (TriggerSource.OfObject oid) Monarch.crownSteal,
-          TriggerEntry.MkTriggerEntry TriggerSource.Sourceless Monarch.endStepDraw
+        [ TriggerEntry.MkTriggerEntry (TriggerSource.OfObject oid) (Monarch.crownSteal Crown.Monarch),
+          TriggerEntry.MkTriggerEntry TriggerSource.Sourceless (Monarch.endStepReward Crown.Monarch)
         ]
       -- CR 615.7: two simultaneous combat damage events one shield could cover
       -- part of, which is the batch that prompt is asked over.

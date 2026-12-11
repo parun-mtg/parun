@@ -32,6 +32,7 @@ import qualified Parun.Codec.Cause as Cause
 import qualified Parun.Codec.ContinuousEffect as ContinuousEffect
 import qualified Parun.Codec.CounterKind as CounterKind
 import qualified Parun.Codec.CounterLink as CounterLink
+import qualified Parun.Codec.Crown as Crown
 import qualified Parun.Codec.Daytime as Daytime
 import qualified Parun.Codec.DeferredLot as DeferredLot
 import qualified Parun.Codec.DelayedTrigger as DelayedTrigger
@@ -238,7 +239,7 @@ codec resolve = Fields.object $ do
   triggeredThisGame <- Fields.defaulted "triggeredThisGame" Seq.empty (Common.seq AbilityTriggered.codec) (History.triggeredThisGame . GameState.history)
   pendingControl <- Fields.defaulted "pendingControl" Map.empty (Common.naturalMap PlayerId.codec (Common.nonEmpty PlayerControl.codec)) GameState.pendingControl
   control <- Fields.defaulted "control" Map.empty (Common.naturalMap PlayerId.codec (Common.nonEmpty PlayerControl.codec)) GameState.control
-  monarch <- Fields.defaulted "monarch" Nothing (Common.maybe PlayerId.codec) GameState.monarch
+  crowns <- Crown.holders PlayerId.codec GameState.crowns
   initiative <- Fields.defaulted "initiative" Nothing (Common.maybe PlayerId.codec) GameState.initiative
   daytime <- Fields.defaulted "daytime" Nothing (Common.maybe Daytime.codec) GameState.daytime
   pastTurns <- Fields.defaulted "pastTurns" Seq.empty (Common.seq PastTurn.codec) (History.pastTurns . GameState.history)
@@ -410,7 +411,7 @@ codec resolve = Fields.object $ do
             },
         GameState.pendingControl = pendingControl,
         GameState.control = control,
-        GameState.monarch = monarch,
+        GameState.crowns = crowns,
         GameState.initiative = initiative,
         GameState.daytime = daytime,
         GameState.damagePreventedBy = damagePreventedBy,

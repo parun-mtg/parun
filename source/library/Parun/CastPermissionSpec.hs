@@ -46,6 +46,8 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Counterability as Counterability
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.EndingStep as EndingStep
@@ -1092,7 +1094,7 @@ jaredSpec s registry =
         Spec.it s "CR 726.1 his enters trigger crowns the targeted opponent, and stores the restriction on his controller" $ do
           (jaredId, _, _, gs) <- board
           let after = etbResolved jaredId gs
-          Spec.assertEqWith s "bob is the monarch" (GameState.monarch after) (Just S.bob)
+          Spec.assertEqWith s "bob is the monarch" (S.monarchOf after) (Just S.bob)
           Spec.assertEqWith s "one stored CR 611.2c effect" (fmap ActivePlayerEffect.effect (StoredEffects.playerEffects (GameState.stored after))) [PlayerEffect.Type.Cant ForbiddenAct.BecomeMonarch]
           Spec.assertEqWith s "scoped to its controller" (fmap ActivePlayerEffect.scope (StoredEffects.playerEffects (GameState.stored after))) [AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)]
           Spec.assertEqWith s "who is alice" (fmap ActivePlayerEffect.controller (StoredEffects.playerEffects (GameState.stored after))) [S.alice]
@@ -1104,7 +1106,7 @@ jaredSpec s registry =
         -- this, the refusal below could be a Jailer whose ETB never resolved.
         Spec.it s "CR 726.1 with no restriction standing, Palace Jailer's enters trigger crowns alice" $ do
           (_, jailerId, _, gs) <- board
-          Spec.assertEqWith s "alice takes the crown" (GameState.monarch (etbResolved jailerId gs)) (Just S.alice)
+          Spec.assertEqWith s "alice takes the crown" (S.monarchOf (etbResolved jailerId gs)) (Just S.alice)
 
         -- THE PRIMARY OBSERVABLE. Two seats, no departure: an
         -- Effect.BecomeMonarch aimed at a restricted player does nothing, and CR
@@ -1114,8 +1116,8 @@ jaredSpec s registry =
           (jaredId, jailerId, _, gs) <- board
           let restricted = etbResolved jaredId gs
               after = etbResolved jailerId restricted
-          Spec.assertEqWith s "bob keeps the crown" (GameState.monarch after) (Just S.bob)
-          Spec.assertEqWith s "and no crowning of alice was recorded" (filter (== GameEvent.BecameMonarch S.alice) (S.eventsOf after)) []
+          Spec.assertEqWith s "bob keeps the crown" (S.monarchOf after) (Just S.bob)
+          Spec.assertEqWith s "and no crowning of alice was recorded" (filter (== GameEvent.BecameMonarch (Crowned.MkCrowned Crown.Monarch S.alice)) (S.eventsOf after)) []
 
         -- CR 611.2a/514.2: the duration is the stored carrier's expiry and
         -- nothing else, so the SAME Jailer trigger crowns alice once the turn has
@@ -1127,7 +1129,7 @@ jaredSpec s registry =
               ended = S.runPure S.identityAnswer restricted (Engine.runTurnBasedActions (Phase.Ending EndingStep.Cleanup))
           Spec.assertEqWith s "nothing stored" (StoredEffects.playerEffects (GameState.stored ended)) []
           Spec.assertBool s (not (PlayerEffect.prohibitsBecomingMonarch S.alice ended)) "alice may be crowned again"
-          Spec.assertEqWith s "so the Jailer's ETB now crowns her" (GameState.monarch (etbResolved jailerId ended)) (Just S.alice)
+          Spec.assertEqWith s "so the Jailer's ETB now crowns her" (S.monarchOf (etbResolved jailerId ended)) (Just S.alice)
 
         -- The vacuity trap this issue was filed with: CR 726.2's inherent ability
         -- is SOURCELESS and reaches the crown through MonarchTarget
@@ -1138,8 +1140,8 @@ jaredSpec s registry =
         Spec.it s "CR 101.2 / 726.2 the restriction stops the sourceless crown steal as well" $ do
           (jaredId, _, pikerId, gs) <- board
           let restricted = etbResolved jaredId gs
-          Spec.assertEqWith s "bob was crowned by Jared's own trigger" (GameState.monarch restricted) (Just S.bob)
-          Spec.assertEqWith s "and keeps the crown through alice's combat damage" (GameState.monarch (damageToTheMonarch pikerId restricted)) (Just S.bob)
+          Spec.assertEqWith s "bob was crowned by Jared's own trigger" (S.monarchOf restricted) (Just S.bob)
+          Spec.assertEqWith s "and keeps the crown through alice's combat damage" (S.monarchOf (damageToTheMonarch pikerId restricted)) (Just S.bob)
 
 -- CR 601.3a / Void Winnower {9} Creature -- Eldrazi: "Your opponents can't cast
 -- spells with even mana values. (Zero is even.)"

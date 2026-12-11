@@ -92,7 +92,9 @@
             "type": "PlayerDrawsNthCard",
             "value": {
               "nth": 2,
-              "player": "AnyPlayer"
+              "player": {
+                "type": "AnyPlayer"
+              }
             }
           },
           "modal": {

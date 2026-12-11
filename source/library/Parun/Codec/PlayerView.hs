@@ -6,6 +6,7 @@ module Parun.Codec.PlayerView where
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Parun.Codec.AttackTarget as AttackTarget
+import qualified Parun.Codec.Crown as Crown
 import qualified Parun.Codec.Daytime as Daytime
 import qualified Parun.Codec.LoggedEvent as LoggedEvent
 import qualified Parun.Codec.ObjectId as ObjectId
@@ -43,7 +44,7 @@ codec = Fields.object $ do
   parkedStacks <- Fields.defaulted "parkedStacks" Map.empty (Common.naturalMap Common.natural (Common.list ObjectView.codec)) PlayerView.parkedStacks
   witnessed <- Fields.required "witnessed" (Common.list LoggedEvent.codec) PlayerView.witnessed
   witnessedLastTurn <- Fields.required "witnessedLastTurn" (Common.list LoggedEvent.codec) PlayerView.witnessedLastTurn
-  monarch <- Fields.defaulted "monarch" Nothing (Common.maybe PlayerId.codec) PlayerView.monarch
+  crowns <- Crown.holders PlayerId.codec PlayerView.crowns
   initiative <- Fields.defaulted "initiative" Nothing (Common.maybe PlayerId.codec) PlayerView.initiative
   daytime <- Fields.defaulted "daytime" Nothing (Common.maybe Daytime.codec) PlayerView.daytime
   result <- Fields.required "result" (Common.maybe Result.codec) PlayerView.result
@@ -69,7 +70,7 @@ codec = Fields.object $ do
         PlayerView.parkedStacks = parkedStacks,
         PlayerView.witnessed = witnessed,
         PlayerView.witnessedLastTurn = witnessedLastTurn,
-        PlayerView.monarch = monarch,
+        PlayerView.crowns = crowns,
         PlayerView.initiative = initiative,
         PlayerView.daytime = daytime,
         PlayerView.result = result,

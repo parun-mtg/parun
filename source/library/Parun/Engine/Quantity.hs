@@ -52,6 +52,7 @@ import qualified Parun.Types.ControlClock as ControlClock
 import qualified Parun.Types.ControlWindow as ControlWindow
 import qualified Parun.Types.ControllerGrant as ControllerGrant
 import qualified Parun.Types.CostPortion as CostPortion
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageTally as DamageTally
 import qualified Parun.Types.DealtDamage as DealtDamage
@@ -597,16 +598,16 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- reference that could not be resolved at all.
         --
         -- CR 726.5 is applied HERE and only here: NO MONARCH answers Just 0, not
-        -- Nothing. GameState.monarch of Nothing means CR 726.1's "there is no monarch
+        -- Nothing. No GameState.crowns key means CR 726.1's "there is no monarch
         -- in a game until an effect instructs a player to become the monarch", and a
         -- 0 on the measured side of a static ability's "as long as" clause makes that
         -- ability's continuous effect do nothing -- which is exactly what CR 726.5
         -- prescribes. Nothing would instead collapse to False through
         -- Condition.holds' undeterminable path, which reaches the same answer for
         -- this comparison by accident and would be the wrong claim about the rule.
-        Quantity.IsMonarch ref -> case playersOf ref of
+        Quantity.IsMonarch (Crowned.MkCrowned crown ref) -> case playersOf ref of
           Nothing -> Nothing
-          Just pids -> Just (if any (\pid -> GameState.monarch gs == Just pid) pids then 1 else 0)
+          Just pids -> Just (if any (\pid -> Map.lookup crown (GameState.crowns gs) == Just pid) pids then 1 else 0)
         -- Tenacious Pup's ruling: a one-time boon is a delayed trigger that goes
         -- away as it fires (DelayedTrigger.expiry Nothing), so every marked
         -- entry still stored is unfired. Summed over the named seats.

@@ -8,7 +8,6 @@
 - **Decision**: 4: each "as though" is its own effect, and the offsets add.
 - **Rejected**: 2, the largest offset only, which reads the two abilities as one
   marker the way CR 702.184c's toughness substitution is.
-- **Site**: `Parun.Engine.Projection`'s `TapsCounting` arm, a FENCE:
-  no card in the pool grants the offset to another creature. No test (gap
-  #12137: Stoic Star-Captain, YEOE, does).
+- **Site**: `Parun.Engine.Projection`'s `TapsCounting` arm; the scenario
+  `hotshot-mechanic-under-stoic-star-captain-crews-a-crew-6-vehicle-alone-adding-both-offsets`.
 - **Issue**: #7747, #12137.

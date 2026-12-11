@@ -1,0 +1,16 @@
+{
+  "description": "CR 107.5 / 602.1a whole card: Magewright's Stone untaps a creature with an activated ability with {T} in its cost, and no creature whose activated abilities lack it",
+  "note": "Bob's tapped Shivan Dragon's only activated ability costs {R} and the Grizzly Bears have none, so neither is a target; Bob's tapped Prodigal Pyromancer's {T} ability makes it one, as Alice's tapped Llanowar Elves' {T} mana ability does.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "manaPool": "C", "battlefield": [{"card": "Magewright's Stone", "label": "stone"}, {"card": "Grizzly Bears", "label": "bears", "tapped": true}, {"card": "Llanowar Elves", "label": "elves", "tapped": true}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Shivan Dragon", "label": "dragon", "tapped": true}, {"card": "Prodigal Pyromancer", "label": "pyromancer", "tapped": true}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Activate": {"object": "$stone", "targets": ["$dragon"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Activate": {"object": "$stone", "targets": ["$bears"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$stone", "targets": ["$pyromancer"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$pyromancer", "tapped": false}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$elves", "tapped": true}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$dragon", "tapped": true}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$bears", "tapped": true}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$stone", "tapped": true}}}
+  ]
+}

@@ -832,6 +832,7 @@ barredAnnouncements candidates gs =
         RuleWaiver.CleanupDamage -> False
         RuleWaiver.FlyingEvasion -> False
         RuleWaiver.ShadowEvasion -> False
+        RuleWaiver.LandwalkEvasion -> False
       -- CR 801.3 / 809.3c under CR 805.10a: a defending player only a
       -- teammate of the creature's controller may attack.
       beyondController oid target = not (withinControllerReach oid gs target)
@@ -862,8 +863,32 @@ attackCeilingGiven limits alone barred candidates gs =
 -- attackCeilingGiven's search over the announcements `freely` admits and the
 -- requirement instances given, so couldAttack can ask it with costs left to
 -- its own check and a requirement of its own added.
+--
+-- CR 508.1d's requirements conditioned on the declaration (War's Toll,
+-- Requirement.conditional) are not monotone, so the search runs once per
+-- subset of their trigger sets left QUIET: those trigger atoms barred and their
+-- requirements obeyed whole, every other entry's pairs searched as pairs. Exact:
+-- the optimal declaration is one of the branch leaving quiet exactly the trigger
+-- sets it avoids, scoring its own count there; no branch scores a declaration
+-- above its own count; and each branch's witness is legal and re-scored by
+-- Requirement.met.
+-- The cost is a factor of two per DISTINCT trigger set. All quiet is tried
+-- first, so a tie keeps the declaration attacking least.
 ceilingUnder :: (ObjectId.ObjectId -> AttackTarget.AttackTarget -> Bool) -> Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget) -> CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> GameState.GameState -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget)
 ceilingUnder freely required limits alone barred candidates gs =
+  case Map.keys (Requirement.conditional required) of
+    [] -> ceilingPlain freely required limits alone barred candidates gs
+    triggers ->
+      let branch quiet = snd (ceilingPlain freely (Requirement.resolved (Set.fromList quiet) required) limits alone (Set.unions (barred : quiet)) candidates gs)
+          scored = fmap (\quiet -> let witness = branch quiet in (Requirement.met required (Set.fromList (Map.toList witness)), witness)) (reverse (List.subsequences triggers))
+          better best next = if fst next > fst best then next else best
+       in case scored of
+            [] -> ceilingPlain freely required limits alone barred candidates gs
+            first : rest -> (required, snd (List.foldl' better first rest))
+
+-- ceilingUnder with no requirement conditioned on the declaration.
+ceilingPlain :: (ObjectId.ObjectId -> AttackTarget.AttackTarget -> Bool) -> Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget) -> CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> GameState.GameState -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget)
+ceilingPlain freely required limits alone barred candidates gs =
   let targets = declarableTargets gs
       -- CR 802.3a's unscoped bounds as the announcements each counts, read once
       -- here rather than per `ceilingOver` call.
@@ -1491,7 +1516,9 @@ skulkAllowsGiven pcs blocker attacker gs =
 -- evasionAllows' asymmetry; membership over the keyword map and never its counts
 -- (CR 702.14e). The MAP rather than hasKeywordGiven, because CR 702.14a's [type]
 -- rides the constructor, so there is no single Keyword value to ask about. All
--- four of CR 702.14c's clauses, the keyword carrying a Filter.
+-- four of CR 702.14c's clauses, the keyword carrying a Filter. A permission
+-- lifting every landwalk for one blocker (Street Savvy) is pairAllowedGiven's
+-- `unwalked`, beside this.
 landwalkAllows :: ObjectId.ObjectId -> GameState.GameState -> Bool
 landwalkAllows attacker gs = landwalkAllowsGiven (Snapshot.onDemand gs) attacker gs
 
@@ -1572,7 +1599,8 @@ pairAllowed :: [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -
 pairAllowed candidates attackers blocker attacker gs =
   let reaching = RulePermission.blockWaived RuleWaiver.FlyingEvasion candidates attackers gs
       unshadowed = RulePermission.blockWaived RuleWaiver.ShadowEvasion candidates attackers gs
-   in pairAllowedGiven (Snapshot.onDemand gs) (CombatRestriction.barredBlocks reaching candidates attackers gs, reaching, unshadowed) candidates attackers blocker attacker gs
+      unwalked = RulePermission.blockWaived RuleWaiver.LandwalkEvasion candidates attackers gs
+   in pairAllowedGiven (Snapshot.onDemand gs) (CombatRestriction.barredBlocks reaching candidates attackers gs, reaching, unshadowed, unwalked) candidates attackers blocker attacker gs
 
 -- pairAllowed against a pre-projected board: this is asked once per (blocker,
 -- attacker) PAIR, so each evasion read would otherwise be a fresh gather in a
@@ -1585,9 +1613,10 @@ pairAllowed candidates attackers blocker attacker gs =
 -- `reaching` is the pairs a permission lets block as though the blocker had
 -- reach (CR 702.9b; RulePermission.blockWaived), on the same terms; `barred`
 -- already reads such a pair's blocker with reach (CR 609.4). `unshadowed` is
--- shadowAllowsGiven's.
-pairAllowedGiven :: Snapshot.Snapshot -> (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) (barred, reaching, unshadowed) candidates attackers blocker attacker gs =
+-- shadowAllowsGiven's. `unwalked` is the pairs a permission lets block as
+-- though the attacker had no landwalk (CR 702.14c; Street Savvy).
+pairAllowedGiven :: Snapshot.Snapshot -> (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) (barred, reaching, unshadowed, unwalked) candidates attackers blocker attacker gs =
   -- CR 509.1a: the blocker must be one this player could block with at all, and
   -- the attacker must actually be attacking.
   List.elem blocker candidates
@@ -1598,7 +1627,7 @@ pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) (barred,
     && shadowAllowsGiven pcs unshadowed blocker attacker gs
     && horsemanshipAllowsGiven pcs blocker attacker gs
     && skulkAllowsGiven pcs blocker attacker gs
-    && landwalkAllowsGiven board attacker gs
+    && (landwalkAllowsGiven board attacker gs || Set.member (blocker, attacker) unwalked)
     && not (Set.member (blocker, attacker) barred)
 
 -- CR 509.1b: the defending player checks each creature for RESTRICTIONS, and if
@@ -1948,7 +1977,7 @@ forbiddenBlocks pid declaration gs =
 -- per-attacker bound at the seat that attacker is attacking.
 -- One walk for the whole search: CR 509.1b's pairwise restrictions are decided
 -- once here and read by every pair the caller judges.
-blockScopeGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId], (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)), (CombatRestriction.Counted, Map.Map ObjectId.ObjectId CombatRestriction.Counted, Map.Map ObjectId.ObjectId [CombatRestriction.Company]))
+blockScopeGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId], (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)), (CombatRestriction.Counted, Map.Map ObjectId.ObjectId CombatRestriction.Counted, Map.Map ObjectId.ObjectId [CombatRestriction.Company]))
 blockScopeGiven board pid gs =
   let side = sideOf pid gs
       attackers = concatMap (\x -> attackersOn x gs) side
@@ -1974,7 +2003,8 @@ blockScopeGiven board pid gs =
       alone = Map.unionsWith (<>) (fmap (\(p, theirs) -> CombatRestriction.cantBlockAlone (Just p) theirs candidates gs) seats)
       reaching = RulePermission.blockWaived RuleWaiver.FlyingEvasion candidates attackers gs
       unshadowed = RulePermission.blockWaived RuleWaiver.ShadowEvasion candidates attackers gs
-   in (candidates, attackers, (barred, reaching, unshadowed), (limit, most, alone))
+      unwalked = RulePermission.blockWaived RuleWaiver.LandwalkEvasion candidates attackers gs
+   in (candidates, attackers, (barred, reaching, unshadowed, unwalked), (limit, most, alone))
 
 -- CR 509.1a: how many attacking creatures each of `candidates` may be declared
 -- blocking -- the rule's one, plus whatever Parun.Engine.BlockPermission adds, and
@@ -2717,8 +2747,11 @@ attackProposalAllowedGiven limits alone bound proposal gs =
 -- are the proof.
 --
 -- With no set-shaped restriction in force every candidate is in one: the
--- ceiling's declaration plus the candidate obeys no fewer requirements and
--- breaks no bound. Otherwise each candidate is put to ceilingUnder under a
+-- ceiling's declaration plus every candidate obeys no fewer requirements and
+-- breaks no bound. Every candidate and not just the one, for a requirement
+-- conditioned on the declaration (War's Toll): adding one creature can trigger
+-- it, and adding all obeys it, its object never being narrowed
+-- (Parun.Codec.AttackRequirement). Otherwise each candidate is put to ceilingUnder under a
 -- requirement on it alone, heavier than every other together: the maximum
 -- reaches that weight plus CR 508.1d's maximum exactly when a declaration
 -- containing the candidate attains CR 508.1d's maximum too.
@@ -3024,7 +3057,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
                           -- named as this declaration was judged, attacking or
                           -- not, read off the subject axis and not the pairs
                           -- (AttackRequirement.required).
-                          Combat.hadToAttack = Set.union (AttackRequirement.required candidates (declarableTargets gs) gs) (Combat.hadToAttack (TurnRegisters.combat (GameState.turn g)))
+                          Combat.hadToAttack = Set.union (AttackRequirement.required candidates (declarableTargets gs) (Set.fromList attacking) gs) (Combat.hadToAttack (TurnRegisters.combat (GameState.turn g)))
                         }
                   }
             }

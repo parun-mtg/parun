@@ -124,6 +124,7 @@ import qualified Parun.Types.CounteringR as CounteringR
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.CreateEmblem as CreateEmblem
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DamagePattern as DamagePattern
 import qualified Parun.Types.DamageR as DamageR
@@ -909,7 +910,7 @@ effectPlayerRefs effect = case effect of
   Effect.Firebend (ManaAddition.MkManaAddition ref production _ _ _ _ _ _) -> ref : productionPlayerRefs production
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities ref _) -> [ref]
   Effect.MoveMana (MoveMana.MkMoveMana from to) -> from : Maybe.maybeToList to
-  Effect.Search (Search.MkSearch searcher owner _ _ _ _ _ _ _ _ under _ _ _ _ _ _ _ _ _) -> searcher : owner : foldMap entryControllerRefs under
+  Effect.Search (Search.MkSearch searcher owner _ _ _ _ _ _ _ _ under _ _ _ _ _ _ _ _ _ _) -> searcher : owner : foldMap entryControllerRefs under
   Effect.ExileAllGraveyards -> []
   Effect.RestartGame {} -> []
   Effect.ControlPlayerNext {} -> []
@@ -1289,9 +1290,9 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- matches it in the resolution's own context -- Bifurcate's "with the same
   -- name as target nontoken creature" is the whole of what its target slot is
   -- for, so without this the D4 dataflow lint would call that slot unread.
-  Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ subject _ _ _ _ _ _ top _) ->
+  Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ subject _ _ _ _ _ _ top _ total) ->
     joinTwo
-      (joinTwo (joinSlots (fmap quantitySlots (Maybe.maybeToList quantity <> Maybe.maybeToList top <> Map.elems counters))) (joinSlots (fmap filterSlotsOf (filter_ : Foldable.toList descriptions))))
+      (joinTwo (joinSlots (fmap quantitySlots (Maybe.maybeToList quantity <> Maybe.maybeToList top <> Map.elems counters <> totalCapQuantities total))) (joinSlots (fmap filterSlotsOf (filter_ : Foldable.toList descriptions))))
       -- CR 701.3a's fixed host, read at arity ONE: a slot naming several objects
       -- names no one host for "an Aura card that could enchant that creature" to
       -- be about, which is what Parun.Engine.Filter.soleInSlot already reports.
@@ -1580,7 +1581,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
     joinTwo (durationSlots duration) (matchingSlots attacker)
   Effect.CreateEmblem {} -> Map.empty
   -- CR 726.1's crown names a target slot only in the InSlot arm.
-  Effect.BecomeMonarch target -> monarchTargetSlots target
+  Effect.BecomeMonarch target -> monarchTargetSlots (Crowned.player target)
   -- CR 727.1 names no target slot at all: neither InitiativeTarget arm reads one.
   Effect.TakeTheInitiative _ -> Map.empty
   -- A READ: the slot names the permanent gaining the designation. CR 701.37c's
@@ -2322,7 +2323,7 @@ ownSlotsAreExhaustive effect = case effect of
   -- slotsOf reports them through BoundSlots.boundSlots, the one walk that enumerates
   -- what a Filter reads, and no Filter atom carries a Quantity for
   -- Quantity.slotsAreExhaustive to be about.
-  Effect.Search (Search.MkSearch _ _ _ _ quantity _ _ _ _ counters _ _ _ _ _ _ _ _ top _) -> all Quantity.slotsAreExhaustive (Maybe.maybeToList quantity <> Maybe.maybeToList top <> Map.elems counters)
+  Effect.Search (Search.MkSearch _ _ _ _ quantity _ _ _ _ counters _ _ _ _ _ _ _ _ top _ total) -> all Quantity.slotsAreExhaustive (Maybe.maybeToList quantity <> Maybe.maybeToList top <> Map.elems counters <> totalCapQuantities total)
   Effect.ExileAllGraveyards -> True
   Effect.Proliferate _ -> True
   Effect.Rethrow -> True
@@ -2512,10 +2513,10 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration _ _) -> durationSlotsAreExhaustive duration
   -- CR 114.2's emblem is minted with EMPTY bindings, so its card is literal text.
   Effect.CreateEmblem _ -> True
-  Effect.BecomeMonarch MonarchTarget.TheController -> True
+  Effect.BecomeMonarch (Crowned.MkCrowned _ MonarchTarget.TheController) -> True
   -- The one arm answering NO: CR 726.2 reads Binding.triggerSource.
-  Effect.BecomeMonarch MonarchTarget.ControllerOfSource -> False
-  Effect.BecomeMonarch (MonarchTarget.InSlot _) -> True
+  Effect.BecomeMonarch (Crowned.MkCrowned _ MonarchTarget.ControllerOfSource) -> False
+  Effect.BecomeMonarch (Crowned.MkCrowned _ (MonarchTarget.InSlot _)) -> True
   Effect.TakeTheInitiative InitiativeTarget.TheController -> True
   -- CR 727.2 reads Binding.triggerSource, Effect.BecomeMonarch ControllerOfSource's answer.
   Effect.TakeTheInitiative InitiativeTarget.ControllerOfSource -> False
@@ -2648,7 +2649,7 @@ hasRead wanted =
         Effect.MoveMana _ -> False
         -- The filter too: Citanul Flute's "mana value X or less" compares against
         -- X itself (Operand.AmountInSlot), which no Quantity holds.
-        Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ _ _ _ _ _ _ _ top _) -> any (Quantity.hasRead wanted) (Maybe.maybeToList quantity <> Maybe.maybeToList top <> Map.elems counters) || (isX && any (Set.member Binding.variableX . BoundSlots.boundSlots) (filter_ : Foldable.toList descriptions))
+        Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ _ _ _ _ _ _ _ top _ total) -> any (Quantity.hasRead wanted) (Maybe.maybeToList quantity <> Maybe.maybeToList top <> Map.elems counters <> totalCapQuantities total) || (isX && any (Set.member Binding.variableX . BoundSlots.boundSlots) (filter_ : Foldable.toList descriptions))
         Effect.ExileAllGraveyards -> False
         Effect.Proliferate _ -> False
         Effect.Rethrow -> False

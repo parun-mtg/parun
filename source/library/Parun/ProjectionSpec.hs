@@ -74,6 +74,7 @@ import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.Cost as Cost.Type
+import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterName as CounterName
@@ -109,6 +110,7 @@ import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Protection as Protection
@@ -3661,18 +3663,18 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
           [] -> error "Parun.ProjectionSpec: landsInPlay should place one Mountain"
         (travelerId, gs) = S.addPermanent traveler S.alice gs0
         snapshotView oid g = Count.viewOfSnapshot False Nothing Nothing False Map.empty Zone.Battlefield Zone.Battlefield Set.empty (Projection.project oid g)
-        asks view = Filter.matches (Filter.contextIn gs (Just S.alice) Nothing) view (Filter.Type.HasActivatedAbility Nothing)
+        asks view = Filter.matches (Filter.contextIn gs (Just S.alice) Nothing) view (Filter.Type.HasActivatedAbility Nothing ProhibitedCost.EveryCost)
     Spec.assertBool s (asks (Projection.viewOfCard (S.combinedFace mountain))) "viewOfCard: a Mountain card has one"
     Spec.assertBool s (asks (Projection.viewOfObject landId gs)) "viewOfCharacteristics: and so does the Mountain on the battlefield"
     Spec.assertBool s (asks (snapshotView landId gs)) "viewOfSnapshot: and so does a snapshot of it"
     Spec.assertBool s (not (asks (Projection.viewOfCard (S.combinedFace traveler)))) "viewOfCard: the Doomed Traveler has none"
     Spec.assertBool s (not (asks (Projection.viewOfObject travelerId gs))) "viewOfCharacteristics: nor on the battlefield"
     Spec.assertBool s (not (asks (snapshotView travelerId gs))) "viewOfSnapshot: nor in a snapshot"
-    -- CR 605.1a: the intrinsic ability IS a mana ability, so the kinds hold
-    -- ManaAbility alone for the same Mountain in every builder.
-    Spec.assertEqWith s "CR 605.1a: viewOfCard's kind" (Filter.activatedAbilityKinds (Projection.viewOfCard (S.combinedFace mountain))) [AbilityKind.ManaAbility]
-    Spec.assertEqWith s "CR 605.1a: viewOfCharacteristics' kind" (Filter.activatedAbilityKinds (Projection.viewOfObject landId gs)) [AbilityKind.ManaAbility]
-    Spec.assertEqWith s "CR 605.1a again, in the snapshot" (Filter.activatedAbilityKinds (snapshotView landId gs)) [AbilityKind.ManaAbility]
+    -- CR 605.1a / 305.6: the intrinsic ability IS a mana ability and costs {T},
+    -- so the list holds that alone for the same Mountain in every builder.
+    Spec.assertEqWith s "CR 605.1a: viewOfCard's kind" (Filter.activatedAbilityCosts (Projection.viewOfCard (S.combinedFace mountain))) [(AbilityKind.ManaAbility, Cost.Type.MkCost Nothing [CostComponent.TapThis])]
+    Spec.assertEqWith s "CR 605.1a: viewOfCharacteristics' kind" (Filter.activatedAbilityCosts (Projection.viewOfObject landId gs)) [(AbilityKind.ManaAbility, Cost.Type.MkCost Nothing [CostComponent.TapThis])]
+    Spec.assertEqWith s "CR 605.1a again, in the snapshot" (Filter.activatedAbilityCosts (snapshotView landId gs)) [(AbilityKind.ManaAbility, Cost.Type.MkCost Nothing [CostComponent.TapThis])]
 
   -- The same three builders under CR 613.1f: Humility strips the Dryad Arbor's
   -- CR 305.6 ability, and the two builders with a projection to read must say so
@@ -3689,7 +3691,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         (arborId, gs1) = S.addPermanent arbor S.alice gs0
         gs = S.withHumility humility gs1
         snapshotView oid g = Count.viewOfSnapshot False Nothing Nothing False Map.empty Zone.Battlefield Zone.Battlefield Set.empty (Projection.project oid g)
-        asks view = Filter.matches (Filter.contextIn gs (Just S.alice) Nothing) view (Filter.Type.HasActivatedAbility Nothing)
+        asks view = Filter.matches (Filter.contextIn gs (Just S.alice) Nothing) view (Filter.Type.HasActivatedAbility Nothing ProhibitedCost.EveryCost)
     Spec.assertBool s (not (asks (Projection.viewOfObject arborId gs))) "viewOfCharacteristics: the ability is gone"
     Spec.assertBool s (not (asks (snapshotView arborId gs))) "viewOfSnapshot: and gone there too"
     Spec.assertBool s (asks (Projection.viewOfObject landId gs)) "viewOfCharacteristics: the Mountain is no creature and keeps its"
@@ -5183,7 +5185,7 @@ conditionalAbilitySpec s registry = Spec.describe s "ConditionalActivatedAbility
         context = Filter.contextFor Teams.none (Just S.alice) (Just ogreId)
         onto bound =
           fmap
-            (\view -> Filter.matches context view (Filter.Type.HasActivatedAbility (Just AbilityKind.NonManaAbility)))
+            (\view -> Filter.matches context view (Filter.Type.HasActivatedAbility (Just AbilityKind.NonManaAbility) ProhibitedCost.EveryCost))
             (Projection.viewUpTo bound cands gs ogreId)
     Spec.assertEqWith
       s

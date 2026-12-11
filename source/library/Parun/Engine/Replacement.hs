@@ -4762,26 +4762,27 @@ groupPreventions ps =
 -- `asked` narrows the questions to those touching a thread it admits, and only
 -- those threads are settled (Event.settleThreads); answers what `settle` built
 -- and the threads left waiting, in batch order. Every question is read off the
--- board as the batch began: a division is of what each shield had then, less
+-- board as this round began, with `tally` the batch's record of earlier rounds
+-- (Event.Deal.settleThreads): a division is of what each shield had then, less
 -- what earlier seats committed (`askAllocation`), though their threads have
 -- since spent some of it.
-orderBatch :: [PlayerId.PlayerId] -> (DamageThread -> Bool) -> (DamageThread -> Int) -> (a -> (DamageThread, Allowances) -> Game.Type.Game a) -> a -> [DamageThread] -> Game.Type.Game (a, [DamageThread])
-orderBatch order asked turnOf settle start threads = do
+orderBatch :: [PlayerId.PlayerId] -> Tally -> (DamageThread -> Bool) -> (DamageThread -> Int) -> (a -> (DamageThread, Allowances) -> Game.Type.Game a) -> a -> [DamageThread] -> Game.Type.Game (a, [DamageThread])
+orderBatch order tally asked turnOf settle start threads = do
   gs <- State.get
   -- Sorted FIRST: `contested` and `allocations` both report batch positions, so
   -- they have to see the list `askOne` will splice into.
   let sorted = byApnap order gs threads
-      (orders, divisions) = batchQuestions asked gs sorted
+      (orders, divisions) = batchQuestions tally asked gs sorted
       seats = List.sortOn (seatOf order) (ListUtils.nubOrd (fmap fst orders <> fmap (\(_, _, pid, _, _) -> pid) divisions))
       turns = Set.toAscList (Set.fromList (fmap (seatOf order) seats <> fmap turnOf (filter asked sorted)))
       takeTurn (batch, allowances, built) turn = do
-        (ordered, divided) <- Monad.foldM (askSeat gs asked) (batch, allowances) (filter ((== turn) . seatOf order) seats)
+        (ordered, divided) <- Monad.foldM (askSeat tally gs asked) (batch, allowances) (filter ((== turn) . seatOf order) seats)
         let byPosition :: Map.Map Natural.Type.Natural DamageThread
             byPosition = Map.fromList (zip [0 ..] ordered)
             -- When a position settles: its turn, waiting threads last, then
             -- batch order.
             settles j = fmap (\thread -> (if asked thread then turnOf thread else maxBound, j)) (Map.lookup j byPosition)
-            shares = Map.unionWith Map.union (fmap (fmap (\n -> (n, n))) divided) (reservations gs (\i j -> settles j > settles i) ordered)
+            shares = Map.unionWith Map.union (fmap (fmap (\n -> (n, n))) divided) (reservations tally gs (\i j -> settles j > settles i) ordered)
             due = fmap (\(i, thread) -> (thread, Map.findWithDefault Map.empty i shares)) (filter (\(_, thread) -> asked thread && turnOf thread == turn) (zip [0 ..] ordered))
         settled <- Monad.foldM settle built due
         pure (ordered, divided, settled)
@@ -4794,10 +4795,10 @@ orderBatch order asked turnOf settle start threads = do
 type DamageThread = (DamageEvent.DamageEvent, Set.Set CandidateId.CandidateId)
 
 -- The threads some seat's question is about, before any narrowing.
-questioned :: [PlayerId.PlayerId] -> GameState.GameState -> [DamageThread] -> [DamageThread]
-questioned order gs threads =
+questioned :: [PlayerId.PlayerId] -> Tally -> GameState.GameState -> [DamageThread] -> [DamageThread]
+questioned order tally gs threads =
   let sorted = byApnap order gs threads
-      (orders, divisions) = batchQuestions (const True) gs sorted
+      (orders, divisions) = batchQuestions tally (const True) gs sorted
       positions = Set.fromList (concatMap snd orders <> concatMap (\(_, _, _, ps, _) -> ps) divisions)
    in fmap snd (filter (\(i, _) -> Set.member i positions) (zip [0 ..] sorted))
 
@@ -4815,23 +4816,23 @@ questioned order gs threads =
 --
 -- Reading the live board instead is proved wrong by the scenario
 -- eye-for-an-eye-added-after-a-shared-shield-takes-what-is-left.
-askSeat :: GameState.GameState -> (DamageThread -> Bool) -> ([DamageThread], Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural)) -> PlayerId.PlayerId -> Game.Type.Game ([DamageThread], Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural))
-askSeat gs asked (batch, allowances) pid = do
-  ordered <- case lookup pid (fst (batchQuestions asked gs batch)) of
+askSeat :: Tally -> GameState.GameState -> (DamageThread -> Bool) -> ([DamageThread], Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural)) -> PlayerId.PlayerId -> Game.Type.Game ([DamageThread], Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural))
+askSeat tally gs asked (batch, allowances) pid = do
+  ordered <- case lookup pid (fst (batchQuestions tally asked gs batch)) of
     Nothing -> pure batch
     Just positions -> askOne batch (pid, positions)
-  divided <- Monad.foldM (askAllocation ordered) allowances (filter (\(_, _, chooser, _, _) -> chooser == pid) (snd (batchQuestions asked gs ordered)))
+  divided <- Monad.foldM (askAllocation ordered) allowances (filter (\(_, _, chooser, _, _) -> chooser == pid) (snd (batchQuestions tally asked gs ordered)))
   pure (ordered, divided)
 
 -- `contested` and `allocations`, narrowed to the questions touching a thread
 -- `asked` admits.
-batchQuestions :: (DamageThread -> Bool) -> GameState.GameState -> [DamageThread] -> ([(PlayerId.PlayerId, [Natural.Type.Natural])], [Division])
-batchQuestions asked gs batch =
+batchQuestions :: Tally -> (DamageThread -> Bool) -> GameState.GameState -> [DamageThread] -> ([(PlayerId.PlayerId, [Natural.Type.Natural])], [Division])
+batchQuestions tally asked gs batch =
   let byPosition :: Map.Map Natural.Type.Natural DamageThread
       byPosition = Map.fromList (zip [0 ..] batch)
       touches = any asked . Maybe.mapMaybe (\i -> Map.lookup i byPosition)
    in ( filter (touches . snd) (contested gs batch),
-        filter (\(_, _, _, positions, _) -> touches positions) (allocations gs batch)
+        filter (\(_, _, _, positions, _) -> touches positions) (allocations tally gs batch)
       )
 
 -- CR 615.7's own sentence -- "the player or the controller of the permanent
@@ -4895,12 +4896,14 @@ spendDown countdown =
 -- the rule's own unit: the pool is exhausted by everything it admits, not by one
 -- seat's share of it. Two seats sharing one row are then asked in APNAP order,
 -- each seeing what is left (`askAllocation`).
-allocations :: GameState.GameState -> [DamageThread] -> [Division]
-allocations gs threads =
+allocations :: Tally -> GameState.GameState -> [DamageThread] -> [Division]
+allocations tally gs threads =
   let viewOf = Projection.viewsOf gs
    in do
-        (candidate, rewrite, left, hits) <- countedPools gs threads
-        Monad.guard (left < sum (fmap (DamageEvent.amount . snd) hits))
+        (candidate, rewrite, left, hits) <- countedPools tally gs threads
+        -- Nothing left divides one way only: no question. Proved by the scenario
+        -- cover-of-winter-asks-no-division-once-an-earlier-round-spends-x.
+        Monad.guard (left > 0 && left < sum (fmap (DamageEvent.amount . snd) hits))
         -- Damage that can't be prevented is all dealt, whichever event spends the
         -- counters (CR 615.12), so a batch of nothing else divides nothing.
         Monad.guard (not (prevents rewrite) || any (preventable viewOf gs . snd) hits)
@@ -4912,8 +4915,8 @@ allocations gs threads =
 -- (the row, its rewrite, what the pool has left, the hits): `allocations`
 -- divides those it cannot satisfy, `reservations` fixes the rest of a spanning
 -- ceiling.
-countedPools :: GameState.GameState -> [DamageThread] -> [(ReplacementCandidate.ReplacementCandidate, Rewrite, Natural.Type.Natural, [(Natural.Type.Natural, DamageEvent.DamageEvent)])]
-countedPools gs threads =
+countedPools :: Tally -> GameState.GameState -> [DamageThread] -> [(ReplacementCandidate.ReplacementCandidate, Rewrite, Natural.Type.Natural, [(Natural.Type.Natural, DamageEvent.DamageEvent)])]
+countedPools tally gs threads =
   let indexed :: [(Natural.Type.Natural, DamageThread)]
       indexed = zip [0 ..] threads
       viewOf = Projection.viewsOf gs
@@ -4921,7 +4924,7 @@ countedPools gs threads =
    in do
         candidate <- collect (Projection.replacementsAffecting gs) (const True) gs (StoredEffects.replacements (GameState.stored gs))
         Just rewrite <- [damageRewriteOf candidate]
-        (left, hits) <- allocationPools gs candidate rewrite (hitsOf viewOf grants gs indexed candidate)
+        (left, hits) <- allocationPools tally gs candidate rewrite (hitsOf viewOf grants gs indexed candidate)
         Monad.guard (length hits >= 2)
         pure (candidate, rewrite, left, hits)
 
@@ -4936,12 +4939,12 @@ countedPools gs threads =
 -- (`claimSurplus`).
 -- docs/decisions/whether-a-ceiling-divided-across-recipients-meets-damage-a-replacement-adds.md.
 -- Keyed by batch position, as `askAllocation` records.
-reservations :: GameState.GameState -> (Natural.Type.Natural -> Natural.Type.Natural -> Bool) -> [DamageThread] -> Map.Map Natural.Type.Natural Allowances
-reservations gs settlesAfter threads =
+reservations :: Tally -> GameState.GameState -> (Natural.Type.Natural -> Natural.Type.Natural -> Bool) -> [DamageThread] -> Map.Map Natural.Type.Natural Allowances
+reservations tally gs settlesAfter threads =
   Map.fromListWith
     (<>)
     ( do
-        (candidate, rewrite, left, hits) <- countedPools gs threads
+        (candidate, rewrite, left, hits) <- countedPools tally gs threads
         let proposed = sum (fmap (DamageEvent.amount . snd) hits)
             surplus = left - proposed
         Monad.guard (spansRecipients rewrite && left >= proposed)
@@ -4991,12 +4994,19 @@ type Division = (CandidateId.CandidateId, Natural.Type.Natural, PlayerId.PlayerI
 -- What a counted rewrite's hits draw on, as (what is left, the hits): one pool
 -- for a row's countdown, and one per source for a ceiling spanning that
 -- source's recipients (CeilingSpan.AcrossRecipients), read as the batch
--- begins. None for a rewrite with nothing to divide.
-allocationPools :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Rewrite -> [(Natural.Type.Natural, DamageEvent.DamageEvent)] -> [(Natural.Type.Natural, [(Natural.Type.Natural, DamageEvent.DamageEvent)])]
-allocationPools gs candidate rewrite hits = case rewrite of
-  DamageRewrite.PreventUpTo CeilingSpan.AcrossRecipients quantity ->
-    let ceiling_ = Integer.toNaturalSaturating (rowQuantity gs candidate quantity)
-     in fmap (\pool -> (ceiling_, pool)) (Map.elems (Map.fromListWith (flip (<>)) (fmap (\hit -> (DamageEvent.source (snd hit), [hit])) hits)))
+-- begins, less what the row prevented of that source in the batch's earlier
+-- rounds (`ceilingLeft`; Event.Deal.settleThreads). None for a rewrite with
+-- nothing to divide. Proved by the scenarios
+-- cover-of-winter-shares-only-what-is-left-of-x-after-an-earlier-round and
+-- cover-of-winter-divides-only-what-is-left-of-x-after-an-earlier-round.
+allocationPools :: Tally -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Rewrite -> [(Natural.Type.Natural, DamageEvent.DamageEvent)] -> [(Natural.Type.Natural, [(Natural.Type.Natural, DamageEvent.DamageEvent)])]
+allocationPools tally gs candidate rewrite hits = case rewrite of
+  DamageRewrite.PreventUpTo CeilingSpan.AcrossRecipients _ ->
+    do
+      pool <- Map.elems (Map.fromListWith (flip (<>)) (fmap (\hit -> (DamageEvent.source (snd hit), [hit])) hits))
+      hit <- take 1 pool
+      left <- Maybe.maybeToList (ceilingLeft gs tally candidate (ProposedEvent.WouldDealDamage (snd hit)))
+      pure (left, pool)
   _ -> foldMap (\left -> [(left, hits)]) (allocationSupply gs candidate rewrite)
 
 -- What a counted rewrite has left to divide: the number on its row

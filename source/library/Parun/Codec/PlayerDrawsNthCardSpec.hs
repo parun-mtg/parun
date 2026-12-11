@@ -11,6 +11,8 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerScope as PlayerScope
+import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.TurnScope as TurnScope
 
@@ -23,27 +25,27 @@ spec s = Spec.describe s "Parun.Codec.PlayerDrawsNthCard" $ do
       s
       PlayerDrawsNthCard.codec
       ( PlayerDrawsNthCard.MkPlayerDrawsNthCard
-          { PlayerDrawsNthCard.player = PlayerRelation.You,
+          { PlayerDrawsNthCard.player = PlayerScope.Related PlayerRelation.You,
             PlayerDrawsNthCard.nth = Just 2,
             PlayerDrawsNthCard.within = Nothing,
             PlayerDrawsNthCard.exceptFirstInDrawStep = False
           }
       )
-      " {\"player\":\"You\",\"nth\":2} "
+      " {\"player\":{\"type\":\"You\"},\"nth\":2} "
   -- Teferi, Hero of Dominaria's emblem: every draw, so no key.
   Spec.it s "no ordinal writes no key" $
     Common.assertCodec
       s
       PlayerDrawsNthCard.codec
-      (PlayerDrawsNthCard.MkPlayerDrawsNthCard PlayerRelation.You Nothing Nothing False)
-      " {\"player\":\"You\"} "
+      (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) Nothing Nothing False)
+      " {\"player\":{\"type\":\"You\"}} "
   -- Wiretapping: the first draw of each of your draw steps.
   Spec.it s "a step writes its StepBegins" $
     Common.assertCodec
       s
       PlayerDrawsNthCard.codec
       ( PlayerDrawsNthCard.MkPlayerDrawsNthCard
-          { PlayerDrawsNthCard.player = PlayerRelation.You,
+          { PlayerDrawsNthCard.player = PlayerScope.Related PlayerRelation.You,
             PlayerDrawsNthCard.nth = Just 1,
             PlayerDrawsNthCard.within =
               Just
@@ -56,12 +58,19 @@ spec s = Spec.describe s "Parun.Codec.PlayerDrawsNthCard" $ do
             PlayerDrawsNthCard.exceptFirstInDrawStep = False
           }
       )
-      " {\"player\":\"You\",\"nth\":1,\"within\":{\"phase\":{\"type\":\"Beginning\",\"value\":\"DrawStep\"},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}}} "
+      " {\"player\":{\"type\":\"You\"},\"nth\":1,\"within\":{\"phase\":{\"type\":\"Beginning\",\"value\":\"DrawStep\"},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}}} "
   -- Orcish Bowmasters: every draw but the drawer's own draw-step draw.
   Spec.it s "the draw-step exemption writes its flag" $
     Common.assertCodec
       s
       PlayerDrawsNthCard.codec
-      (PlayerDrawsNthCard.MkPlayerDrawsNthCard PlayerRelation.Opponent Nothing Nothing True)
-      " {\"player\":\"Opponent\",\"exceptFirstInDrawStep\":true} "
+      (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.Opponent) Nothing Nothing True)
+      " {\"player\":{\"type\":\"Opponent\"},\"exceptFirstInDrawStep\":true} "
+  -- Psychic Possession: the player the Aura enchants (CR 303.4b).
+  Spec.it s "a source-named drawer writes its scope" $
+    Common.assertCodec
+      s
+      PlayerDrawsNthCard.codec
+      (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.NamedBySource SourcePlayer.Enchanted) Nothing Nothing False)
+      " {\"player\":{\"type\":\"NamedBySource\",\"value\":{\"type\":\"Enchanted\"}}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s PlayerDrawsNthCard.codec

@@ -493,7 +493,7 @@ data Object = MkObject
     creator :: Maybe ObjectId.ObjectId,
     -- | CR 701.54b: the Ring-bearer designation, as the player it was made for.
     -- On the object, that rule making it "a designation a permanent can have",
-    -- where GameState.monarch is one designation naming a player.
+    -- where a GameState.crowns entry is one designation naming a player.
     --
     -- A Maybe PlayerId rather than a Bool because CR 701.54a's second ending --
     -- "until ... another player gains control of it" -- needs to know whom the

@@ -48,6 +48,7 @@ import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProductionTag as ProductionTag
+import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.Subtype as Subtype
@@ -260,8 +261,8 @@ data Filter keyword
     -- read as the ability resolves, and no joint check stands behind an attach
     -- destination to narrow a widened offer. Parun.FilterPositionLintSpec's "CR
     -- 110.2 no card asks ControllerRelatesToBound outside a mode's target slot,
-    -- an attach destination, a stored class, an effect's object or a clause's
-    -- if" and "CR 110.2
+    -- an attach destination, a stored class, an effect's object, a clause's if
+    -- or a resolution's amount" and "CR 110.2
     -- no card asks a hopped ControllerRelatesToBound outside a resolution's own
     -- positions" keep each to the positions that fill it.
     ControllerRelatesToBound PlayerRelation.PlayerRelation Hop.Hop SlotName.SlotName
@@ -743,14 +744,16 @@ data Filter keyword
   | -- | CR 123.4: is the CANDIDATE stickered, any kind, now?
     Stickered
   | -- | CR 602.1: does the CANDIDATE have one or more activated abilities of
-    -- this CR 605.1a kind, of any kind for Nothing? Zirda, the Dawnwaker's "has an
+    -- this CR 605.1a kind, of any kind for Nothing, whose CR 602.1a activation
+    -- cost the ProhibitedCost reaches? Zirda, the Dawnwaker's "has an
     -- activated ability", Tsabo's Web's "an activated ability that isn't a mana
-    -- ability", Power Sink's "lands with mana abilities". The abilities it reads
+    -- ability", Power Sink's "lands with mana abilities", Magewright's Stone's
+    -- "an activated ability with {T} in its cost" (CR 107.5). The abilities it reads
     -- are the ones the object HAS, which CR 702.29b and CR 702.77b keep in
     -- existence outside the zone they can be activated from. Characteristic,
     -- unlike the atoms above it: CR 613.1f writes abilities, so Humility stops it
     -- matching.
-    HasActivatedAbility (Maybe AbilityKind.AbilityKind)
+    HasActivatedAbility (Maybe AbilityKind.AbilityKind) ProhibitedCost.ProhibitedCost
   | -- | CR 113.1a / 113.3: does the CANDIDATE have any ability at all?
     -- Characteristic, HasActivatedAbility's reason.
     HasAbility

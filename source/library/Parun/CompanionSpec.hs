@@ -251,13 +251,13 @@ deckSize s registry = Spec.describe s "CR 702.139a a deck-size condition" $ do
     Spec.assertBool s (Maybe.isJust (companionOf S.alice gs)) "CR 903.5a: 119 and the commander are twenty over 100"
     Spec.assertEqWith s "CR 702.139b: 118 and the commander are one short" (companionOf S.bob gs) Nothing
 
-  -- docs/decisions/a-deck-size-companion-in-a-game-under-no-format.md.
-  Spec.it s "CR 100.2 a game under no format has no minimum, so Yorion is never revealed" $ do
+  -- Yorion's ruling of 2020-04-17: casual freeform play is constructed, so a
+  -- game under no format counts from sixty.
+  Spec.it s "CR 100.2a a game under no format reveals Yorion at eighty cards and not at seventy-nine" $ do
     yorion <- S.printingOf s registry "Yorion, Sky Nomad"
     mountain <- S.printingOf s registry "Mountain"
-    let deck = mountains yorion mountain 80
-    Spec.assertEqWith s "no format: the condition is unmet" (revealed GameSettings.plain deck) Nothing
-    Spec.assertBool s (Maybe.isJust (revealed (under RuleFamily.Constructed) deck)) "the same deck under a format reveals it"
+    Spec.assertBool s (Maybe.isJust (revealed GameSettings.plain (mountains yorion mountain 80))) "no format: eighty cards are twenty over sixty"
+    Spec.assertEqWith s "no format: seventy-nine are one short" (revealed GameSettings.plain (mountains yorion mountain 79)) Nothing
 
 -- Lutri, the Spellchaser's "each nonland card in your starting deck has a
 -- different name" (CR 702.139a, 201.2b). Both decks hold twenty Mountains, which

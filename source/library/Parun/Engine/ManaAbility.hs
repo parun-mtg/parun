@@ -87,7 +87,7 @@ import qualified Parun.Types.ZonePair as ZonePair
 -- Mana.manaRoutesOfGiven includes a mana ability as a source,
 -- Activatable.activatableGiven refuses to put one on the stack (CR 605.3b), and
 -- Projection's view builders answer Filter.HasActivatedAbility through
--- abilityKinds above. What Action.legalActions offers instead is
+-- abilityCosts above. What Action.legalActions offers instead is
 -- Action.ActivateManaAbility, one per Mana.manaSourcesGiven, which is CR 605.3a's
 -- priority window.
 --
@@ -123,14 +123,15 @@ isManaAbility ab =
         && not (any costMovesLibraryCard (Cost.components (ActivatedAbility.cost ab)))
         && not (Loyalty.isLoyaltyCost (ActivatedAbility.cost ab))
 
--- CR 605.1a's kind of each ability on a roster, plus one mana ability for each
--- of the `intrinsic` CR 305.6 abilities the object has, since no roster holds
--- them: Filter.View's activatedAbilityKinds, filled by every view builder
--- through this one function so that they cannot disagree about one object. One
--- entry per ability, sorted, CR 113.2c's instances each counting.
-abilityKinds :: Int -> [ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> [AbilityKind.AbilityKind]
-abilityKinds intrinsic roster =
-  List.sort (replicate intrinsic AbilityKind.ManaAbility <> fmap activatedKind roster)
+-- CR 605.1a's kind and the CR 602.1a cost of each ability on a roster, plus one
+-- {T} mana ability for each of the `intrinsic` CR 305.6 abilities the object
+-- has, since no roster holds them: Filter.View's activatedAbilityCosts, filled
+-- by every view builder through this one function so that they cannot disagree
+-- about one object. One entry per ability, sorted, CR 113.2c's instances each
+-- counting.
+abilityCosts :: Int -> [ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> [(AbilityKind.AbilityKind, Cost.Cost Keyword.Keyword)]
+abilityCosts intrinsic roster =
+  List.sort (replicate intrinsic (AbilityKind.ManaAbility, Cost.MkCost Nothing [CostComponent.TapThis]) <> fmap (\ab -> (activatedKind ab, ActivatedAbility.cost ab)) roster)
 
 -- | CR 605.1a's side of one activated ability.
 activatedKind :: ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> AbilityKind.AbilityKind

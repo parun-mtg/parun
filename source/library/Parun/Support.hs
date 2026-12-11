@@ -92,6 +92,7 @@ import qualified Parun.Types.ControlDuration as ControlDuration
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Decider as Decider
@@ -291,7 +292,7 @@ board seats active step =
               Board.stack = Seq.empty,
               Board.turn = 1,
               Board.phase = step,
-              Board.monarch = Nothing,
+              Board.crowns = Map.empty,
               Board.attackOption = Just AttackOption.MultiplePlayers,
               Board.brawl = False,
               Board.sharedTeamTurns = False,
@@ -1652,7 +1653,11 @@ withGroupedEvents groups gs =
 -- what happens AS a player becomes the monarch calls Parun.Engine.Monarch.crown
 -- instead.
 withMonarch :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
-withMonarch pid gs = gs {GameState.monarch = Just pid}
+withMonarch pid gs = gs {GameState.crowns = Map.insert Crown.Monarch pid (GameState.crowns gs)}
+
+-- | Who the monarch is, if anyone.
+monarchOf :: GameState.GameState -> Maybe PlayerId.PlayerId
+monarchOf = Map.lookup Crown.Monarch . GameState.crowns
 
 -- CR 727.1: the initiative, S.withMonarch's sibling one designation over.
 withInitiative :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
@@ -2125,7 +2130,7 @@ stubView table oid =
                 -- CR 602.1: the table registers no abilities either, for the
                 -- reason `owner` above gives -- no Count in the pool filters on
                 -- one.
-                Filter.activatedAbilityKinds = [],
+                Filter.activatedAbilityCosts = [],
                 Filter.hasAbility = False,
                 -- CR 702.184c: the table registers no such grant, and no Count
                 -- in the pool reads this stub through Quantity.StationMeasure.

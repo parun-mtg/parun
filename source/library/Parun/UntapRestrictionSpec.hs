@@ -11,7 +11,7 @@
 -- the one place all are subtracted (Parun.Engine.Engine.untapAll); CR 602.1 /
 -- 605.1a read as
 -- Parun.Types.Filter's HasActivatedAbility atom off
--- Parun.Engine.Filter.View's `activatedAbilityKinds` field; and CR 702.77b's
+-- Parun.Engine.Filter.View's `activatedAbilityCosts` field; and CR 702.77b's
 -- claim that a reinforce ability "continues to exist while the object is on the
 -- battlefield and in all other zones".
 --

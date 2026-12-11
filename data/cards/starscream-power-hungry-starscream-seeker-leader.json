@@ -52,7 +52,9 @@
           "condition": {
             "type": "PlayerDrawsNthCard",
             "value": {
-              "player": "You"
+              "player": {
+                "type": "You"
+              }
             }
           },
           "intervening": {
@@ -62,8 +64,10 @@
               "measured": {
                 "type": "IsMonarch",
                 "value": {
-                  "type": "Relative",
-                  "value": "You"
+                  "player": {
+                    "type": "Relative",
+                    "value": "You"
+                  }
                 }
               },
               "threshold": {
@@ -211,8 +215,10 @@
               "measured": {
                 "type": "IsMonarch",
                 "value": {
-                  "type": "Relative",
-                  "value": "AnyPlayer"
+                  "player": {
+                    "type": "Relative",
+                    "value": "AnyPlayer"
+                  }
                 }
               },
               "threshold": {
@@ -230,8 +236,10 @@
                       {
                         "type": "BecomeMonarch",
                         "value": {
-                          "type": "InSlot",
-                          "value": "thatPlayer"
+                          "player": {
+                            "type": "InSlot",
+                            "value": "thatPlayer"
+                          }
                         }
                       }
                     ]

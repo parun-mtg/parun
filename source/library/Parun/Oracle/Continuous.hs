@@ -81,10 +81,11 @@ modifications origin number each context ms =
         Filter.Singular -> one
         Filter.Plural -> many
       -- CR 702.11b: hexproof's own text, which Vines of Vastwood prints in
-      -- place of the keyword, plural for Veilstone Amulet's "creatures".
+      -- place of the keyword, plural for Veilstone Amulet's "creatures"; a
+      -- static ability's object has it written out too (Shielding Plax).
       part group = base group <> hexproofText group
       hexproofText group = case group of
-        [Modification.GainKeyword (Keyword.Hexproof Nothing)] | origin == Created -> [(verb "can't be the target of" "can't be the targets of" <> Text.pack " spells or abilities your opponents control", MkTrailing Text.empty Text.empty)]
+        [Modification.GainKeyword (Keyword.Hexproof Nothing)] -> [(verb "can't be the target of" "can't be the targets of" <> Text.pack " spells or abilities your opponents control", MkTrailing Text.empty Text.empty)]
         _ -> []
       base group = case group of
         [Modification.ModifyPowerToughness pt] -> do
@@ -355,6 +356,14 @@ static context attached enchants a =
                   -- the sentence, a later tier of the same grant saying so
                   -- (Jetmir, Nexus of Revels).
                   let alsos = bodyWith (Text.pack " also ") context
+                  -- Free for hellbent: "an additional" where the tier adds to another
+                  -- static ability's pump (Taste for Mayhem).
+                  let additionals = do
+                        Monad.guard (words' == Text.pack "you have no cards in hand")
+                        subject <- affected context attached enchants (StaticAbility.affected a)
+                        (verb, defined) <- modifications Static (Target.number subject) False context (Foldable.toList (StaticAbility.modifications a))
+                        rest <- Foldable.toList (Text.stripPrefix (Text.pack "gets ") verb)
+                        [Target.wording subject <> Text.pack " gets an additional " <> rest <> defined]
                   -- Free: the source's own status closing a sentence about other
                   -- objects keeps its name, "Creatures you control have vigilance
                   -- as long as this creature is enchanted" (Gate Hound).
@@ -370,7 +379,7 @@ static context attached enchants a =
                   -- Pikemaster).
                   let openings =
                         [Text.pack "As long as " <> words' <> Text.pack ", "] <> (Monad.guard (words' == Text.pack "it's your turn") *> [Text.pack "During your turn, "])
-                  fmap (\opening -> word <> opening <> opened <> Text.pack ".") openings <> fmap (\closed -> word <> Prose.sentence (closed <> Text.pack " as long as " <> after)) (full : alsos)
+                  fmap (\opening -> word <> opening <> opened <> Text.pack ".") openings <> fmap (\closed -> word <> Prose.sentence (closed <> Text.pack " as long as " <> after)) (full : alsos <> additionals)
         else []
 
 -- | A face's static abilities and combat restrictions, an unconditional

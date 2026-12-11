@@ -64,6 +64,7 @@ import qualified Parun.Types.CostStep as CostStep
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterKindFor as CounterKindFor
 import qualified Parun.Types.CounterSpread as CounterSpread
+import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Decider as Decider
@@ -183,9 +184,9 @@ spec s registry = Spec.describe s "Bot" $ do
 
   Spec.it s "puts triggers on the stack in every order" $ do
     let entries =
-          [ TriggerEntry.MkTriggerEntry (TriggerSource.OfObject oid) Monarch.crownSteal,
-            TriggerEntry.MkTriggerEntry TriggerSource.Sourceless Monarch.endStepDraw,
-            TriggerEntry.MkTriggerEntry (TriggerSource.OfObject (ObjectId.MkObjectId 8)) Monarch.crownSteal
+          [ TriggerEntry.MkTriggerEntry (TriggerSource.OfObject oid) (Monarch.crownSteal Crown.Monarch),
+            TriggerEntry.MkTriggerEntry TriggerSource.Sourceless (Monarch.endStepReward Crown.Monarch),
+            TriggerEntry.MkTriggerEntry (TriggerSource.OfObject (ObjectId.MkObjectId 8)) (Monarch.crownSteal Crown.Monarch)
           ]
     Spec.assertEqWith s "orders" (drawn (Prompt.OrderTriggers decider S.alice entries)) (Set.fromList (List.permutations [0, 1, 2]))
 

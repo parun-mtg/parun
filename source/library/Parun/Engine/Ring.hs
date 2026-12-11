@@ -296,7 +296,7 @@ yourRingBearer =
 -- whenever the hand held anything else.
 --
 -- Both name CR 109.5's seat as Relative You, with no slot
--- (Parun.Engine.Monarch.endStepDraw's shape). No `discarded` slot: nothing here
+-- (Parun.Engine.Monarch.endStepReward's shape). No `discarded` slot: nothing here
 -- looks back at what was discarded.
 --
 -- No intervening "if" (CR 603.4) and TriggerLimit.Unlimited, for
