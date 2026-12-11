@@ -147,6 +147,7 @@ import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
+import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.MoveDuration as MoveDuration
 import qualified Parun.Types.MovedKinds as MovedKinds
@@ -193,6 +194,7 @@ import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal
+import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.UntapRestriction as UntapRestriction
@@ -223,6 +225,9 @@ data Asking r = MkAsking
     -- 607.5): the counters they moved, or the permanents they put onto the
     -- battlefield.
     sourceLinks :: r,
+    -- | A Filter atom reading the defending player its context frames (CR
+    -- 506.2 / 508.5 / 802.2a).
+    defending :: r,
     -- | What an inline card answers as a meld pair's combined back face (CR
     -- 713.1a), given what it answers as any inline card.
     melded :: r -> r
@@ -241,6 +246,7 @@ combinedBackFaces =
             history = const mempty,
             prevention = mempty,
             sourceLinks = mempty,
+            defending = mempty,
             melded = \(inline, backs) -> ([], inline <> backs)
           }
    in snd . foldMap (faceNames asking (\card -> ([card], []))) . Card.faces
@@ -257,6 +263,7 @@ readsPrevention =
             history = const mempty,
             prevention = Monoid.Any True,
             sourceLinks = mempty,
+            defending = mempty,
             melded = id
           }
    in Monoid.getAny
@@ -277,8 +284,29 @@ readsSourceLinks =
       history = const mempty,
       prevention = mempty,
       sourceLinks = Monoid.Any True,
+      defending = mempty,
       melded = id
     }
+
+-- | CR 802.2a: does this mode read "defending player" outside its target
+-- slots, whose announcement already chose one
+-- (Parun.Engine.Target.stampDefendingPlayers)? Not inside a granted ability or
+-- an inline card, whose text is not this mode's reference.
+readsDefendingPlayer :: Mode.Mode card ability -> Bool
+readsDefendingPlayer =
+  let asking =
+        MkAsking
+          { names = const mempty,
+            context = mempty,
+            slotRead = const mempty,
+            keyed = mempty,
+            history = const mempty,
+            prevention = mempty,
+            sourceLinks = mempty,
+            defending = Monoid.Any True,
+            melded = id
+          }
+   in Monoid.getAny . Const.getConst . Children.modeChildren (modalVisitors asking (const mempty) (const mempty)) {Children.modalTargetSlot = const (Const.Const mempty)}
 
 -- Whether reading this slot might name the object, and the slot read.
 slotNames :: (Semigroup r) => Asking r -> SlotName.SlotName -> r
@@ -381,6 +409,7 @@ filterNames asking criterion = case criterion of
   Filter.CanHostSubject -> contextNames asking
   Filter.CanAttachToSubject -> contextNames asking
   Filter.HostOfSubjectHasCardType _cardType -> contextNames asking
+  Filter.ControlledByRole TurnRole.Defending -> defending asking
   _ ->
     Const.getConst $
       Children.filterChildren
@@ -965,19 +994,21 @@ measureNames asking x = case x of
 
 -- Parun.Engine.Children's traversal at Const.
 modalNames :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> Modal.Modal card ability -> r
-modalNames asking onCard onAbility =
-  Const.getConst
-    . Children.modalChildren
-      Children.MkModalChildren
-        { Children.modalInstead = Const.Const . conditionNames asking,
-          Children.modalQuantity = Const.Const . quantityNames asking,
-          Children.modalCondition = Const.Const . conditionNames asking,
-          Children.modalPlayer = Const.Const . playerRefNames asking,
-          Children.modalPayGate = Const.Const . payGateNames asking,
-          Children.modalEffect = Const.Const . effectNames asking onCard onAbility,
-          Children.modalSlot = Const.Const . slotNames asking,
-          Children.modalTargetSlot = Const.Const . targetSlotNames asking
-        }
+modalNames asking onCard onAbility = Const.getConst . Children.modalChildren (modalVisitors asking onCard onAbility)
+
+-- What a modal's children answer, each through its own walk.
+modalVisitors :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> Children.ModalChildren card ability (Const.Const r)
+modalVisitors asking onCard onAbility =
+  Children.MkModalChildren
+    { Children.modalInstead = Const.Const . conditionNames asking,
+      Children.modalQuantity = Const.Const . quantityNames asking,
+      Children.modalCondition = Const.Const . conditionNames asking,
+      Children.modalPlayer = Const.Const . playerRefNames asking,
+      Children.modalPayGate = Const.Const . payGateNames asking,
+      Children.modalEffect = Const.Const . effectNames asking onCard onAbility,
+      Children.modalSlot = Const.Const . slotNames asking,
+      Children.modalTargetSlot = Const.Const . targetSlotNames asking
+    }
 
 -- Parun.Engine.Children's traversal at Const. A lost ability's name names the
 -- objects that acquired it; a subtype or colour names none.

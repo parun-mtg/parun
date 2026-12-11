@@ -191,6 +191,9 @@ triggerPlayer = SlotName.MkSlotName (Text.pack "thatPlayer")
 -- controlling the targets read against the role, stamped as they are announced
 -- (Parun.Engine.Target.stampDefendingPlayers) so that CR 608.2b re-checks a
 -- target against the player chosen rather than against every defending player.
+-- An ability reading the role outside a target slot, with no attacking
+-- creature to resolve it, binds its controller's choice here as it resolves
+-- (Parun.Engine.Resolve's chooseDefendingPlayer; Kusari-Gama).
 --
 -- Not a target, so CR 608.2b re-validates nothing -- `gatePlayers`' posture,
 -- and the same "no card's targetSlots may name it" sweep applies.

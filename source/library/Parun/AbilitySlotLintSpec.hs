@@ -2772,6 +2772,7 @@ slotReads =
       Mentions.history = const Set.empty,
       Mentions.prevention = Set.empty,
       Mentions.sourceLinks = Set.empty,
+      Mentions.defending = Set.empty,
       Mentions.melded = id
     }
 

@@ -21,6 +21,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Decide as Decide
+import qualified Parun.Engine.Defender as Defender
 import qualified Parun.Engine.Event.Caused as Event
 import qualified Parun.Engine.Event.Copy as Event
 import qualified Parun.Engine.Event.Core as Event
@@ -28,11 +29,14 @@ import qualified Parun.Engine.Event.Delayed as Event
 import qualified Parun.Engine.Event.Limit as Event
 import qualified Parun.Engine.Event.Move as Event
 import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Interchangeable.Mentions as Mentions
 import qualified Parun.Engine.Keyword as Keyword.Engine
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.PlayerDesignation as PlayerDesignation
+import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -1050,11 +1054,28 @@ resolveChosenModes runSubgame stackId srcId modes = do
             Monad.unless removed $ do
               recordAbilityResolution obj
               Monad.unless spent $ do
+                chooseDefendingPlayer stackId srcId effectController (fmap snd modes)
                 folds <- traverse resolveOne modes
                 Monad.forM_ instruction $ \(named, record) ->
                   Monad.when (any (\(_, _, ran) -> Set.member named ran) folds) (State.modify' (Event.instructionTaken record))
             State.modify' (Game.cease stackId)
             Monad.unless removed (recordAbilityFinished effectController obj)
+
+-- CR 802.2a: the one defending player (CR 506.2) a resolving ability's
+-- "defending player" names where neither its source nor a creature it bound is
+-- attacking (Kusari-Gama's damager), chosen by its controller from among them,
+-- bound for Projection.framedBySlots under Binding.chosenDefendingPlayers.
+-- Asked only of text reading the role, and elided at one defending player
+-- (Game.chooseAmong). As the ability resolves rather than as it is put on the
+-- stack: docs/decisions/when-a-defending-player-no-attacker-resolves-is-chosen.md.
+chooseDefendingPlayer :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> [Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Game.Type.Game ()
+chooseDefendingPlayer stackId srcId controller modes = do
+  gs <- State.get
+  let bindings = Slots.resolvingBindings stackId gs
+      framed = Projection.framedByBindings gs bindings (Projection.sourceContext gs (Just controller) srcId)
+  Monad.when (any Mentions.readsDefendingPlayer modes && Map.notMember Binding.chosenDefendingPlayers bindings && null (Filter.defendingPlayers framed)) $ do
+    picked <- Players.chooseOne controller srcId Nothing (Defender.designatedPlayers gs)
+    Monad.forM_ picked (State.modify' . Common.overHolderBindings stackId . Map.insert Binding.chosenDefendingPlayers . Binding.toPlayer)
 
 -- CR 608.2n / 608.2i: file this resolution against the ability that is
 -- resolving, so a clause of that very ability can ask how many times it has
