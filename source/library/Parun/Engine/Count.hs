@@ -60,6 +60,7 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControlMargin as ControlMargin
 import qualified Parun.Types.Convoking as Convoking
 import qualified Parun.Types.Copyability as Copyability
+import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterKind as CounterKind
@@ -2182,9 +2183,9 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- and `power` too -- so this answers what the object HAD at the event,
       -- through abilitiesOf, the roster every view builder reads, less what CR
       -- 604.2 withheld (snapshotRoster).
-      Filter.activatedAbilityKinds = ManaAbility.abilityKinds (length (Subtype.intrinsicManaOf snapshot)) (snapshotRoster deploy zone home lapsed snapshot),
-      -- CR 113.1a off the snapshot, `activatedAbilityKinds` above beside it.
-      Filter.hasAbility = characteristicsHaveAbility (ManaAbility.abilityKinds (length (Subtype.intrinsicManaOf snapshot)) (snapshotRoster deploy zone home lapsed snapshot)) snapshot,
+      Filter.activatedAbilityCosts = ManaAbility.abilityCosts (length (Subtype.intrinsicManaOf snapshot)) (snapshotRoster deploy zone home lapsed snapshot),
+      -- CR 113.1a off the snapshot, `activatedAbilityCosts` above beside it.
+      Filter.hasAbility = characteristicsHaveAbility (ManaAbility.abilityCosts (length (Subtype.intrinsicManaOf snapshot)) (snapshotRoster deploy zone home lapsed snapshot)) snapshot,
       -- CR 702.184c off the snapshot, which carries the field: the marker
       -- outlives the object exactly as a keyword or a P/T does.
       Filter.controllerGrants = PC.controllerGrants snapshot,
@@ -2219,7 +2220,7 @@ grantHeld lapsed = maybe True (\x -> Set.notMember x lapsed) . ActivatedAbility.
 -- CR 306.5b's and CR 310.4b's intrinsic abilities, count unless that wipe
 -- applied (PC.lostAbilities). Spell abilities count on an instant or a
 -- sorcery only (CR 113.3a).
-characteristicsHaveAbility :: [AbilityKind.AbilityKind] -> PC.ProjectedCharacteristics -> Bool
+characteristicsHaveAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> PC.ProjectedCharacteristics -> Bool
 characteristicsHaveAbility activated pc =
   not (null activated)
     || not (Map.null (PC.keywords pc))
@@ -2293,7 +2294,7 @@ overlaySnapshot deploy zone home lapsed snapshot live =
           Filter.intensity = Filter.intensity sampled,
           Filter.manaValue = Filter.manaValue sampled,
           Filter.manaCost = Filter.manaCost sampled,
-          Filter.activatedAbilityKinds = Filter.activatedAbilityKinds sampled,
+          Filter.activatedAbilityCosts = Filter.activatedAbilityCosts sampled,
           Filter.hasAbility = Filter.hasAbility sampled,
           Filter.controllerGrants = Filter.controllerGrants sampled,
           Filter.tapCounts = Filter.tapCounts sampled,

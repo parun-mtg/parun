@@ -103,6 +103,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProductionTag as ProductionTag
+import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
@@ -989,11 +990,12 @@ data View = MkView
     -- one reader is Parun.Engine.Quantity's ManaSpent arm, answering Soul Burn's
     -- "the amount of {B} spent on X".
     manaSpentOnX :: Mana.Mana,
-    -- CR 602.1 / 605.1a: the kind of each activated ability the candidate has,
-    -- one entry per ability (CR 113.2c's instances each counting), sorted. The
-    -- kinds and not the ability list, because that is the whole of what
-    -- Filter.HasActivatedAbility and Measure.ActivatedAbilityCount ask and this
-    -- module holds no board to measure an ability against.
+    -- CR 602.1 / 605.1a: the kind and CR 602.1a activation cost of each
+    -- activated ability the candidate has, one entry per ability (CR 113.2c's
+    -- instances each counting), sorted. Those and not the ability list, because
+    -- they are the whole of what Filter.HasActivatedAbility and
+    -- Measure.ActivatedAbilityCount ask and this module holds no board to
+    -- measure an ability against.
     --
     -- Filled by the builders that hold an ability list -- Parun.Engine.Projection's
     -- two and Parun.Engine.Count.viewOfSnapshot -- which is what keeps CR 605.1a's
@@ -1015,18 +1017,18 @@ data View = MkView
     --
     -- WIDER than the ability list, by exactly CR 305.6's intrinsic "{T}: Add
     -- [mana symbol]", which no ability list holds and which adds
-    -- AbilityKind.ManaAbility: every builder answers it through
+    -- AbilityKind.ManaAbility at a cost of {T}: every builder answers it through
     -- Parun.Engine.Subtype's intrinsicMana -- intrinsicManaOf where
     -- there is a projection to read CR 613.1f's layer-6 removal off -- and
     -- Parun.ProjectionSpec's "CR 305.6 / 602.1 a Mountain has an activated ability
     -- in every view builder" is what holds the three to one answer. Named apart
     -- from `activatedAbility` above, which asks whether the candidate IS one.
-    activatedAbilityKinds :: [AbilityKind.AbilityKind],
+    activatedAbilityCosts :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)],
     -- CR 113.1a / 113.3: does the candidate have any ability at all, of any of
     -- CR 113.3's four kinds, keywords and intrinsic abilities included? What
     -- Filter.HasAbility asks. The abilities it reads are the ones the object
     -- HAS, so CR 702.29b's cycling counts in a graveyard. LAZY, for
-    -- activatedAbilityKinds' reason, whose disjunct it is.
+    -- activatedAbilityCosts' reason, whose disjunct it is.
     hasAbility :: Bool,
     -- CR 702.184c / 702.179d: what this candidate gives its controller. The
     -- projected mirror of ProjectedCharacteristics.controllerGrants -- read off
@@ -1367,8 +1369,8 @@ nobodyView =
       -- CR 113.1a: an activated ability is an ability OF AN OBJECT, and CR
       -- 109.1's list of what an object is has no player in it -- `keywords`
       -- above, one rule over.
-      activatedAbilityKinds = [],
-      -- CR 113.1a: `activatedAbilityKinds` above, same sentence.
+      activatedAbilityCosts = [],
+      -- CR 113.1a: `activatedAbilityCosts` above, same sentence.
       hasAbility = False,
       -- CR 702.184c reaches a permanent's controller, and a player view built
       -- from a bare PlayerId has no permanent behind it to grant this at all.
@@ -2376,7 +2378,7 @@ measureOf measure = case measure of
   Measure.UnlockedDoors -> Just . toInteger . Set.size . unlockedHalves
   Measure.LockedDoors -> Just . toInteger . Set.size . lockedHalves
   Measure.ModesChosen -> fmap toInteger . modesChosen
-  Measure.ActivatedAbilityCount -> Just . toInteger . length . activatedAbilityKinds
+  Measure.ActivatedAbilityCount -> Just . toInteger . length . activatedAbilityCosts
   -- CR 702.164b: 0 for an object with no toxic ability.
   Measure.TotalToxicValue -> Just . toInteger . Keyword.totalToxicValue . keywords
   Measure.CastOrdinal -> fmap toInteger . castOrdinal
@@ -2749,6 +2751,14 @@ protectsFromColor c quality = case quality of
   Filter.Unwritten q -> protectsFromColor c q
   Filter.Or qs -> any (protectsFromColor c) qs
   _ -> False
+
+-- CR 107.5: whether these costs, an activation prohibition's or
+-- Filter.HasActivatedAbility's, reach this one. {Q} is CR 107.6's own symbol,
+-- and tapping OTHER permanents names no symbol.
+reachesCost :: ProhibitedCost.ProhibitedCost -> Cost.Cost Keyword.Type.Keyword -> Bool
+reachesCost reach cost = case reach of
+  ProhibitedCost.EveryCost -> True
+  ProhibitedCost.WithTapSymbol -> elem CostComponent.TapThis (Cost.components cost)
 
 -- The one generic matcher. A pure fold over the Filter tree; it never inspects
 -- which effect produced the Filter. Identity checks like IsSource consult the
@@ -3541,7 +3551,7 @@ matches context view predicate = case predicate of
   -- the abilities. A live read: the projection is re-asked on every match, so a
   -- land Humility has stripped stops matching at once, and CR 702.29b's and CR
   -- 702.77b's abilities are in the list the builder measured.
-  Filter.HasActivatedAbility kind -> maybe (not (null (activatedAbilityKinds view))) (\x -> elem x (activatedAbilityKinds view)) kind
+  Filter.HasActivatedAbility kind costs -> any (\(k, cost) -> all (== k) kind && reachesCost costs cost) (activatedAbilityCosts view)
   -- CR 113.1a, applied by the builder that holds the abilities, the arm above's
   -- posture.
   Filter.HasAbility -> hasAbility view
@@ -4137,7 +4147,7 @@ manaValueThresholds predicate = case predicate of
   Filter.HasCountersOfAnyKind -> []
   Filter.HasSticker _ -> []
   Filter.Stickered -> []
-  Filter.HasActivatedAbility _ -> []
+  Filter.HasActivatedAbility _ _ -> []
   Filter.HasAbility -> []
   Filter.IsInZone _ -> []
   Filter.WasCastFrom _ -> []
@@ -4347,7 +4357,7 @@ statesAQuality predicate = case predicate of
   Filter.HasCountersOfAnyKind -> True
   Filter.HasSticker _ -> True
   Filter.Stickered -> True
-  Filter.HasActivatedAbility _ -> True
+  Filter.HasActivatedAbility _ _ -> True
   Filter.HasAbility -> True
   -- CR 400.1 states a quality like any other atom here: a search whose predicate
   -- names a zone is looking for cards with a stated quality, so CR 701.23b's
@@ -4529,7 +4539,7 @@ readsSourceValues predicate = case predicate of
   Filter.HasCountersOfAnyKind -> False
   Filter.HasSticker _ -> False
   Filter.Stickered -> False
-  Filter.HasActivatedAbility _ -> False
+  Filter.HasActivatedAbility _ _ -> False
   Filter.HasAbility -> False
   Filter.IsInZone _ -> False
   Filter.WasCastFrom _ -> False

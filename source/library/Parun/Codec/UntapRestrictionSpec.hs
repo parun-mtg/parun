@@ -11,6 +11,7 @@ import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.UntapHold as UntapHold
 import qualified Parun.Types.UntapRestriction as UntapRestriction
 
@@ -27,14 +28,14 @@ spec s = Spec.describe s "Parun.Codec.UntapRestriction" $ do
           ( Affected.Matching
               ( Filter.And
                   [ Filter.HasCardType CardType.Land,
-                    Filter.HasActivatedAbility (Just AbilityKind.NonManaAbility)
+                    Filter.HasActivatedAbility (Just AbilityKind.NonManaAbility) ProhibitedCost.EveryCost
                   ]
               )
           )
           UntapHold.Forbidden
           Nothing
       )
-      " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Land\"},{\"type\":\"HasActivatedAbility\",\"value\":\"NonManaAbility\"}]}}} "
+      " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Land\"},{\"type\":\"HasActivatedAbility\",\"value\":{\"kind\":\"NonManaAbility\"}}]}}} "
   -- Amber Prison's "You may choose not to untap this artifact during your untap
   -- step" (CR 502.3): the hold is written only when it is not the default.
   Spec.it s "Elective" $

@@ -86,7 +86,9 @@
                                   },
                                   {
                                     "type": "HasActivatedAbility",
-                                    "value": "NonManaAbility"
+                                    "value": {
+                                      "kind": "NonManaAbility"
+                                    }
                                   }
                                 ]
                               },

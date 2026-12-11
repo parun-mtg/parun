@@ -2,7 +2,8 @@
 
 module Parun.Types.ProhibitedCost where
 
--- | Which activation costs an activation prohibition reaches (CR 602.5).
+-- | Which activation costs an activation prohibition (CR 602.5) or
+-- Parun.Types.Filter.HasActivatedAbility reaches.
 data ProhibitedCost
   = -- | Any cost: Arrest's "its activated abilities can't be activated".
     EveryCost
