@@ -573,7 +573,7 @@ data Prompt r where
   ChooseSearchZones :: Decider.Decider -> PlayerId.PlayerId -> Set.Set SearchPlace.SearchPlace -> Prompt (Set.Set SearchPlace.SearchPlace)
   -- | CR 701.23 / 701.23b: which of the matching cards across the zones
   -- searched the searcher finds, at most the Natural. Fewer is legal for a
-  -- hidden zone (CR 400.2) stating a quality, an "up to", or no count;
+  -- hidden zone (CR 400.2) stating a quality, or an "up to" or "any number";
   -- Parun.Engine.Resolve completes a short answer from a public zone.
   Search :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Natural.Natural -> Prompt [ObjectId.ObjectId]
   -- | CR 608.2g: the re-entrant cast during a library search (Panglacial Wurm),
