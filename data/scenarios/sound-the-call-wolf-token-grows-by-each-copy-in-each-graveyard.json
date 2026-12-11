@@ -108,7 +108,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 111.4: Sound the Call's 1/1 green Wolf token gets +1/+1 for each card named Sound the Call in each graveyard, counting the resolved spell itself",
+  "description": "Sound the Call's 1/1 green Wolf token gets +1/+1 for each card named Sound the Call in each graveyard, counting the resolved spell itself",
   "note": "One copy in each graveyard before the cast plus the resolved spell makes three, so the Wolf is 4/4.",
   "timeline": [
     {

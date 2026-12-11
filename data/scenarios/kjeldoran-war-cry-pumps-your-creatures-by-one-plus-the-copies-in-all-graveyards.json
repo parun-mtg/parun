@@ -113,7 +113,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 107.3a: Kjeldoran War Cry gives +X/+X where X is 1 plus the cards named Kjeldoran War Cry in all graveyards; only creatures you control get it",
+  "description": "Kjeldoran War Cry gives +X/+X where X is 1 plus the cards named Kjeldoran War Cry in all graveyards; only creatures you control get it",
   "note": "One copy in each graveyard makes X 3: alice's Grizzly Bears become 5/5 and bob's stay 2/2.",
   "timeline": [
     {

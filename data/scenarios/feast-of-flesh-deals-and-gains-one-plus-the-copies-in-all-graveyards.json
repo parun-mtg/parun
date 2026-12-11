@@ -104,7 +104,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 107.3a: Feast of Flesh's X is 1 plus the cards named Feast of Flesh in all graveyards, counting a copy in each player's graveyard",
+  "description": "Feast of Flesh's X is 1 plus the cards named Feast of Flesh in all graveyards, counting a copy in each player's graveyard",
   "note": "One copy in each graveyard makes X 3, so a count of one player's graveyard (2) or of none (1) gives a different life total; Bob's Hill Giant (3/3) takes exactly 3.",
   "timeline": [
     {
