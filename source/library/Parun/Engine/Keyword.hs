@@ -2627,14 +2627,45 @@ battlefieldAbilitiesOf counts = concatMap (uncurry battlefieldAbilitiesFor) (Map
 heldBy :: PC.ProjectedCharacteristics -> Map.Map Keyword.Keyword Natural.Type.Natural
 heldBy pc = Map.unionWith (+) (PC.keywords pc) (Map.fromListWith (+) (fmap (\lent -> (LentKeyword.keyword lent, 1)) (PC.lentKeywords pc)))
 
--- | CR 702.164b: a creature's total toxic value sums the N of every toxic
--- ability it has, with no redundancy clause -- which is why keywords are counted.
-totalToxicValue :: Map.Map Keyword.Keyword Natural.Type.Natural -> Natural.Type.Natural
-totalToxicValue keywords =
-  let value keyword count = case keyword of
-        Keyword.Toxic n -> n * count
-        _ -> 0
+-- | The sum of the N of every keyword of that family the object has, each
+-- instance counting: CR 702.164b's total toxic value, and Takeno, Samurai
+-- General's "each point of bushido it has"
+-- (docs/decisions/points-of-bushido-sum-every-bushido-instance.md).
+--
+-- Implementation-defined: a family whose keyword writes no number totals 0.
+totalValue :: KeywordFamily.KeywordFamily -> Map.Map Keyword.Keyword Natural.Type.Natural -> Natural.Type.Natural
+totalValue family keywords =
+  let value keyword count
+        | familyOf keyword == Just family = maybe 0 (* count) (numberOf keyword)
+        | otherwise = 0
    in sum (Map.elems (Map.mapWithKey value keywords))
+
+-- | The N a keyword is written with ("toxic N", CR 702.164a), for the keywords
+-- whose whole payload is that number.
+numberOf :: Keyword.Keyword -> Maybe Natural.Type.Natural
+numberOf keyword = case keyword of
+  Keyword.Rampage n -> Just n
+  Keyword.Fading n -> Just n
+  Keyword.Amplify n -> Just n
+  Keyword.Bushido n -> Just n
+  Keyword.Soulshift n -> Just n
+  Keyword.Dredge n -> Just n
+  Keyword.Graft n -> Just n
+  Keyword.Ripple n -> Just n
+  Keyword.Absorb n -> Just n
+  Keyword.Frenzy n -> Just n
+  Keyword.Poisonous n -> Just n
+  Keyword.Hideaway n -> Just n
+  Keyword.Annihilator n -> Just n
+  Keyword.Tribute n -> Just n
+  Keyword.Renown n -> Just n
+  Keyword.Fabricate n -> Just n
+  Keyword.Afflict n -> Just n
+  Keyword.Afterlife n -> Just n
+  Keyword.Toxic n -> Just n
+  Keyword.Saddle n -> Just n
+  Keyword.Teamwork n -> Just n
+  _ -> Nothing
 
 -- | CR 702.1: whether a card lending its activated abilities, and its
 -- triggered ones where `triggered`, lends an ability of this keyword. One

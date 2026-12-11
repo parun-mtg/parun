@@ -2,9 +2,48 @@
 
 module Parun.Codec.Measure where
 
+import qualified Parun.Codec.KeywordFamily as KeywordFamily
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.Measure as Measure
 
+-- | 'Arm.keyed', so a nullary measure stays the bare tag the former 'Arm.enum'
+-- wrote.
 codec :: Codec.Codec Measure.Measure
-codec = Arm.enum
+codec =
+  Arm.keyed
+    tagOf
+    [ Arm.nullary "Power" Measure.Power,
+      Arm.nullary "Toughness" Measure.Toughness,
+      Arm.nullary "TotalPowerAndToughness" Measure.TotalPowerAndToughness,
+      Arm.nullary "BasePower" Measure.BasePower,
+      Arm.nullary "BaseToughness" Measure.BaseToughness,
+      Arm.nullary "ManaValue" Measure.ManaValue,
+      Arm.nullary "ColorCount" Measure.ColorCount,
+      Arm.nullary "CreatureTypeCount" Measure.CreatureTypeCount,
+      Arm.nullary "Loyalty" Measure.Loyalty,
+      Arm.nullary "UnlockedDoors" Measure.UnlockedDoors,
+      Arm.nullary "LockedDoors" Measure.LockedDoors,
+      Arm.nullary "ModesChosen" Measure.ModesChosen,
+      Arm.nullary "ActivatedAbilityCount" Measure.ActivatedAbilityCount,
+      Arm.payload "TotalKeywordValue" KeywordFamily.codec Measure.TotalKeywordValue (\x -> case x of Measure.TotalKeywordValue y -> Just y; _ -> Nothing),
+      Arm.nullary "CastOrdinal" Measure.CastOrdinal
+    ]
+
+tagOf :: Measure.Measure -> String
+tagOf x = case x of
+  Measure.Power -> "Power"
+  Measure.Toughness -> "Toughness"
+  Measure.TotalPowerAndToughness -> "TotalPowerAndToughness"
+  Measure.BasePower -> "BasePower"
+  Measure.BaseToughness -> "BaseToughness"
+  Measure.ManaValue -> "ManaValue"
+  Measure.ColorCount -> "ColorCount"
+  Measure.CreatureTypeCount -> "CreatureTypeCount"
+  Measure.Loyalty -> "Loyalty"
+  Measure.UnlockedDoors -> "UnlockedDoors"
+  Measure.LockedDoors -> "LockedDoors"
+  Measure.ModesChosen -> "ModesChosen"
+  Measure.ActivatedAbilityCount -> "ActivatedAbilityCount"
+  Measure.TotalKeywordValue {} -> "TotalKeywordValue"
+  Measure.CastOrdinal -> "CastOrdinal"

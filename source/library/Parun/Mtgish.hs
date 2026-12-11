@@ -124,6 +124,7 @@ import qualified Parun.Types.IllegalTarget as IllegalTarget
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
@@ -1790,7 +1791,7 @@ quantity context value =
             Right (Quantity.Count Count.MkCount {Count.scope = Scope.InZone (InZone.MkInZone Zone.Graveyard whose), Count.filter = conjoined fs, Count.aggregation = Aggregation.Members})
           "PowerOfPermanent" -> measured Measure.Power n
           "ToughnessOfPermanent" -> measured Measure.Toughness n
-          "ToxicValueOfPermanent" -> measured Measure.TotalToxicValue n
+          "ToxicValueOfPermanent" -> measured (Measure.TotalKeywordValue KeywordFamily.Toxic) n
           _ -> Node.untranslated n
 
 -- Groups and targets ----------------------------------------------------------

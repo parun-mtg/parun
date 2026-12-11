@@ -158,7 +158,7 @@ data View = MkView
     colors :: Set.Set Color.Color,
     subtypes :: Set.Set Subtype.Subtype,
     -- CR 702: the keyword abilities the candidate has, each with how many
-    -- instances it has: HasKeyword asks membership, and Measure.TotalToxicValue
+    -- instances it has: HasKeyword asks membership, and Measure.TotalKeywordValue
     -- sums (CR 702.164b). Read from the PROJECTION on the battlefield and from the
     -- printed card off it, so a creature that gains flying at layer 6 matches and
     -- a Humility'd one (CR 613.1f) does not.
@@ -2305,10 +2305,30 @@ measuresOf :: View -> Map.Map Measure.Measure Integer
 measuresOf view =
   Map.fromList
     ( do
-        measure <- [minBound .. maxBound]
+        measure <- everyMeasure
         Just n <- [measureOf measure view]
         pure (measure, n)
     )
+
+-- | Every Measure, each keyword family's total among them.
+everyMeasure :: [Measure.Measure]
+everyMeasure =
+  [ Measure.Power,
+    Measure.Toughness,
+    Measure.TotalPowerAndToughness,
+    Measure.BasePower,
+    Measure.BaseToughness,
+    Measure.ManaValue,
+    Measure.ColorCount,
+    Measure.CreatureTypeCount,
+    Measure.Loyalty,
+    Measure.UnlockedDoors,
+    Measure.LockedDoors,
+    Measure.ModesChosen,
+    Measure.ActivatedAbilityCount,
+    Measure.CastOrdinal
+  ]
+    <> fmap Measure.TotalKeywordValue [minBound .. maxBound]
 
 -- CR 608.2d: the candidates a choice or a trigger offers for a Filter that may compare each
 -- against every other one (Operand.OfEachOtherCandidate) -- "the greatest power
@@ -2379,8 +2399,8 @@ measureOf measure = case measure of
   Measure.LockedDoors -> Just . toInteger . Set.size . lockedHalves
   Measure.ModesChosen -> fmap toInteger . modesChosen
   Measure.ActivatedAbilityCount -> Just . toInteger . length . activatedAbilityCosts
-  -- CR 702.164b: 0 for an object with no toxic ability.
-  Measure.TotalToxicValue -> Just . toInteger . Keyword.totalToxicValue . keywords
+  -- CR 702.164b: 0 for an object with no ability of the family.
+  Measure.TotalKeywordValue f -> Just . toInteger . Keyword.totalValue f . keywords
   Measure.CastOrdinal -> fmap toInteger . castOrdinal
 
 -- CR 306.5a: the printed loyalty a view carries for an object in zone `at`, Nothing
@@ -3981,7 +4001,7 @@ manaValueThresholds predicate = case predicate of
       Measure.LockedDoors -> []
       Measure.ModesChosen -> []
       Measure.ActivatedAbilityCount -> []
-      Measure.TotalToxicValue -> []
+      Measure.TotalKeywordValue _ -> []
       Measure.CastOrdinal -> []
       -- Reads power or toughness against the literal, so it bounds nothing.
       Measure.Power -> []
