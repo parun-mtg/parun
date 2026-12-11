@@ -10,9 +10,9 @@
             "ready": true
           },
           {
+            "attached": "pyromancer",
             "card": "Kusari-Gama",
-            "label": "gama",
-            "attached": "pyromancer"
+            "label": "gama"
           },
           {
             "card": "Hill Giant",
@@ -163,40 +163,37 @@
   "description": "CR 800.4a / 802.2a: carol leaves during combat, so as Kusari-Gama's trigger from alice's non-attacking Prodigal Pyromancer resolves alice chooses between bob and dave alone; choosing dave kills his Savannah Lions.",
   "timeline": [
     {
-      "player": "alice",
-      "step": "DeclareAttackers",
-      "turn": 1,
       "do": {
         "Attack": [
           "$giant"
         ]
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "DeclareAttackers",
-      "turn": 1,
-      "source": "$giant",
-      "do": {
-        "ChooseAttackTarget": "$bob"
-      }
+      "turn": 1
     },
     {
-      "player": "bob",
-      "step": "DeclareBlockers",
-      "turn": 1,
+      "do": {
+        "ChooseAttackTarget": "$bob"
+      },
+      "player": "alice",
+      "source": "$giant",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
       "do": {
         "Block": {
           "$wall": [
             "$giant"
           ]
         }
-      }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "player": "alice",
-      "step": "DeclareBlockers",
-      "turn": 1,
       "do": {
         "Activate": {
           "ability": 0,
@@ -205,43 +202,40 @@
             "$wall"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
+      "do": "Concede",
       "player": "carol",
       "step": "DeclareBlockers",
-      "turn": 1,
-      "do": "Concede"
+      "turn": 1
     },
     {
       "player": "alice",
-      "step": "DeclareBlockers",
-      "turn": 1,
-      "check": {
-        "View": {
-          "of": "Prompt",
-          "is": {
-            "kind": "ChooseOpponent",
-            "offer": {}
-          }
+      "refuse": {
+        "Answer": {
+          "prompt": "ChooseOpponent",
+          "with": "carol"
         }
-      }
+      },
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "player": "alice",
-      "step": "DeclareBlockers",
-      "turn": 1,
       "do": {
         "Answer": {
           "prompt": "ChooseOpponent",
           "with": "dave"
         }
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "player": "alice",
-      "step": "EndOfCombat",
-      "turn": 1,
       "check": {
         "Count": {
           "card": "Savannah Lions",
@@ -249,12 +243,12 @@
           "player": "dave",
           "zone": "Graveyard"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "EndOfCombat",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Savannah Lions",
@@ -262,7 +256,10 @@
           "player": "bob",
           "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
     }
   ]
 }

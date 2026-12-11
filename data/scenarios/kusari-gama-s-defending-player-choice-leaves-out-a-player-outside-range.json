@@ -47,9 +47,9 @@
             "ready": true
           },
           {
+            "attached": "pyromancer",
             "card": "Kusari-Gama",
-            "label": "gama",
-            "attached": "pyromancer"
+            "label": "gama"
           },
           {
             "card": "Wall of Air",
@@ -193,40 +193,37 @@
   "description": "CR 801.5a / 802.2a: with range of influence 1, alice's attack makes bob and eve defending players, but eve is outside bob's range, so Kusari-Gama's trigger from bob's non-attacking Prodigal Pyromancer takes bob without a prompt and kills his own Savannah Lions, not eve's.",
   "timeline": [
     {
-      "player": "alice",
-      "step": "DeclareAttackers",
-      "turn": 1,
       "do": {
         "Attack": [
           "$giant"
         ]
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "DeclareAttackers",
-      "turn": 1,
-      "source": "$giant",
-      "do": {
-        "ChooseAttackTarget": "$bob"
-      }
+      "turn": 1
     },
     {
-      "player": "bob",
-      "step": "DeclareBlockers",
-      "turn": 1,
+      "do": {
+        "ChooseAttackTarget": "$bob"
+      },
+      "player": "alice",
+      "source": "$giant",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
       "do": {
         "Block": {
           "$wall": [
             "$giant"
           ]
         }
-      }
-    },
-    {
+      },
       "player": "bob",
       "step": "DeclareBlockers",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "do": {
         "Activate": {
           "ability": 0,
@@ -235,12 +232,12 @@
             "$wall"
           ]
         }
-      }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "player": "alice",
-      "step": "EndOfCombat",
-      "turn": 1,
       "check": {
         "Count": {
           "card": "Savannah Lions",
@@ -248,12 +245,12 @@
           "player": "bob",
           "zone": "Graveyard"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "EndOfCombat",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Savannah Lions",
@@ -261,7 +258,10 @@
           "player": "eve",
           "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
     }
   ]
 }
