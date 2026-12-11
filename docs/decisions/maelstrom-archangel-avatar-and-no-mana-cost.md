@@ -13,5 +13,7 @@
 - **Rejected**: Matching every card with no mana cost, which would copy lands,
   and cards with no mana symbols, for every token that connects.
 - **Site**: `Parun.Engine.Resolve.Arms.Zones.offerNamedCopy`'s
-  `NamedCopySource.SameManaCostAs`.
+  `NamedCopySource.SameManaCostAs`; the scenarios
+  `maelstrom-archangel-avatar-copies-nothing-for-a-face-down-creature-with-no-mana-cost`
+  and `maelstrom-archangel-avatar-copies-a-0-card-for-a-0-creature-never-a-land`.
 - **Issue**: none.

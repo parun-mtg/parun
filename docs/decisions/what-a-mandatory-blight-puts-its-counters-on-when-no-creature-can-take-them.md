@@ -6,7 +6,8 @@
   CR 101.3's no-op? Where some creature can take them, CR 608.2d forbids
   choosing one that can't.
 - **Rules**: CR 608.2d, 609.3, 701.68a, 701.68b, 701.68c, 701.68d; High Perfect
-  Morcant's and Shadow Urchin's rulings of 2025-11-17; CR of 2026-11-06.
+  Morcant's and Shadow Urchin's rulings of 2025-11-17; Ms. Bumbleflower, No
+  Longer Kind has none; CR of 2026-11-06.
 - **Decision**: The player chooses among every creature they control, nothing
   is put, and they have blighted: the chosen creature is CR 701.68c's
   "blighted creature" and "whenever a player blights" triggers.
@@ -20,6 +21,8 @@
   as CR 701.68b's limit on a choice, and this entry takes it so.
 - **Site**: `Parun.Engine.Blight.instructed`, proved by
   `Parun.EventTriggerSpec`'s "CR 701.68d Solemnity keeps every counter off
-  and the Chronicler still triggers", on Synthetic Blight Chronicler: no printing
-  reads a mandatory blight.
-- **Issue**: #5830.
+  and the Chronicler still triggers", on Synthetic Blight Chronicler. Ms.
+  Bumbleflower, No Longer Kind (playtest) observes it under Solemnity, its
+  "blighted creature" losing flying or not, and owes a scenario once it is in
+  the pool (#12148).
+- **Issue**: #5830, #12148.

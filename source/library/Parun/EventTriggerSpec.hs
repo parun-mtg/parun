@@ -1230,7 +1230,7 @@ blightChroniclerSpec s registry =
         -- it, the Bears is the only creature that can take the counter, so the
         -- blight goes there although the answerer names the Gnarlbark. The
         -- Solemnity case above is
-        -- docs/synthetic-readings/what-a-mandatory-blight-puts-its-counters-on-when-no-creature-can-take-them.md.
+        -- docs/decisions/what-a-mandatory-blight-puts-its-counters-on-when-no-creature-can-take-them.md.
         Spec.it s "CR 608.2d a mandatory blight refuses the creature that can't take the counter" $ do
           (gnarlbarkId, board) <- blightChroniclerBoard s registry False False
           bears <- S.printingOf s registry "Grizzly Bears"

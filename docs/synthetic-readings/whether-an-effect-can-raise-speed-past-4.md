@@ -8,7 +8,7 @@
 - **Decision**: Yes. `Effect.IncreaseSpeed` has no cap: no rule states one.
 - **Rejected**: Capping an effect's increase at 4 without Gomif, which only
   reminder text implies.
-- **Site**: `Parun.Engine.Resolve.Arms.Zones`'s speed increase, proved on
+- **Site**: `Parun.Engine.Resolve.Arms.Zones.increaseSpeed`, proved on
   Synthetic Speed Boost by the scenario
   `speed/cr-702-179c-an-effect-raises-speed-past-4-with-no-gomif-out.json`.
   No printing increases a speed but CR 702.179d's own ability.

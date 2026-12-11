@@ -10,7 +10,7 @@
   roll; the effect adds that chaos ensues.
 - **Rejected**: The roll is a chaos roll instead of a blank one. The card says
   "is", not "instead", and the ruling still calls it rolling a blank face.
-- **Site**: `Parun.Engine.Planechase.roll` with
+- **Site**: `Parun.Engine.Planechase.rollFor` with
   `Parun.Engine.PlayerEffect.isChaosRoll`; the scenario
   `chaotic-aether-makes-blank-rolls-chaos-rolls-until-a-player-planeswalks-away-from-a-plane`.
 - **Issue**: #10005.
