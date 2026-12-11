@@ -19,6 +19,7 @@ import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpending as ManaSpending
+import qualified Parun.Types.ManaValuePayment as ManaValuePayment
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionVerb as PermissionVerb
@@ -183,7 +184,7 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
             GrantPlayFromExile.player = PlayerRef.Relative PlayerRelation.You,
             GrantPlayFromExile.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled")),
             GrantPlayFromExile.spending = ManaSpending.AsProduced,
-            GrantPlayFromExile.alternativeCost = Just PermissionCost.WaterbendManaValue,
+            GrantPlayFromExile.alternativeCost = Just (PermissionCost.PayManaValue ManaValuePayment.Waterbend),
             GrantPlayFromExile.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.IsActivePlayer (PlayerRef.Relative PlayerRelation.You)) Comparison.Exactly (Quantity.Literal 1))),
             GrantPlayFromExile.verb = PermissionVerb.Cast,
             GrantPlayFromExile.increase = 0,
@@ -195,7 +196,7 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
             GrantPlayFromExile.zone = GrantZone.Exile
           }
       )
-      " {\"duration\":{\"type\":\"Indefinite\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"alternativeCost\":{\"type\":\"WaterbendManaValue\"},\"condition\":{\"type\":\"Compares\",\"value\":{\"comparison\":\"Exactly\",\"measured\":{\"type\":\"IsActivePlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"threshold\":{\"type\":\"Literal\",\"value\":1}}},\"verb\":\"Cast\"} "
+      " {\"duration\":{\"type\":\"Indefinite\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"alternativeCost\":{\"type\":\"PayManaValue\",\"value\":\"Waterbend\"},\"condition\":{\"type\":\"Compares\",\"value\":{\"comparison\":\"Exactly\",\"measured\":{\"type\":\"IsActivePlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"threshold\":{\"type\":\"Literal\",\"value\":1}}},\"verb\":\"Cast\"} "
   -- Lightstall Inquisitor's: CR 601.2f's increase and CR 614.1d's tapped entry
   -- written out.
   Spec.it s "MkGrantPlayFromExile, Lightstall Inquisitor's riders" $

@@ -52,7 +52,8 @@
                     "type": "GrantPlayFromExile",
                     "value": {
                       "alternativeCost": {
-                        "type": "PayLifeManaValue"
+                        "type": "PayManaValue",
+                        "value": "Life"
                       },
                       "duration": {
                         "type": "UntilEndOfTurn"
