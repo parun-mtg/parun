@@ -37,14 +37,15 @@
                         "value": "AnyPlayer"
                       },
                       "ref": {
-                        "type": "EachCardInHand",
+                        "type": "EachCardInHiddenZone",
                         "value": {
-                          "hands": {
+                          "scope": {
                             "type": "Scoped",
                             "value": {
                               "type": "AnyPlayer"
                             }
-                          }
+                          },
+                          "zone": "Hand"
                         }
                       },
                       "slot": "shuffled"

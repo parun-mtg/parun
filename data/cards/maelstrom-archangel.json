@@ -86,7 +86,7 @@
                             "withoutPayingManaCost": true
                           },
                           "ref": {
-                            "type": "EachCardInHand",
+                            "type": "EachCardInHiddenZone",
                             "value": {
                               "filter": {
                                 "type": "Not",
@@ -95,12 +95,13 @@
                                   "value": "Land"
                                 }
                               },
-                              "hands": {
+                              "scope": {
                                 "type": "Scoped",
                                 "value": {
                                   "type": "You"
                                 }
-                              }
+                              },
+                              "zone": "Hand"
                             }
                           }
                         }

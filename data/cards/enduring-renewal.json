@@ -121,7 +121,7 @@
                       "type": "MoveToZone",
                       "value": {
                         "ref": {
-                          "type": "EachCardInLibrary",
+                          "type": "EachCardInHiddenZone",
                           "value": {
                             "filter": {
                               "type": "And",
@@ -136,12 +136,13 @@
                                 }
                               ]
                             },
-                            "libraries": {
+                            "scope": {
                               "type": "Scoped",
                               "value": {
                                 "type": "You"
                               }
-                            }
+                            },
+                            "zone": "Library"
                           }
                         },
                         "zone": "Graveyard"

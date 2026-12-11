@@ -33,14 +33,15 @@
                             "value": "AnyPlayer"
                           },
                           "ref": {
-                            "type": "EachCardInHand",
+                            "type": "EachCardInHiddenZone",
                             "value": {
-                              "hands": {
+                              "scope": {
                                 "type": "Scoped",
                                 "value": {
                                   "type": "AnyPlayer"
                                 }
-                              }
+                              },
+                              "zone": "Hand"
                             }
                           },
                           "slot": "shuffled"
@@ -137,14 +138,15 @@
                             "value": "You"
                           },
                           "ref": {
-                            "type": "EachCardInHand",
+                            "type": "EachCardInHiddenZone",
                             "value": {
-                              "hands": {
+                              "scope": {
                                 "type": "Scoped",
                                 "value": {
                                   "type": "You"
                                 }
-                              }
+                              },
+                              "zone": "Hand"
                             }
                           },
                           "slot": "shuffled"

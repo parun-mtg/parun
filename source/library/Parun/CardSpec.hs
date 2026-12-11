@@ -283,8 +283,7 @@ import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
-import qualified Parun.Types.EachCardInHand as EachCardInHand
-import qualified Parun.Types.EachCardInLibrary as EachCardInLibrary
+import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Earthbend as Earthbend
 import qualified Parun.Types.Echo as Echo
 import qualified Parun.Types.Effect as Effect
@@ -3967,15 +3966,14 @@ objectRefFilters ref = case ref of
   -- Ignorant Bliss' "all cards from your hand" holds none: the printing takes
   -- the whole hand and states no characteristic, so the arm carries no Filter.
   ObjectRef.EachCardInYourHand -> []
-  -- Amnesia's "all nonland cards" does state one, and states it here. Optional,
-  -- so its reveal half -- the whole hand -- lints nothing, exactly as the linked
-  -- exile arm below does for the printings that take all of their set.
-  ObjectRef.EachCardInHand (EachCardInHand.MkEachCardInHand _ f) -> handSweepFramed (Foldable.toList f)
-  -- Leveler's "all cards from your library" holds none, for Ignorant Bliss'
-  -- reason: the printing takes the whole zone and states no characteristic.
-  -- Caldera Breaker's "all Mountain cards from your library" does state one, and
-  -- states it here -- optional, exactly as the hand and linked exile arms are.
-  ObjectRef.EachCardInLibrary (EachCardInLibrary.MkEachCardInLibrary _ f) -> unframed (Foldable.toList f)
+  -- Amnesia's "all nonland cards" and Caldera Breaker's "all Mountain cards
+  -- from your library" do state one, and state it here. Optional, so a reveal
+  -- of the whole hand and Leveler's "all cards from your library" lint nothing,
+  -- exactly as the linked exile arm below does for the printings that take all
+  -- of their set. A hand's is HandSweepFramed, a library's unframed.
+  ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone hidden _ f) -> case hidden of
+    HiddenZone.Hand -> handSweepFramed (Foldable.toList f)
+    HiddenZone.Library -> unframed (Foldable.toList f)
   -- Static Discharge's "cards you own named Static Discharge".
   ObjectRef.EachCard f -> unframed [f]
   -- Hoarding Dragon's "the exiled card" usually holds none: CR 607.2a's set is
@@ -5369,7 +5367,7 @@ blockPermissionFilters permission =
 --     TARGET SLOT filter: CR 702.6c's equip quality. Answered by
 --     Parun.Engine.Target.admittedGiven like InTargetSlot, with the bindings and
 --     the chosen player of SlotlessCostFramed, which is to say none.
---   * HandSweepFramed -- ObjectRef.EachCardInHand's own filter, one of the
+--   * HandSweepFramed -- ObjectRef.EachCardInHiddenZone's own filter over a hand, one of the
 --     positions a card may write CR 709.4a's Filter.Shares Name Bound in (Hour of
 --     Glory): Resolve.Slots.objectRefObjects matches it through
 --     Resolve.Slots.effectContext, which fills the names. Not SourceHostFramed,
@@ -5605,7 +5603,7 @@ data Framing
     -- be a silent False. Not Unframed either, which is what it was until the
     -- chosen name became answerable.
     MillTallyFramed
-  | -- | CR 608.2c's hand SWEEP filter -- ObjectRef.EachCardInHand's, one of the
+  | -- | CR 608.2c's hand SWEEP filter -- ObjectRef.EachCardInHiddenZone's, one of the
     -- positions a card may write CR 709.4a's Filter.Shares Name Bound in (Hour of
     -- Glory): Parun.Engine.Resolve.Slots.objectRefObjects matches it in the
     -- resolution's own context (Resolve.Slots.effectContext), so

@@ -49,7 +49,7 @@
                         "withoutPayingManaCost": true
                       },
                       "ref": {
-                        "type": "EachCardInHand",
+                        "type": "EachCardInHiddenZone",
                         "value": {
                           "filter": {
                             "type": "Shares",
@@ -65,12 +65,13 @@
                               }
                             }
                           },
-                          "hands": {
+                          "scope": {
                             "type": "Scoped",
                             "value": {
                               "type": "You"
                             }
-                          }
+                          },
+                          "zone": "Hand"
                         }
                       }
                     }

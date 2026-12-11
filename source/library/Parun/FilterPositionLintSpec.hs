@@ -152,7 +152,7 @@ import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DurationEvent as DurationEvent
-import qualified Parun.Types.EachCardInHand as EachCardInHand
+import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntersWith as EntersWith
@@ -175,6 +175,7 @@ import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.HandAction as HandAction
+import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
@@ -5690,11 +5691,11 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       (framedNameOffends (CardSpec.survey searched), framedNameCounts (CardSpec.survey searched))
       (False, (1, 0))
     -- The THIRD accepted position, and the one that separates this lint from a
-    -- rule about ObjectRefs: EachCardInHand's own filter is matched in the
+    -- rule about ObjectRefs: EachCardInHiddenZone's own filter is matched in the
     -- resolution's context (Resolve.Slots.objectRefObjects), where the
     -- EachMatching set planted above is not a position slotNames reaches -- the
     -- two sit in the same field of the same effect and answer differently.
-    let sweptHand = base {Face.spell = spellOf [Effect.Reveal (Reveal.MkReveal (ObjectRef.EachCardInHand (EachCardInHand.MkEachCardInHand (ZoneScope.ControllerOfBound slot) (Just buried))) Nothing Nothing)] Map.empty}
+    let sweptHand = base {Face.spell = spellOf [Effect.Reveal (Reveal.MkReveal (ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone HiddenZone.Hand (ZoneScope.ControllerOfBound slot) (Just buried))) Nothing Nothing)] Map.empty}
     Spec.assertEqWith
       s
       "a buried atom in a hand sweep's filter is accepted"

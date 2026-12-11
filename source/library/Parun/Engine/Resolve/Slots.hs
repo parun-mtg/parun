@@ -149,8 +149,7 @@ import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
-import qualified Parun.Types.EachCardInHand as EachCardInHand
-import qualified Parun.Types.EachCardInLibrary as EachCardInLibrary
+import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Earthbend as Earthbend
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntersWith as EntersWith
@@ -594,7 +593,7 @@ zoneScopeSlots scope = case scope of
   ZoneScope.BoundPlayer _ -> Map.empty
 
 -- The slots an ObjectRef reads. InSlot names one directly,
--- EachCardInGraveyard, EachCardInHand and EachCardInLibrary name one through
+-- EachCardInGraveyard and EachCardInHiddenZone name one through
 -- their scope, and every arm holding a Filter through that Filter. Reporting
 -- a scope's slot does not make the SWEPT CARDS targets -- CR 115.10a needs the
 -- word "target" against them, and a graveyard scope says it against the
@@ -612,8 +611,8 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   -- Rain of Daggers' "all creatures target opponent controls": the sweep's
   -- HeldByBound is the only read of its target slot.
   ObjectRef.EachMatching filter_ -> filterSlotsOf filter_
-  -- The per-player sweeps that name a slot are this one, EachCardInHand and
-  -- EachCardInLibrary below:
+  -- The per-player sweeps that name a slot are this one and
+  -- EachCardInHiddenZone below:
   -- CR 400.1's per-player zones leave "whose" to be said, and Angel of Finality
   -- says it by pointing at the player another slot of the same announcement
   -- targets. Reported, not dropped, because the D4 dataflow lint reads this: a
@@ -630,14 +629,11 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   -- green.
   ObjectRef.EachCardInGraveyard (EachCardInGraveyard.MkEachCardInGraveyard scope filter_) -> joinTwo (zoneScopeSlots scope) (filterSlotsOf filter_)
   ObjectRef.EachCardInYourHand -> Map.empty
-  -- The arm above's scope over the other per-player zone, reported for its
+  -- The arm above's scope over the hidden per-player zones, reported for its
   -- reason: Amnesia's ONLY use of its target slot is this scope, so dropping the
   -- read would have the D4 dataflow lint call that target unread. The optional
   -- Filter's reads are joined as the arm above joins its own.
-  ObjectRef.EachCardInHand (EachCardInHand.MkEachCardInHand scope filter_) -> joinTwo (zoneScopeSlots scope) (maybeFilterSlots filter_)
-  -- The arm above's scope and Filter over the other hidden per-player zone,
-  -- joined for its reason.
-  ObjectRef.EachCardInLibrary (EachCardInLibrary.MkEachCardInLibrary scope filter_) -> joinTwo (zoneScopeSlots scope) (maybeFilterSlots filter_)
+  ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone _ scope filter_) -> joinTwo (zoneScopeSlots scope) (maybeFilterSlots filter_)
   ObjectRef.EachCard filter_ -> filterSlotsOf filter_
   ObjectRef.EachCardInExiledPile pile -> maybeFilterSlots (EachCardInExiledPile.filter pile)
   ObjectRef.EachCardEncodedOnSource filter_ -> maybeFilterSlots filter_
@@ -741,8 +737,7 @@ objectRefQuantities ref = case ref of
   ObjectRef.EachMatching _ -> []
   ObjectRef.EachCardInGraveyard (EachCardInGraveyard.MkEachCardInGraveyard _ _) -> []
   ObjectRef.EachCardInYourHand -> []
-  ObjectRef.EachCardInHand (EachCardInHand.MkEachCardInHand _ _) -> []
-  ObjectRef.EachCardInLibrary (EachCardInLibrary.MkEachCardInLibrary _ _) -> []
+  ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone _ _ _) -> []
   ObjectRef.EachCard _ -> []
   ObjectRef.EachCardInExiledPile _ -> []
   ObjectRef.EachCardEncodedOnSource _ -> []
@@ -800,8 +795,7 @@ objectRefPlayerRefs ref = case ref of
   ObjectRef.EachMatching _ -> []
   ObjectRef.EachCardInGraveyard (EachCardInGraveyard.MkEachCardInGraveyard _ _) -> []
   ObjectRef.EachCardInYourHand -> []
-  ObjectRef.EachCardInHand (EachCardInHand.MkEachCardInHand _ _) -> []
-  ObjectRef.EachCardInLibrary (EachCardInLibrary.MkEachCardInLibrary _ _) -> []
+  ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone _ _ _) -> []
   ObjectRef.EachCard _ -> []
   ObjectRef.EachCardInExiledPile _ -> []
   ObjectRef.EachCardEncodedOnSource _ -> []
@@ -3443,11 +3437,19 @@ objectRefObjects legal resolving controller source gs ref = case ref of
   -- A move reads the controller's own hand instead (CR 810.5,
   -- Resolve.Arms.Zones.moveToZone).
   ObjectRef.EachCardInYourHand -> concatMap (\you -> Game.cardsIn Zone.Hand you gs) (Plane.planarYous source controller gs)
-  -- The arm above's zone under EachCardInGraveyard's scope and filter: CR
-  -- 109.2a's reading again, over the hands Target.zoneScopePlayers names rather
-  -- than the resolving controller's alone. In APNAP order (CR 608.2f) across
-  -- seats, and within a seat in the hand's own order, which no rule reads (CR
-  -- 402.3) -- the arm above's answer.
+  -- The arm above's zones under EachCardInGraveyard's scope and filter: CR
+  -- 109.2a's reading again, over the hands or libraries Target.zoneScopePlayers
+  -- names rather than the resolving controller's hand alone. In APNAP order (CR
+  -- 608.2f) across seats, and within a seat in the zone's own order: a hand's,
+  -- which no rule reads (CR 402.3), or a library's, top card first, which CR
+  -- 401.2 keeps players from looking at or changing. The narrowing does not
+  -- reorder, and the cards that did not match stay where they were. CR 400.12
+  -- is what makes "from your library" name every card in it, and CR 108.2
+  -- keeps a token out (Game.cardsIn).
+  --
+  -- NOT a search (CR 701.23a) and so no shuffle (CR 701.24): no producer's
+  -- text says "search" or "find", so CR 701.23b's "isn't required to find" and
+  -- CR 701.23f's search triggers have nothing to reach.
   --
   -- effectContext and NOT Filter.contextFor, so the resolution's own slot
   -- bindings and their CR 201.2a names ride along and a filter reading a slot is
@@ -3455,34 +3457,14 @@ objectRefObjects legal resolving controller source gs ref = case ref of
   -- its sweep is Filter.Shares Name Bound over the target the FIRST clause exiled,
   -- so swapping in a bare Filter.contextFor exiles nothing. The sibling sweeps
   -- are written the same way for the reason spelled out at EachMatching above.
-  ObjectRef.EachCardInHand (EachCardInHand.MkEachCardInHand scope mFilter) ->
+  ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone hidden scope mFilter) ->
     let context = effectContext gs resolving controller source legal (slotBindings resolving gs)
-        held pid = case mFilter of
-          Nothing -> Game.cardsIn Zone.Hand pid gs
-          Just filter_ -> handCardsOf context gs pid filter_
-     in concatMap held (Target.zoneScopePlayers (Plane.rangePerspective source controller gs) (Just controller) legal scope gs)
-  -- CR 400.1's other hidden per-player zone, under EachCardInHand's scope and
-  -- read: the libraries Target.zoneScopePlayers names, in APNAP order (CR
-  -- 608.2f) across seats. CR 400.12 is what makes "from your library" name
-  -- every card in it, CR 108.2 keeps a token out (Game.cardsIn), and CR 109.2a
-  -- is what a stated Filter reads -- Caldera Breaker's "all Mountain cards". In
-  -- the library's own order, top card first, which CR 401.2 keeps players from
-  -- looking at or changing; the narrowing does not reorder, and the cards that
-  -- did not match stay where they were.
-  --
-  -- NOT a search (CR 701.23a) and so no shuffle (CR 701.24): no producer's
-  -- text says "search" or "find", so CR 701.23b's "isn't required to find" and
-  -- CR 701.23f's search triggers have nothing to reach. A stated characteristic
-  -- does not make it one -- rule 701.23b governs a player who is SEARCHING, and
-  -- nothing here asks anyone to.
-  ObjectRef.EachCardInLibrary (EachCardInLibrary.MkEachCardInLibrary scope mFilter) ->
-    let context = effectContext gs resolving controller source legal (slotBindings resolving gs)
-        viewOf = Projection.viewsOf gs
+        inZone = case hidden of
+          HiddenZone.Hand -> Zone.Hand
+          HiddenZone.Library -> Zone.Library
         held pid =
-          let inLibrary = Game.cardsIn Zone.Library pid gs
-           in case mFilter of
-                Nothing -> inLibrary
-                Just filter_ -> filter (\oid -> Filter.matches context (viewOf oid) filter_) inLibrary
+          let cards = Game.cardsIn inZone pid gs
+           in maybe cards (\filter_ -> Filter.amongCandidates context (Projection.viewsOf gs) filter_ cards) mFilter
      in concatMap held (Target.zoneScopePlayers (Plane.rangePerspective source controller gs) (Just controller) legal scope gs)
   -- Every zone at once, so no APNAP order to impose: ascending id, the objects
   -- map's own order. CR 108.2 keeps a token and a copy out of "card";

@@ -55,14 +55,15 @@
                         "type": "MoveToZone",
                         "value": {
                           "ref": {
-                            "type": "EachCardInLibrary",
+                            "type": "EachCardInHiddenZone",
                             "value": {
-                              "libraries": {
+                              "scope": {
                                 "type": "Scoped",
                                 "value": {
                                   "type": "You"
                                 }
-                              }
+                              },
+                              "zone": "Library"
                             }
                           },
                           "riders": {

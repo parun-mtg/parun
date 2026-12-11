@@ -53,12 +53,13 @@
                     "type": "Reveal",
                     "value": {
                       "ref": {
-                        "type": "EachCardInLibrary",
+                        "type": "EachCardInHiddenZone",
                         "value": {
-                          "libraries": {
+                          "scope": {
                             "type": "InSlot",
                             "value": "target"
-                          }
+                          },
+                          "zone": "Library"
                         }
                       }
                     }

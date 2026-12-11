@@ -124,7 +124,7 @@
                             }
                           },
                           "ref": {
-                            "type": "EachCardInHand",
+                            "type": "EachCardInHiddenZone",
                             "value": {
                               "filter": {
                                 "type": "And",
@@ -139,12 +139,13 @@
                                   }
                                 ]
                               },
-                              "hands": {
+                              "scope": {
                                 "type": "Scoped",
                                 "value": {
                                   "type": "You"
                                 }
-                              }
+                              },
+                              "zone": "Hand"
                             }
                           }
                         }
