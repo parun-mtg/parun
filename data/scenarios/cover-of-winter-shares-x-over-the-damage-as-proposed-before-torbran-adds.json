@@ -1,0 +1,167 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Earth Elemental",
+            "label": "elemental",
+            "ready": true
+          },
+          {
+            "card": "Torbran, Thane of Red Fell",
+            "label": "torbran"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Cover of Winter",
+            "counters": [
+              {
+                "key": {
+                  "type": "Age"
+                },
+                "value": 4
+              }
+            ],
+            "label": "cow"
+          },
+          {
+            "card": "Colossal Dreadmaw",
+            "label": "maw1"
+          },
+          {
+            "card": "Colossal Dreadmaw",
+            "label": "maw2"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "Cover of Winter with four age counters is shared over an Earth Elemental's 1 and 3 to two Dreadmaws as proposed: Torbran applied first raises the 1 to 3, which meets only its share of 1, and Cover applied first then prevents all the 3 to the other (CR 616.1)",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$elemental"
+        ]
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$maw1": [
+            "$elemental"
+          ],
+          "$maw2": [
+            "$elemental"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "AssignCombatDamage",
+          "with": [
+            [
+              [
+                "Creature",
+                "$maw1"
+              ],
+              1
+            ],
+            [
+              [
+                "Creature",
+                "$maw2"
+              ],
+              3
+            ]
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseReplacement",
+          "with": 0
+        }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseReplacement",
+          "with": 1
+        }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Damage": {
+          "damage": 2,
+          "object": "$maw1"
+        }
+      },
+      "player": "bob",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Damage": {
+          "damage": 0,
+          "object": "$maw2"
+        }
+      },
+      "player": "bob",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}

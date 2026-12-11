@@ -143,7 +143,9 @@ data DamageRewrite effect
     -- The CeilingSpan widens "per recipient" to the source's every recipient,
     -- divided as CR 615.7's countdown is (Parun.Engine.Replacement.allocations),
     -- proved by the scenario
-    -- cover-of-winter-prevents-x-of-a-tramplers-damage-in-all-divided-by-you.
+    -- cover-of-winter-prevents-x-of-a-tramplers-damage-in-all-divided-by-you,
+    -- over the damage as proposed:
+    -- docs/decisions/whether-a-ceiling-divided-across-recipients-meets-damage-a-replacement-adds.md.
     PreventUpTo CeilingSpan.CeilingSpan Quantity.Quantity
   | -- | CR 615.1a / 107.1a: prevent half of each applicable damage event, rounded as printed.
     --

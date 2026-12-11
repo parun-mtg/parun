@@ -4110,7 +4110,7 @@ partialCoverage gs allowances candidate event = case (ReplacementCandidate.effec
     DamageRewrite.PreventAll -> Nothing
     DamageRewrite.PreventAllBut _ -> Nothing
     -- A ceiling spanning recipients is divided in the same unit
-    -- (`allocationPools`); one per recipient is never allocated.
+    -- (`allocationPools`, `reservations`); one per recipient is never allocated.
     DamageRewrite.PreventUpTo _ _ -> shareBelowEvent allowances candidate de
     DamageRewrite.PreventHalf _ -> Nothing
     DamageRewrite.PreventRemovingShieldCounter -> Nothing
@@ -4775,7 +4775,8 @@ orderBatch order asked turnOf settle start threads = do
       turns = Set.toAscList (Set.fromList (fmap (seatOf order) seats <> fmap turnOf (filter asked sorted)))
       takeTurn (batch, allowances, built) turn = do
         (ordered, divided) <- Monad.foldM (askSeat gs asked) (batch, allowances) (filter ((== turn) . seatOf order) seats)
-        let due = fmap (\(i, thread) -> (thread, Map.findWithDefault Map.empty i divided)) (filter (\(_, thread) -> asked thread && turnOf thread == turn) (zip [0 ..] ordered))
+        let shares = Map.unionWith Map.union divided (reservations gs ordered)
+            due = fmap (\(i, thread) -> (thread, Map.findWithDefault Map.empty i shares)) (filter (\(_, thread) -> asked thread && turnOf thread == turn) (zip [0 ..] ordered))
         settled <- Monad.foldM settle built due
         pure (ordered, divided, settled)
   (final, _, result) <- Monad.foldM takeTurn (sorted, Map.empty, start) turns
@@ -4839,8 +4840,10 @@ batchQuestions asked gs batch =
 -- seat's hits could absorb -- CR 615.7's "once the shield has been reduced to 0, any remaining damage is
 -- dealt normally" read forwards. A shield is neither optional nor declinable, so
 -- the answer must spend all of that; a division that does not, or that gives an
--- event more than its own amount, is rejected rather than repaired and the
--- canonical division stands.
+-- event more than its own amount as proposed, is rejected rather than repaired
+-- and the canonical division stands. The proposed amount, not what a CR 616.1
+-- choice later makes of it:
+-- docs/decisions/whether-a-ceiling-divided-across-recipients-meets-damage-a-replacement-adds.md.
 --
 -- Elided on the two readings the rule cannot tell apart: one hit, where the
 -- whole share is forced onto it, and a share large enough for every hit, where
@@ -4888,23 +4891,62 @@ spendDown countdown =
 -- each seeing what is left (`askAllocation`).
 allocations :: GameState.GameState -> [DamageThread] -> [Division]
 allocations gs threads =
+  let viewOf = Projection.viewsOf gs
+   in do
+        (candidate, rewrite, left, hits) <- countedPools gs threads
+        Monad.guard (left < sum (fmap (DamageEvent.amount . snd) hits))
+        -- Damage that can't be prevented is all dealt, whichever event spends the
+        -- counters (CR 615.12), so a batch of nothing else divides nothing.
+        Monad.guard (not (prevents rewrite) || any (preventable viewOf gs . snd) hits)
+        fmap
+          (\(pid, ps) -> (ReplacementCandidate.identity candidate, left, pid, Set.toAscList (Set.fromList ps), fmap fst hits))
+          (Map.toList (Map.fromListWith (<>) (Maybe.mapMaybe (\(position, event) -> fmap (\pid -> (pid, [position])) (chooserOf gs (ProposedEvent.WouldDealDamage event))) hits)))
+
+-- Every pool of two or more hits a counted rewrite draws on in this batch, as
+-- (the row, its rewrite, what the pool has left, the hits): `allocations`
+-- divides those it cannot satisfy, `reservations` fixes the rest of a spanning
+-- ceiling.
+countedPools :: GameState.GameState -> [DamageThread] -> [(ReplacementCandidate.ReplacementCandidate, Rewrite, Natural.Type.Natural, [(Natural.Type.Natural, DamageEvent.DamageEvent)])]
+countedPools gs threads =
   let indexed :: [(Natural.Type.Natural, DamageThread)]
       indexed = zip [0 ..] threads
       viewOf = Projection.viewsOf gs
       grants = Projection.controlGrants gs
-      allocationsBy candidate = Maybe.fromMaybe [] $ do
-        rewrite <- damageRewriteOf candidate
-        pure $ do
-          (left, hits) <- allocationPools gs candidate rewrite (hitsOf viewOf grants gs indexed candidate)
-          Monad.guard (length hits >= 2)
-          Monad.guard (left < sum (fmap (DamageEvent.amount . snd) hits))
-          -- Damage that can't be prevented is all dealt, whichever event spends the
-          -- counters (CR 615.12), so a batch of nothing else divides nothing.
-          Monad.guard (not (prevents rewrite) || any (preventable viewOf gs . snd) hits)
-          fmap
-            (\(pid, ps) -> (ReplacementCandidate.identity candidate, left, pid, Set.toAscList (Set.fromList ps), fmap fst hits))
-            (Map.toList (Map.fromListWith (<>) (Maybe.mapMaybe (\(position, event) -> fmap (\pid -> (pid, [position])) (chooserOf gs (ProposedEvent.WouldDealDamage event))) hits)))
-   in concatMap allocationsBy (collect (Projection.replacementsAffecting gs) (const True) gs (StoredEffects.replacements (GameState.stored gs)))
+   in do
+        candidate <- collect (Projection.replacementsAffecting gs) (const True) gs (StoredEffects.replacements (GameState.stored gs))
+        Just rewrite <- [damageRewriteOf candidate]
+        (left, hits) <- allocationPools gs candidate rewrite (hitsOf viewOf grants gs indexed candidate)
+        Monad.guard (length hits >= 2)
+        pure (candidate, rewrite, left, hits)
+
+-- A ceiling spanning a source's recipients (CeilingSpan.AcrossRecipients) that
+-- covers every hit as proposed is divided too, unasked: each event takes its
+-- own amount and whatever the ceiling has beyond the proposed total, so a
+-- replacement raising one event afterward (CR 616.1) meets no more of the
+-- ceiling than that, the share `partialCoverage` caps it at, and `ceilingLeft`
+-- holds the total to the ceiling.
+-- docs/decisions/whether-a-ceiling-divided-across-recipients-meets-damage-a-replacement-adds.md.
+-- Keyed by batch position, as `askAllocation` records.
+--
+-- Not implemented: asking how that surplus is divided where replacements
+-- raise two or more of the events; the first to settle takes it (#12141).
+reservations :: GameState.GameState -> [DamageThread] -> Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural)
+reservations gs threads =
+  Map.fromListWith
+    (<>)
+    ( do
+        (candidate, rewrite, left, hits) <- countedPools gs threads
+        let proposed = sum (fmap (DamageEvent.amount . snd) hits)
+        Monad.guard (spansRecipients rewrite && left >= proposed)
+        (position, event) <- hits
+        pure (position, Map.singleton (ReplacementCandidate.identity candidate) (DamageEvent.amount event + (left - proposed)))
+    )
+
+-- Whether a rewrite's ceiling spans its source's recipients.
+spansRecipients :: Rewrite -> Bool
+spansRecipients rewrite = case rewrite of
+  DamageRewrite.PreventUpTo span_ _ -> span_ == CeilingSpan.AcrossRecipients
+  _ -> False
 
 -- One division question: `allocations`' entry.
 type Division = (CandidateId.CandidateId, Natural.Type.Natural, PlayerId.PlayerId, [Natural.Type.Natural], [Natural.Type.Natural])
@@ -4971,7 +5013,8 @@ type Tally = ([Prevention.Prevention], [Passage])
 type Passage = (CandidateId.CandidateId, DamageEvent.DamageEvent)
 
 -- CR 702.64b / 615.10: what is left of a PreventUpTo row's ceiling for this
--- event's source and recipient, given what the row has prevented of it earlier
+-- event's source and recipient (every recipient, for a CeilingSpan.AcrossRecipients
+-- row), given what the row has prevented of it earlier
 -- in the batch (`Tally`). A PreventRemovingCounters row's is the counters its
 -- permanent still has ("if it has a +1/+1 counter on it"), each spent as it is
 -- applied so the batch needs no tally. Nothing for every other rewrite;
@@ -4980,15 +5023,18 @@ type Passage = (CandidateId.CandidateId, DamageEvent.DamageEvent)
 ceilingLeft :: GameState.GameState -> Tally -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Natural.Type.Natural
 ceilingLeft gs (earlier, _) candidate event = case (ReplacementCandidate.effect candidate, event) of
   (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _), ProposedEvent.WouldDealDamage de) -> case rewrite of
-    DamageRewrite.PreventUpTo _ quantity ->
+    DamageRewrite.PreventUpTo span_ quantity ->
       let ceiling_ = Integer.toNaturalSaturating (rowQuantity gs candidate quantity)
+          recipients byRecipient = case span_ of
+            CeilingSpan.EachRecipient -> Maybe.maybeToList (Map.lookup (DamageEvent.target de) byRecipient)
+            CeilingSpan.AcrossRecipients -> Map.elems byRecipient
           spent =
             sum
               ( do
                   prevention <- earlier
                   Monad.guard (Prevention.by prevention == ReplacementCandidate.identity candidate)
-                  Just n <- [Map.lookup (DamageEvent.target de) =<< Map.lookup (DamageEvent.source de) (Prevention.amounts prevention)]
-                  pure n
+                  Just byRecipient <- [Map.lookup (DamageEvent.source de) (Prevention.amounts prevention)]
+                  recipients byRecipient
               )
        in Just (ceiling_ - min ceiling_ spent)
     DamageRewrite.PreventRemovingCounters kind -> Just (Projection.counterCount kind (ReplacementCandidate.source candidate) gs)
