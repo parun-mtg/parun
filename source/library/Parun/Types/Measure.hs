@@ -2,6 +2,8 @@
 
 module Parun.Types.Measure where
 
+import qualified Parun.Types.KeywordFamily as KeywordFamily
+
 -- | A numeric characteristic read off an object's projected view
 -- (Parun.Engine.Filter.measureOf), by a Parun.Types.Filter comparison or a
 -- Parun.Types.Quantity.
@@ -33,8 +35,9 @@ data Measure
     ModesChosen
   | -- | CR 602.1 / 113.2c: how many activated abilities the object has, each instance counting.
     ActivatedAbilityCount
-  | -- | CR 702.164b: the sum of the N of every toxic ability the object has.
-    TotalToxicValue
+  | -- | CR 702.164b: the sum of the N of every ability of that keyword family
+    -- the object has.
+    TotalKeywordValue KeywordFamily.KeywordFamily
   | -- | CR 601.2i: a spell's place among every spell cast this turn, itself included.
     CastOrdinal
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Eq, Ord, Show)

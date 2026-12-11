@@ -109,6 +109,7 @@ exist and on an entry the index misses.
 - [Which timestamp the suspected designation's abilities have](which-timestamp-the-suspected-designations-abilities-have.md)
 - [Whose cards Yawgmoth's Testament sends from exile to the library](whose-cards-yawgmoths-testament-sends-from-exile-to-the-library.md)
 - [Plots That Span Centuries replaces a named scheme's set in motion with three off the deck](plots-that-span-centuries-replaces-a-named-schemes-set-in-motion-with-three-off-the-deck.md)
+- [Points of bushido sum every bushido instance](points-of-bushido-sum-every-bushido-instance.md)
 - [Two Plots That Span Centuries set five schemes in motion](two-plots-that-span-centuries-set-five-schemes-in-motion.md)
 - [Who turns up a creature Illusionary Mask's effect turns face up](who-turns-up-a-creature-illusionary-masks-effect-turns-face-up.md)
 - [Whether Enduring Renewal draws when it reveals nothing](whether-enduring-renewal-draws-when-it-reveals-nothing.md)

@@ -28,6 +28,7 @@ import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -124,7 +125,7 @@ withRiders keywords de =
         { DamageEvent.dealtByDeathtouch = DamageEvent.dealtByDeathtouch de || has Keyword.Type.Deathtouch,
           DamageEvent.dealtByInfect = DamageEvent.dealtByInfect de || has Keyword.Type.Infect,
           DamageEvent.dealtByWither = DamageEvent.dealtByWither de || has Keyword.Type.Wither,
-          DamageEvent.dealtByToxic = DamageEvent.dealtByToxic de + Keyword.totalToxicValue keywords,
+          DamageEvent.dealtByToxic = DamageEvent.dealtByToxic de + Keyword.totalValue KeywordFamily.Toxic keywords,
           DamageEvent.dealtByLifelink =
             if Maybe.isNothing (DamageEvent.dealtByLifelink de) && has Keyword.Type.Lifelink
               then DamageEvent.dealtByController de

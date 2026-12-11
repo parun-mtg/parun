@@ -181,7 +181,9 @@
                             "value": {
                               "quantity": {
                                 "type": "Measure",
-                                "value": "TotalToxicValue"
+                                "value": {
+                                  "TotalKeywordValue": "Toxic"
+                                }
                               },
                               "slot": "creature"
                             }

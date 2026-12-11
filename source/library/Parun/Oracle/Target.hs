@@ -31,6 +31,7 @@ import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PermanentPartner as PermanentPartner
@@ -292,7 +293,8 @@ measure m = case m of
   Measure.LockedDoors -> []
   Measure.ModesChosen -> []
   Measure.ActivatedAbilityCount -> []
-  Measure.TotalToxicValue -> [Text.pack "total toxic value"]
+  Measure.TotalKeywordValue KeywordFamily.Toxic -> [Text.pack "total toxic value"]
+  Measure.TotalKeywordValue _ -> []
   Measure.CastOrdinal -> []
 
 -- | What a name or pronoun owns: "its", "Spark's".

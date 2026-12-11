@@ -122,6 +122,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Layer as Layer
@@ -5079,7 +5080,7 @@ measureReads measure = case measure of
   Measure.ModesChosen -> Set.empty
   -- Filter.HasActivatedAbility's reads, whose field it counts.
   Measure.ActivatedAbilityCount -> everyAspect
-  Measure.TotalToxicValue -> Set.singleton Keywords
+  Measure.TotalKeywordValue _ -> Set.singleton Keywords
   -- CR 601.2i: a position in the turn's casts, no layer's.
   Measure.CastOrdinal -> Set.empty
 
@@ -8403,9 +8404,9 @@ hasKeyword = hasKeywordGiven Map.empty
 hasKeywordGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
 hasKeywordGiven pcs keyword oid gs = Map.member keyword (keywordsGiven pcs oid gs)
 
--- Rule 702.164b: a creature's total toxic value (Keyword.totalToxicValue).
+-- Rule 702.164b: a creature's total toxic value (Keyword.totalValue).
 totalToxic :: ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
-totalToxic oid gs = Keyword.totalToxicValue (keywordsOf oid gs)
+totalToxic oid gs = Keyword.totalValue KeywordFamily.Toxic (keywordsOf oid gs)
 
 -- The battlefield permanents a player controls (CR 108.4). Computes the grant
 -- list ONCE and threads it, which is linear rather than quadratic.

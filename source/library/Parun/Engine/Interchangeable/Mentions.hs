@@ -961,7 +961,7 @@ measureNames asking x = case x of
   Measure.LockedDoors -> mempty
   Measure.ModesChosen -> mempty
   Measure.ActivatedAbilityCount -> mempty
-  Measure.TotalToxicValue -> mempty
+  Measure.TotalKeywordValue _ -> mempty
 
 -- Parun.Engine.Children's traversal at Const.
 modalNames :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> Modal.Modal card ability -> r
