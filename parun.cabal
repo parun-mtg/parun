@@ -2482,6 +2482,8 @@ library
     Parun.Extra.EitherSpec
     Parun.Extra.Exception
     Parun.Extra.ExceptionSpec
+    Parun.Extra.Generics
+    Parun.Extra.GenericsSpec
     Parun.Extra.Int
     Parun.Extra.Integer
     Parun.Extra.IntegerSpec
