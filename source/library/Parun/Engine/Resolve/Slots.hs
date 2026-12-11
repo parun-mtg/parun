@@ -595,8 +595,7 @@ zoneScopeSlots scope = case scope of
 
 -- The slots an ObjectRef reads. InSlot names one directly,
 -- EachCardInGraveyard, EachCardInHand and EachCardInLibrary name one through
--- their scope, and
--- every arm holding a Filter through that Filter. Reporting
+-- their scope, and every arm holding a Filter through that Filter. Reporting
 -- a scope's slot does not make the SWEPT CARDS targets -- CR 115.10a needs the
 -- word "target" against them, and a graveyard scope says it against the
 -- PLAYER, so what CR 608.2b judges is still the card's own target slot, holding
