@@ -2870,6 +2870,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Infernal Tutor", 1), -- its search's filter, against its revealed card
         ("Extirpate", 1), -- its search's filter, against its graveyard target
         ("Dichotomancy", 1), -- its search's filter, against its loop's member
+        ("Mimeofacture", 1), -- its search's filter, against its target
+        ("Moratorium Stone", 2), -- its graveyard and battlefield exiles' objects, against its target
         ("Mishra, Artificer Prodigy", 1), -- its search's filter, against its trigger's spell
         ("Legion's End", 3), -- its battlefield and graveyard exiles' objects and its hand sweep's filter
         ("Maelstrom Pulse", 1), -- its destroy's object
