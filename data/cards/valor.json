@@ -20,6 +20,7 @@
         }
       ],
       "name": "Valor",
+      "oracleText": "First strike\nAs long as this card is in your graveyard and you control a Plains, creatures you control have first strike.",
       "power": {
         "type": "Literal",
         "value": 2

@@ -18,6 +18,7 @@
         }
       ],
       "name": "Spined Sliver",
+      "oracleText": "Whenever a Sliver becomes blocked, that Sliver gets +1/+1 until end of turn for each creature blocking it.",
       "power": {
         "type": "Literal",
         "value": 2

@@ -20,6 +20,7 @@
         }
       ],
       "name": "Stormscape Familiar",
+      "oracleText": "Flying\nWhite spells and black spells you cast cost {1} less to cast.",
       "playerAbilities": [
         {
           "effect": {

@@ -75,6 +75,7 @@
         }
       ],
       "name": "Wall of Roots",
+      "oracleText": "Defender\nPut a -0/-1 counter on this creature: Add {G}. Activate only once each turn.",
       "power": {
         "type": "Literal",
         "value": 0

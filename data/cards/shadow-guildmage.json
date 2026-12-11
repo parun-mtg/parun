@@ -144,6 +144,7 @@
         }
       ],
       "name": "Shadow Guildmage",
+      "oracleText": "{U}, {T}: Put target creature you control on top of its owner's library.\n{R}, {T}: This creature deals 1 damage to any target and 1 damage to you.",
       "power": {
         "type": "Literal",
         "value": 1
