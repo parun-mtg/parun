@@ -99,6 +99,7 @@ exist and on an entry the index misses.
 - [What a toughness that is loyalty does](what-a-toughness-that-is-loyalty-does.md)
 - [One creature per opponent for Nihiloor](one-creature-per-opponent-for-nihiloor.md)
 - [Whether an attach to the host it is already on can be chosen](whether-an-attach-to-the-host-it-is-already-on-can-be-chosen.md)
+- [What a mandatory blight puts its counters on when no creature can take them](what-a-mandatory-blight-puts-its-counters-on-when-no-creature-can-take-them.md)
 - [Whose mana value Runadi's X reads](whose-mana-value-runadis-x-reads.md)
 - [How a mana of any type rider combines with an only-clause](how-a-mana-of-any-type-rider-combines-with-an-only-clause.md)
 - [What moved a madness card](what-moved-a-madness-card.md)

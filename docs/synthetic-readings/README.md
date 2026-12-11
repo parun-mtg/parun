@@ -17,7 +17,6 @@ Entries take the format, citation by path and index order of `docs/decisions/`.
 - [Whether an attacked battle's first protector is a changed one](whether-an-attacked-battles-first-protector-is-a-changed-one.md)
 - [Whether a cast redirected off the stack is still a cast](whether-a-cast-redirected-off-the-stack-is-still-a-cast.md)
 - [Whether conjuring into a library is a library move for a mana ability](whether-conjuring-into-a-library-is-a-library-move-for-a-mana-ability.md)
-- [What a mandatory blight puts its counters on when no creature can take them](what-a-mandatory-blight-puts-its-counters-on-when-no-creature-can-take-them.md)
 - [How two only-clauses about spending one mana combine](how-two-only-clauses-about-spending-one-mana-combine.md)
 - [Which half of a split card answers for a box both halves have](which-half-of-a-split-card-answers-for-a-box-both-halves-have.md)
 - [Whether an effect can raise speed past 4](whether-an-effect-can-raise-speed-past-4.md)
