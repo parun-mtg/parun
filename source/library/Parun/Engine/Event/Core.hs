@@ -4389,7 +4389,7 @@ flipOneCoin settle mFlipper called stated = case mFlipper of
           Just _ -> Map.empty
           Nothing ->
             Map.fromList
-              (fmap (\c -> (ReplacementCandidate.identity c, (0, 0))) (filter (Replacement.substitutesAction . ReplacementCandidate.effect) (Replacement.applicable (Projection.replacementsAffecting gs) Nothing gs (ProposedEvent.WouldThrow proposed))))
+              (fmap (\c -> (ReplacementCandidate.identity c, (0, 0, 0))) (filter (Replacement.substitutesAction . ReplacementCandidate.effect) (Replacement.applicable (Projection.replacementsAffecting gs) Nothing gs (ProposedEvent.WouldThrow proposed))))
     (outcome, _, _, _, _, _, _, _) <- applyReplacementsFully Settle.none Nothing Set.empty kept Set.empty (ProposedEvent.WouldThrow proposed)
     -- A cancelled flip is unreachable: Parun.EffectLintSpec's "no card pairs an
     -- instruction with a rewrite the engine cannot carry out" admits

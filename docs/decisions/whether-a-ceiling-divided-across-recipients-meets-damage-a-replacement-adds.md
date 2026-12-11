@@ -29,8 +29,11 @@
   `cover-of-winter-prevents-x-in-all-though-a-doubling-raises-your-share`,
   `cover-of-winter-shares-x-over-the-damage-as-proposed-before-torbran-adds`
   and `cover-of-winter-divides-the-surplus-as-you-choose-though-torbran-raises-both-recipients`;
+  a raised event meets only the surplus earlier events left unclaimed
+  beyond the later ones' proposed amounts (`claimSurplus`), proved by
+  `cover-of-winter-leaves-a-later-hit-its-own-proposed-share-of-x-though-an-earlier-claims-surplus`;
   a later settle round divides only what earlier rounds left of X
   (`allocationPools`), proved by
   `cover-of-winter-shares-only-what-is-left-of-x-after-an-earlier-round` and
   `cover-of-winter-divides-only-what-is-left-of-x-after-an-earlier-round`.
-- **Issue**: #12140, #12141, #12143.
+- **Issue**: #12140, #12141, #12143, #12173.

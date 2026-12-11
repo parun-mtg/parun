@@ -70,7 +70,8 @@
     ],
     "step": "BeginningOfCombat"
   },
-  "description": "Cover of Winter with two age counters is divided 0, 0 and 2 over a Cinderheart Giant's 3 and 2 to two blockers and 2 to you, whose Pariah settles your 2 first: Cover prevents all of it, so nothing is left to divide over the blockers and nothing more is asked (CR 615.7)",
+  "description": "Cover of Winter with two age counters meets a Cinderheart Giant's 3 and 2 to two blockers and 2 to you, whose Pariah settles your 2 first: you have Cover prevent all of it, so nothing is left to divide over the blockers and nothing more is asked (CR 615.7)",
+  "note": "Counting X whole again in the later round only asks a division of the blockers' damage that the ceiling, already spent, then cannot meet, so every answer leaves the same damage and no Damage or Life check can tell the two apart; the unscheduled AllocateDamage is what reddens.",
   "timeline": [
     {
       "do": {
@@ -133,12 +134,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "AllocateDamage",
-          "with": [
-            0,
-            0,
-            2
-          ]
+          "prompt": "ChooseNumber",
+          "with": 2
         }
       },
       "player": "alice",

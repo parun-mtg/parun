@@ -406,7 +406,9 @@ data Prompt r where
   -- ahead of an additional one (Twinning Staff's ruling), or how many cards a
   -- search chosen at random finds (CR 701.23b), or how much of a damage event
   -- a ceiling spanning its source's recipients prevents from its open share of
-  -- the surplus (Cover of Winter's ruling, Parun.Engine.Replacement.claimSurplus); the Natural is its
+  -- the surplus (Cover of Winter's ruling, Parun.Engine.Replacement.claimSurplus), or how much of a
+  -- counted row's division goes to the hits settling ahead of the rest (CR 615.7,
+  -- Parun.Engine.Replacement.askAllocation); the Natural is its
   -- floor, the NumberFloor what that floor means, and the Maybe its bound, the
   -- answer clamped to the bound. Answers as Response.ChoseNumber.
   ChooseNumber :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Natural -> NumberFloor.NumberFloor -> Maybe Natural.Natural -> Prompt Natural.Natural
