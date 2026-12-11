@@ -5,7 +5,10 @@
   that die reads 20. If CR 706.6 then ignores that die, was the coin flipped,
   for Tavern Scoundrel's "whenever you win a coin flip"?
 - **Rules**: CR 614.6, 705.1, 706.6; Pokey's reminder text ("it counts as
-  flipping a coin, not rolling a die"); CR of 2026-11-06.
+  flipping a coin, not rolling a die"); Grave Endeavor's ruling of 2021-07-23
+  (an ignored die was "never rolled") and Pokey's of 2024-11-08 (Tavern
+  Scoundrel sees a coin Pokey flips) say nothing of a coin flipped for an
+  ignored die. CR of 2026-11-06.
 - **Decision**: No. The flip happened instead of the reroll, and an ignored
   die never happened, its rerolls included ("Whether a reroll reaches a die
   before the lowest roll is ignored"); a coin Pokey flips for a d20 that

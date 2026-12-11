@@ -4,7 +4,10 @@
   the game" represent the Die creature. Under Doubling Season the ability makes
   two Die tokens: is each its own die, do they share one, or is only one a die?
 - **Rules**: CR 111.1, 614.1a, 706.2, 707.2; Pippa's rulings of 2020-02-29
-  speak of one creature only. CR of 2026-11-06.
+  speak of one creature only, Doubling Season's of 2024-11-08 give the added
+  tokens what the creating effect specified, and Holo-Engineer's of
+  2026-10-07 replace the token's characteristics; none speaks of a die. CR of
+  2026-11-06.
 - **Decision**: Each token is its own die, showing the result rolled, so a
   reroll of one leaves the other as it was.
 - **Rejected**: One shared die: a die represents one creature in the rulings,

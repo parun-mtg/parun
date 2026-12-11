@@ -4,7 +4,9 @@
   'This creature's power and toughness are each equal to ...'". If the copied
   creature has its own power-and-toughness ability (Tarmogoyf), is that
   ability still copied beside the granted one?
-- **Rules**: CR 604.3a, 613.4a, 613.7a, 707.9a, 707.9d; CR of 2026-11-06.
+- **Rules**: CR 604.3a, 613.4a, 613.7a, 707.9a, 707.9d; Colossal Clone
+  Master's rulings of 2026-10-07 and Tarmogoyf's of 2026-08-21 don't reach a
+  copied power-and-toughness ability. CR of 2026-11-06.
 - **Decision**: No. The granted ability replaces the copied one, as CR
   707.9d's strip does for an exception that "provides a specific set of
   values": the quoted ability is the clause's value for power and toughness.
