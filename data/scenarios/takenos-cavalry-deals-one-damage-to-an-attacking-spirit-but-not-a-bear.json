@@ -91,7 +91,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 602.2, 506.4, 120.3e: Takeno's Cavalry taps to deal 1 damage to target attacking or blocking Spirit",
+  "description": "CR 602.2, 115.1, 508.1k, 120.3e: Takeno's Cavalry taps to deal 1 damage to target attacking or blocking Spirit",
   "note": "Bob attacks with Lantern Kami, Bile Urchin and the Bears and keeps Kami of Ancient Law home. The attacking Bears (not a Spirit) and the idle Spirit (not attacking) are refused as targets; the targeted Lantern Kami takes 1 and dies, the other attacking Spirit none.",
   "timeline": [
     {

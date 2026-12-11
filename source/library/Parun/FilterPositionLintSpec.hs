@@ -3784,6 +3784,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Ring of Xathrid", 1), -- Regeneration's wording, through an Equipment
         ("Gaea's Embrace", 1), -- Regeneration's wording
         ("Serpent Skin", 1), -- Regeneration's wording
+        ("Blessing of Leeches", 1), -- Regeneration's wording
         ("Claustrophobia", 1), -- Bewitching Leechcraft's entering tap
         ("Charmed Sleep", 1), -- Claustrophobia's wording
         ("Encase in Ice", 1), -- Claustrophobia's wording
@@ -3841,6 +3842,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Spiral into Solitude", 1), -- Uneasy Alliance's wording
         ("Choking Restraints", 1), -- Uneasy Alliance's exile of its host, the Aura sacrificed as the cost
         ("Ghostly Wings", 1), -- an activated ability returning its host to its owner's hand
+        ("Phantom Wings", 1), -- Ghostly Wings's return
         ("Gilt-Leaf's Embrace", 2), -- two keywords in the entering trigger, as Super Speed's pump
         ("Aquitect's Defenses", 1), -- hexproof in the entering trigger, as Super Speed's first strike
         ("Path to Redemption", 1), -- Spiral into Solitude's wording
