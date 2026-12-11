@@ -148,21 +148,10 @@
                         "type": "CantBeCountered",
                         "value": {
                           "countered": {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "Not",
-                                "value": {
-                                  "type": "IsAbility"
-                                }
-                              },
-                              {
-                                "type": "Not",
-                                "value": {
-                                  "type": "IsSource"
-                                }
-                              }
-                            ]
+                            "type": "Not",
+                            "value": {
+                              "type": "IsAbility"
+                            }
                           }
                         }
                       },
