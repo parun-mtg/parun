@@ -1,0 +1,121 @@
+1 Akroma, Angel of Wrath
+1 Arena
+1 Assault // Battery
+1 Auratog
+1 Avalanche Riders
+1 Avatar of Woe
+1 Avoid Fate
+1 Bad Moon
+1 Browbeat
+1 Call of the Herd
+1 Celestial Dawn
+1 Claws of Gix
+1 Coalition Victory
+1 Cockatrice
+1 Consecrate Land
+1 Conspiracy
+1 Craw Giant
+1 Dandân
+1 Darkness
+1 Dauthi Slayer
+1 Defiant Vanguard
+1 Desert
+1 Desolation Giant
+1 Disenchant
+1 Disintegrate
+1 Dodecapod
+1 Dragon Whelp
+1 Dragonstorm
+1 Enduring Renewal
+1 Eron the Relentless
+1 Essence Sliver
+1 Evil Eye of Orms-by-Gore
+1 Faceless Butcher
+1 Feldon's Cane
+1 Fiery Justice
+1 Fiery Temper
+1 Fire Whip
+1 Flying Men
+1 Funeral Charm
+1 Gaea's Blessing
+1 Gaea's Liege
+1 Gemstone Mine
+1 Ghost Ship
+1 Giant Oyster
+1 Goblin Snowman
+1 Grinning Totem
+1 Hail Storm
+1 Honorable Passage
+1 Hunting Moa
+1 Icatian Javelineers
+1 Jasmine Boreal
+1 Jolrael, Empress of Beasts
+1 Kobold Taskmaster
+1 Krosan Cloudscraper
+1 Leviathan
+1 Lightning Angel
+1 Lord of Atlantis
+1 Merfolk Assassin
+1 Merieke Ri Berit
+1 Mindless Automaton
+1 Mirari
+1 Mistform Ultimus
+1 Moorish Cavalry
+1 Mystic Enforcer
+1 Mystic Snake
+1 Nicol Bolas
+1 Orcish Librarian
+1 Orgg
+1 Ovinomancer
+1 Pandemonium
+1 Pendelhaven
+1 Pirate Ship
+1 Prodigal Sorcerer
+1 Psionic Blast
+1 Resurrection
+1 Sacred Mesa
+1 Safe Haven
+1 Scragnoth
+1 Sengir Autocrat
+1 Serrated Arrows
+1 Shadow Guildmage
+1 Shadowmage Infiltrator
+1 Sindbad
+1 Sol'kanar the Swamp King
+1 Soltari Priest
+1 Soul Collector
+1 Spike Feeder
+1 Spined Sliver
+1 Spitting Slug
+1 Squire
+1 Stormbind
+1 Stormscape Familiar
+1 Stupor
+1 Suq'Ata Lancer
+1 Swamp Mosquito
+1 Teferi's Moat
+1 Thallid
+1 The Rack
+1 Thornscape Battlemage
+1 Tormod's Crypt
+1 Tribal Flames
+1 Twisted Abomination
+1 Uncle Istvan
+1 Undead Warchief
+1 Undertaker
+1 Unstable Mutation
+1 Uthden Troll
+1 Valor
+1 Verdeloth the Ancient
+1 Vhati il-Dal
+1 Void
+1 Voidmage Prodigy
+1 Wall of Roots
+1 War Barge
+1 Whirling Dervish
+1 Whispers of the Muse
+1 Wildfire Emissary
+1 Willbender
+1 Witch Hunter
+1 Withered Wretch
+1 Zhalfirin Commander
