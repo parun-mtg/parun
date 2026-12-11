@@ -29,6 +29,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.WhichTurn as WhichTurn
+import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CastingRestriction" $ do
@@ -129,6 +130,13 @@ spec s = Spec.describe s "Parun.Codec.CastingRestriction" $ do
           )
       )
       " {\"type\":\"OnlyIf\",\"value\":{\"type\":\"Compares\",\"value\":{\"comparison\":\"AtLeast\",\"measured\":{\"type\":\"SpellsCast\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}},\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
+  -- Haakon, Stromgald Scourge's "but not from anywhere else" (CR 113.6f).
+  Spec.it s "OnlyFrom" $
+    Common.assertCodec
+      s
+      CastingRestriction.codec
+      (CastingRestriction.OnlyFrom Zone.Graveyard)
+      " {\"type\":\"OnlyFrom\",\"value\":\"Graveyard\"} "
   -- Soul Burn's "Spend only black and/or red mana on X" (CR 601.2h).
   Spec.it s "SpendOnlyOnX" $
     Common.assertCodec

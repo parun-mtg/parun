@@ -1704,24 +1704,16 @@ castZones = [Zone.Hand, Zone.Graveyard, Zone.Exile, Zone.Command, Zone.Library]
 permittedFrom :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Zone.Zone -> Bool
 permittedFrom pid oid face gs zone = case zone of
   -- CR 304.1 / 307.1: the rules' own allowance is worded "from their
-  -- hand", so the hand needs no permission of its own -- unless a rule takes
-  -- it away, which CR 702.127a's second static ability does: "this half of
-  -- this split card can't be cast from any zone other than a graveyard".
-  --
-  -- A PROHIBITION and so read here rather than as a CastingPermission: a
-  -- permission list can only add zones, and this one removes the zone every
-  -- card gets for free. It reads the FACE, which is how the rule's "this
-  -- half" scoping comes out right -- Dusk is castable from a hand and Dawn
-  -- is not, off the same card.
+  -- hand", so the hand needs no permission of its own. A prohibition taking
+  -- it away (CR 702.127a's second static ability, Haakon's "but not from
+  -- anywhere else") is printedRestrictionsOk's, which every cast road asks.
   --
   -- WHOSE hand, which zoneCandidates no longer answers: that list offers
   -- every player's, so rule 304.1's "their hand" is this conjunct and a
   -- permission naming somebody else's (Sen Triplets) is the disjunct beside
   -- it; see #2169. CR 400.1 gives each player their own hand and CR 400.3
   -- keeps a card in its owner's, so the owner is the seat rule 304.1 names.
-  Zone.Hand ->
-    not (Keyword.hasAftermath (Face.keywordSet face))
-      && (ownedBy pid oid gs || PlayerEffect.mayCastFrom pid Zone.Hand oid gs)
+  Zone.Hand -> ownedBy pid oid gs || PlayerEffect.mayCastFrom pid Zone.Hand oid gs
   Zone.Graveyard -> permitsCastFromGraveyard pid oid face gs
   Zone.Exile -> permitsCastFromExile pid oid face gs
   -- CR 903.8: "a player may cast a commander they own from the command
@@ -2145,11 +2137,19 @@ controlsLegendaryCreatureOrPlaneswalker pid gs =
 -- The exile scenario "CR 305.9 a hidden Forest is played as the turn's land and
 -- never cast for free" proves it.
 --
+-- So does CR 702.127a's second static ability, "this half of this split card
+-- can't be cast from any zone other than a graveyard": the restriction a face
+-- with aftermath prints in one word. It reads the FACE, which is how the rule's "this half" comes out right -- Dusk is castable
+-- from a hand and Dawn is not, off the same card.
+--
 -- `spell` is Cost.asSpellProjected's answer on `gs`, as cardTimingOk takes it.
 printedRestrictionsOk :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
 printedRestrictionsOk spell pid oid name gs = case proposedFace oid name gs of
   Nothing -> False
-  Just face -> not (Card.isLand face) && all (restrictionMet pid oid gs) (Face.castingRestrictions (Projection.wipedFace spell face))
+  Just face ->
+    let wiped = Projection.wipedFace spell face
+        aftermath = if Keyword.hasAftermath (Face.keywordSet face) then [CastingRestriction.OnlyFrom Zone.Graveyard] else []
+     in not (Card.isLand face) && all (restrictionMet pid oid gs) (Face.castingRestrictions wiped <> aftermath)
 
 -- The symbol a printed "Spend only [colour] mana on X" pays the spell's X as
 -- (CastingRestriction.SpendOnlyOnX), read as `printedRestrictionsOk` reads the
@@ -2214,6 +2214,11 @@ restrictionMet pid oid gs restriction =
         -- the card is still where it lies. Illusory Angel;
         -- data/scenarios/illusory-angel-* prove it.
         CastingRestriction.OnlyIf condition -> ActivationRestriction.onlyIfHolds pid oid gs condition
+        -- CR 113.6f, against the board before CR 601.2a's move, where the card
+        -- still lies: so an effect's offer (castableWhenOffered) is refused as
+        -- the ordinary action is, Haakon's ruling naming Spelljack's. A card
+        -- outside the game lies in no zone and is refused too.
+        CastingRestriction.OnlyFrom zone -> Game.zoneOf oid gs == Just zone
         -- A payment rule, not a gate: `xConfinement` hands it to Cost.confineX.
         CastingRestriction.SpendOnlyOnX _ -> True
         -- A payment rule, not a gate: Cost.withSpendRules lays it on every

@@ -495,6 +495,7 @@ castingRestrictionNames asking x = case x of
   CastingRestriction.DuringTurn turnScope -> turnScopeNames asking turnScope
   CastingRestriction.NotDuringFirstTurns _turns -> mempty
   CastingRestriction.OnlyIf condition -> conditionNames asking condition
+  CastingRestriction.OnlyFrom _zone -> mempty
   CastingRestriction.SpendOnlyOnX _color -> mempty
   CastingRestriction.SpendOnly _specified -> mempty
 

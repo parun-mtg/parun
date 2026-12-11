@@ -10,6 +10,7 @@ import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.Zone as Zone
 
 -- | CR 601.3's PROHIBITION half -- a rule or effect that stops a player casting a
 -- spell -- printed on a card about itself (Rally the Troops).
@@ -116,6 +117,9 @@ data CastingRestriction
     NotDuringFirstTurns Natural.Natural
   | -- | CR 601.3: castable only if this condition holds (Illusory Angel).
     OnlyIf Condition.Condition
+  | -- | CR 601.3 / 113.6f: castable from this zone and no other (Haakon,
+    -- Stromgald Scourge's graveyard).
+    OnlyFrom Zone.Zone
   | -- | CR 601.2h: each mana spent on the spell's X pays as this symbol -- {B}
     -- for Consume Spirit's "Spend only black mana on X", {B/R} for Soul Burn's
     -- "black and/or red". A payment rule, not a gate: Parun.Engine.Cost.confineX
