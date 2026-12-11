@@ -3824,6 +3824,9 @@ costComponentFilters component = case component of
   -- CR 702.174a names an opponent rather than an object, so this component
   -- carries no Filter either.
   CostComponent.OpponentGainsLife _ -> []
+  CostComponent.AddMana _ -> []
+  -- Herald of Leshrac's "a land you don't control".
+  CostComponent.GainControl f -> [f]
   CostComponent.ChooseOpponent _ -> []
   CostComponent.ChooseSubtype _ -> []
   CostComponent.Waterbend _ -> []

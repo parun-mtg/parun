@@ -190,6 +190,8 @@ component self named c =
           onto <- some 1 permanent =<< Filter.phrase f named
           [Text.pack "Put " <> placed <> Text.pack " on " <> onto]
         CostComponent.OpponentGainsLife n -> [Text.pack ("An opponent gains " <> show n <> " life")]
+        CostComponent.AddMana t -> [Text.pack "Add " <> braced (manaType t)]
+        CostComponent.GainControl f -> fmap (Text.pack "Gain control of " <>) (some 1 permanent =<< Filter.phrase f named)
         CostComponent.PutCountersOnPayer (CountersOnPayer.MkCountersOnPayer kind n) ->
           fmap (Text.pack "Get " <>) (counted (playerCounterWord kind <> Text.pack " ") (toInteger n))
         -- A loyalty symbol, its minus a minus sign (CR 107.7, CR 606.4).

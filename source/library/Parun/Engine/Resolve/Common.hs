@@ -79,7 +79,6 @@ import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.ActiveReplacement as ActiveReplacement
-import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Ante as Ante
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
@@ -115,7 +114,6 @@ import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
-import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.ControlSlots as ControlSlots
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -265,7 +263,6 @@ import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.Settle as Settle
-import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
@@ -5438,36 +5435,15 @@ installControl legal resolving controller source recipient duration ref mSlot gs
           -- CR 611.2b: the duration never started, so nothing is stored and
           -- control never changed.
           Nothing -> gs
-          Just expiry ->
-            -- CR 613.1b / 608.2h: the new controller is baked in now. CR 302.6
-            -- re-Sicks it, unless control does not actually move, which is why
-            -- the question is asked PER OBJECT and against the PROJECTED
-            -- controller rather than against Object.owner.
-            --
-            -- CR 611.2c: one stored effect over the frozen id set.
-            --
-            -- CR 611.2b: a duration that has yet to begin moves nothing now;
-            -- Engine.checkControlContinuity re-Sicks once a later instruction
-            -- begins it.
-            let (ts, gs1) = Game.freshTimestamp gs
-                eff =
-                  ContinuousEffect.MkContinuousEffect
-                    { ContinuousEffect.source = source,
-                      ContinuousEffect.timestamp = ts,
-                      ContinuousEffect.expiry = expiry,
-                      ContinuousEffect.modification = Modification.SetController recipient,
-                      ContinuousEffect.affected = Affected.TheseObjects (Set.fromList targets)
-                    }
-                sicken o = o {Object.sickness = Sickness.Sick}
-                moved = if Expiry.unbegun expiry then [] else filter (\oid -> Projection.controllerOf oid gs /= Just recipient) targets
-             in objectsBound
-                  resolving
-                  mSlot
-                  targets
-                  gs1
-                    { GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored gs1)},
-                      GameState.objects = foldr (Map.adjust sicken) (GameState.objects gs1) moved
-                    }
+          -- CR 613.1b / 608.2h: the new controller is baked in now. CR 302.6
+          -- re-Sicks it, unless control does not actually move, which is why
+          -- Cost.storeControl asks PER OBJECT and against the PROJECTED
+          -- controller rather than against Object.owner.
+          --
+          -- CR 611.2b: a duration that has yet to begin moves nothing now;
+          -- Engine.checkControlContinuity re-Sicks once a later instruction
+          -- begins it.
+          Just expiry -> objectsBound resolving mSlot targets (Cost.storeControl source recipient expiry targets gs)
 
 -- CR 701.12a / 701.12b: the two objects a control exchange runs between, each
 -- with its controller now, or Nothing where the exchange does nothing --

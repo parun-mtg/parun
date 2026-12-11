@@ -19,6 +19,7 @@ import qualified Parun.Types.ExilePermanents as ExilePermanents
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.ManaCostSource as ManaCostSource
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
@@ -263,6 +264,12 @@ data CostComponent keyword
   | -- | CR 119.3 as a cost / Wall of Shards: an opponent the payer chooses gains
     -- this much life; CR 119.7 makes it unpayable toward one who can't.
     OpponentGainsLife Natural.Natural
+  | -- | CR 106.3 as a cost / Braid of Fire: the paying player adds one mana of
+    -- this type, which CR 605.5a leaves off the mana-ability road.
+    AddMana ManaType.ManaType
+  | -- | CR 613.1b as a cost / Herald of Leshrac: the paying player gains control,
+    -- indefinitely, of one permanent matching the Filter, which the payer chooses.
+    GainControl (Filter.Filter keyword)
   | -- | CR 702.174a as a cost / Scrapshooter: the paying player chooses an
     -- opponent to promise this gift to, recorded on the object the cost is on in
     -- Object.chosenPlayers so that CR 400.7d's exception carries it to the

@@ -18,6 +18,7 @@ import qualified Parun.Codec.ExilePermanents as ExilePermanents
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Gift as Gift
 import qualified Parun.Codec.ManaCostSource as ManaCostSource
+import qualified Parun.Codec.ManaType as ManaType
 import qualified Parun.Codec.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Codec.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Codec.MoveThisFrom as MoveThisFrom
@@ -88,6 +89,8 @@ codec keywordCodec =
         },
       Arm.nullary "FlipCoin" CostComponent.FlipCoin,
       Arm.payload "OpponentGainsLife" Common.natural CostComponent.OpponentGainsLife (\x -> case x of CostComponent.OpponentGainsLife y -> Just y; _ -> Nothing),
+      Arm.payload "AddMana" ManaType.codec CostComponent.AddMana (\x -> case x of CostComponent.AddMana y -> Just y; _ -> Nothing),
+      Arm.payload "GainControl" (Filter.codec keywordCodec) CostComponent.GainControl (\x -> case x of CostComponent.GainControl y -> Just y; _ -> Nothing),
       Arm.payload "MoveThisFrom" MoveThisFrom.codec CostComponent.MoveThisFrom (\x -> case x of CostComponent.MoveThisFrom y -> Just y; _ -> Nothing),
       Arm.payload "MoveCardsFromGraveyard" (MoveCardsFromGraveyard.codec keywordCodec) CostComponent.MoveCardsFromGraveyard (\x -> case x of CostComponent.MoveCardsFromGraveyard y -> Just y; _ -> Nothing),
       Arm.payload "ExileMaterials" (ExileMaterials.codec keywordCodec) CostComponent.ExileMaterials (\x -> case x of CostComponent.ExileMaterials y -> Just y; _ -> Nothing),
@@ -142,6 +145,8 @@ tagOf x = case x of
   CostComponent.Forage {} -> "Forage"
   CostComponent.FlipCoin {} -> "FlipCoin"
   CostComponent.OpponentGainsLife {} -> "OpponentGainsLife"
+  CostComponent.AddMana {} -> "AddMana"
+  CostComponent.GainControl {} -> "GainControl"
   CostComponent.MoveThisFrom {} -> "MoveThisFrom"
   CostComponent.MoveCardsFromGraveyard {} -> "MoveCardsFromGraveyard"
   CostComponent.ExileMaterials {} -> "ExileMaterials"

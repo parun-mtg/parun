@@ -42,6 +42,7 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCostSource as ManaCostSource
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
@@ -315,6 +316,20 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       codec
       (CostComponent.OpponentGainsLife 1)
       " {\"type\":\"OpponentGainsLife\",\"value\":1} "
+  -- Braid of Fire's "Add {R}".
+  Spec.it s "AddMana" $
+    Common.assertCodec
+      s
+      codec
+      (CostComponent.AddMana (ManaType.Colored Color.Red))
+      " {\"type\":\"AddMana\",\"value\":{\"type\":\"Colored\",\"value\":\"Red\"}} "
+  -- Herald of Leshrac's "Gain control of a land you don't control".
+  Spec.it s "GainControl" $
+    Common.assertCodec
+      s
+      codec
+      (CostComponent.GainControl (Filter.HasCardType CardType.Land))
+      " {\"type\":\"GainControl\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
   -- CR 406.2's halves: the one that names the object the cost is on, from a
   -- graveyard or off the battlefield, and the one that names a count and a
   -- criterion.

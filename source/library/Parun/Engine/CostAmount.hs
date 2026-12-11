@@ -110,6 +110,8 @@ traverseAmount f component = case component of
   -- CR 702.174a's cost names no X.
   CostComponent.ChooseOpponent _ -> pure component
   CostComponent.OpponentGainsLife _ -> pure component
+  CostComponent.AddMana _ -> pure component
+  CostComponent.GainControl _ -> pure component
   CostComponent.ChooseSubtype _ -> pure component
   CostComponent.WaterbendInstead _ -> pure component
   CostComponent.TapInsteadOfMana _ -> pure component

@@ -137,6 +137,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MayPass as MayPass
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
@@ -786,6 +787,21 @@ costPart n =
         "DiscardHand" -> Right (Right (CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Every, DiscardCards.whichCards = Filter.And [], DiscardCards.selection = CardSelection.ByChoice, DiscardCards.sharing = Nothing}))
         "DiscardACard" -> Right (Right (CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Exactly (CostAmount.Fixed 1), DiscardCards.whichCards = Filter.And [], DiscardCards.selection = CardSelection.ByChoice, DiscardCards.sharing = Nothing}))
         "DiscardACardAtRandom" -> Right (Right (CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Exactly (CostAmount.Fixed 1), DiscardCards.whichCards = Filter.And [], DiscardCards.selection = CardSelection.AtRandom, DiscardCards.sharing = Nothing}))
+        -- Braid of Fire's "Add {R}".
+        "AddMana" -> do
+          p <- Node.child n
+          t <- case Node.tag p of
+            "ManaProduceW" -> Right (ManaType.Colored Color.White)
+            "ManaProduceU" -> Right (ManaType.Colored Color.Blue)
+            "ManaProduceB" -> Right (ManaType.Colored Color.Black)
+            "ManaProduceR" -> Right (ManaType.Colored Color.Red)
+            "ManaProduceG" -> Right (ManaType.Colored Color.Green)
+            "ManaProduceC" -> Right ManaType.Colorless
+            _ -> Node.untranslated p
+          Right (Right (CostComponent.AddMana t))
+        "GainControlOfAPermanent" -> do
+          f <- Node.argument n >>= permanents outermost
+          Right (Right (CostComponent.GainControl f))
         "PutACardFromHandOnTopOfLibrary" -> Right (Right (CostComponent.MoveCardsFromHand MoveCardsFromHand.MkMoveCardsFromHand {MoveCardsFromHand.count = CostAmount.Fixed 1, MoveCardsFromHand.whichCards = Filter.And [], MoveCardsFromHand.destination = CostDestination.LibraryTop}))
         _ -> Node.untranslated n
 
