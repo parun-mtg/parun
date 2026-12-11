@@ -12,5 +12,7 @@
   carried out none of them.
 - **Rejected**: Counting every instruction to venture: the restriction is on
   the act, and a player who could choose no dungeon did not perform it.
-- **Site**: `Parun.Engine.PlayerEffect.prohibitsMore`'s Venture count.
+- **Site**: `Parun.Engine.PlayerEffect.prohibitsMore`'s Venture count, proved
+  by the scenario
+  `cr-701-49a-keen-eared-sentry-does-not-count-a-venture-that-entered-no-dungeon`.
 - **Issue**: none.

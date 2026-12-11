@@ -4,7 +4,9 @@
   turn order. A player who takes a Topsy Turvy mid-round reverses that order.
   Does the rest of the round follow the order fixed as the round began, or the
   order now?
-- **Rules**: CR 101.4, 608.2f, 611.3a; CR of 2026-11-06.
+- **Rules**: CR 101.4, 608.2f, 611.3a; Thieves' Auction's ruling of
+  2004-10-04 has players choose in turn order without saying when it is read.
+  CR of 2026-11-06.
 - **Decision**: The order now. Each next chooser is the first player who has
   not yet chosen this round, in the turn order read from the player who just
   chose.

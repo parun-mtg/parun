@@ -4,8 +4,9 @@
   up 20 and Wall of Fortune rerolls it to 4. Did its roller roll a natural 20?
   And does a reroll to 20 trigger once or twice, the reroll being a roll of its
   own (Pippa, Duchess of Dice's ruling)?
-- **Rules**: CR 706.2, 706.2b, 603.2; Critical Hit has no ruling; CR of
-  2026-11-06.
+- **Rules**: CR 706.2, 706.2b, 603.2; Critical Hit has no ruling, and Grave
+  Endeavor's of 2021-07-23 restates CR 706.2's natural result without
+  reaching a reroll; CR of 2026-11-06.
 - **Decision**: Yes, and once. Each roll, the original and each reroll, is
   read once at the face it came up: CR 706.2's natural result is the face
   "before any modifiers", CR 706.2b files a reroll among the modifiers, and the

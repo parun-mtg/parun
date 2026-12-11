@@ -5,7 +5,10 @@
   reroll came up, or the die's final result once CR 706.2b's later adjustments
   (Night Shift of the Living Dead) apply to the original roll? And does Night
   Shift's "whenever you roll a 6" read a reroll the same way?
-- **Rules**: CR 706.2, 706.2b, 603.2; no ruling; CR of 2026-11-06.
+- **Rules**: CR 706.2, 706.2b, 603.2; Grave Endeavor's ruling of 2021-07-23
+  reads a "result" after modifications, without saying which roll a modifier
+  after a reroll modifies; Farideh has no ruling, and Night Shift of the
+  Living Dead's and Wall of Fortune's don't reach it. CR of 2026-11-06.
 - **Decision**: The number the reroll came up, for both. A later reroll of the
   die, like an adjustment, modifies the original roll, whose own trigger reads
   the final result. So 3 rerolled to 6 then to 2 is one roll of a 6, and 6
