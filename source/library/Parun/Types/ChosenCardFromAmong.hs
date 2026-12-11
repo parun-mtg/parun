@@ -23,7 +23,7 @@ import qualified Parun.Types.TotalCap as TotalCap
 -- Commune with the Gods' revealed five (CR 701.20a), Carth the Lion's looked-at
 -- seven (CR 701.20e) -- and where those cards are is whatever the effect that
 -- bound them left them. A library batch is the case no zone-keyed arm can reach:
--- Parun.Types.ObjectRef.EachCardInYourLibrary's filtered sweep names every match
+-- Parun.Types.ObjectRef.EachCardInLibrary's filtered sweep names every match
 -- in the whole zone rather than the handful an earlier clause bound, and
 -- Parun.Types.ObjectRef.TopOfLibraryUntil's walk stops at the match that completes
 -- its count rather than collecting every one of them.

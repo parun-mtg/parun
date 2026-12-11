@@ -12,6 +12,7 @@ import qualified Parun.Codec.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Codec.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Codec.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Codec.EachCardInHand as EachCardInHand
+import qualified Parun.Codec.EachCardInLibrary as EachCardInLibrary
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.FromAnywhere as FromAnywhere
 import qualified Parun.Codec.Keyword as Keyword
@@ -39,15 +40,10 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 -- was waiting on. The wire format is unchanged by that conversion -- the same
 -- tags, emitted identically -- and what it adds is the schema.
 --
--- 'EachCardInGraveyard', 'EachCardInHand', 'EachCardInExiledPile', 'TopOfLibrary', 'TopOfLibraryUntil', 'ChosenCardInGraveyard',
+-- 'EachCardInGraveyard', 'EachCardInHand', 'EachCardInLibrary', 'EachCardInExiledPile', 'TopOfLibrary', 'TopOfLibraryUntil', 'ChosenCardInGraveyard',
 -- 'ChosenCardInHand', 'ChosenCardFromAmong', 'EachCardFromAmong', 'RandomCard', 'RandomCardInGraveyard',
 -- 'FromAnywhere', 'ChosenPermanents' and 'Players' each carry a payload record of their own (#1464), so no arm here writes a
 -- positional array.
---
--- 'EachCardInYourLibrary' takes an OPTIONAL payload: the bare tag is the whole
--- library (CR 400.12), and a value narrows it to the cards a printing's own
--- words name. The widening left the printings written before it on the bare
--- tag, so it changed no card on the wire.
 codec :: Codec.Codec ObjectRef.ObjectRef
 codec =
   let -- Written once so the encoder, the decoder and the schema cannot disagree
@@ -60,7 +56,7 @@ codec =
           Arm.payload "EachCardInGraveyard" EachCardInGraveyard.codec ObjectRef.EachCardInGraveyard (\x -> case x of ObjectRef.EachCardInGraveyard y -> Just y; _ -> Nothing),
           Arm.nullary "EachCardInYourHand" ObjectRef.EachCardInYourHand,
           Arm.payload "EachCardInHand" EachCardInHand.codec ObjectRef.EachCardInHand (\x -> case x of ObjectRef.EachCardInHand y -> Just y; _ -> Nothing),
-          Arm.optionalPayload "EachCardInYourLibrary" filterCodec ObjectRef.EachCardInYourLibrary (\x -> case x of ObjectRef.EachCardInYourLibrary y -> Just y; _ -> Nothing),
+          Arm.payload "EachCardInLibrary" EachCardInLibrary.codec ObjectRef.EachCardInLibrary (\x -> case x of ObjectRef.EachCardInLibrary y -> Just y; _ -> Nothing),
           Arm.payload "EachCard" filterCodec ObjectRef.EachCard (\x -> case x of ObjectRef.EachCard y -> Just y; _ -> Nothing),
           Arm.payload "EachCardInExiledPile" EachCardInExiledPile.codec ObjectRef.EachCardInExiledPile (\x -> case x of ObjectRef.EachCardInExiledPile y -> Just y; _ -> Nothing),
           Arm.optionalPayload "EachCardEncodedOnSource" filterCodec ObjectRef.EachCardEncodedOnSource (\x -> case x of ObjectRef.EachCardEncodedOnSource y -> Just y; _ -> Nothing),
@@ -101,7 +97,7 @@ tagOf x = case x of
   ObjectRef.EachCardInGraveyard {} -> "EachCardInGraveyard"
   ObjectRef.EachCardInYourHand {} -> "EachCardInYourHand"
   ObjectRef.EachCardInHand {} -> "EachCardInHand"
-  ObjectRef.EachCardInYourLibrary {} -> "EachCardInYourLibrary"
+  ObjectRef.EachCardInLibrary {} -> "EachCardInLibrary"
   ObjectRef.EachCard {} -> "EachCard"
   ObjectRef.EachCardInExiledPile {} -> "EachCardInExiledPile"
   ObjectRef.EachCardEncodedOnSource {} -> "EachCardEncodedOnSource"

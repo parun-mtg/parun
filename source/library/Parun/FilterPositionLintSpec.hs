@@ -2748,6 +2748,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Sphinx Ambassador", 1), -- its move clause's gate
         ("Diviner's Lockbox", 1), -- its sacrifice clause's gate
         ("Magus of the Scroll", 1), -- its damage clause's gate
+        ("Mindblaze", 1), -- its damage clause's gate
         ("Tamiyo, Collector of Tales", 1), -- its +1's move from among the revealed cards
         ("The Stone Brain", 1), -- its own search, Ancient Vendetta's shape
         ("Curse of Silence", 2), -- Anointed Peacekeeper's tax and its trigger condition
@@ -5041,27 +5042,29 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "the control: Spellwild Ouphe as printed is accepted" (length (found face)) 0
     Spec.assertEqWith s "a planted TargetsSource matching is seen" (length (found planted)) 1
   -- Parun.Types.ChooseNumber's selection at random reads a bound and no
-  -- chooser: every random number printed ranges from 0 to a stated most, and
-  -- nobody chooses it.
-  Spec.it s "no card writes a random ChooseNumber with no bound or a chooser" $ do
+  -- chooser or floor: every random number printed ranges from 0 to a stated
+  -- most, and nobody chooses it.
+  Spec.it s "no card writes a random ChooseNumber with no bound, a chooser or a floor" $ do
     ps <- S.allPrintings s corpus
     jaya <- S.printingOf s registry "Jaya Ballard Avatar"
     let randoms face = do
           Effect.ChooseNumber n <- CardSpec.cardAuthoredEffects face
           Monad.guard (ChooseNumber.selection n == CardSelection.AtRandom)
           pure n
-        unprinted n = Maybe.isNothing (ChooseNumber.upTo n) || ChooseNumber.chooser n /= PlayerRef.Relative PlayerRelation.You
+        unprinted n = Maybe.isNothing (ChooseNumber.upTo n) || ChooseNumber.chooser n /= PlayerRef.Relative PlayerRelation.You || ChooseNumber.least n /= 0
         found = filter unprinted . randoms
         offenders = filter (CardSpec.anyFace (not . null . found) . Printing.card) ps
-    Spec.assertEqWith s "no card writes either" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "no card writes any" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: Jaya's random number is read, and each shape planted is seen.
     Spec.assertEqWith s "Jaya's random number is read" (length (randoms (S.combinedFace jaya))) 1
     let plant n = (S.combinedFace jaya) {Face.spell = Mint.oneModeTargeting Map.empty (Seq.singleton (Effect.ChooseNumber n))}
         number = SlotName.MkSlotName (Text.pack "number")
-        unbounded = ChooseNumber.MkChooseNumber number Nothing (PlayerRef.Relative PlayerRelation.You) CardSelection.AtRandom
-        chosen = ChooseNumber.MkChooseNumber number (Just (Quantity.Type.Literal 4)) (PlayerRef.InSlot number) CardSelection.AtRandom
+        unbounded = ChooseNumber.MkChooseNumber number 0 Nothing (PlayerRef.Relative PlayerRelation.You) CardSelection.AtRandom
+        chosen = ChooseNumber.MkChooseNumber number 0 (Just (Quantity.Type.Literal 4)) (PlayerRef.InSlot number) CardSelection.AtRandom
+        floored = ChooseNumber.MkChooseNumber number 1 (Just (Quantity.Type.Literal 4)) (PlayerRef.Relative PlayerRelation.You) CardSelection.AtRandom
     Spec.assertEqWith s "a planted unbounded random number is seen" (length (found (plant unbounded))) 1
     Spec.assertEqWith s "a planted random number with a chooser is seen" (length (found (plant chosen))) 1
+    Spec.assertEqWith s "a planted random number with a floor is seen" (length (found (plant floored))) 1
   -- Parun.Types.ChooseGroup's selection at random reads piles and nothing
   -- else: every random group printed is a pile nobody chooses, about no object.
   Spec.it s "no card writes a random ChooseGroup over sectors, with a chooser or about an object" $ do

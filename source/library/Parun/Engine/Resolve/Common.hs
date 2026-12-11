@@ -967,7 +967,7 @@ askingObjects offered forKind resolving source controller legal chosen ref =
         ObjectRef.EachCardInGraveyard _ -> swept
         ObjectRef.EachCardInYourHand -> swept
         ObjectRef.EachCardInHand _ -> swept
-        ObjectRef.EachCardInYourLibrary _ -> swept
+        ObjectRef.EachCardInLibrary _ -> swept
         ObjectRef.EachCard _ -> swept
         ObjectRef.EachCardInExiledPile _ -> swept
         ObjectRef.EachCardEncodedOnSource _ -> swept
@@ -1359,7 +1359,7 @@ objectRefRecipients legal resolving controller source gs ref = case ref of
   ObjectRef.EachCardInGraveyard {} -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
   ObjectRef.EachCardInYourHand -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
   ObjectRef.EachCardInHand {} -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
-  ObjectRef.EachCardInYourLibrary _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+  ObjectRef.EachCardInLibrary _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
   ObjectRef.EachCard _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
   ObjectRef.EachCardInExiledPile _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
   ObjectRef.EachCardEncodedOnSource {} -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)

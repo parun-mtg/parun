@@ -1652,7 +1652,7 @@ questionOf ref = case ref of
   ObjectRef.EachCardInGraveyard {} -> Nothing
   ObjectRef.EachCardInYourHand -> Nothing
   ObjectRef.EachCardInHand {} -> Nothing
-  ObjectRef.EachCardInYourLibrary {} -> Nothing
+  ObjectRef.EachCardInLibrary {} -> Nothing
   ObjectRef.EachCard _ -> Nothing
   ObjectRef.EachCardInExiledPile _ -> Nothing
   ObjectRef.EachCardEncodedOnSource {} -> Nothing
@@ -5354,7 +5354,7 @@ movesAtMostOne ref = case ref of
   ObjectRef.EachCardInGraveyard {} -> False
   ObjectRef.EachCardInYourHand -> False
   ObjectRef.EachCardInHand {} -> False
-  ObjectRef.EachCardInYourLibrary {} -> False
+  ObjectRef.EachCardInLibrary {} -> False
   ObjectRef.EachCard _ -> False
   -- CR 607.3 is what makes this one plural even where the card's own
   -- words are singular: an ability referring to "the exiled card" whose

@@ -33,7 +33,15 @@
                         "type": "MoveToZone",
                         "value": {
                           "ref": {
-                            "type": "EachCardInYourLibrary"
+                            "type": "EachCardInLibrary",
+                            "value": {
+                              "libraries": {
+                                "type": "Scoped",
+                                "value": {
+                                  "type": "You"
+                                }
+                              }
+                            }
                           },
                           "zone": "Exile"
                         }

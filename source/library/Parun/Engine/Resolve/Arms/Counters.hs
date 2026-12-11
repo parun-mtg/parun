@@ -1917,8 +1917,10 @@ payAny settle resolving source controller legal (PayAny.MkPayAny resource slot l
 -- 609.3 shortfall, not this prompt's. Bound even at zero, PayAny's
 -- reason.
 -- CR 608.2d: a player "can't choose an option that's illegal", so an answer
--- past the bound is clamped to it. A bound of zero leaves nothing to ask, and one
--- that cannot be evaluated binds nothing, Bolster's posture.
+-- past the bound, or below the floor (Mindblaze's "greater than 0"), is clamped
+-- to it. A bound at the floor leaves nothing to ask; one below it leaves no
+-- legal number and binds nothing (CR 101.3), as does one that cannot be
+-- evaluated, Bolster's posture.
 --
 -- The chooser is askedChooser's one seat (CR 608.2c / 800.4g); a reference
 -- naming none binds nothing (CR 101.3). At random nobody chooses: the
@@ -1927,7 +1929,7 @@ payAny settle resolving source controller legal (PayAny.MkPayAny resource slot l
 -- Unprinted: an unbounded random number, which binds nothing here;
 -- Parun.Types.ChooseNumber's selection names the lint keeping it out.
 chooseNumber :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChooseNumber.ChooseNumber -> Game.Type.Game ()
-chooseNumber resolving source controller legal (ChooseNumber.MkChooseNumber slot upTo chooser selection) = do
+chooseNumber resolving source controller legal (ChooseNumber.MkChooseNumber slot least upTo chooser selection) = do
   gs0 <- State.get
   let bound g = case upTo of
         Nothing -> Just Nothing
@@ -1946,10 +1948,10 @@ chooseNumber resolving source controller legal (ChooseNumber.MkChooseNumber slot
       Monad.forM_ asked $ \pid -> do
         gs <- State.get
         let ask most = do
-              answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor pid gs) pid resolving 0 NumberFloor.Least most)
-              bind (maybe answer (min answer) most)
+              answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor pid gs) pid resolving least NumberFloor.Least most)
+              bind (maybe id min most (max least answer))
         Monad.forM_ (bound gs) $ \most -> case most of
-          Just 0 -> bind 0
+          Just only | only <= least -> Monad.when (only == least) (bind only)
           _ -> ask most
 
 -- CR 608.2h: the quantity is read once, here, against the source -- its last
