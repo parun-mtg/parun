@@ -5144,7 +5144,8 @@ attackersInTheirLastTurn gs victim = Natural.length (filter (\attacking -> attac
 -- Wanderglyph's "attacked you or a planeswalker you control this turn". The
 -- defender is the one the declaration recorded, so "you control" is read as the
 -- attack was declared
--- (docs/decisions/whose-planeswalker-an-opponent-attacked-this-turn.md).
+-- (docs/decisions/whose-planeswalker-an-opponent-attacked-this-turn.md), proved by
+-- data/scenarios/sandswirl-wanderglyph/cr-508-5-sandswirl-wanderglyph-stops-an-opponent-who-took-the-planeswalker-they-attacked.json.
 -- Declarations only: CR 508.4's creature put onto the battlefield attacking
 -- never "attacked".
 attacked :: GameState.GameState -> AttackedDuring.AttackedDuring -> Set.Set AttackTargetKind.AttackTargetKind -> PlayerId.PlayerId -> PlayerId.PlayerId -> Bool
