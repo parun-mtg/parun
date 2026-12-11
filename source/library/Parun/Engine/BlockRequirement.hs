@@ -279,4 +279,4 @@ instances able candidates attackers gs =
       atoms (these, _, _) = these
       sets (_, these, _) = these
       exactSets (_, _, these) = these
-   in Requirement.gather (concatMap atoms gathered <> storedEach) (concatMap sets gathered <> storedBlockerGroups <> storedGroups) (concatMap exactSets gathered)
+   in Requirement.gather (concatMap atoms gathered <> storedEach) (concatMap sets gathered <> storedBlockerGroups <> storedGroups) (concatMap exactSets gathered) []

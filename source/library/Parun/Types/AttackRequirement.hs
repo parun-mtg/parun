@@ -14,8 +14,8 @@ import qualified Parun.Types.RequirementArity as RequirementArity
 -- Parun.Types.BlockRequirement, which argues why neither
 -- Parun.Types.StaticAbility nor Parun.Types.PlayerStaticAbility can hold a
 -- requirement. BlockRequirement carries BOTH of CR 509.1c's axes, because the
--- printings use both; this one carries all three of subject, object and CR
--- 508.1d's condition.
+-- printings use both; this one carries subject, object and both of CR
+-- 508.1d's conditions, on the game state and on the declaration.
 --
 -- Gathered LIVE from the battlefield on every read and never captured, so a
 -- Curse leaving the battlefield lifts its requirement with nothing to unwind.
@@ -57,6 +57,14 @@ data AttackRequirement = MkAttackRequirement
     -- identically worded shape, and Seton's Desire is the same threshold clause
     -- on that side.
     while :: Maybe Condition.Condition,
+    -- | CR 508.1d's second shape where the condition is the DECLARATION itself:
+    -- the requirement binds only a declaration in which a creature this names
+    -- attacks, and every other declaration obeys it. War's Toll's "if a creature
+    -- an opponent controls attacks". Nothing is the unconditioned requirement.
+    --
+    -- Unprinted: a value beside an `object` or beside RequirementArity.AnySubject,
+    -- refused by Parun.Codec.AttackRequirement.
+    ifAttacking :: Maybe Affected.Affected,
     -- | CR 508.1d counted: whether the sentence states one requirement per
     -- creature the subject names (Curse of the Nightly Hunt) or ONE over them
     -- all, obeyed by any single one of them (Seeker of Slaanesh's "each

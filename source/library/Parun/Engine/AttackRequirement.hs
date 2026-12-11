@@ -15,6 +15,7 @@ module Parun.Engine.AttackRequirement where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import qualified Data.Map as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -114,7 +115,11 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 instances :: [ObjectId.ObjectId] -> [AttackTarget.AttackTarget] -> GameState.GameState -> Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget)
 instances candidates targets gs =
   let gathered = gathering candidates targets gs
-   in Requirement.gather (concatMap (\(atoms, _, _) -> atoms) gathered) (concatMap (\(_, sets, _) -> sets) gathered) []
+   in Requirement.gather
+        (concatMap (\(atoms, _, _, _) -> atoms) gathered)
+        (concatMap (\(_, sets, _, _) -> sets) gathered)
+        []
+        (concatMap (\(_, _, _, conditionals) -> fmap (\(triggers, subjects, announcements) -> (Set.fromList triggers, List.genericLength subjects, announcements)) conditionals) gathered)
 
 -- CR 506.7: the candidates some per-creature requirement in force names, read
 -- off its SUBJECT axis alone. Not the creatures of `instances`' pairs: a
@@ -122,14 +127,22 @@ instances candidates targets gs =
 -- Siren's ruling) yet still requires the creature to attack. A requirement on
 -- the player (RequirementArity.AnySubject, Trove of Temptation) requires no
 -- creature. Proved by the Firkraag, Cunning Instigator scenario whose Alluring
--- Siren names a player the creature cannot attack (CR 803.1a).
-required :: [ObjectId.ObjectId] -> [AttackTarget.AttackTarget] -> GameState.GameState -> Set.Set ObjectId.ObjectId
-required candidates targets gs =
-  Set.fromList (concatMap (\(_, _, subjects) -> subjects) (gathering candidates targets gs))
+-- Siren names a player the creature cannot attack (CR 803.1a). A requirement
+-- conditioned on the declaration (War's Toll) requires its creatures only when
+-- `declared` holds one of its trigger creatures.
+required :: [ObjectId.ObjectId] -> [AttackTarget.AttackTarget] -> Set.Set ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
+required candidates targets declared gs =
+  let gathered = gathering candidates targets gs
+      triggered (triggers, _, _) = any (\(creature, _) -> Set.member creature declared) triggers
+   in Set.fromList
+        ( concatMap (\(_, _, subjects, _) -> subjects) gathered
+            <> concatMap (\(_, _, _, conditionals) -> concatMap (\entry@(_, subjects, _) -> if triggered entry then subjects else []) conditionals) gathered
+        )
 
 -- The walk behind `instances` and `required`: per requirement, its pairs, its
--- groups and the creatures its subject axis names.
-gathering :: [ObjectId.ObjectId] -> [AttackTarget.AttackTarget] -> GameState.GameState -> [([(ObjectId.ObjectId, AttackTarget.AttackTarget)], [Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget)], [ObjectId.ObjectId])]
+-- groups, the creatures its subject axis names, and, for one conditioned on the
+-- declaration, its trigger announcements, its creatures and their pairs.
+gathering :: [ObjectId.ObjectId] -> [AttackTarget.AttackTarget] -> GameState.GameState -> [([(ObjectId.ObjectId, AttackTarget.AttackTarget)], [Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget)], [ObjectId.ObjectId], [([(ObjectId.ObjectId, AttackTarget.AttackTarget)], [ObjectId.ObjectId], [(ObjectId.ObjectId, AttackTarget.AttackTarget)])])]
 gathering candidates targets gs =
   let -- Hoisted out of the walk as BlockRequirement.instances hoists them, and
       -- both unforced until some permanent actually declares a requirement.
@@ -142,7 +155,7 @@ gathering candidates targets gs =
       fromGrant source = mconcat (fmap (fromRequirement source []) (RuleAbilities.attackRequirements (grantedRules source)))
       fromPermanent source = case RuleAbilities.attackRequirements (Projection.ruleAbilitiesOf source gs) of
         -- Every permanent in almost every game.
-        [] -> ([], [], [])
+        [] -> ([], [], [], [])
         requirements ->
           -- The same two ability losses BlockRequirement.instances asks
           -- about: CR 305.7's basic-land subtype set, and CR 604.2 against a
@@ -163,7 +176,7 @@ gathering candidates targets gs =
               -- changes the words printed on THAT object, and the subject clause
               -- below is printed on the card stating the requirement.
               mconcat (fmap (fromRequirement source (Projection.readerTextChanges source gs)) requirements)
-            else ([], [], [])
+            else ([], [], [], [])
       -- One whole-board projection and one grant walk for the whole walk, both
       -- unforced until some permanent actually reaches `named`.
       pcs = Projection.projectAll gs
@@ -182,23 +195,35 @@ gathering candidates targets gs =
           gs
       -- CR 612.1: a hacked "Swamps attack each combat if able" requires Islands.
       fromRequirement source changes requirement =
-        let subject = AttackRequirement.subject requirement
-            creatures = filter (named source (if null changes then subject else Projection.rewriteAffected changes subject)) candidates
+        let rewrite affected = if null changes then affected else Projection.rewriteAffected changes affected
+            creatures = filter (named source (rewrite (AttackRequirement.subject requirement))) candidates
             announcements = do
               creature <- creatures
               target <- admissible source requirement
               pure (creature, target)
          in if not (inForce source changes requirement)
-              then ([], [], [])
+              then ([], [], [], [])
               else case AttackRequirement.arity requirement of
-                RequirementArity.EachSubject -> (announcements, [], creatures)
+                RequirementArity.EachSubject -> case AttackRequirement.ifAttacking requirement of
+                  Nothing -> (announcements, [], creatures, [])
+                  -- CR 508.1d's "attacks if some condition is met", the
+                  -- condition being that a creature `trigger` names attacks
+                  -- (War's Toll). Every candidate is the active player's, so
+                  -- the announcements of the ones it names are the whole of
+                  -- what triggers it.
+                  Just trigger ->
+                    let triggers = do
+                          creature <- filter (named source (rewrite trigger)) candidates
+                          target <- targets
+                          pure (creature, target)
+                     in ([], [], [], [(triggers, creatures, announcements)])
                 -- ONE group for the whole requirement, where the blocking twin
                 -- mints one per attacker its object axis names: this side's
                 -- object axis narrows WHOM to attack rather than naming a
                 -- second set of creatures, so every announcement obeying the
                 -- sentence belongs to the same group and attacking with any one
                 -- creature obeys it once.
-                RequirementArity.AnySubject -> ([], [Set.fromList announcements], [])
+                RequirementArity.AnySubject -> ([], [Set.fromList announcements], [], [])
       -- CR 508.1d's OBJECT axis. An unnarrowed requirement mints a pair per
       -- announcement CR 508.1b admits, so any announcement obeys it; a narrowed
       -- one mints only the announcements against the player it names, and
@@ -355,7 +380,8 @@ gathering candidates targets gs =
                   pure (creature, target)
                 else [],
               [],
-              if begun then creatures else []
+              if begun then creatures else [],
+              []
             )
       -- CR 701.15b, off the THIRD carrier (Object.goadedBy): a goaded creature
       -- "attacks each combat if able and attacks a player other than the
@@ -392,7 +418,8 @@ gathering candidates targets gs =
             fmap (\target -> (creature, target)) targets
               <> fmap (\target -> (creature, target)) (filter (\target -> target /= AttackTarget.OfPlayer goader && isPlayer target) targets),
           [],
-          Monad.guard (not (Set.null (Goad.goadedBy creature gs))) *> [creature]
+          Monad.guard (not (Set.null (Goad.goadedBy creature gs))) *> [creature],
+          []
         )
       isPlayer target = case target of
         AttackTarget.OfPlayer _ -> True

@@ -863,8 +863,32 @@ attackCeilingGiven limits alone barred candidates gs =
 -- attackCeilingGiven's search over the announcements `freely` admits and the
 -- requirement instances given, so couldAttack can ask it with costs left to
 -- its own check and a requirement of its own added.
+--
+-- CR 508.1d's requirements conditioned on the declaration (War's Toll,
+-- Requirement.conditional) are not monotone, so the search runs once per
+-- subset of their trigger sets left QUIET: those trigger atoms barred and their
+-- requirements obeyed whole, every other entry's pairs searched as pairs. Exact:
+-- the optimal declaration is one of the branch leaving quiet exactly the trigger
+-- sets it avoids, scoring its own count there; no branch scores a declaration
+-- above its own count; and each branch's witness is legal and re-scored by
+-- Requirement.met.
+-- The cost is a factor of two per DISTINCT trigger set. All quiet is tried
+-- first, so a tie keeps the declaration attacking least.
 ceilingUnder :: (ObjectId.ObjectId -> AttackTarget.AttackTarget -> Bool) -> Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget) -> CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> GameState.GameState -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget)
 ceilingUnder freely required limits alone barred candidates gs =
+  case Map.keys (Requirement.conditional required) of
+    [] -> ceilingPlain freely required limits alone barred candidates gs
+    triggers ->
+      let branch quiet = snd (ceilingPlain freely (Requirement.resolved (Set.fromList quiet) required) limits alone (Set.unions (barred : quiet)) candidates gs)
+          scored = fmap (\quiet -> let witness = branch quiet in (Requirement.met required (Set.fromList (Map.toList witness)), witness)) (reverse (List.subsequences triggers))
+          better best next = if fst next > fst best then next else best
+       in case scored of
+            [] -> ceilingPlain freely required limits alone barred candidates gs
+            first : rest -> (required, snd (List.foldl' better first rest))
+
+-- ceilingUnder with no requirement conditioned on the declaration.
+ceilingPlain :: (ObjectId.ObjectId -> AttackTarget.AttackTarget -> Bool) -> Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget) -> CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> GameState.GameState -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget)
+ceilingPlain freely required limits alone barred candidates gs =
   let targets = declarableTargets gs
       -- CR 802.3a's unscoped bounds as the announcements each counts, read once
       -- here rather than per `ceilingOver` call.
@@ -2723,8 +2747,11 @@ attackProposalAllowedGiven limits alone bound proposal gs =
 -- are the proof.
 --
 -- With no set-shaped restriction in force every candidate is in one: the
--- ceiling's declaration plus the candidate obeys no fewer requirements and
--- breaks no bound. Otherwise each candidate is put to ceilingUnder under a
+-- ceiling's declaration plus every candidate obeys no fewer requirements and
+-- breaks no bound. Every candidate and not just the one, for a requirement
+-- conditioned on the declaration (War's Toll): adding one creature can trigger
+-- it, and adding all obeys it, its object never being narrowed
+-- (Parun.Codec.AttackRequirement). Otherwise each candidate is put to ceilingUnder under a
 -- requirement on it alone, heavier than every other together: the maximum
 -- reaches that weight plus CR 508.1d's maximum exactly when a declaration
 -- containing the candidate attains CR 508.1d's maximum too.
@@ -3030,7 +3057,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
                           -- named as this declaration was judged, attacking or
                           -- not, read off the subject axis and not the pairs
                           -- (AttackRequirement.required).
-                          Combat.hadToAttack = Set.union (AttackRequirement.required candidates (declarableTargets gs) gs) (Combat.hadToAttack (TurnRegisters.combat (GameState.turn g)))
+                          Combat.hadToAttack = Set.union (AttackRequirement.required candidates (declarableTargets gs) (Set.fromList attacking) gs) (Combat.hadToAttack (TurnRegisters.combat (GameState.turn g)))
                         }
                   }
             }
