@@ -1283,9 +1283,9 @@ bakeAmount evaluate re =
         | Set.null (QuantitySlot.slots quantity) = Nothing
         | otherwise = Quantity.Type.Literal <$> evaluate quantity
    in case re of
-        ReplacementEffect.DamageR damage@DamageR.MkDamageR {DamageR.rewrite = DamageRewrite.PreventUpTo quantity}
+        ReplacementEffect.DamageR damage@DamageR.MkDamageR {DamageR.rewrite = DamageRewrite.PreventUpTo span_ quantity}
           | Just literal <- settled quantity ->
-              ReplacementEffect.DamageR damage {DamageR.rewrite = DamageRewrite.PreventUpTo literal}
+              ReplacementEffect.DamageR damage {DamageR.rewrite = DamageRewrite.PreventUpTo span_ literal}
         ReplacementEffect.DamageR damage@DamageR.MkDamageR {DamageR.rewrite = DamageRewrite.Scale (Scaling.AddMore quantity)}
           | Just literal <- settled quantity ->
               ReplacementEffect.DamageR damage {DamageR.rewrite = DamageRewrite.Scale (Scaling.AddMore literal)}

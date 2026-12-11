@@ -101,10 +101,13 @@
               "rewrite": {
                 "type": "PreventUpTo",
                 "value": {
-                  "type": "ObjectCounters",
-                  "value": {
-                    "type": "Age"
-                  }
+                  "amount": {
+                    "type": "ObjectCounters",
+                    "value": {
+                      "type": "Age"
+                    }
+                  },
+                  "span": "AcrossRecipients"
                 }
               }
             }

@@ -86,8 +86,10 @@
                               "rewrite": {
                                 "type": "PreventUpTo",
                                 "value": {
-                                  "type": "InSlot",
-                                  "value": "x"
+                                  "amount": {
+                                    "type": "InSlot",
+                                    "value": "x"
+                                  }
                                 }
                               }
                             }

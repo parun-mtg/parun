@@ -58,6 +58,7 @@ import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.Casualty as Casualty
+import qualified Parun.Types.CeilingSpan as CeilingSpan
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
@@ -824,7 +825,7 @@ expansionOf keyword = case keyword of
                           DamagePattern.boundRecipient = Nothing,
                           DamagePattern.whatAmount = Nothing
                         },
-                    DamageR.rewrite = DamageRewrite.PreventUpTo (Quantity.Literal (toInteger n)),
+                    DamageR.rewrite = DamageRewrite.PreventUpTo CeilingSpan.EachRecipient (Quantity.Literal (toInteger n)),
                     DamageR.riders = Seq.empty,
                     DamageR.optional = False
                   }

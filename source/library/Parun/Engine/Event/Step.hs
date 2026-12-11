@@ -287,7 +287,7 @@ applyInertly candidate rewrite event = do
     -- as Fog's does below.
     DamageRewrite.PreventAllBut _ -> pure ()
     -- CR 702.64a's ceiling stores nothing either, for the arm above's reason.
-    DamageRewrite.PreventUpTo _ -> pure ()
+    DamageRewrite.PreventUpTo _ _ -> pure ()
     -- Gisela's half stores nothing and carries no additional effect either.
     DamageRewrite.PreventHalf _ -> pure ()
     -- Fog's blanket prevention likewise carries nothing beyond the prevention:

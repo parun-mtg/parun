@@ -455,6 +455,8 @@ library
     Parun.Codec.CausedAct
     Parun.Codec.CausedActSpec
     Parun.Codec.CausedBy
+    Parun.Codec.CeilingSpan
+    Parun.Codec.CeilingSpanSpec
     Parun.Codec.ChangeCount
     Parun.Codec.ChangeCountSpec
     Parun.Codec.ChangeMode
@@ -2887,6 +2889,7 @@ library
     Parun.Types.Cause
     Parun.Types.CausedAct
     Parun.Types.CausedBy
+    Parun.Types.CeilingSpan
     Parun.Types.ChangeCount
     Parun.Types.ChangeMode
     Parun.Types.ChangeTargets
