@@ -13,6 +13,11 @@
             "attached": "fe",
             "card": "Pacifism",
             "label": "pac"
+          },
+          {
+            "card": "Freewind Equenaut",
+            "label": "fe2",
+            "ready": true
           }
         ],
         "name": "alice"
@@ -31,7 +36,7 @@
     "step": "PrecombatMain"
   },
   "description": "While enchanted, Freewind Equenaut taps to deal 2 damage to an attacking or blocking creature",
-  "note": "Bob attacks with Grizzly Bears; alice taps the enchanted Equenaut (the Pacifism does not stop an activated ability) to kill it.",
+  "note": "Bob attacks with Grizzly Bears; alice taps the enchanted Equenaut (the Pacifism does not stop an activated ability) to kill it. A second, unenchanted Equenaut has no such ability to activate.",
   "timeline": [
     {
       "do": {
@@ -40,6 +45,16 @@
         ]
       },
       "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Activate": {
+          "object": "$fe2"
+        }
+      },
       "step": "DeclareAttackers",
       "turn": 1
     },

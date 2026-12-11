@@ -282,7 +282,11 @@ steps context cs = case cs of
   (i, c) : (j, d) : rest
     | Clause.ifTaken d == Just (IfTaken.AnyTaken (NonEmpty.singleton i)) -> do
         (first, ms) <- clause context c
-        (body, ns) <- clause (noted context [c]) d {Clause.ifTaken = Nothing}
+        -- Free: the sacrificed source names itself again after "If you do,"
+        -- (Flame-Kin War Scout's "this creature deals 4 damage to that
+        -- creature").
+        let afterIt = noted context [c]
+        (body, ns) <- clause afterIt d {Clause.ifTaken = Nothing} <> clause afterIt {Target.earlier = filter (/= ObjectRef.InSlot Target.selfSlot) (Target.earlier afterIt)} d {Clause.ifTaken = Nothing}
         let low = lowered context body
             -- Free: another player's action reads "If the player does, they
             -- draw a card." (Skullknocker Ogre).

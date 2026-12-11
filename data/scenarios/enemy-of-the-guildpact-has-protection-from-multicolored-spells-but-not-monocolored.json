@@ -16,6 +16,10 @@
           {
             "card": "Mountain",
             "label": "m1"
+          },
+          {
+            "card": "Plains",
+            "label": "w1"
           }
         ],
         "hand": [
@@ -41,7 +45,8 @@
       "refuse": {
         "Cast": {
           "mana": [
-            "$m1"
+            "$m1",
+            "$w1"
           ],
           "object": "$bad",
           "targets": [
@@ -56,7 +61,8 @@
       "do": {
         "Cast": {
           "mana": [
-            "$m1"
+            "$m1",
+            null
           ],
           "object": "$good",
           "targets": [
