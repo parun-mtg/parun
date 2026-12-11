@@ -1,0 +1,41 @@
+{
+  "description": "CR 603.7b / 611.2b Giant Oyster shrinks the creature it holds each of alice's draw steps while it stays tapped, and strips the counters as it untaps",
+  "note": "Alice holds bob's tapped Hill Giant, not his tapped Grizzly Bears, which untaps, with the Oyster and keeps the Oyster tapped through turns 3 and 5, so each of her draw steps puts a -1/-1 counter on the Giant and it stays tapped through bob's untap steps. On turn 7 she untaps the Oyster: the clearing trigger removes both counters, her draw step adds none, and bob's turn 8 untap step untaps the Giant.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [{ "card": "Giant Oyster", "label": "oyster", "ready": true }],
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [{ "card": "Hill Giant", "label": "giant", "tapped": true }, { "card": "Grizzly Bears", "label": "bears", "tapped": true }],
+        "library": [{ "card": "Mountain" }, { "card": "Mountain" }, { "card": "Mountain" }, { "card": "Mountain" }, { "card": "Mountain" }]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$oyster", "ability": 0, "targets": ["$giant"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PostcombatMain", "player": "alice", "check": { "Counters": { "object": "$giant", "kind": { "type": "MinusOneMinusOne" }, "count": 0 } } },
+    { "turn": 2, "step": "Upkeep", "player": "bob", "check": { "Tapped": { "object": "$giant", "tapped": true } } },
+    { "turn": 2, "step": "DeclareAttackers", "player": "bob", "do": { "Attack": [] } },
+    { "turn": 2, "step": "Upkeep", "player": "bob", "check": { "Tapped": { "object": "$bears", "tapped": false } } },
+    { "turn": 3, "step": "Untap", "player": "alice", "do": { "Answer": { "prompt": "ChooseAnyNumberToUntap", "with": [] } } },
+    { "turn": 3, "step": "PrecombatMain", "player": "alice", "check": { "Counters": { "object": "$giant", "kind": { "type": "MinusOneMinusOne" }, "count": 1 } } },
+    { "turn": 4, "step": "Upkeep", "player": "bob", "check": { "Tapped": { "object": "$giant", "tapped": true } } },
+    { "turn": 4, "step": "DeclareAttackers", "player": "bob", "do": { "Attack": [] } },
+    { "turn": 5, "step": "Untap", "player": "alice", "do": { "Answer": { "prompt": "ChooseAnyNumberToUntap", "with": [] } } },
+    { "turn": 5, "step": "PrecombatMain", "player": "alice", "check": { "PowerToughness": { "object": "$giant", "power": 1, "toughness": 1 } } },
+    { "turn": 6, "step": "Upkeep", "player": "bob", "check": { "Tapped": { "object": "$giant", "tapped": true } } },
+    { "turn": 6, "step": "DeclareAttackers", "player": "bob", "do": { "Attack": [] } },
+    { "turn": 7, "step": "Untap", "player": "alice", "do": { "Answer": { "prompt": "ChooseAnyNumberToUntap", "with": ["$oyster"] } } },
+    { "turn": 7, "step": "DrawStep", "player": "alice", "check": { "Counters": { "object": "$giant", "kind": { "type": "MinusOneMinusOne" }, "count": 0 } } },
+    { "turn": 7, "step": "PrecombatMain", "player": "alice", "check": { "PowerToughness": { "object": "$giant", "power": 3, "toughness": 3 } } },
+    { "turn": 7, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": [] } },
+    { "turn": 8, "step": "Upkeep", "player": "bob", "check": { "Tapped": { "object": "$giant", "tapped": false } } }
+  ]
+}
