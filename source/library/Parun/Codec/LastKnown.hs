@@ -23,6 +23,7 @@ import qualified Parun.Codec.Object as Object
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.PlayerChoice as PlayerChoice
 import qualified Parun.Codec.PlayerId as PlayerId
+import qualified Parun.Codec.PrintingId as PrintingId
 import qualified Parun.Codec.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Codec.Recipient as Recipient
 import qualified Parun.Codec.Source as Source
@@ -69,6 +70,7 @@ codec = Fields.object $ do
   protector <- Fields.required "protector" (Common.maybe PlayerId.codec) LastKnown.protector
   paidCosts <- Fields.defaulted "paidCosts" Map.empty (Common.keyedList (Common.keyValue Keyword.codec (Common.keyedList (Common.keyValue KeywordInstance.codec Common.natural)))) LastKnown.paidCosts
   castUsing <- Fields.defaulted "castUsing" Nothing (Common.maybe Keyword.codec) LastKnown.castUsing
+  spliced <- Fields.defaulted "spliced" Seq.empty (Common.seq PrintingId.codec) LastKnown.spliced
   enteredUsing <- Fields.defaulted "enteredUsing" Nothing (Common.maybe Keyword.codec) LastKnown.enteredUsing
   prototyped <- Fields.defaulted "prototyped" False Common.boolean LastKnown.prototyped
   announcedX <- Fields.defaulted "announcedX" Nothing (Common.maybe Common.natural) LastKnown.announcedX
@@ -116,6 +118,7 @@ codec = Fields.object $ do
         LastKnown.protector = protector,
         LastKnown.paidCosts = paidCosts,
         LastKnown.castUsing = castUsing,
+        LastKnown.spliced = spliced,
         LastKnown.enteredUsing = enteredUsing,
         LastKnown.prototyped = prototyped,
         LastKnown.announcedX = announcedX,

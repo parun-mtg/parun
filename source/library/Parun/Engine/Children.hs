@@ -786,6 +786,7 @@ anchorChildren children anchor = case anchor of
   Anchor.AnyObject pool inclusion group -> Anchor.AnyObject <$> anchorPoolChildren children pool <*> pure inclusion <*> nest children group
   Anchor.YourCommander -> pure anchor
   Anchor.Host -> pure anchor
+  Anchor.Spliced name -> fmap Anchor.Spliced (slot children SlotArity.Many name)
 
 -- | A group anchor's pool's children: the slot it ranges over, read at MANY.
 anchorPoolChildren :: (Applicative f) => Children keyword f -> AnchorPool.AnchorPool -> f AnchorPool.AnchorPool
