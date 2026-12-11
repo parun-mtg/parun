@@ -63,7 +63,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 509.1a, 603.2, 502.3: Vertigo Spawn's block trigger taps the creature it blocks, and that creature doesn't untap during its controller's next untap step",
+  "description": "CR 509.1, 603.2, 502.3: Vertigo Spawn's block trigger taps the creature it blocks, and that creature doesn't untap during its controller's next untap step",
   "note": "Vigilance keeps the Knight of Meadowgrain untapped on attacking, so it is tapped only by the trigger. Unblocked Grizzly Bears untaps on turn 3; the blocked Knight does not.",
   "timeline": [
     {

@@ -19,30 +19,6 @@
           {
             "card": "Savannah Lions",
             "label": "white"
-          },
-          {
-            "card": "Mountain",
-            "label": "m"
-          },
-          {
-            "card": "Forest",
-            "label": "f"
-          },
-          {
-            "card": "Island",
-            "label": "i1"
-          },
-          {
-            "card": "Island",
-            "label": "i2"
-          },
-          {
-            "card": "Island",
-            "label": "i3"
-          },
-          {
-            "card": "Island",
-            "label": "i4"
           }
         ],
         "hand": [
@@ -71,7 +47,7 @@
             "card": "Island"
           }
         ],
-        "manaPool": "RGUU",
+        "manaPool": "RGUUUU",
         "name": "alice"
       },
       {
@@ -183,9 +159,6 @@
       "do": {
         "Activate": {
           "ability": 0,
-          "mana": [
-            "$i3"
-          ],
           "object": "Ulasht, the Hate Seed"
         }
       },
