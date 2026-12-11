@@ -208,15 +208,25 @@ gathering candidates targets gs =
                   Nothing -> (announcements, [], creatures, [])
                   -- CR 508.1d's "attacks if some condition is met", the
                   -- condition being that a creature `trigger` names attacks
-                  -- (War's Toll). Every candidate is the active player's, so
-                  -- the announcements of the ones it names are the whole of
-                  -- what triggers it.
+                  -- (War's Toll). One entry per controller of a named
+                  -- creature, triggered only by that controller's own: "all
+                  -- creatures that opponent controls" binds the subject to the
+                  -- trigger's controller, and CR 805.10b's combined attack
+                  -- does not merge the active team's players. Proved by the
+                  -- War's Toll shared-team-turns scenario.
+                  --
+                  -- Unprinted: a conditional whose trigger and subject cross
+                  -- controllers ("if a creature attacks, all creatures attack").
                   Just trigger ->
-                    let triggers = do
-                          creature <- filter (named source (rewrite trigger)) candidates
-                          target <- targets
-                          pure (creature, target)
-                     in ([], [], [], [(triggers, creatures, announcements)])
+                    let controllerOf creature = Projection.controllerOfGiven grants creature gs
+                        triggering = filter (named source (rewrite trigger)) candidates
+                        entry side =
+                          let ofSide = filter ((== side) . controllerOf)
+                           in ( (,) <$> ofSide triggering <*> targets,
+                                ofSide creatures,
+                                filter ((== side) . controllerOf . fst) announcements
+                              )
+                     in ([], [], [], fmap entry (Set.toList (Set.fromList (fmap controllerOf creatures))))
                 -- ONE group for the whole requirement, where the blocking twin
                 -- mints one per attacker its object axis names: this side's
                 -- object axis narrows WHOM to attack rather than naming a
