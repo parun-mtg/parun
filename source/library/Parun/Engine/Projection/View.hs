@@ -155,6 +155,7 @@ viewOfCardLapsed lapsed face =
               else Set.fromList (TypeLine.subtypes typeLine),
           -- CR 702: read off the printed face, like the type line above.
           Filter.keywords = Face.keywords face,
+          Filter.enchant = Face.enchant face,
           -- CR 208.1 read off the PRINTED power box -- see printedPower below.
           Filter.power = printedPower face,
           -- CR 208.1's other half off the printed toughness box.
@@ -533,6 +534,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- CR 109.3 / 613.1f: abilities are characteristics and layer 6 writes them.
       -- A set because PC.keywords counts instances and HasKeyword asks membership.
       Filter.keywords = Keyword.heldBy pc,
+      Filter.enchant = PC.enchant pc,
       Filter.power = PC.power pc,
       Filter.toughness = PC.toughness pc,
       Filter.basePower = PC.basePower pc,
