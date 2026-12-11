@@ -162,7 +162,9 @@ phraseJoining joining f named = case f of
   Filter.Not Filter.IsToken -> [adjective (Text.pack "nontoken")]
   -- After any card type: "artifact tokens", "target creature token" (CR 111.1).
   Filter.IsToken -> [noun (Text.pack "token") (Just (Text.pack "tokens"))]
-  Filter.HasAttached (Filter.HasSubtype Subtype.Aura) -> [adjective (Text.pack "enchanted")]
+  -- Free: "enchanted creatures you control" (A Tale for the Ages) or
+  -- "creatures you control that are enchanted" (Fencer's Magemark).
+  Filter.HasAttached (Filter.HasSubtype Subtype.Aura) -> [adjective (Text.pack "enchanted"), qualifier (Text.pack "that's enchanted") (Text.pack "that are enchanted")]
   -- Free: "equipped creatures you control" (Blacksmith's Talent) or "creatures
   -- you control that are equipped" (Hexgold Hoverwings).
   Filter.HasAttached (Filter.HasSubtype Subtype.Equipment) -> [adjective (Text.pack "equipped"), qualifier (Text.pack "that's equipped") (Text.pack "that are equipped")]
