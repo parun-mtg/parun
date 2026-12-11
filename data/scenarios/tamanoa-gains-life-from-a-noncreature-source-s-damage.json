@@ -85,6 +85,9 @@
     {
       "do": {
         "Cast": {
+          "mana": [
+            "$m"
+          ],
           "object": "$bolt",
           "targets": [
             "$bob"
