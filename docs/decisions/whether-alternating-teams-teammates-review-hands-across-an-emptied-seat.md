@@ -9,6 +9,7 @@
 - **Rejected**: At once, as the player leaves: CR 811.4's "seated next to"
   closes up a turn later (`Parun.Engine.Combat.attackableOpponents`), and the
   variant should have one reading of its seating.
-- **Site**: `Parun.Engine.Visibility.reviewsHandOf`. The scenario
+- **Site**: `Parun.Engine.Visibility.reviewsHandOf`, through
+  `Parun.Engine.Game.neighbours`. The scenario
   `cr-811-5-a-teammate-reviews-a-hand-once-the-seat-between-them-closes`.
 - **Issue**: #6171.

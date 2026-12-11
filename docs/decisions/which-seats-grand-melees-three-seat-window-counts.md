@@ -3,7 +3,7 @@
 - **Question**: CR 807.4d stops a player beginning their turn while a marker is
   in "the three seats to their left". Does a departed player's seat count as
   one of the three?
-- **Rules**: CR 801.2c, 807.4d, 807.4h; CR of 2026-11-06.
+- **Rules**: CR 801.2c, 807.2a, 807.4d, 807.4h; CR of 2026-11-06.
 - **Decision**: No. The window is the three nearest players still in the game.
 - **Rejected**: Counting departed seats, which lets markers bunch up as the
   table empties. CR 807.4d's purpose is to keep each holder's range of

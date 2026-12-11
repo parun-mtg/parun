@@ -52,9 +52,8 @@ Finished 2026-11-04.
   - #6158: `docs/decisions/whether-a-total-cost-of-0-opens-a-mana-window.md`,
     which removes `ChooseExtraManaSource` at {0} (248 scenarios lost that
     answer).
-  - #6143:
-    `docs/decisions/who-pays-quenchable-fires-price-once-the-planeswalker-changes-hands.md`;
-    Synthetic Standing Bounty deleted for the real card.
+  - #6143: Quenchable Fire's payer is sampled as the spell resolves (CR
+    608.2h); Synthetic Standing Bounty deleted for the real card.
   - #6137: "at the beginning of this turn" sees no effect lasting until that
     turn (Crystalline Resonance's ruling), unproven by a scenario.
   - #6109: the fewest across players is `Negate` over `Greatest`, with no `Least`

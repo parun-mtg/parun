@@ -78,6 +78,15 @@ spec s registry =
           Spec.assertEqWith s "CR 807.4a sixteen players" (holders (GrandMelee.setUp (seated 16))) [0, 4, 8, 12]
           Spec.assertEqWith s "CR 807.4a fifteen players" (holders (GrandMelee.setUp (seated 15))) [0, 4, 8]
 
+        -- CR 807.4a gives three players no full four; the game keeps one marker
+        -- (docs/decisions/whether-a-grand-melee-game-keeps-a-turn-marker.md),
+        -- and seat 3 conceding from four players still leaves turns to take.
+        Spec.it s "CR 807.4a fewer than four players keep one marker" $ do
+          forest <- S.printingOf s registry "Forest"
+          Spec.assertEqWith s "CR 807.4a three players" (holders (GrandMelee.setUp (seated 3))) [0]
+          let conceded = S.departs Departure.Type.Conceded (seat 3) (melee forest 4)
+          Spec.assertEqWith s "CR 807.4c the turns go on" (fmap fst (turnsAfter 3 conceded)) (seats [1, 2, 0])
+
         -- CR 807.3: five seats, each after seat 0 drawn at random as its last
         -- candidate, sit 0, 4, 3, 2, 1; the one marker then passes left (CR 807.4c)
         -- to seat 4.

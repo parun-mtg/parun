@@ -2982,8 +2982,8 @@ skipWholePhase phase = do
 -- untap step none. Scenario
 -- cr-514-2-retained-mana-is-not-spendable-once-the-skipped-turn-is-over proves that.
 --
--- In Grand Melee, every permanent and pool, other turns running or not
--- (docs/decisions/whether-grand-melees-cleanup-and-pool-emptying-reach-every-turn.md).
+-- In Grand Melee, every permanent and pool, other turns running or not: CR
+-- 514.2's "all" and CR 500.5's "a player's mana pool" name no marker.
 --
 -- One event group (Event.simultaneously), whose control changes are sampled
 -- inside it: a "this turn" delayed trigger the sweep ends sees them, its
