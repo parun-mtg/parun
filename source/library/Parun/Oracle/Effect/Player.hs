@@ -18,6 +18,7 @@ import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Predicate as Predicate
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.CountedDiscard as CountedDiscard
@@ -36,6 +37,8 @@ import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -44,8 +47,12 @@ import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.PreventNextDamage as PreventNextDamage
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
+import qualified Parun.Types.SkipPhase as SkipPhase
+import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TheseDiscard as TheseDiscard
+import qualified Parun.Types.TurnKind as TurnKind
+import qualified Parun.Types.Uses as Uses
 
 -- | "[Player] draws [cards]" (CR 121.1). Any other draw is not spelled out
 -- here.
@@ -60,6 +67,28 @@ drew context d
         Target.ForEach n each' -> fmap (<> Text.pack " for each " <> each') (Target.cards (Quantity.Literal n))
         Target.EqualTo equal -> [Text.pack "cards equal to " <> equal]
       Predicate.naming (Target.names a) (Predicate.imperative context (Draw.player d) (Text.pack "draw " <> count) (Text.pack "draws " <> count))
+  | otherwise = []
+
+-- | "[Player] skips their next combat phase" (CR 614.10): one skip of a
+-- combat phase, a draw step (Fatigue) or a turn, waiting for the next (CR
+-- 614.10a). Free for you:
+-- "Skip your next turn." (Magosi, the Waterveil) or "You skip your next
+-- turn." (Meditate). Any other skip is not spelled out here.
+skipped :: Target.Context -> SkipPhase.SkipPhase -> [Predicate.Predicate]
+skipped context s
+  | SkipPhase.uses s == Uses.Once,
+    SkipPhase.duration s == Duration.Indefinite,
+    SkipPhase.count s == SkipPhase.defaultCount = do
+      window <- case SkipPhase.selector s of
+        SkipWindow.PartOfTurn PhaseSelector.CombatPhase -> [Text.pack "combat phase"]
+        SkipWindow.PartOfTurn (PhaseSelector.Step (Phase.Beginning BeginningStep.DrawStep)) -> [Text.pack "draw step"]
+        SkipWindow.WholeTurn TurnKind.AnyTurn -> [Text.pack "turn"]
+        _ -> []
+      (who, person) <- Target.player context (SkipPhase.player s)
+      case person of
+        Target.Second -> fmap (Predicate.MkPredicate (Just who) (Text.pack "skip your next " <> window) [] [] Nothing) [True, False]
+        Target.Third -> [Predicate.MkPredicate (Just who) (Text.pack "skips their next " <> window) [] [] Nothing False]
+        Target.ThirdPlural -> [Predicate.MkPredicate (Just who) (Text.pack "skip their next " <> window) [] [] Nothing False]
   | otherwise = []
 
 -- | "[Player] gains [life]" (CR 119.3).

@@ -1244,7 +1244,7 @@ effect context e = case e of
   Effect.RedistributeLifeTotals {} -> []
   Effect.IncreaseSpeed {} -> []
   Effect.DecreaseSpeed {} -> []
-  Effect.SkipPhase {} -> []
+  Effect.SkipPhase k -> Player.skipped context k
   Effect.PreventNextDamage p -> Player.prevented context p
   Effect.LaterPayment {} -> []
   Effect.PreventAllDamage {} -> []

@@ -325,7 +325,9 @@ triggered context creature t
       (word, gate) <- case TriggeredAbility.intervening t of
         Nothing -> [(Text.empty, Text.empty)]
         Just c -> do
-          condition <- Trigger.condition after c
+          -- CR 601.2h: the mana spent to cast the source, once the event has
+          -- named it.
+          condition <- Trigger.condition after c <> (Monad.guard (Trigger.named e) *> Trigger.spent c)
           word <- Trigger.abilityWord condition
           [(word, Text.pack ", if " <> condition)]
       stated <- Effect.modal after (TriggeredAbility.modal t)
