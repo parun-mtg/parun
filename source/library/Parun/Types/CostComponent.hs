@@ -132,13 +132,14 @@ data CostComponent keyword
     -- all where they control none (CR 701.68b). Soul Immolation's "blight X"
     -- announces N; its printed ceiling rides Parun.Types.Face.maximumX (CR 101.1).
     -- Hatchet Bully's non-keyword "Put a -1\/-1 counter on a creature you
-    -- control" is this with BlightCost.keywordAction False.
+    -- control" and Sheltering Ancient's "Put a +1\/+1 counter on a creature an
+    -- opponent controls" are this with a BlightCost.plain form.
     --
     -- BINDS N under Parun.Engine.Binding.blightCost, which is what "if this
     -- spell's additional cost was paid" is read off through Quantity.WasBound
     -- (Cinder Strike); CR 118.8b's optional "you may blight" is an option of a
     -- Parun.Types.CostChoice whose other option is empty.
-    Blight BlightCost.BlightCost
+    Blight (BlightCost.BlightCost keyword)
   | -- | CR 701.61a as a cost / Thornvault Forager, Camellia, the Seedmiser: the
     -- paying player forages, and can't pay at all where neither half of rule
     -- 701.61a can be carried out (CR 118.3, Parun.Engine.Forage.canForage).
@@ -259,6 +260,9 @@ data CostComponent keyword
     -- secretly made for the object the cost is on; unpayable by anyone else,
     -- or where no secret choice was made.
     RevealSecretChoice
+  | -- | CR 119.3 as a cost / Wall of Shards: an opponent the payer chooses gains
+    -- this much life; CR 119.7 makes it unpayable toward one who can't.
+    OpponentGainsLife Natural.Natural
   | -- | CR 702.174a as a cost / Scrapshooter: the paying player chooses an
     -- opponent to promise this gift to, recorded on the object the cost is on in
     -- Object.chosenPlayers so that CR 400.7d's exception carries it to the

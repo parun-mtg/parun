@@ -17,6 +17,7 @@ import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Types.BlightCost as BlightCost
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.ChosenCounters as ChosenCounters
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
@@ -182,9 +183,13 @@ component self named c =
               -- Free: an article on the second too (Steamcore Scholar).
               others <- [other, Prose.article other <> Text.pack " " <> other]
               pure (Text.pack "Discard " <> Prose.article one <> Text.pack " " <> one <> Text.pack " or " <> others)
-        CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed n) True) -> [Text.pack ("Blight " <> show n)]
-        CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed n) False) ->
-          fmap (\placed -> Text.pack "Put " <> placed <> Text.pack " on a creature you control") (counted (Text.pack "-1/-1 ") (toInteger n))
+        CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed n) Nothing) -> [Text.pack ("Blight " <> show n)]
+        CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed n) (Just (ChosenCounters.MkChosenCounters kind f))) -> do
+          word <- counterWord named kind
+          placed <- counted (word <> Text.pack " ") (toInteger n)
+          onto <- some 1 permanent =<< Filter.phrase f named
+          [Text.pack "Put " <> placed <> Text.pack " on " <> onto]
+        CostComponent.OpponentGainsLife n -> [Text.pack ("An opponent gains " <> show n <> " life")]
         CostComponent.PutCountersOnPayer (CountersOnPayer.MkCountersOnPayer kind n) ->
           fmap (Text.pack "Get " <>) (counted (playerCounterWord kind <> Text.pack " ") (toInteger n))
         -- A loyalty symbol, its minus a minus sign (CR 107.7, CR 606.4).

@@ -506,6 +506,7 @@ library
     Parun.Codec.ChosenCardInGraveyardSpec
     Parun.Codec.ChosenCardInHand
     Parun.Codec.ChosenCardInHandSpec
+    Parun.Codec.ChosenCounters
     Parun.Codec.ChosenPermanents
     Parun.Codec.ChosenQuality
     Parun.Codec.ChosenQualitySpec
@@ -2915,6 +2916,7 @@ library
     Parun.Types.ChosenCardFromAmong
     Parun.Types.ChosenCardInGraveyard
     Parun.Types.ChosenCardInHand
+    Parun.Types.ChosenCounters
     Parun.Types.ChosenPermanents
     Parun.Types.ChosenQuality
     Parun.Types.ChoseSecretly

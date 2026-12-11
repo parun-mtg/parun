@@ -250,11 +250,11 @@ doorSpec s registry =
     Spec.it s "CR 701.68b Blight is payable only by a player who controls a creature" $ do
       piker <- S.printingOf s registry "Goblin Piker"
       let (oid, gs) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
-      Spec.assertBool s (Cost.canPayComponent Map.empty S.alice oid (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 1) True)) gs) "a creature its payer controls pays"
-      Spec.assertBool s (not (Cost.canPayComponent Map.empty S.bob oid (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 1) True)) gs)) "an opponent's creature does not"
+      Spec.assertBool s (Cost.canPayComponent Map.empty S.alice oid (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 1) Nothing)) gs) "a creature its payer controls pays"
+      Spec.assertBool s (not (Cost.canPayComponent Map.empty S.bob oid (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 1) Nothing)) gs)) "an opponent's creature does not"
       -- CR 122.6 puts any number of counters on any creature, so no N outruns a
       -- 2/1 -- rule 701.68b's "unable" has only the cause the rule itself names.
-      Spec.assertBool s (Cost.canPayComponent Map.empty S.alice oid (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 9) True)) gs) "and no N is too large for a candidate that exists"
+      Spec.assertBool s (Cost.canPayComponent Map.empty S.alice oid (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 9) Nothing)) gs) "and no N is too large for a candidate that exists"
     -- CR 702.29a's "Discard this card", the exact mirror of SacrificeThis
     -- above: one names a permanent its controller owns the choice of, the other
     -- names a card in a hand. Asked of the ZONE and the OWNER, because CR 108.4
@@ -1813,11 +1813,11 @@ hatredSpec s registry =
       piker <- S.printingOf s registry "Goblin Piker"
       hatred <- S.printingOf s registry "Hatred"
       let (_, _, gs) = hatredBoard swamp piker hatred 20
-      Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice S.noSource (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Announced Binding.variableX) True)) gs)) "unpayable until announced"
-      Spec.assertBool s (Cost.canPayComponent Map.empty S.alice S.noSource (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 1) True)) gs) "an announced 1 is payable"
-      Spec.assertBool s (Cost.canPayComponent Map.empty S.alice S.noSource (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 99) True)) gs) "and so is an announced 99, CR 701.68b naming no number that is too many"
-      Spec.assertBool s (Cost.hasVariable (Cost.Type.MkCost Nothing [CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Announced Binding.variableX) True)])) "it is a CR 107.3 variable"
-      Spec.assertBool s (not (Cost.demandGrowsWithX (Cost.Type.MkCost Nothing [CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Announced Binding.variableX) True)]))) "whose demand never grows, so only CR 101.1 can refuse a value"
+      Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice S.noSource (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Announced Binding.variableX) Nothing)) gs)) "unpayable until announced"
+      Spec.assertBool s (Cost.canPayComponent Map.empty S.alice S.noSource (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 1) Nothing)) gs) "an announced 1 is payable"
+      Spec.assertBool s (Cost.canPayComponent Map.empty S.alice S.noSource (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 99) Nothing)) gs) "and so is an announced 99, CR 701.68b naming no number that is too many"
+      Spec.assertBool s (Cost.hasVariable (Cost.Type.MkCost Nothing [CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Announced Binding.variableX) Nothing)])) "it is a CR 107.3 variable"
+      Spec.assertBool s (not (Cost.demandGrowsWithX (Cost.Type.MkCost Nothing [CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Announced Binding.variableX) Nothing)]))) "whose demand never grows, so only CR 101.1 can refuse a value"
     -- The fence one keyword action further over, and the half that differs: a
     -- waterbend cost's demand is the {X} in its own MANA part, so the cost
     -- Katara, Water Tribe's Hope states does grow with the value and the board

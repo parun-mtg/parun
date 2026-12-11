@@ -15,7 +15,27 @@
                     "type": "Fixed",
                     "value": 1
                   },
-                  "keywordAction": false
+                  "plain": {
+                    "kind": {
+                      "type": "MinusOneMinusOne"
+                    },
+                    "whichPermanent": {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "HasCardType",
+                          "value": "Creature"
+                        },
+                        {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Controller",
+                            "relation": "You"
+                          }
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             ],

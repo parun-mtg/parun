@@ -17,9 +17,11 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardsFromHand as CardsFromHand
+import qualified Parun.Types.ChosenCounters as ChosenCounters
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ComputedLife as ComputedLife
+import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDestination as CostDestination
@@ -36,6 +38,7 @@ import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.ExilePermanents as ExilePermanents
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Gift as Gift
+import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCostSource as ManaCostSource
@@ -264,22 +267,23 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     Common.assertCodec
       s
       codec
-      (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 2) True))
+      (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 2) Nothing))
       " {\"type\":\"Blight\",\"value\":{\"amount\":{\"type\":\"Fixed\",\"value\":2}}} "
   -- CR 107.3a's X in the arm above: the announcement supplies the number.
   Spec.it s "Blight of an announced X" $
     Common.assertCodec
       s
       codec
-      (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Announced (SlotName.MkSlotName (Text.pack "X"))) True))
+      (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Announced (SlotName.MkSlotName (Text.pack "X"))) Nothing))
       " {\"type\":\"Blight\",\"value\":{\"amount\":{\"type\":\"Announced\",\"value\":\"X\"}}} "
-  -- Hatchet Bully's non-keyword "Put a -1/-1 counter on a creature you control".
+  -- Sheltering Ancient's non-keyword "Put a +1/+1 counter on a creature an
+  -- opponent controls".
   Spec.it s "Blight that is not the keyword action" $
     Common.assertCodec
       s
       codec
-      (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 1) False))
-      " {\"type\":\"Blight\",\"value\":{\"amount\":{\"type\":\"Fixed\",\"value\":1},\"keywordAction\":false}} "
+      (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 1) (Just (ChosenCounters.MkChosenCounters CounterKind.PlusOnePlusOne (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)])))))
+      " {\"type\":\"Blight\",\"value\":{\"amount\":{\"type\":\"Fixed\",\"value\":1},\"plain\":{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"whichPermanent\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"Opponent\"}}]}}}} "
   -- CR 701.61a as a cost, nullary on the wire because the rule states no number:
   -- Thornvault Forager's "{T}, Forage".
   -- A Killer Among Us's "Reveal the creature type you chose".
@@ -304,6 +308,13 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       codec
       CostComponent.FlipCoin
       " {\"type\":\"FlipCoin\"} "
+  -- Wall of Shards' "An opponent gains 1 life".
+  Spec.it s "OpponentGainsLife" $
+    Common.assertCodec
+      s
+      codec
+      (CostComponent.OpponentGainsLife 1)
+      " {\"type\":\"OpponentGainsLife\",\"value\":1} "
   -- CR 406.2's halves: the one that names the object the cost is on, from a
   -- graveyard or off the battlefield, and the one that names a count and a
   -- criterion.

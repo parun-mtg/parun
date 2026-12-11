@@ -125,6 +125,7 @@ import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Chosen as Chosen
+import qualified Parun.Types.ChosenCounters as ChosenCounters
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Claim as Claim.Type
 import qualified Parun.Types.ClaimAxis as ClaimAxis
@@ -2517,6 +2518,7 @@ componentDemandGrowsWith slot component =
         CostComponent.Forage _ -> False
         CostComponent.FlipCoin -> False
         CostComponent.ChooseOpponent _ -> False
+        CostComponent.OpponentGainsLife _ -> False
         CostComponent.ChooseSubtype _ -> False
         -- False even when announced: the licence itself demands nothing, and the
         -- mana the announcement grows is the cost's own mana part, which
@@ -2875,6 +2877,7 @@ causedActOf component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
+  CostComponent.OpponentGainsLife _ -> Nothing
   CostComponent.ChooseSubtype _ -> Nothing
   CostComponent.Waterbend _ -> Nothing
   CostComponent.WaterbendInstead _ -> Nothing
@@ -2976,6 +2979,7 @@ componentStatesHiddenQuality component = case component of
   CostComponent.Forage _ -> False
   CostComponent.FlipCoin -> False
   CostComponent.ChooseOpponent _ -> False
+  CostComponent.OpponentGainsLife _ -> False
   CostComponent.ChooseSubtype _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
@@ -3606,6 +3610,21 @@ exilePermanentsCandidatesGiven board slots pid oid exile gs =
         Zone.Stack -> criterionAmongGiven board slots pid oid criterion gs (filter (\candidate -> Game.isSpell candidate gs) (Game.allStacks gs))
         _ -> []
 
+-- The permanents a plain counter cost (BlightCost.plain) on `oid` may put its
+-- counters on: `criterionPoolGiven` narrowed to the ones that can take that
+-- kind, CR 118.3 with CR 101.2 and Suncleanser's ruling, as Blight.payable
+-- narrows a blight's. Chosen, not targeted (Sheltering Ancient's ruling), so
+-- hexproof and protection do not enter into it.
+plainCounterPool :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ChosenCounters.ChosenCounters Keyword.Type.Keyword -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
+plainCounterPool board slots oid chosen pid gs =
+  filter (\candidate -> not (CounterRestriction.prohibited candidate (ChosenCounters.kind chosen) gs)) (criterionPoolGiven board slots pid oid (ChosenCounters.whichPermanent chosen) gs)
+
+-- The opponents an OpponentGainsLife component may have gain life: CR 801.5a's
+-- offer (Players.offer) less those an effect says can't gain life, CR 119.7's
+-- "a cost that involves having that player gain life can't be paid".
+lifeGainers :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
+lifeGainers pid gs = filter (\opponent -> not (PlayerEffect.prohibitsGainingLife opponent gs)) (Players.offer pid gs PlayerRelation.Opponent)
+
 -- The permanents this player may unattach to pay an Unattach component on
 -- `oid`: `criterionPool` narrowed to the ones attached to something, since CR
 -- 701.3d's unattach of an Equipment equipping nothing does nothing and so cannot
@@ -4099,6 +4118,7 @@ claimOfGiven board slots pid oid component gs =
         CostComponent.FlipCoin -> Nothing
         -- CR 702.174a's choice spends nothing, FlipCoin's answer just above.
         CostComponent.ChooseOpponent _ -> Nothing
+        CostComponent.OpponentGainsLife _ -> Nothing
         -- CR 205.3's choice spends nothing either.
         CostComponent.ChooseSubtype _ -> Nothing
         -- No claim: rule 701.67a's taps are a component of their own once the
@@ -4696,6 +4716,7 @@ uncountedCeiling pid oid claims gs component =
         -- 702.174a's cost is offered once per gift ability
         -- (Parun.Engine.Keyword.optionalCost).
         CostComponent.ChooseOpponent _ -> Just 1
+        CostComponent.OpponentGainsLife _ -> Nothing
         -- 1: `claimOf` states no claim, and Caller of the Hunt prints the cost once.
         CostComponent.ChooseSubtype _ -> Just 1
         -- 1, and counted by none of the four totals: rule 701.67a's licence spends
@@ -4910,6 +4931,7 @@ drawsOnCards component = case component of
   CostComponent.RevealTopOfLibrary _ -> True
   CostComponent.RevealSecretChoice -> False
   CostComponent.ChooseOpponent _ -> False
+  CostComponent.OpponentGainsLife _ -> False
   CostComponent.ChooseSubtype _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
@@ -5203,6 +5225,7 @@ targetComputed component = case component of
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.RevealSecretChoice -> False
   CostComponent.ChooseOpponent _ -> False
+  CostComponent.OpponentGainsLife _ -> False
   CostComponent.ChooseSubtype _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
@@ -5250,7 +5273,7 @@ announcedRecord component = case component of
   CostComponent.PutCountersOnThis _ -> Nothing
   CostComponent.PutCountersOnPayer _ -> Nothing
   CostComponent.Blight blight
-    | BlightCost.keywordAction blight -> Just Binding.blightCost
+    | Maybe.isNothing (BlightCost.plain blight) -> Just Binding.blightCost
     | otherwise -> Nothing
   CostComponent.Forage _ -> Nothing
   CostComponent.FlipCoin -> Nothing
@@ -5267,6 +5290,7 @@ announcedRecord component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
+  CostComponent.OpponentGainsLife _ -> Nothing
   CostComponent.ChooseSubtype _ -> Nothing
   CostComponent.Waterbend _ -> Just Binding.waterbendCost
   CostComponent.WaterbendInstead _ -> Nothing
@@ -5322,6 +5346,7 @@ lifeOwedByComponent pid gs component = case component of
   CostComponent.Forage _ -> 0
   CostComponent.FlipCoin -> 0
   CostComponent.ChooseOpponent _ -> 0
+  CostComponent.OpponentGainsLife _ -> 0
   CostComponent.ChooseSubtype _ -> 0
   CostComponent.Waterbend _ -> 0
   CostComponent.WaterbendInstead _ -> 0
@@ -5383,6 +5408,7 @@ energyOwedByComponent component = case component of
   CostComponent.Forage _ -> 0
   CostComponent.FlipCoin -> 0
   CostComponent.ChooseOpponent _ -> 0
+  CostComponent.OpponentGainsLife _ -> 0
   CostComponent.ChooseSubtype _ -> 0
   CostComponent.Waterbend _ -> 0
   CostComponent.WaterbendInstead _ -> 0
@@ -5461,6 +5487,7 @@ countersOwedByComponent component = case component of
   CostComponent.Forage _ -> []
   CostComponent.FlipCoin -> []
   CostComponent.ChooseOpponent _ -> []
+  CostComponent.OpponentGainsLife _ -> []
   CostComponent.ChooseSubtype _ -> []
   CostComponent.Waterbend _ -> []
   CostComponent.WaterbendInstead _ -> []
@@ -5810,8 +5837,16 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- 701.68a's candidate is qualified by CONTROL, the whole difference from
   -- PutCountersOnThis above; the two share only the CR 118.3 counter gate,
   -- here inside Blight.payable.
-  -- Hatchet Bully's non-keyword cost is CR 118.3 over the same candidates.
-  CostComponent.Blight blight -> payableAnnounced (BlightCost.amount blight) (const (Blight.canBlight pid gs))
+  -- A plain counter cost is CR 118.3 over its own candidates (`plainCounterPool`):
+  -- Sheltering Ancient's ruling makes it unpayable where no opponent controls a
+  -- creature.
+  CostComponent.Blight blight -> payableAnnounced (BlightCost.amount blight) $ \_ -> case BlightCost.plain blight of
+    Nothing -> Blight.canBlight pid gs
+    Just chosen -> not (null (plainCounterPool board slots oid chosen pid gs))
+  -- CR 119.7: a cost that has a player gain life can't be paid toward one who
+  -- can't gain life, so this is payable only while some opponent can
+  -- (`lifeGainers`).
+  CostComponent.OpponentGainsLife _ -> not (null (lifeGainers pid gs))
   -- CR 118.3: a player who can neither exile three cards from their graveyard
   -- nor sacrifice a Food can't choose either half, which is how a forage COST is
   -- unpayable rather than a no-op -- CR 601.2h's "unpayable costs can't be paid",
@@ -6112,6 +6147,7 @@ criteriaOf component = case component of
   CostComponent.Forage foods -> [foods]
   CostComponent.FlipCoin -> []
   CostComponent.ChooseOpponent _ -> []
+  CostComponent.OpponentGainsLife _ -> []
   CostComponent.ChooseSubtype _ -> []
   -- The criterion the licence leads to is MINTED by `waterbendSubstitute` from
   -- rule 701.67a's own words rather than printed, `manaSubstitutesFor`'s posture:
@@ -7309,6 +7345,7 @@ paidInSecondPass slots pid oid gs component = case component of
   -- CR 702.174a's choice moves no object and involves no random element, so
   -- neither half of rule 601.2h's first criterion reaches it.
   CostComponent.ChooseOpponent _ -> False
+  CostComponent.OpponentGainsLife _ -> False
   CostComponent.ChooseSubtype _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
@@ -7442,6 +7479,7 @@ sourceOnly component = case component of
   CostComponent.Forage _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
+  CostComponent.OpponentGainsLife _ -> Nothing
   CostComponent.ChooseSubtype _ -> Nothing
   CostComponent.Waterbend _ -> Nothing
   CostComponent.WaterbendInstead _ -> Nothing
@@ -7539,6 +7577,7 @@ orderSensitive component = case component of
   -- False: rule 702.174a's choice spends nothing another part of the same cost
   -- could have spent, FlipCoin's answer just above.
   CostComponent.ChooseOpponent _ -> False
+  CostComponent.OpponentGainsLife _ -> False
   -- False, ChooseOpponent's answer and for its reason.
   CostComponent.ChooseSubtype _ -> False
   -- False: rule 701.67a's licence spends nothing another part of the same cost
@@ -9298,8 +9337,10 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- Boggart Mischief's "unless you blight 1" under CR 118.12 -- and a cost at
   -- either, so Doubling Season doubles neither and Vorinclex, Monstrous Raider
   -- doubles both.
-  CostComponent.Blight (BlightCost.MkBlightCost amount keywordAction) -> paidAnnounced amount $ \n -> do
-    blighted <- Blight.blight keywordAction Blight.payable (CounterCause.ByPayment pid) oid n
+  CostComponent.Blight (BlightCost.MkBlightCost amount plain) -> paidAnnounced amount $ \n -> do
+    blighted <- case plain of
+      Nothing -> Blight.blight Nothing Blight.payable (CounterCause.ByPayment pid) oid n
+      Just chosen -> Blight.blight (Just (ChosenCounters.kind chosen)) (\payer g -> plainCounterPool (Snapshot.onDemand g) slots oid chosen payer g) (CounterCause.ByPayment pid) oid n
     -- The creature chosen is DISCARDED here, where the effect arm binds it: CR
     -- 701.68c's "blighted creature" is read by a later clause of the same
     -- resolution, and a cost is paid before there is one. The AMOUNT is bound
@@ -9307,12 +9348,12 @@ payPayable perform moment paidFor slots pid oid component = case component of
     -- this spell's additional cost was paid" reads (Quantity.WasBound).
     -- The scenario cinder-strike-deals-4-damage-when-its-blight-was-paid is the
     -- proof.
-    -- Hatchet Bully's non-keyword cost binds nothing, since no blight was
-    -- paid (CR 701.68a); kept as the rule states it, with no printing to observe it.
+    -- A plain counter cost binds nothing, since no blight was paid (CR
+    -- 701.68a); kept as the rule states it, with no printing to observe it.
     pure $ case blighted of
       Nothing -> Payment.Unpaid
       Just _
-        | keywordAction -> Payment.Paid (Map.singleton Binding.blightCost (Binding.toAmount n))
+        | Maybe.isNothing plain -> Payment.Paid (Map.singleton Binding.blightCost (Binding.toAmount n))
         | otherwise -> bindsNothing
   -- CR 701.61a's whole procedure, which Parun.Engine.Forage owns -- the Blight arm
   -- above's shape. Unpaid on the board CR 118.3 refuses, which canPayComponent
@@ -9367,6 +9408,22 @@ payPayable perform moment paidFor slots pid oid component = case component of
       Nothing -> pure Payment.Unpaid
       Just opponent -> do
         State.modify' $ \g -> Game.recordChoice Chosen.Players (Game.acquisitionOf oid g) (Just . Map.insert promise opponent . Maybe.fromMaybe Map.empty) oid g
+        pure bindsNothing
+  -- CR 119.3: the payer chooses among `lifeGainers` and that opponent gains
+  -- the life, through Event.resolveLifeGain, CR 614.1's funnel for the gain
+  -- class, so a gain a replacement resizes is still the payment (CR 118.12's
+  -- "does" asks what the payer did). One opponent per component, so a cost
+  -- `repeated` for each age counter asks again each time (Wall of Shards'
+  -- ruling). Unpaid only where every opponent stopped being able to gain life
+  -- since the gate.
+  CostComponent.OpponentGainsLife n -> do
+    gs <- State.get
+    chosen <- Players.chooseOne pid oid Nothing (lifeGainers pid gs)
+    case chosen of
+      Nothing -> pure Payment.Unpaid
+      Just opponent -> do
+        settled <- Event.resolveLifeGain (ManaAbilityPerformer.settle perform) opponent n
+        Event.gainLifeTotal opponent settled
         pure bindsNothing
   -- CR 601.2h: the payer names a type of the family, every one legal, through
   -- Event.chooseQuality as a resolution's choice is made, written to `oid`
