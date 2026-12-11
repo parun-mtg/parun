@@ -335,7 +335,7 @@ threadShapes order tally gs threads =
       rowsOf = threadRows affecting tally gs
       adds thread = any (delivers (fst thread)) (rowsOf thread)
       lone thread = adds thread && length (rowsOf thread) == 1
-      asked = Replacement.questioned order gs threads
+      asked = Replacement.questioned order tally gs threads
       chooserOf = Replacement.chooserOf gs . ProposedEvent.WouldDealDamage . fst
       ownQuestion thread = if elem thread asked then Maybe.maybeToList (chooserOf thread) else []
       askers thread = Set.toList (Set.fromList (ownQuestion thread <> Maybe.mapMaybe decliner (rowsOf thread)))

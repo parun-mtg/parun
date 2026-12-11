@@ -28,5 +28,9 @@
   recipients; proved by the scenarios
   `cover-of-winter-prevents-x-in-all-though-a-doubling-raises-your-share`,
   `cover-of-winter-shares-x-over-the-damage-as-proposed-before-torbran-adds`
-  and `cover-of-winter-divides-the-surplus-as-you-choose-though-torbran-raises-both-recipients`.
-- **Issue**: #12140, #12141.
+  and `cover-of-winter-divides-the-surplus-as-you-choose-though-torbran-raises-both-recipients`;
+  a later settle round divides only what earlier rounds left of X
+  (`allocationPools`), proved by
+  `cover-of-winter-shares-only-what-is-left-of-x-after-an-earlier-round` and
+  `cover-of-winter-divides-only-what-is-left-of-x-after-an-earlier-round`.
+- **Issue**: #12140, #12141, #12143.
