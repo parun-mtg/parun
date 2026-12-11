@@ -306,9 +306,11 @@ namedUncut given gs ref =
                     )
                 )
             )
-        -- Unprinted: "attacked during its controller's last turn"; no tag decodes
-        -- it (Parun.Codec.PlayerRef), so it names nobody.
+        -- Unprinted: "attacked during its controller's last turn" or "since
+        -- their last upkeep"; no tag decodes either (Parun.Codec.PlayerRef), so
+        -- each names nobody.
         PlayerRef.AttackedByBound (Just AttackedDuring.TheirLastTurn) _ -> Nothing
+        PlayerRef.AttackedByBound (Just AttackedDuring.SinceTheirLastUpkeep) _ -> Nothing
         -- CR 611.2b: the arm above, BAKED -- the object named outright, so a
         -- stored duration asks who controls or owns it NOW. Unanswered while the
         -- object is phased out, which CR 702.26b treats as not existing. Proved

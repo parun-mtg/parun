@@ -6017,7 +6017,7 @@ quantityReads q = case q of
   Quantity.Type.OpponentsAttacked _ _ -> Set.empty
   Quantity.Type.AttackersDeclaredThisTurn _ -> Set.empty
   Quantity.Type.AttackersDeclaredThisCombat -> Set.empty
-  Quantity.Type.AttackedInLastTurnOf _ -> Set.empty
+  Quantity.Type.DeclaredDuring {} -> Set.empty
   Quantity.Type.AttackersInTheirLastTurn _ -> Set.empty
   Quantity.Type.Tallied _ _ -> Set.empty
   Quantity.Type.LifeChanged _ -> Set.empty

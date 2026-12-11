@@ -484,7 +484,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.OpponentsAttacked {} -> False
   Quantity.Type.AttackersDeclaredThisTurn {} -> False
   Quantity.Type.AttackersDeclaredThisCombat -> False
-  Quantity.Type.AttackedInLastTurnOf {} -> False
+  Quantity.Type.DeclaredDuring {} -> False
   Quantity.Type.AttackersInTheirLastTurn {} -> False
   Quantity.Type.Tallied {} -> False
   Quantity.Type.LifeChanged {} -> False
