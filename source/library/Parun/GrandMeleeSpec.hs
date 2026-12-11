@@ -145,6 +145,41 @@ spec s registry =
           Spec.assertEqWith s "CR 807.4h this turn" (Game.inRangeOf (seat 3) (seat 5) conceded) False
           Spec.assertEqWith s "CR 807.4h the next turn" (fmap (Game.inRangeOf (seat 3) (seat 5)) (Maybe.listToMaybe (fmap snd (turnStates 1 conceded)))) (Just True)
 
+        -- CR 800.4m / 807.4c-d: of nine seats, seat 0 casts Conjurer's Ban naming
+        -- Shock, then concedes. When its turn ends, its marker passes to seat 1,
+        -- which waits while seat 4 holds the other (CR 807.4d); Shock stays banned
+        -- until seat 1's turn begins
+        -- (docs/decisions/when-a-departed-grand-melee-players-turn-would-have-begun.md).
+        Spec.it s "CR 800.4m a departed player's until-your-next-turn ends as the marker's next turn begins" $ do
+          forest <- S.printingOf s registry "Forest"
+          plains <- S.printingOf s registry "Plains"
+          swamp <- S.printingOf s registry "Swamp"
+          mountain <- S.printingOf s registry "Mountain"
+          ban <- S.printingOf s registry "Conjurer's Ban"
+          shock <- S.printingOf s registry "Shock"
+          let lands = S.landsFor mountain (seat 1) 1 (S.landsFor swamp (seat 0) 1 (S.landsFor plains (seat 0) 1 (melee forest 9)))
+              (banId, withBan) = S.addHandCard ban (seat 0) lands
+              (shockId, staged) = S.addHandCard shock (seat 1) withBan
+              naming :: Prompt.Prompt r -> r
+              naming p = case p of
+                Prompt.ChooseCardName {} -> CardName.MkCardName (Text.pack "Shock")
+                _ -> S.identityAnswer p
+              main = untilPhase Phase.PrecombatMain staged
+              banned = snd (Engine.runGamePure naming (S.runPure naming main (S.cast (seat 0) banId)) Engine.priorityLoop)
+              conceded = S.departs Departure.Type.Conceded (seat 0) banned
+              waitingAtOne gs = any (\m -> TurnMarker.holder m == seat 1 && not (TurnMarker.underWay m)) (GameState.turnMarkers gs)
+              go budget gs
+                | budget <= (0 :: Int) || waitingAtOne gs = gs
+                | otherwise = go (budget - 1) (S.runPure S.identityAnswer gs Engine.runStep)
+              waiting = go 400 conceded
+              begun = fmap snd (turnStates 1 waiting)
+          Spec.assertEqWith s "CR 611.2c the Ban stops Shock" (S.castable (seat 1) shockId banned) False
+          Spec.assertEqWith s "CR 800.4m the Ban outlasts the concession" (S.castable (seat 1) shockId conceded) False
+          Spec.assertEqWith s "CR 807.4d seat 1 waits with seat 0's marker" (waitingAtOne waiting, fmap TurnMarker.holder (filter TurnMarker.underWay (GameState.turnMarkers waiting))) (True, [seat 4])
+          Spec.assertEqWith s "CR 800.4m the Ban outlasts the marker's passing" (S.castable (seat 1) shockId waiting) False
+          Spec.assertEqWith s "CR 807.4c seat 1's turn begins" (fmap (TurnRegisters.activePlayer . GameState.turn) begun) [seat 1]
+          Spec.assertEqWith s "CR 800.4m the Ban ends as seat 1's turn begins" (fmap (S.castable (seat 1) shockId) begun) [True]
+
         -- CR 807.4j's example: seat 0 casts Capture of Jingzhou ("Take an extra
         -- turn after this one."), then seat 1 concedes, which costs a marker, and
         -- seat 0's is designated (CR 807.4e). Seat 0's marker is removed as the turn
