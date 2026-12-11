@@ -5076,6 +5076,11 @@ attacksInOwnLastTurn gs = attacksInLog . declarationWindow gs AttackedDuring.The
 -- TheirLastTurn is their own most recent turn's (ownLastTurn), empty before it
 -- has ended or once a departed player's next turn would have begun (CR 800.4i,
 -- History.expiredLastTurns).
+--
+-- Unprinted: PlayerScope.AttackedYou since an upkeep, and
+-- Quantity.DeclaredDuring this turn or over no declarations;
+-- Parun.EffectLintSpec's "no card writes a combat-declaration window nothing
+-- prints" keeps them out of card data.
 declarationWindow :: GameState.GameState -> AttackedDuring.AttackedDuring -> PlayerId.PlayerId -> Seq.Seq LoggedEvent.LoggedEvent
 declarationWindow gs during pid = case during of
   AttackedDuring.TheirLastTurn ->
@@ -5087,28 +5092,31 @@ declarationWindow gs during pid = case during of
   AttackedDuring.SinceTheirLastUpkeep -> sinceLastUpkeep gs pid
 
 -- CR 503.1 / 608.2i: the game's log after the beginning of this player's most
--- recent upkeep that has ended, past turns' (History.pastTurns) and this one's.
--- An upkeep in progress, the latest step to have begun, is not their "last":
--- ControlClock.SinceLastUpkeep's reading at the beginning of an upkeep. An upkeep
--- is theirs when they were among its turn's active players (CR 805.4).
+-- recent upkeep that has ended: the finished turns' logs (History.pastTurns),
+-- then this turn's (Turn.eventsThisTurn, the suffix Interchangeable's
+-- declaredBeforeThisTurn drops). An upkeep is theirs when its turn is (CR 805.4,
+-- StepBegan.player), and has ended once a later step of that turn's player has
+-- begun: one in progress is not their "last", ControlClock.SinceLastUpkeep's
+-- reading at the beginning of an upkeep. Grand Melee's finished turns sit in
+-- the order they closed rather than event order (CR 807.4b), which no board
+-- tells apart: running turns sit four seats apart under a range of influence of
+-- 1 (CR 807.2a, 807.4d).
 --
--- Implementation-defined: with no such upkeep, the whole game's log.
+-- With no such upkeep, the whole game's log
+-- (docs/decisions/what-since-your-last-turn-ended-spans-before-your-first-turn.md).
 sinceLastUpkeep :: GameState.GameState -> PlayerId.PlayerId -> Seq.Seq LoggedEvent.LoggedEvent
 sinceLastUpkeep gs pid =
-  let newestFirst =
-        (Turn.activePlayers gs, Turn.eventsThisTurn gs)
-          : fmap (\past -> (PastTurn.activePlayers past, PastTurn.events past)) (Foldable.toList (Seq.reverse (History.pastTurns (GameState.history gs))))
-      entries = concatMap (\(actives, events) -> fmap ((,) (elem pid actives)) (Foldable.toList (Seq.reverse events))) newestFirst
-      -- Newest first, so the scan stops at the upkeep it is after; `begun`
-      -- once the latest step to have begun is behind it.
-      scan begun kept rest = case rest of
+  let logs = foldMap PastTurn.events (History.pastTurns (GameState.history gs)) <> Turn.eventsThisTurn gs
+      -- Newest first, so the scan stops at the upkeep it is after; `later`
+      -- holds the players whose turns have begun a step since.
+      scan later kept rest = case rest of
         [] -> kept
-        (ours, entry) : older -> case LoggedEvent.event entry of
+        entry : older -> case LoggedEvent.event entry of
           GameEvent.StepBegan step
-            | begun && ours && StepBegan.phase step == Phase.Beginning BeginningStep.Upkeep -> kept
-            | otherwise -> scan True (entry : kept) older
-          _ -> scan begun (entry : kept) older
-   in Seq.fromList (scan False [] entries)
+            | StepBegan.phase step == Phase.Beginning BeginningStep.Upkeep && Turn.sharesTurn gs pid (StepBegan.player step) && Set.member (StepBegan.player step) later -> kept
+            | otherwise -> scan (Set.insert (StepBegan.player step) later) (entry : kept) older
+          _ -> scan later (entry : kept) older
+   in Seq.fromList (scan Set.empty [] (Foldable.toList (Seq.reverse logs)))
 
 -- CR 508.1a / 509.1a: was this object declared as one of these, as an attacker
 -- or a blocker, in this player's window? Giant Turtle's "if it attacked during
