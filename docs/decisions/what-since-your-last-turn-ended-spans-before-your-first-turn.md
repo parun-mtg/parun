@@ -13,5 +13,8 @@
 - **Site**: `Parun.Engine.Game.arrivalSinceOwnLastTurn`, proved by the
   scenario `premature-burial-takes-a-creature-that-entered-before-alice-s-first-turn`.
   `Parun.Engine.Game.turnLog`'s `SinceOwnLastTurn` reads the same way
-  (Marchesa, Resolute Monarch's "since your last turn").
+  (Marchesa, Resolute Monarch's "since your last turn"), and
+  `Parun.Engine.Game.sinceLastUpkeep` (Shape of the Wiitigo's "since your last
+  upkeep", the scenario
+  `shape-of-the-wiitigo-grows-after-an-attack-and-shrinks-after-an-upkeep-without-one`).
 - **Issue**: #7285.

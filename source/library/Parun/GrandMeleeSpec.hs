@@ -38,6 +38,7 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Action as Action
+import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Departure as Departure.Type
@@ -423,6 +424,28 @@ spec s registry =
           Spec.assertEqWith s "seat 4's turn is worked" (TurnRegisters.activePlayer (GameState.turn onFour)) (seat 4)
           Spec.assertEqWith s "CR 704.5g the Sage survives on seat 4's turn" (S.onBattlefield sage onFour) True
           Spec.assertEqWith s "CR 601.2i the Zealot counts seat 0's casts on seat 4's turn" (Projection.powerOf zealotId onFour) (Just 4)
+
+        -- CR 503.1 / 805.4 / 807.4b: seat 4's Bears, enchanted by its Shape of
+        -- the Wiitigo, attack seat 5 in seat 4's first turn. Seat 4's next turn
+        -- begins just before seat 0's, beside it, so its upkeep is in progress
+        -- once seat 0's has begun. It finds seat 4's own last upkeep, neither
+        -- seat 0's nor the one in progress, and sees the attack: the Bears grow.
+        Spec.it s "CR 503.1 since your last upkeep reads your own upkeep among running Grand Melee turns" $ do
+          forest <- S.printingOf s registry "Forest"
+          bears <- S.printingOf s registry "Grizzly Bears"
+          wiitigo <- S.printingOf s registry "Shape of the Wiitigo"
+          let (bearsId, withBears) = S.addPermanent bears (seat 4) (melee forest 8)
+              (auraId, withAura) = S.addPermanent wiitigo (seat 4) withBears
+              staged = S.attach auraId bearsId withAura
+              secondTurn r = TurnRegisters.activePlayer r == seat 4 && TurnRegisters.turnNumber r > 2
+              drawing gs = any (\r -> secondTurn r && TurnRegisters.phase r == Phase.Beginning BeginningStep.DrawStep) (Turn.runningRegisters gs)
+              go budget gs
+                | budget <= (0 :: Int) || drawing gs = gs
+                | otherwise = go (budget - 1) (S.runPure (S.attackTo (seat 5)) gs Engine.runStep)
+              upkept = go 4000 staged
+          Spec.assertEqWith s "seat 4's second turn has reached its draw step" (drawing upkept) True
+          Spec.assertEqWith s "the Bears attacked seat 5 in seat 4's first turn" (S.lifeOf (seat 5) upkept) (Just 18)
+          Spec.assertEqWith s "CR 503.1 the Bears grew" (Projection.powerOf bearsId upkept) (Just 3)
 
         -- CR 807.4b / Irencrag Feat's ruling (2019-10-04): seat 0 casts two Raging
         -- Goblins on marker 1's turn. Once that turn's cleanup has begun (so CR

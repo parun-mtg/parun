@@ -321,9 +321,7 @@ landsPlayedCodec =
       <$> Fields.defaulted "excluding" Set.empty (Common.set Zone.codec) fst
       <*> Fields.required "player" PlayerRef.codec snd
 
--- TurnTally.CardsDiscarded's payload: any discard of any card this turn
--- unless the card names more, and whose discards.
--- Quantity.DeclaredDuring's payload: whose window, which declarations, and
+-- Quantity.DeclaredDuring's payload: which window, which declarations, and
 -- whose window it is.
 declaredDuringCodec :: Codec.Codec (AttackedDuringType.AttackedDuring, Set.Set CombatDeclarationType.CombatDeclaration, PlayerRefType.PlayerRef)
 declaredDuringCodec =
@@ -333,6 +331,8 @@ declaredDuringCodec =
       <*> Fields.required "declarations" (Common.set CombatDeclaration.codec) (\(_, declarations, _) -> declarations)
       <*> Fields.required "player" PlayerRef.codec (\(_, _, ref) -> ref)
 
+-- TurnTally.CardsDiscarded's payload: any discard of any card this turn
+-- unless the card names more, and whose discards.
 cardsDiscardedCodec :: Codec.Codec (DiscardTally.DiscardTally, PlayerRefType.PlayerRef)
 cardsDiscardedCodec =
   Fields.object $

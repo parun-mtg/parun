@@ -42,6 +42,7 @@ import qualified Parun.CardSpec as CardSpec
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.Keyword as Keyword.Codec
 import qualified Parun.Codec.PhaseSelector as PhaseSelector.Codec
+import qualified Parun.Codec.PlayerScope as PlayerScope.Codec
 import qualified Parun.Codec.Quantity as Quantity.Codec
 import qualified Parun.Codec.Scope as Scope.Codec
 import qualified Parun.Codec.SourcePlayer as SourcePlayer.Codec
@@ -90,6 +91,8 @@ import qualified Parun.Types.AttachR as AttachR
 import qualified Parun.Types.AttachRewrite as AttachRewrite
 import qualified Parun.Types.AttachTarget as AttachTarget
 import qualified Parun.Types.AttachedToBound as AttachedToBound
+import qualified Parun.Types.AttackTargetKind as AttackTargetKind
+import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BeginningStep as BeginningStep
@@ -114,6 +117,7 @@ import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Cloak as Cloak
+import qualified Parun.Types.CombatDeclaration as CombatDeclaration
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
@@ -4901,6 +4905,33 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "an arrival window is read in every position"
       (fmap (fmap (tallyWindowOffends . CardSpec.survey) . scopePlantings . Scope.InHistory . EventShape.CardArrivedIn . CardArrivedIn.MkCardArrivedIn Zone.Battlefield Set.empty) [WhichTurn.ThisTurn, WhichTurn.ThisGame])
       [[False, False, False], [True, True, True]]
+  -- CR 508.1a / 509.1a, swept over the pool. See combatWindowOffends.
+  Spec.it s "CR 508.1a no card writes a combat-declaration window nothing prints" $ do
+    let offenders = fmap fst (filter (any combatWindowOffends . snd) pool)
+    Spec.assertEqWith s "every combat-declaration window is one a printing words" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The REJECTING direction: a planted DeclaredDuring, and the first pool face
+  -- with a player ability doctored to AttackedYou's scope.
+  Spec.it s "the lint itself catches a combat-declaration window nothing prints" $ do
+    let you = PlayerRef.Relative PlayerRelation.You
+        declared during declarations = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw you (Quantity.Type.DeclaredDuring during (Set.fromList declarations) you) Nothing Nothing)))}
+        both = [CombatDeclaration.Attackers, CombatDeclaration.Blockers]
+        host = List.find (not . null . Face.playerAbilities) (fmap CardSpec.surveyedFace (concatMap snd pool))
+        attackedYou during face = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.scope = PlayerScope.AttackedYou during (Set.singleton AttackTargetKind.OfPlayer)}) (Face.playerAbilities face)}
+    Spec.assertEqWith
+      s
+      "the printed DeclaredDuring windows are accepted"
+      (fmap (combatWindowOffends . CardSpec.survey) [declared AttackedDuring.TheirLastTurn [CombatDeclaration.Attackers], declared AttackedDuring.SinceTheirLastUpkeep both])
+      [False, False]
+    Spec.assertEqWith
+      s
+      "the unprinted DeclaredDuring windows are rejected"
+      (fmap (combatWindowOffends . CardSpec.survey) [declared AttackedDuring.ThisTurn both, declared AttackedDuring.TheirLastTurn []])
+      [True, True]
+    Spec.assertEqWith
+      s
+      "AttackedYou is accepted over a printed window and rejected since an upkeep"
+      (fmap (\face -> fmap (\during -> combatWindowOffends (CardSpec.survey (attackedYou during face))) [AttackedDuring.TheirLastTurn, AttackedDuring.ThisTurn, AttackedDuring.SinceTheirLastUpkeep]) host)
+      (Just [False, False, True])
   -- CR 701.6a, swept over the pool. See counteredAbilityOffends.
   Spec.it s "CR 701.6a no card writes a look-back over countered abilities" $ do
     let offenders = fmap fst (filter (any counteredAbilityOffends . snd) pool)
@@ -5058,6 +5089,21 @@ tallyWindowOffends card =
         Quantity.Type.TimesHappened times -> TimesHappened.turn times /= (if TimesHappened.happening times == Happening.Mutated then WhichTurn.ThisGame else WhichTurn.ThisTurn)
         _ -> False
    in quantityOffends card || writesScope arrivalOffends card
+
+-- Unprinted: a combat-declaration window no printing words (Scryfall `o:"since
+-- your last upkeep"`, 2026-12-11, Shape of the Wiitigo and Wiitigo alone):
+-- PlayerScope.AttackedYou since an upkeep; Quantity.DeclaredDuring counting no
+-- declarations, or this turn, which Filter.DeclaredThisTurn words (Inferno
+-- Hellion's "attacked or blocked this turn").
+combatWindowOffends :: CardSpec.Surveyed -> Bool
+combatWindowOffends card =
+  let scopeOffends = writesTagged PlayerScope.Codec.codec ["AttackedYou"] $ \scope -> case scope of
+        PlayerScope.AttackedYou during _ -> during == AttackedDuring.SinceTheirLastUpkeep
+        _ -> False
+      quantityOffends = writesQuantity ["DeclaredDuring"] $ \quantity -> case quantity of
+        Quantity.Type.DeclaredDuring during declarations _ -> during == AttackedDuring.ThisTurn || Set.null declarations
+        _ -> False
+   in scopeOffends card || quantityOffends card
 
 -- Unprinted: a look-back over countered abilities, which Count.snapshotView
 -- does not build (Scryfall `o:"was countered"`, 2026-12-08, Summoning Trap

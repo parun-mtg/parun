@@ -62,7 +62,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 503.1 Shape of the Wiitigo grows the creature that attacked since alice's last upkeep, then shrinks it after an upkeep with no attack, three seats on",
-  "note": "The attack on turn 1 follows alice's turn-1 upkeep, so her turn-4 upkeep counts it and her turn-7 upkeep, whose last upkeep is turn 4's, does not.",
+  "note": "Turn 1 starts at its main phase, so alice's turn-4 upkeep has no last upkeep and reads the whole game, seeing turn 1's attack. Her turn-7 upkeep's last is turn 4's, before that turn's attack; her turn-10 upkeep's is turn 7's, which turn 4's attack precedes.",
   "timeline": [
     {
       "do": {
@@ -119,9 +119,20 @@
     },
     {
       "do": {
-        "Attack": []
+        "Attack": [
+          "$bears"
+        ]
       },
       "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 4
+    },
+    {
+      "do": {
+        "ChooseAttackTarget": "$carol"
+      },
+      "player": "alice",
+      "source": "$bears",
       "step": "DeclareAttackers",
       "turn": 4
     },
@@ -129,13 +140,33 @@
       "check": {
         "PowerToughness": {
           "object": "$bears",
-          "power": 8,
-          "toughness": 8
+          "power": 10,
+          "toughness": 10
         }
       },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 7
+    },
+    {
+      "do": {
+        "Attack": []
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 7
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bears",
+          "power": 9,
+          "toughness": 9
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 10
     }
   ]
 }
