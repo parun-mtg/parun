@@ -14,4 +14,5 @@
   `Parun.Engine.Engine.closeTurn` (`History.pastTurns`).
   `Parun.GrandMeleeSpec`'s "CR 608.2i this turn reads every running Grand
   Melee turn".
+  No test reaches "last turn" (gap #12094).
 - **Issue**: #6117, #6538.

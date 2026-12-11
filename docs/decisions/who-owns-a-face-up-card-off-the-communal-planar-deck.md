@@ -14,7 +14,8 @@
   says the card has moved off. (b) CR 901.6's "the player who started the game
   with it in their planar deck", read as the first planar controller: it makes
   the starting player own a card a later player turned up and has never held.
-- **Site**: `Parun.Engine.Planechase.turnUpTop`, proved by
+- **Site**: `Parun.Engine.Planechase.turnUpTop` (the owner stamp is in
+  its `turnUp`), proved by
   `Parun.PlanechaseSpec`'s "CR 901.15b a face-up card is owned by the planar
   controller who turned it up".
 - **Issue**: #5061.

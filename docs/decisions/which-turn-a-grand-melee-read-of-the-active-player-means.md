@@ -16,9 +16,10 @@
   Call's "the active player" names two players and sorcery timing pairs one
   turn's step with another's player.
 - **Site**: `Parun.Engine.Turn.isActive`, `hasTurnRunning`,
-  `duringRunningTurn` and `hasTrait` (an extra turn, a relation read: Medomai
-  the Ageless's "during extra turns"). `Parun.GrandMeleeSpec`'s "CR 807.4 it
-  is your turn while your marker's turn runs", "CR 807.4 Angry Mob counts on
-  its controller's running turn" and "CR 807.4 Medomai can't attack while
-  another marker's extra turn runs".
+  `duringRunningTurn`, `isFirstTurnOfGame` (an anchor read) and `hasTrait`
+  (an extra turn, a relation read: Medomai the Ageless's "during extra
+  turns"). `Parun.GrandMeleeSpec`'s "CR 807.4 it is your turn while your
+  marker's turn runs", "CR 807.4 Angry Mob counts on its controller's
+  running turn" and "CR 807.4 Medomai can't attack while another marker's
+  extra turn runs".
 - **Issue**: #6117, #11235.

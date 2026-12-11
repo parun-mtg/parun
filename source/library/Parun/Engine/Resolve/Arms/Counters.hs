@@ -2378,7 +2378,8 @@ endCombatPhase runDamageRewriteEffect runReplacementEffects runSubgame = do
           }
       -- CR 725.2b: exile every object on the stack, the resolving one included.
       -- Shared with the arm above down to the CR 400.7 detail that leaves
-      -- finishSpell a no-op afterwards.
+      -- finishSpell a no-op afterwards. In Grand Melee, its own marker's stack
+      -- (docs/decisions/which-stack-and-turn-a-resolving-grand-melee-object-names.md).
       onStack <- State.gets (TurnRegisters.stack . GameState.turn)
       Foldable.traverse_ Common.exileOrCease onStack
       -- CR 725.2c: check state-based actions, granting no priority and putting

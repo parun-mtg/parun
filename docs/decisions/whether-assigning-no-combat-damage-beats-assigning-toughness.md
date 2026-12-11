@@ -5,6 +5,8 @@
   changes a characteristic (CR 613.11). Does the newer win, does none hold
   whichever came first, or does its controller choose?
 - **Rules**: CR 510.1a, 613.11; CR of 2026-11-06. No ruling on either card.
+  Loot, the Anomaly's, of 2026-08-21, orders toughness over its own marker
+  with no choice, but neither is "none".
   Narod, the Beige Flower's, of 2024-11-08 (Mystery Booster 2 playtest): "If
   there are multiple effects that attempt to modify how a creature assigns
   combat damage, that creature's controller chooses which effect applies", its
@@ -22,5 +24,6 @@
   order.
 - **Site**: `Parun.Engine.Projection`'s `AssignCombatDamage` arm, by
   `CombatDamageAmount`'s order, proved by the scenarios
-  "assigning-no-combat-damage-beats-an-older-toughness-marker" and "...-newer-...".
+  assigning-no-combat-damage-beats-an-older-toughness-marker and
+  assigning-no-combat-damage-beats-a-newer-toughness-marker.
 - **Issue**: #5462.

@@ -8,8 +8,8 @@
   an active player other than the target's controller, so that on the Whistle
   "that player" who may pay is someone else?
 - **Rules**: CR 805.9, 805.4a, 601.2c, 608.2b, 608.2c; CR of 2026-11-06. The
-  cards' rulings (Arcum's Whistle 2013-09-20, Nettling Imp 2004-10-04) are on
-  combat, not teams.
+  cards' rulings (Arcum's Whistle 2013-09-20; Nettling Imp and Norritt
+  2004-10-04, 2013-09-20) are on combat, not teams.
 - **Decision**: The target names the player. Both checks admit a creature of
   any active player, and as the effect applies the only active player the text
   can refer to is the one who has controlled the target since the turn began,

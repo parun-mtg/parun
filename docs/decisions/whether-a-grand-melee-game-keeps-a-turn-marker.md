@@ -7,6 +7,7 @@
   and the last marker is never removed.
 - **Rejected**: No markers, which leaves nobody able to begin a turn and a game
   that can't end.
-- **Site**: `Parun.Engine.GrandMelee.markersFor` and `remove`. No test reaches
-  fewer than four players.
+- **Site**: `Parun.Engine.GrandMelee.markersFor` and `remove`.
+  `Parun.GrandMeleeSpec`'s "CR 807.4a fewer than four players keep one
+  marker".
 - **Issue**: #3003.

@@ -9,8 +9,9 @@
   inside?
 - **Rules**: CR 801.11, 801.2c, 801.7a, 800.4i, 801.18; CR of 2026-11-06.
   Rulings: Skewer the Critics (2024-01-12), Florian, Voldaren Scion
-  (2021-09-24), Tymna the Weaver, Chandra's Incinerator. None speaks to a
-  limited range.
+  (2021-09-24), Tymna the Weaver (2020-11-10), Chandra's Incinerator
+  (2020-06-23), Feast on the Fallen (2014-07-18), Furious Spinesplitter
+  (2024-02-02). None speaks to a limited range.
 - **Decision**: (a) the range as the tally is read. A seat emptied this turn is
   judged by where it stood, CR 801.7a's reading; a player who left in an earlier
   turn is in nobody's range, so Feast on the Fallen does not see them. (b) The

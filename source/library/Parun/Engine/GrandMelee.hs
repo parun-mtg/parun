@@ -137,7 +137,8 @@ designate times n gs
             _ -> marked
 
 -- | CR 807.4g: remove a marker, the marker to its right inheriting its
--- designations but one. The last marker stays, its designations dropped.
+-- designations but one. The last marker stays, its designations dropped
+-- (docs/decisions/whether-a-grand-melee-game-keeps-a-turn-marker.md).
 remove :: TurnMarker.TurnMarker -> GameState.GameState -> GameState.GameState
 remove marker gs
   | length (GameState.turnMarkers gs) <= 1 = overMarker (TurnMarker.number marker) (\m -> m {TurnMarker.removals = 0}) gs
