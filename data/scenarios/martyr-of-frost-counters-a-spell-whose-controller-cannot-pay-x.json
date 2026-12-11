@@ -68,6 +68,10 @@
           {
             "card": "Mountain",
             "label": "m1"
+          },
+          {
+            "card": "Mountain",
+            "label": "m2"
           }
         ],
         "hand": [
@@ -107,13 +111,14 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.6, 118.12: Martyr of Frost's X=2 reveal counters Lightning Bolt when bob has no mana left to pay {2}",
+  "description": "CR 118.12: Martyr of Frost X=2 counters Lightning Bolt when bob has one untapped land, too little to pay {2}",
   "timeline": [
     {
       "do": {
         "Cast": {
           "mana": [
-            "$m1"
+            "$m1",
+            null
           ],
           "object": "$bolt",
           "targets": [
