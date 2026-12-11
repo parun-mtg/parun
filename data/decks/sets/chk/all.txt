@@ -1,0 +1,291 @@
+1 Akki Avalanchers
+1 Akki Coalflinger
+1 Akki Lavarunner // Tok-Tok, Volcano Born
+1 Akki Rockspeaker
+1 Akki Underminer
+1 Ashen-Skin Zubera
+1 Aura of Dominion
+1 Azami, Lady of Scrolls
+1 Azusa, Lost but Seeking
+1 Battle-Mad Ronin
+1 Befoul
+1 Ben-Ben, Akki Hermit
+1 Blessed Breath
+1 Blind with Anger
+1 Blood Rites
+1 Blood Speaker
+1 Bloodthirsty Ogre
+1 Boseiju, Who Shelters All
+1 Brothers Yamazaki
+1 Brutal Deceiver
+1 Budoka Gardener // Dokai, Weaver of Life
+1 Burr Grafter
+1 Bushi Tenderfoot // Kenzo the Hardhearted
+1 Cage of Hands
+1 Call to Glory
+1 Callous Deceiver
+1 Candles' Glow
+1 Cleanfall
+1 Cloudcrest Lake
+1 Commune with Nature
+1 Consuming Vortex
+1 Counsel of the Soratami
+1 Cranial Extraction
+1 Cruel Deceiver
+1 Crushing Pain
+1 Cursed Ronin
+1 Cut the Tethers
+1 Dampen Thought
+1 Dance of Shadows
+1 Deathcurse Ogre
+1 Desperate Ritual
+1 Devoted Retainer
+1 Devouring Greed
+1 Devouring Rage
+1 Distress
+1 Dosan the Falling Leaf
+1 Dripping-Tongue Zubera
+1 Earthshaker
+1 Eerie Procession
+1 Eiganjo Castle
+1 Eight-and-a-Half-Tails
+1 Ember-Fist Zubera
+1 Ethereal Haze
+1 Eye of Nowhere
+1 Feast of Worms
+1 Feral Deceiver
+1 Field of Reality
+1 Floating-Dream Zubera
+1 Forbidden Orchard
+1 Forest
+1 Frostwielder
+1 Gale Force
+1 General's Kabuto
+1 Ghostly Prison
+1 Gibbering Kami
+1 Gifts Ungiven
+1 Glacial Ray
+1 Glimpse of Nature
+1 Godo, Bandit Warlord
+1 Graceful Adept
+1 Guardian of Solitude
+1 Gutwrencher Oni
+1 Hair-Strung Koto
+1 Hall of the Bandit Lord
+1 Hana Kami
+1 Hanabi Blast
+1 Hankyu
+1 Harsh Deceiver
+1 He Who Hungers
+1 Heartbeat of Spring
+1 Hearth Kami
+1 Hideous Laughter
+1 Hikari, Twilight Guardian
+1 Hinder
+1 Hisoka's Defiance
+1 Hisoka's Guard
+1 Hisoka, Minamo Sensei
+1 Hold the Line
+1 Honden of Cleansing Fire
+1 Honden of Infinite Rage
+1 Honden of Life's Web
+1 Honden of Night's Reach
+1 Honden of Seeing Winds
+1 Honor-Worn Shaku
+1 Horizon Seed
+1 Horobi, Death's Wail
+1 Humble Budoka
+1 Hundred-Talon Kami
+1 Imi Statue
+1 Iname, Death Aspect
+1 Iname, Life Aspect
+1 Indomitable Will
+1 Initiate of Blood // Goka the Unjust
+1 Innocence Kami
+1 Isamaru, Hound of Konda
+1 Island
+1 Jade Idol
+1 Journeyer's Kite
+1 Joyous Respite
+1 Jugan, the Rising Star
+1 Jukai Messenger
+1 Junkyo Bell
+1 Jushi Apprentice // Tomoya the Revealer
+1 Kabuto Moth
+1 Kami of Ancient Law
+1 Kami of Fire's Roar
+1 Kami of Lunacy
+1 Kami of Old Stone
+1 Kami of Twisted Reflection
+1 Kami of the Hunt
+1 Kami of the Painted Road
+1 Kami of the Palace Fields
+1 Kami of the Waning Moon
+1 Kashi-Tribe Reaver
+1 Kashi-Tribe Warriors
+1 Keiga, the Tide Star
+1 Kiki-Jiki, Mirror Breaker
+1 Kiku, Night's Flower
+1 Kitsune Blademaster
+1 Kitsune Diviner
+1 Kitsune Healer
+1 Kitsune Mystic // Autumn-Tail, Kitsune Sage
+1 Kitsune Riftwalker
+1 Kodama of the North Tree
+1 Kodama of the South Tree
+1 Kodama's Might
+1 Kodama's Reach
+1 Kokusho, the Evening Star
+1 Konda's Banner
+1 Konda's Hatamoto
+1 Konda, Lord of Eiganjo
+1 Kumano's Pupils
+1 Kumano, Master Yamabushi
+1 Kuro, Pitlord
+1 Kusari-Gama
+1 Lantern Kami
+1 Lantern-Lit Graveyard
+1 Lava Spike
+1 Lifted by Clouds
+1 Long-Forgotten Gohei
+1 Lure
+1 Mana Seism
+1 Marrow-Gnawer
+1 Masako the Humorless
+1 Matsu-Tribe Decoy
+1 Meloku the Clouded Mirror
+1 Midnight Covenant
+1 Minamo, School at Water's Edge
+1 Mindblaze
+1 Moonring Mirror
+1 Moss Kami
+1 Mothrider Samurai
+1 Mountain
+1 Myojin of Cleansing Fire
+1 Myojin of Infinite Rage
+1 Myojin of Life's Web
+1 Myojin of Night's Reach
+1 Myojin of Seeing Winds
+1 Mystic Restraints
+1 Nagao, Bound by Honor
+1 Nature's Will
+1 Nezumi Bone-Reader
+1 Nezumi Cutthroat
+1 Nezumi Graverobber // Nighteyes the Desecrator
+1 Nezumi Ronin
+1 Nezumi Shortfang // Stabwhisker the Odious
+1 Night Dealings
+1 Night of Souls' Betrayal
+1 Nine-Ringed Bo
+1 No-Dachi
+1 Numai Outcast
+1 Oathkeeper, Takeno's Daisho
+1 Okina, Temple to the Grandfathers
+1 Oni Possession
+1 Orbweaver Kumo
+1 Order of the Sacred Bell
+1 Ore Gorger
+1 Orochi Eggwatcher // Shidako, Broodmistress
+1 Orochi Hatchery
+1 Orochi Leafcaller
+1 Orochi Ranger
+1 Orochi Sustainer
+1 Otherworldly Journey
+1 Pain Kami
+1 Painwracker Oni
+1 Part the Veil
+1 Peer Through Depths
+1 Petals of Insight
+1 Pinecrest Ridge
+1 Pious Kitsune
+1 Plains
+1 Psychic Puppetry
+1 Pull Under
+1 Quiet Purity
+1 Rag Dealer
+1 Ragged Veins
+1 Reach Through Mists
+1 Reciprocate
+1 Reito Lantern
+1 Rend Flesh
+1 Rend Spirit
+1 Reverse the Sands
+1 Reweave
+1 River Kaijin
+1 Ronin Houndmaster
+1 Rootrunner
+1 Ryusei, the Falling Star
+1 Sachi, Daughter of Seshiro
+1 Sakura-Tribe Elder
+1 Samurai Enforcers
+1 Samurai of the Pale Curtain
+1 Scuttling Death
+1 Seizan, Perverter of Truth
+1 Sensei Golden-Tail
+1 Sensei's Divining Top
+1 Serpent Skin
+1 Seshiro the Anointed
+1 Shell of the Last Kappa
+1 Shimatsu the Bloodcloaked
+1 Shinka, the Bloodsoaked Keep
+1 Shisato, Whispering Hunter
+1 Shizo, Death's Storehouse
+1 Sideswipe
+1 Sift Through Sands
+1 Silent-Chant Zubera
+1 Sire of the Storm
+1 Soilshaper
+1 Sokenzan Bruiser
+1 Soratami Cloudskater
+1 Soratami Mirror-Guard
+1 Soratami Mirror-Mage
+1 Soratami Rainshaper
+1 Soratami Savant
+1 Soratami Seer
+1 Sosuke, Son of Seshiro
+1 Soul of Magma
+1 Soulblast
+1 Soulless Revival
+1 Squelch
+1 Stone Rain
+1 Strange Inversion
+1 Strength of Cedars
+1 Struggle for Sanity
+1 Student of Elements // Tobita, Master of Winds
+1 Swallowing Plague
+1 Swamp
+1 Swirl the Mists
+1 Takeno, Samurai General
+1 Tatsumasa, the Dragon's Fang
+1 Teller of Tales
+1 Tenza, Godo's Maul
+1 Terashi's Cry
+1 The Unspeakable
+1 Thief of Hope
+1 Thoughtbind
+1 Thousand-legged Kami
+1 Through the Breach
+1 Tide of War
+1 Time Stop
+1 Time of Need
+1 Tranquil Garden
+1 Uba Mask
+1 Uncontrollable Anger
+1 Unearthly Blizzard
+1 Unnatural Speed
+1 Untaidake, the Cloud Keeper
+1 Uyo, Silent Prophet
+1 Vassal's Duty
+1 Venerable Kumo
+1 Vigilance
+1 Villainous Ogre
+1 Vine Kami
+1 Waking Nightmare
+1 Wandering Ones
+1 Waterveil Cavern
+1 Wear Away
+1 Wicked Akuba
+1 Yamabushi's Flame
+1 Yamabushi's Storm
+1 Yosei, the Morning Star
+1 Zo-Zu the Punisher
