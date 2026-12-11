@@ -129,6 +129,12 @@ spec s = Spec.describe s "Parun.Codec.Anchor" $ do
       codec
       Anchor.Host
       " {\"type\":\"Host\"} "
+  Spec.it s "Spliced" $
+    Common.assertCodec
+      s
+      codec
+      (Anchor.Spliced (SlotName.MkSlotName (Text.pack "target")))
+      " {\"type\":\"Spliced\",\"value\":\"target\"} "
 
 codec :: Codec.Codec (Anchor.Anchor (Filter.Type.Filter Keyword.Type.Keyword))
 codec = Anchor.codec (Filter.codec Keyword.codec)

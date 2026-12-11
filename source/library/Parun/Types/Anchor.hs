@@ -22,4 +22,6 @@ data Anchor nested
     YourCommander
   | -- | CR 301.5 / 303.4b: the object the candidate is attached to.
     Host
+  | -- | CR 702.47a / 608.2h: the cards spliced onto the spell an earlier clause bound at this slot.
+    Spliced SlotName.SlotName
   deriving (Eq, Ord, Show)
