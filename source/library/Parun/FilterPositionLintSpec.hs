@@ -1709,10 +1709,11 @@ decodedAtoms tag wanted value =
         Value.Number _ -> 0
 
 -- The CR 709.4a atoms Parun.Engine.Projection.framedBySlots answers, in an
--- encoding: Filter.Shares Name at a Bound anchor (Filter.Context.slotNames) or
--- the pooled atoms below (pooledAtoms).
+-- encoding: Filter.Shares Name at a Bound or Spliced anchor
+-- (Filter.Context.slotNames, slotSplicedNames) or the pooled atoms below
+-- (pooledAtoms).
 framedNameAtoms :: Value.Value -> Int
-framedNameAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares Trait.Name (Anchor.Bound _ _) -> True; _ -> pooledAtom atom)
+framedNameAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares Trait.Name (Anchor.Bound _ _) -> True; Filter.Type.Shares Trait.Name (Anchor.Spliced _) -> True; _ -> pooledAtom atom)
 
 -- Name, Controller, Color, CreatureType or CardType at AnyObject's Permanents,
 -- GraveyardCards, SpellsCastThisTurn or BoundAt (Filter.Context.battlefieldViews,
@@ -2888,6 +2889,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Kotose, the Silent Spider", 1), -- its search's filter, against its exiled target
         ("Counterbore", 1), -- its search's filter, against its countered target
         ("Quash", 1), -- its search's filter, against its countered target
+        ("Minamo's Meddling", 1), -- its hand sweep's filter, Spliced against its countered target
         ("Infernal Tutor", 1), -- its search's filter, against its revealed card
         ("Extirpate", 1), -- its search's filter, against its graveyard target
         ("Dichotomancy", 1), -- its search's filter, against its loop's member
@@ -2931,6 +2933,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("The End", 1), -- its search's filter, against its exiled target
         ("Crumble to Dust", 1), -- its search's filter, against its exiled target
         ("Scour", 1), -- its search's filter, against its exiled target
+        ("Sowing Salt", 1), -- its search's filter, against its exiled target
+        ("Splinter", 1), -- its search's filter, against its exiled target
         ("Deicide", 1), -- its search's filter, against its exiled target
         ("Surgical Extraction", 1), -- its search's filter, against its targeted graveyard card
         ("Test of Talents", 1), -- its search's filter, against its countered target
@@ -3787,6 +3791,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Gaea's Embrace", 1), -- Regeneration's wording
         ("Serpent Skin", 1), -- Regeneration's wording
         ("Blessing of Leeches", 1), -- Regeneration's wording
+        ("Genju of the Cedars", 4), -- an activated animation of its host, one atom per modification
+        ("Genju of the Falls", 5), -- an activated animation of its host, one atom per modification
+        ("Genju of the Fens", 5), -- an activated animation of its host, one atom per modification
+        ("Genju of the Fields", 5), -- an activated animation of its host, one atom per modification
+        ("Genju of the Realm", 5), -- an activated animation of its host, one atom per modification
+        ("Genju of the Spires", 4), -- an activated animation of its host, one atom per modification
         ("Claustrophobia", 1), -- Bewitching Leechcraft's entering tap
         ("Charmed Sleep", 1), -- Claustrophobia's wording
         ("Encase in Ice", 1), -- Claustrophobia's wording

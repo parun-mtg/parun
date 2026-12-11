@@ -1682,6 +1682,11 @@ data Context = MkContext
     -- "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a life loss amount, an effect's object, a clause's if or a discard cost",
     -- the sweep sourceMeasures' and defendingPlayer's siblings each have.
     slotNames :: Map.Map SlotName.SlotName (Set.Set CardName.CardName),
+    -- CR 702.47a / 608.2h: the names of the cards spliced onto the spells the
+    -- slots hold, for Shares Name at Anchor.Spliced, read as the spell last
+    -- existed on the stack, since CR 702.47e strips the splice once it leaves.
+    -- `slotNames` above in every respect, and under the same lint.
+    slotSplicedNames :: Map.Map SlotName.SlotName (Set.Set CardName.CardName),
     -- CR 110.2: the CONTROLLERS of the objects the surrounding announcement's
     -- slots hold, for the one atom that compares a candidate's against them
     -- (ControllerRelatesToBound, Bioshift). `slotNames` above in every respect --
@@ -2236,7 +2241,7 @@ data Context = MkContext
 -- here owes both halves of the same pair: which way its unfilled read answers,
 -- and what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, playerViews = Map.empty, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, playerViews = Map.empty, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
 
 -- contextFor over a game: its teams (CR 102.4), its active players (CR 102.1,
 -- 805.4a), its draft notes (CR 905.2b), what was exiled before it (CR
@@ -2667,6 +2672,17 @@ sharesAnchored trait anchor =
           Trait.CreatureType -> Nothing
           Trait.CardType _ -> Nothing
           Trait.LandType -> Nothing
+        -- A slot naming nothing, or a spell nothing was spliced onto, leaves the
+        -- spliced side empty. The scenario named for Minamo's Meddling proves it.
+        Anchor.Spliced slot -> case trait of
+          Trait.Name -> Just (\context view -> meets (names view) (Map.findWithDefault Set.empty slot (slotSplicedNames context)))
+          Trait.Color -> Nothing
+          Trait.Owner -> Nothing
+          Trait.Controller -> Nothing
+          Trait.Sector -> Nothing
+          Trait.CreatureType -> Nothing
+          Trait.CardType _ -> Nothing
+          Trait.LandType -> Nothing
 
 -- CR 701.3a / 301.5a: does a candidate attached to this object or player
 -- relate to the anchor -- the match's source, or under CR 613.4c the object the
@@ -2704,6 +2720,8 @@ attachedAnchored anchor =
         Anchor.YourCommander -> Nothing
         -- The candidate's own host is the candidate's attachment, not an anchor.
         Anchor.Host -> Nothing
+        -- A spliced card is in a hand, never a host.
+        Anchor.Spliced _ -> Nothing
 
 -- CR 702.95b: is a candidate's partner the anchored object -- the match's
 -- source, or the object a slot of this resolution holds (CR 608.2c), read off
@@ -2720,6 +2738,7 @@ pairedAnchored anchor = case anchor of
   Anchor.AnyObject {} -> Nothing
   Anchor.YourCommander -> Nothing
   Anchor.Host -> Nothing
+  Anchor.Spliced _ -> Nothing
 
 -- CR 205.2a: a view's card types, among the named ones where a Trait names some.
 cardTypesAmong :: Maybe (Set.Set CardType.CardType) -> View -> Set.Set CardType.CardType
@@ -4434,6 +4453,7 @@ readsSourceValues predicate = case predicate of
     Anchor.AnyObject _ _ group -> readsSourceValues group
     Anchor.YourCommander -> False
     Anchor.Host -> False
+    Anchor.Spliced _ -> False
   Filter.HasSubtype _ -> False
   Filter.ProducesColorOf _ -> False
   Filter.HasName _ -> False
@@ -4744,6 +4764,7 @@ anchorFilter anchor = case anchor of
   Anchor.Source -> Nothing
   Anchor.YourCommander -> Nothing
   Anchor.Host -> Nothing
+  Anchor.Spliced _ -> Nothing
 
 -- CR 702.16k's three disjuncts for the players `named` picks: the candidate's
 -- controller, its owner while no player controls it (CR 108.4), and the

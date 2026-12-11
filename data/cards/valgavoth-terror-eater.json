@@ -87,7 +87,8 @@
             "type": "CastFrom",
             "value": {
               "alternativeCost": {
-                "type": "PayLifeManaValue"
+                "type": "PayManaValue",
+                "value": "Life"
               },
               "from": {
                 "player": {

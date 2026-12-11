@@ -122,6 +122,7 @@ import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PayerAnswer as PayerAnswer
+import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
@@ -271,7 +272,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "and none where no candidate creates one" (field "arming" choosing) Nothing
     -- CR 118.9: the object whose budgeted grant a candidate spends, only where one does.
     let space = ObjectId.MkObjectId 8
-        grant = FreeCast.MkFreeCast (Filter.Type.IsInZone Zone.Exile) (ManaCost.MkManaCost []) [] Nothing Nothing Nothing PermissionLimit.OnceEachTurn
+        grant = FreeCast.MkFreeCast (Filter.Type.IsInZone Zone.Exile) (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [])) [] Nothing Nothing Nothing PermissionLimit.OnceEachTurn
         spending = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseCost (Decider.MkDecider S.alice) S.alice oid [CandidateCost.plain Nothing cost, (CandidateCost.plain Nothing cost) {CandidateCost.granted = Just (Just (space, grant))}] Seq.empty CostStep.Elsewhere)
     Spec.assertEqWith s "CR 118.9 the budgets spent" (field "spending" spending) (Just (R.Array [R.Null, Reply.encode Reply.object Protocol.namer space]))
     Spec.assertEqWith s "and none where no candidate spends one" (field "spending" choosing) Nothing

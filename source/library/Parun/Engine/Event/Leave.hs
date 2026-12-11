@@ -254,6 +254,8 @@ lastKnownFrom gs oid obj =
         -- CR 400.7d's cost record.
         (Object.paidCosts obj)
         (Object.castUsing obj)
+        -- CR 702.47a's record, for the same reason.
+        (Object.spliced obj)
         (Object.enteredUsing obj)
         -- CR 719.3d's record, for the same reason.
         (Object.prototyped obj)

@@ -201,6 +201,7 @@ import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
+import qualified Parun.Types.ManaValuePayment as ManaValuePayment
 import qualified Parun.Types.ManaWindow as ManaWindow
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modification as Modification
@@ -303,9 +304,10 @@ fixedXUnlessPaid face cost
 -- CR 118.9: the alternative cost a CR 601.3 permission states, settled against
 -- the face being cast.
 --
--- A waterbend {X} is that much generic mana plus CR 701.67b's licence scoped to
--- it, the shape a printed waterbend cost takes (CostComponent.WaterbendInstead);
--- a life payment is CR 119.4's, beside an empty mana cost. Either amount is
+-- A mana value paid as mana is that much generic mana (CR 107.4b); a waterbend
+-- {X} is that mana plus CR 701.67b's licence scoped to it, the shape a printed
+-- waterbend cost takes (CostComponent.WaterbendInstead); a life payment is CR
+-- 119.4's, beside an empty mana cost. Each amount is
 -- read off the FACE and not the card, so a split card's half is priced at its
 -- own mana value (CR 202.3d, 709.3b), and X in that face's own cost counts 0
 -- (CR 202.3e); the rulings' "the only legal choice for X is 0" is CR 107.3b,
@@ -319,18 +321,16 @@ permissionCost alternative face = paidInstead alternative face Cost.MkCost {Cost
 paidInstead :: PermissionCost.PermissionCost -> Face.Face card -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
 paidInstead alternative face cost =
   let manaValue = Integer.toNaturalSaturating (maybe 0 Quantity.manaCostValue (Face.manaCost face))
+      generic = ManaCost.MkManaCost (Monad.guard (manaValue > 0) *> [ManaSymbol.Generic manaValue])
    in fixedXUnlessPaid face $ case alternative of
         PermissionCost.InsteadOfManaCost mana -> cost {Cost.mana = Just mana}
-        PermissionCost.WaterbendManaValue ->
+        PermissionCost.PayManaValue ManaValuePayment.GenericMana -> cost {Cost.mana = Just generic}
+        PermissionCost.PayManaValue ManaValuePayment.Waterbend ->
           Cost.MkCost
-            { Cost.mana =
-                Just
-                  ( ManaCost.MkManaCost
-                      (Monad.guard (manaValue > 0) *> [ManaSymbol.Generic manaValue])
-                  ),
+            { Cost.mana = Just generic,
               Cost.components = CostComponent.WaterbendInstead manaValue : Cost.components cost
             }
-        PermissionCost.PayLifeManaValue ->
+        PermissionCost.PayManaValue ManaValuePayment.Life ->
           Cost.MkCost
             { Cost.mana = Just (ManaCost.MkManaCost []),
               Cost.components =
@@ -1154,15 +1154,15 @@ candidateCostsGiven permitted projected spell pid name oid gs =
               -- cost: a STANDING grant (Omniscience) or a one-shot one (World War
               -- Hulk) no per-card list can hold. Untagged, `untagged`'s reason.
               -- CR 107.3b's "the only legal choice for X is 0" is
-              -- fixedXUnlessPaid's, which insteadOfManaCost applies.
+              -- fixedXUnlessPaid's, which permissionCost applies.
               --
               -- A grant stating a payment (Dream Halls' discard) lays it beside
               -- the face's additional costs, CR 118.9d; its filter reads the
               -- spell, discardCandidates' Source.
               freeCast =
                 do
-                  (mana, instead, budget) <- PlayerEffect.ratherThanManaCost pid oid gs
-                  let free = insteadOfManaCost mana face
+                  (price, instead, budget) <- PlayerEffect.ratherThanManaCost pid oid gs
+                  let free = permissionCost price face
                   pure ((untagged (free {Cost.components = instead <> Cost.components free})) {CandidateCost.granted = Just budget})
               ordinary = untagged printed : alternatives <> bestowed <> prototyped <> mutated <> evoked <> emerged <> surged <> spectacled <> prowled <> freerun <> freeCast
            in -- CR 118.8 / 601.2b: every candidate below owes this face's choice

@@ -127,7 +127,8 @@
                         "type": "GrantPlayFromExile",
                         "value": {
                           "alternativeCost": {
-                            "type": "WaterbendManaValue"
+                            "type": "PayManaValue",
+                            "value": "Waterbend"
                           },
                           "condition": {
                             "type": "Compares",
