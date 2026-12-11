@@ -404,7 +404,9 @@ data Prompt r where
   -- resolves, the life a life Effect.PayAny pays (CR 119.4), an Effect.Bid's bid, or how many colours a ChosenQuality.Colors
   -- range picks (CR 105.4), or how many copies of a spell go onto the stack
   -- ahead of an additional one (Twinning Staff's ruling), or how many cards a
-  -- search chosen at random finds (CR 701.23b); the Natural is its
+  -- search chosen at random finds (CR 701.23b), or how much of a damage event
+  -- a ceiling spanning its source's recipients prevents from its open share of
+  -- the surplus (Cover of Winter's ruling, Parun.Engine.Replacement.claimSurplus); the Natural is its
   -- floor, the NumberFloor what that floor means, and the Maybe its bound, the
   -- answer clamped to the bound. Answers as Response.ChoseNumber.
   ChooseNumber :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Natural -> NumberFloor.NumberFloor -> Maybe Natural.Natural -> Prompt Natural.Natural

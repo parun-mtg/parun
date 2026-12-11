@@ -8,7 +8,6 @@ import qualified Data.Either as Either
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
-import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Event.Core as Core
 import qualified Parun.Engine.Event.Damage as Damage
 import qualified Parun.Engine.Event.Record as Record
@@ -42,7 +41,7 @@ import qualified Parun.Types.Settle as Settle
 -- `earlier` is what the batch has already prevented and let through, and the
 -- answer extends it: CR 702.64b's ceiling and CR 615.10's floor span one
 -- source's damage to one recipient across the batch (Replacement.Tally).
-applyReplacementsReporting :: Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Map.Map CandidateId.CandidateId Natural.Type.Natural -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> ProposedEvent.ProposedEvent -> Game.Type.Game ([ProposedEvent.ProposedEvent], [Replacement.DamageThread], Replacement.Tally)
+applyReplacementsReporting :: Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> ProposedEvent.ProposedEvent -> Game.Type.Game ([ProposedEvent.ProposedEvent], [Replacement.DamageThread], Replacement.Tally)
 applyReplacementsReporting asOf batch allowances spent earlier event = do
   (outcome, residue, prevented, _, _, _, _, _) <- Core.loop Settle.none asOf batch Nothing allowances spent earlier Nothing False [] Map.empty event
   let (added, dealt) = Either.partitionEithers residue
@@ -53,7 +52,7 @@ applyReplacementsReporting asOf batch allowances spent earlier event = do
 -- Way). The second answer is what comes back unsettled (`DamageThread`), and the
 -- third `earlier`, the batch's tally so far (Replacement.Tally), extended by
 -- what each prevention effect applying to THIS event prevented or let through.
-resolveDamage :: Map.Map CandidateId.CandidateId Natural.Type.Natural -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> DamageEvent.DamageEvent -> Game.Type.Game ([DamageEvent.DamageEvent], [Replacement.DamageThread], Replacement.Tally)
+resolveDamage :: Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> DamageEvent.DamageEvent -> Game.Type.Game ([DamageEvent.DamageEvent], [Replacement.DamageThread], Replacement.Tally)
 resolveDamage allowances spent earlier de = do
   (outcome, added, prevented) <- applyReplacementsReporting Nothing Set.empty allowances spent earlier (ProposedEvent.WouldDealDamage de)
   pure (Maybe.mapMaybe Replacement.asDamageEvent outcome, added, prevented)

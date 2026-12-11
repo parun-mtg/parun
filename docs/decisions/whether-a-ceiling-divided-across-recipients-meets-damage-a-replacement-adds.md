@@ -13,7 +13,9 @@
   616.1 choice: an asked division (X short of the proposed total) gives each
   event at most its proposed amount, and an unasked one gives each event its
   own amount plus whatever X has beyond the proposed total. A raised event
-  meets no more of X than that share, and the total never exceeds X.
+  meets no more of X than that share, and the total never exceeds X. While
+  a later event may still draw on that surplus, how much of it a raised
+  event takes, down to none, is asked as the row meets it.
 - **Rejected**: Dividing the replaced amounts: they depend on CR 616.1 choices
   not yet made, the reason the division is asked before them
   (`docs/decisions/whether-damage-a-replacement-adds-joins-a-division-already-owed.md`).
@@ -21,11 +23,10 @@
   would choose which recipient a raised event takes X from. Each event its
   proposed amount alone: a lone raised event would leave X unspent while
   its damage gets through, against the ruling's total.
-- **Site**: `Parun.Engine.Replacement`'s `reservations` and `askAllocation`,
-  with `ceilingLeft` totalling the ceiling over the source's recipients;
-  proved by the scenarios
+- **Site**: `Parun.Engine.Replacement`'s `reservations`, `claimSurplus` and
+  `askAllocation`, with `ceilingLeft` totalling the ceiling over the source's
+  recipients; proved by the scenarios
   `cover-of-winter-prevents-x-in-all-though-a-doubling-raises-your-share`,
   `cover-of-winter-shares-x-over-the-damage-as-proposed-before-torbran-adds`
-  and `cover-of-winter-prevents-no-more-than-x-though-torbran-raises-both-recipients`.
-  Two raised events sharing the surplus take it in settle order (#12141).
-- **Issue**: #12140.
+  and `cover-of-winter-divides-the-surplus-as-you-choose-though-torbran-raises-both-recipients`.
+- **Issue**: #12140, #12141.
