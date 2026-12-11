@@ -10,6 +10,6 @@
   text read as a limit. Thorn Elemental's and Lone Wolf's 2018-04-27 ruling has the
   defending player decide on sending damage past the blockers, which that sentence
   doesn't name either.
-- **Site**: `Parun.Engine.Damage`, the `banded` chooser. No test yet: War Elephant
-  blocked by Benalish Hero is the board.
+- **Site**: `Parun.Engine.Damage`, the `banded` chooser, proved by the scenario
+  `cr-702-22j-bob-sends-war-elephant-s-excess-past-his-banding-hero-to-himself`.
 - **Issue**: none.

@@ -4,7 +4,9 @@
   in no rule. What reads the loyalty, what does moving it do, and does damage
   to the permanent still mark damage?
 - **Rules**: CR 120.3c, 120.3e, 207.2a, 306.5c, 606.4, 606.6, 613.4c,
-  704.5f, 704.5i; CR of 2026-11-06. The card has no rulings.
+  704.5f, 704.5i; CR of 2026-11-06. The card's rulings of 2024-11-08
+  force the floor at 0 and that damage lowers its toughness, and are silent
+  on marking it and on the Aura leaving.
 - **Decision**: Its loyalty is its toughness, floored at 0, wherever CR
   306.5c would count loyalty counters: CR 606.6's payability, CR 704.5i,
   trample over it and "its loyalty". What would put or remove loyalty

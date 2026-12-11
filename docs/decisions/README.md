@@ -96,7 +96,6 @@ exist and on an entry the index misses.
 - [Whether Thieves' Auction offers an Aura with nothing to enchant](whether-thieves-auction-offers-an-aura-with-nothing-to-enchant.md)
 - [Whether a land-subtype setter strips a characteristic-defining ability that applied first](whether-a-land-subtype-setter-strips-a-characteristic-defining-ability-that-applied-first.md)
 - [What a toughness that is loyalty does](what-a-toughness-that-is-loyalty-does.md)
-- [Whether no cards exiled with All Good Things... share a card type](whether-no-cards-exiled-with-all-good-things-share-a-card-type.md)
 - [One creature per opponent for Nihiloor](one-creature-per-opponent-for-nihiloor.md)
 - [Whether an attach to the host it is already on can be chosen](whether-an-attach-to-the-host-it-is-already-on-can-be-chosen.md)
 - [Which board an entry inside a batch collects replacement effects from](which-board-an-entry-inside-a-batch-collects-replacement-effects-from.md)
