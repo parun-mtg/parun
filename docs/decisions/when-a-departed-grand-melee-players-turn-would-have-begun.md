@@ -11,5 +11,6 @@
   until one does. As they leave: CR 800.4m forbids it.
 - **Site**: `Parun.Engine.Engine.beginMarked`'s `departedSeats`, read by
   `Parun.Engine.GrandMelee.departedRightOf`. `Parun.GrandMeleeSpec`'s
-  Conjurer's Ban case proves it.
+  "CR 702.26n a departed player's next turn would have begun as the marker's
+  next turn begins" proves it.
 - **Issue**: #3003.
