@@ -324,7 +324,12 @@ static context attached enchants a =
         -- bonus (True-Faith Censer's "As long as equipped creature is a Human,
         -- it gets an additional +1/+0.").
         change <- verb : fmap (\rest -> Text.pack "gets an additional " <> rest) (Maybe.maybeToList (Text.stripPrefix (Text.pack "gets ") verb))
-        [Prose.sentence (Text.pack "as long as " <> word <> Text.pack " creature is " <> Prose.listing "and" qualities <> Text.pack ", it " <> change <> defined)]
+        -- Free: "it" for the host where an earlier sentence of the Equipment named
+        -- it (Tenza, Godo's Maul's "As long as it's legendary, it gets an
+        -- additional +2/+2.").
+        fmap
+          (\opening -> Prose.sentence (opening <> Text.pack ", it " <> change <> defined))
+          [Text.pack "as long as " <> word <> Text.pack " creature is " <> Prose.listing "and" qualities, Text.pack "as long as it's " <> Prose.listing "and" qualities]
       -- Free: a noncreature type that is a creature, read from the conjunction
       -- of its type and "creature" (Earth Surge's "Each land gets +2/+2 as long
       -- as it's a creature.").
@@ -409,6 +414,36 @@ static context attached enchants a =
 -- them after the restriction (Whispersilk Cloak).
 evasive :: Target.Context -> Maybe Text.Text -> [TargetSlot.TargetSlot] -> [StaticAbility.StaticAbility Ability] -> [CombatRestriction.CombatRestriction] -> ([StaticAbility.StaticAbility Ability], [CombatRestriction.CombatRestriction], [[Text.Text]])
 evasive context attached enchants statics rs =
+  let alternatives = static context attached enchants
+      -- Free: "it" for the host once the Equipment's own bonus has named it.
+      itForm = Text.isPrefixOf (Text.pack "As long as it's")
+      hosting s = case StaticAbility.affected s of
+        Affected.Matching (Filter.Type.And fs) -> elem (Filter.Type.HasAttached Filter.Type.IsSource) fs
+        _ -> False
+      tiers = filter (any itForm . alternatives) statics
+      bases = filter (\s -> hosting s && Maybe.isNothing (StaticAbility.condition s) && not (any itForm (alternatives s)) && not (null (alternatives s))) statics
+      -- An Equipment's bonus and the tiers conditional on its host, which read
+      -- as one paragraph (Tenza, Godo's Maul's "Equipped creature gets +1/+1.
+      -- As long as it's legendary, it gets an additional +2/+2.") or as one
+      -- line each (Hero's Heirloom).
+      tiered = case (Maybe.isJust attached, bases, tiers) of
+        (True, [base], _ : _) ->
+          let group = base : tiers
+              paragraph = do
+                b <- alternatives base
+                ts <- traverse (filter itForm . alternatives) tiers
+                pure (Text.unwords (b : ts))
+              lines' = do
+                b <- alternatives base
+                ts <- traverse alternatives tiers
+                pure (Text.intercalate (Text.pack "\n") (b : ts))
+           in (filter (\s -> notElem s group) statics, [paragraph <> lines'])
+        _ -> (statics, [])
+   in case evasive' context attached enchants (fst tiered) rs of
+        (statics', rs', joints) -> (statics', rs', snd tiered <> joints)
+
+evasive' :: Target.Context -> Maybe Text.Text -> [TargetSlot.TargetSlot] -> [StaticAbility.StaticAbility Ability] -> [CombatRestriction.CombatRestriction] -> ([StaticAbility.StaticAbility Ability], [CombatRestriction.CombatRestriction], [[Text.Text]])
+evasive' context attached enchants statics rs =
   let restricts r = case r of
         CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy a b PairwiseFrame.Attacker Nothing Nothing Nothing) -> [(a, fmap (Text.pack "can't be blocked" <>) (blockedBy context b))]
         CombatRestriction.CantBlock (AffectedUnless.MkAffectedUnless a Nothing Nothing Nothing) -> [(a, [Text.pack "can't block"])]
