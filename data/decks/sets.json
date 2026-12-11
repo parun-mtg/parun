@@ -487,6 +487,10 @@
     "name": "Conflux",
     "releaseDate": "2009-02-06"
   },
+  "CSP": {
+    "name": "Coldsnap",
+    "releaseDate": "2006-07-21"
+  },
   "ALA": {
     "name": "Shards of Alara",
     "releaseDate": "2008-10-03"
