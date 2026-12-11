@@ -96,7 +96,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.7, 701.8, 400.7: Vanish into Memory exiles Grizzly Bears, draws 2, then at alice's next upkeep returns it under its owner's control and alice discards 2",
+  "description": "CR 603.7, 400.7: Vanish into Memory exiles Grizzly Bears, draws 2, then at alice's next upkeep returns it under its owner's control and alice discards 2",
   "timeline": [
     {
       "do": {
