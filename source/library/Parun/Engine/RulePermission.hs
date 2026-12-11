@@ -1,8 +1,8 @@
 {-# LANGUAGE Safe #-}
 
--- CR 702.3b / 302.6 / 514.2 / 702.9b / 702.28b / 613.11: the continuous effects
--- that let a creature attack past defender or summoning sickness, block past
--- flying or shadow, have its {T} and {Q} abilities activated past summoning
+-- CR 702.3b / 302.6 / 514.2 / 702.9b / 702.28b / 702.14c / 613.11: the
+-- continuous effects that let a creature attack past defender or summoning
+-- sickness, block past flying, shadow or landwalk, have its {T} and {Q} abilities activated past summoning
 -- sickness, or keep its damage through cleanup. One of the modules on the axis CR 613.11 reaches past
 -- the layer system, alongside Parun.Engine.BlockPermission and
 -- Parun.Engine.CombatRestriction; none is a layer.
@@ -45,9 +45,9 @@ import qualified Parun.Types.RuleWaiver as RuleWaiver
 waivers :: [ObjectId.ObjectId] -> GameState.GameState -> Map.Map (ObjectId.ObjectId, RuleWaiver.RuleWaiver) (Maybe (Set.Set (PlayerId.PlayerId, AttackTargetKind.AttackTargetKind)))
 waivers candidates gs = Map.fromListWith (liftA2 Set.union) (fmap (\(candidate, waiver, reach, _) -> ((candidate, waiver), reach)) (granted candidates gs))
 
--- CR 702.9b / 702.17b / 702.28b: which (blocker, attacker) pairs among
+-- CR 702.9b / 702.17b / 702.28b / 702.14c: which (blocker, attacker) pairs among
 -- `blockers` and `attackers` a permission in force lifts `waiver`'s evasion for
--- (Dragon Hunter's flying, Aetherflame Wall's shadow), its attackers filter matched in the blocker's context (CR 509.1a), as
+-- (Dragon Hunter's flying, Aetherflame Wall's shadow, Street Savvy's landwalk), its attackers filter matched in the blocker's context (CR 509.1a), as
 -- Parun.Engine.BlockCost matches its own. CombatRestriction.barredBlocks reads
 -- each pair's blocker with reach too (CR 609.4).
 --

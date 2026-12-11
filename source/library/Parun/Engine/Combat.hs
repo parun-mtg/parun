@@ -832,6 +832,7 @@ barredAnnouncements candidates gs =
         RuleWaiver.CleanupDamage -> False
         RuleWaiver.FlyingEvasion -> False
         RuleWaiver.ShadowEvasion -> False
+        RuleWaiver.LandwalkEvasion -> False
       -- CR 801.3 / 809.3c under CR 805.10a: a defending player only a
       -- teammate of the creature's controller may attack.
       beyondController oid target = not (withinControllerReach oid gs target)
@@ -1491,7 +1492,9 @@ skulkAllowsGiven pcs blocker attacker gs =
 -- evasionAllows' asymmetry; membership over the keyword map and never its counts
 -- (CR 702.14e). The MAP rather than hasKeywordGiven, because CR 702.14a's [type]
 -- rides the constructor, so there is no single Keyword value to ask about. All
--- four of CR 702.14c's clauses, the keyword carrying a Filter.
+-- four of CR 702.14c's clauses, the keyword carrying a Filter. A permission
+-- lifting every landwalk for one blocker (Street Savvy) is pairAllowedGiven's
+-- `unwalked`, beside this.
 landwalkAllows :: ObjectId.ObjectId -> GameState.GameState -> Bool
 landwalkAllows attacker gs = landwalkAllowsGiven (Snapshot.onDemand gs) attacker gs
 
@@ -1572,7 +1575,8 @@ pairAllowed :: [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -
 pairAllowed candidates attackers blocker attacker gs =
   let reaching = RulePermission.blockWaived RuleWaiver.FlyingEvasion candidates attackers gs
       unshadowed = RulePermission.blockWaived RuleWaiver.ShadowEvasion candidates attackers gs
-   in pairAllowedGiven (Snapshot.onDemand gs) (CombatRestriction.barredBlocks reaching candidates attackers gs, reaching, unshadowed) candidates attackers blocker attacker gs
+      unwalked = RulePermission.blockWaived RuleWaiver.LandwalkEvasion candidates attackers gs
+   in pairAllowedGiven (Snapshot.onDemand gs) (CombatRestriction.barredBlocks reaching candidates attackers gs, reaching, unshadowed, unwalked) candidates attackers blocker attacker gs
 
 -- pairAllowed against a pre-projected board: this is asked once per (blocker,
 -- attacker) PAIR, so each evasion read would otherwise be a fresh gather in a
@@ -1585,9 +1589,10 @@ pairAllowed candidates attackers blocker attacker gs =
 -- `reaching` is the pairs a permission lets block as though the blocker had
 -- reach (CR 702.9b; RulePermission.blockWaived), on the same terms; `barred`
 -- already reads such a pair's blocker with reach (CR 609.4). `unshadowed` is
--- shadowAllowsGiven's.
-pairAllowedGiven :: Snapshot.Snapshot -> (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) (barred, reaching, unshadowed) candidates attackers blocker attacker gs =
+-- shadowAllowsGiven's. `unwalked` is the pairs a permission lets block as
+-- though the attacker had no landwalk (CR 702.14c; Street Savvy).
+pairAllowedGiven :: Snapshot.Snapshot -> (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) (barred, reaching, unshadowed, unwalked) candidates attackers blocker attacker gs =
   -- CR 509.1a: the blocker must be one this player could block with at all, and
   -- the attacker must actually be attacking.
   List.elem blocker candidates
@@ -1598,7 +1603,7 @@ pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) (barred,
     && shadowAllowsGiven pcs unshadowed blocker attacker gs
     && horsemanshipAllowsGiven pcs blocker attacker gs
     && skulkAllowsGiven pcs blocker attacker gs
-    && landwalkAllowsGiven board attacker gs
+    && (landwalkAllowsGiven board attacker gs || Set.member (blocker, attacker) unwalked)
     && not (Set.member (blocker, attacker) barred)
 
 -- CR 509.1b: the defending player checks each creature for RESTRICTIONS, and if
@@ -1948,7 +1953,7 @@ forbiddenBlocks pid declaration gs =
 -- per-attacker bound at the seat that attacker is attacking.
 -- One walk for the whole search: CR 509.1b's pairwise restrictions are decided
 -- once here and read by every pair the caller judges.
-blockScopeGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId], (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)), (CombatRestriction.Counted, Map.Map ObjectId.ObjectId CombatRestriction.Counted, Map.Map ObjectId.ObjectId [CombatRestriction.Company]))
+blockScopeGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId], (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)), (CombatRestriction.Counted, Map.Map ObjectId.ObjectId CombatRestriction.Counted, Map.Map ObjectId.ObjectId [CombatRestriction.Company]))
 blockScopeGiven board pid gs =
   let side = sideOf pid gs
       attackers = concatMap (\x -> attackersOn x gs) side
@@ -1974,7 +1979,8 @@ blockScopeGiven board pid gs =
       alone = Map.unionsWith (<>) (fmap (\(p, theirs) -> CombatRestriction.cantBlockAlone (Just p) theirs candidates gs) seats)
       reaching = RulePermission.blockWaived RuleWaiver.FlyingEvasion candidates attackers gs
       unshadowed = RulePermission.blockWaived RuleWaiver.ShadowEvasion candidates attackers gs
-   in (candidates, attackers, (barred, reaching, unshadowed), (limit, most, alone))
+      unwalked = RulePermission.blockWaived RuleWaiver.LandwalkEvasion candidates attackers gs
+   in (candidates, attackers, (barred, reaching, unshadowed, unwalked), (limit, most, alone))
 
 -- CR 509.1a: how many attacking creatures each of `candidates` may be declared
 -- blocking -- the rule's one, plus whatever Parun.Engine.BlockPermission adds, and

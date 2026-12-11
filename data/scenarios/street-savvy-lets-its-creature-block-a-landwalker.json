@@ -1,0 +1,18 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Bull Hippo", "label": "hippo", "ready": true}]},
+      {"name": "bob", "battlefield": [{"card": "Island"}, {"card": "Grizzly Bears", "label": "bears"}, {"card": "Street Savvy", "label": "savvy", "attached": "bears"}, {"card": "Grizzly Bears", "label": "plain"}]}
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.14c Street Savvy's creature can block a creature with landwalk as though it didn't have landwalk",
+  "note": "bob controls an Island, so the islandwalking Hippo can't be blocked by the plain Bears; the enchanted Bears, now 2/4, may block it.",
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$hippo"]}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "refuse": {"Block": {"$plain": ["$hippo"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "do": {"Block": {"$bears": ["$hippo"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "check": {"Blockers": {"attacker": "$hippo", "blockers": ["$bears"]}}}
+  ]
+}
