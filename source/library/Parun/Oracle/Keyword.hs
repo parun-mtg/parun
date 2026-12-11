@@ -80,9 +80,14 @@ protectionLine self protections = case protections of
           _ -> Nothing
         -- Oracle orders colours as a mana cost does: "from red and from
         -- white" (Phyrexian Crusader).
-        ordered = case traverse colorOf protections >>= Filter.colorOrder of
-          Just cs | length cs == length protections -> fmap (Keyword.Protection . (\c -> Protection.MkProtection (Filter.Type.HasColor c) Nothing)) cs
-          _ -> protections
+        orders = case traverse colorOf protections >>= Filter.colorOrder of
+          Just cs | length cs == length protections -> [fmap (Keyword.Protection . (\c -> Protection.MkProtection (Filter.Type.HasColor c) Nothing)) cs]
+          -- Oracle prints no other order a rule fixes (Kitsune Riftwalker's
+          -- "from Spirits and from Arcane" against the face's sorted keywords),
+          -- so every order of a short list is a wording.
+          _ | length protections <= 3 -> List.permutations protections
+          _ -> [protections]
+    ordered <- orders
     qs <- traverse from ordered
     [Text.pack "Protection " <> Prose.listing "and" qs]
 

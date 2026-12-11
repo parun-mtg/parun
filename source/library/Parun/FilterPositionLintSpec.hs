@@ -3096,6 +3096,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Chandra, Pyrogenius", 1), -- its -10, Flame Wave's sentence
         ("Chandra's Fury", 1), -- its damage's object, Flame Wave's sentence
         ("Angrath, Minotaur Pirate", 1), -- its +2's damage object, Flame Wave's sentence
+        ("Kusari-Gama", 1), -- its trigger's damage object, relative to the blocking creature's controller
         ("Necrotic Plague", 1), -- its trigger's target slot, relative to the dead creature's controller
         ("Confusion in the Ranks", 1), -- its trigger's target slot, relative to the entering permanent's controller
         ("Grand Ossuary", 1), -- its death trigger's target slot, Necrotic Plague's shape
@@ -3762,6 +3763,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Claustrophobia", 1), -- Bewitching Leechcraft's entering tap
         ("Charmed Sleep", 1), -- Claustrophobia's wording
         ("Encase in Ice", 1), -- Claustrophobia's wording
+        ("Mystic Restraints", 1), -- Claustrophobia's wording
         ("Paralyze", 2), -- the entering tap and the paid untap
         ("Erosion", 1), -- the destroy a refused payment leaves
         ("Soul Tithe", 1), -- an upkeep trigger's ForEach over its host, Erosion's atom
