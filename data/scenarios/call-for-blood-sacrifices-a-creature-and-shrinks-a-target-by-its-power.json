@@ -5,7 +5,7 @@
       {
         "battlefield": [
           {
-            "card": "Hill Giant",
+            "card": "Ageless Guardian",
             "label": "giant"
           },
           {
@@ -51,7 +51,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 601.2h, 608.2b: Call for Blood's X is the power of the creature sacrificed as its additional cost",
-  "note": "Alice has Hill Giant (3) and Grizzly Bears (2) to choose between, so the sacrifice prompt is real; bob's Serra Angel 4/4 survives as 1/1 only if X is the sacrificed Giant's 3.",
+  "note": "Alice has Ageless Guardian (1/4) and Grizzly Bears (2/2) to choose between, so the sacrifice prompt is real; bob's Serra Angel 4/4 becomes 3/3 only if X is the sacrificed Guardian's power 1, not its toughness 4.",
   "timeline": [
     {
       "do": {
@@ -88,7 +88,7 @@
     {
       "check": {
         "Count": {
-          "card": "Hill Giant",
+          "card": "Ageless Guardian",
           "count": 1,
           "player": "alice",
           "zone": "Graveyard"
@@ -115,8 +115,8 @@
       "check": {
         "PowerToughness": {
           "object": "$angel",
-          "power": 1,
-          "toughness": 1
+          "power": 3,
+          "toughness": 3
         }
       },
       "player": "alice",
