@@ -1,0 +1,34 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        }
+      ],
+      "name": "Imi Statue",
+      "oracleText": "Players can't untap more than one artifact during their untap steps.",
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      },
+      "untapRestrictions": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "HasCardType",
+              "value": "Artifact"
+            }
+          },
+          "hold": {
+            "type": "AtMost",
+            "value": 1
+          }
+        }
+      ]
+    }
+  ]
+}
