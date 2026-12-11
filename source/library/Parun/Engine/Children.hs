@@ -120,6 +120,7 @@ import qualified Parun.Types.Chooser as Chooser
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
+import qualified Parun.Types.ChosenCounters as ChosenCounters
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Clash as Clash
@@ -2281,9 +2282,10 @@ costComponentChildren c component = case component of
   CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents n which criterion spread partner) -> fmap CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents <$> objectCountChildren c n <*> whichCountersChildren c which <*> costFilter c criterion <*> pure spread <*> pure partner)
   CostComponent.PutCountersOnThis counters -> CostComponent.PutCountersOnThis <$> countersOnThisChildren c counters
   CostComponent.PutCountersOnPayer _ -> pure component
-  CostComponent.Blight (BlightCost.MkBlightCost amount keywordAction) -> fmap CostComponent.Blight (BlightCost.MkBlightCost <$> costAmountChildren c amount <*> pure keywordAction)
+  CostComponent.Blight (BlightCost.MkBlightCost amount plain) -> fmap CostComponent.Blight (BlightCost.MkBlightCost <$> costAmountChildren c amount <*> traverse (chosenCountersChildren c) plain)
   CostComponent.Forage foods -> CostComponent.Forage <$> costFilter c foods
   CostComponent.FlipCoin -> pure component
+  CostComponent.OpponentGainsLife _ -> pure component
   CostComponent.MoveThisFrom _ -> pure component
   CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard n criterion end players) -> fmap CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard <$> costAmountChildren c n <*> costFilter c criterion <*> pure end <*> pure players)
   CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials n orMore criterion oneEach) -> fmap CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials n orMore <$> costFilter c criterion <*> traverse (costFilter c) oneEach)
@@ -2328,6 +2330,10 @@ whichCountersChildren c which = case which of
 -- | Counters put on or removed from the object the cost is on.
 countersOnThisChildren :: (Applicative f) => CostChildren keyword f -> CountersOnThis.CountersOnThis keyword -> f (CountersOnThis.CountersOnThis keyword)
 countersOnThisChildren c (CountersOnThis.MkCountersOnThis kind n holder) = CountersOnThis.MkCountersOnThis <$> costCounterKind c kind <*> costAmountChildren c n <*> traverse (costSlot c) holder
+
+-- | A plain counter cost's counter kind and the Filter choosing its holder.
+chosenCountersChildren :: (Applicative f) => CostChildren keyword f -> ChosenCounters.ChosenCounters keyword -> f (ChosenCounters.ChosenCounters keyword)
+chosenCountersChildren c (ChosenCounters.MkChosenCounters kind criterion) = ChosenCounters.MkChosenCounters <$> costCounterKind c kind <*> costFilter c criterion
 
 -- | What an exile-totalling cost sums: only a colour tally holds a child.
 cardTallyChildren :: (Applicative f) => CostChildren keyword f -> CardTally.CardTally -> f CardTally.CardTally

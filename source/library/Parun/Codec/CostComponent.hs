@@ -79,7 +79,7 @@ codec keywordCodec =
       Arm.payload "RemoveCounters" (CountersFromPermanents.codec keywordCodec) CostComponent.RemoveCounters (\x -> case x of CostComponent.RemoveCounters y -> Just y; _ -> Nothing),
       Arm.payload "PutCountersOnThis" (CountersOnThis.codec keywordCodec) CostComponent.PutCountersOnThis (\x -> case x of CostComponent.PutCountersOnThis y -> Just y; _ -> Nothing),
       Arm.payload "PutCountersOnPayer" CountersOnPayer.codec CostComponent.PutCountersOnPayer (\x -> case x of CostComponent.PutCountersOnPayer y -> Just y; _ -> Nothing),
-      Arm.payload "Blight" BlightCost.codec CostComponent.Blight (\x -> case x of CostComponent.Blight y -> Just y; _ -> Nothing),
+      Arm.payload "Blight" (BlightCost.codec keywordCodec) CostComponent.Blight (\x -> case x of CostComponent.Blight y -> Just y; _ -> Nothing),
       -- Nullary on the wire, DiscardThis's posture: the Foods' Filter is the
       -- engine's narrowing, which no card prints, so every Filter encodes as the
       -- bare tag and the wire decodes to the unnarrowed one.
@@ -87,6 +87,7 @@ codec keywordCodec =
         { Arm.projectValue = \x -> case x of CostComponent.Forage _ -> Just Nothing; _ -> Nothing
         },
       Arm.nullary "FlipCoin" CostComponent.FlipCoin,
+      Arm.payload "OpponentGainsLife" Common.natural CostComponent.OpponentGainsLife (\x -> case x of CostComponent.OpponentGainsLife y -> Just y; _ -> Nothing),
       Arm.payload "MoveThisFrom" MoveThisFrom.codec CostComponent.MoveThisFrom (\x -> case x of CostComponent.MoveThisFrom y -> Just y; _ -> Nothing),
       Arm.payload "MoveCardsFromGraveyard" (MoveCardsFromGraveyard.codec keywordCodec) CostComponent.MoveCardsFromGraveyard (\x -> case x of CostComponent.MoveCardsFromGraveyard y -> Just y; _ -> Nothing),
       Arm.payload "ExileMaterials" (ExileMaterials.codec keywordCodec) CostComponent.ExileMaterials (\x -> case x of CostComponent.ExileMaterials y -> Just y; _ -> Nothing),
@@ -140,6 +141,7 @@ tagOf x = case x of
   CostComponent.Blight {} -> "Blight"
   CostComponent.Forage {} -> "Forage"
   CostComponent.FlipCoin {} -> "FlipCoin"
+  CostComponent.OpponentGainsLife {} -> "OpponentGainsLife"
   CostComponent.MoveThisFrom {} -> "MoveThisFrom"
   CostComponent.MoveCardsFromGraveyard {} -> "MoveCardsFromGraveyard"
   CostComponent.ExileMaterials {} -> "ExileMaterials"

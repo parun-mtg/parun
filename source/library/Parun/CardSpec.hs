@@ -182,6 +182,7 @@ import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
+import qualified Parun.Types.ChosenCounters as ChosenCounters
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Clause as Clause
@@ -3809,7 +3810,7 @@ costComponentFilters component = case component of
   CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents _ _ f _ _) -> [f]
   CostComponent.PutCountersOnThis _ -> []
   CostComponent.PutCountersOnPayer _ -> []
-  CostComponent.Blight _ -> []
+  CostComponent.Blight blight -> foldMap (pure . ChosenCounters.whichPermanent) (BlightCost.plain blight)
   CostComponent.Forage _ -> []
   CostComponent.FlipCoin -> []
   CostComponent.MoveThisFrom _ -> []
@@ -3820,6 +3821,7 @@ costComponentFilters component = case component of
   CostComponent.RevealSecretChoice -> []
   -- CR 702.174a names an opponent rather than an object, so this component
   -- carries no Filter either.
+  CostComponent.OpponentGainsLife _ -> []
   CostComponent.ChooseOpponent _ -> []
   CostComponent.ChooseSubtype _ -> []
   CostComponent.Waterbend _ -> []
@@ -8511,7 +8513,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     -- counters (CR 701.68b names no ceiling) would leave it asked only at 0.
     cobble <- S.combinedFace <$> S.printingOf s registry "Corpse Cobble"
     let count = SlotName.MkSlotName (Text.pack "sacrificeCount")
-        blighted = cobble {Face.additionalCosts = [CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Announced count) True)]}
+        blighted = cobble {Face.additionalCosts = [CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Announced count) Nothing)]}
     Spec.assertEqWith s "Corpse Cobble's unread count passes; blighted, it offends" (fmap offends [cobble, blighted]) [False, True]
   -- The ACTIVATED-ABILITY half, and it is a separate sweep because it is a
   -- separate cost: CR 602.2b makes "an activated ability's analog to a spell's

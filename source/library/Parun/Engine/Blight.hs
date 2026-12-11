@@ -19,6 +19,7 @@ module Parun.Engine.Blight where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
+import qualified Data.Maybe as Maybe
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Event.Core as Event
@@ -30,6 +31,7 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
@@ -122,12 +124,14 @@ canBlight pid gs = not (null (payable pid gs))
 -- creature is chosen whatever N is, and CR 701.68c's "blighted creature" is that
 -- creature.
 --
--- The Bool is Parun.Types.BlightCost.keywordAction: False is Hatchet Bully's
--- cost, rule 701.68a's process without the keyword action, so no CR 701.68d
--- blight is recorded. Proved by the scenario
--- data/scenarios/hatchet-bully/the-counter-cost-is-not-a-blight.json.
-blight :: Bool -> (PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]) -> CounterCause.CounterCause -> ObjectId.ObjectId -> Natural.Natural -> Game.Type.Game (Maybe ObjectId.ObjectId)
-blight keywordAction pool cause resolving n = do
+-- The kind is Parun.Types.BlightCost.plain's: Just is a plain counter cost
+-- (CR 118.1), rule 701.68a's process with the counters of that kind on the
+-- caller's pool and without the keyword action, so no CR 701.68d blight is
+-- recorded. Proved by the scenarios
+-- data/scenarios/hatchet-bully/the-counter-cost-is-not-a-blight.json and
+-- data/scenarios/sheltering-ancient/'s.
+blight :: Maybe (CounterKind.CounterKind Keyword.Keyword) -> (PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]) -> CounterCause.CounterCause -> ObjectId.ObjectId -> Natural.Natural -> Game.Type.Game (Maybe ObjectId.ObjectId)
+blight plainKind pool cause resolving n = do
   let pid = CounterCause.putter cause
   gs <- State.get
   picked <- Game.chooseAmong (\decider asked -> Prompt.ChooseBlight decider asked resolving) pid (pool pid gs)
@@ -140,7 +144,7 @@ blight keywordAction pool cause resolving n = do
       -- (Vorinclex, Monstrous Raider) get their opportunity -- and, where the
       -- cause is an effect, CR 614.16's (Doubling Season).
       Monad.when (n > 0) . Monad.void $
-        Event.putCounters cause blighted CounterKind.MinusOneMinusOne n
+        Event.putCounters cause blighted (Maybe.fromMaybe CounterKind.MinusOneMinusOne plainKind) n
       -- CR 701.68d: the blight itself, "regardless of what events actually
       -- occurred" -- after rule 701.68a's process and outside the `when` above,
       -- so an N of zero and a blight whose counters a replacement kept off write
@@ -150,6 +154,6 @@ blight keywordAction pool cause resolving n = do
       -- HERE and not at a caller, because this is the one place all three
       -- provenances meet (the module haddock above): a blight paid as a cost and
       -- one an effect instructs are both a player blighting.
-      Monad.when keywordAction $
+      Monad.when (Maybe.isNothing plainKind) $
         State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Blight pid)))
       pure (Just blighted)

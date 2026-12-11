@@ -109,6 +109,7 @@ traverseAmount f component = case component of
   CostComponent.FlipCoin -> pure component
   -- CR 702.174a's cost names no X.
   CostComponent.ChooseOpponent _ -> pure component
+  CostComponent.OpponentGainsLife _ -> pure component
   CostComponent.ChooseSubtype _ -> pure component
   CostComponent.WaterbendInstead _ -> pure component
   CostComponent.TapInsteadOfMana _ -> pure component
