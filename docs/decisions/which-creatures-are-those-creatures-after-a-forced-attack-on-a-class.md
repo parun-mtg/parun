@@ -15,7 +15,8 @@
   player's control later, though the requirement reached it. The class alone
   spares a creature the Imp's controller took after it failed to attack.
 - **Site**: `data/cards/maddening-imp.json`'s delayed ability, proved by the
-  scenario "CR 611.2c Maddening Imp: alice's non-Wall creatures must attack,
-  and each of them that did not is destroyed at the end step, even one bob has
-  since taken".
+  scenario
+  `combat/cr-611-2c-maddening-imp-destroys-each-of-those-creatures-even-one-taken-away`:
+  bob's stolen Grizzly Bears defeat the class alone, and a Savannah Lions alice
+  casts afterwards defeats the set alone.
 - **Issue**: #5445.

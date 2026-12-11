@@ -49,9 +49,12 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 -- (docs/decisions/whether-a-lingering-static-effects-set-is-fixed-as-its-permanent-leaves.md):
 -- the noncreature artifacts Titania's Song names at THIS instant, never the
 -- live filter -- an artifact that enters after the Song is gone is not
--- animated. Parun.ExpirySpec's whole-card case proves both halves, and its
--- Humility case is the control for the gate: an ability with no such clause
--- hands over nothing and ends at once.
+-- animated. The scenario
+-- expiry/cr-611-2a-whole-card-the-animation-outlives-titania-s-song-and-ends-at-cleanup
+-- proves both halves, and its Humility sibling
+-- expiry/cr-604-2-an-ordinary-static-ability-does-not-linger-past-its-permanent
+-- is the control for the gate: an ability with no such clause hands over
+-- nothing and ends at once.
 --
 -- The timestamp is the departing permanent's own, the one CR 613.7a already gave
 -- this effect, rather than a fresh one: the card says "this effect CONTINUES",

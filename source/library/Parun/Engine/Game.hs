@@ -3007,14 +3007,14 @@ facesTurned before after =
 -- way.
 --
 -- The face is `frontFaceQuestion`'s, so a merged permanent answers for its
--- topmost double-faced component and not its topmost one (CR 731.2i). Proved by
--- the mutate scenario
+-- topmost double-faced component and not its topmost one
+-- (docs/decisions/which-component-of-a-merged-permanent-answers-for-day-and-night.md).
+-- Proved by the mutate scenario
 -- "CR 731.2i/702.145c a Cubwarden over a nightbound Werewolf turns with the day
 -- and back with the night".
 --
--- Where a pile's double-faced components show different faces the CR defines no
--- answer, and the topmost double-faced one still decides:
--- docs/decisions/which-component-of-a-merged-permanent-answers-for-day-and-night.md.
+-- Unprinted: a pile whose double-faced components show different faces; the
+-- topmost double-faced one decides.
 isFrontFaceUp :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isFrontFaceUp oid gs = case lookupObject oid gs of
   Nothing -> True

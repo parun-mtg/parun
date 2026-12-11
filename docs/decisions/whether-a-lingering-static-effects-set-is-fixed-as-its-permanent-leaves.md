@@ -10,7 +10,7 @@
   611.2c.
 - **Rejected**: Reading "each noncreature artifact" live until end of turn: the
   words allow it, but the stored effect then has no permanent to read it from.
-- **Site**: `Parun.Engine.Event.Core`'s departure handover and
-  `Parun.Engine.Projection.frozenStaticParts`, proved by `Parun.ExpirySpec`'s "CR
-  611.2a whole card: the animation outlives Titania's Song and ends at cleanup".
+- **Site**: `Parun.Engine.Event.Leave.lingeringHandover` and
+  `Parun.Engine.Projection.frozenStaticParts`, proved by the scenario
+  `expiry/cr-611-2a-whole-card-the-animation-outlives-titania-s-song-and-ends-at-cleanup`.
 - **Issue**: none.

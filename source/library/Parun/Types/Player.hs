@@ -70,9 +70,8 @@ data Player = MkPlayer
     -- never calls speed one -- proliferate (CR 701.34a) would find it if it were.
     --
     -- Not bounded above: CR 702.179d's "if your speed is less than 4" caps only
-    -- its own climb, and an effect may pass 4
-    -- (docs/decisions/whether-speed-can-pass-4.md). CR 702.179e reads 4 as max
-    -- speed. Nothing in rule 702.179 lowers it.
+    -- its own climb, and an effect may pass 4. Nothing lowers it unless a spell
+    -- or ability says so (Hazoret, Godseeker's ruling of 2025-02-07).
     speed :: Maybe Natural.Natural,
     -- | CR 702.131c \/ 702.195b: the rest-of-game marks this player has, empty
     -- for a player with none. Written only by Parun.Engine.PlayerDesignation and

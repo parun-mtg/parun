@@ -3954,7 +3954,7 @@ permanentParts statics stripped waited functioning setEffs setStripped gs permId
 -- the index of the ability it belongs to, the timestamp CR 613.7a gave it, and
 -- its affected set resolved to the concrete objects it names at this instant.
 --
--- The one reader is Parun.Engine.Event's departure handover, where an effect that
+-- The one reader is Parun.Engine.Event.Leave.lingeringHandover, where an effect that
 -- outlives its own permanent (StaticAbility.lingers) becomes a STORED one whose set is
 -- fixed, by that analogy. Never called for an ordinary ability, whose set goes on
 -- being re-derived every projection (CR 613.5).

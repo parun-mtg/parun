@@ -1,0 +1,43 @@
+{
+  "description": "CR 708.7 bob's Growing Dread puts a +1/+1 counter on a Craw Wurm alice masked and gave bob, which Illusionary Mask turns face up instead of being dealt a Lightning Bolt's damage",
+  "note": "docs/decisions/who-turns-up-a-creature-illusionary-masks-effect-turns-face-up.md: the Wurm's controller as it turns, bob, turns it face up, not alice, who activated the Mask.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Illusionary Mask", "label": "mask"},
+          {"card": "Forest", "label": "f1"}, {"card": "Forest", "label": "f2"}, {"card": "Forest", "label": "f3"},
+          {"card": "Forest", "label": "f4"}, {"card": "Forest", "label": "f5"}, {"card": "Forest", "label": "f6"},
+          {"card": "Mountain", "label": "m1"}, {"card": "Mountain", "label": "m2"}, {"card": "Mountain", "label": "m3"},
+          {"card": "Mountain", "label": "m4"}
+        ],
+        "hand": [{"card": "Craw Wurm", "label": "wurm"}, {"card": "Harmless Offering", "label": "offering"}, {"card": "Lightning Bolt", "label": "bolt"}],
+        "library": [{"card": "Forest"}, {"card": "Forest"}]
+      },
+      {
+        "name": "bob",
+        "battlefield": [{"card": "Growing Dread", "label": "dread"}],
+        "library": [{"card": "Forest"}, {"card": "Forest"}]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$mask", "x": 6, "mana": ["$f1", "$f2", "$f3", "$f4", "$f5", "$f6", null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "OfferedCast", "with": "Exercises"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$offering", "targetsBySlot": {"permanent": ["Craw Wurm"], "player": ["$bob"]}, "mana": ["$m1", "$m2", "$m3", null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Controller", "object": "Craw Wurm", "is": "bob"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$bolt", "targets": ["Craw Wurm"], "mana": ["$m4"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "Craw Wurm", "names": ["Craw Wurm"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Stack", "is": ["trigger of $dread"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Stack", "is": []}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "Craw Wurm", "kind": {"type": "PlusOnePlusOne"}, "count": 1}}}
+  ]
+}

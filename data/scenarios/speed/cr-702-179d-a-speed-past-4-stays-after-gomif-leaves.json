@@ -37,7 +37,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 702.179d a speed past 4 stays after Gomif leaves",
-  "note": "A project reading (docs/decisions/whether-speed-can-pass-4.md): nothing lowers a speed Gomif, Fast Racer let pass 4 once Gomif is gone. Alice is at 4; a Bolt at bob takes her to 5 with Gomif out, Gomif's power the gauge, and after a Shock kills Gomif she is still at 5.",
+  "note": "Hazoret, Godseeker's ruling of 2025-02-07 (speed changes only when a spell or ability says so): nothing lowers a speed Gomif, Fast Racer let pass 4 once Gomif is gone. Alice is at 4; a Bolt at bob takes her to 5 with Gomif out, Gomif's power the gauge, and after a Shock kills Gomif she is still at 5.",
   "timeline": [
     {
       "do": {

@@ -1,6 +1,6 @@
 {
   "description": "CR 614.12 a Clone reanimated by a sweep collects its own copy effect from the live board",
-  "note": "docs/decisions/which-board-an-entry-inside-a-batch-collects-replacement-effects-from.md. Rise of the Dark Realms moves the Clone as a member of one CR 608.2f event, whose other members are judged against the board before the sweep. The Clone's own entry loop collects from the live board, where the entering Clone is, so its as-enters copy applies and it enters as a copy of the Goblin Piker already there. Collected from the pre-sweep board, which has no Clone on it, the copy effect is never found and the Clone enters as a 0/0 and dies.",
+  "note": "Rise of the Dark Realms moves the Clone as a member of one CR 608.2f event, whose other members are judged against the board before the sweep. The Clone's own entry loop collects from the live board, where the entering Clone is, so its as-enters copy applies and it enters as a copy of the Goblin Piker already there. Collected from the pre-sweep board, which has no Clone on it, the copy effect is never found and the Clone enters as a 0/0 and dies.",
   "board": {
     "seats": [
       {
