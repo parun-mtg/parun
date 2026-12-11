@@ -15,7 +15,7 @@ data Echo keyword = MkEcho
     -- | CR 107.3c's X the text defines for an {X} in `cost`, read as the echo
     -- trigger resolves (CR 608.2h), Parun.Types.PayGate's x: Volcano
     -- Hellion's "where X is your life total". Nothing is a printed cost.
-    -- data/scenarios/volcano-hellion-pays-an-echo-cost-of-its-controller-s-life-total-as-the-echo-resolves.json
+    -- data/scenarios/volcano-hellion-reads-its-echo-x-after-a-response-changes-its-controller-s-life.json
     -- proves the resolution-time read.
     definedX :: Maybe (KeywordCount.KeywordCount keyword)
   }

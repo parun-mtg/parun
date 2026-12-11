@@ -21,8 +21,10 @@ import qualified Parun.Types.DealDamage as DealDamage
 -- without one.
 --
 -- Unprinted: a sweep beside @excess@ or @excessTally@, which several dealers
--- would misread. It is refused, and Parun.Codec.DealDamageSpec's "rejects
--- dealers beside excess" proves the refusal.
+-- would misread, and @excess@ beside @unpreventable@, whose redirected half
+-- Parun.Engine.Damage.splitExcess builds without the flag. Both are refused,
+-- and Parun.Codec.DealDamageSpec's "rejects dealers beside excess" and
+-- "rejects unpreventable beside excess" prove the refusals.
 codec :: Codec.Codec DealDamage.DealDamage
 codec = Fields.objectWith sweepIsNamed $ do
   parts <- Fields.required "parts" (Common.seq DamagePart.codec) DealDamage.parts
@@ -52,4 +54,5 @@ sweepIsNamed :: DealDamage.DealDamage -> Either Text.Text DealDamage.DealDamage
 sweepIsNamed damage
   | Maybe.isJust (DealDamage.dealers damage) && Maybe.isNothing (DealDamage.dealer damage) = Left (Text.pack "DealDamage: dealers needs a dealer to bind each one under")
   | Maybe.isJust (DealDamage.dealers damage) && (Maybe.isJust (DealDamage.excess damage) || Maybe.isJust (DealDamage.excessTally damage)) = Left (Text.pack "DealDamage: dealers beside excess or excessTally is unprinted and not supported")
+  | DealDamage.unpreventable damage && Maybe.isJust (DealDamage.excess damage) = Left (Text.pack "DealDamage: unpreventable beside excess is unprinted and not supported")
   | otherwise = Right damage

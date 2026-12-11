@@ -1035,6 +1035,10 @@ redirectExcess gs destination events = case destination of
 -- which the sibling reading in Resolve's DealDamage arm already takes for a
 -- quantity that evaluates to 0. An already-lethal creature therefore sends the
 -- whole amount on and takes no second event.
+--
+-- Unprinted: an unpreventable instruction (CR 615.12) stating an excess
+-- destination, whose redirected half this builds without the flag.
+-- Parun.Codec.DealDamage refuses it.
 splitExcess :: GameState.GameState -> DamageEvent.DamageEvent -> [DamageEvent.DamageEvent]
 splitExcess gs event =
   Maybe.fromMaybe [event] $ do
