@@ -104,6 +104,7 @@ import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.ActivationProhibition as ActivationProhibition.Type
 import qualified Parun.Types.Activations as Activations
+import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AlternativeCost as AlternativeCost
 import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.BeamMeUp as BeamMeUp
@@ -133,6 +134,7 @@ import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ComputedLife as ComputedLife
+import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAddition as CostAddition
@@ -165,6 +167,7 @@ import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.ExilePermanents as ExilePermanents
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.ExiledPile as ExiledPile
+import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
@@ -200,6 +203,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ManaWindow as ManaWindow
 import qualified Parun.Types.Measures as Measures
+import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
@@ -240,6 +244,7 @@ import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.Selection as Selection
 import qualified Parun.Types.Settle as Settle
+import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
@@ -2519,6 +2524,8 @@ componentDemandGrowsWith slot component =
         CostComponent.FlipCoin -> False
         CostComponent.ChooseOpponent _ -> False
         CostComponent.OpponentGainsLife _ -> False
+        CostComponent.AddMana _ -> False
+        CostComponent.GainControl _ -> False
         CostComponent.ChooseSubtype _ -> False
         -- False even when announced: the licence itself demands nothing, and the
         -- mana the announcement grows is the cost's own mana part, which
@@ -2878,6 +2885,8 @@ causedActOf component = case component of
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.OpponentGainsLife _ -> Nothing
+  CostComponent.AddMana _ -> Nothing
+  CostComponent.GainControl _ -> Nothing
   CostComponent.ChooseSubtype _ -> Nothing
   CostComponent.Waterbend _ -> Nothing
   CostComponent.WaterbendInstead _ -> Nothing
@@ -2980,6 +2989,8 @@ componentStatesHiddenQuality component = case component of
   CostComponent.FlipCoin -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.OpponentGainsLife _ -> False
+  CostComponent.AddMana _ -> False
+  CostComponent.GainControl _ -> False
   CostComponent.ChooseSubtype _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
@@ -3638,6 +3649,28 @@ unattachCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.S
 unattachCandidatesGiven board slots pid oid criterion gs =
   filter (\candidate -> Maybe.isJust (Game.lookupObject candidate gs >>= Object.attachedTo)) (criterionPoolGiven board slots pid oid criterion gs)
 
+-- CR 613.1b / 611.2c: one stored layer-2 effect from `source` giving
+-- `recipient` the frozen `targets` until `expiry`. CR 302.6 re-Sicks each
+-- whose projected controller moves now; an unbegun duration (CR 611.2b) moves
+-- none yet. Resolve.Common.installControl's write and the GainControl cost's.
+storeControl :: ObjectId.ObjectId -> PlayerId.PlayerId -> Expiry.Type.Expiry -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
+storeControl source recipient expiry targets gs =
+  let (ts, gs1) = Game.freshTimestamp gs
+      eff =
+        ContinuousEffect.MkContinuousEffect
+          { ContinuousEffect.source = source,
+            ContinuousEffect.timestamp = ts,
+            ContinuousEffect.expiry = expiry,
+            ContinuousEffect.modification = Modification.SetController recipient,
+            ContinuousEffect.affected = Affected.TheseObjects (Set.fromList targets)
+          }
+      sicken o = o {Object.sickness = Sickness.Sick}
+      moved = if Expiry.unbegun expiry then [] else filter (\oid -> Projection.controllerOf oid gs /= Just recipient) targets
+   in gs1
+        { GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored gs1)},
+          GameState.objects = foldr (Map.adjust sicken) (GameState.objects gs1) moved
+        }
+
 -- The permanents this player may take `n` counters of the kinds `which` reaches
 -- off to pay a RemoveCounters component spread FromOne on `oid`:
 -- `removalPool` narrowed to the ones CR 118.3 leaves payable, since a
@@ -4119,6 +4152,12 @@ claimOfGiven board slots pid oid component gs =
         -- CR 702.174a's choice spends nothing, FlipCoin's answer just above.
         CostComponent.ChooseOpponent _ -> Nothing
         CostComponent.OpponentGainsLife _ -> Nothing
+        CostComponent.AddMana _ -> Nothing
+        -- Its own axis: CR 613.1b moves nothing, but one permanent pays one
+        -- gain (Herald of Leshrac's ruling), so a cost repeated per age
+        -- counter needs that many distinct permanents.
+        CostComponent.GainControl criterion ->
+          claim ClaimAxis.Controlling (Set.fromList (criterionPoolGiven board slots pid oid criterion gs)) 1
         -- CR 205.3's choice spends nothing either.
         CostComponent.ChooseSubtype _ -> Nothing
         -- No claim: rule 701.67a's taps are a component of their own once the
@@ -4717,6 +4756,8 @@ uncountedCeiling pid oid claims gs component =
         -- (Parun.Engine.Keyword.optionalCost).
         CostComponent.ChooseOpponent _ -> Just 1
         CostComponent.OpponentGainsLife _ -> Nothing
+        CostComponent.AddMana _ -> Nothing
+        CostComponent.GainControl _ -> Nothing
         -- 1: `claimOf` states no claim, and Caller of the Hunt prints the cost once.
         CostComponent.ChooseSubtype _ -> Just 1
         -- 1, and counted by none of the four totals: rule 701.67a's licence spends
@@ -4932,6 +4973,8 @@ drawsOnCards component = case component of
   CostComponent.RevealSecretChoice -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.OpponentGainsLife _ -> False
+  CostComponent.AddMana _ -> False
+  CostComponent.GainControl _ -> False
   CostComponent.ChooseSubtype _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
@@ -5226,6 +5269,8 @@ targetComputed component = case component of
   CostComponent.RevealSecretChoice -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.OpponentGainsLife _ -> False
+  CostComponent.AddMana _ -> False
+  CostComponent.GainControl _ -> False
   CostComponent.ChooseSubtype _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
@@ -5291,6 +5336,8 @@ announcedRecord component = case component of
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.OpponentGainsLife _ -> Nothing
+  CostComponent.AddMana _ -> Nothing
+  CostComponent.GainControl _ -> Nothing
   CostComponent.ChooseSubtype _ -> Nothing
   CostComponent.Waterbend _ -> Just Binding.waterbendCost
   CostComponent.WaterbendInstead _ -> Nothing
@@ -5347,6 +5394,8 @@ lifeOwedByComponent pid gs component = case component of
   CostComponent.FlipCoin -> 0
   CostComponent.ChooseOpponent _ -> 0
   CostComponent.OpponentGainsLife _ -> 0
+  CostComponent.AddMana _ -> 0
+  CostComponent.GainControl _ -> 0
   CostComponent.ChooseSubtype _ -> 0
   CostComponent.Waterbend _ -> 0
   CostComponent.WaterbendInstead _ -> 0
@@ -5409,6 +5458,8 @@ energyOwedByComponent component = case component of
   CostComponent.FlipCoin -> 0
   CostComponent.ChooseOpponent _ -> 0
   CostComponent.OpponentGainsLife _ -> 0
+  CostComponent.AddMana _ -> 0
+  CostComponent.GainControl _ -> 0
   CostComponent.ChooseSubtype _ -> 0
   CostComponent.Waterbend _ -> 0
   CostComponent.WaterbendInstead _ -> 0
@@ -5488,6 +5539,8 @@ countersOwedByComponent component = case component of
   CostComponent.FlipCoin -> []
   CostComponent.ChooseOpponent _ -> []
   CostComponent.OpponentGainsLife _ -> []
+  CostComponent.AddMana _ -> []
+  CostComponent.GainControl _ -> []
   CostComponent.ChooseSubtype _ -> []
   CostComponent.Waterbend _ -> []
   CostComponent.WaterbendInstead _ -> []
@@ -5847,6 +5900,12 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- can't gain life, so this is payable only while some opponent can
   -- (`lifeGainers`).
   CostComponent.OpponentGainsLife _ -> not (null (lifeGainers pid gs))
+  -- Nothing to run short of: the payment adds mana rather than spending it.
+  CostComponent.AddMana _ -> True
+  -- CR 118.3: payable only while the criterion admits a permanent; a cost
+  -- repeated per age counter asks `jointlyPayable` for that many distinct
+  -- ones (Herald of Leshrac's ruling).
+  CostComponent.GainControl criterion -> not (null (criterionPoolGiven board slots pid oid criterion gs))
   -- CR 118.3: a player who can neither exile three cards from their graveyard
   -- nor sacrifice a Food can't choose either half, which is how a forage COST is
   -- unpayable rather than a no-op -- CR 601.2h's "unpayable costs can't be paid",
@@ -6148,6 +6207,8 @@ criteriaOf component = case component of
   CostComponent.FlipCoin -> []
   CostComponent.ChooseOpponent _ -> []
   CostComponent.OpponentGainsLife _ -> []
+  CostComponent.AddMana _ -> []
+  CostComponent.GainControl criterion -> [criterion]
   CostComponent.ChooseSubtype _ -> []
   -- The criterion the licence leads to is MINTED by `waterbendSubstitute` from
   -- rule 701.67a's own words rather than printed, `manaSubstitutesFor`'s posture:
@@ -7346,6 +7407,8 @@ paidInSecondPass slots pid oid gs component = case component of
   -- neither half of rule 601.2h's first criterion reaches it.
   CostComponent.ChooseOpponent _ -> False
   CostComponent.OpponentGainsLife _ -> False
+  CostComponent.AddMana _ -> False
+  CostComponent.GainControl _ -> False
   CostComponent.ChooseSubtype _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
@@ -7480,6 +7543,8 @@ sourceOnly component = case component of
   CostComponent.FlipCoin -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.OpponentGainsLife _ -> Nothing
+  CostComponent.AddMana _ -> Nothing
+  CostComponent.GainControl _ -> Nothing
   CostComponent.ChooseSubtype _ -> Nothing
   CostComponent.Waterbend _ -> Nothing
   CostComponent.WaterbendInstead _ -> Nothing
@@ -7578,6 +7643,12 @@ orderSensitive component = case component of
   -- could have spent, FlipCoin's answer just above.
   CostComponent.ChooseOpponent _ -> False
   CostComponent.OpponentGainsLife _ -> False
+  -- False: CR 601.2g pays the mana part before this one, so nothing
+  -- else in the cost can spend what it adds.
+  CostComponent.AddMana _ -> False
+  -- True: a permanent the payer now controls is one a later part, a
+  -- sacrifice of one they control, can spend.
+  CostComponent.GainControl _ -> True
   -- False, ChooseOpponent's answer and for its reason.
   CostComponent.ChooseSubtype _ -> False
   -- False: rule 701.67a's licence spends nothing another part of the same cost
@@ -9424,6 +9495,31 @@ payPayable perform moment paidFor slots pid oid component = case component of
       Just opponent -> do
         settled <- Event.resolveLifeGain (ManaAbilityPerformer.settle perform) opponent n
         Event.gainLifeTotal opponent settled
+        pure bindsNothing
+  -- CR 106.3 / 106.4: one mana of the type into the payer's pool, its source
+  -- the object the cost is on. CR 605.5a: paid while a triggered ability
+  -- resolves, which is no mana ability, so the record's cause is Resolution.
+  -- data/scenarios/braid-of-fire is the proof.
+  CostComponent.AddMana manaType -> do
+    State.modify' $ \g ->
+      let here = Projection.project oid g
+          unit = (Mana.lifeForManaUnit manaType) {ManaUnit.tags = Mana.productionTagsGiven here oid g, ManaUnit.producer = Mana.producerOf here oid g}
+          added = ManaAdded.MkManaAdded {ManaAdded.player = pid, ManaAdded.source = oid, ManaAdded.mana = Set.singleton manaType, ManaAdded.cause = ManaAddedCause.Resolution}
+       in Event.recordEvent (GameEvent.ManaAdded added) (Mana.addMana pid [unit] g)
+    pure bindsNothing
+  -- CR 613.1b: the payer chooses among `criterionPool` and gains control of it
+  -- indefinitely, a layer-2 effect from the object the cost is on (CR
+  -- 611.2c), through `storeControl`. One permanent per component, so a cost
+  -- `repeated` for each age counter asks again; Herald of Leshrac's "you don't
+  -- control" takes the last answer out of the pool (its ruling).
+  -- data/scenarios/herald-of-leshrac is the proof.
+  CostComponent.GainControl criterion -> do
+    gs <- State.get
+    chosen <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who oid pool Seq.empty Nothing) pid (criterionPool slots pid oid criterion gs)
+    case chosen of
+      Nothing -> pure Payment.Unpaid
+      Just subject -> do
+        State.modify' (storeControl oid pid Expiry.Type.Never [subject])
         pure bindsNothing
   -- CR 601.2h: the payer names a type of the family, every one legal, through
   -- Event.chooseQuality as a resolution's choice is made, written to `oid`

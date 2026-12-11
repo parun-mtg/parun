@@ -318,6 +318,8 @@ costMovesLibraryCard component = case component of
   -- CR 702.174a names a player and no card, the arm above's answer.
   CostComponent.ChooseOpponent _ -> False
   CostComponent.OpponentGainsLife _ -> False
+  CostComponent.AddMana _ -> False
+  CostComponent.GainControl _ -> False
   CostComponent.ChooseSubtype _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False

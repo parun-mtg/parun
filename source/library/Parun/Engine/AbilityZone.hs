@@ -251,6 +251,8 @@ zoneOfComponent component = case component of
   CostComponent.FlipCoin -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.OpponentGainsLife _ -> Nothing
+  CostComponent.AddMana _ -> Nothing
+  CostComponent.GainControl _ -> Nothing
   CostComponent.ChooseSubtype _ -> Nothing
   CostComponent.Waterbend _ -> Nothing
   CostComponent.WaterbendInstead _ -> Nothing

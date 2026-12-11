@@ -28,4 +28,7 @@ data ClaimAxis
   | -- | The ATTACHED permanents on the battlefield, which an unattach as a cost
     -- spends without moving anything (CR 701.3d).
     Unattaching
+  | -- | The permanents a gain of control as a cost may take, which it spends
+    -- without moving anything (CR 613.1b).
+    Controlling
   deriving (Eq, Ord, Show)
