@@ -5227,23 +5227,50 @@ blockedAttacker event = case event of
   GameEvent.AttackerBlocked x -> Just (AttackerBlocked.attacker x)
   _ -> Nothing
 
--- | One ask for up to `ceiling_` of `candidates`. FILTERED, not trusted: an
--- answer naming an object never offered is dropped. One naming more than the
--- ceiling is CR 608.2d's illegal option, so it is asked again rather than
--- trimmed; a repeat of a refused answer is taken, keeping its first that many
--- in the offer's order, Parun.Engine.Resolve.Arms.Damage's search shape, since
--- a pure decider repeats itself. Keyed on the answer narrowed to the offer, so
--- the recursion terminates. The list carries the offer's order, CR 608.2f's
--- APNAP order where a Set does not.
-chooseUpTo :: Maybe Natural.Type.Natural -> [ObjectId.ObjectId] -> Prompt.Prompt (Set.Set ObjectId.ObjectId) -> Game.Game [ObjectId.ObjectId]
-chooseUpTo ceiling_ candidates prompt =
+-- | One ask for up to `ceiling_` of `candidates`, through a prompt whose
+-- answer `member` reads. FILTERED, not trusted: an answer naming an object
+-- never offered is dropped. One naming more than the ceiling is CR 608.2d's
+-- illegal option, so it is asked again rather than trimmed; a repeat of a
+-- refused answer, which a pure decider gives, is taken as the empty answer an
+-- up-to count always admits, so the engine never picks which of the named
+-- objects stay. Keyed on the answer narrowed to the offer, so the recursion
+-- terminates. The list carries the offer's order, CR 608.2f's APNAP order
+-- where a Set does not.
+chooseUpTo :: (r -> ObjectId.ObjectId -> Bool) -> Maybe Natural.Type.Natural -> [ObjectId.ObjectId] -> Prompt.Prompt r -> Game.Game [ObjectId.ObjectId]
+chooseUpTo member ceiling_ candidates prompt =
   let again rejected = do
         answer <- choose prompt
-        let given = filter (\x -> Set.member x answer) candidates
-        if maybe True (Natural.length given <=) ceiling_ || Set.member given rejected
-          then pure (maybe id (take . Natural.toIntSaturating) ceiling_ given)
-          else again (Set.insert given rejected)
+        let given = filter (member answer) candidates
+        if maybe True (Natural.length given <=) ceiling_
+          then pure given
+          else
+            if Set.member given rejected
+              then pure []
+              else again (Set.insert given rejected)
    in again Set.empty
+
+-- | Picks one at a time, each ask through `pickOne` over the candidates
+-- `admitted` lets join the picks so far, until it declines, nothing fits, or
+-- `left` runs out: Parun.Types.TotalCap's posture, where no answer can break
+-- the bound and every set within it is reachable. The picks in the order
+-- made.
+pickWithin ::
+  ([ObjectId.ObjectId] -> Game.Game [ObjectId.ObjectId]) ->
+  ([ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) ->
+  Maybe Natural.Type.Natural ->
+  [ObjectId.ObjectId] ->
+  Game.Game [ObjectId.ObjectId]
+pickWithin pickOne admitted =
+  let go taken left available =
+        let fits = filter (admitted taken) available
+         in if null fits || left == Just 0
+              then pure []
+              else do
+                picked <- pickOne fits
+                case picked of
+                  [] -> pure []
+                  next : _ -> (next :) <$> go (next : taken) (fmap (subtract 1) left) (List.delete next available)
+   in go []
 
 -- | CR 608.2d's choice of objects out of candidates, at a count read through
 -- `amount`: the one place a HowMany is asked, shared by
@@ -5270,7 +5297,7 @@ chooseUpTo ceiling_ candidates prompt =
 --
 -- UpTo under `admits` (the picks so far, and whether a candidate may join
 -- them: Parun.Types.ChosenCardFromAmong's total, onePer and differentIn,
--- Parun.Types.ChosenPermanents' total): one ask PER PICK, the sequence above,
+-- Parun.Types.ChosenPermanents' total): one ask PER PICK through pickWithin,
 -- each offering only the candidates the earlier picks admit and each
 -- declinable, so no answer can break the bound and every set within it is
 -- reachable -- in any order, but that a pick weighing less than nothing (CR
@@ -5296,16 +5323,7 @@ pickCounted named chooser one_ several amount count admits candidates =
   let asking body = chooser >>= maybe (pure (Nothing, [])) (\who -> (,) (Just who) <$> body who)
       upTo who ceiling_ available = do
         gs <- State.get
-        chooseUpTo ceiling_ available (several (Decide.deciderFor who gs) who available ceiling_)
-      within who admitted left taken available =
-        let fits = filter (admitted taken) available
-         in if null fits || left == Just 0
-              then pure []
-              else do
-                picked <- upTo who (Just 1) fits
-                case picked of
-                  [] -> pure []
-                  next : _ -> (next :) <$> within who admitted (fmap (subtract 1) left) (next : taken) (List.delete next available)
+        chooseUpTo (flip Set.member) ceiling_ available (several (Decide.deciderFor who gs) who available ceiling_)
       pick who n available
         | n <= (0 :: Natural.Type.Natural) = pure []
         | otherwise = do
@@ -5325,7 +5343,7 @@ pickCounted named chooser one_ several amount count admits candidates =
                 then pure (Nothing, [])
                 else asking $ \who -> case admits of
                   Nothing -> upTo who ceiling_ offer
-                  Just admitted -> within who admitted ceiling_ [] candidates
+                  Just admitted -> pickWithin (upTo who (Just 1)) admitted ceiling_ candidates
 
 -- CR 702.103b: "as a spell cast bestowed is put onto the stack, it becomes an
 -- Aura enchantment and gains enchant creature". The designation the projection

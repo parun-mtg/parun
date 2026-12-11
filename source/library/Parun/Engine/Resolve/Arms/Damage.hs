@@ -948,17 +948,8 @@ search settle performManaAbility runSubgame resolving source controller legal (S
             -- 2018-03-16. The most is read once, on the board the cap reads
             -- (CR 608.2h). The scenario
             -- protean-hulk-dies-and-finds-creature-cards-within-total-mana-value-6
-            -- is the proof, for the offer and the refusal both.
+            -- is the proof.
             withinTotal g taken oid = maybe True (\cap_ -> Common.withinTotal (Quantity.evaluateFor (Slots.effectViewOf resolving source legal g) (searchContext g) g resolving) evaluateCap cap_ taken oid) total
-            totalHolds g given = case given of
-              [] -> True
-              oid : rest -> withinTotal g rest oid
-            -- The cards of `more` kept, in order, beside `kept` under the
-            -- total: an answer repeated after its refusal, and the
-            -- completion, are held to it. A REGRESSION FENCE: no case repeats
-            -- a refused answer, and Protean Hulk's "any number" completes
-            -- nothing, so removing it reddens nothing.
-            keptWithin g kept more = drop (length kept) (List.foldl' (\acc oid -> if withinTotal g acc oid then acc <> [oid] else acc) kept more)
             evaluateCap q = case Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs0) (Slots.effectContext gs0 resolving controller source legal (Slots.slotBindings resolving gs0)) gs0 resolving source q of
               Just n | n > 0 -> Integer.toNaturalSaturating n
               _ -> 0
@@ -1144,13 +1135,11 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                     -- CR 701.23a: a find is cards matching the description, so
                     -- an answer the filters below would cut down -- more than
                     -- the count, two sharing a Search.differentIn value, one
-                    -- no description admits, a group past Search.total -- is
-                    -- asked again, not trimmed.
+                    -- no description admits -- is asked again, not trimmed.
                     -- Under Search.exactly a zone answer the cards out there
                     -- can complete is whole.
                     admissible given =
                       keptTogether (fmap Left given) == fmap Left given
-                        && totalHolds gs given
                         && ( if exactly
                                then List.genericLength given <= required && List.genericLength given + outsideJoining given >= required
                                else List.genericLength given <= capHere
@@ -1186,7 +1175,15 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                     then pure []
                     else case selection of
                       CardSelection.AtRandom -> randomCount >>= \count -> Game.drawDistinct Prompt.RandomObject count matches
-                      CardSelection.ByChoice -> ask Set.empty
+                      CardSelection.ByChoice
+                        -- Search.total: one card at a time, each ask over the
+                        -- matches the total still admits beside the cards
+                        -- already found, and each declinable (Search.upTo), so
+                        -- no answer breaks the total and the engine never
+                        -- picks the find. Game.pickCounted's posture. The
+                        -- scenarios protean-hulk-* are the proof.
+                        | Maybe.isJust total -> Game.pickWithin (\room_ -> Game.chooseUpTo (flip List.elem) (Just 1) room_ (Prompt.Search decider searcher room_ 1)) (withinTotal gs) (Just capHere) matches
+                        | otherwise -> ask Set.empty
                 -- CR 701.23a: every card found is one the filter admits.
                 -- Filtered, not trusted, deduplicated, and truncated to the cap:
                 -- an inadmissible answer is still taken when repeated.
@@ -1228,10 +1225,11 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                     -- with one kept ahead of it is dropped. The completion
                     -- below is not held to it, which no card reaches: every
                     -- card in data/cards/ printing one says "up to" or
-                    -- "exactly".
-                    picked = keptWithin gs [] . List.genericTake capHere . described searcher gs . Common.differing differentIn gs . ListUtils.nubOrd $ filter (\oid -> List.elem oid matches) answer
+                    -- "exactly". Nor to Search.total, which Parun.Codec.Search
+                    -- refuses without Search.upTo.
+                    picked = List.genericTake capHere . described searcher gs . Common.differing differentIn gs . ListUtils.nubOrd $ filter (\oid -> List.elem oid matches) answer
                     forced = concatMap snd (filter (not . mayDecline . fst) byZone)
-                    filler = keptWithin gs picked (filter (\oid -> List.notElem oid picked) forced)
+                    filler = filter (\oid -> List.notElem oid picked) forced
                     -- CR 701.23j: the searcher "MAY choose" a card out there,
                     -- so nothing forces a find outside the game, and what the
                     -- zones' find left of the one count is its ceiling. Asked

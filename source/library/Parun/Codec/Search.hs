@@ -34,8 +34,9 @@ import qualified Parun.Types.Zone as Zone.Type
 --
 -- Unprinted: a random @selection@ beside @descriptions@, @differentIn@,
 -- @exactly@ or @outsideTheGame@, and a @total@ beside a random @selection@,
--- @exactly@ or @outsideTheGame@. Both are refused, and Parun.Codec.SearchSpec's
--- "rejects a random find beside" and "rejects a total beside" cases prove it.
+-- @exactly@, @outsideTheGame@, @descriptions@ or @differentIn@, or without
+-- @upTo@. Both are refused, and Parun.Codec.SearchSpec's "rejects a random
+-- find beside" and "rejects a total beside" cases prove it.
 codec :: Codec.Codec Search.Search
 codec = Fields.objectWith (randomFindIsPrinted Monad.>=> totalIsPrinted) $ do
   searcher <- Fields.required "searcher" PlayerRef.codec Search.searcher
@@ -128,6 +129,6 @@ randomFindIsPrinted search
 totalIsPrinted :: Search.Search -> Either Text.Text Search.Search
 totalIsPrinted search
   | Maybe.isJust (Search.total search)
-      && (Search.selection search == CardSelection.Type.AtRandom || Search.exactly search || Search.outsideTheGame search) =
-      Left (Text.pack "Search: a total beside a random selection, exactly or outsideTheGame is unprinted and not supported")
+      && (Search.selection search == CardSelection.Type.AtRandom || Search.exactly search || Search.outsideTheGame search || not (Seq.null (Search.descriptions search)) || not (Set.null (Search.differentIn search)) || not (Search.upTo search)) =
+      Left (Text.pack "Search: a total beside a random selection, exactly, outsideTheGame, descriptions or differentIn, or without upTo, is unprinted and not supported")
   | otherwise = Right search
