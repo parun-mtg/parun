@@ -133,7 +133,10 @@
           "count": 1,
           "keyword": {
             "type": "Bushido",
-            "value": 1
+            "value": {
+              "type": "Fixed",
+              "value": 1
+            }
           },
           "object": "$bear"
         }

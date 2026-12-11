@@ -3473,10 +3473,10 @@ keywordPayloadFilters keyword = case keyword of
   -- CR 702.45a names no quality either: the "+N/+N" and the two combat events
   -- are written into the abilities Parun.Engine.Keyword mints, not into the
   -- keyword.
-  Keyword.Bushido _ -> []
+  Keyword.Bushido n -> keywordCountFilters n
   -- CR 702.46a names no quality either: "Spirit card with mana value N or less"
   -- is written into the ability Parun.Engine.Keyword mints, not into the keyword.
-  Keyword.Soulshift _ -> []
+  Keyword.Soulshift n -> keywordCountFilters n
   Keyword.Dredge _ -> []
   -- CR 702.54a names no quality either: "an opponent" is a player and the +1/+1
   -- counters are the rule's own noun, so neither reaches a Filter.

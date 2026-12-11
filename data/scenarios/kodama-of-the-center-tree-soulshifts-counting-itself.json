@@ -1,0 +1,157 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Kodama of the Center Tree",
+            "label": "kodama"
+          },
+          {
+            "card": "Lantern Kami",
+            "label": "lantern"
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Kami of Ancient Law",
+            "label": "law"
+          },
+          {
+            "card": "Thief of Hope",
+            "label": "thief"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Shock",
+            "label": "shock"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Kami of the Hunt",
+            "label": "hunt"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 603.10a / 702.46a: Kodama of the Center Tree's soulshift X counts the Spirits its controller controlled before it died, Kodama included",
+  "final": [
+    {
+      "Count": {
+        "card": "Kodama of the Center Tree",
+        "count": 1,
+        "player": "alice",
+        "zone": "Graveyard"
+      }
+    },
+    {
+      "Count": {
+        "card": "Kami of Ancient Law",
+        "count": 1,
+        "player": "alice",
+        "zone": "Hand"
+      }
+    },
+    {
+      "Count": {
+        "card": "Thief of Hope",
+        "count": 1,
+        "player": "alice",
+        "zone": "Graveyard"
+      }
+    }
+  ],
+  "note": "Kodama and Lantern Kami are alice's Spirits, so Kodama is 2/2; bob's Kami of the Hunt is not hers. Shock kills Kodama, and X is 2 by its ruling, so Kami of Ancient Law (mana value 2) is the one legal target and Thief of Hope (3) is not; counting after the death makes X 1, leaves no legal target and removes the trigger.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$kodama",
+          "power": 2,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$mountain"
+          ],
+          "object": "$shock",
+          "targets": [
+            "$kodama"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

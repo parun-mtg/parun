@@ -4089,10 +4089,21 @@ interveningHolds live pending =
 -- Resolve's BindAmount posture; a negative one binds 0 (CR 107.1b).
 -- data/scenarios/imminent-doom-deals-the-doom-counters-it-had-as-it-triggered.json
 -- proves it.
+--
+-- A look-back ability (CR 603.10a) reads them off the board before its event
+-- where its bearer is on that board (Match.bearerBoard): Kodama of the Center
+-- Tree's ruling counts the dying Kodama among the Spirits its soulshift X
+-- names. data/scenarios/kodama-of-the-center-tree-soulshifts-counting-itself.json
+-- proves it.
 asTriggered :: GameState.GameState -> PendingTrigger.PendingTrigger -> Maybe PendingTrigger.PendingTrigger
 asTriggered live pending
   | interveningHolds live pending =
-      let (gs, oid, context) = triggerFrame live pending
+      let (after, oid, context) = triggerFrame live pending
+          condition = TriggeredAbility.condition (PendingTrigger.ability pending)
+          gs = Maybe.fromMaybe after $ do
+            logged <- PendingTrigger.firedBy pending
+            Monad.guard (looksBack condition)
+            Match.bearerBoard live oid (LoggedEvent.group logged) True
           fix bindings (BindAmount.MkBindAmount quantity slot) =
             maybe bindings (\n -> Map.insert slot (Binding.toAmount (Integer.toNaturalSaturating n)) bindings) (Quantity.evaluate (Projection.viewWithLastKnownAnywhere gs) context gs oid quantity)
        in Just pending {PendingTrigger.bindings = List.foldl' fix (PendingTrigger.bindings pending) (TriggeredAbility.fixed (PendingTrigger.ability pending))}

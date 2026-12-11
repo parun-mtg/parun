@@ -4,7 +4,10 @@
       "keywords": [
         {
           "type": "Soulshift",
-          "value": 5
+          "value": {
+            "type": "Fixed",
+            "value": 5
+          }
         }
       ],
       "manaCost": [

@@ -266,6 +266,22 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- 2020-01-24); no object, or a player, still reads Nothing. Proved in a
         -- condition by data/scenarios/condition's Yorvo pair, and in an amount by
         -- its Drizzt Do'Urden pair.
+        -- CR 107.3c: a keyword whose X its text defines adds that X as counted
+        -- now, against the same object, to the printed total Filter.measureOf
+        -- reads (Takeno, Samurai General over Fumiko the Lowblood's bushido X;
+        -- docs/decisions/points-of-a-defined-bushido-x-are-counted-now.md).
+        -- A tally's "you" is this context's, which Takeno's "you control" makes
+        -- the bearer's controller too. An X that cannot be counted adds 0.
+        -- data/scenarios/takeno-gives-fumiko-a-point-per-attacking-creature.json
+        -- proves it.
+        Quantity.Measure measure@(Measure.TotalKeywordValue family) ->
+          mView >>= \view ->
+            let defined = do
+                  (keyword, count) <- Map.toList (Filter.keywords view)
+                  Monad.guard (Keyword.familyOf keyword == Just family)
+                  n <- Maybe.maybeToList (Keyword.definedCountOf keyword)
+                  pure (toInteger count * Maybe.fromMaybe 0 (recur (Keyword.keywordCount n)))
+             in fmap (+ sum defined) (Filter.measureOf measure view)
         Quantity.Measure measure ->
           mView >>= \view ->
             Foldable.asum
