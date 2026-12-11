@@ -151,12 +151,8 @@
                                       "value": "Creature"
                                     },
                                     {
-                                      "type": "ControllerRelatesToBound",
-                                      "value": {
-                                        "hop": "Itself",
-                                        "relation": "You",
-                                        "slot": "became"
-                                      }
+                                      "type": "ControlledByRole",
+                                      "value": "Defending"
                                     },
                                     {
                                       "type": "Not",
