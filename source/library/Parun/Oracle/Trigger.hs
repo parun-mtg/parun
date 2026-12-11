@@ -185,8 +185,14 @@ event context creature c =
               [other ("Whenever " <> List.intercalate " or " ones <> " is put into a graveyard from the battlefield") [(becameSlot, "it"), (departedPermanent, "it")]]
         TriggerCondition.Leaves t@(LeavesTrigger.MkLeavesTrigger (LeavingPermanent.Matching f) _ _ _ _) | t == LeavesTrigger.dies (LeavingPermanent.Matching f) -> do
           (one, that) <- described context f
-          word <- ["it", that]
-          subject <- also one
+          word <- ["it", that, "that card"]
+          -- Free: "a legendary permanent other than ~" (Yomiji, Who Bars the
+          -- Way) for the source's exclusion.
+          let exceptSource = do
+                rest <- Maybe.maybeToList (List.stripPrefix "another " one)
+                Monad.guard (elem (Filter.Type.Not Filter.Type.IsSource) (topConjuncts f))
+                pure (Text.unpack (Prose.article (Text.pack rest)) <> " " <> rest <> " other than ~")
+          subject <- also =<< one : exceptSource
           -- CR 700.4: only a creature "dies"; a kind naming another card type and not
           -- creature keeps the long form (Knight of Doves). A creature takes either:
           -- "creature or artifact ... dies" (Judge Magister Gabranth), "artifact or
@@ -338,7 +344,15 @@ noncreature f =
   let types = do
         Filter.Type.HasCardType t <- topConjuncts f
         pure t
-   in not (null types) && notElem CardType.Creature types
+      -- A filter naming no card type and no subtype ("a legendary permanent
+      -- other than ~", Yomiji, Who Bars the Way) may be any permanent, which
+      -- only a creature "dies".
+      isSubtypeFilter g = case g of
+        Filter.Type.HasSubtype _ -> True
+        Filter.Type.Or _ -> True
+        _ -> False
+      anyPermanent = null types && not (any isSubtypeFilter (topConjuncts f))
+   in (not (null types) && notElem CardType.Creature types) || anyPermanent
 
 -- | A filter's conjuncts: an @And@'s members, or the filter itself.
 topConjuncts :: Filter.Type.Filter keyword -> [Filter.Type.Filter keyword]
