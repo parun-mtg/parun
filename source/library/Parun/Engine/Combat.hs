@@ -833,6 +833,7 @@ barredAnnouncements candidates gs =
         RuleWaiver.FlyingEvasion -> False
         RuleWaiver.ShadowEvasion -> False
         RuleWaiver.LandwalkEvasion -> False
+        RuleWaiver.UntappedBlocker -> False
       -- CR 801.3 / 809.3c under CR 805.10a: a defending player only a
       -- teammate of the creature's controller may attack.
       beyondController oid target = not (withinControllerReach oid gs target)
@@ -1355,8 +1356,8 @@ forcedAttackDeclaration :: (Requirement.Instances (ObjectId.ObjectId, AttackTarg
 forcedAttackDeclaration (_, best) =
   Maybe.mapMaybe (\oid -> fmap ((,) oid) (Map.lookup oid best))
 
--- CR 509.1a: a blocking creature must be untapped and controlled by the
--- defending player. Plus CR 509.1b's PER-CREATURE restrictions, which are the
+-- CR 509.1a: a blocking creature must be untapped, unless a waiver lifts that,
+-- and controlled by the defending player. Plus CR 509.1b's PER-CREATURE restrictions, which are the
 -- last conjunct, on canAttackGiven's terms and for its reason.
 --
 -- Only the per-creature ones. CR 509.1b's restrictions are mostly PAIRWISE
@@ -1367,16 +1368,18 @@ forcedAttackDeclaration (_, best) =
 -- canBlockGiven/legalBlockersGiven are canAttackGiven's pair, hoisted for the
 -- same reason and with the same snapshot argument.
 canBlock :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-canBlock pid oid gs = canBlockGiven (Snapshot.onDemand gs) (CombatRestriction.cantBlock (Just pid) [oid] gs) pid oid gs
+canBlock pid oid gs = canBlockGiven (Snapshot.onDemand gs) (CombatRestriction.cantBlock (Just pid) [oid] gs) (RulePermission.waivers [oid] gs) pid oid gs
 
-canBlockGiven :: Snapshot.Snapshot -> Set.Set ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-canBlockGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants}) restricted pid oid gs = case Game.lookupObject oid gs of
+canBlockGiven :: Snapshot.Snapshot -> Set.Set ObjectId.ObjectId -> Map.Map (ObjectId.ObjectId, RuleWaiver.RuleWaiver) a -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+canBlockGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants}) restricted waived pid oid gs = case Game.lookupObject oid gs of
   Nothing -> False
   Just obj ->
     Projection.controllerOfGiven grants oid gs == Just pid
       -- Battlefield MEMBERSHIP, for canAttackGiven's reason above.
       && Set.member oid (GameState.battlefield gs)
-      && Object.tapped obj == TapState.Untapped
+      -- `waived` lets a tapped one block as though it were untapped (Masako the
+      -- Humorless); it lifts this conjunct alone, and the creature stays tapped.
+      && (Object.tapped obj == TapState.Untapped || Map.member (oid, RuleWaiver.UntappedBlocker) waived)
       && isCreatureObjectGiven pcs oid gs
       -- CR 509.1a's "they can't also be battles", the blocking twin of the
       -- conjunct in canAttackGiven and separate from the creature test for the
@@ -1390,9 +1393,9 @@ canBlockGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = 
 legalBlockers :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 legalBlockers pid gs = legalBlockersGiven (Snapshot.whole gs) pid gs
 
--- The restriction walk is taken HERE rather than handed in: nothing but this
--- filter reads it, where the grant list and the projection are shared with the
--- whole blocking search.
+-- The restriction and waiver walks are taken HERE rather than handed in:
+-- nothing but this filter reads them, where the grant list and the projection
+-- are shared with the whole blocking search.
 legalBlockersGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 legalBlockersGiven board pid gs =
   let controlled = Projection.controlsGiven (Snapshot.grants board) pid gs
@@ -1400,7 +1403,8 @@ legalBlockersGiven board pid gs =
       -- CR 508.5 gate about them is read at that seat. Unobserved by any board;
       -- CombatRestriction.cantBlock says why.
       restricted = CombatRestriction.cantBlock (Just pid) controlled gs
-   in filter (\oid -> canBlockGiven board restricted pid oid gs) controlled
+      waived = RulePermission.waivers controlled gs
+   in filter (\oid -> canBlockGiven board restricted waived pid oid gs) controlled
 
 -- CR 702.9b: a creature with flying can't be blocked except by creatures with
 -- flying and/or reach (CR 702.17b).

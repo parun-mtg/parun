@@ -1,9 +1,10 @@
 {-# LANGUAGE Safe #-}
 
--- CR 702.3b / 302.6 / 514.2 / 702.9b / 702.28b / 702.14c / 613.11: the
--- continuous effects that let a creature attack past defender or summoning
--- sickness, block past flying, shadow or landwalk, have its {T} and {Q} abilities activated past summoning
--- sickness, or keep its damage through cleanup. One of the modules on the axis CR 613.11 reaches past
+-- CR 702.3b / 302.6 / 514.2 / 702.9b / 702.28b / 702.14c / 509.1a / 613.11:
+-- the continuous effects that let a creature attack past defender or summoning
+-- sickness, block past flying, shadow, landwalk or being tapped, have its {T}
+-- and {Q} abilities activated past summoning sickness, or keep its damage
+-- through cleanup. One of the modules on the axis CR 613.11 reaches past
 -- the layer system, alongside Parun.Engine.BlockPermission and
 -- Parun.Engine.CombatRestriction; none is a layer.
 --
