@@ -531,9 +531,9 @@ spec s registry =
 
         -- CR 608.2i / 807.4b: seat 4 casts a Raging Goblin on marker 2's turn;
         -- seat 0 casts nothing on marker 1's. Both turns close, in either order,
-        -- before seat 1 and seat 5 begin theirs, and seat 2's Afflicted Deserter
-        -- asks at their upkeep whether a spell was cast last turn: the turn that
-        -- ended most recently
+        -- before seat 1 and seat 5 begin theirs, and seat 5's Afflicted Deserter
+        -- asks at its upkeep (CR 801.7) whether a spell was cast last turn: the
+        -- turn that ended most recently
         -- (docs/decisions/what-this-turn-and-last-turn-read-in-grand-melee.md).
         Spec.it s "CR 608.2i last turn is the Grand Melee turn that ended most recently" $ do
           forest <- S.printingOf s registry "Forest"
@@ -544,20 +544,20 @@ spec s registry =
               (goblinId, withGoblin) = S.addHandCard goblin (seat 4) begun
               inMain pid r = TurnRegisters.phase r == Phase.PrecombatMain && TurnRegisters.turnResume r == TurnResume.InWindow && TurnRegisters.priority r == Just pid
               zeroMain = driveMarker 1 (inMain (seat 0)) (driveMarker 2 (inMain (seat 4)) withGoblin)
-              (deserterId, withDeserter) = S.addPermanent deserter (seat 2) zeroMain
+              (deserterId, withDeserter) = S.addPermanent deserter (seat 5) zeroMain
               cast = snd (Engine.runGamePure S.identityAnswer (S.runPure S.identityAnswer (Engine.workOn 2 withDeserter) (S.cast (seat 4) goblinId)) Engine.priorityLoop)
               closeMarker n gs = S.runPure S.identityAnswer (driveMarker n (\r -> TurnRegisters.phase r == Phase.Ending EndingStep.Cleanup && TurnRegisters.turnResume r == TurnResume.AtStepEnd) gs) (Engine.runUnit False)
-              newTurn r = TurnRegisters.turnNumber r > 2
-              drawing gs = any (\r -> newTurn r && TurnRegisters.phase r == Phase.Beginning BeginningStep.DrawStep) (Turn.runningRegisters gs)
+              drawing gs = any (\r -> TurnRegisters.activePlayer r == seat 5 && TurnRegisters.phase r == Phase.Beginning BeginningStep.DrawStep) (Turn.runningRegisters gs)
               go budget gs
                 | budget <= (0 :: Int) || drawing gs = gs
                 | otherwise = go (budget - 1) (S.runPure S.identityAnswer gs Engine.runStep)
               zeroLast = closeMarker 1 (closeMarker 2 cast)
               fourLast = closeMarker 2 (closeMarker 1 cast)
-              lastCasters gs = fmap PastTurn.activePlayers (Seq.lookup (length (History.pastTurns (GameState.history gs)) - 1) (History.pastTurns (GameState.history gs)))
+              lastTaken gs = fmap PastTurn.activePlayers (Seq.lookup (length (History.pastTurns (GameState.history gs)) - 1) (History.pastTurns (GameState.history gs)))
           Spec.assertEqWith s "seat 4 cast the Goblin" (S.countOnBattlefieldByName (S.printingName goblin) (seat 4) cast) 1
-          Spec.assertEqWith s "CR 807.4b both turns have closed, no new one begun" (fmap runningTurns [zeroLast, fourLast]) [[], []]
-          Spec.assertEqWith s "the turn that ended most recently" (fmap lastCasters [zeroLast, fourLast]) [Just [seat 0], Just [seat 4]]
+          Spec.assertEqWith s "CR 807.4b both turns have closed, seat 1's and seat 5's begun" (fmap runningTurns [zeroLast, fourLast]) (replicate 2 [(4, 2), (3, 1)])
+          Spec.assertEqWith s "the turn that ended most recently" (fmap lastTaken [zeroLast, fourLast]) [Just [seat 0], Just [seat 4]]
+          Spec.assertEqWith s "seat 5's turn has reached its draw step" (fmap (drawing . go 4000) [zeroLast, fourLast]) [True, True]
           Spec.assertEqWith s "CR 608.2i seat 0's turn ended last: the Deserter transforms" (Projection.powerOf deserterId (go 4000 zeroLast)) (Just 5)
           Spec.assertEqWith s "CR 608.2i seat 4's turn ended last: it does not" (Projection.powerOf deserterId (go 4000 fourLast)) (Just 3)
 
