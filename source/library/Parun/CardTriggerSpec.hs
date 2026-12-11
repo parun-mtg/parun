@@ -61,6 +61,8 @@ import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Decider as Decider
@@ -1280,9 +1282,9 @@ monarchTriggerSpec s registry =
           let base = bystanders piker birdMaiden bogWraith (Setup.emptyGame S.threePlayers)
               (lich, gs) = S.entersWithTrigger custodiLich S.alice base
               after = resolveAll (targetsPlayer S.bob) gs
-          Spec.assertEqWith s "no monarch before the Lich resolved its entry trigger" (GameState.monarch gs) Nothing
-          Spec.assertEqWith s "CR 726.1 alice is the monarch" (GameState.monarch after) (Just S.alice)
-          Spec.assertBool s (elem (GameEvent.BecameMonarch S.alice) (S.eventsOf after)) "and the crowning recorded its event"
+          Spec.assertEqWith s "no monarch before the Lich resolved its entry trigger" (S.monarchOf gs) Nothing
+          Spec.assertEqWith s "CR 726.1 alice is the monarch" (S.monarchOf after) (Just S.alice)
+          Spec.assertBool s (elem (GameEvent.BecameMonarch (Crowned.MkCrowned Crown.Monarch S.alice)) (S.eventsOf after)) "and the crowning recorded its event"
           Spec.assertEqWith s "CR 701.21a the targeted bob lost exactly one of his two" (S.creaturesInPlay S.bob after) 1
           Spec.assertEqWith s "carol, untargeted, lost none" (S.creaturesInPlay S.carol after) 1
           Spec.assertBool s (S.onBattlefield lich after) "and alice's own Lich is untouched"
@@ -1302,8 +1304,8 @@ monarchTriggerSpec s registry =
               (lich, g1) = S.addPermanent custodiLich S.alice base
               (brute, gs) = S.addPermanent boggartBrute S.alice g1
               after = resolveAll (targetsPlayer S.bob) (combatDamageTo S.bob brute gs)
-          Spec.assertEqWith s "bob wore the crown going in" (GameState.monarch gs) (Just S.bob)
-          Spec.assertEqWith s "CR 726.2 alice's creature took it off him" (GameState.monarch after) (Just S.alice)
+          Spec.assertEqWith s "bob wore the crown going in" (S.monarchOf gs) (Just S.bob)
+          Spec.assertEqWith s "CR 726.2 alice's creature took it off him" (S.monarchOf after) (Just S.alice)
           Spec.assertBool s (S.onBattlefield lich after) "the Lich watched from the battlefield"
           Spec.assertEqWith s "CR 726.1 alice's trigger fired: the targeted bob sacrificed one" (S.creaturesInPlay S.bob after) 1
           Spec.assertEqWith s "carol lost none" (S.creaturesInPlay S.carol after) 1
@@ -1329,15 +1331,15 @@ monarchTriggerSpec s registry =
               -- departure rather than by anything that resolves afterwards.
               departed = S.runPure S.identityAnswer gs (Departure.leaveGame Departure.Type.Conceded S.bob)
               after = resolveAll (targetsPlayer S.carol) departed
-          Spec.assertEqWith s "bob wore the crown going in" (GameState.monarch gs) (Just S.bob)
+          Spec.assertEqWith s "bob wore the crown going in" (S.monarchOf gs) (Just S.bob)
           Spec.assertEqWith s "alice is the active player, so CR 726.4's first sentence crowns her" (TurnRegisters.activePlayer (GameState.turn gs)) S.alice
-          Spec.assertEqWith s "CR 726.4 alice is the monarch" (GameState.monarch after) (Just S.alice)
+          Spec.assertEqWith s "CR 726.4 alice is the monarch" (S.monarchOf after) (Just S.alice)
           Spec.assertBool s (S.onBattlefield lich after) "alice's Lich watched from the battlefield"
           -- Asserted BEFORE the event, so a run with the record deleted fails
           -- here rather than on the event and the payload is what is pinned.
           Spec.assertEqWith s "CR 701.21a the targeted carol lost exactly one of her two" (S.creaturesInPlay S.carol after) 1
           Spec.assertEqWith s "and alice, untargeted, still has her Lich" (S.creaturesInPlay S.alice after) 1
-          Spec.assertBool s (elem (GameEvent.BecameMonarch S.alice) (S.eventsOf after)) "and the reassignment recorded its crowning"
+          Spec.assertBool s (elem (GameEvent.BecameMonarch (Crowned.MkCrowned Crown.Monarch S.alice)) (S.eventsOf after)) "and the reassignment recorded its crowning"
           Spec.assertEqWith s "CR 104.2a two survivors, so the game is still going" (GameState.result after) Nothing
           Spec.assertEqWith s "the stack is empty, so nothing is still pending" (TurnRegisters.stack (GameState.turn after)) []
         -- CR 726.2 makes the crown steal "controlled by the player who was the
@@ -1365,12 +1367,12 @@ monarchTriggerSpec s registry =
                 [] -> S.noSource
               dying = base {GameState.players = Map.adjust (\p -> p {Player.life = -1}) S.bob (GameState.players base)}
               after = resolveAll S.identityAnswer (combatDamageTo S.bob wraith dying)
-          Spec.assertEqWith s "bob wore the crown going in" (GameState.monarch base) (Just S.bob)
+          Spec.assertEqWith s "bob wore the crown going in" (S.monarchOf base) (Just S.bob)
           Spec.assertEqWith s "alice is the active player, and carol's Wraith dealt the damage" (TurnRegisters.activePlayer (GameState.turn base), Projection.controllerOf wraith base) (S.alice, Just S.carol)
           -- The rule: CR 726.4's hand-off is the only crowning.
-          Spec.assertEqWith s "CR 726.4 alice, the active player, is the monarch" (GameState.monarch after) (Just S.alice)
-          Spec.assertEqWith s "CR 800.4d carol was never crowned: bob's steal trigger did not reach the stack" (filter (== GameEvent.BecameMonarch S.carol) (S.eventsOf after)) []
-          Spec.assertBool s (elem (GameEvent.BecameMonarch S.alice) (S.eventsOf after)) "and the hand-off recorded its crowning, naming her"
+          Spec.assertEqWith s "CR 726.4 alice, the active player, is the monarch" (S.monarchOf after) (Just S.alice)
+          Spec.assertEqWith s "CR 800.4d carol was never crowned: bob's steal trigger did not reach the stack" (filter (== GameEvent.BecameMonarch (Crowned.MkCrowned Crown.Monarch S.carol)) (S.eventsOf after)) []
+          Spec.assertBool s (elem (GameEvent.BecameMonarch (Crowned.MkCrowned Crown.Monarch S.alice)) (S.eventsOf after)) "and the hand-off recorded its crowning, naming her"
           Spec.assertEqWith s "CR 704.5a bob lost the game" (Game.stillPlaying after) [S.alice, S.carol]
           Spec.assertEqWith s "CR 104.2a two survivors, so the game is still going" (GameState.result after) Nothing
           Spec.assertEqWith s "the stack is empty, so nothing is still pending" (TurnRegisters.stack (GameState.turn after)) []

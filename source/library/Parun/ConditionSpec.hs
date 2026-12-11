@@ -178,7 +178,7 @@ monarchSpec s registry =
           let (oid, gs0) = S.addPermanent marchesa S.alice (Setup.emptyGame S.threePlayers)
               entered = ZoneChange.MkZoneChange oid oid Zone.Stack Zone.Battlefield
               crowned = resolveAll (settle (S.withEvents [GameEvent.Moved (Moved.moved entered (Projection.project oid gs0))] gs0))
-          Spec.assertEqWith s "alice is the monarch" (GameState.monarch crowned) (Just S.alice)
+          Spec.assertEqWith s "alice is the monarch" (S.monarchOf crowned) (Just S.alice)
           noToken (resolveAll (settle (beginUpkeep crowned)))
 
 -- Archfiend's Vessel: "When this creature enters, if it entered from your

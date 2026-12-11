@@ -93,6 +93,7 @@ import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.Countering as Countering
 import qualified Parun.Types.CountersPlaced as CountersPlaced
 import qualified Parun.Types.Crewing as Crewing
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamagePrevented as DamagePrevented
 import qualified Parun.Types.DamageTrigger as DamageTrigger
@@ -820,7 +821,7 @@ participants event =
         GameEvent.StepBegan b -> player (StepBegan.player b)
         GameEvent.SpellCast c -> ([SpellWasCast.spell c], [SpellWasCast.player c])
         GameEvent.SpellCopied c -> ([SpellWasCopied.copy c], [SpellWasCopied.player c])
-        GameEvent.BecameMonarch pid -> player pid
+        GameEvent.BecameMonarch crowned -> player (Crowned.player crowned)
         GameEvent.TookInitiative pid -> player pid
         GameEvent.MulliganDeclared d -> player (MulliganDeclared.player d)
         GameEvent.PickedToChooseStarter pid -> player pid
@@ -1075,7 +1076,7 @@ looksBack condition = case condition of
   TriggerCondition.IsDealtDamage _ -> False
   TriggerCondition.PlayerIsDealtDamage _ -> False
   TriggerCondition.PermanentsDealDamageToPlayer _ -> False
-  TriggerCondition.CreatureDealtCombatDamageToMonarch -> False
+  TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> False
   TriggerCondition.CreaturesDealtCombatDamageToInitiative -> False
   TriggerCondition.PlayerTookInitiative -> False
   TriggerCondition.SelfRevealedForMiracle -> False
@@ -1290,7 +1291,7 @@ batchScoped condition = case condition of
   TriggerCondition.PermanentsDealDamageToPlayer _ -> True
   -- CR 726.2 prints "whenever A CREATURE deals combat damage to the monarch",
   -- CR 603.2c's second sentence: one trigger per damaging creature.
-  TriggerCondition.CreatureDealtCombatDamageToMonarch -> False
+  TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> False
   -- CR 727.2's own "one or more creatures a player controls deal combat
   -- damage", the True beside PermanentsDealDamageToPlayer's, split per
   -- damagers' controller by batchPartition. A take is one occurrence per
@@ -3227,7 +3228,7 @@ zonesTriggeredFrom cond =
         -- The batch reading watches from the battlefield too, for DealsDamage's
         -- reason: its bearer is a bystander.
         TriggerCondition.PermanentsDealDamageToPlayer _ -> battlefield
-        TriggerCondition.CreatureDealtCombatDamageToMonarch -> battlefield
+        TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> battlefield
         TriggerCondition.CreaturesDealtCombatDamageToInitiative -> battlefield
         TriggerCondition.PlayerTookInitiative -> battlefield
         -- CR 302.6 / 508.1a: only a permanent on the battlefield can be declared as an
@@ -3490,7 +3491,7 @@ stateTriggersOn given gs =
               TriggerCondition.IsDealtDamage _ -> False
               TriggerCondition.PlayerIsDealtDamage _ -> False
               TriggerCondition.PermanentsDealDamageToPlayer _ -> False
-              TriggerCondition.CreatureDealtCombatDamageToMonarch -> False
+              TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> False
               TriggerCondition.CreaturesDealtCombatDamageToInitiative -> False
               TriggerCondition.PlayerTookInitiative -> False
               TriggerCondition.Attacks _ -> False

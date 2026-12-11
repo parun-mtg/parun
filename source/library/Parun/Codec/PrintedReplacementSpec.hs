@@ -15,6 +15,8 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DestructionR as DestructionR
 import qualified Parun.Types.DestructionRewrite as DestructionRewrite
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -53,7 +55,7 @@ spec s = Spec.describe s "Parun.Codec.PrintedReplacement" $ do
               Just
                 ( Condition.Compares
                     ( Compares.MkCompares
-                        (Quantity.IsMonarch (PlayerRef.Relative PlayerRelation.You))
+                        (Quantity.IsMonarch (Crowned.MkCrowned Crown.Monarch (PlayerRef.Relative PlayerRelation.You)))
                         Comparison.AtLeast
                         (Quantity.Literal 1)
                     )
@@ -63,7 +65,7 @@ spec s = Spec.describe s "Parun.Codec.PrintedReplacement" $ do
             PrintedReplacement.name = Nothing
           }
       )
-      " {\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"IsMonarch\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}},\"effect\":{\"type\":\"DestructionR\",\"value\":{\"rewrite\":{\"type\":\"Regenerate\"}}}} "
+      " {\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"IsMonarch\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}},\"effect\":{\"type\":\"DestructionR\",\"value\":{\"rewrite\":{\"type\":\"Regenerate\"}}}} "
   -- Glittering Lion's "shield", the case that writes the OTHER optional key. Its
   -- own case rather than a rider on one above, because 'Fields.defaulted' decodes
   -- a mistyped key as Nothing with no error, and a nameless printed replacement

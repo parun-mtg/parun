@@ -140,6 +140,8 @@ import qualified Parun.Types.CounterRestriction as CounterRestriction
 import qualified Parun.Types.CounterSubject as CounterSubject
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.Create as Create
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.Cycling as Cycling
 import qualified Parun.Types.DamagedParty as DamagedParty
 import qualified Parun.Types.DealtDamageTo as DealtDamageTo
@@ -5143,7 +5145,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let crowned =
           Condition.Type.Compares
             ( Compares.MkCompares
-                (Quantity.Type.IsMonarch (PlayerRef.Specific (PlayerId.MkPlayerId 1)))
+                (Quantity.Type.IsMonarch (Crowned.MkCrowned Crown.Monarch (PlayerRef.Specific (PlayerId.MkPlayerId 1))))
                 Comparison.AtLeast
                 (Quantity.Type.Literal 1)
             )

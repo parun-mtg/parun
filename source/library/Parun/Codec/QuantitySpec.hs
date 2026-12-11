@@ -33,6 +33,8 @@ import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterMotion as CounterMotion
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageTally as DamageTally
@@ -335,13 +337,13 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     Common.assertCodec
       s
       Quantity.codec
-      (Quantity.IsMonarch (PlayerRef.Relative PlayerRelation.You))
-      " {\"type\":\"IsMonarch\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+      (Quantity.IsMonarch (Crowned.MkCrowned Crown.Monarch (PlayerRef.Relative PlayerRelation.You)))
+      " {\"type\":\"IsMonarch\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
     Common.assertCodec
       s
       Quantity.codec
-      (Quantity.IsMonarch (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
-      " {\"type\":\"IsMonarch\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
+      (Quantity.IsMonarch (Crowned.MkCrowned Crown.HeadChef (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")))))
+      " {\"type\":\"IsMonarch\",\"value\":{\"crown\":\"HeadChef\",\"player\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
   -- CR 702.131c / 702.195b, IsMonarch's 0/1 answer with the mark beside the
   -- reference. Both marks are round-tripped, since the tag that separates them
   -- rides the payload rather than the arm.

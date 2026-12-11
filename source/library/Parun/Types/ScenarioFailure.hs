@@ -55,7 +55,7 @@ data ScenarioFailure
   | -- | A seat the board's teams and emperors don't allow there (CR 808.2, 809.2,
     -- 809.6a, 811.3; Parun.Engine.Seating.misseated).
     MkMisseated Label.Label
-  | -- | The monarch names no seat.
+  | -- | A crown names no seat.
     MkUnknownMonarch Label.Label
   | -- | The reference named no object, with whether the board did label
     -- one so -- a stale label and a typo read alike otherwise.

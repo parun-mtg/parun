@@ -69,6 +69,7 @@ import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.CountersPlaced as CountersPlaced
 import qualified Parun.Types.CrewRole as CrewRole
 import qualified Parun.Types.Crewing as Crewing
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamagePrevented as DamagePrevented
@@ -333,7 +334,7 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- ControllerOfSource reads. The abilities have no source (CR 726.2), and no
   -- card bears this condition, so Engine.placeBorne's restamp of that slot never
   -- meets it.
-  (TriggerCondition.CreatureDealtCombatDamageToMonarch, GameEvent.DamageDealt ev) -> Binding.setTriggerSource (DamageEvent.source ev) Map.empty
+  (TriggerCondition.CreatureDealtCombatDamageToMonarch _, GameEvent.DamageDealt ev) -> Binding.setTriggerSource (DamageEvent.source ev) Map.empty
   -- CR 727.2's "the controller of those creatures": the damager under the slot
   -- Effect.TakeTheInitiative's ControllerOfSource reads, the monarch arm's
   -- reason, and its controller off the event's sample, which `batchPartition`
@@ -797,7 +798,7 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- Unconditional given a match: GameEvent.BecameMonarch carries a PlayerId
   -- outright, and CR 726.3 makes it exactly one.
   (TriggerCondition.PlayerBecomesMonarch _, GameEvent.BecameMonarch crowned) ->
-    Binding.setTriggerPlayer crowned Map.empty
+    Binding.setTriggerPlayer (Crowned.player crowned) Map.empty
   -- CR 701.21a's sacrificing player: Vengeful Tracker's "this creature deals 2
   -- damage to THEM", a seat CR 109.5's "you" is not -- the condition's Opponent
   -- relation is what makes the two come apart.
@@ -1841,7 +1842,7 @@ eventBindingSlots cond = case cond of
   -- CR 726.2's damaging creature, and CR 727.2's with its controller beside it:
   -- both unconditional given a match, which admits only a creature in the
   -- event's sample, whose view always carries its controller.
-  TriggerCondition.CreatureDealtCombatDamageToMonarch -> Set.singleton Binding.triggerSource
+  TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> Set.singleton Binding.triggerSource
   TriggerCondition.CreaturesDealtCombatDamageToInitiative -> Set.fromList [Binding.triggerSource, Binding.damagersController]
   -- CR 727.2's taker is the ability's controller, whom Binding.setYou already
   -- names.

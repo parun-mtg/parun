@@ -18,6 +18,7 @@ import qualified Parun.Codec.Condition as Condition
 import qualified Parun.Codec.CounterTrigger as CounterTrigger
 import qualified Parun.Codec.CounteringTrigger as CounteringTrigger
 import qualified Parun.Codec.CrewRole as CrewRole
+import qualified Parun.Codec.Crown as Crown
 import qualified Parun.Codec.DamageTrigger as DamageTrigger
 import qualified Parun.Codec.DiscardTrigger as DiscardTrigger
 import qualified Parun.Codec.EntersTrigger as EntersTrigger
@@ -76,7 +77,7 @@ codec =
           Arm.payload "IsDealtDamage" PermanentIsDealtDamage.codec TriggerCondition.IsDealtDamage (\x -> case x of TriggerCondition.IsDealtDamage y -> Just y; _ -> Nothing),
           Arm.payload "PlayerIsDealtDamage" PlayerIsDealtDamage.codec TriggerCondition.PlayerIsDealtDamage (\x -> case x of TriggerCondition.PlayerIsDealtDamage y -> Just y; _ -> Nothing),
           Arm.payload "PermanentsDealDamageToPlayer" PermanentsDealDamageToPlayer.codec TriggerCondition.PermanentsDealDamageToPlayer (\x -> case x of TriggerCondition.PermanentsDealDamageToPlayer y -> Just y; _ -> Nothing),
-          Arm.nullary "CreatureDealtCombatDamageToMonarch" TriggerCondition.CreatureDealtCombatDamageToMonarch,
+          Arm.payload "CreatureDealtCombatDamageToMonarch" Crown.codec TriggerCondition.CreatureDealtCombatDamageToMonarch (\x -> case x of TriggerCondition.CreatureDealtCombatDamageToMonarch y -> Just y; _ -> Nothing),
           Arm.nullary "CreaturesDealtCombatDamageToInitiative" TriggerCondition.CreaturesDealtCombatDamageToInitiative,
           Arm.nullary "PlayerTookInitiative" TriggerCondition.PlayerTookInitiative,
           Arm.payload "Attacks" AttackTrigger.codec TriggerCondition.Attacks (\x -> case x of TriggerCondition.Attacks y -> Just y; _ -> Nothing),

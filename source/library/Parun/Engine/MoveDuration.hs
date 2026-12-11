@@ -28,6 +28,8 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.LinkReaders as LinkReaders
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.Bookkeeping as Bookkeeping
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Game as Game.Type
@@ -106,7 +108,7 @@ hasHappened duration resolving source legal controller gs = case duration of
     Just since ->
       any
         ( \logged -> case LoggedEvent.event logged of
-            GameEvent.BecameMonarch pid -> LoggedEvent.group logged >= since && Game.areOpponents gs controller pid
+            GameEvent.BecameMonarch (Crowned.MkCrowned Crown.Monarch pid) -> LoggedEvent.group logged >= since && Game.areOpponents gs controller pid
             _ -> False
         )
         (Turn.eventsThisTurn gs)

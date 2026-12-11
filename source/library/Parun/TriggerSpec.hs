@@ -1579,7 +1579,7 @@ monarchOrderingSpec s registry =
           let (ghoul, base) = S.addPermanent khabalGhoul S.alice (Setup.emptyGame S.bothPlayers)
               gs = crownAndEndStep palaceJailer piker base
               (_, asked) = State.runState (Engine.runGame recordPayloads gs Engine.settleForPriority) []
-          Spec.assertEqWith s "alice really holds the crown" (GameState.monarch gs) (Just S.alice)
+          Spec.assertEqWith s "alice really holds the crown" (S.monarchOf gs) (Just S.alice)
           Spec.assertEqWith s "one ordering choice, offering the Ghoul's trigger and the sourceless inherent draw together" asked [[TriggerSource.OfObject ghoul, TriggerSource.Sourceless]]
         -- The order is HONOURED, in the direction the old two-pass placement
         -- could not reach: the inherent draw goes on the stack first, so it sits
@@ -1619,7 +1619,7 @@ monarchOrderingSpec s registry =
           let (_, base) = S.addPermanent khabalGhoul S.alice (Setup.emptyGame S.bothPlayers)
               gs = beginEndStep base
               (_, asked) = State.runState (Engine.runGame recordPayloads gs Engine.settleForPriority) []
-          Spec.assertEqWith s "no monarch, so no inherent trigger exists" (GameState.monarch gs) Nothing
+          Spec.assertEqWith s "no monarch, so no inherent trigger exists" (S.monarchOf gs) Nothing
           Spec.assertEqWith s "no ordering choice was offered" asked []
 
 -- Sarcomancy {B} Enchantment: "When this enchantment enters, create a 2/2 black

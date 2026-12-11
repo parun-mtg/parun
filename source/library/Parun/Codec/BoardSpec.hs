@@ -15,6 +15,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackOption as AttackOption.Type
 import qualified Parun.Types.Board as Board.Type
 import qualified Parun.Types.CombatStep as CombatStep.Type
+import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.GraveyardOrder as GraveyardOrder.Type
 import qualified Parun.Types.Label as Label.Type
 import qualified Parun.Types.Phase as Phase.Type
@@ -33,7 +34,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
           Board.Type.stack = Seq.empty,
           Board.Type.turn = 1,
           Board.Type.phase = Phase.Type.Combat CombatStep.Type.DeclareAttackers,
-          Board.Type.monarch = Nothing,
+          Board.Type.crowns = Map.empty,
           Board.Type.attackOption = Just AttackOption.Type.MultiplePlayers,
           Board.Type.brawl = False,
           Board.Type.sharedTeamTurns = False,
@@ -54,7 +55,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
           Board.Type.stack = Seq.empty,
           Board.Type.turn = 1,
           Board.Type.phase = Phase.Type.PrecombatMain,
-          Board.Type.monarch = Just (Label.Type.MkLabel (Text.pack "bob")),
+          Board.Type.crowns = Map.singleton Crown.Monarch (Label.Type.MkLabel (Text.pack "bob")),
           Board.Type.attackOption = Just AttackOption.Type.MultiplePlayers,
           Board.Type.brawl = False,
           Board.Type.sharedTeamTurns = False,
@@ -75,7 +76,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
           Board.Type.stack = Seq.empty,
           Board.Type.turn = 1,
           Board.Type.phase = Phase.Type.PrecombatMain,
-          Board.Type.monarch = Nothing,
+          Board.Type.crowns = Map.empty,
           Board.Type.attackOption = Just AttackOption.Type.Leftward,
           Board.Type.brawl = False,
           Board.Type.sharedTeamTurns = False,
@@ -95,7 +96,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
           Board.Type.stack = Seq.empty,
           Board.Type.turn = 1,
           Board.Type.phase = Phase.Type.PrecombatMain,
-          Board.Type.monarch = Nothing,
+          Board.Type.crowns = Map.empty,
           Board.Type.attackOption = Nothing,
           Board.Type.brawl = False,
           Board.Type.sharedTeamTurns = False,
@@ -116,7 +117,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
           Board.Type.stack = Seq.empty,
           Board.Type.turn = 1,
           Board.Type.phase = Phase.Type.PrecombatMain,
-          Board.Type.monarch = Nothing,
+          Board.Type.crowns = Map.empty,
           Board.Type.attackOption = Just AttackOption.Type.MultiplePlayers,
           Board.Type.brawl = True,
           Board.Type.sharedTeamTurns = True,
@@ -137,7 +138,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
           Board.Type.stack = Seq.empty,
           Board.Type.turn = 2,
           Board.Type.phase = Phase.Type.PrecombatMain,
-          Board.Type.monarch = Nothing,
+          Board.Type.crowns = Map.empty,
           Board.Type.attackOption = Just AttackOption.Type.MultiplePlayers,
           Board.Type.brawl = False,
           Board.Type.sharedTeamTurns = False,
@@ -158,7 +159,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
           Board.Type.stack = Seq.fromList [onStack "bob" "Goblin Piker", onStack "alice" "Divination"],
           Board.Type.turn = 1,
           Board.Type.phase = Phase.Type.PrecombatMain,
-          Board.Type.monarch = Nothing,
+          Board.Type.crowns = Map.empty,
           Board.Type.attackOption = Just AttackOption.Type.MultiplePlayers,
           Board.Type.brawl = False,
           Board.Type.sharedTeamTurns = False,

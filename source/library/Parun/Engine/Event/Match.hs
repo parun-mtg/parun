@@ -94,6 +94,8 @@ import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.CountersPlaced as CountersPlaced
 import qualified Parun.Types.CrewRole as CrewRole
 import qualified Parun.Types.Crewing as Crewing
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamagePrevented as DamagePrevented
 import qualified Parun.Types.DamageRecipient as DamageRecipient
@@ -1461,10 +1463,10 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                   && Game.damageCounts (DealtDamage.kind dealt) (DealtDamage.by dealt) ev
                   && dealtToRelated board gs (\pid -> PlayerEffect.inScopeWithin (Just bearer) (Just you) pid you gs (DealtDamage.recipient dealt)) (PlayerIsDealtDamage.orTheirPlaneswalkers watched) (DamageEvent.target ev)
           _ -> False
-        -- CR 726.2: a creature dealt combat damage to the monarch, who is "you" --
+        -- CR 726.2: a creature dealt combat damage to the crown's holder, who is "you" --
         -- the ability's controller (Event.Trigger.inherentTriggers). The damager is
         -- read off the event's sample, for combatDamagerOn's reason.
-        TriggerCondition.CreatureDealtCombatDamageToMonarch -> case event of
+        TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> case event of
           GameEvent.DamageDealt _ -> Maybe.isJust (Event.Binding.combatDamagerOn board you event)
           _ -> False
         -- CR 727.2, the same reading one rule over, the holder being "you". Firing
@@ -1636,7 +1638,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- the whole comparison and there is no filter to apply. The bearer is NOT part
         -- of the match: Custodi Lich watches a designation, not itself.
         TriggerCondition.PlayerBecomesMonarch relation -> case event of
-          GameEvent.BecameMonarch crowned -> PlayerRelation.holds (Game.teams gs) relation you crowned
+          GameEvent.BecameMonarch (Crowned.MkCrowned Crown.Monarch crowned) -> PlayerRelation.holds (Game.teams gs) relation you crowned
           _ -> False
         -- CR 508.3, as a function of Parun.Types.AttackTrigger's arity and fields:
         -- attacks.

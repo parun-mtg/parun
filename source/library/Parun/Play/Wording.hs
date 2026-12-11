@@ -62,6 +62,8 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Countering as Countering
 import qualified Parun.Types.CountersPlaced as CountersPlaced
 import qualified Parun.Types.Crewing as Crewing
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamagePrevented as DamagePrevented
 import qualified Parun.Types.Daytime as Daytime
@@ -768,7 +770,7 @@ event naming reader view logged =
               Text.pack "is prevented"
             ]
         GameEvent.SpellCopied c -> said [acts naming reader (SpellWasCopied.player c) "copies", name (SpellWasCopied.copy c)]
-        GameEvent.BecameMonarch pid -> said [acts naming reader pid "becomes the monarch"]
+        GameEvent.BecameMonarch (Crowned.MkCrowned crown pid) -> said [acts naming reader pid (case crown of Crown.Monarch -> "becomes the monarch"; Crown.HeadChef -> "becomes the head chef")]
         GameEvent.TookInitiative pid -> said [acts naming reader pid "takes the initiative"]
         GameEvent.Voted v -> said [ballot (Voted.ballot v)]
         GameEvent.VotesRevealed ballots -> said [Text.pack "The votes are revealed:", listing (fmap ballot (Foldable.toList ballots))]

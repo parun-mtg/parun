@@ -43,7 +43,7 @@ subdirectory named for that spec.
   601.2b). A spell whose cast would choose a mode or target is rejected; X
   is never chosen.
   `active` names a seat;
-  `turn` (default 1) and `step` are where the game starts; `monarch` optionally names a seat;
+  `turn` (default 1) and `step` are where the game starts; `monarch` and `headChef` each optionally name a seat;
   `attackOption` (CR 806.2b) is `MultiplePlayers` unless given, and `null` is
   CR 507.1's choice among every opponent; `brawl` (CR 903.12a),
   `sharedTeamTurns` (CR 805.1), `sharedTeamLife` (CR 810.4, which wants every
@@ -177,7 +177,7 @@ subdirectory named for that spec.
   one kind on an object), `Types` (an object's card types, all of them),
   `Attackers` (every attacker and what it attacks), `Blockers` (an attacker's
   blockers, `null` when unblocked), `Defenders` (the defending players who
-  may be attacked, in order), `Monarch` (`null` for nobody), `PowerToughness` (an object's
+  may be attacked, in order), `Monarch` (who holds a `crown`, `Monarch` unless given or `HeadChef`; `null` for nobody), `PowerToughness` (an object's
   projected `power` and `toughness`) and `PlayerCounters` (how many of one
   `kind` a `player` has), `Subtypes` (an object's projected subtypes, all of
   them, as bare names) and `Keywords` (how many instances of one `keyword` an

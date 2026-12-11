@@ -122,6 +122,8 @@ import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.CountersPlaced as CountersPlaced
 import qualified Parun.Types.CrewRole as CrewRole
 import qualified Parun.Types.Crewing as Crewing
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamagePrevented as DamagePrevented
@@ -1783,7 +1785,7 @@ representativeEvents cond =
         TriggerCondition.PermanentsDealDamageToPlayer _ -> one combatDamage
         -- CR 726.2's and CR 727.2's damage, dealt to alice: the inherent
         -- abilities' "you" is the monarch or the holder, the player hit.
-        TriggerCondition.CreatureDealtCombatDamageToMonarch -> one combatDamageToAlice
+        TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> one combatDamageToAlice
         TriggerCondition.CreaturesDealtCombatDamageToInitiative -> one combatDamageToAlice
         -- CR 727.2's third ability is controlled by the taker, so alice's take.
         TriggerCondition.PlayerTookInitiative -> one (GameEvent.TookInitiative S.alice)
@@ -2138,7 +2140,7 @@ representativeEvents cond =
         -- player, on the Attacker arm's reasoning: an arm that stamped CR
         -- 109.5's "you" instead of the crowned player would still agree with
         -- eventBindingSlots here if the two coincided.
-        TriggerCondition.PlayerBecomesMonarch _ -> one (GameEvent.BecameMonarch S.bob)
+        TriggerCondition.PlayerBecomesMonarch _ -> one (GameEvent.BecameMonarch (Crowned.MkCrowned Crown.Monarch S.bob))
         -- CR 603.7's own event, and the only shape of it: Event.sampleControl mints
         -- a ControlChanged only where the two players differ, so there is no
         -- same-player shape for the floor to come apart on. The ids and seats are
@@ -2280,7 +2282,7 @@ everyTriggerCondition =
     TriggerCondition.PermanentsDealDamageToPlayer (PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer (Filter.Type.And []) (Just DamageKind.Combat) PlayerRelation.AnyPlayer False False True Nothing),
     -- And Tamiyo, Upriser Crowned's "while", a state that stamps nothing of its own.
     TriggerCondition.PermanentsDealDamageToPlayer (PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer (Filter.Type.And []) (Just DamageKind.Combat) PlayerRelation.AnyPlayer False True False (Just (Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Literal 0) Comparison.Exactly (Quantity.Type.Literal 0))))),
-    TriggerCondition.CreatureDealtCombatDamageToMonarch,
+    TriggerCondition.CreatureDealtCombatDamageToMonarch Crown.Monarch,
     TriggerCondition.CreaturesDealtCombatDamageToInitiative,
     TriggerCondition.PlayerTookInitiative,
     TriggerCondition.SelfRevealedForMiracle,

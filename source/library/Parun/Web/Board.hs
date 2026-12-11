@@ -20,6 +20,7 @@ import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CombatStep as CombatStep
+import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Mana as Mana
@@ -381,8 +382,11 @@ seatHead naming marks board own s =
                   pure (chip "team" (Text.unpack (Wording.team team)) "" ("On " <> Text.unpack (Wording.team team) <> " (CR 808.1)"))
             )
               <> ( do
-                     Monad.guard (PlayerView.monarch board == Just pid)
-                     [Element.el "span" ["count", "monarch"] [Element.attr "title" (Text.pack "The monarch draws a card at the beginning of their end step (CR 726)")] [Element.el "span" ["k"] [] [Icon.icon [] Icon.MkCrown, Element.string " Monarch"]]]
+                     (crown, holder) <- Map.toList (PlayerView.crowns board)
+                     Monad.guard (holder == pid)
+                     pure $ case crown of
+                       Crown.Monarch -> Element.el "span" ["count", "monarch"] [Element.attr "title" (Text.pack "The monarch draws a card at the beginning of their end step (CR 726)")] [Element.el "span" ["k"] [] [Icon.icon [] Icon.MkCrown, Element.string " Monarch"]]
+                       Crown.HeadChef -> chip "head-chef" "Head chef" "" "The head chef creates a Food token at the beginning of their end step (like the monarch, CR 726)"
                  )
               <> ( do
                      Monad.guard (PlayerView.initiative board == Just pid)

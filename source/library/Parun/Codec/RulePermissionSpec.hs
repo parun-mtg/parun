@@ -14,6 +14,8 @@ import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -38,12 +40,12 @@ spec s = Spec.describe s "Parun.Codec.RulePermission" $ do
       RulePermission.codec
       ( RulePermission.MkRulePermission
           (Affected.Matching Filter.IsSource)
-          (Just (Condition.Compares (Compares.MkCompares (Quantity.IsMonarch (PlayerRef.Relative PlayerRelation.You)) Comparison.AtLeast (Quantity.Literal 1))))
+          (Just (Condition.Compares (Compares.MkCompares (Quantity.IsMonarch (Crowned.MkCrowned Crown.Monarch (PlayerRef.Relative PlayerRelation.You))) Comparison.AtLeast (Quantity.Literal 1))))
           RuleWaiver.Defender
           Nothing
           Nothing
       )
-      " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"while\":{\"type\":\"Compares\",\"value\":{\"comparison\":\"AtLeast\",\"measured\":{\"type\":\"IsMonarch\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
+      " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"while\":{\"type\":\"Compares\",\"value\":{\"comparison\":\"AtLeast\",\"measured\":{\"type\":\"IsMonarch\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}},\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
   -- Instill Energy (CR 302.6): "Enchanted creature".
   Spec.it s "MkRulePermission waiving the attack half of summoning sickness" $
     Common.assertCodec

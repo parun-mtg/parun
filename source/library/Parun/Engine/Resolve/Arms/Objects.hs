@@ -104,6 +104,8 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.CreateEmblem as CreateEmblem
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.DamageRewrite as DamageRewrite
@@ -2006,8 +2008,8 @@ createEmblem resolving source controller legal (CreateEmblem.MkCreateEmblem card
     Foldable.for_ minted $ \emblem ->
       State.modify' (\g -> Game.handChoices (Game.readingAcquisition resolving source g source) source emblem g {GameState.objects = Map.adjust (\o -> o {Object.creator = Just source}) emblem (GameState.objects g)})
 
-becomeMonarch :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> MonarchTarget.MonarchTarget -> Game.Type.Game ()
-becomeMonarch resolving source controller legal target = do
+becomeMonarch :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Crowned.Crowned MonarchTarget.MonarchTarget -> Game.Type.Game ()
+becomeMonarch resolving source controller legal (Crowned.MkCrowned crown target) = do
   gs <- State.get
   let newMonarch = Common.oneSeat legal resolving source controller gs $ case target of
         MonarchTarget.TheController -> PlayerRef.Relative PlayerRelation.You
@@ -2027,10 +2029,10 @@ becomeMonarch resolving source controller legal target = do
     -- CR 101.2: a "can't become the monarch" effect outranks this instruction
     -- and the crown does not move. Read here rather than at the three
     -- MonarchTarget arms, so every route this opcode has is stopped at once.
-    Just p | PlayerEffect.prohibitsBecomingMonarch p gs -> pure ()
+    Just p | crown == Crown.Monarch && PlayerEffect.prohibitsBecomingMonarch p gs -> pure ()
     -- CR 726.3's handoff, the CR 603.2 event and CR 726's exile watches are all
     -- Monarch.crown's, so no caller can move the crown without them.
-    Just p -> State.modify' (Monarch.crown p)
+    Just p -> State.modify' (Monarch.crown crown p)
 
 -- CR 727.1: the initiative moves, whichever InitiativeTarget named the taker.
 takeTheInitiative :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> InitiativeTarget.InitiativeTarget -> Game.Type.Game ()

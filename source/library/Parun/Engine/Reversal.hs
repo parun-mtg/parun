@@ -271,7 +271,7 @@ withoutAnnouncement before entry between closed =
         triggeredThisGame <- seqOf (History.triggeredThisGame . GameState.history)
         pendingControl <- mapOf GameState.pendingControl
         control <- mapOf GameState.control
-        monarch <- one GameState.monarch
+        crowns <- mapOf GameState.crowns
         initiative <- one GameState.initiative
         daytime <- one GameState.daytime
         -- Written only at the turn handoff, which no announcement spans, so the
@@ -487,7 +487,7 @@ withoutAnnouncement before entry between closed =
                   },
               GameState.pendingControl = pendingControl,
               GameState.control = control,
-              GameState.monarch = monarch,
+              GameState.crowns = crowns,
               GameState.initiative = initiative,
               GameState.daytime = daytime,
               GameState.damagePreventedBy = damagePreventedBy,

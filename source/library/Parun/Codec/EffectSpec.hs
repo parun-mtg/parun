@@ -93,6 +93,8 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.CreateEmblem as CreateEmblem
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamagePart as DamagePart
@@ -2445,8 +2447,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.BecomeMonarch MonarchTarget.TheController)
-      " {\"type\":\"BecomeMonarch\",\"value\":{\"type\":\"TheController\"}} "
+      (Effect.BecomeMonarch (Crowned.MkCrowned Crown.Monarch MonarchTarget.TheController))
+      " {\"type\":\"BecomeMonarch\",\"value\":{\"player\":{\"type\":\"TheController\"}}} "
   Spec.it s "TakeTheInitiative" $
     Common.assertJsonCodec
       s

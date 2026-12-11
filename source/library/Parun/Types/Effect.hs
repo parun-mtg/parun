@@ -42,6 +42,7 @@ import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.CreateEmblem as CreateEmblem
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Designate as Designate
@@ -640,8 +641,8 @@ data Effect card ability
     -- given abilities, put into the command zone. The abilities ride a Card so
     -- the emblem reuses the whole ability pipeline.
     CreateEmblem (CreateEmblem.CreateEmblem card)
-  | -- | CR 726: a player the MonarchTarget names becomes the monarch.
-    BecomeMonarch MonarchTarget.MonarchTarget
+  | -- | CR 726: a player the MonarchTarget names takes the crown.
+    BecomeMonarch (Crowned.Crowned MonarchTarget.MonarchTarget)
   | -- | CR 727.1: a player the InitiativeTarget names takes the initiative.
     TakeTheInitiative InitiativeTarget.InitiativeTarget
   | -- | CR 310.9f: the resolving controller becomes the protector of the slot's battle.

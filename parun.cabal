@@ -756,6 +756,10 @@ library
     Parun.Codec.CrewRole
     Parun.Codec.CrewRoleSpec
     Parun.Codec.CrewSpec
+    Parun.Codec.Crown
+    Parun.Codec.Crowned
+    Parun.Codec.CrownedSpec
+    Parun.Codec.CrownSpec
     Parun.Codec.Cycling
     Parun.Codec.CyclingSpec
     Parun.Codec.DamageDirection
@@ -1362,8 +1366,6 @@ library
     Parun.Codec.ModifyPowerToughnessSpec
     Parun.Codec.ModifyTarget
     Parun.Codec.ModifyTargetSpec
-    Parun.Codec.MonarchIs
-    Parun.Codec.MonarchIsSpec
     Parun.Codec.MonarchTarget
     Parun.Codec.MonarchTargetSpec
     Parun.Codec.MonarchWatch
@@ -3058,6 +3060,8 @@ library
     Parun.Types.Crew
     Parun.Types.Crewing
     Parun.Types.CrewRole
+    Parun.Types.Crown
+    Parun.Types.Crowned
     Parun.Types.Cycling
     Parun.Types.DamageDirection
     Parun.Types.DamagedParty
@@ -3414,7 +3418,6 @@ library
     Parun.Types.ModifiedRoll
     Parun.Types.ModifyPowerToughness
     Parun.Types.ModifyTarget
-    Parun.Types.MonarchIs
     Parun.Types.MonarchTarget
     Parun.Types.MonarchWatch
     Parun.Types.Morph

@@ -4505,7 +4505,7 @@ triggerConditionFilters triggerCondition =
         -- swept the same way as a OneOrMore Leaves: answering [] here would exempt
         -- Pia Nalaar's "artifact creatures you control" from every corpus filter lint.
         TriggerCondition.PermanentsDealDamageToPlayer p -> unframed [PermanentsDealDamageToPlayer.filter p] <> foldMap (frame Unframed . conditionFilters) (PermanentsDealDamageToPlayer.while p)
-        TriggerCondition.CreatureDealtCombatDamageToMonarch -> []
+        TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> []
         TriggerCondition.CreaturesDealtCombatDamageToInitiative -> []
         TriggerCondition.PlayerTookInitiative -> []
         -- CR 508.3 names a quality of the attacker (rule 702.83a's "a creature you

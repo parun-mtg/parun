@@ -36,6 +36,8 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Copies as Copies
 import qualified Parun.Types.Count as Count
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.DamageTrigger as DamageTrigger
@@ -520,9 +522,9 @@ condition context c = case c of
         Comparison.Exactly -> [Text.pack ("exactly " <> show k)]
         _ -> []
       [subject <> Text.pack " " <> have <> Text.pack " " <> bound' <> Text.pack " life"]
-    (Quantity.IsMonarch who, Quantity.Literal 1) | comparison == Comparison.AtLeast -> do
+    (Quantity.IsMonarch (Crowned.MkCrowned crown who), Quantity.Literal 1) | comparison == Comparison.AtLeast -> do
       (subject, _) <- holder context who
-      [subject <> (if subject == Text.pack "you" then Text.pack " are" else Text.pack " is") <> Text.pack " the monarch"]
+      [subject <> (if subject == Text.pack "you" then Text.pack " are" else Text.pack " is") <> Text.pack (case crown of Crown.Monarch -> " the monarch"; Crown.HeadChef -> " the head chef")]
     -- CR 732.1, as Oracle text writes it (Wolf Strike).
     (Quantity.HasDaytime daytime, Quantity.Literal 1) | comparison == Comparison.AtLeast -> [Text.pack (if daytime == Daytime.Day then "it's day" else "it's night")]
     -- CR 102.1, as Oracle text writes it (Blood Burglar).

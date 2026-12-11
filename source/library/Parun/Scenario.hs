@@ -107,6 +107,7 @@ import qualified Parun.Types.CostOffer as CostOffer
 import qualified Parun.Types.CountIs as CountIs
 import qualified Parun.Types.CounterKindFor as CounterKindFor
 import qualified Parun.Types.CountersAre as CountersAre
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageIs as DamageIs
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
@@ -140,7 +141,6 @@ import qualified Parun.Types.ManaValueIs as ManaValueIs
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Modal as Modal.Type
 import qualified Parun.Types.ModeIndex as ModeIndex
-import qualified Parun.Types.MonarchIs as MonarchIs
 import qualified Parun.Types.Move as Move
 import qualified Parun.Types.NamesAre as NamesAre
 import qualified Parun.Types.Object as Object
@@ -663,11 +663,11 @@ stage registry board =
   let seated = NonEmpty.zip (Board.seats board) (fmap PlayerId.MkPlayerId (0 :| [1 ..]))
       ids = Map.fromList (fmap (Bifunctor.first Seat.name) (NonEmpty.toList seated))
       seatOf label = maybe (Left (Failure.MkUnknownMonarch label)) Right (Map.lookup label ids)
-   in case (boardFailure ids board, Map.lookup (Board.active board) ids, traverse seatOf (Board.monarch board)) of
+   in case (boardFailure ids board, Map.lookup (Board.active board) ids, traverse seatOf (Board.crowns board)) of
         (Just failure, _, _) -> pure (Left failure)
         (_, Nothing, _) -> pure (Left (Failure.MkUnknownActivePlayer (Board.active board)))
         (_, _, Left failure) -> pure (Left failure)
-        (Nothing, Just active, Right monarch) -> do
+        (Nothing, Just active, Right crowns) -> do
           let settings =
                 GameSettings.MkGameSettings
                   { GameSettings.attackOption = Board.attackOption board,
@@ -732,7 +732,7 @@ stage registry board =
                       Map.fromList
                         (fmap (\(seat, pid) -> (pid, Mana.Type.MkMana (fmap plainUnit (Seat.manaPool seat)))) (filter (\(seat, _) -> not (null (Seat.manaPool seat))) (NonEmpty.toList seated))),
                     GameState.players = Map.mapWithKey (\pid p -> p {Player.life = Map.findWithDefault (Player.life p) pid lives, Player.counters = Map.findWithDefault (Player.counters p) pid counters, Player.graveyardOrder = Map.findWithDefault (Player.graveyardOrder p) pid orders, Player.draftNotes = Map.findWithDefault (Player.draftNotes p) pid notes, Player.speed = Map.findWithDefault (Player.speed p) pid speeds, Player.eventTeam = Map.findWithDefault (Player.eventTeam p) pid eventTeams}) (GameState.players base),
-                    GameState.monarch = monarch
+                    GameState.crowns = crowns
                   }
           case misseat of
             Just label -> pure (Left (Failure.MkMisseated label))
@@ -2160,8 +2160,8 @@ observe gs asked check = case check of
     oid <- resolveObject ref gs
     let actual = ProjectedCharacteristics.manaValue (Projection.project oid gs)
     pure (if actual == Just value then Nothing else Just (maybe (Text.pack "no mana value") (Text.pack . show) actual))
-  Check.Monarch (MonarchIs.MkMonarchIs expected) -> do
-    actual <- traverse labelOf (GameState.monarch gs)
+  Check.Monarch (Crowned.MkCrowned crown expected) -> do
+    actual <- traverse labelOf (Map.lookup crown (GameState.crowns gs))
     pure (if actual == expected then Nothing else Just (maybe (Text.pack "nobody") Label.unwrap actual))
   -- The projected values (CR 613.4), never the printed card's.
   Check.PowerToughness (PowerToughnessIs.MkPowerToughnessIs ref power toughness) -> do
@@ -2774,7 +2774,7 @@ render failure = case failure of
   Failure.MkMisseated label -> Label.unwrap label <> Text.pack " sits where the board's teams and emperors don't allow"
   Failure.MkTokenOffBattlefield name -> Text.pack "a token " <> CardName.unwrap name <> Text.pack " placed off the battlefield"
   Failure.MkExiledWithOutsideExile name -> CardName.unwrap name <> Text.pack " exiled with cards of a name, placed outside exile"
-  Failure.MkUnknownMonarch label -> Label.unwrap label <> Text.pack " is the monarch but has no seat"
+  Failure.MkUnknownMonarch label -> Label.unwrap label <> Text.pack " holds a crown but has no seat"
   Failure.MkUnknownObject ref known ->
     Codec.Reference.toText ref
       <> Text.pack " names nothing in the game"

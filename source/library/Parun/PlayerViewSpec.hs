@@ -67,6 +67,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.ControlDuration as ControlDuration
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.Decider as Decider
@@ -138,7 +139,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         (bearer, g2) = S.addPermanent piker S.alice g1
         gs =
           g2
-            { GameState.monarch = Just S.alice,
+            { GameState.crowns = Map.singleton Crown.Monarch S.alice,
               GameState.initiative = Just S.bob,
               GameState.daytime = Just Daytime.Day,
               GameState.battlefield = Set.delete phased (GameState.battlefield g2),
@@ -147,7 +148,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
               GameState.players = Map.adjust (\p -> p {Player.ringTemptations = 2, Player.speed = Just 3}) S.alice (GameState.players g2)
             }
         view = PlayerView.viewFor S.bob gs
-    Spec.assertEqWith s "designations" (PlayerView.Type.monarch view, PlayerView.Type.initiative view, PlayerView.Type.daytime view) (Just S.alice, Just S.bob, Just Daytime.Day)
+    Spec.assertEqWith s "designations" (Map.lookup Crown.Monarch (PlayerView.Type.crowns view), PlayerView.Type.initiative view, PlayerView.Type.daytime view) (Just S.alice, Just S.bob, Just Daytime.Day)
     Spec.assertEqWith s "phased out" (fmap ObjectView.object (PlayerView.Type.phasedOut view)) [phased]
     Spec.assertEqWith s "the Ring-bearer" (fmap (\o -> (ObjectView.ringBearerFor o, ObjectView.designations o)) (List.find ((== bearer) . ObjectView.object) (PlayerView.Type.battlefield view))) (Just (Just S.alice, Set.singleton Designation.Renowned))
     Spec.assertEqWith s "the seat's" (fmap (\seat -> (SeatView.ringTemptations seat, SeatView.speed seat)) (seatOf S.alice view)) (Just (2, Just 3))

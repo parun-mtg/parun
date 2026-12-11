@@ -4,6 +4,7 @@
 module Parun.Codec.Board where
 
 import qualified Data.Sequence as Seq
+import qualified Parun.Codec.Crown as Crown
 import qualified Parun.Codec.Label as Label
 import qualified Parun.Codec.Phase as Phase
 import qualified Parun.Codec.Seat as Seat
@@ -22,7 +23,7 @@ codec = Fields.object $ do
   stack <- Fields.defaulted "stack" Seq.empty (Common.seq StackPlacement.codec) Board.stack
   turn <- Fields.defaulted "turn" 1 Common.natural Board.turn
   phase <- Fields.required "step" Phase.flat Board.phase
-  monarch <- Fields.defaulted "monarch" Nothing (Common.maybe Label.codec) Board.monarch
+  crowns <- Crown.holders Label.codec Board.crowns
   attackOption <- Fields.defaulted "attackOption" (Just AttackOption.MultiplePlayers) (Common.maybe Arm.enum) Board.attackOption
   brawl <- Fields.defaulted "brawl" False Common.boolean Board.brawl
   sharedTeamTurns <- Fields.defaulted "sharedTeamTurns" False Common.boolean Board.sharedTeamTurns
@@ -38,7 +39,7 @@ codec = Fields.object $ do
         Board.stack = stack,
         Board.turn = turn,
         Board.phase = phase,
-        Board.monarch = monarch,
+        Board.crowns = crowns,
         Board.attackOption = attackOption,
         Board.brawl = brawl,
         Board.sharedTeamTurns = sharedTeamTurns,

@@ -30,6 +30,7 @@ import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.Countering as Countering
 import qualified Parun.Types.CountersPlaced as CountersPlaced
 import qualified Parun.Types.Crewing as Crewing
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamagePrevented as DamagePrevented
 import qualified Parun.Types.Daytime as Daytime
@@ -124,10 +125,9 @@ data GameEvent
   | -- | CR 707.10: a copy of a spell was put onto the stack. Not a cast, so no
     -- reader of SpellCast above sees it.
     SpellCopied SpellWasCopied.SpellWasCopied
-  | -- | CR 726.1: a player became the monarch. What Palace Jailer's exile duration
-    -- keys off, and the substrate for any future "whenever a player becomes the
-    -- monarch" trigger.
-    BecameMonarch PlayerId.PlayerId
+  | -- | CR 726.1: a player became the monarch, or the head chef. What Palace
+    -- Jailer's exile duration and Custodi Lich's trigger key off.
+    BecameMonarch (Crowned.Crowned PlayerId.PlayerId)
   | -- | CR 727.1/727.5: a player took the initiative, recorded whether or not
     -- they already held it -- CR 727.5 re-triggers on a re-take, which is why
     -- this is not GameEvent.BecameMonarch's shape.

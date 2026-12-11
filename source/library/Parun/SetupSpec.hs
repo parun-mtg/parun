@@ -285,7 +285,7 @@ setupSpec s registry = Spec.describe s "Setup" $ do
     Spec.assertEqWith s "empty command" (GameState.command gs) mempty
 
   Spec.it s "CR 726.1 a new game has no monarch" $
-    Spec.assertEqWith s "no monarch" (GameState.monarch (Setup.emptyGame S.bothPlayers)) Nothing
+    Spec.assertEqWith s "no monarch" (S.monarchOf (Setup.emptyGame S.bothPlayers)) Nothing
 
   Spec.it s "CR 800.5/806.3/103.1 emptyGame seats every player in the order given, starting player first" $ do
     let gs = Setup.emptyGame S.threePlayers

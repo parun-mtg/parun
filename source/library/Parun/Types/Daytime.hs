@@ -12,7 +12,7 @@ module Parun.Types.Daytime where
 -- forward", so the neither-state is never returned to and nothing may write it.
 --
 -- Named for the DESIGNATION, not for a phase or a step: rule 732 puts it on the
--- game, so it is read the way GameState.monarch is (CR 726.1) rather than the
+-- game, so it is read the way GameState.crowns are (CR 726.1) rather than the
 -- way TurnRegisters.phase is.
 -- CR 732.1a's "day becomes night" needs no operation of its own: the rule makes
 -- it the game losing the first designation and gaining the second, which is one

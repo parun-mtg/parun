@@ -56,7 +56,9 @@
                       {
                         "type": "BecomeMonarch",
                         "value": {
-                          "type": "TheController"
+                          "player": {
+                            "type": "TheController"
+                          }
                         }
                       }
                     ],

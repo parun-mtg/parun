@@ -124,6 +124,7 @@ import qualified Parun.Types.CounteringR as CounteringR
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.CreateEmblem as CreateEmblem
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DamagePattern as DamagePattern
 import qualified Parun.Types.DamageR as DamageR
@@ -1580,7 +1581,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
     joinTwo (durationSlots duration) (matchingSlots attacker)
   Effect.CreateEmblem {} -> Map.empty
   -- CR 726.1's crown names a target slot only in the InSlot arm.
-  Effect.BecomeMonarch target -> monarchTargetSlots target
+  Effect.BecomeMonarch target -> monarchTargetSlots (Crowned.player target)
   -- CR 727.1 names no target slot at all: neither InitiativeTarget arm reads one.
   Effect.TakeTheInitiative _ -> Map.empty
   -- A READ: the slot names the permanent gaining the designation. CR 701.37c's
@@ -2512,10 +2513,10 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration _ _) -> durationSlotsAreExhaustive duration
   -- CR 114.2's emblem is minted with EMPTY bindings, so its card is literal text.
   Effect.CreateEmblem _ -> True
-  Effect.BecomeMonarch MonarchTarget.TheController -> True
+  Effect.BecomeMonarch (Crowned.MkCrowned _ MonarchTarget.TheController) -> True
   -- The one arm answering NO: CR 726.2 reads Binding.triggerSource.
-  Effect.BecomeMonarch MonarchTarget.ControllerOfSource -> False
-  Effect.BecomeMonarch (MonarchTarget.InSlot _) -> True
+  Effect.BecomeMonarch (Crowned.MkCrowned _ MonarchTarget.ControllerOfSource) -> False
+  Effect.BecomeMonarch (Crowned.MkCrowned _ (MonarchTarget.InSlot _)) -> True
   Effect.TakeTheInitiative InitiativeTarget.TheController -> True
   -- CR 727.2 reads Binding.triggerSource, Effect.BecomeMonarch ControllerOfSource's answer.
   Effect.TakeTheInitiative InitiativeTarget.ControllerOfSource -> False
