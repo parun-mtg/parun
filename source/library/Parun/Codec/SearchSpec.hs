@@ -18,12 +18,14 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -56,7 +58,8 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
             Search.exactly = True,
             Search.andOr = True,
             Search.top = Just (Quantity.Literal 3),
-            Search.selection = CardSelection.ByChoice
+            Search.selection = CardSelection.ByChoice,
+            Search.total = Nothing
           }
       )
       " {\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"InSlot\",\"value\":\"player\"},\"zones\":[\"Library\",\"Graveyard\"],\"outsideTheGame\":true,\"andOr\":true,\"quantity\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"descriptions\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"HasCardType\",\"value\":\"Artifact\"}],\"upTo\":true,\"destination\":\"BattlefieldTapped\",\"counters\":[{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"count\":{\"type\":\"Literal\",\"value\":2}}],\"under\":{\"type\":\"Instructed\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}},\"slot\":\"found\",\"handSlot\":\"hand\",\"librarySlot\":\"library\",\"differentIn\":[\"Names\",\"Powers\"],\"exactly\":true,\"top\":{\"type\":\"Literal\",\"value\":3}} "
@@ -89,7 +92,8 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
             Search.exactly = False,
             Search.andOr = False,
             Search.top = Nothing,
-            Search.selection = CardSelection.ByChoice
+            Search.selection = CardSelection.ByChoice,
+            Search.total = Nothing
           }
       )
       " {\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"destination\":\"BattlefieldTapped\"} "
@@ -120,7 +124,8 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
             Search.exactly = False,
             Search.andOr = False,
             Search.top = Nothing,
-            Search.selection = CardSelection.ByChoice
+            Search.selection = CardSelection.ByChoice,
+            Search.total = Nothing
           }
       )
       " {\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":null,\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"destination\":\"Exile\"} "
@@ -149,7 +154,8 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
             Search.exactly = False,
             Search.andOr = False,
             Search.top = Nothing,
-            Search.selection = CardSelection.AtRandom
+            Search.selection = CardSelection.AtRandom,
+            Search.total = Nothing
           }
       )
       " {\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"},\"destination\":\"Stay\",\"selection\":\"AtRandom\"} "
@@ -159,4 +165,41 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
       "each doctored search is refused"
       (fmap (\extra -> Either.isLeft (Codec.decode Search.codec =<< Common.parse (Text.pack ("{\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"},\"destination\":\"Stay\",\"selection\":\"AtRandom\"," <> extra <> "}")))) ["\"descriptions\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"}]", "\"differentIn\":[\"Names\"]", "\"exactly\":true", "\"outsideTheGame\":true"])
       [True, True, True, True]
+  -- Protean Hulk's "any number of creature cards with total mana value 6 or
+  -- less" (CR 608.2d).
+  Spec.it s "a total round-trips" $
+    Common.assertCodec
+      s
+      Search.codec
+      ( Search.MkSearch
+          { Search.searcher = PlayerRef.Relative PlayerRelation.You,
+            Search.owner = PlayerRef.Relative PlayerRelation.You,
+            Search.zones = Set.singleton Zone.Library,
+            Search.outsideTheGame = False,
+            Search.quantity = Nothing,
+            Search.filter = Filter.HasCardType CardType.Creature,
+            Search.descriptions = Seq.empty,
+            Search.upTo = True,
+            Search.destination = SearchDestination.Battlefield,
+            Search.counters = Map.empty,
+            Search.under = Nothing,
+            Search.subject = Nothing,
+            Search.slot = Nothing,
+            Search.handSlot = Nothing,
+            Search.librarySlot = Nothing,
+            Search.differentIn = Set.empty,
+            Search.exactly = False,
+            Search.andOr = False,
+            Search.top = Nothing,
+            Search.selection = CardSelection.ByChoice,
+            Search.total = Just TotalCap.MkTotalCap {TotalCap.weight = Quantity.Measure Measure.ManaValue, TotalCap.most = Quantity.Literal 6}
+          }
+      )
+      " {\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":null,\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"upTo\":true,\"destination\":\"Battlefield\",\"total\":{\"weight\":{\"type\":\"Measure\",\"value\":\"ManaValue\"},\"most\":{\"type\":\"Literal\",\"value\":6}}} "
+  Spec.it s "rejects a total beside a random selection, exactly or outsideTheGame" $
+    Spec.assertEqWith
+      s
+      "each doctored search is refused"
+      (fmap (\extra -> Either.isLeft (Codec.decode Search.codec =<< Common.parse (Text.pack ("{\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"destination\":\"Hand\",\"total\":{\"weight\":{\"type\":\"Measure\",\"value\":\"ManaValue\"},\"most\":{\"type\":\"Literal\",\"value\":6}}," <> extra <> "}")))) ["\"selection\":\"AtRandom\"", "\"exactly\":true", "\"outsideTheGame\":true", "\"upTo\":true"])
+      [True, True, True, False]
   Spec.it s "has a schema" $ Common.assertHasSchema s Search.codec

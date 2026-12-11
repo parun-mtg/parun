@@ -15,6 +15,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 701.23's search: who looks, whose zones are looked through, how many
@@ -196,6 +197,14 @@ data Search = MkSearch
     --
     -- Unprinted: a random find beside descriptions, differentIn, exactly or
     -- outsideTheGame. Parun.Codec.Search refuses it.
-    selection :: CardSelection.CardSelection
+    selection :: CardSelection.CardSelection,
+    -- | The most the found cards' weights may sum to (CR 608.2d) -- Protean
+    -- Hulk's "any number of creature cards with total mana value 6 or less" --
+    -- or 'Nothing' for a search that caps no total. A constraint on the found
+    -- SET, like `differentIn`, each card weighed where it is searched for.
+    --
+    -- Unprinted: a total beside a random selection, `exactly` or
+    -- `outsideTheGame`. Parun.Codec.Search refuses it.
+    total :: Maybe TotalCap.TotalCap
   }
   deriving (Eq, Ord, Show)
