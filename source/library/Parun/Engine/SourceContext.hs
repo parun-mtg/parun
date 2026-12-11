@@ -33,6 +33,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 
@@ -99,6 +100,11 @@ framedWith viewOf choices source gs context =
       -- pool (Skybreen); a top CR 401.5 holds back is none, per the
       -- docs/decisions/whether-a-librarys-held-back-top-card-is-its-top-card.md.
       Filter.libraryTopViews = Seq.fromList (Maybe.mapMaybe (\pid -> Game.shownTop pid gs >>= viewOf) (Map.keys (GameState.players gs))),
+      -- CR 109.2: every permanent, for a group anchor over that pool, whose
+      -- nest reads sourceAttachedTo above (Konda's Banner's "equipped
+      -- creature"); less a batch still entering (CR 614.12), framedBySlots'
+      -- reading, which overrides this one where it frames a resolution.
+      Filter.battlefieldViews = Seq.fromList (Maybe.mapMaybe viewOf (Set.toList (Set.difference (GameState.battlefield gs) (Scratch.enteringBeside (GameState.scratch gs))))),
       -- CR 607.2d: the objects the source last chose under the choices'
       -- acquisition, read off the board as sourceExiled is.
       Filter.sourceChosenObjects = Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Objects (SourceChoices.acquisition choices) source gs),

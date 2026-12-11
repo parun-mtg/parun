@@ -2130,8 +2130,8 @@ data Context = MkContext
     -- read: with no other candidate to compare against, every comparison holds.
     candidateMeasures :: Maybe (Map.Map ObjectId.ObjectId View),
     -- CR 109.2: the projected view of every permanent, for Shares at
-    -- Anchor.AnyObject's Permanents. Filled lazily by Parun.Engine.Projection.framedBySlots;
-    -- empty in contextFor below, so the atom is vacuously False there, and
+    -- Anchor.AnyObject's Permanents. Filled lazily by Parun.Engine.Projection.framedBySlots
+    -- and Parun.Engine.SourceContext.framedWith; empty in contextFor below, so the atom is vacuously False there, and
     -- Parun.FilterPositionLintSpec keeps a card to the positions it is filled in.
     battlefieldViews :: Seq.Seq View,
     -- CR 404.1: the projected view of every card in every graveyard, for Shares
