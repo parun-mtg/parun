@@ -9,7 +9,7 @@ to one check's expected value (a number off by one, a tap state flipped, a
 set or list one element short or long, a null made something and back),
 naming each change the scenario still passes and each check it has no change
 for; it exits 1 when one passes or a file fails as written. `parun
-schema scenario` prints the schema. A test moved from a Haskell spec goes in a
+schema` prints the schema, which covers cards as well. A test moved from a Haskell spec goes in a
 subdirectory named for that spec.
 
 - **Board.** `seats` in turn order, each with a `name`, `life` (default 20),

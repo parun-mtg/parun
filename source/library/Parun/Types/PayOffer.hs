@@ -21,10 +21,6 @@ data PayOffer
     -- the payer only where another player chose the creature owing it (Odric,
     -- Master Tactician's ruling).
     CombatToll
-  | -- | CR 118.12: an instruction's own gate on the copies it made (Maelstrom
-    -- Archangel Avatar's "You may pay {3}").
-    ForCopies
-  | -- | CR 118.12 / 608.2d: a repeated process's cost to go again (Shrouded
-    -- Lore's "You may pay {B}. If you do, repeat this process").
-    ToRepeat
+  | -- | CR 118.12: an instruction's own gate.
+    OfInstruction
   deriving (Eq, Ord, Show)

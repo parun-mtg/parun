@@ -75,6 +75,7 @@ import qualified Parun.Codec.SacrificerSpec
 import qualified Parun.Codec.SaddlingSpec
 import qualified Parun.Codec.ScalingSpec
 import qualified Parun.Codec.ScenarioSpec
+import qualified Parun.Codec.SchemaSpec
 import qualified Parun.Codec.ScopeSpec
 import qualified Parun.Codec.SearchDestinationSpec
 import qualified Parun.Codec.SearchSpec
@@ -209,6 +210,7 @@ spec s = do
   Parun.Codec.SaddlingSpec.spec s
   Parun.Codec.ScalingSpec.spec s
   Parun.Codec.ScenarioSpec.spec s
+  Parun.Codec.SchemaSpec.spec s
   Parun.Codec.ScopeSpec.spec s
   Parun.Codec.SearchDestinationSpec.spec s
   Parun.Codec.SearchSpec.spec s
