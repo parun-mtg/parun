@@ -10,5 +10,5 @@
   their right: the next holder may still wait (CR 807.4d), and no turn begins
   until one does. As they leave: CR 800.4m forbids it.
 - **Site**: `Parun.Engine.Engine.beginMarked`'s `departedSeats`, read by
-  `Parun.Engine.GrandMelee.departedRightOf`. No test reaches it.
+  `Parun.Engine.GrandMelee.departedRightOf`. No test reaches it (gap #12093).
 - **Issue**: #3003.
