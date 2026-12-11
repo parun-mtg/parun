@@ -18,4 +18,6 @@ data RuleWaiver
     ShadowEvasion
   | -- | CR 702.14c: "can block creatures with landwalk abilities as though they didn't have those abilities".
     LandwalkEvasion
+  | -- | CR 509.1a's "must be untapped": "can block as though they were untapped".
+    UntappedBlocker
   deriving (Bounded, Enum, Eq, Ord, Show)
