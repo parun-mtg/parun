@@ -21,6 +21,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -47,8 +48,10 @@ import qualified Parun.Types.EndTurnSignal as EndTurnSignal
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.ExtraTurn as ExtraTurn
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.History as History
 import qualified Parun.Types.LoopTrail as LoopTrail
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhasedOut as PhasedOut
 import qualified Parun.Types.PlayerId as PlayerId
@@ -525,6 +528,38 @@ spec s registry =
           Spec.assertEqWith s "seat 4 can cast one more spell" (S.castable (seat 4) fourFirst closed) True
           Spec.assertEqWith s "seat 4 cast it" (S.countOnBattlefieldByName goblinName (seat 4) oneMore) 1
           Spec.assertEqWith s "CR 601.3 seat 4 cannot cast a second" (S.castable (seat 4) fourSecond oneMore) False
+
+        -- CR 608.2i / 807.4b: seat 4 casts a Raging Goblin on marker 2's turn;
+        -- seat 0 casts nothing on marker 1's. Both turns close, in either order,
+        -- before seat 1 and seat 5 begin theirs, and seat 2's Afflicted Deserter
+        -- asks at their upkeep whether a spell was cast last turn: the turn that
+        -- ended most recently
+        -- (docs/decisions/what-this-turn-and-last-turn-read-in-grand-melee.md).
+        Spec.it s "CR 608.2i last turn is the Grand Melee turn that ended most recently" $ do
+          forest <- S.printingOf s registry "Forest"
+          mountain <- S.printingOf s registry "Mountain"
+          goblin <- S.printingOf s registry "Raging Goblin"
+          deserter <- S.printingOf s registry "Afflicted Deserter"
+          let begun = S.landsFor mountain (seat 4) 1 (S.runPure S.identityAnswer (melee forest 8) Engine.runStep)
+              (goblinId, withGoblin) = S.addHandCard goblin (seat 4) begun
+              inMain pid r = TurnRegisters.phase r == Phase.PrecombatMain && TurnRegisters.turnResume r == TurnResume.InWindow && TurnRegisters.priority r == Just pid
+              zeroMain = driveMarker 1 (inMain (seat 0)) (driveMarker 2 (inMain (seat 4)) withGoblin)
+              (deserterId, withDeserter) = S.addPermanent deserter (seat 2) zeroMain
+              cast = snd (Engine.runGamePure S.identityAnswer (S.runPure S.identityAnswer (Engine.workOn 2 withDeserter) (S.cast (seat 4) goblinId)) Engine.priorityLoop)
+              closeMarker n gs = S.runPure S.identityAnswer (driveMarker n (\r -> TurnRegisters.phase r == Phase.Ending EndingStep.Cleanup && TurnRegisters.turnResume r == TurnResume.AtStepEnd) gs) (Engine.runUnit False)
+              newTurn r = TurnRegisters.turnNumber r > 2
+              drawing gs = any (\r -> newTurn r && TurnRegisters.phase r == Phase.Beginning BeginningStep.DrawStep) (Turn.runningRegisters gs)
+              go budget gs
+                | budget <= (0 :: Int) || drawing gs = gs
+                | otherwise = go (budget - 1) (S.runPure S.identityAnswer gs Engine.runStep)
+              zeroLast = closeMarker 1 (closeMarker 2 cast)
+              fourLast = closeMarker 2 (closeMarker 1 cast)
+              lastCasters gs = fmap PastTurn.activePlayers (Seq.lookup (length (History.pastTurns (GameState.history gs)) - 1) (History.pastTurns (GameState.history gs)))
+          Spec.assertEqWith s "seat 4 cast the Goblin" (S.countOnBattlefieldByName (S.printingName goblin) (seat 4) cast) 1
+          Spec.assertEqWith s "CR 807.4b both turns have closed, no new one begun" (fmap runningTurns [zeroLast, fourLast]) [[], []]
+          Spec.assertEqWith s "the turn that ended most recently" (fmap lastCasters [zeroLast, fourLast]) [Just [seat 0], Just [seat 4]]
+          Spec.assertEqWith s "CR 608.2i seat 0's turn ended last: the Deserter transforms" (Projection.powerOf deserterId (go 4000 zeroLast)) (Just 5)
+          Spec.assertEqWith s "CR 608.2i seat 4's turn ended last: it does not" (Projection.powerOf deserterId (go 4000 fourLast)) (Just 3)
 
         -- CR 500.7 / 807.4i: seat 4 holds Medomai the Ageless and waits in its
         -- main phase while seat 0 casts Time Walk and, keeping its marker,
