@@ -19,7 +19,7 @@
         ],
         "library": [
           {
-            "card": "Appeal // Authority",
+            "card": "Appeal",
             "label": "exiled"
           },
           {
@@ -112,7 +112,7 @@
           "is": {
             "kind": "OfferedCast",
             "offer": {
-              "source": "$exiled",
+              "source": "Appeal",
               "name": "Appeal",
               "options": [
                 "Exercises",
@@ -121,6 +121,17 @@
             }
           },
           "of": "Prompt"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OfferedCast",
+          "with": "Declines"
         }
       },
       "player": "alice",

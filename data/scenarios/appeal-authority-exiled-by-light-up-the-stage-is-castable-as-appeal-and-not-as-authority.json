@@ -15,12 +15,24 @@
           {
             "card": "Plains",
             "label": "plains"
+          },
+          {
+            "card": "Mountain",
+            "label": "m1"
+          },
+          {
+            "card": "Mountain",
+            "label": "m2"
+          },
+          {
+            "card": "Mountain",
+            "label": "m3"
           }
         ],
         "exile": [],
         "graveyard": [
           {
-            "card": "Appeal // Authority",
+            "card": "Appeal",
             "label": "buried"
           }
         ],
@@ -32,7 +44,7 @@
         ],
         "library": [
           {
-            "card": "Appeal // Authority",
+            "card": "Appeal",
             "label": "exiled"
           },
           {
@@ -58,7 +70,6 @@
           }
         ],
         "life": 20,
-        "manaPool": "CCR",
         "name": "alice"
       },
       {
@@ -103,6 +114,12 @@
     {
       "do": {
         "Cast": {
+          "mana": [
+            "$m1",
+            "$m2",
+            "$m3",
+            null
+          ],
           "object": "$stage"
         }
       },
@@ -120,7 +137,12 @@
       "check": {
         "View": {
           "is": [
-            "Pass"
+            "Pass",
+            "PlayLand Island#15",
+            "Cast $buried",
+            "Cast Appeal#2",
+            "ActivateManaAbility $forest",
+            "ActivateManaAbility $plains"
           ],
           "of": "Offered",
           "player": "alice"
