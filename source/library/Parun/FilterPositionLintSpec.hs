@@ -3787,6 +3787,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Gaea's Embrace", 1), -- Regeneration's wording
         ("Serpent Skin", 1), -- Regeneration's wording
         ("Blessing of Leeches", 1), -- Regeneration's wording
+        ("Genju of the Cedars", 4), -- an activated animation of its host, one atom per modification
+        ("Genju of the Falls", 5), -- an activated animation of its host, one atom per modification
+        ("Genju of the Fens", 5), -- an activated animation of its host, one atom per modification
+        ("Genju of the Fields", 5), -- an activated animation of its host, one atom per modification
+        ("Genju of the Realm", 5), -- an activated animation of its host, one atom per modification
+        ("Genju of the Spires", 4), -- an activated animation of its host, one atom per modification
         ("Claustrophobia", 1), -- Bewitching Leechcraft's entering tap
         ("Charmed Sleep", 1), -- Claustrophobia's wording
         ("Encase in Ice", 1), -- Claustrophobia's wording
