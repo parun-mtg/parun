@@ -80,7 +80,7 @@
     ],
     "step": "BeginningOfCombat"
   },
-  "description": "CR 702.16b: Ohran Viper cannot block Ronom Hulk; Hill Giant can",
+  "description": "CR 702.16f: Ohran Viper cannot block Ronom Hulk; Hill Giant can",
   "timeline": [
     {
       "do": {

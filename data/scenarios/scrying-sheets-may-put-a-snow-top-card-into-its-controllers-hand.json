@@ -81,7 +81,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.20, 701.16: Scrying Sheets looks at the top card; only a snow card may be revealed and taken",
+  "description": "CR 701.20: Scrying Sheets looks at the top card; only a snow card may be revealed and taken",
   "timeline": [
     {
       "do": {

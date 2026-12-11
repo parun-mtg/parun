@@ -92,7 +92,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702 n/a; CR 107.3 X from the reveal cost: revealing two green cards gives +2/+2",
+  "description": "CR 107.3 X from the reveal cost: revealing two green cards gives +2/+2",
   "timeline": [
     {
       "do": {
