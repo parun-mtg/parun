@@ -310,8 +310,9 @@ fixedXUnlessPaid face cost
 -- 119.4's, beside an empty mana cost. Each amount is
 -- read off the FACE and not the card, so a split card's half is priced at its
 -- own mana value (CR 202.3d, 709.3b), and X in that face's own cost counts 0
--- (CR 202.3e); the rulings' "the only legal choice for X is 0" is CR 107.3b,
--- fixedXUnlessPaid's.
+-- (CR 202.3e) and is fixed at 0 (CR 107.3b, fixedXUnlessPaid's), as the rulings
+-- of Hama, the Bloodbender (2025-10-02) and Nashi, Moon Sage's Scion
+-- (2022-02-18) force: "the only legal choice for X is 0".
 permissionCost :: PermissionCost.PermissionCost -> Face.Face card -> Cost.Cost Keyword.Type.Keyword
 permissionCost alternative face = paidInstead alternative face Cost.MkCost {Cost.mana = Nothing, Cost.components = Face.additionalCosts face}
 
@@ -1164,7 +1165,22 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                   (price, instead, budget) <- PlayerEffect.ratherThanManaCost pid oid gs
                   let free = permissionCost price face
                   pure ((untagged (free {Cost.components = instead <> Cost.components free})) {CandidateCost.granted = Just budget})
-              ordinary = untagged printed : alternatives <> bestowed <> prototyped <> mutated <> evoked <> emerged <> surged <> spectacled <> prowled <> freerun <> freeCast
+              -- `freeCast` applied to a prototyped cast, which is not itself an
+              -- alternative cost (Blitz Automaton's and Phyrexian Fleshgorger's
+              -- rulings of 2022-10-14): asked on the prototyped board and priced
+              -- off the inset frame's mana cost (CR 719.3a / 719.3b), tagged
+              -- Prototype for `prototyped`'s reason. The scenarios
+              -- kentaro-the-smiling-cat-pays-3-for-a-prototyped-blitz-automaton
+              -- and as-foretold-casts-a-prototyped-blitz-automaton-for-0-at-3-time-counters
+              -- prove it.
+              prototypedFree =
+                do
+                  prototype <- Keyword.prototypes keywords
+                  board <- PlayerEffect.prototypedReading projected oid gs
+                  (price, instead, budget) <- PlayerEffect.ratherThanManaCost pid oid board
+                  let free = permissionCost price face {Face.manaCost = Just (Prototype.cost prototype)}
+                  pure ((CandidateCost.plain (Just (Keyword.Type.Prototype prototype)) (free {Cost.components = instead <> Cost.components free})) {CandidateCost.granted = Just budget})
+              ordinary = untagged printed : alternatives <> bestowed <> prototyped <> mutated <> evoked <> emerged <> surged <> spectacled <> prowled <> freerun <> freeCast <> prototypedFree
            in -- CR 118.8 / 601.2b: every candidate below owes this face's choice
               -- costs, whichever of them the caster announces, so the expansion
               -- wraps the whole list rather than any one arm of it. The zone is
