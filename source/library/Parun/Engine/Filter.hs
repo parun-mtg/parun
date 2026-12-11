@@ -26,6 +26,7 @@ import qualified Parun.Engine.Sector as Sector
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.TextWord as TextWord
 import qualified Parun.Engine.Turn as Turn
+import qualified Parun.Extra.Generics as Generics
 import qualified Parun.Extra.Natural as Natural.Extra
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
@@ -2310,25 +2311,10 @@ measuresOf view =
         pure (measure, n)
     )
 
--- | Every Measure, each keyword family's total among them.
+-- | Every Measure, each keyword family's total among them, derived from the
+-- type: Parun.FilterSpec's "measuresOf" case proves none is left out.
 everyMeasure :: [Measure.Measure]
-everyMeasure =
-  [ Measure.Power,
-    Measure.Toughness,
-    Measure.TotalPowerAndToughness,
-    Measure.BasePower,
-    Measure.BaseToughness,
-    Measure.ManaValue,
-    Measure.ColorCount,
-    Measure.CreatureTypeCount,
-    Measure.Loyalty,
-    Measure.UnlockedDoors,
-    Measure.LockedDoors,
-    Measure.ModesChosen,
-    Measure.ActivatedAbilityCount,
-    Measure.CastOrdinal
-  ]
-    <> fmap Measure.TotalKeywordValue [minBound .. maxBound]
+everyMeasure = Generics.every
 
 -- CR 608.2d: the candidates a choice or a trigger offers for a Filter that may compare each
 -- against every other one (Operand.OfEachOtherCandidate) -- "the greatest power

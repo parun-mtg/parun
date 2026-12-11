@@ -1,7 +1,9 @@
+{-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Types.Measure where
 
+import qualified GHC.Generics as Generics
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 
 -- | A numeric characteristic read off an object's projected view
@@ -40,4 +42,4 @@ data Measure
     TotalKeywordValue KeywordFamily.KeywordFamily
   | -- | CR 601.2i: a spell's place among every spell cast this turn, itself included.
     CastOrdinal
-  deriving (Eq, Ord, Show)
+  deriving (Eq, Generics.Generic, Ord, Show)

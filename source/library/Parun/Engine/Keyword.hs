@@ -268,6 +268,7 @@ import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Suspend as Suspend
+import qualified Parun.Types.SuspendCounters as SuspendCounters
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.TapCount as TapCount
 import qualified Parun.Types.TapForTotalPower as TapForTotalPower
@@ -2632,7 +2633,8 @@ heldBy pc = Map.unionWith (+) (PC.keywords pc) (Map.fromListWith (+) (fmap (\len
 -- General's "each point of bushido it has"
 -- (docs/decisions/points-of-bushido-sum-every-bushido-instance.md).
 --
--- Implementation-defined: a family whose keyword writes no number totals 0.
+-- Implementation-defined: a family whose keywords write no number (kicker)
+-- totals 0.
 totalValue :: KeywordFamily.KeywordFamily -> Map.Map Keyword.Keyword Natural.Type.Natural -> Natural.Type.Natural
 totalValue family keywords =
   let value keyword count
@@ -2640,32 +2642,224 @@ totalValue family keywords =
         | otherwise = 0
    in sum (Map.elems (Map.mapWithKey value keywords))
 
--- | The N a keyword is written with ("toxic N", CR 702.164a), for the keywords
--- whose whole payload is that number.
+-- | The N a keyword is written with ("toxic N", CR 702.164a; "crew N", CR
+-- 702.122a), for every keyword printed with a number. Exhaustive, so a new
+-- keyword says whether it has one.
+--
+-- Unprinted: a total over a variable N (bloodthirst X, modular--sunburst,
+-- firebending X) would read the game; it answers Nothing, adding 0. Only
+-- toxic's (CR 702.164b) and Takeno, Samurai General's bushido totals are printed.
 numberOf :: Keyword.Keyword -> Maybe Natural.Type.Natural
 numberOf keyword = case keyword of
-  Keyword.Rampage n -> Just n
-  Keyword.Fading n -> Just n
-  Keyword.Amplify n -> Just n
+  Keyword.Bloodthirst n -> n
+  Keyword.Reinforce r -> Reinforce.amount r
+  Keyword.Modular n -> n
+  Keyword.Vanishing n -> n
+  Keyword.Mobilize (KeywordCount.Fixed n) -> Just n
+  Keyword.Mobilize _ -> Nothing
+  Keyword.Firebending (KeywordCount.Fixed n) -> Just n
+  Keyword.Firebending _ -> Nothing
+  Keyword.Crew c -> Just (Crew.power c)
+  Keyword.Backup b -> Just (Backup.count b)
+  Keyword.Casualty casualty -> Casualty.amount casualty
+  Keyword.Devour devour -> case Devour.count devour of
+    DevourCount.Fixed n -> Just n
+    DevourCount.Devoured -> Nothing
+  Keyword.Suspend s -> case fmap Suspend.counters s of
+    Just (SuspendCounters.Literal n) -> Just n
+    _ -> Nothing
+  Keyword.Impending impending -> Just (Impending.counters impending)
   Keyword.Bushido n -> Just n
   Keyword.Soulshift n -> Just n
   Keyword.Dredge n -> Just n
-  Keyword.Graft n -> Just n
-  Keyword.Ripple n -> Just n
-  Keyword.Absorb n -> Just n
-  Keyword.Frenzy n -> Just n
-  Keyword.Poisonous n -> Just n
   Keyword.Hideaway n -> Just n
+  Keyword.Fading n -> Just n
+  Keyword.Frenzy n -> Just n
+  Keyword.Graft n -> Just n
+  Keyword.Absorb n -> Just n
+  Keyword.Poisonous n -> Just n
   Keyword.Annihilator n -> Just n
+  Keyword.Saddle n -> Just n
+  Keyword.Fabricate n -> Just n
+  Keyword.Rampage n -> Just n
+  Keyword.Afflict n -> Just n
+  Keyword.Toxic n -> Just n
+  Keyword.Ripple n -> Just n
+  Keyword.Teamwork n -> Just n
+  Keyword.Amplify n -> Just n
+  Keyword.Afterlife n -> Just n
   Keyword.Tribute n -> Just n
   Keyword.Renown n -> Just n
-  Keyword.Fabricate n -> Just n
-  Keyword.Afflict n -> Just n
-  Keyword.Afterlife n -> Just n
-  Keyword.Toxic n -> Just n
-  Keyword.Saddle n -> Just n
-  Keyword.Teamwork n -> Just n
-  _ -> Nothing
+  Keyword.Companion _ -> Nothing
+  Keyword.Equip _ -> Nothing
+  Keyword.Fortify _ -> Nothing
+  Keyword.AuraSwap _ -> Nothing
+  Keyword.Ninjutsu _ -> Nothing
+  Keyword.Splice _ -> Nothing
+  Keyword.Hexproof _ -> Nothing
+  Keyword.Landwalk _ -> Nothing
+  Keyword.Cycling {} -> Nothing
+  Keyword.Kicker _ -> Nothing
+  Keyword.Multikicker _ -> Nothing
+  Keyword.StickerKicker _ -> Nothing
+  Keyword.Flashback _ -> Nothing
+  Keyword.Bestow _ -> Nothing
+  Keyword.Mutate _ -> Nothing
+  Keyword.Morph {} -> Nothing
+  Keyword.Entwine _ -> Nothing
+  Keyword.Buyback _ -> Nothing
+  Keyword.Sunburst -> Nothing
+  Keyword.Champion _ -> Nothing
+  Keyword.Offering _ -> Nothing
+  Keyword.Transmute {} -> Nothing
+  Keyword.Transfigure {} -> Nothing
+  Keyword.CumulativeUpkeep _ -> Nothing
+  Keyword.Echo _ -> Nothing
+  Keyword.Prototype _ -> Nothing
+  Keyword.Disguise _ -> Nothing
+  Keyword.Plot _ -> Nothing
+  Keyword.Ravenous -> Nothing
+  Keyword.Squad _ -> Nothing
+  Keyword.Offspring _ -> Nothing
+  Keyword.Gift _ -> Nothing
+  Keyword.Replicate _ -> Nothing
+  Keyword.Recover _ -> Nothing
+  Keyword.Bargain -> Nothing
+  Keyword.Craft _ -> Nothing
+  Keyword.WebSlinging _ -> Nothing
+  Keyword.Sneak _ -> Nothing
+  Keyword.Foretell _ -> Nothing
+  Keyword.Miracle _ -> Nothing
+  Keyword.Protection _ -> Nothing
+  Keyword.Cascade -> Nothing
+  Keyword.Storm -> Nothing
+  Keyword.Gravestorm -> Nothing
+  Keyword.Conspire -> Nothing
+  Keyword.Demonstrate -> Nothing
+  Keyword.Deathtouch -> Nothing
+  Keyword.Defender -> Nothing
+  Keyword.DoubleStrike -> Nothing
+  Keyword.FirstStrike -> Nothing
+  Keyword.Flash -> Nothing
+  Keyword.Flying -> Nothing
+  Keyword.Haste -> Nothing
+  Keyword.Indestructible -> Nothing
+  Keyword.Lifelink -> Nothing
+  Keyword.LivingMetal -> Nothing
+  Keyword.MoreThanMeetsTheEye _ -> Nothing
+  Keyword.Reach -> Nothing
+  Keyword.Shroud -> Nothing
+  Keyword.Trample -> Nothing
+  Keyword.TrampleOverPlaneswalkers -> Nothing
+  Keyword.Vigilance -> Nothing
+  Keyword.Ward _ -> Nothing
+  Keyword.Banding -> Nothing
+  Keyword.BandsWithOther _ -> Nothing
+  Keyword.Flanking -> Nothing
+  Keyword.Haunt -> Nothing
+  Keyword.Phasing -> Nothing
+  Keyword.Shadow -> Nothing
+  Keyword.Horsemanship -> Nothing
+  Keyword.Fear -> Nothing
+  Keyword.Intimidate -> Nothing
+  Keyword.Infect -> Nothing
+  Keyword.Wither -> Nothing
+  Keyword.Exalted -> Nothing
+  Keyword.LivingWeapon -> Nothing
+  Keyword.ForMirrodin -> Nothing
+  Keyword.JobSelect -> Nothing
+  Keyword.Spree -> Nothing
+  Keyword.Tiered -> Nothing
+  Keyword.Unearth _ -> Nothing
+  Keyword.Embalm _ -> Nothing
+  Keyword.Eternalize _ -> Nothing
+  Keyword.Mentor -> Nothing
+  Keyword.Provoke -> Nothing
+  Keyword.BattleCry -> Nothing
+  Keyword.Evolve -> Nothing
+  Keyword.Exploit -> Nothing
+  Keyword.Dethrone -> Nothing
+  Keyword.HiddenAgenda -> Nothing
+  Keyword.DoubleAgenda -> Nothing
+  Keyword.Fuse -> Nothing
+  Keyword.LevelUp _ -> Nothing
+  Keyword.Outlast _ -> Nothing
+  Keyword.Prowess -> Nothing
+  Keyword.Extort -> Nothing
+  Keyword.Increment -> Nothing
+  Keyword.Menace -> Nothing
+  Keyword.Changeling -> Nothing
+  Keyword.SplitSecond -> Nothing
+  Keyword.Devoid -> Nothing
+  Keyword.Ingest -> Nothing
+  Keyword.Myriad -> Nothing
+  Keyword.Skulk -> Nothing
+  Keyword.SpaceSculptor -> Nothing
+  Keyword.Emerge _ -> Nothing
+  Keyword.Partner -> Nothing
+  Keyword.ChooseABackground -> Nothing
+  Keyword.DoctorsCompanion -> Nothing
+  Keyword.PartnerText _ -> Nothing
+  Keyword.PartnerWith _ -> Nothing
+  Keyword.Escalate _ -> Nothing
+  Keyword.Melee -> Nothing
+  Keyword.Aftermath -> Nothing
+  Keyword.JumpStart -> Nothing
+  Keyword.Riot -> Nothing
+  Keyword.Escape _ -> Nothing
+  Keyword.Evoke _ -> Nothing
+  Keyword.Dash _ -> Nothing
+  Keyword.Blitz _ -> Nothing
+  Keyword.Warp _ -> Nothing
+  Keyword.Disturb _ -> Nothing
+  Keyword.Harmonize _ -> Nothing
+  Keyword.BeamMeUp _ -> Nothing
+  Keyword.Cleave _ -> Nothing
+  Keyword.Overload _ -> Nothing
+  Keyword.Awaken _ -> Nothing
+  Keyword.Surge _ -> Nothing
+  Keyword.Spectacle _ -> Nothing
+  Keyword.Prowl _ -> Nothing
+  Keyword.Freerunning _ -> Nothing
+  Keyword.Unleash -> Nothing
+  Keyword.Daybound -> Nothing
+  Keyword.Nightbound -> Nothing
+  Keyword.Decayed -> Nothing
+  Keyword.Compleated -> Nothing
+  Keyword.Reconfigure _ -> Nothing
+  Keyword.ReadAhead -> Nothing
+  Keyword.BedtimeStory -> Nothing
+  Keyword.Training -> Nothing
+  Keyword.StartYourEngines -> Nothing
+  Keyword.Ascend -> Nothing
+  Keyword.Storied -> Nothing
+  Keyword.Assist -> Nothing
+  Keyword.Exhaust -> Nothing
+  Keyword.Boast -> Nothing
+  Keyword.Forecast -> Nothing
+  Keyword.PowerUp -> Nothing
+  Keyword.ClassLevel _ -> Nothing
+  Keyword.Exert _ -> Nothing
+  Keyword.Enlist -> Nothing
+  Keyword.Persist -> Nothing
+  Keyword.Undying -> Nothing
+  Keyword.Soulbond -> Nothing
+  Keyword.Station -> Nothing
+  Keyword.UmbraArmor -> Nothing
+  Keyword.Epic -> Nothing
+  Keyword.Paradigm -> Nothing
+  Keyword.Cipher -> Nothing
+  Keyword.Convoke -> Nothing
+  Keyword.Improvise -> Nothing
+  Keyword.Delve -> Nothing
+  Keyword.Affinity _ -> Nothing
+  Keyword.Undaunted -> Nothing
+  Keyword.Retrace -> Nothing
+  Keyword.Mayhem _ -> Nothing
+  Keyword.Madness _ -> Nothing
+  Keyword.Rebound -> Nothing
+  Keyword.Scavenge _ -> Nothing
+  Keyword.Encore _ -> Nothing
 
 -- | CR 702.1: whether a card lending its activated abilities, and its
 -- triggered ones where `triggered`, lends an ability of this keyword. One

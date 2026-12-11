@@ -670,9 +670,13 @@ assertEnumCodec ::
   Spec.Spec m n ->
   Codec.Codec a ->
   m ()
-assertEnumCodec s c = Stack.withFrozenCallStack $ do
-  let values = [minBound .. maxBound] :: [a]
-      encoded = fmap (render . Codec.encode c) values
+assertEnumCodec s c = Stack.withFrozenCallStack $ assertValuesCodec s c ([minBound .. maxBound] :: [a])
+
+-- | 'assertEnumCodec' over the given values: every one of a type with a
+-- payload ('Parun.Extra.Generics.every').
+assertValuesCodec :: (Stack.HasCallStack, Monad m, Eq a, Show a) => Spec.Spec m n -> Codec.Codec a -> [a] -> m ()
+assertValuesCodec s c values = Stack.withFrozenCallStack $ do
+  let encoded = fmap (render . Codec.encode c) values
   Spec.assertEq s (traverse (Codec.decode c . Codec.encode c) values) (Right values)
   Spec.assertEq s (length (Set.fromList encoded)) (length encoded)
 
