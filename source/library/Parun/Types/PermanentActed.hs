@@ -12,11 +12,16 @@ import qualified Parun.Types.PermanentAction as PermanentAction
 -- event, a Filter on that card on the trigger ("explores a land card"), and
 -- nothing on Parun.Types.Effect's CounterAndMark -- and the mana the act spent,
 -- which the `spent` parameter carries: CR 702.24a's cumulative upkeep payment
--- on the event (Balduvian Fallen's "spent this way"), nothing elsewhere.
-data PermanentActed revealed spent permanent = MkPermanentActed
+-- on the event (Balduvian Fallen's "spent this way"), nothing elsewhere -- and
+-- who paid for the act, which the `payer` parameter carries: every player who
+-- paid on the event, a Parun.Types.PlayerRelation the payer must hold on the
+-- trigger (Hibernation's End's "whenever you pay"; none asks nothing), nothing
+-- on the effect.
+data PermanentActed revealed spent payer permanent = MkPermanentActed
   { action :: PermanentAction.PermanentAction,
     permanent :: permanent,
     revealed :: revealed,
-    spent :: spent
+    spent :: spent,
+    payer :: payer
   }
   deriving (Eq, Ord, Show)

@@ -338,7 +338,7 @@ merge sid target side = do
                           (GameState.objects u)
                     }
           )
-        State.modify' (Record.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Mutate target Nothing Nothing)))
+        State.modify' (Record.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Mutate target Nothing Nothing [])))
         pure True
       _ -> pure False
     _ -> pure False

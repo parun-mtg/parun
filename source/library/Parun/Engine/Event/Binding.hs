@@ -1741,7 +1741,7 @@ eventBindingSlots cond = case cond of
   -- Under a Filter, one occurrence's actor is CR 400.7e's slot, as a Matching
   -- TurnedFaceUp's is (Foe-Razer Regent's "it"); a OneOrMore batch binds
   -- nothing, eventBindings' arm's reason.
-  TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed _ (ActingPermanent.Matching _) _ _) Batching.EachOccurrence) -> Set.singleton Binding.became
+  TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed _ (ActingPermanent.Matching _) _ _ _) Batching.EachOccurrence) -> Set.singleton Binding.became
   TriggerCondition.PermanentActs _ -> Set.empty
   -- Empty as a floor: CR 701.62b fires on a manifest dread that put nothing into
   -- the graveyard, which binds nothing. The `became` it binds otherwise is

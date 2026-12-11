@@ -2567,7 +2567,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.RollDie rollDie -> Foldable.toList (RollDie.store rollDie)
           Effect.RerollStoredResults slot -> [slot]
           Effect.SetClassLevel (SetClassLevel.MkSetClassLevel _ slot) -> [slot]
-          Effect.CounterAndMark (PermanentActed.MkPermanentActed _ slot () ()) -> [slot]
+          Effect.CounterAndMark (PermanentActed.MkPermanentActed _ slot () () ()) -> [slot]
           Effect.BecomeProtector slot -> [slot]
           Effect.Mentor slot -> [slot]
           -- Effect.Attach is NOT one: CR 301.5c makes a slot naming several

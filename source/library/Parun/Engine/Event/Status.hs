@@ -279,7 +279,7 @@ turnsUpBefore event oid gs = case fmap Object.facing (Game.lookupObject oid gs) 
 exert :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 exert pid oid gs =
   Record.recordEvent
-    (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Exert oid Nothing Nothing))
+    (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Exert oid Nothing Nothing []))
     gs {GameState.objects = Map.adjust (\o -> o {Object.exertedBy = Set.insert pid (Object.exertedBy o)}) oid (GameState.objects gs)}
 
 -- The write itself, shared by `untap` and CR 502.3's batch so the two cannot
