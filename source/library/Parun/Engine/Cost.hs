@@ -2318,7 +2318,8 @@ lifePart cost =
 -- Parun.Types.PayGate.perEach is stated over every count.
 --
 -- Fixed life is `lifeSummed`: Phyrexian Fleshgorger's ward, PayLife 1 per point
--- of power, pays its life once.
+-- of power, pays its life once. Every other copy is paid as its own event
+-- (docs/decisions/each-age-counters-payment-of-a-cumulative-upkeep-is-its-own-event.md).
 repeated :: Natural.Type.Natural -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
 repeated n cost = lifeSummed $ foldr plus (Cost.MkCost (fmap (const (ManaCost.MkManaCost [])) (Cost.mana cost)) []) (List.genericReplicate n cost)
 
@@ -3555,8 +3556,11 @@ criterionAmongGiven board slots pid oid criterion gs pool =
           (Projection.contextWithSlots gs (Just pid) (Just oid) slots)
             { Filter.cantPayKeywordCost = Snapshot.cantPayKeywordCost board
             }
+      -- CR 801.5a: the payer chooses only among objects in their range of
+      -- influence.
+      inRange candidate = Projection.objectInRangeGiven (Snapshot.grants board) pid candidate gs
       matches candidate =
-        Filter.matches context (Snapshot.views board candidate) criterion
+        inRange candidate && Filter.matches context (Snapshot.views board candidate) criterion
    in List.sort (filter matches pool)
 
 -- The permanents a TapPermanents component on `oid` may turn: `tapCandidates`'
@@ -6204,6 +6208,8 @@ criteriaOf component = case component of
   CostComponent.ExileTopFromGraveyard criterion -> [criterion]
   CostComponent.PutExiledIntoGraveyard criterion -> [criterion]
   CostComponent.RemoveCounters remove -> [CountersFromPermanents.whichPermanent remove]
+  -- A plain counter cost's permanent; CR 701.68a's blight names none.
+  CostComponent.Blight blight -> foldMap (pure . ChosenCounters.whichPermanent) (BlightCost.plain blight)
   -- No criterion: rule 701.59a describes the cards by a TOTAL and by nothing else,
   -- so this belongs with the amount-carrying arms below.
   CostComponent.CollectEvidence _ -> []
@@ -6225,7 +6231,6 @@ criteriaOf component = case component of
   CostComponent.RemoveCountersFromThis _ -> []
   CostComponent.PutCountersOnThis _ -> []
   CostComponent.PutCountersOnPayer _ -> []
-  CostComponent.Blight _ -> []
   -- The Foods' narrowing, which only withoutForbiddenPayments writes.
   CostComponent.Forage foods -> [foods]
   CostComponent.FlipCoin -> []
@@ -7667,8 +7672,8 @@ orderSensitive component = case component of
   -- could have spent, FlipCoin's answer just above.
   CostComponent.ChooseOpponent _ -> False
   CostComponent.OpponentGainsLife _ -> False
-  -- False: CR 601.2g pays the mana part before this one, so nothing
-  -- else in the cost can spend what it adds.
+  -- False: mana is no object, so what it adds is spent by no other part
+  -- whichever order CR 601.2h pays them in -- the per-player scalars' answer.
   CostComponent.AddMana _ -> False
   -- True: a permanent the payer now controls is one a later part, a
   -- sacrifice of one they control, can spend.
