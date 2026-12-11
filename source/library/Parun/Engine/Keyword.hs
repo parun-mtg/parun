@@ -6171,7 +6171,7 @@ soulbondOtherEnters =
 -- data/scenarios/condition's One with the Stars Raptor pair proves it.
 evolve :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 evolve =
-  let effect = Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Evolve Binding.triggerSource ())
+  let effect = Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Evolve Binding.triggerSource () ())
       entrantExceeds quantity =
         Condition.Compares
           ( Compares.MkCompares
@@ -6558,7 +6558,7 @@ mentorTarget = SlotName.MkSlotName (Text.pack "mentored")
 -- any other +1/+1 counter arriving.
 training :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 training =
-  let effect = Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Train Binding.triggerSource ())
+  let effect = Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Train Binding.triggerSource () ())
    in Mint.trigger
         ( TriggerCondition.Attacks
             ( AttackTrigger.Attacker
@@ -9038,6 +9038,12 @@ fading =
 --
 -- Effect.Sacrifice, never Destroy: CR 701.21a says a sacrifice is not a
 -- destruction, so an indestructible permanent still goes.
+--
+-- PayGate.marks is what "whenever ... cumulative upkeep is paid" watches,
+-- carrying the mana spent, proved by
+-- data\/scenarios\/hibernations-end-paid-finds-a-creature-whose-mana-value-is-its-age-counters
+-- and
+-- data\/scenarios\/balduvian-fallen-gets-plus-one-power-for-each-black-or-red-mana-spent-on-its-cumulative-upkeep.
 cumulativeUpkeep :: Cost.Cost Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 cumulativeUpkeep cost =
   let onBattlefield =
@@ -9065,7 +9071,7 @@ cumulativeUpkeep cost =
             PayGate.perEach = Just (Quantity.ObjectCounters CounterKind.Age),
             PayGate.x = Nothing,
             PayGate.offeredAt = Nothing,
-            PayGate.marks = Nothing
+            PayGate.marks = Just PermanentAction.PayCumulativeUpkeep
           }
    in Mint.triggerOf
         Mint.yourUpkeep

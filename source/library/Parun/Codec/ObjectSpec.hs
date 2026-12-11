@@ -137,7 +137,8 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
                   Binding.sticker = Nothing,
                   Binding.votes = Nothing,
                   Binding.division = Nothing,
-                  Binding.perMember = Nothing
+                  Binding.perMember = Nothing,
+                  Binding.mana = Nothing
                 },
           Object.counters =
             Map.fromList

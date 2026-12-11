@@ -6,6 +6,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -105,10 +106,15 @@ data Binding = MkBinding
     -- loop ends, and by its vote beside a word's tally, each voter's own
     -- ballots for it, and beside an object vote's objects, each voted-for
     -- object's tally (CR 701.38a); Nothing for every other slot.
-    perMember :: Maybe (Map.Map Recipient.Recipient Natural.Natural)
+    perMember :: Maybe (Map.Map Recipient.Recipient Natural.Natural),
+    -- | CR 118.12 / 603.2: the mana a resolution-time payment spent, under
+    -- Parun.Engine.Binding's reserved paidMana slot -- on the resolving object
+    -- that offered it, and on a trigger of the act it marks (PayGate.marks),
+    -- Balduvian Fallen's "each {B} or {R} spent this way". Nothing elsewhere.
+    mana :: Maybe Mana.Mana
   }
   deriving (Eq, Ord, Show)
 
 -- | The empty binding: no choice of any kind. The unit for merging.
 empty :: Binding
-empty = MkBinding {targets = Nothing, amount = Nothing, modes = Nothing, copy = Nothing, objects = Nothing, sticker = Nothing, votes = Nothing, division = Nothing, perMember = Nothing}
+empty = MkBinding {targets = Nothing, amount = Nothing, modes = Nothing, copy = Nothing, objects = Nothing, sticker = Nothing, votes = Nothing, division = Nothing, perMember = Nothing, mana = Nothing}

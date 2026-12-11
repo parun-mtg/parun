@@ -6707,7 +6707,9 @@ actionPayableAt subject x pid oid cost = canPay (announcingFor cost subject) pid
 
 -- `pay` with no announcement and the component criteria reading `slots`
 -- instead, `canPayReading`'s payment. No announcement, so CR 400.7d's record of
--- the mana spent goes nowhere, as it does for every CR 118.12 payment.
+-- the mana spent goes on no object, as for every CR 118.12 payment: a paid one
+-- binds it under Binding.paidMana instead, which is what PayGate.marks reports
+-- (Balduvian Fallen's "spent this way").
 --
 -- CR 701.67a's taps are offered against the same `slots`: The Unagi of Kyoshi
 -- Island's ward and Waterbending Lesson's unless cost are waterbend costs paid
@@ -6717,7 +6719,7 @@ payReading slots perform began moment subject spending pid oid cost = Monad.join
 
 -- `payReading` split at its mana window (`paySubstitutingReadingThen`).
 payReadingThen :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Game.Type.Game Payment.Payment)
-payReadingThen slots perform began moment subject spending pid oid cost = fmap (fmap fst) (paySubstitutingReadingThen (const False) slots perform began [] moment subject Nothing spending pid oid (announceSubstitutionsReading slots statedSubstitutions pid oid) (substitutesOfferedReading slots statedSubstitutions pid oid cost) cost)
+payReadingThen slots perform began moment subject spending pid oid cost = fmap (fmap (\(payment, _, spent) -> case payment of Payment.Paid bound -> Payment.Paid (Binding.setPaidMana (Mana.Type.MkMana spent) bound); Payment.Unpaid -> Payment.Unpaid)) (paySubstitutingReadingThen (const False) slots perform began [] moment subject Nothing spending pid oid (announceSubstitutionsReading slots statedSubstitutions pid oid) (substitutesOfferedReading slots statedSubstitutions pid oid cost) cost)
 
 -- `pay` with CR 702.51a's, CR 702.66a's and CR 702.126a's substitution offered
 -- INSIDE the mana window rather than ahead of it, and the components it adds
@@ -6767,7 +6769,7 @@ paySubstituting refuses perform began earlier moment subject announced spending 
 -- `paySubstituting` with the slot map its component criteria read handed in
 -- rather than read off `announced` (`payReading`).
 paySubstitutingReading :: (GameState.GameState -> Bool) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> [ManaWindow.ManaWindow] -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Bool) -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Payment.Payment, Map.Map SlotName.SlotName Binding.Type.Binding)
-paySubstitutingReading refuses slots perform began earlier moment subject announced spending pid oid substituting follows cost = Monad.join (paySubstitutingReadingThen refuses slots perform began earlier moment subject announced spending pid oid substituting follows cost)
+paySubstitutingReading refuses slots perform began earlier moment subject announced spending pid oid substituting follows cost = fmap (\(payment, convoked, _) -> (payment, convoked)) (Monad.join (paySubstitutingReadingThen refuses slots perform began earlier moment subject announced spending pid oid substituting follows cost))
 
 -- CR 118.5: no symbol, or only {0}s, asks for no mana, so no window opens
 -- (docs/decisions/whether-a-total-cost-of-0-opens-a-mana-window.md). The
@@ -6780,14 +6782,14 @@ requiresNoMana = all (== ManaSymbol.Generic 0) . ManaCost.unwrap
 -- of the payment handed back unrun (`payManaWindowThen`): what
 -- Parun.Engine.Resolve.Effect.payGatePaid needs to run every payer's window
 -- ahead of the one event their payments are (CR 101.4).
-paySubstitutingReadingThen :: (GameState.GameState -> Bool) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> [ManaWindow.ManaWindow] -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Bool) -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Game.Type.Game (Payment.Payment, Map.Map SlotName.SlotName Binding.Type.Binding))
+paySubstitutingReadingThen :: (GameState.GameState -> Bool) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> [ManaWindow.ManaWindow] -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Bool) -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Game.Type.Game (Payment.Payment, Map.Map SlotName.SlotName Binding.Type.Binding, [ManaUnit.ManaUnit]))
 paySubstitutingReadingThen refuses slots perform began earlier moment subject announced spending pid oid substituting follows cost =
   case Cost.mana cost of
     -- CR 118.6: attempting to pay an unpayable cost is an illegal action, and
     -- CR 734.1 reverses it with no window to ask about.
     Nothing -> pure $ do
       Monad.void (reverseIllegal earlier began)
-      pure (Payment.Unpaid, Map.empty)
+      pure (Payment.Unpaid, Map.empty, [])
     -- CR 601.2g: the window PROMPTS for which sources to activate, so it is
     -- monadic, and it hands back how to reverse itself rather than reversing
     -- itself -- one question has to cover the components below too.
@@ -6858,16 +6860,17 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
             | refused -> do
                 Monad.void (reverseIllegal (earlier <> [own]) began)
                 Game.noteUndoing pid Undoing.RepeatedLoop
-                pure (Payment.Unpaid, Map.empty)
+                pure (Payment.Unpaid, Map.empty, [])
           -- The components' bound slots ride out unchanged: the mana window
           -- above binds none, and a caller that has a binding environment to
-          -- write them into is the only thing between here and CR 608.2h.
-          Payment.Paid _ -> pure (outcome, substituted)
+          -- write them into is the only thing between here and CR 608.2h. The
+          -- units the window spent ride beside them, for payReadingThen.
+          Payment.Paid _ -> pure (outcome, substituted, ManaWindow.spent own)
           -- CR 734.1: the action is reversed back to `began`, and each window is
           -- its payer's to keep.
           Payment.Unpaid -> do
             Monad.void (reverseIllegal (earlier <> [own]) began)
-            pure (Payment.Unpaid, Map.empty)
+            pure (Payment.Unpaid, Map.empty, [])
 
 -- CR 508.1h-508.1j and CR 509.1d-509.1f: pay a COMBAT TOLL -- the costs to attack
 -- or to block that one declaration incurred, each tagged with the permanent that

@@ -33,6 +33,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Monoid as Monoid
 import Data.Sequence (ViewR ((:>)))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -401,6 +402,25 @@ ownQuantities =
           Children.onRemovalCount = Const.Const . Maybe.maybeToList . RemovalCount.quantityOf,
           Children.onChosenPermanents = Const.Const . Resolve.chosenPermanentsQuantities
         }
+
+-- Quantity.AgainstSlot aimed at Binding.paidMana, at the top.
+againstPaidMana :: Quantity.Type.Quantity -> Bool
+againstPaidMana quantity = case quantity of
+  Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot slot _) -> slot == Binding.paidMana
+  _ -> False
+
+-- Anywhere in `quantity`, a payment's mana (Binding.paidMana) read for
+-- anything but the mana spent: Parun.Engine.Quantity's AgainstSlot arm
+-- answers only Quantity.ManaSpent there, and sums of it.
+misaimedAtPaidMana :: Quantity.Type.Quantity -> Bool
+misaimedAtPaidMana quantity =
+  let spentOnly q = case q of
+        Quantity.Type.ManaSpent _ -> True
+        Quantity.Type.Arithmetic (Arithmetic.Plus (Plus.MkPlus left right)) -> spentOnly left && spentOnly right
+        _ -> False
+   in case quantity of
+        Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner) | slot == Binding.paidMana -> not (spentOnly inner)
+        _ -> Monoid.getAny (Const.getConst (Children.quantityChildren (Children.descendingQuantities (Const.Const . Monoid.Any . misaimedAtPaidMana)) quantity))
 
 -- The shapes CR 208.1 and CR 208.2 allow in a printed power or toughness box:
 -- "two numbers separated by a slash", or a value that "includes a star (*)" --
@@ -2385,6 +2405,19 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "an unchosen-name copy is one copy" (fmap (S.nameOf . Printing.card) (filter offends ps)) []
     -- Not vacuous: a doctored two-copy Garth offends.
     Spec.assertBool s (severalUnchosen (Effect.OfferNamedCopy (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.Unchosen (pure (CardName.MkCardName (Text.pack "Terror")))) 2 CastOffer.defaultValue Nothing CopyChoice.CastOne))) "two unchosen copies offend"
+  -- Unprinted: anything but a mana-spent read aimed at a payment's mana
+  -- (Binding.paidMana), which names no object, so it would read the resolving
+  -- object itself (Parun.Engine.Quantity's AgainstSlot arm).
+  Spec.it s "no card aims anything but a mana-spent read at a payment's mana" $ do
+    ps <- S.allPrintings s corpus
+    let offends = any (any (any misaimedAtPaidMana . effectQuantities) . CardSpec.cardAuthoredEffects) . Card.Type.faces . Printing.card
+    Spec.assertEqWith s "a payment's mana is read only for the mana spent" (fmap (S.nameOf . Printing.card) (filter offends ps)) []
+    -- Not vacuous: Balduvian Fallen's {B}-or-{R} count passes, and a number
+    -- aimed there offends, nested under a sum too.
+    fallen <- S.printingOf s registry "Balduvian Fallen"
+    Spec.assertBool s (any (any (Monoid.getAny . foldMap (Monoid.Any . againstPaidMana) . effectQuantities) . CardSpec.cardAuthoredEffects) (Card.Type.faces (Printing.card fallen)) && not (offends fallen)) "Balduvian Fallen reads its payment and passes"
+    let aimed = Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot Binding.paidMana (Quantity.Type.Literal 1))
+    Spec.assertBool s (misaimedAtPaidMana (Quantity.Type.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Type.Literal 1) aimed)))) "a literal aimed at a payment's mana offends"
   Spec.it s "no card writes a baked goader (CR 608.2h)" $ do
     let offenders = fmap fst (filter (any (bakesGoader . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "a goader is the resolving controller, never card data" (fmap (S.nameOf . Printing.card) offenders) []
@@ -2530,7 +2563,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.RollDie rollDie -> Foldable.toList (RollDie.store rollDie)
           Effect.RerollStoredResults slot -> [slot]
           Effect.SetClassLevel (SetClassLevel.MkSetClassLevel _ slot) -> [slot]
-          Effect.CounterAndMark (PermanentActed.MkPermanentActed _ slot ()) -> [slot]
+          Effect.CounterAndMark (PermanentActed.MkPermanentActed _ slot () ()) -> [slot]
           Effect.BecomeProtector slot -> [slot]
           Effect.Mentor slot -> [slot]
           -- Effect.Attach is NOT one: CR 301.5c makes a slot naming several

@@ -25,6 +25,6 @@ codec = Fields.object $ do
   batching <- Fields.defaulted "batching" Batching.Type.EachOccurrence Batching.codec PermanentActsTrigger.batching
   pure
     PermanentActsTrigger.MkPermanentActsTrigger
-      { PermanentActsTrigger.acted = PermanentActed.MkPermanentActed {PermanentActed.action = action, PermanentActed.permanent = actor, PermanentActed.revealed = revealed},
+      { PermanentActsTrigger.acted = PermanentActed.MkPermanentActed {PermanentActed.action = action, PermanentActed.permanent = actor, PermanentActed.revealed = revealed, PermanentActed.spent = ()},
         PermanentActsTrigger.batching = batching
       }

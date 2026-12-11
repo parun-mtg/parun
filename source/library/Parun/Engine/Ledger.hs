@@ -103,7 +103,7 @@ tapStep held event =
    in case event of
         GameEvent.BecameTapped t -> to TapState.Tapped (BecameTapped.permanent t)
         GameEvent.BecameUntapped oid -> to TapState.Untapped oid
-        GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PhaseIn oid _) -> (Map.delete oid held, False)
+        GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PhaseIn oid _ _) -> (Map.delete oid held, False)
         _ -> (held, False)
 
 statuses :: GameState.GameState -> Map.Map ObjectId.ObjectId TapState.TapState

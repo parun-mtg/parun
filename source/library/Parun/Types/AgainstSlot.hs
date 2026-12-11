@@ -5,7 +5,8 @@ module Parun.Types.AgainstSlot where
 import qualified Parun.Types.SlotName as SlotName
 
 -- | The payload of Parun.Types.Quantity's AgainstSlot arm (#1305): which object
--- to aim at, then what to read off it.
+-- to aim at, or which payment's mana (Parun.Engine.Binding.paidMana), then what
+-- to read off it.
 --
 -- PARAMETRIC in the quantity for Parun.Types.Plus's reason: the inner value is a
 -- whole Quantity and Quantity names this record.

@@ -14,7 +14,7 @@ import qualified Parun.Types.PermanentActed as PermanentActed
 -- Imp's "whenever this creature phases out", The War Doctor's "whenever one or
 -- more other permanents phase out".
 data PermanentActsTrigger = MkPermanentActsTrigger
-  { acted :: PermanentActed.PermanentActed (Maybe (Filter.Filter Keyword.Keyword)) ActingPermanent.ActingPermanent,
+  { acted :: PermanentActed.PermanentActed (Maybe (Filter.Filter Keyword.Keyword)) () ActingPermanent.ActingPermanent,
     batching :: Batching.Batching
   }
   deriving (Eq, Ord, Show)

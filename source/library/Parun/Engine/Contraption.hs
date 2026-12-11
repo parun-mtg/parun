@@ -139,4 +139,4 @@ crank pid = do
     first : _ -> do
       chosen <- Game.choose (Prompt.ChooseAnyNumber (Decide.deciderFor pid moved) pid first AnyNumberOf.ToCrank candidates Nothing Seq.empty)
       Monad.forM_ (filter (\x -> Set.member x chosen) candidates) $ \oid ->
-        State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Crank oid Nothing)))
+        State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Crank oid Nothing Nothing)))

@@ -9,6 +9,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActivatedAbilitySourceSpec as ActivatedAbilitySourceSpec
 import qualified Parun.Codec.GameEvent as GameEvent
+import qualified Parun.Codec.ManaSpec as ManaSpec
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.Codec.TappedForManaSpec as TappedForManaSpec
 import qualified Parun.Codec.TriggeredAbilitySourceSpec as TriggeredAbilitySourceSpec
@@ -82,6 +83,7 @@ import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
+import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
 import qualified Parun.Types.ManaAdded as ManaAdded
 import qualified Parun.Types.ManaAddedCause as ManaAddedCause
@@ -448,18 +450,24 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     Common.assertCodec
       s
       GameEvent.codec
-      (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Explore (ObjectId.MkObjectId 6) Nothing))
+      (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Explore (ObjectId.MkObjectId 6) Nothing Nothing))
       " {\"type\":\"PermanentActed\",\"value\":{\"action\":\"Explore\",\"permanent\":6}} "
     Spec.assertBool
       s
-      (Codec.encode GameEvent.codec (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Connive (ObjectId.MkObjectId 6) Nothing)) /= Codec.encode GameEvent.codec (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Explore (ObjectId.MkObjectId 6) Nothing)))
+      (Codec.encode GameEvent.codec (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Connive (ObjectId.MkObjectId 6) Nothing Nothing)) /= Codec.encode GameEvent.codec (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Explore (ObjectId.MkObjectId 6) Nothing Nothing)))
       "a connive and an explore of the same object encode differently"
     -- CR 701.44a's reveal rides along, Nicanzil, Current Conductor's reading.
     Common.assertCodec
       s
       GameEvent.codec
-      (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Explore (ObjectId.MkObjectId 6) (Just (Revealed.MkRevealed (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) RevealCause.Ordinary ProjectedCharacteristicsSpec.testCharacteristics))))
+      (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Explore (ObjectId.MkObjectId 6) (Just (Revealed.MkRevealed (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) RevealCause.Ordinary ProjectedCharacteristicsSpec.testCharacteristics)) Nothing))
       ("{\"type\":\"PermanentActed\",\"value\":{\"action\":\"Explore\",\"permanent\":6,\"revealed\":{\"player\":0,\"card\":7,\"cause\":{\"type\":\"Ordinary\"},\"characteristics\":" <> ProjectedCharacteristicsSpec.testCharacteristicsJson <> "}}}")
+    -- CR 702.24a's payment rides along, Balduvian Fallen's "spent this way".
+    Common.assertCodec
+      s
+      GameEvent.codec
+      (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PayCumulativeUpkeep (ObjectId.MkObjectId 6) Nothing (Just (Mana.MkMana [ManaSpec.plain (ManaType.Colored Color.Black)]))))
+      ("{\"type\":\"PermanentActed\",\"value\":{\"action\":\"PayCumulativeUpkeep\",\"permanent\":6,\"spent\":[" <> ManaSpec.plainJson "{\"type\":\"Colored\",\"value\":\"Black\"}" <> "]}}")
   -- CR 701.27a, the different game action CR 701.27b holds it apart from. More
   -- than one field: CR 701.27f reads what the permanent turned INTO, and CR
   -- 603.10 adds the two axes CR 109.3 keeps out of that. The two CR 603.10 axes
@@ -799,7 +807,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
       " {\"type\":\"BecameUntapped\",\"value\":8} "
     Spec.assertBool
       s
-      (Codec.encode GameEvent.codec (GameEvent.BecameUntapped (ObjectId.MkObjectId 8)) /= Codec.encode GameEvent.codec (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PhaseIn (ObjectId.MkObjectId 8) Nothing)))
+      (Codec.encode GameEvent.codec (GameEvent.BecameUntapped (ObjectId.MkObjectId 8)) /= Codec.encode GameEvent.codec (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PhaseIn (ObjectId.MkObjectId 8) Nothing Nothing)))
       "an untap and a phase-in of the same object encode differently"
   -- CR 106.12a. BecameTapped's permanent plus the mana that activation produced,
   -- which is what that rule's "of a specified type" narrowing reads -- and the

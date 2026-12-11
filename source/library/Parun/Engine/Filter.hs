@@ -1063,6 +1063,11 @@ data View = MkView
     printedLoyalty :: Maybe Integer
   }
 
+-- `view` as if `spent` were the mana spent to pay for it, whole and none of it
+-- on X: Quantity.AgainstSlot's reading of a payment's mana (Binding.paidMana).
+spending :: Mana.Mana -> View -> View
+spending spent view = view {manaSpent = spent, manaSpentTagColors = spentTagColors spent, manaSpentOnX = Mana.MkMana []}
+
 -- CR 400.7d / 107.4h: `manaSpentTagColors` of a mana-spent record, for the
 -- live builder and Parun.Engine.Count.lastKnownView alike. unionsWith and not
 -- the Map monoid, which is left-biased: two units sharing a tag must contribute

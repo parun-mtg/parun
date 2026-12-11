@@ -8,11 +8,14 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Binding as Binding
+import qualified Parun.Codec.ManaSpec as ManaSpec
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Binding as Binding
+import qualified Parun.Types.Mana as Mana
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -46,7 +49,8 @@ spec s = Spec.describe s "Parun.Codec.Binding" $ do
             Binding.sticker = Just (StickerRef.MkStickerRef (PlayerId.MkPlayerId 0) 2 StickerKind.Name 1),
             Binding.votes = Just (Map.fromList [(PlayerId.MkPlayerId 0, 2), (PlayerId.MkPlayerId 1, 0)]),
             Binding.division = Just (Map.fromList [(Recipient.ToPlayer (PlayerId.MkPlayerId 0), 3), (Recipient.ToCreature (ObjectId.MkObjectId 7), 1)]),
-            Binding.perMember = Just (Map.fromList [(Recipient.ToPlayer (PlayerId.MkPlayerId 1), 0), (Recipient.ToPlayer (PlayerId.MkPlayerId 2), 3)])
+            Binding.perMember = Just (Map.fromList [(Recipient.ToPlayer (PlayerId.MkPlayerId 1), 0), (Recipient.ToPlayer (PlayerId.MkPlayerId 2), 3)]),
+            Binding.mana = Just (Mana.MkMana [ManaSpec.plain ManaType.Colorless])
           }
       )
       ( "{\"targets\":[{\"type\":\"ToPlayer\",\"value\":0}],"
@@ -54,7 +58,10 @@ spec s = Spec.describe s "Parun.Codec.Binding" $ do
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"objects\":[7,4],\"sticker\":{\"owner\":0,\"sheet\":2,\"kind\":\"Name\",\"index\":1},\"votes\":{\"0\":2,\"1\":0},"
           <> "\"division\":[{\"key\":{\"type\":\"ToCreature\",\"value\":7},\"value\":1},{\"key\":{\"type\":\"ToPlayer\",\"value\":0},\"value\":3}],"
-          <> "\"perMember\":[{\"key\":{\"type\":\"ToPlayer\",\"value\":1},\"value\":0},{\"key\":{\"type\":\"ToPlayer\",\"value\":2},\"value\":3}]}"
+          <> "\"perMember\":[{\"key\":{\"type\":\"ToPlayer\",\"value\":1},\"value\":0},{\"key\":{\"type\":\"ToPlayer\",\"value\":2},\"value\":3}],"
+          <> "\"mana\":["
+          <> ManaSpec.plainJson "{\"type\":\"Colorless\"}"
+          <> "]}"
       )
   -- A name-keyed map is a JSON OBJECT keyed by the slot name, written in
   -- ascending key order. The two entries are inserted in DESCENDING slot-name
