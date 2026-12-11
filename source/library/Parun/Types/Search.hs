@@ -203,8 +203,9 @@ data Search = MkSearch
     -- or 'Nothing' for a search that caps no total. A constraint on the found
     -- SET, like `differentIn`, each card weighed where it is searched for.
     --
-    -- Unprinted: a total beside a random selection, `exactly` or
-    -- `outsideTheGame`. Parun.Codec.Search refuses it.
+    -- Unprinted: a total beside a random selection, `exactly`,
+    -- `outsideTheGame`, `descriptions` or `differentIn`, or without `upTo`.
+    -- Parun.Codec.Search refuses it.
     total :: Maybe TotalCap.TotalCap
   }
   deriving (Eq, Ord, Show)

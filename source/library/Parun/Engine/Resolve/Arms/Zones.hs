@@ -2094,7 +2094,7 @@ discard settle resolving source controller legal chosen discarding = case discar
           -- (Tamiyo, Collector of Tales).
           if null candidates || ceiling_ == Just 0 || PlayerEffect.prohibitsBeingCausedTo CausedAct.Discard victim controller gs
             then pure (victim, [])
-            else (,) victim <$> Game.chooseUpTo ceiling_ candidates (Prompt.ChooseAnyNumber (Decide.deciderFor victim gs) victim source AnyNumberOf.ToDiscard candidates ceiling_ Seq.empty)
+            else (,) victim <$> Game.chooseUpTo (flip Set.member) ceiling_ candidates (Prompt.ChooseAnyNumber (Decide.deciderFor victim gs) victim source AnyNumberOf.ToDiscard candidates ceiling_ Seq.empty)
     doomed <- traverse pickFor victims
     Common.buryDiscards settle resolving mDiscarded doomed
 

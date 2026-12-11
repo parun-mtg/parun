@@ -151,7 +151,7 @@ gathered pcs candidates gs =
 -- and none adds to another, so two Static Orbs still leave two (its ruling).
 -- Two passes in `offered`'s order: what was chosen, kept
 -- while every cap still allows it, which is how an answer naming too many is
--- cut back (Game.pickCounted's truncation); then every offered permanent that
+-- cut back; then every offered permanent that
 -- is not `elective` and that the caps still allow: CR 502.3 untaps all of a
 -- player's permanents but those an effect keeps tapped, and a cap keeps tapped
 -- only what exceeds it (CR 101.2). Maximal, not the largest set: Smoke's ruling

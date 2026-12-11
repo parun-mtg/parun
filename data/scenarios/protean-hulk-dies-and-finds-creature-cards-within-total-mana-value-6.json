@@ -83,8 +83,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 608.2d, 701.23a, 202.3e: when Protean Hulk dies, alice finds creature cards with total mana value 6 or less, an {X} weighing 0",
-  "note": "The search offers no Krosan Colossus, whose mana value 8 alone passes the total, and refuses Hill Giant, Grizzly Bears and Llanowar Elves together, whose 7 does. Craw Wurm and Endless One, whose {X} is 0 in the library, total 6 and enter; Endless One then dies as a 0/0.",
+  "description": "CR 608.2d, 701.23a, 202.3e: when Protean Hulk dies, alice finds creature cards one at a time, each offer within what is left of total mana value 6, an {X} weighing 0",
+  "note": "No Krosan Colossus is offered, whose mana value 8 alone passes the total. After Hill Giant's 4, Craw Wurm's 6 no longer fits; after Grizzly Bears' 2, Llanowar Elves' 1 no longer does, and Endless One, whose {X} is 0 in the library, is still offered and enters, then dies as a 0/0.",
   "timeline": [
     {
       "do": {
@@ -113,6 +113,9 @@
       "turn": 1
     },
     {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
       "check": {
         "View": {
           "is": {
@@ -132,76 +135,146 @@
                 "Grizzly Bears",
                 "Llanowar Elves"
               ],
-              "count": 5
+              "count": 1
             }
           },
           "of": "Prompt"
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
       "player": "alice",
-      "refuse": {
-        "Answer": {
-          "prompt": "Search",
-          "with": [
-            "$giant",
-            "$bears",
-            "$elves"
-          ]
-        }
-      },
       "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
+      "turn": 1,
       "do": {
         "Answer": {
           "prompt": "Search",
           "with": [
-            "$wurm",
+            "$giant"
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "View": {
+          "is": {
+            "kind": "Search",
+            "offer": {
+              "from": [
+                "$endless",
+                "$bears",
+                "$elves"
+              ],
+              "names": [
+                "Endless One",
+                "Grizzly Bears",
+                "Llanowar Elves"
+              ],
+              "count": 1
+            }
+          },
+          "of": "Prompt"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "$bears"
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "View": {
+          "is": {
+            "kind": "Search",
+            "offer": {
+              "from": [
+                "$endless"
+              ],
+              "names": [
+                "Endless One"
+              ],
+              "count": 1
+            }
+          },
+          "of": "Prompt"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
             "$endless"
           ]
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
       "do": {
         "Answer": {
           "prompt": "Shuffle",
           "with": [
             "$colossus",
-            "$giant",
-            "$bears",
+            "$wurm",
             "$elves",
             "$forest"
           ]
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
       "check": {
         "Count": {
-          "card": "Craw Wurm",
+          "card": "Hill Giant",
           "count": 1,
           "player": "alice",
           "zone": "Battlefield"
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Grizzly Bears",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
       "check": {
         "Count": {
           "card": "Endless One",
@@ -209,25 +282,38 @@
           "player": "alice",
           "zone": "Graveyard"
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
       "check": {
         "Count": {
-          "card": "Hill Giant",
+          "card": "Craw Wurm",
           "count": 1,
           "player": "alice",
           "zone": "Library"
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Llanowar Elves",
+          "count": 1,
+          "player": "alice",
+          "zone": "Library"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
       "check": {
         "Count": {
           "card": "Protean Hulk",
@@ -235,10 +321,7 @@
           "player": "alice",
           "zone": "Graveyard"
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     }
   ]
 }

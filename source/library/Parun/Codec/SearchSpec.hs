@@ -196,10 +196,10 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
           }
       )
       " {\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":null,\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"upTo\":true,\"destination\":\"Battlefield\",\"total\":{\"weight\":{\"type\":\"Measure\",\"value\":\"ManaValue\"},\"most\":{\"type\":\"Literal\",\"value\":6}}} "
-  Spec.it s "rejects a total beside a random selection, exactly or outsideTheGame" $
+  Spec.it s "rejects a total beside a random selection, exactly, outsideTheGame, descriptions or differentIn, or without upTo" $
     Spec.assertEqWith
       s
       "each doctored search is refused"
-      (fmap (\extra -> Either.isLeft (Codec.decode Search.codec =<< Common.parse (Text.pack ("{\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"destination\":\"Hand\",\"total\":{\"weight\":{\"type\":\"Measure\",\"value\":\"ManaValue\"},\"most\":{\"type\":\"Literal\",\"value\":6}}," <> extra <> "}")))) ["\"selection\":\"AtRandom\"", "\"exactly\":true", "\"outsideTheGame\":true", "\"upTo\":true"])
-      [True, True, True, False]
+      (fmap (\extra -> Either.isLeft (Codec.decode Search.codec =<< Common.parse (Text.pack ("{\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"destination\":\"Hand\",\"total\":{\"weight\":{\"type\":\"Measure\",\"value\":\"ManaValue\"},\"most\":{\"type\":\"Literal\",\"value\":6}}," <> extra <> "}")))) ["\"upTo\":true,\"selection\":\"AtRandom\"", "\"upTo\":true,\"exactly\":true", "\"upTo\":true,\"outsideTheGame\":true", "\"upTo\":true,\"descriptions\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"}]", "\"upTo\":true,\"differentIn\":[\"Names\"]", "\"upTo\":false", "\"upTo\":true"])
+      [True, True, True, True, True, True, False]
   Spec.it s "has a schema" $ Common.assertHasSchema s Search.codec
