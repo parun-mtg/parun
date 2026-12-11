@@ -71,7 +71,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.? : Consuming Vortex returns target creature to its owner's hand",
+  "description": "CR 400.3: Consuming Vortex returns target creature to its owner's hand",
   "note": "The Giant bob owns goes back to bob's hand, alice's own Bears stays.",
   "timeline": [
     {

@@ -74,7 +74,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 120.3 / 700.3: Crushing Pain deals 6 damage to target creature that was dealt damage this turn",
+  "description": "CR 120.3: Crushing Pain deals 6 damage to target creature that was dealt damage this turn",
   "note": "Alice Bolts one of bob's two Craw Wurms (3 damage, survives), so only it is a legal target for Crushing Pain and the cast binds it unasked; the fresh Wurm is untouched (a mutation dropping the filter makes it a prompt).",
   "timeline": [
     {
