@@ -58,9 +58,10 @@ data AttackRequirement = MkAttackRequirement
     -- on that side.
     while :: Maybe Condition.Condition,
     -- | CR 508.1d's second shape where the condition is the DECLARATION itself:
-    -- the requirement binds only a declaration in which a creature this names
-    -- attacks, and every other declaration obeys it. War's Toll's "if a creature
-    -- an opponent controls attacks". Nothing is the unconditioned requirement.
+    -- the requirement binds a player's subject creatures only in a declaration
+    -- in which a creature this names and that player controls attacks. War's
+    -- Toll's "if a creature an opponent controls attacks, all creatures that
+    -- opponent controls attack". Nothing is the unconditioned requirement.
     --
     -- Unprinted: a value beside an `object` or beside RequirementArity.AnySubject,
     -- refused by Parun.Codec.AttackRequirement.
