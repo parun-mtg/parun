@@ -65,7 +65,9 @@
           "condition": {
             "type": "PlayerDrawsNthCard",
             "value": {
-              "player": "Opponent"
+              "player": {
+                "type": "Opponent"
+              }
             }
           },
           "modal": {

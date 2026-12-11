@@ -125,7 +125,9 @@
                                     "condition": {
                                       "type": "PlayerDrawsNthCard",
                                       "value": {
-                                        "player": "AnyPlayer"
+                                        "player": {
+                                          "type": "AnyPlayer"
+                                        }
                                       }
                                     },
                                     "modal": {

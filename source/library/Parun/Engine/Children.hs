@@ -1754,7 +1754,7 @@ triggerConditionChildren c condition = case condition of
               DiscardSubject.Discarder acts -> fmap DiscardSubject.Discarder (playerActsOnChildren c acts)
           )
       <*> triggerFrequency c HistoryRead.Discards frequency
-  TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard relation nth within exceptTurnBased) -> fmap (\step -> TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard relation nth step exceptTurnBased)) (traverse (stepBeginsChildren c) within)
+  TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth within exceptTurnBased) -> fmap (\step -> TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth step exceptTurnBased)) (traverse (stepBeginsChildren c) within)
   TriggerCondition.Attacks trigger -> fmap TriggerCondition.Attacks (attackTriggerChildren c trigger)
   TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role creature count batching while_) ->
     fmap

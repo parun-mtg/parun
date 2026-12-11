@@ -1584,15 +1584,15 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                                 )
                             )
                 _ -> False
-        -- CR 121.1: a card was DRAWN, by a player the relation admits, and it was that
+        -- CR 121.1: a card was DRAWN, by a player the scope admits, and it was that
         -- player's `nth` draw of the turn. The ordinal comes off the event, which
         -- Event.drawCard stamped from TurnRegisters.drawsThisTurn as the draw happened;
         -- CR 109.5 fixes "you" as the ability's controller (CR 603.3a), and an
         -- opponent is every other player for the reason a Discarder discard gives.
         --
-        -- The bearer is NOT part of the match, exactly as for a Discarder discard: Erudite
-        -- Wizard is a creature watching a library, and the card drawn is nothing to do
-        -- with it.
+        -- The bearer names a drawer only through the scope (Psychic Possession's
+        -- "enchanted opponent", CR 303.4b, as PlayerIsDealtDamage reads Grievous
+        -- Wound's); the card drawn is nothing to do with it.
         --
         -- Equality on the ordinal, which is what makes "your second card" fire once in
         -- a turn with five draws; no ordinal fires on every draw, one event per card
@@ -1609,9 +1609,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- `exceptFirstInDrawStep` drops the drawer's own CR 504.1 draw, read off
         -- the event as Parun.Engine.Replacement's DrawR arm reads its proposal
         -- (docs/decisions/which-draw-is-the-first-one-drawn-in-a-draw-step.md).
-        TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard relation nth within exceptTurnBased) -> case event of
+        TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth within exceptTurnBased) -> case event of
           GameEvent.Drew (Drew.MkDrew drawer ordinal turnBased) ->
-            PlayerRelation.holds (Game.teams gs) relation you drawer
+            PlayerEffect.inScopeWithin (Just bearer) (Just you) drawer you gs drawers
               && not (exceptTurnBased && turnBased)
               && case within of
                 Nothing -> maybe True (== ordinal) nth
