@@ -29,6 +29,7 @@ import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.GrandMelee as GrandMelee
+import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Setup as Setup
@@ -49,6 +50,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LoopTrail as LoopTrail
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PhasedOut as PhasedOut
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
@@ -144,6 +146,47 @@ spec s registry =
           -- turn begins.
           Spec.assertEqWith s "CR 807.4h this turn" (Game.inRangeOf (seat 3) (seat 5) conceded) False
           Spec.assertEqWith s "CR 807.4h the next turn" (fmap (Game.inRangeOf (seat 3) (seat 5)) (Maybe.listToMaybe (fmap snd (turnStates 1 conceded)))) (Just True)
+
+        -- CR 702.26n / 807.4c-d: of thirteen seats, seat 0 takes seat 1's Grizzly
+        -- Bears with Ray of Command, phases them out with Reality Ripple, and
+        -- concedes. Its marker passes to seat 1, which waits while seat 4 holds
+        -- another (CR 807.4d); meanwhile seat 8's passes to seat 9, whose untap
+        -- step runs. The Bears phase in at seat 1's untap step, after the turn
+        -- seat 0's would have begun
+        -- (docs/decisions/when-a-departed-grand-melee-players-turn-would-have-begun.md).
+        Spec.it s "CR 702.26n a departed player's next turn would have begun as the marker's next turn begins" $ do
+          forest <- S.printingOf s registry "Forest"
+          island <- S.printingOf s registry "Island"
+          bears <- S.printingOf s registry "Grizzly Bears"
+          command <- S.printingOf s registry "Ray of Command"
+          ripple <- S.printingOf s registry "Reality Ripple"
+          let (victim, withBears) = S.addPermanent bears (seat 1) (S.landsFor island (seat 0) 6 (melee forest 13))
+              (commandId, withCommand) = S.addHandCard command (seat 0) withBears
+              (rippleId, staged) = S.addHandCard ripple (seat 0) withCommand
+              aimed :: Prompt.Prompt r -> r
+              aimed p = case p of
+                Prompt.ChooseTargets _ _ _ sets -> S.preferring ((== Just victim) . Recipient.objectOf) sets
+                _ -> S.identityAnswer p
+              castAt spell gs = S.runPure aimed gs (S.cast (seat 0) spell >> Monad.void Stack.resolveTop)
+              gone = castAt rippleId (castAt commandId (untilPhase Phase.PrecombatMain staged))
+              conceded = S.departs Departure.Type.Conceded (seat 0) gone
+              drive n done =
+                let go budget gs
+                      | budget <= (0 :: Int) || done gs = gs
+                      | otherwise = go (budget - 1) (S.runPure S.identityAnswer (Engine.workOn n gs) (Engine.runUnit False))
+                 in go 400
+              markerAt pid underWay gs = any (\m -> TurnMarker.holder m == pid && TurnMarker.underWay m == underWay) (GameState.turnMarkers gs)
+              upkeepOf pid gs = any (\r -> TurnRegisters.activePlayer r == pid && TurnRegisters.phase r == Phase.Beginning BeginningStep.Upkeep) (Turn.runningRegisters gs)
+              waiting = drive 1 (markerAt (seat 1) False) conceded
+              nineUpkeep = drive 3 (upkeepOf (seat 9)) waiting
+              oneBegun = fmap snd (filter ((== seat 1) . fst . fst) (turnStates 2 nineUpkeep))
+              oneUpkeep = fmap (drive 1 (upkeepOf (seat 1))) oneBegun
+          Spec.assertEqWith s "it phased out under seat 0" (Phasing.phasedOutStatus victim gone) (Just (PhasedOut.Directly (seat 0)))
+          Spec.assertEqWith s "seat 1 owns it, so it stays when seat 0 concedes" (Phasing.isPhasedOut victim conceded) True
+          Spec.assertEqWith s "CR 807.4d seat 1 waits with seat 0's marker while seat 4 holds one" (markerAt (seat 1) False waiting, markerAt (seat 4) True waiting) (True, True)
+          Spec.assertEqWith s "seat 9 has untapped while seat 1 waits" (upkeepOf (seat 9) nineUpkeep, markerAt (seat 1) False nineUpkeep) (True, True)
+          Spec.assertEqWith s "CR 702.26n the Bears stay phased out through seat 9's untap step" (Set.member victim (GameState.battlefield nineUpkeep)) False
+          Spec.assertEqWith s "CR 702.26n the Bears phase in at seat 1's untap step" (fmap (Set.member victim . GameState.battlefield) oneUpkeep) [True]
 
         -- CR 807.4j's example: seat 0 casts Capture of Jingzhou ("Take an extra
         -- turn after this one."), then seat 1 concedes, which costs a marker, and
