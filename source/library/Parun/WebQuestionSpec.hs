@@ -40,6 +40,7 @@ import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Resolve.Common as Resolve.Common
+import qualified Parun.Engine.Resolve.Effect as Resolve.Effect
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Subtype as Engine.Subtype
@@ -81,6 +82,7 @@ import qualified Parun.Types.CounterKindFor as CounterKindFor
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.Decider as Decider
+import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Dividing as Dividing
@@ -135,6 +137,7 @@ import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
+import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Stop as Stop
 import qualified Parun.Types.Subtype as Subtype
@@ -2192,6 +2195,36 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     has "<div class=\"teammates\">"
     has "<span class=\"count team\" title=\"On Team 2 (CR 808.1)\"><span class=\"k\">Team 2</span></span>"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "teammate") (Html.toText (Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor S.carol start))))) "no team, no teammate"
+
+  -- CR 904.2a / 904.12b through Setup.newGame: carol alone brings a scheme
+  -- deck, then everyone does (Supervillain Rumble), then nobody does in a
+  -- game of two teams. Each seat head, as alice sees it, holds the Archenemy chip
+  -- in its team's place, or its team's chip.
+  Spec.it s "CR 904.2a the archenemy's seat head names it the archenemy, the others their team" $ do
+    forest <- S.printingOf s registry "Forest"
+    look <- S.printingOf s registry "Look Skyward and Despair"
+    let plain = Deck.fromCards (Map.singleton forest 20)
+        schemer = plain {Deck.sideDecks = Map.singleton SideDeck.Scheme (Map.singleton look 2)}
+        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
+        started setup decks = S.runPure S.identityAnswer setup (Setup.newGame (Resolve.Effect.performHandAction Resolve.Common.noSubgame) decks)
+        three alices bobs carols = started (Setup.emptyGame S.threePlayers) ((S.alice, alices) :| [(S.bob, bobs), (S.carol, carols)])
+        teams = Teams.MkTeams (Map.fromList [(S.alice, TeamId.MkTeamId 0), (S.bob, TeamId.MkTeamId 1)])
+        teamed =
+          let gs = Setup.emptyGame S.bothPlayers
+           in started (gs {GameState.match = (GameState.match gs) {MatchScope.settings = (MatchScope.settings (GameState.match gs)) {GameSettings.teams = teams}}}) ((S.alice, plain) :| [(S.bob, plain)])
+        -- Each seat head's chip naming its side, in page order: the
+        -- archenemy's, its team's, or neither.
+        chips gs =
+          fmap
+            ( \head' ->
+                if Text.isInfixOf (Text.pack "<span class=\"count archenemy\" title=\"An archenemy, who sets a scheme in motion on each of their turns (CR 904.2a, 904.9)\"><span class=\"k\">") head' && Text.isInfixOf (Text.pack "</svg> Archenemy</span>") head'
+                  then "Archenemy"
+                  else if Text.isInfixOf (Text.pack "class=\"count team\"") head' then "Team" else "neither"
+            )
+            (drop 1 (Text.Extra.splitOn ('<' :| "div class=\"seat-head") (Html.toText (Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor S.alice gs)))))
+    Spec.assertEqWith s "carol the archenemy, bob and alice the other team" (chips (three plain plain schemer)) ["Archenemy", "Team", "Team"]
+    Spec.assertEqWith s "CR 904.12b every player an archenemy" (chips (three schemer schemer schemer)) ["Archenemy", "Archenemy", "Archenemy"]
+    Spec.assertEqWith s "two teams and no archenemy" (chips teamed) ["Team", "Team"]
 
 -- | The sheet's Oracle text (Card.oracle) of the one battlefield object named,
 -- as the stop's active player reads it.
