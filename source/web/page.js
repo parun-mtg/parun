@@ -492,6 +492,39 @@ function pointerEnd(token) {
   return pile && centre(pile) ? pile : null;
 }
 
+// The part of an element its clipping ancestors (any overflow but visible,
+// such as a scrolled stack lane or battlefield) and the viewport leave in
+// view: its rect clamped into each one's padding box, so a part scrolled
+// out collapses onto the edge nearest it. Also the innermost such ancestor,
+// and whether nothing of the element was left in view.
+function shownRect(element) {
+  const rect = element.getBoundingClientRect();
+  let [left, top, right, bottom] = [rect.left, rect.top, rect.right, rect.bottom];
+  let clipper = null;
+  const clip = (x0, y0, x1, y1, clipsX, clipsY) => {
+    if (clipsX) [left, right] = [Math.min(Math.max(left, x0), x1), Math.min(Math.max(right, x0), x1)];
+    if (clipsY) [top, bottom] = [Math.min(Math.max(top, y0), y1), Math.min(Math.max(bottom, y0), y1)];
+  };
+  for (let box = element.parentElement; box && box !== document.body && box !== document.documentElement; box = box.parentElement) {
+    const style = getComputedStyle(box);
+    if (style.display === "contents") continue;
+    const clipsX = style.overflowX !== "visible";
+    const clipsY = style.overflowY !== "visible";
+    if (clipsX || clipsY) {
+      const outer = box.getBoundingClientRect();
+      const x0 = outer.left + box.clientLeft;
+      const y0 = outer.top + box.clientTop;
+      clip(x0, y0, x0 + box.clientWidth, y0 + box.clientHeight, clipsX, clipsY);
+      clipper ??= box;
+    }
+    // A fixed box escapes the clipping of the boxes it sits in.
+    if (style.position === "fixed") break;
+  }
+  clip(0, 0, innerWidth, innerHeight, true, true);
+  const hidden = (right - left) * (bottom - top) === 0 && rect.width * rect.height > 0;
+  return { rect: new DOMRect(left, top, right - left, bottom - top), clipper, hidden };
+}
+
 // Where the line from the rect's centre toward the point leaves the rect.
 function rectEdge(rect, toward) {
   const x = rect.left + rect.width / 2;
@@ -528,10 +561,10 @@ function drawPointers() {
     for (const [attribute, kind, proposed] of pointerKinds) {
       for (const source of scope.querySelectorAll(`[${attribute}]`)) {
         if (!centre(source)) continue;
-        const from = source.getBoundingClientRect();
+        const from = shownRect(source);
         for (const token of source.getAttribute(attribute).split(" ")) {
           const end = pointerEnd(token);
-          if (end && end !== source) lines.push([kind, proposed, from, end.getBoundingClientRect()]);
+          if (end && end !== source) lines.push([kind, proposed, from, shownRect(end)]);
         }
       }
     }
@@ -543,14 +576,34 @@ function drawPointers() {
   }
   const layer = pointerLayerFor();
   for (const old of layer.querySelectorAll(":scope > path")) old.remove();
-  for (const [kind, proposed, from, to] of lines) {
+  for (const [kind, proposed, source, end] of lines) {
+    const [from, to] = [source.rect, end.rect];
     const toCentre = { x: to.left + to.width / 2, y: to.top + to.height / 2 };
     const fromCentre = { x: from.left + from.width / 2, y: from.top + from.height / 2 };
-    const a = rectEdge(from, toCentre);
-    const b = rectEdge(to, fromCentre);
-    // A gentle bow, to one side of the straight line.
-    const bow = 0.18;
-    const c = { x: (a.x + b.x) / 2 - (b.y - a.y) * bow, y: (a.y + b.y) / 2 + (b.x - a.x) * bow };
+    // Both ends scrolled out past the same edge: nothing of it is in view.
+    if (source.hidden && end.hidden && Math.hypot(toCentre.x - fromCentre.x, toCentre.y - fromCentre.y) < 24) continue;
+    let a;
+    let b;
+    let c;
+    if (source.clipper !== null && source.clipper === end.clipper && Math.min(from.right, to.right) - Math.max(from.left, to.left) > 0) {
+      // Tiles in one column of one scrolled list (the stack): a loop out
+      // past their sides, on the side with room, rather than a short line
+      // across the tiles between them. The curve bulges half its control
+      // point's reach, so a narrow screen's loop stays on it.
+      const [leftmost, rightmost] = [Math.min(from.left, to.left), Math.max(from.right, to.right)];
+      const right = innerWidth - rightmost >= leftmost;
+      const room = right ? innerWidth - rightmost : leftmost;
+      a = { x: right ? from.right : from.left, y: fromCentre.y };
+      b = { x: right ? to.right : to.left, y: toCentre.y };
+      const reach = Math.max(8, Math.min(64, Math.max(32, Math.abs(b.y - a.y) / 2), 2 * (room - 4)));
+      c = { x: right ? rightmost + reach : leftmost - reach, y: (a.y + b.y) / 2 };
+    } else {
+      a = rectEdge(from, toCentre);
+      b = rectEdge(to, fromCentre);
+      // A gentle bow, to one side of the straight line.
+      const bow = 0.18;
+      c = { x: (a.x + b.x) / 2 - (b.y - a.y) * bow, y: (a.y + b.y) / 2 + (b.x - a.x) * bow };
+    }
     const path = document.createElementNS(svgNamespace, "path");
     path.setAttribute("class", proposed ? `${kind} proposed` : kind);
     path.setAttribute("d", `M${a.x} ${a.y}Q${c.x} ${c.y} ${b.x} ${b.y}`);
