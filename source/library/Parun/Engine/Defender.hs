@@ -51,9 +51,9 @@ defendingPlayers = Combat.defenders . (TurnRegisters.combat . GameState.turn)
 -- (Parun.Types.Combat's barred) included. defendingPlayers above is the
 -- attackable part, which every combat rule reads; this is for CR 802.2a's
 -- "defending player" with no attacking creature to resolve it, which the
--- controller chooses from the whole group (Yare). Parun.Engine.Turn.roleHolders
--- holds the definition, since Parun.Engine.Players reads it and sits below this
--- module.
+-- controller chooses from the whole group (Yare, Kusari-Gama).
+-- Parun.Engine.Turn.roleHolders holds the definition, since
+-- Parun.Engine.Players reads it and sits below this module.
 designatedPlayers :: GameState.GameState -> [PlayerId.PlayerId]
 designatedPlayers = Turn.roleHolders TurnRole.Defending
 

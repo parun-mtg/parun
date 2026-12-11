@@ -225,3 +225,4 @@ exist and on an entry the index misses.
 - [Whether Chaotic Aether's chaos roll is still a blank roll](whether-chaotic-aethers-chaos-roll-is-still-a-blank-roll.md)
 - [Which of Mirror March's flips Edgar's statement reaches](which-of-mirror-marchs-flips-edgars-statement-reaches.md)
 - [A resolution-time draw out of a face-down pile](a-resolution-time-draw-out-of-a-face-down-pile.md)
+- [When a defending player no attacker resolves is chosen](when-a-defending-player-no-attacker-resolves-is-chosen.md)

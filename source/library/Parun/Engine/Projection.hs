@@ -1821,11 +1821,12 @@ framedBySlots gs recipients context =
           -- creature's defending player (Kusari-Gama's damager). Exactly one, or
           -- none: the lint "CR 508.5 no card writes ControlledByRole Defending
           -- outside ..." admits only a damage trigger, binding one damager.
-          --
-          -- Not implemented: CR 506.2's defending player where no bound
-          -- creature is attacking (#12247).
+          -- With no bound creature attacking, CR 506.2's defending player, the
+          -- one CR 802.2a's controller chose as the ability resolved
+          -- (Parun.Engine.Resolve's chooseDefendingPlayer).
           Filter.defendingPlayers = case Filter.defendingPlayers context of
             [] -> case ListUtils.nubOrd (Maybe.mapMaybe (\oid -> Defender.defendingPlayerOf viewWithLastKnownAnywhere oid gs) (Set.toList (Foldable.fold objects))) of
+              [] -> foldMap Set.toList (Map.lookup Binding.chosenDefendingPlayers (Binding.playersBySlot recipients))
               [one] -> [one]
               _ -> []
             framed -> framed

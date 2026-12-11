@@ -4822,7 +4822,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- source's own "whenever this creature attacks" ability (Swathcutter Giant).
   -- Parun.Engine.Projection.framedBySlots answers for a source with no attack
   -- from the attacking creature its ability bound, so a damage trigger, which
-  -- binds its one damager (Kusari-Gama). A
+  -- binds its one damager (Kusari-Gama), and otherwise from the defending
+  -- player its controller chose as it resolved (Parun.Engine.Resolve's
+  -- chooseDefendingPlayer). A
   -- combat restriction GRANTED as a Rules ability is inForce's too, through
   -- Projection.grantedRuleAbilities (Veiled Serpent). Any OTHER position -- an
   -- Aura's or anthem's static, a search filter, another triggered ability -- goes

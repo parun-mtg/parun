@@ -1524,8 +1524,10 @@ data Context = MkContext
     -- defending player the controller could choose (Yare). Supplied by the caller for
     -- sourceMeasures' reason -- this module holds no game state and cannot read the
     -- combat record -- by Parun.Engine.SourceContext.framedWith for any framed
-    -- source, then by Parun.Engine.Target.admittedGiven for a target slot and by
-    -- Parun.Engine.CombatRestriction.inForce for a CR 508.1c gate.
+    -- source, then by Parun.Engine.Target.admittedGiven for a target slot, by
+    -- Parun.Engine.CombatRestriction.inForce for a CR 508.1c gate and by
+    -- Parun.Engine.Projection.framedBySlots for a resolving ability, off the
+    -- creature it bound or the player its controller chose (CR 802.2a).
     --
     -- LAZY like sourceMeasures, and load-bearingly so: filling it costs a
     -- control-grant walk, and no filter that omits the atom ever forces it.

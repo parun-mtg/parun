@@ -560,6 +560,7 @@ historyReads =
       Mentions.history = Set.singleton,
       Mentions.prevention = Set.empty,
       Mentions.sourceLinks = Set.empty,
+      Mentions.defending = Set.empty,
       Mentions.melded = id
     }
 
