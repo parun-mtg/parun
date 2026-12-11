@@ -99,7 +99,6 @@ exist and on an entry the index misses.
 - [Whether no cards exiled with All Good Things... share a card type](whether-no-cards-exiled-with-all-good-things-share-a-card-type.md)
 - [One creature per opponent for Nihiloor](one-creature-per-opponent-for-nihiloor.md)
 - [Whether an attach to the host it is already on can be chosen](whether-an-attach-to-the-host-it-is-already-on-can-be-chosen.md)
-- [Which board an entry inside a batch collects replacement effects from](which-board-an-entry-inside-a-batch-collects-replacement-effects-from.md)
 - [Whose mana value Runadi's X reads](whose-mana-value-runadis-x-reads.md)
 - [How a mana of any type rider combines with an only-clause](how-a-mana-of-any-type-rider-combines-with-an-only-clause.md)
 - [What moved a madness card](what-moved-a-madness-card.md)

@@ -1,6 +1,6 @@
 {
-  "description": "CR 611.2c Maddening Imp: alice's non-Wall creatures must attack, and each of them that did not is destroyed at the end step, even one bob has since taken",
-  "note": "docs/decisions/which-creatures-are-those-creatures-after-a-forced-attack-on-a-class.md. The Bears are tapped and cannot attack. Ray of Command then hands them to bob until end of turn, so at the end step they are no longer the active player's: they are destroyed as one of \"those creatures\". The Wall is excluded, the Piker attacked, and carol's Hill Giant was never the active player's.",
+  "description": "CR 611.2c Maddening Imp: alice's non-Wall creatures must attack, and each of them that did not is destroyed at the end step, even one bob has since taken or one alice cast since",
+  "note": "docs/decisions/which-creatures-are-those-creatures-after-a-forced-attack-on-a-class.md. The Bears are tapped and cannot attack. Ray of Command then hands them to bob until end of turn, so at the end step they are no longer the active player's: they are destroyed as one of \"those creatures\". Savannah Lions, cast after the ability resolved, cannot attack and is destroyed as one of the active player's creatures at the end step. The Wall is excluded, the Piker attacked, and carol's Hill Giant was never the active player's.",
   "board": {
     "active": "alice",
     "step": "Upkeep",
@@ -10,8 +10,10 @@
         "battlefield": [
           { "card": "Goblin Piker", "label": "piker", "ready": true },
           { "card": "Wall of Wood", "label": "wall", "ready": true },
-          { "card": "Grizzly Bears", "label": "bears", "ready": true, "tapped": true }
+          { "card": "Grizzly Bears", "label": "bears", "ready": true, "tapped": true },
+          { "card": "Plains", "label": "p1" }
         ],
+        "hand": [{ "card": "Savannah Lions", "label": "lions" }],
         "library": [{ "card": "Island" }]
       },
       {
@@ -35,6 +37,9 @@
   },
   "timeline": [
     { "turn": 1, "step": "Upkeep", "player": "bob", "do": { "Activate": { "object": "$imp", "ability": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$lions", "mana": ["$p1"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass" },
     { "turn": 1, "step": "DeclareAttackers", "player": "alice", "refuse": { "Attack": [] } },
     { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$piker"] } },
     { "turn": 1, "step": "DeclareAttackers", "player": "alice", "source": "$piker", "do": { "ChooseAttackTarget": "$bob" } },
@@ -43,6 +48,7 @@
     { "turn": 1, "step": "EndStep", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Grizzly Bears", "count": 1 } } },
     { "turn": 1, "step": "EndStep", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Wall of Wood", "count": 1 } } },
     { "turn": 1, "step": "EndStep", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Goblin Piker", "count": 1 } } },
-    { "turn": 1, "step": "EndStep", "player": "alice", "check": { "Count": { "player": "carol", "zone": "Battlefield", "card": "Hill Giant", "count": 1 } } }
+    { "turn": 1, "step": "EndStep", "player": "alice", "check": { "Count": { "player": "carol", "zone": "Battlefield", "card": "Hill Giant", "count": 1 } } },
+    { "turn": 1, "step": "EndStep", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Savannah Lions", "count": 1 } } }
   ]
 }

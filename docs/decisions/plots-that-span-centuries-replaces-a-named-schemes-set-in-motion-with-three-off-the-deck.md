@@ -4,7 +4,8 @@
   Echoes says "set that scheme in motion again". Which three schemes are set in
   motion instead?
 - **Rules**: CR 614.1a, 614.6, 701.32b, 701.32c, 904.9; CR of 2026-11-06.
-  Neither card has a ruling on it.
+  My Laughter Echoes' one ruling, of 2017-06-13, is on timing only; Plots That
+  Span Centuries has none.
 - **Decision**: The top three of the scheme deck, one at a time. "Set three
   schemes in motion" names none, as CR 904.9's action names none, and the
   replaced event never happens (CR 614.6), so that scheme is not set in motion

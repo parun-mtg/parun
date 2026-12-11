@@ -4085,9 +4085,9 @@ apply settle batch applied batchPrevented candidate event =
 -- the containing event began. CR 616.1g recognizes an entry like this as an
 -- event CONTAINED within another rather than a second member of the batch, but
 -- speaks only to the ORDER the two events' effects are chosen in, not to which
--- board each collects from. That a contained event keeps its own footing is
--- this engine's reading, resting on CR 614.12; no rule states it outright.
--- docs/decisions/which-board-an-entry-inside-a-batch-collects-replacement-effects-from.md.
+-- board each collects from. CR 614.12 has the entering permanent's own
+-- replacement effects apply to it, and the pre-batch board does not hold it;
+-- proved by copy/cr-614-12-a-clone-reanimated-by-a-sweep-collects-its-own-copy-effect-from-the-live-board.
 runEntry :: Settle.Settle -> Maybe Zone.Zone -> Maybe EntryOrigin.EntryOrigin -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game (Maybe EntryRefusal.EntryRefusal)
 runEntry settle diverting origin given oid = do
   -- CR 608.2f / 614.12: inside one action (`together`), what an EARLIER call

@@ -17,6 +17,9 @@
   replacement turning it with no player acting, so Growing Dread never sees it:
   the ruling has a player turn it.
 - **Site**: `Parun.Engine.Event.Core.turnFaceUpByStatus`, proved by the scenario
-  `cr-614-1a-growing-dread-counts-a-masked-craw-wurm-alice-s-mask-turns-face-up`;
-  no scenario changes the creature's control.
+  `cr-614-1a-growing-dread-counts-a-masked-craw-wurm-alice-s-mask-turns-face-up`
+  against nobody, and by
+  `cr-708-7-growing-dread-counts-a-masked-craw-wurm-its-new-controller-turns-face-up`
+  against the Mask's controller: Harmless Offering gives bob the Wurm, and bob's
+  Growing Dread triggers.
 - **Issue**: #7904.
