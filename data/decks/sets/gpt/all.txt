@@ -1,0 +1,165 @@
+1 Absolver Thrull
+1 Abyssal Nocturnus
+1 Aetherplasm
+1 Agent of Masks
+1 Angel of Despair
+1 Battering Wurm
+1 Beastmaster's Magemark
+1 Belfry Spirit
+1 Benediction of Moons
+1 Bioplasm
+1 Blind Hunter
+1 Bloodscale Prowler
+1 Borborygmos
+1 Burning-Tree Bloodscale
+1 Burning-Tree Shaman
+1 Castigate
+1 Caustic Rain
+1 Cerebral Vortex
+1 Conjurer's Ban
+1 Crash Landing
+1 Cremate
+1 Cry of Contrition
+1 Cryptwailing
+1 Crystal Seer
+1 Culling Sun
+1 Daggerclaw Imp
+1 Debtors' Knell
+1 Djinn Illuminatus
+1 Douse in Gloom
+1 Droning Bureaucrats
+1 Drowned Rusalka
+1 Dryad Sophisticate
+1 Dune-Brood Nephilim
+1 Earth Surge
+1 Electrolyze
+1 Exhumer Thrull
+1 Fencer's Magemark
+1 Feral Animist
+1 Frazzle
+1 Gatherer of Graces
+1 Gelectrode
+1 Ghor-Clan Bloodscale
+1 Ghor-Clan Savage
+1 Ghost Council of Orzhova
+1 Ghost Warden
+1 Ghostway
+1 Giant Solifuge
+1 Gigadrowse
+1 Glint-Eye Nephilim
+1 Goblin Flectomancer
+1 Godless Shrine
+1 Graven Dominator
+1 Gristleback
+1 Gruul Guildmage
+1 Gruul Nodorog
+1 Gruul Scrapper
+1 Gruul Signet
+1 Gruul Turf
+1 Gruul War Plow
+1 Guardian's Magemark
+1 Harrier Griffin
+1 Hatching Plans
+1 Hissing Miasma
+1 Hypervolt Grasp
+1 Infiltrator's Magemark
+1 Ink-Treader Nephilim
+1 Invoke the Firemind
+1 Izzet Boilerworks
+1 Izzet Chronarch
+1 Izzet Guildmage
+1 Izzet Signet
+1 Killer Instinct
+1 Leap of Flame
+1 Leyline of Lifeforce
+1 Leyline of Lightning
+1 Leyline of Singularity
+1 Leyline of the Meek
+1 Leyline of the Void
+1 Lionheart Maverick
+1 Living Inferno
+1 Martyred Rusalka
+1 Mimeofacture
+1 Mizzium Transreliquat
+1 Moratorium Stone
+1 Mortify
+1 Mourning Thrull
+1 Necromancer's Magemark
+1 Niv-Mizzet, the Firemind
+1 Nivix, Aerie of the Firemind
+1 Ogre Savant
+1 Order of the Stars
+1 Orzhov Basilica
+1 Orzhov Euthanist
+1 Orzhov Guildmage
+1 Orzhov Pontiff
+1 Orzhov Signet
+1 Orzhova, the Church of Deals
+1 Ostiary Thrull
+1 Parallectric Feedback
+1 Petrahydrox
+1 Petrified Wood-Kin
+1 Pillory of the Sleepless
+1 Plagued Rusalka
+1 Poisonbelly Ogre
+1 Predatory Focus
+1 Primeval Light
+1 Pyromatics
+1 Quicken
+1 Rabble-Rouser
+1 Repeal
+1 Restless Bones
+1 Revenant Patriarch
+1 Rumbling Slum
+1 Runeboggle
+1 Sanguine Praetor
+1 Savage Twister
+1 Scab-Clan Mauler
+1 Schismotivate
+1 Scorched Rusalka
+1 Seize the Soul
+1 Shadow Lance
+1 Shattering Spree
+1 Shrieking Grotesque
+1 Siege of Towers
+1 Silhana Ledgewalker
+1 Silhana Starfletcher
+1 Sinstriker's Will
+1 Skarrg, the Rage Pits
+1 Skarrgan Firebird
+1 Skarrgan Pit-Skulk
+1 Skarrgan Skybreaker
+1 Skeletal Vampire
+1 Sky Swallower
+1 Skyrider Trainee
+1 Smogsteed Rider
+1 Souls of the Faultless
+1 Spelltithe Enforcer
+1 Starved Rusalka
+1 Steam Vents
+1 Steamcore Weird
+1 Stitch in Time
+1 Stomping Ground
+1 Storm Herd
+1 Stratozeppelid
+1 Streetbreaker Wurm
+1 Sword of the Paruns
+1 Teysa, Orzhov Scion
+1 Thunderheads
+1 Tibor and Lumia
+1 Tin Street Hooligan
+1 To Arms!
+1 Torch Drake
+1 Train of Thought
+1 Ulasht, the Hate Seed
+1 Vacuumelt
+1 Vedalken Plotter
+1 Vertigo Spawn
+1 Wee Dragonauts
+1 Wild Cantor
+1 Wildsize
+1 Witch-Maw Nephilim
+1 Withstand
+1 Wreak Havoc
+1 Wurmweaver Coil
+1 Yore-Tiller Nephilim
