@@ -41,8 +41,11 @@
                                 "type": "Members"
                               },
                               "filter": {
-                                "type": "And",
-                                "value": []
+                                "type": "HeldBy",
+                                "value": {
+                                  "holder": "Controller",
+                                  "relation": "You"
+                                }
                               },
                               "scope": {
                                 "type": "InZone",
