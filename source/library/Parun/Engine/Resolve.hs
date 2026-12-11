@@ -1068,13 +1068,16 @@ resolveChosenModes runSubgame stackId srcId modes = do
 -- Asked only of text reading the role, and elided at one defending player
 -- (Game.chooseAmong). As the ability resolves rather than as it is put on the
 -- stack: docs/decisions/when-a-defending-player-no-attacker-resolves-is-chosen.md.
+-- Only players still in the game (CR 102.1, 800.4a) and in the controller's
+-- range of influence (CR 801.5a), through Players.table.
 chooseDefendingPlayer :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> [Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Game.Type.Game ()
 chooseDefendingPlayer stackId srcId controller modes = do
   gs <- State.get
   let bindings = Slots.resolvingBindings stackId gs
       framed = Projection.framedByBindings gs bindings (Projection.sourceContext gs (Just controller) srcId)
   Monad.when (any Mentions.readsDefendingPlayer modes && Map.notMember Binding.chosenDefendingPlayers bindings && null (Filter.defendingPlayers framed)) $ do
-    picked <- Players.chooseOne controller srcId Nothing (Defender.designatedPlayers gs)
+    let legal = Players.table (Just controller) gs
+    picked <- Players.chooseOne controller srcId Nothing (filter (\pid -> elem pid legal) (Defender.designatedPlayers gs))
     Monad.forM_ picked (State.modify' . Common.overHolderBindings stackId . Map.insert Binding.chosenDefendingPlayers . Binding.toPlayer)
 
 -- CR 608.2n / 608.2i: file this resolution against the ability that is
