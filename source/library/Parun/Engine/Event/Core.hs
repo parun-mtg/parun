@@ -2578,8 +2578,9 @@ apply settle batch applied batchPrevented candidate event =
           -- No `setShield` and no arithmetic written back, for CR 615.10's reason one
           -- rule over: CR 702.64b renews the ceiling per source and per time, so a
           -- countdown's remainder would be the wrong state to keep. What the row
-          -- already stopped of this source's damage to this recipient in the batch
-          -- comes off the ceiling instead (Replacement.ceilingLeft), proved by the
+          -- already stopped of this source's damage to this recipient (to any, for
+          -- a CeilingSpan.AcrossRecipients row) in the batch comes off the ceiling
+          -- instead (Replacement.ceilingLeft), proved by the
           -- scenario lymph-sliver-absorbs-1-of-earthquake-once-though-pariah-adds-to-it.
           --
           -- The ceiling is read HERE, as this event would happen (CR 615.1), against
