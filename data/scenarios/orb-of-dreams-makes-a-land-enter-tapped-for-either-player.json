@@ -1,0 +1,9 @@
+{
+  "description": "CR 614.12: Orb of Dreams makes every permanent enter tapped, whoever controls it",
+  "note": "Alice plays Mountain and bob's turn-two Forest enters tapped too; with the Orb gone neither would be.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Orb of Dreams"}], "hand": [{"card": "Mountain"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [], "hand": [{"card": "Forest"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"PlayLand": "Mountain"}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "Mountain", "tapped": true}}}
+  ]
+}
