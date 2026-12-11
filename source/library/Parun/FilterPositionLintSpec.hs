@@ -3098,7 +3098,6 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Chandra, Pyrogenius", 1), -- its -10, Flame Wave's sentence
         ("Chandra's Fury", 1), -- its damage's object, Flame Wave's sentence
         ("Angrath, Minotaur Pirate", 1), -- its +2's damage object, Flame Wave's sentence
-        ("Kusari-Gama", 1), -- its trigger's damage object, relative to the blocking creature's controller
         ("Necrotic Plague", 1), -- its trigger's target slot, relative to the dead creature's controller
         ("Confusion in the Ranks", 1), -- its trigger's target slot, relative to the entering permanent's controller
         ("Grand Ossuary", 1), -- its death trigger's target slot, Necrotic Plague's shape
@@ -4796,13 +4795,16 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             }
     Spec.assertEqWith s "a planted atom is seen" (atoms planted) 1
   -- CR 508.5's atom is answerable only where the CONTEXT supplies a defending
-  -- player, and three callers fill Filter.Context.defendingPlayers:
+  -- player, and four callers fill Filter.Context.defendingPlayers:
   -- Parun.Engine.Target.admittedGiven for a target slot (CR 702.39a's provoke,
   -- Sensational Spider-Man, Yare), Parun.Engine.CombatRestriction.inForce for a
   -- CR 508.1c gate (Armored Galleon) and Parun.Engine.SourceContext.framedWith,
   -- which answers only for a source that is itself attacking or was removed from
   -- combat, so a static ability affecting just its source (Gaea's Liege) and the
-  -- source's own "whenever this creature attacks" ability (Swathcutter Giant). A
+  -- source's own "whenever this creature attacks" ability (Swathcutter Giant).
+  -- Parun.Engine.Projection.framedBySlots answers for a source with no attack
+  -- from the attacking creature its ability bound, so a damage trigger, which
+  -- binds its one damager (Kusari-Gama). A
   -- combat restriction GRANTED as a Rules ability is inForce's too, through
   -- Projection.grantedRuleAbilities (Veiled Serpent). Any OTHER position -- an
   -- Aura's or anthem's static, a search filter, another triggered ability -- goes
@@ -4810,7 +4812,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- what it sweeps is the atom outside a combat restriction and those abilities,
   -- by re-encoding each face with those dropped, and outside a mode's target slot
   -- or a granted combat restriction, by subtracting what each holds.
-  Spec.it s "CR 508.5 no card writes ControlledByRole Defending outside a combat restriction, an ability of its own attacking source or a target slot" $ do
+  Spec.it s "CR 508.5 no card writes ControlledByRole Defending outside a combat restriction, an ability of its own attacking source, a damage trigger or a target slot" $ do
     let needle = atomJson (Filter.Type.ControlledByRole TurnRole.Defending)
         atoms c = occurrences needle (CardSpec.encodeFace c)
         inSlots c =
@@ -4820,12 +4822,13 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 pure (occurrences needle (atomJson f))
             )
         onItsSource ability = StaticAbility.affected ability == Affected.Matching Filter.Type.IsSource
-        onItsAttack ability = case TriggeredAbility.condition ability of
+        framedTrigger ability = case TriggeredAbility.condition ability of
           TriggerCondition.Attacks (AttackTrigger.Attacker trigger) -> AttackerTrigger.creature trigger == Filter.Type.IsSource
+          TriggerCondition.DealsDamage {} -> True
           _ -> False
         granted = occurrences needle . Codec.encode (GrantedAbility.Codec.codec Card.codec) . GrantedAbility.Rules
         inGrantedGates c = sum (fmap (\rules -> granted rules - granted rules {RuleAbilities.combatRestrictions = []}) (CardSpec.grantedRuleAbilities c))
-        elsewhere c = let bare = c {Face.combatRestrictions = [], Face.staticAbilities = filter (not . onItsSource) (Face.staticAbilities c), Face.triggeredAbilities = filter (not . onItsAttack) (Face.triggeredAbilities c)} in atoms bare - inSlots bare - inGrantedGates bare
+        elsewhere c = let bare = c {Face.combatRestrictions = [], Face.staticAbilities = filter (not . onItsSource) (Face.staticAbilities c), Face.triggeredAbilities = filter (not . framedTrigger) (Face.triggeredAbilities c)} in atoms bare - inSlots bare - inGrantedGates bare
         -- Only a face whose encoding holds the atom can hold it elsewhere.
         offenders = fmap fst (filter (any (\c -> CardSpec.surveyedMayHold needle c && occurrences needle (CardSpec.surveyedEncoding c) /= 0 && elsewhere (CardSpec.surveyedFace c) /= 0) . snd) pool)
     Spec.assertEqWith s "the atom is the engine's alone outside a gate" (fmap (S.nameOf . Printing.card) offenders) []
@@ -4883,6 +4886,14 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "the Serpent's granted gate carries the atom" (atoms serpentFace) 1
     Spec.assertEqWith s "and as a granted gate it is accepted" (elsewhere serpentFace) 0
     Spec.assertEqWith s "and in a granted counter restriction it is not" (elsewhere grantedCounter) 1
+    -- Seven: Kusari-Gama's damage trigger carries the atom and is accepted, and
+    -- the same effect as a static's affected set is not.
+    gama <- S.printingOf s registry "Kusari-Gama"
+    let gamaFace = S.combinedFace gama
+        asStatic = gamaFace {Face.triggeredAbilities = [], Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching (Filter.Type.ControlledByRole TurnRole.Defending)) Nothing]}
+    Spec.assertEqWith s "Kusari-Gama's trigger carries the atom" (atoms gamaFace) 1
+    Spec.assertEqWith s "and on a damage trigger it is accepted" (elsewhere gamaFace) 0
+    Spec.assertEqWith s "and outside it it is not" (elsewhere asStatic) 1
   -- CR 802.2a: a source with no attack chooses its defending player through
   -- the targets (Parun.Engine.Target.targetsChoseDefending), which settles the
   -- choice only where a slot's filter conjoins the atom. Anywhere else in a

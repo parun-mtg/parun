@@ -33,6 +33,7 @@ import qualified Parun.Engine.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Count as Count
+import qualified Parun.Engine.Defender as Defender
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
@@ -1814,7 +1815,20 @@ framedBySlots gs recipients context =
           -- CR 601.2i: every spell any player cast this turn, as it became cast
           -- (CR 608.2i), so one since countered or still on the stack counts
           -- alike (Twinning Glass).
-          Filter.castViews = Seq.fromList (Maybe.mapMaybe (Count.snapshotView lastKnown context gs (EventShape.SpellCast CastWindow.ThisTurn) . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
+          Filter.castViews = Seq.fromList (Maybe.mapMaybe (Count.snapshotView lastKnown context gs (EventShape.SpellCast CastWindow.ThisTurn) . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))),
+          -- CR 508.5's second case, for a source with no attack of its own: an
+          -- ability referring to an attacking creature it has bound means that
+          -- creature's defending player (Kusari-Gama's damager). Exactly one, or
+          -- none: the lint "CR 508.5 no card writes ControlledByRole Defending
+          -- outside ..." admits only a damage trigger, binding one damager.
+          --
+          -- Not implemented: CR 506.2's defending player where no bound
+          -- creature is attacking (#12247).
+          Filter.defendingPlayers = case Filter.defendingPlayers context of
+            [] -> case ListUtils.nubOrd (Maybe.mapMaybe (\oid -> Defender.defendingPlayerOf viewWithLastKnownAnywhere oid gs) (Set.toList (Foldable.fold objects))) of
+              [one] -> [one]
+              _ -> []
+            framed -> framed
         }
 
 -- CR 903.3e: `context` with the creature types of the perspective player's
