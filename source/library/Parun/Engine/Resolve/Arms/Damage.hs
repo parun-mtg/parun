@@ -1182,7 +1182,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                         -- no answer breaks the total and the engine never
                         -- picks the find. Game.pickCounted's posture. The
                         -- scenarios protean-hulk-* are the proof.
-                        | Maybe.isJust total -> Game.pickWithin (\fits -> Game.chooseUpTo (flip List.elem) (Just 1) fits (Prompt.Search decider searcher fits 1)) (withinTotal gs) (Just capHere) matches
+                        | Maybe.isJust total -> Game.pickWithin (\room_ -> Game.chooseUpTo (flip List.elem) (Just 1) room_ (Prompt.Search decider searcher room_ 1)) (withinTotal gs) (Just capHere) matches
                         | otherwise -> ask Set.empty
                 -- CR 701.23a: every card found is one the filter admits.
                 -- Filtered, not trusted, deduplicated, and truncated to the cap:

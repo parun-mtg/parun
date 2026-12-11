@@ -35,20 +35,8 @@
             "label": "wurm"
           },
           {
-            "card": "Endless One",
-            "label": "endless"
-          },
-          {
             "card": "Hill Giant",
             "label": "giant"
-          },
-          {
-            "card": "Grizzly Bears",
-            "label": "bears"
-          },
-          {
-            "card": "Llanowar Elves",
-            "label": "elves"
           },
           {
             "card": "Forest",
@@ -84,7 +72,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 608.2d, 701.23a: a repeated answer naming two cards to Protean Hulk's one-card ask finds neither, the engine picking none of them",
-  "note": "Craw Wurm and Hill Giant together pass both the ask's count of 1 and the total of 6. The answer is refused, then repeated; the repeat is taken as the decline every ask admits, so neither enters whichever is named first. Its twin names them in the other order.",
+  "note": "Craw Wurm's 6 and Hill Giant's 4 together pass both the ask's count of 1 and the total of 6, and either alone leaves no room for the other. The answer is refused, then repeated; the repeat is taken as the decline every ask admits, so neither enters whichever is named first. Its twin names them in the other order.",
   "timeline": [
     {
       "do": {
@@ -123,17 +111,11 @@
             "offer": {
               "from": [
                 "$wurm",
-                "$endless",
-                "$giant",
-                "$bears",
-                "$elves"
+                "$giant"
               ],
               "names": [
                 "Craw Wurm",
-                "Endless One",
-                "Hill Giant",
-                "Grizzly Bears",
-                "Llanowar Elves"
+                "Hill Giant"
               ],
               "count": 1
             }
@@ -174,16 +156,53 @@
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1,
+      "check": {
+        "View": {
+          "is": {
+            "kind": "Shuffle",
+            "offer": null
+          },
+          "of": "Prompt"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Craw Wurm",
+          "count": 0,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Hill Giant",
+          "count": 0,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
       "do": {
         "Answer": {
           "prompt": "Shuffle",
           "with": [
             "$colossus",
             "$wurm",
-            "$endless",
             "$giant",
-            "$bears",
-            "$elves",
             "$forest"
           ]
         }
