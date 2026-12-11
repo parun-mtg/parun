@@ -52,10 +52,10 @@ common warnings
     -Wno-missing-role-annotations
     -Wno-prepositive-qualified-module
 
-  -- GHC 10, the Wasm build's, warns at every call that defaults to an empty
-  -- call stack. The specs carry HasCallStack up to Parun.Executable.main;
-  -- library calls into base, text and exceptions still default (#10731).
-  -- Older GHCs reject the flag, so only the Wasm job will check it.
+  -- GHC 10 warns at every call that defaults to an empty call stack. The
+  -- specs carry HasCallStack up to Parun.Executable.main; library calls into
+  -- base, text and exceptions still default (#10731). Older GHCs, every build's
+  -- today, reject the flag.
   if impl(ghc >=10)
     ghc-options: -Wno-defaulted-callstack
 
@@ -4005,7 +4005,7 @@ library
       Parun.Entropy.Draw
 
   if arch(wasm32)
-    build-depends: ghc-experimental ^>=9.1003.0
+    build-depends: ghc-experimental ^>=9.1204.0
     hs-source-dirs: source/libraries/trustworthy-wasm
     -- cabal-gild: discover source/libraries/trustworthy-wasm
     exposed-modules:

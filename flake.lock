@@ -43,11 +43,11 @@
         "ghc-wasm-meta": "ghc-wasm-meta"
       },
       "locked": {
-        "lastModified": 1796863253,
-        "narHash": "sha256-c0cTKuCqT4vc8isFHfihZ7PowO2ghM1DsPVkNCxGoi8=",
+        "lastModified": 1796944109,
+        "narHash": "sha256-abDINkRaLxIq/vI8jXqcjnIhQI9FxS1zSG97bnPRafs=",
         "owner": "tfausak",
         "repo": "ghc-int-native-nix",
-        "rev": "ab0558ac89b8c383e8c1bd832607d5eda404e5a0",
+        "rev": "0d9064f93ad5b94b3b347c215edef2e69c12f753",
         "type": "github"
       },
       "original": {

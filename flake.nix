@@ -118,7 +118,7 @@
           ci = pkgs.mkShell {
             nativeBuildInputs = [
               pkgs.cabal-install
-              (native.ghc-musl-native-9_10 or native.ghc-darwin-native-9_10 or pkgs.ghc)
+              (native.ghc-musl-native-9_12 or native.ghc-darwin-native-9_12 or pkgs.ghc)
             ];
           };
 
@@ -133,7 +133,7 @@
               hash = "sha256-lfKZk1ZFchBCqon+Pr+PoT1Kb6Hq8O+0NKsalWEfCnI=";
             };
 
-            nativeBuildInputs = [ native.all_native_9_10 ];
+            nativeBuildInputs = [ native.all_native_9_12 ];
           };
         in
         {
@@ -167,7 +167,7 @@
             '';
           };
         }
-        // nixpkgs.lib.optionalAttrs (native ? ghc-musl-native-9_10) {
+        // nixpkgs.lib.optionalAttrs (native ? ghc-musl-native-9_12) {
           static = ci;
         }
       );
