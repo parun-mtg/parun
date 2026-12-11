@@ -3405,7 +3405,8 @@ withCost keyword cost = case keyword of
                        { MoveCardsFromGraveyard.count = CostAmount.Fixed count,
                          MoveCardsFromGraveyard.whichCards = Filter.And [],
                          MoveCardsFromGraveyard.destination = CostDestination.Exile,
-                         MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You
+                         MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You,
+                         MoveCardsFromGraveyard.sharing = Nothing
                        }
                  ]
         }

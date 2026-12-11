@@ -6,6 +6,7 @@ import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayerScope as PlayerScope
+import qualified Parun.Types.Trait as Trait
 
 -- | The payload of Parun.Types.CostComponent's MoveCardsFromGraveyard arm
 -- (#1305): this many matching cards from the named players' graveyards, exiled
@@ -27,6 +28,10 @@ data MoveCardsFromGraveyard keyword = MkMoveCardsFromGraveyard
     -- from -- Headless Skaab's "your graveyard", or any graveyard where the
     -- card is named instead (Lamplight Phoenix's "exile it", which a stolen
     -- Phoenix's controller reaches in its owner's graveyard).
-    players :: PlayerScope.PlayerScope
+    players :: PlayerScope.PlayerScope,
+    -- | What the cards must hold in common, if anything -- Jötun Grunt's "from
+    -- a single graveyard" is Trait.Owner (CR 400.3).
+    -- Parun.Types.DiscardCards' field, for its reason.
+    sharing :: Maybe Trait.Trait
   }
   deriving (Eq, Ord, Show)

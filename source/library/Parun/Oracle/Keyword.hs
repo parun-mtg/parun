@@ -651,6 +651,6 @@ numberedCostedKeywords =
 -- than the source.
 otherCards :: CostComponent.CostComponent k -> CostComponent.CostComponent k
 otherCards c = case c of
-  CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard n f end scope) ->
-    CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard n (Filter.Type.And [Filter.Type.Not Filter.Type.IsSource, f]) end scope)
+  CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard n f end scope sharing) ->
+    CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard n (Filter.Type.And [Filter.Type.Not Filter.Type.IsSource, f]) end scope sharing)
   _ -> c

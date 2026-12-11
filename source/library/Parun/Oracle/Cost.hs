@@ -225,12 +225,15 @@ component self named c =
             Just Trait.CreatureType -> [Text.pack " that share a creature type"]
             Just _ -> []
           [verb <> turned <> shared]
-        CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed n) f destination scope) -> do
+        CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed n) f destination scope sharing) -> do
           p <- Filter.phrase f named
           moved <- some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] []))
-          case (destination, scope) of
-            (CostDestination.Exile, PlayerScope.Related PlayerRelation.You) -> [Text.pack "Exile " <> moved <> Text.pack " from your graveyard"]
-            (CostDestination.LibraryBottom, PlayerScope.Related PlayerRelation.You) -> [Text.pack "Put " <> moved <> Text.pack " from your graveyard on the bottom of your library"]
+          case (destination, scope, sharing) of
+            (CostDestination.Exile, PlayerScope.Related PlayerRelation.You, Nothing) -> [Text.pack "Exile " <> moved <> Text.pack " from your graveyard"]
+            (CostDestination.LibraryBottom, PlayerScope.Related PlayerRelation.You, Nothing) -> [Text.pack "Put " <> moved <> Text.pack " from your graveyard on the bottom of your library"]
+            -- Night Soil's and Jötun Grunt's "from a single graveyard" (CR 400.3).
+            (CostDestination.Exile, PlayerScope.Related PlayerRelation.AnyPlayer, Just Trait.Owner) | n > 1 -> [Text.pack "Exile " <> moved <> Text.pack " from a single graveyard"]
+            (CostDestination.LibraryBottom, PlayerScope.Related PlayerRelation.AnyPlayer, Just Trait.Owner) | n > 1 -> [Text.pack "Put " <> moved <> Text.pack " from a single graveyard on the bottom of their owner's library"]
             _ -> []
         CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand (CostAmount.Fixed n) f destination) -> do
           p <- Filter.phrase f named
