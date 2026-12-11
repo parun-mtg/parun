@@ -992,10 +992,11 @@ cappedWalkOffends mode =
    in ((not (Set.null (Target.apartSlots split slots)) || not (null (Target.crowdedPairs declared slots))) && any wide (Map.keys slots))
         || (Map.size slots > 1 && any (\(name, slot) -> differing slot && wide name) (Map.toList slots))
 
--- Every modal a face carries, printed or granted, against cappedWalkOffends.
+-- A face's spell against cappedWalkOffends: castAimable prices a spell's
+-- aimings alone, so an ability's slots (Yosei, the Morning Star's trigger)
+-- never reach the capped walk.
 cappedWalkCardOffends :: Face.Face Card.Type.Card -> Bool
-cappedWalkCardOffends face =
-  any (any cappedWalkOffends . Modal.modes) (CardSpec.faceModals face <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face))
+cappedWalkCardOffends face = any cappedWalkOffends (Modal.modes (Face.spell face))
 
 -- Does this face write an OfChosenSubtype slot Target.announceChosenSubtype
 -- cannot record: on an ability, which would record on its source, or two on
@@ -1812,19 +1813,20 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (siblingBoundOffends (verdict (Aggregation.Greatest (Quantity.Type.Literal 1)) [])) "a Greatest bound is rejected"
     Spec.assertBool s (siblingBoundOffends (verdict Aggregation.DistinctNames [])) "a DistinctNames bound is rejected"
     Spec.assertBool s (siblingBoundOffends (verdict Aggregation.Members [Filter.Type.Not (Filter.Type.IsBound gauge)])) "a Members bound whose slot's filter reads the gauge is rejected"
-  -- castAimable prices an aiming exactly unless an apart slot, or an exclusion
-  -- with a slot named between its two, sits beside a slot taking several
-  -- targets, or a Differing slot taking several beside another; there it
-  -- stops at Target.subsetBudget and offers the cast unpriced (CR 601.2h takes
-  -- it back). No printed card writes any of them; Synthetic Total Verdict's
-  -- gauge, read by a Total bound, is exempt.
+  -- castAimable prices a spell's aiming exactly unless an apart slot, or an
+  -- exclusion with a slot named between its two, sits beside a slot taking
+  -- several targets, or a Differing slot taking several beside another; there
+  -- it stops at Target.subsetBudget and offers the cast unpriced (CR 601.2h
+  -- takes it back). No printed spell writes any of them; Synthetic Total
+  -- Verdict's gauge, read by a Total bound, is exempt.
   Spec.it s "no card writes a joint check only the capped walk prices" $ do
     let exempt = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Synthetic Total Verdict"])
         offenders = Set.fromList (fmap (S.nameOf . Printing.card . fst) (filter (CardSpec.anySurveyedOrMinted cappedWalkCardOffends . snd) pool))
     Spec.assertEqWith s "only the exempt synthetics write a joint check the capped walk prices" offenders exempt
   -- The lint itself, on a doctored Graceful Takedown: "any number of target
   -- enchanted creatures you control and up to one other target creature you
-  -- control", the "other" reading its sibling one way or another.
+  -- control", the "other" reading its sibling one way or another; then Yosei,
+  -- the Morning Star's trigger, on its spell.
   Spec.it s "the lint itself catches a joint check only the capped walk prices" $ do
     let enchanted = SlotName.MkSlotName (Text.pack "enchanted")
         middle = SlotName.MkSlotName (Text.pack "middle")
@@ -1846,6 +1848,12 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         alone = Mode.MkMode (Seq.singleton (Mint.mandatory (Seq.singleton (Effect.Tap (Tap.plain (ObjectRef.InSlot enchanted)))))) (Map.singleton enchanted apart)
     Spec.assertBool s (not (cappedWalkOffends alone)) "a wide Differing slot alone is accepted"
     Spec.assertBool s (cappedWalkOffends (takedown (Filter.Type.Not (Filter.Type.IsBound enchanted)) [(enchanted, apart)])) "a wide Differing slot beside another is rejected"
+    yosei <- S.printingOf s registry "Yosei, the Morning Star"
+    let face = NonEmpty.head (Card.Type.faces (Printing.card yosei))
+        trigger = fmap TriggeredAbility.modal (Face.triggeredAbilities face)
+    Spec.assertBool s (any (any cappedWalkOffends . Modal.modes) trigger) "Yosei's trigger writes a wide slot filtered by a sibling"
+    Spec.assertBool s (not (cappedWalkCardOffends face)) "which no cast prices, so its face is accepted"
+    Spec.assertBool s (cappedWalkCardOffends (maybe face (\modal -> face {Face.spell = modal}) (Maybe.listToMaybe trigger))) "and the same mode on its spell is rejected"
   -- Target.announceChosenSubtype records the caster's choice on the spell,
   -- once: no printed card writes an OfChosenSubtype slot on an ability, or two
   -- on one spell.

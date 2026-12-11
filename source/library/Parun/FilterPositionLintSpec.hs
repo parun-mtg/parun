@@ -3134,6 +3134,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Fear, Fire, Foes!", 1), -- its damage's object, relative to the target's controller
         ("Legions to Ashes", 1), -- its exile's object, relative to the target's controller
         ("The Fall of Kroog", 1), -- its land target slot, Cloak and Dagger, Entwined's shape
+        ("Yosei, the Morning Star", 1), -- its trigger's permanents slot, The Fall of Kroog's shape
         ("Skulking Killer", 1), -- its clause's if, relative to the target's controller
         ("Which of You Burns Brightest?", 1), -- its damage's object, Flame Wave's sentence
         ("Alpha Brawl", 2), -- its two loops' objects, relative to the target's controller
