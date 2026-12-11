@@ -56,4 +56,4 @@ Finished 2026-12-09.
   and restamped no card.
 - Owner review:
   - #11669: `CastingPermission` gained an alternative-cost field (codec
-    shape). No PR touched `docs/decisions.md`.
+    shape). No PR touched `docs/decisions/`.

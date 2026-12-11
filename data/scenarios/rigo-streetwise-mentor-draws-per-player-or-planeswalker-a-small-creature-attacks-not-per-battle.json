@@ -89,7 +89,7 @@
     "step": "PrecombatMain"
   },
   "description": "Rigo, Streetwise Mentor draws for a player and a planeswalker attacked by a creature of power 1 or less, and not for a battle",
-  "note": "Three Llanowar Elves attack bob, bob's Ajani Goldmane and the Invasion of Tarkir bob protects: two draws, one per player or planeswalker attacked (docs/decisions.md, \"How often Rigo draws for a player and their planeswalker\"), none for the battle.",
+  "note": "Three Llanowar Elves attack bob, bob's Ajani Goldmane and the Invasion of Tarkir bob protects: two draws, one per player or planeswalker attacked (docs/decisions/how-often-rigo-draws-for-a-player-and-their-planeswalker.md), none for the battle.",
   "timeline": [
     {
       "do": {

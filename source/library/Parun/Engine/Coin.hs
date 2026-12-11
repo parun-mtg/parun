@@ -46,8 +46,7 @@ import qualified Parun.Types.StatedFlip as StatedFlip
 -- flips" when an effect tells you to flip multiple coins at once. Proved by
 -- Parun.CoinSpec's "CR 705.3 a statement spent on an instruction reaches every
 -- coin of it". A flip repeated until it is lost reads them per flip instead
--- (docs/decisions.md, "Which of Mirror March's flips Edgar's statement
--- reaches").
+-- (docs/decisions/which-of-mirror-marchs-flips-edgars-statement-reaches.md).
 --
 -- Takes a Maybe seat because the entry road's flipper comes from
 -- Projection.controllerOf, which is a Maybe. No seat means no statement can

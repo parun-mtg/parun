@@ -37,8 +37,8 @@ data CounterCause
     ByEffect PlayerId.PlayerId
   | -- | A player paying a cost (CR 601.2h, CR 508.1j \/ 509.1f, CR 118.12):
     -- no effect, so CR 614.16's rows do not reach it, but a clause naming a
-    -- player does (docs/decisions.md, "Whether a cost paid on resolution is an
-    -- effect").
+    -- player does
+    -- (docs/decisions/whether-a-cost-paid-on-resolution-is-an-effect.md).
     ByPayment PlayerId.PlayerId
   | -- | A rule, acting on its own -- CR 715.3c's turn-based action is the only one
     -- today, and its player is that rule's "that player". Not an effect, so CR

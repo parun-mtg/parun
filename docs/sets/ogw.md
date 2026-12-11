@@ -77,8 +77,8 @@ Finished 2026-12-04.
   MTGJSON AtomicCards of 2026-12-04. It gained 145 rows, all OGW names; no
   existing row changed, and no card's Oracle text was restamped.
 - Owner review:
-  - No merged unit added a `docs/decisions.md` or
-    `docs/synthetic-readings.md` entry.
+  - No merged unit added a `docs/decisions/` or
+    `docs/synthetic-readings/` entry.
   - Wire-format changes: #10988 `AffectedPlayers`' card form takes a
     `PlayerRef` in place of a `SlotName` (19 sites in 11 cards rewritten);
     #10985 `ManaRestriction` gained a field; #10993 and #10997 reshaped

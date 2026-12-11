@@ -131,13 +131,13 @@ check dataRoot registry contents =
 unlabelled :: FilePath -> Text.Text -> Text.Text
 unlabelled label problem = Maybe.fromMaybe problem (Text.stripPrefix (Text.pack (label <> ": ")) problem)
 
--- | The format a game between these lists is under, by name: the one asked
--- for, else the one their headers name, checking every deck against it; or
--- why the game can't start, which it can't when two headers name different
--- formats and none is asked for (see docs/decisions.md, "The format of a game
--- whose lists' headers disagree"). The decks are judged for a game with
--- `settings`' options (CR 800.2); its format is the one found among the data
--- directory's.
+-- | The format a game between these lists is under, by name: the one asked for,
+-- else the one their headers name, checking every deck against it; or why the
+-- game can't start, which it can't when two headers name different formats and
+-- none is asked for (see
+-- docs/decisions/the-format-of-a-game-whose-lists-headers-disagree.md). The
+-- decks are judged for a game with `settings`' options (CR 800.2); its format
+-- is the one found among the data directory's.
 settle :: DataRoot.DataRoot -> GameSettings.GameSettings -> Maybe Text.Text -> [(FilePath, DeckList.Listed)] -> IO (Either [Text.Text] (Maybe Format.Format))
 settle dataRoot settings asked lists = case gameFormat asked lists of
   Left problem -> pure (Left [problem])

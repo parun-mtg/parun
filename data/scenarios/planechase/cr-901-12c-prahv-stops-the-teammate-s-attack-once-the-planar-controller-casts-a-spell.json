@@ -83,7 +83,7 @@
     "twoHeadedGiant": true
   },
   "description": "CR 901.12c Prahv stops the teammate's attack once the planar controller casts a spell",
-  "note": "A Two-Headed Giant Planechase game, alice and dave against bob and carol, alice the planar controller (CR 901.12b) under Prahv. Its \"you\" is the planar team (CR 901.12c; docs/decisions.md, \"A plane's you is the planar team\"), and as a condition the team's, so once alice casts Opt, \"if you cast a spell this turn\" holds for dave too, and his Grizzly Bears may not attack. Read per member, dave cast nothing and could attack.",
+  "note": "A Two-Headed Giant Planechase game, alice and dave against bob and carol, alice the planar controller (CR 901.12b) under Prahv. Its \"you\" is the planar team (CR 901.12c; docs/decisions/a-planes-you-is-the-planar-team.md), and as a condition the team's, so once alice casts Opt, \"if you cast a spell this turn\" holds for dave too, and his Grizzly Bears may not attack. Read per member, dave cast nothing and could attack.",
   "timeline": [
     {
       "do": {

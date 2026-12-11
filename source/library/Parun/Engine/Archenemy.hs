@@ -99,14 +99,15 @@ lifeBonus = 20
 faceUp :: GameState.GameState -> [ObjectId.ObjectId]
 faceUp gs = filter (\x -> Scheme.isScheme x gs) (Set.toAscList (GameState.command gs))
 
--- | CR 701.32 / 904.9: this archenemy sets a scheme in motion -- the one
--- named (My Laughter Echoes' "that scheme"), or the top card of their scheme
--- deck. Proposed first as WouldPerform, so a row can change how many (Plots
--- That Span Centuries), and CR 701.32c sets several one at a time, each
--- proposed in its turn. A rewritten instruction names no scheme, so each of
--- its schemes comes off the top of the deck (docs/decisions.md, "Plots That
--- Span Centuries replaces a named scheme's set in motion with three off the
--- deck" and "Two Plots That Span Centuries set five schemes in motion").
+-- | CR 701.32 / 904.9: this archenemy sets a scheme in motion -- the one named
+-- (My Laughter Echoes' "that scheme"), or the top card of their scheme deck.
+-- Proposed first as WouldPerform, so a row can change how many (Plots That Span
+-- Centuries), and CR 701.32c sets several one at a time, each proposed in its
+-- turn. A rewritten instruction names no scheme, so each of its schemes comes
+-- off the top of the deck
+-- (docs/decisions/plots-that-span-centuries-replaces-a-named-schemes-set-in-motion-with-three-off-the-deck.md
+-- and
+-- docs/decisions/two-plots-that-span-centuries-set-five-schemes-in-motion.md).
 --
 -- CR 101.2 / 614.17c: nothing happens, and nothing is replaced, while an effect
 -- says schemes can't be set in motion (All in Good Time,

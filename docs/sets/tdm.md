@@ -70,11 +70,12 @@ Finished 2026-11-15.
   own PR. Wall clock ~5.3h, from the tracker's opening to the last unit's
   merge (#7737), then the finish.
 - Owner review:
-  - #7731: decisions.md "A Dragon chosen for two colours gets its counters
-    in one placement"; `PutCounters` gained a `slot` field.
-  - #7728: edited the decisions.md entry "Which abilities a creature
-    attacking causes to trigger"; `EntriesTrigger` gained an `Attacking`
-    move.
+  - #7731:
+    `docs/decisions/a-dragon-chosen-for-two-colours-gets-its-counters-in-one-placement.md`;
+    `PutCounters` gained a `slot` field.
+  - #7728: edited
+    `docs/decisions/which-abilities-a-creature-attacking-causes-to-trigger.md`;
+    `EntriesTrigger` gained an `Attacking` move.
   - Wire-format changes: #7727 (`CounterTrigger.frequency`), #7730
     (`BecomesTargetedTrigger.zones`), #7732 (`CastAsThoughItHadFlash` gained
     cost components), #7735 (`CastFromGraveyard` gained `entersWith`;

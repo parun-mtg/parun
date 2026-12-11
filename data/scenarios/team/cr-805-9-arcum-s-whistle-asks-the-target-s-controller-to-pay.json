@@ -1,6 +1,6 @@
 {
   "description": "CR 805.9 Arcum's Whistle asks the target's controller to pay, the active player its target names",
-  "note": "A shared team turn: carol's Whistle targets bob's Piker, a creature of one of the two active players. The target names which active player \"that player\" is (docs/decisions.md, \"Which active player a targeting ability names under shared team turns\"), so bob, not alice, is asked to pay; he declines and the Piker must attack.",
+  "note": "A shared team turn: carol's Whistle targets bob's Piker, a creature of one of the two active players. The target names which active player \"that player\" is (docs/decisions/which-active-player-a-targeting-ability-names-under-shared-team-turns.md), so bob, not alice, is asked to pay; he declines and the Piker must attack.",
   "board": {
     "active": "alice",
     "step": "Upkeep",

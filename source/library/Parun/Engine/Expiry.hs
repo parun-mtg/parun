@@ -192,12 +192,11 @@ arm resolution targets controller source duration gs =
           -- this inside the window it names, and the first of that player's untap
           -- steps to begin is the next one.
           NextWindow.UntapStep -> fmap Expiry.DuringUntapStepOf (seatOf reading targets controller gs ref)
-          -- CR 506.1: the bound object's controller, read live (docs/decisions.md,
-          -- "Whose combat phase its controller's next combat phase is after a control
-          -- change"), with no turn sampled: reachCombatPhase pins the row as a combat
+          -- CR 506.1: the bound object's controller, read live
+          -- (docs/decisions/whose-combat-phase-its-controllers-next-combat-phase-is-after-a-control-change.md),
+          -- with no turn sampled: reachCombatPhase pins the row as a combat
           -- phase BEGINS, so one under way as this arms is not its next
-          -- (docs/decisions.md, "Whether a combat phase under way is its controller's
-          -- next").
+          -- (docs/decisions/whether-a-combat-phase-under-way-is-its-controllers-next.md).
           --
           -- Unprinted: a combat-phase window counted against a seat would need an
           -- expiry naming one. Parun.EffectLintSpec's "no card counts a combat-phase
@@ -543,12 +542,13 @@ endsAt gs moment source expiry =
                    && any (\pid -> moment == StepOf (StepBegan.MkStepBegan step pid)) (View.controllerOf oid gs)
                )
         -- CR 611.2a: "until the end of your next turn" ends as that turn ends
-        -- (`turnEnding`), one NAMED turn later (see Parun.Types.AfterTurn), so the turn
-        -- the duration began on is not its next turn: at its cleanup step (CR 514.2)
-        -- when that is its last, and after its last step when Topsy Turvy has put the
-        -- cleanup step early (docs/decisions.md, "When a duration until the end of a
-        -- turn whose phases are reversed ends"). CR 800.4m ends it where a departed
-        -- player's next turn would have begun, since that turn never ends.
+        -- (`turnEnding`), one NAMED turn later (see Parun.Types.AfterTurn), so
+        -- the turn the duration began on is not its next turn: at its cleanup
+        -- step (CR 514.2) when that is its last, and after its last step when
+        -- Topsy Turvy has put the cleanup step early
+        -- (docs/decisions/when-a-duration-until-the-end-of-a-turn-whose-phases-are-reversed-ends.md).
+        -- CR 800.4m ends it where a departed player's next turn would have
+        -- begun, since that turn never ends.
         Expiry.AtEndOfTurnOf afterTurn -> namedTurnEnds afterTurn
         -- CR 611.2a / 500.1: "during that player's next turn" lasts the whole turn,
         -- so it ends where the arm above ends. Its BEGINNING is `begun`'s half: a row
@@ -583,10 +583,10 @@ endsAt gs moment source expiry =
         Expiry.DuringCombatPhaseOfControllerOf oid -> moment == Cleanup && Maybe.isNothing (Game.lookupObject oid gs)
         -- CR 500.5a: EQUALITY on the selector -- dropAtEndOf says why.
         Expiry.AtEndOf window -> moment == EndOf window
-        -- CR 500.5 / 500.5a: the first combat phase of that turn to end ends it, so an
-        -- added phase after it (CR 500.8) finds nothing. A turn with no combat phase
-        -- takes it as the turn ends: docs/decisions.md, "What ends a duration until
-        -- combat on your next turn when it has no combat phase".
+        -- CR 500.5 / 500.5a: the first combat phase of that turn to end ends
+        -- it, so an added phase after it (CR 500.8) finds nothing. A turn with
+        -- no combat phase takes it as the turn ends:
+        -- docs/decisions/what-ends-a-duration-until-combat-on-your-next-turn-when-it-has-no-combat-phase.md.
         Expiry.AtEndOfCombatOn afterTurn ->
           namedTurn (moment == EndOf PhaseSelector.CombatPhase) afterTurn || namedTurnEnds afterTurn
         -- CR 116.2c: only a payment ends this, and CR 800.4m does not reach it -- the

@@ -260,10 +260,9 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
   (AttackTrigger.Attacked t, GameEvent.BecameAttacked payload) ->
     let attackerHolds = maybe True (\relation -> PlayerRelation.holds (Game.teams gs) relation you (BecameAttacked.attacker payload)) (AttackedTrigger.attacker t)
         attackedHolds = case (AttackedTrigger.attacked t, BecameAttacked.target payload) of
-          -- A planeswalker answers through its controller (CR 508.5's
-          -- reading), and only where the kinds admit one, each apart from its
-          -- controller (docs/decisions.md, "How often Rigo draws for a player
-          -- and their planeswalker").
+          -- A planeswalker answers through its controller (CR 508.5's reading),
+          -- and only where the kinds admit one, each apart from its controller
+          -- (docs/decisions/how-often-rigo-draws-for-a-player-and-their-planeswalker.md).
           (AttackedSubject.Related relation kinds, attacked) ->
             Set.member (Game.attackTargetKind attacked) kinds
               && maybe False (PlayerRelation.holds (Game.teams gs) relation you) (Defender.playerOf Projection.viewWithLastKnownAnywhere attacked gs)
@@ -273,7 +272,7 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
           _ -> False
         -- The count reads only the creatures attacking this target (and for
         -- CR 508.3e only the attacking player's), so each target asks it
-        -- apart (docs/decisions.md, "Whom Attuma's Merfolk attack").
+        -- apart (docs/decisions/whom-attumas-merfolk-attack.md).
         countHolds = case AttackedTrigger.attackers t of
           Nothing -> True
           Just count -> reachesFloor count (fmap (declaredPower gs) (Foldable.toList (Event.Binding.attackedBy board gs bearer you t payload)))
@@ -310,11 +309,11 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
             TriggerFrequency.EveryTime -> True
             -- "For the first time each turn" narrows the EVENT, so an earlier
             -- declaration that fell short of the count spends nothing
-            -- (docs/decisions.md, "What a short attack spends of Desert Were-Worm's
-            -- first time"). The one
-            -- being matched is already in the log, so "the first" is "the only
-            -- one so far"; an earlier one's creatures are each read off this
-            -- event's sample (admitsAttacker), their power as stamped then.
+            -- (docs/decisions/what-a-short-attack-spends-of-desert-were-worms-first-time.md).
+            -- The one being matched is already in the log, so "the first" is
+            -- "the only one so far"; an earlier one's creatures are each read
+            -- off this event's sample (admitsAttacker), their power as stamped
+            -- then.
             TriggerFrequency.FirstTimeEachTurn ->
               let qualifies declared = case DeclarationTrigger.attackers t of
                     Nothing -> True
@@ -425,7 +424,7 @@ attackCompanyHolds context board gs attacker company d = case company of
 -- jiang-yanggu-alone-ignores-an-attacker-whose-co-attacker-died-after-the-declaration
 -- and hopeful-initiate-trains-beside-a-co-attacker-that-died-after-the-declaration
 -- prove it. Count.declaredThisCombat leaves out a creature lost before CR
--- 508.1k (docs/decisions.md, "Attacks alone after a sacrificed co-attacker").
+-- 508.1k (docs/decisions/attacks-alone-after-a-sacrificed-co-attacker.md).
 declaredTargets :: GameState.GameState -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget
 declaredTargets gs = Map.fromList (fmap (\d -> (AttackerDeclared.attacker d, AttackerDeclared.target d)) (Count.declaredThisCombat gs))
 
@@ -1022,14 +1021,14 @@ dealtToRelated board gs related orTheirPlaneswalkers target
   | otherwise = False
 
 -- CR 603.6a / 613.11: may this zone change trigger `you`'s abilities of
--- `bearer`, or is
--- it a move onto the battlefield that an effect applying to them (Hushwing
--- Gryff) silences? Every arm a move onto the battlefield can satisfy asks: the
--- CR 603.6a arm, the departure-side LeavesZone, since the entry and the
--- departure are one event (docs/decisions.md, "A silenced entry silences its
--- departure"), and PutIntoZone. Any other move answers True, and an event
--- riding the entry (a lore counter, an attachment) is not asked
--- (docs/decisions.md, "An entry's own triggers are the zone change's").
+-- `bearer`, or is it a move onto the battlefield that an effect applying to
+-- them (Hushwing Gryff) silences? Every arm a move onto the battlefield can
+-- satisfy asks: the CR 603.6a arm, the departure-side LeavesZone, since the
+-- entry and the departure are one event
+-- (docs/decisions/a-silenced-entry-silences-its-departure.md), and PutIntoZone.
+-- Any other move answers True, and an event riding the entry (a lore counter,
+-- an attachment) is not asked
+-- (docs/decisions/an-entrys-own-triggers-are-the-zone-changes.md).
 -- PutIntoZone's gate is a regression fence: no card in data/cards names the
 -- battlefield as its destination (grep, 2026-10-28).
 --
@@ -1397,14 +1396,16 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
             damageBy (Filter.withDealtTargets (ProjectionView.viewOfRecipient (Event.Binding.postEventView board gs) gs) ev) (DamageTrigger.actor watched) (DamageEvent.source ev)
               && dealtTo watched ev
               -- "For the first time each turn" (Stensia) narrows the EVENT
-              -- (Parun.Types.TriggerFrequency; docs/decisions.md, "What a short
-              -- attack spends of Desert Were-Worm's first time"): this source's
-              -- first damage this turn the trigger admits is in this event's group,
-              -- which batchScoped makes one occurrence. An id names one object (CR
-              -- 400.7); an earlier event is judged by the actor's filter as its
-              -- source was when it dealt the damage (Filter.dealtByView).
-              -- Scenarios stensia-grows-a-planeswalker-whose-ping-came-before-it-was-a-creature
-              -- and stensia-grows-a-double-striker-once-after-it-bit-a-creature prove it.
+              -- (Parun.Types.TriggerFrequency;
+              -- docs/decisions/what-a-short-attack-spends-of-desert-were-worms-first-time.md):
+              -- this source's first damage this turn the trigger admits is in
+              -- this event's group, which batchScoped makes one occurrence. An
+              -- id names one object (CR 400.7); an earlier event is judged by
+              -- the actor's filter as its source was when it dealt the damage
+              -- (Filter.dealtByView). Scenarios
+              -- stensia-grows-a-planeswalker-whose-ping-came-before-it-was-a-creature
+              -- and stensia-grows-a-double-striker-once-after-it-bit-a-creature
+              -- prove it.
               && case DamageTrigger.frequency watched of
                 TriggerFrequency.EveryTime -> True
                 TriggerFrequency.FirstTimeEachTurn ->
@@ -1607,7 +1608,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         --
         -- `exceptFirstInDrawStep` drops the drawer's own CR 504.1 draw, read off
         -- the event as Parun.Engine.Replacement's DrawR arm reads its proposal
-        -- (docs/decisions.md, "Which draw is the first one drawn in a draw step").
+        -- (docs/decisions/which-draw-is-the-first-one-drawn-in-a-draw-step.md).
         TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard relation nth within exceptTurnBased) -> case event of
           GameEvent.Drew (Drew.MkDrew drawer ordinal turnBased) ->
             PlayerRelation.holds (Game.teams gs) relation you drawer
@@ -1908,14 +1909,14 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- (Event.lifeChanged). Batching is not read here: batchScoped and
         -- eventTriggers' dedup are what separate "a player" from "one or more".
         --
-        -- An exact amount is this event's: Damage.lifeLostBy records one loss per
-        -- player per damage batch, which is Ob Nixilis, Captive Kingpin's ruling
-        -- (2023-05-12) totalling combat damage, so three 1/1s are a loss of 3. A
-        -- loss Tainted Remedy makes of a lifelink gain is an event of its own
-        -- (docs/decisions.md, "Whether a lifelink gain's replacement loss joins the
-        -- damage's loss"). A batch trigger matches when any admitted player's loss
-        -- is the amount (docs/decisions.md, "One opponent losing exactly the amount
-        -- is enough").
+        -- An exact amount is this event's: Damage.lifeLostBy records one loss
+        -- per player per damage batch, which is Ob Nixilis, Captive Kingpin's
+        -- ruling (2023-05-12) totalling combat damage, so three 1/1s are a loss
+        -- of 3. A loss Tainted Remedy makes of a lifelink gain is an event of
+        -- its own
+        -- (docs/decisions/whether-a-lifelink-gains-replacement-loss-joins-the-damages-loss.md).
+        -- A batch trigger matches when any admitted player's loss is the amount
+        -- (docs/decisions/one-opponent-losing-exactly-the-amount-is-enough.md).
         --
         -- A cause is the loss's own (Event.lifeLost): Font of Agonies' "whenever you
         -- pay life" is CR 119.4's ByPayment, which a damage or an effect's loss
@@ -2612,18 +2613,17 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- and, for the copy,
         -- data/scenarios/trigger/cr-707-2-a-copy-of-the-saga-answers-with-the-copy-s-chapters.json.
         --
-        -- CR 508.3 for WatchedAbility.CausedByOwnAttack: the ability's source is
-        -- among the creatures whose attacking was its trigger event
+        -- CR 508.3 for WatchedAbility.CausedByOwnAttack: the ability's source
+        -- is among the creatures whose attacking was its trigger event
         -- (Binding.attackCausers), so "whenever a creature you control attacks"
         -- counts only the firing its own bearer's attack caused -- proved by
         -- data/scenarios/firebender-ascension-counts-only-an-ability-its-own-creatures-attack-caused.json.
-        -- CR 508.3d's "whenever you attack" is such an event too, by Isshin, Two
-        -- Heavens as One's ruling of 2022-02-18 on the same construction, and counts
-        -- where its bearer attacked: proved by
+        -- CR 508.3d's "whenever you attack" is such an event too, by Isshin,
+        -- Two Heavens as One's ruling of 2022-02-18 on the same construction,
+        -- and counts where its bearer attacked: proved by
         -- data/scenarios/firebender-ascension-counts-a-whenever-you-attack-ability-of-an-attacker.json.
         -- Which creatures a count or CR 508.3f's event leaves out is
-        -- docs/decisions.md, "Which abilities a creature attacking causes to
-        -- trigger".
+        -- docs/decisions/which-abilities-a-creature-attacking-causes-to-trigger.md.
         --
         -- CR 603.6a for WatchedAbility.CausedByEntry: the ability's firing event was
         -- a permanent entering, whichever side of the move its condition names, and
@@ -2777,14 +2777,15 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
               && Expended.after ev >= n
               && PlayerRelation.holds (Game.teams gs) relation you (Expended.player ev)
           _ -> False
-        -- CR 706.2: one die's RESULT, after every modifier, or one roll's natural
-        -- result where the condition reads that, was the stated number, the roller
-        -- read against CR 109.5's "you" as PlayerActs does.
-        -- Per die rather than per instruction, since each die is its own roll, and
-        -- each reroll is one too, read at the face it came up (docs/decisions.md,
-        -- "Which result a reroll's trigger reads"). A roll
-        -- to visit is a die roll (CR 701.52a), so any roll reads its die too; only a
-        -- roll to visit reads RolledToVisit, the one result CR 706.6 leaves it.
+        -- CR 706.2: one die's RESULT, after every modifier, or one roll's
+        -- natural result where the condition reads that, was the stated number,
+        -- the roller read against CR 109.5's "you" as PlayerActs does. Per die
+        -- rather than per instruction, since each die is its own roll, and each
+        -- reroll is one too, read at the face it came up
+        -- (docs/decisions/which-result-a-rerolls-trigger-reads.md). A roll to
+        -- visit is a die roll (CR 701.52a), so any roll reads its die too; only
+        -- a roll to visit reads RolledToVisit, the one result CR 706.6 leaves
+        -- it.
         TriggerCondition.PlayerRollsResult watched ->
           let rolledBy settled =
                 DieResult.reading settled == RollTrigger.reading watched
@@ -2823,9 +2824,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           GameEvent.DaytimeChanged _ -> True
           _ -> False
         -- CR 901.8 / 901.9c: the roller, read against CR 109.5's "you" as
-        -- PlayerActs does, rolled the planar die, or rolled the stated face as the
-        -- roll's result, which a reroll's event carries none of (docs/decisions.md,
-        -- "Which face of a rerolled planar die a trigger reads").
+        -- PlayerActs does, rolled the planar die, or rolled the stated face as
+        -- the roll's result, which a reroll's event carries none of
+        -- (docs/decisions/which-face-of-a-rerolled-planar-die-a-trigger-reads.md).
         TriggerCondition.PlayerRollsPlanarDie wanted -> case event of
           GameEvent.PlanarDieRolled rolled -> all ((== PlanarDieRolled.face rolled) . Just) (PlanarDieTrigger.face wanted) && PlayerRelation.holds (Game.teams gs) (PlanarDieTrigger.player wanted) you (PlanarDieRolled.roller rolled)
           _ -> False

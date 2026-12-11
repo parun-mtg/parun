@@ -116,7 +116,7 @@
       }
     }
   ],
-  "note": "docs/decisions.md, \"What a replaced search leaves of a search printed over a portion\". Fifteen cards make a top third of five, and bob's Aven Mindcensor leaves four of them. Alice names the Forest fifth from the top ahead of the Plains fourth from it, finds the Plains, and is shown four cards.",
+  "note": "docs/decisions/what-a-replaced-search-leaves-of-a-search-printed-over-a-portion.md. Fifteen cards make a top third of five, and bob's Aven Mindcensor leaves four of them. Alice names the Forest fifth from the top ahead of the Plains fourth from it, finds the Plains, and is shown four cards.",
   "timeline": [
     {
       "do": {

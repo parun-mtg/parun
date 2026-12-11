@@ -109,11 +109,13 @@ Finished 2026-11-21.
   finish). The other 47 MID names, reprints, already had rows. Every MID name
   now has a row. It wrote no card.
 - Owner review:
-  - `docs/decisions.md` entries: #9251 (rewritten by #9257: how simultaneous
-    combat damage to a player loses life), #9266 ("Which seat's simultaneous
-    as-enters effects apply first"), #9274 (the entry gate), #9276 ("How
-    teammates' life floors share one damage event", "Whether a lifelink
-    gain's replacement loss joins the damage's loss"), corrected by #9282.
+  - `docs/decisions/` entries: #9251 (rewritten by #9257: how simultaneous
+    combat damage to a player loses life), #9266
+    (`docs/decisions/which-seats-simultaneous-as-enters-effects-apply-first.md`),
+    #9274 (the entry gate), #9276
+    (`docs/decisions/how-teammates-life-floors-share-one-damage-event.md`,
+    `docs/decisions/whether-a-lifelink-gains-replacement-loss-joins-the-damages-loss.md`),
+    corrected by #9282.
   - Wire-format changes respelling cards: #9248 (`GameState.notedMana`
     became `notes`, `NoteManaSpent` became `Note NoteKind`; 1 card), #9250
     (`ChoosePlayer`; 1 card), #9263 (`UntapHold.DuringOthersSteps` takes a

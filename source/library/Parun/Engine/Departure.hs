@@ -402,23 +402,23 @@ objectsLeaveWith asOf pid gs =
 --     a rewrite constructor, so the rules core classifies and never identifies.
 --
 -- That fourth carrier is a reading of CR 800.4a rather than a quotation of it,
--- and the reading is worth writing down. The row gives its controller control of
--- objects that do not exist yet, so the alternative is that CR 800.4a's second
--- clause does not name it and CR 800.4b catches the entry instead. That loses
--- twice. CR 800.4b's sentences are the entry sentences -- a token is not created,
--- an object "remains in its current zone" -- and the second of those cannot be
--- expressed here at all: Event.runEntry materializes the entering permanent
--- BEFORE the CR 616.1 loop runs, so leaving a resolving creature spell on the
--- stack would mean undoing a completed move. And a surviving row stays a CR
--- 616.1b candidate, so a second row would put a CR 616.1b choice to the entering
--- permanent's controller between a live rewrite and one that does nothing --
--- Replacement.readsApplier answers True for this rewrite, so the pair is not
--- elided as indistinguishable. Ending the row forecloses both; CR 800.4b is left
--- untouched as the backstop for an entry that names a departed player for some
--- other reason (CR 800.4i's last known information, an instruction directed at
--- that player), which is where Event.createTokens' guard still stands.
--- docs/decisions.md, "Whether a player leaving ends a control-on-entry
--- replacement".
+-- and the reading is worth writing down. The row gives its controller control
+-- of objects that do not exist yet, so the alternative is that CR 800.4a's
+-- second clause does not name it and CR 800.4b catches the entry instead. That
+-- loses twice. CR 800.4b's sentences are the entry sentences -- a token is not
+-- created, an object "remains in its current zone" -- and the second of those
+-- cannot be expressed here at all: Event.runEntry materializes the entering
+-- permanent BEFORE the CR 616.1 loop runs, so leaving a resolving creature
+-- spell on the stack would mean undoing a completed move. And a surviving row
+-- stays a CR 616.1b candidate, so a second row would put a CR 616.1b choice to
+-- the entering permanent's controller between a live rewrite and one that does
+-- nothing -- Replacement.readsApplier answers True for this rewrite, so the
+-- pair is not elided as indistinguishable. Ending the row forecloses both; CR
+-- 800.4b is left untouched as the backstop for an entry that names a departed
+-- player for some other reason (CR 800.4i's last known information, an
+-- instruction directed at that player), which is where Event.createTokens'
+-- guard still stands.
+-- docs/decisions/whether-a-player-leaving-ends-a-control-on-entry-replacement.md.
 --
 -- Control has a FOURTH source that is deliberately absent from that list: a
 -- layer-2 control-granting STATIC ability (Control Magic's
@@ -687,8 +687,8 @@ exileAll gs victims =
 -- 702.26b keeps it out of the zone-change funnel: no CR 616.1 replacement
 -- applies to it and nothing sees it leave: its only record is a
 -- GameEvent.ArrivedUnseen per arrival, which no trigger reads and CR 903.9a's
--- state-based action does (Commander.returnable). docs/decisions.md, "Whether a
--- phased-out permanent exiled with its departed controller leaves visibly".
+-- state-based action does (Commander.returnable).
+-- docs/decisions/whether-a-phased-out-permanent-exiled-with-its-departed-controller-leaves-visibly.md.
 -- Event.leaveTheGame files its CR 608.2h record and deletes it with its
 -- phased-out row, and each card it represents (CR 713.8, CR 731.3) arrives in
 -- its owner's exile as a new object (CR 400.7), its stickers on the one its

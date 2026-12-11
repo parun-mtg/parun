@@ -1,6 +1,6 @@
 {
   "description": "Sulu, Heroic Helmsman under Tapestry Warden stations his toughness, untripled",
-  "note": "CR 702.184c: Accorder's Shield makes Sulu 2/5, so Tapestry Warden substitutes his toughness, and the tripling of his power goes unread (docs/decisions.md, \"Whether a station power multiplier raises a toughness stationer\"): 5, not 6.",
+  "note": "CR 702.184c: Accorder's Shield makes Sulu 2/5, so Tapestry Warden substitutes his toughness, and the tripling of his power goes unread (docs/decisions/whether-a-station-power-multiplier-raises-a-toughness-stationer.md): 5, not 6.",
   "board": {
     "seats": [
       {

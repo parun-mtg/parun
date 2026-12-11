@@ -103,8 +103,8 @@ Finished 2026-12-01.
   the census counted, and lost or changed none; every HOU name now has one.
   It restamped no card's Oracle text.
 - Owner review:
-  - No merged unit added a `docs/decisions.md` or
-    `docs/synthetic-readings.md` entry.
+  - No merged unit added a `docs/decisions/` or
+    `docs/synthetic-readings/` entry.
   - Wire-format changes: #10644 `ZoneChangePattern.whenDiscarded` is now a
     `DiscardMatch` (`Only` or `Except` a cause); Library of Leng's
     `"ByEffect"` became `{"type":"Only","value":"ByEffect"}`, its only

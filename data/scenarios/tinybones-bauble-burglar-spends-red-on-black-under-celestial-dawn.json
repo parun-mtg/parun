@@ -1,6 +1,6 @@
 {
   "description": "CR 118.14 / 609.4a Tinybones, Bauble Burglar under Celestial Dawn: 'mana of any type' pays a stash card's {B} with red mana the Dawn would spend only as colorless",
-  "note": "The same red mana and the same cost on a card from alice's hand, with no rider, is refused. docs/decisions.md's 'How a mana of any type rider combines with an only-clause'.",
+  "note": "The same red mana and the same cost on a card from alice's hand, with no rider, is refused. docs/decisions/how-a-mana-of-any-type-rider-combines-with-an-only-clause.md.",
   "board": {
     "seats": [
       {

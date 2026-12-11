@@ -119,7 +119,7 @@
     "step": "PrecombatMain"
   },
   "description": "With Yarok, the Desecrated out, Zenos yae Galvus's enter trigger resolves twice, choosing one of bob's Colossal Dreadmaws and then the other; Murder on the first chosen leaves Zenos as it is, and Murder on the second transforms it.",
-  "note": "Pins docs/decisions.md's \"A linked choice made again replaces the earlier one\": the later resolution's choice is the chosen creature.",
+  "note": "Pins docs/decisions/a-linked-choice-made-again-replaces-the-earlier-one.md: the later resolution's choice is the chosen creature.",
   "timeline": [
     {
       "do": {

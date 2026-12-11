@@ -1,6 +1,6 @@
 {
   "description": "CR 702.185a / 400.7g: a Hill Giant cast for the warp {2}{R} Tannuk grants it in alice's hand attacks with haste and is exiled at the beginning of the next end step; a green creature card is granted no warp and an artifact card is",
-  "note": "Tannuk's grant ends as the card leaves the hand; CR 400.7g carries it onto the spell (docs/decisions.md, \"Whether a warp granted to a card in a hand carries onto the spell\"), so rule 702.185a's exile is armed.",
+  "note": "Tannuk's grant ends as the card leaves the hand; CR 400.7g carries it onto the spell (docs/decisions/whether-a-warp-granted-to-a-card-in-a-hand-carries-onto-the-spell.md), so rule 702.185a's exile is armed.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",

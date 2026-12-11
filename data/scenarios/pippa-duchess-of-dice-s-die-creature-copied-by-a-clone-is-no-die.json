@@ -53,7 +53,7 @@
     "step": "PrecombatMain"
   },
   "description": "A Clone of Pippa, Duchess of Dice's Die creature is no die and dies as a 0/0",
-  "note": "docs/decisions.md, \"What a copy of a Die creature's power and toughness are\": the Clone copies the token's power and toughness as the definition reading its own die (CR 707.2), and it is no die, so it is 0/0 and CR 704.5f puts it into its owner's graveyard. The original stays 2/2.",
+  "note": "docs/decisions/what-a-copy-of-a-die-creatures-power-and-toughness-are.md: the Clone copies the token's power and toughness as the definition reading its own die (CR 707.2), and it is no die, so it is 0/0 and CR 704.5f puts it into its owner's graveyard. The original stays 2/2.",
   "timeline": [
     {
       "do": {

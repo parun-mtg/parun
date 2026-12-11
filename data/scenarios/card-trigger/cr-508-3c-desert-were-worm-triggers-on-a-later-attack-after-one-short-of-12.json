@@ -43,7 +43,7 @@
     "step": "DeclareAttackers"
   },
   "description": "CR 508.3c desert were worm triggers on a later attack after one short of 12",
-  "note": "docs/decisions.md, \"What a short attack spends of Desert Were-Worm's first time\": Aurelia, the Warleader attacks alone with 3 power and adds the second combat phase, where Six Mountains' 12-power Desert Were-Worm attacks alone. That is the first attack with total power 12, so it untaps and adds a third phase, whose Attack entry is the proof.",
+  "note": "docs/decisions/what-a-short-attack-spends-of-desert-were-worms-first-time.md: Aurelia, the Warleader attacks alone with 3 power and adds the second combat phase, where Six Mountains' 12-power Desert Were-Worm attacks alone. That is the first attack with total power 12, so it untaps and adds a third phase, whose Attack entry is the proof.",
   "timeline": [
     {
       "do": {

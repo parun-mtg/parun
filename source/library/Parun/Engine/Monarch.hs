@@ -139,7 +139,7 @@ crown pid gs =
 -- gate. The rejected reading is the literal one: CR 101.2 stops sentence 1, an
 -- active player still in the game fails sentence 2's departure condition, an
 -- eligible seat fails sentence 3's, and nobody is crowned.
--- docs/decisions.md, "Whether an ineligible active player takes the crown".
+-- docs/decisions/whether-an-ineligible-active-player-takes-the-crown.md.
 --
 -- The write, the CR 726.1 event record and the exile watches are ONE step,
 -- because this crowns through `crown` -- for the reason

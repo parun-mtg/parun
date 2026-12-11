@@ -112,7 +112,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 614.5: Battletide Alchemist declined for one player is not asked again for a part moved onto a player its source left unhit",
-  "note": "Alice, active, controls Battletide Alchemist (X is 1) and activates Rod of Ruin at bob; bob's Harm's Way names it and carol. Bob applies alice's Alchemist first and she declines for him; then Harm's Way moves his 1 onto carol. The Rod deals carol nothing else, so no event of hers is there to join (docs/decisions.md, \"Whether one instruction naming a recipient twice deals one damage event\"): the moved damage is the event the Alchemist already had its one opportunity on (CR 614.5), so alice is not asked for carol, who takes 1. Its pair, battletide-alchemist-declined-for-another-player-gives-no-answer-to-a-part-moved-onto-hers, moves the part onto a player already answered for.",
+  "note": "Alice, active, controls Battletide Alchemist (X is 1) and activates Rod of Ruin at bob; bob's Harm's Way names it and carol. Bob applies alice's Alchemist first and she declines for him; then Harm's Way moves his 1 onto carol. The Rod deals carol nothing else, so no event of hers is there to join (docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md): the moved damage is the event the Alchemist already had its one opportunity on (CR 614.5), so alice is not asked for carol, who takes 1. Its pair, battletide-alchemist-declined-for-another-player-gives-no-answer-to-a-part-moved-onto-hers, moves the part onto a player already answered for.",
   "timeline": [
     {
       "do": {

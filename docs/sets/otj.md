@@ -81,7 +81,7 @@ Finished 2026-11-16.
     keyword's payload becomes `{power, timesEachTurn}`; every crew card
     migrated).
   - Readings called forced, cited at the code site with no
-    `docs/decisions.md` entry: #8108 (a stolen Steer Clear reads 0 for its
+    `docs/decisions/` entry: #8108 (a stolen Steer Clear reads 0 for its
     new controller, CR 109.5), #8103 (Riku of Many Paths counts no mode an
     opponent chose, CR 700.2e).
   - #8108: `Snapshots.boardAsCast` grows unpruned (above); file or leave.

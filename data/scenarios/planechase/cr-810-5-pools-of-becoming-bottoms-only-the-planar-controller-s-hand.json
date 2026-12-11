@@ -191,7 +191,7 @@
       }
     }
   ],
-  "note": "A Two-Headed Giant Planechase game, alice and dave against bob and carol, alice the planar controller (CR 901.12b). At her team's end step Pools of Becoming's trigger, hers alone (CR 311.7, 901.6), has her put her own two Islands on the bottom of her library and draw two: she performs the move and cannot move dave's cards (CR 608.2c, 810.5; docs/decisions.md, \"A plane's you is the planar team\"), so dave keeps his Island and draws nothing.",
+  "note": "A Two-Headed Giant Planechase game, alice and dave against bob and carol, alice the planar controller (CR 901.12b). At her team's end step Pools of Becoming's trigger, hers alone (CR 311.7, 901.6), has her put her own two Islands on the bottom of her library and draw two: she performs the move and cannot move dave's cards (CR 608.2c, 810.5; docs/decisions/a-planes-you-is-the-planar-team.md), so dave keeps his Island and draws nothing.",
   "timeline": [
     {
       "do": {

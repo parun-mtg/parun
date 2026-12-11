@@ -64,5 +64,5 @@ Finished 2026-12-09.
   pool gained since the last run); it removed none. It wrote and restamped no
   card.
 - Owner review:
-  - No PR touched `docs/decisions.md`; #11726 and #11743 changed the
+  - No PR touched `docs/decisions/`; #11726 and #11743 changed the
     announced-cost narrowing every payment reads.

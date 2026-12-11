@@ -88,15 +88,16 @@ Finished 2026-11-26.
   on Hit It! and B'Elanna Torres, Scrapper, out of set, as earlier units
   saw; both reverted, since their abilities still say the old wording.
 - Owner review:
-  - #9919: a vanguard's game-start actions happen with the starting life
-    totals (CR 103.4), reversing #9903's placement; `docs/decisions.md`,
-    "When a vanguard's game-start actions are taken".
-  - #9911, #9921: Maralen of the Mornsong Avatar's owner draws an opening
-    hand despite "You can't draw cards"; "Whether a vanguard's draw
-    prohibition reaches the opening hand".
+  - #9919: a vanguard's game-start actions happen with the starting life totals
+    (CR 103.4), reversing #9903's placement;
+    `docs/decisions/when-a-vanguards-game-start-actions-are-taken.md`.
+  - #9911, #9921: Maralen of the Mornsong Avatar's owner draws an opening hand
+    despite "You can't draw cards";
+    `docs/decisions/whether-a-vanguards-draw-prohibition-reaches-the-opening-hand.md`.
   - #9893: a random search's searcher may decline the find (CR 701.23b),
     deleting #9871's entry.
-  - #9917, #9926: "Maelstrom Archangel Avatar and no mana cost".
+  - #9917, #9926:
+    `docs/decisions/maelstrom-archangel-avatar-and-no-mana-cost.md`.
   - #9909, #9925: two entries deleted as forced or unobservable (the
     game's first turn; Dakkon's pick).
   - Wire-format changes: `CreateCopy.ref` became `original` (#9882, 127

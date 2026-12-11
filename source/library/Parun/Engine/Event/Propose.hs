@@ -98,12 +98,13 @@ proposeUntap oid = do
 -- disagree about their own event.
 --
 -- Two passes, so the batch's outcome does not depend on its order: every
--- placement is settled first, then written. A placement that a bar installed by a
--- SIBLING's replacement now prohibits is not written (docs/decisions.md, "Whether
--- simultaneous poison counters meet Melira, the Living Cure's bar"): in Two-Headed
--- Giant a teammate settled before alice's Melira applies is stopped as one settled
--- after it, which the gate alone stops. The bar a placement's own replacement
--- installed never stops it (the CounterR arm's reason). Proved by
+-- placement is settled first, then written. A placement that a bar installed by
+-- a SIBLING's replacement now prohibits is not written
+-- (docs/decisions/whether-simultaneous-poison-counters-meet-melira-the-living-cures-bar.md):
+-- in Two-Headed Giant a teammate settled before alice's Melira applies is
+-- stopped as one settled after it, which the gate alone stops. The bar a
+-- placement's own replacement installed never stops it (the CounterR arm's
+-- reason). Proved by
 -- data/scenarios/team/cr-810-10c-melira-the-living-cure-s-bar-stops-a-teammate-s-simultaneous-poison*.
 --
 -- Records GameEvent.PlayerCountersPut, putCounters' CountersPut for a player,
@@ -197,11 +198,11 @@ resolveCounterLoss settle asOf oid kind n =
 -- `settle` is drawSeries', for the draws Lich makes in the gain's place.
 --
 -- CR 609.1: the gain's cause is the spell or ability whose effect is being
--- performed (lifeCause), read live since the gain has not happened yet;
--- Nothing for combat damage's lifelink, which no spell or ability causes (Rain
--- of Gore's ruling); see docs/decisions.md, "Which spell or ability causes a
--- gain or a draw a replacement substitutes". The rain-of-gore scenarios in
--- data/scenarios/life-replacement prove it.
+-- performed (lifeCause), read live since the gain has not happened yet; Nothing
+-- for combat damage's lifelink, which no spell or ability causes (Rain of
+-- Gore's ruling); see
+-- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
+-- The rain-of-gore scenarios in data/scenarios/life-replacement prove it.
 resolveLifeGain :: Settle.Settle -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game Natural.Type.Natural
 resolveLifeGain settle pid n = do
   cause <- State.gets Life.lifeCause

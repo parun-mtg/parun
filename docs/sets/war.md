@@ -118,5 +118,6 @@ Finished 2026-11-30.
   Wanderer, Tibalt, Rakish Instigator, Vivien, Champion of the Wilds and
   Vraska, Swarm's Eminence), and no card outside the set.
 - Owner review:
-  - #10410 extended the `docs/decisions.md` entry "Which spell or ability
-    causes a gain or a draw a replacement substitutes" to cover sacrifices.
+  - #10410 extended
+    `docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md`
+    to cover sacrifices.

@@ -80,7 +80,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 615.8 / 609.7b whole card: Circle of Solace prevents the next damage creatures of the chosen type deal to alice, asking no one to choose a source",
-  "note": "Alice names Goblin. Bob's Goblin Piker (2), Raging Goblin (1) and Grizzly Bears (2) attack: both Goblins' damage, dealt at one time, is prevented and the Bears' is not, so 18. One Goblin's alone gives 17 or 16, none 15. docs/decisions.md, \"Whether a described one-hit shield covers two sources at once\".",
+  "note": "Alice names Goblin. Bob's Goblin Piker (2), Raging Goblin (1) and Grizzly Bears (2) attack: both Goblins' damage, dealt at one time, is prevented and the Bears' is not, so 18. One Goblin's alone gives 17 or 16, none 15. docs/decisions/whether-a-described-one-hit-shield-covers-two-sources-at-once.md.",
   "timeline": [
     {
       "do": {

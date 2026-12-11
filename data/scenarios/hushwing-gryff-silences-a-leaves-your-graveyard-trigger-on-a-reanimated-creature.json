@@ -1,6 +1,6 @@
 {
   "description": "CR 603.6a / 613.11 Hushwing Gryff silences a leaves-your-graveyard trigger on a reanimated creature",
-  "note": "docs/decisions.md, \"A silenced entry silences its departure\": Zombify's one move takes Grizzly Bears out of alice's graveyard and puts it onto the battlefield, so under bob's Gryff Spirit Mascot's \"one or more cards leave your graveyard\" does not trigger. The control swaps in Dawn Gryff.",
+  "note": "docs/decisions/a-silenced-entry-silences-its-departure.md: Zombify's one move takes Grizzly Bears out of alice's graveyard and puts it onto the battlefield, so under bob's Gryff Spirit Mascot's \"one or more cards leave your graveyard\" does not trigger. The control swaps in Dawn Gryff.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",

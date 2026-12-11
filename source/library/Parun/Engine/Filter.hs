@@ -2264,8 +2264,8 @@ readRelation context relation = if youIsTeam context then PlayerRelation.asPlana
 -- | CR 800.5 / 103.1: the player ControllerRelation.LeftOf names -- the nearest
 -- seated player still in the game to the left of the perspective, or of the one
 -- player the slot names. Nothing where the anchor is unreadable, or is alone. A
--- departed seat is passed over (docs/decisions.md, "Whether the player to your
--- left closes up over a seat that emptied").
+-- departed seat is passed over
+-- (docs/decisions/whether-the-player-to-your-left-closes-up-over-a-seat-that-emptied.md).
 leftOfAnchor :: Context -> Maybe SlotName.SlotName -> Maybe PlayerId.PlayerId
 leftOfAnchor context anchor =
   let named = case anchor of
@@ -2898,8 +2898,7 @@ matches context view predicate = case predicate of
   --
   -- CR 102.1 / 805.4a: an active player the Context carries, any of them under
   -- shared team turns. CR 805.9's choice is the target's controller, unasked
-  -- (docs/decisions.md, "Which active player a targeting ability names under
-  -- shared team turns").
+  -- (docs/decisions/which-active-player-a-targeting-ability-names-under-shared-team-turns.md).
   Filter.ControlledByRole role -> case controller view of
     Just c -> List.elem c (roleHolders context role)
     Nothing -> False
@@ -3747,16 +3746,16 @@ rewriteCounterKind pairs kind = case kind of
 -- other and a text-changing effect reaches it. Magical Hack's own reminder text
 -- is that example -- "you may change 'swampwalk' to 'plainswalk'".
 --
--- Children.keywordChildren's descent: every Filter a keyword prints
--- takes `rewrite`, which answers CR 702.14a's SECOND clause for free -- of CR
+-- Children.keywordChildren's descent: every Filter a keyword prints takes
+-- `rewrite`, which answers CR 702.14a's SECOND clause for free -- of CR
 -- 702.14c's shapes only a land type is a HasSubtype atom, so Vectis Gloves'
 -- artifact landwalk comes back unchanged and Legions of Lim-Dûl's snow
 -- swampwalk has its Swamp swapped and keeps its Snow. Every Cost takes
 -- rewriteCost: rule 702 states those costs as part of the keyword, printed in
 -- the text box exactly as an activation cost is (Parun.ActivateSpec's Dark
--- Heart of the Wood proves rewriteCost itself). A gift's creature type is
--- CR 612.2a's word naming the token (docs/decisions.md, "What a gift does after
--- a text change swaps its creature type").
+-- Heart of the Wood proves rewriteCost itself). A gift's creature type is CR
+-- 612.2a's word naming the token
+-- (docs/decisions/what-a-gift-does-after-a-text-change-swaps-its-creature-type.md).
 --
 -- Left as written: backup's printed abilities, compared against the COPIABLE
 -- keywords (CR 707.2) that no text change reaches; a count's scope and player,

@@ -120,9 +120,9 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
    shape, or lints one, that an in-flight batch writes.
 4. **Audit** a merged PR that changes what many games pass through: a
    `GameState` field, a reader every resolution, search, combat or cast
-   passes through, a codec shape, or a new `docs/decisions.md` entry. Audit
-   any other at the orchestrator's judgement: more of a kind that keeps
-   finding defects, none of a kind clean twice running. A one-line diff, or
+   passes through, a codec shape, or a new `docs/decisions/` entry (one
+   file). Audit any other at the orchestrator's judgement: more of a kind
+   that keeps finding defects, none of a kind clean twice running. A one-line diff, or
    an additive arm or field only the new card reads, is reviewed inline
    instead, by reading the engine diff once. The auditor is a
    read-only subagent of the orchestrator ("Templates"); each finding that
@@ -160,7 +160,8 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
    - Cost: each PR's `Cost:` line, summed, else "not recorded". Wall clock
      ~Nh.
    - Owner review:
-     - #PR: a decisions.md entry, wire-format change or contested reading.
+     - #PR: a `docs/decisions/` entry, wire-format change or contested
+       reading.
    ```
 
 Preconstructed and theme decks are optional, never a unit's goal. Add no cards
@@ -185,8 +186,8 @@ summary, and its title carries no CR numbers.
   treatment, or one writer: `data/legalities.json` is the finish unit's
   alone, since adjacent batches insert at the same line of a sorted file.
 - **Carry findings forward** by editing unlabelled issues: a census verdict a
-  merged unit overturned, a renderer wording or `docs/decisions.md` entry it
-  added that a later unit must extend rather than duplicate. An issue a unit
+  merged unit overturned, a renderer wording or `docs/decisions/` entry (one
+  file) it added that a later unit must extend rather than duplicate. An issue a unit
   files for the set goes under the tracker; adopt it if it did not.
 - **Short units.** Size an issue to finish in about 150 turns: about 20 cards
   a batch, one capability an issue, or two or three parameter-sized ones

@@ -145,9 +145,9 @@ spec s registry = Spec.describe s "Face-down exile" $ do
         Nothing -> Spec.assertFailure s "Synthetic Blind Reclamation should print one target slot"
     -- CR 406.4's last sentence, read through each seat's PlayerView, the view a
     -- client is handed: the card the draw named is not revealed until the cost
-    -- is paid, and is then revealed to both seats (docs/synthetic-readings.md,
-    -- "Whether a target drawn out of a face-down pile is revealed"). The
-    -- prompts between the draw and the end of the cast are CR 601.2g's mana
+    -- is paid, and is then revealed to both seats
+    -- (docs/synthetic-readings/whether-a-target-drawn-out-of-a-face-down-pile-is-revealed.md).
+    -- The prompts between the draw and the end of the cast are CR 601.2g's mana
     -- window, which ChooseManaSource raises and never elides.
     --
     -- The other card of the pile is the control: revealed to nobody before or

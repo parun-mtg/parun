@@ -110,7 +110,7 @@ Finished 2026-11-30.
   (the 44 Dominaria census cards of #10513, and War Tax of #10464), and
   lost or changed none; every GRN name now has one. It restamped no card's
   `oracleText`.
-- Owner review: no `docs/decisions.md` or `docs/synthetic-readings.md`
+- Owner review: no `docs/decisions/` or `docs/synthetic-readings/`
   entry was added. Wire-format changes:
   - #10478: `PlayerActsTrigger` gains a frequency (first time each turn).
   - #10479: `Together.OfChosenSubtype`.

@@ -20,11 +20,10 @@ data DealDamage = MkDealDamage
     -- and their permanents can tell apart.
     --
     -- Two clauses naming ONE recipient are one event of the total, not two
-    -- (docs/decisions.md, "Whether one instruction naming a recipient twice deals
-    -- one damage event"), and
-    -- Parun.Engine.Replacement.oneEventPerRecipient is where the sum happens. Char
-    -- aimed at its own caster is the sentence, and Parun.ReplacementSpec's Ajani
-    -- Steadfast emblem case is the proof.
+    -- (docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md),
+    -- and Parun.Engine.Replacement.oneEventPerRecipient is where the sum
+    -- happens. Char aimed at its own caster is the sentence, and
+    -- Parun.ReplacementSpec's Ajani Steadfast emblem case is the proof.
     parts :: Seq.Seq DamagePart.DamagePart,
     -- | WHICH OBJECT DEALS IT -- CR 120.1's "an object that deals damage is the
     -- source of that damage", which CR 120.2b lets a spell or ability name for

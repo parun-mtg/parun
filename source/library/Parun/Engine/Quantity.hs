@@ -224,7 +224,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         _ -> Count.historyPlayersFor viewOf context gs ref
       -- CR 901.12c: the one player a "your" quantity reads, or under
       -- Count.zoneHolder the planar team, each member's share summed
-      -- (docs/decisions.md, "A plane's you is the planar team"). Nothing for
+      -- (docs/decisions/a-planes-you-is-the-planar-team.md). Nothing for
       -- a reference naming several players otherwise.
       yoursOf readPlayers ref =
         let held = Count.zoneHolder context ref
@@ -1219,10 +1219,10 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- CR 706.1 / 608.2i: off TurnRegisters.rollsThisTurn, keyed as
         -- TimesHappened's Resolved count is, by the Source of the ability this
         -- is aimed at, which a zone change renews (CR 400.7); a copy shares it
-        -- (docs/decisions.md, "Whether a copy of an ability rolls for this
-        -- ability"). The roller is CR 109.5's "you", the activating player, so
-        -- a new controller compares only their own rolls. "Other" leaves out
-        -- every roll of the asking resolution, which no printing words two of.
+        -- (docs/decisions/whether-a-copy-of-an-ability-rolls-for-this-ability.md).
+        -- The roller is CR 109.5's "you", the activating player, so a new
+        -- controller compares only their own rolls. "Other" leaves out every
+        -- roll of the asking resolution, which no printing words two of.
         -- data/scenarios' free-range-chicken scenarios prove it.
         Quantity.RollTotalsThisTurn tally -> do
           oid <- mOid
@@ -1527,8 +1527,8 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- grants for station, where the ability's source matches the grant's
         -- filter (Parun.Engine.Keyword.tapCountsOn), raise the power through
         -- Parun.Engine.Keyword.tapsCounted, crew's reader (Sulu, Heroic
-        -- Helmsman). With it, they go unread (docs/decisions.md, "Whether a
-        -- station power multiplier raises a toughness stationer").
+        -- Helmsman). With it, they go unread
+        -- (docs/decisions/whether-a-station-power-multiplier-raises-a-toughness-stationer.md).
         Quantity.StationMeasure ->
           let substitutes = maybe False (grantedToController viewOf gs ControllerGrant.StationsUsingToughness) (Filter.perspective context)
               greater = case (mView >>= Filter.toughness, mView >>= Filter.power) of

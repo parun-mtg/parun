@@ -2818,11 +2818,12 @@ saddle n =
 -- and station's (Parun.Engine.Quantity's StationMeasure arm) one reader.
 --
 -- A UsingToughness grant replaces the power, and the power offsets and
--- multipliers then go unread (docs/decisions.md, "Whether a crew power offset
--- raises a toughness crewer"). Otherwise each grant applies to the power in
--- turn, CR 613.11's timestamp order, a FENCE: no card in the pool grants an
--- offset or a multiplier to another creature, so no board stacks two kinds.
--- Sulu, Heroic Helmsman's multiplier is proved by the scenarios
+-- multipliers then go unread
+-- (docs/decisions/whether-a-crew-power-offset-raises-a-toughness-crewer.md).
+-- Otherwise each grant applies to the power in turn, CR 613.11's timestamp
+-- order, a FENCE: no card in the pool grants an offset or a multiplier to
+-- another creature, so no board stacks two kinds. Sulu, Heroic Helmsman's
+-- multiplier is proved by the scenarios
 -- `sulu-heroic-helmsman-crews-a-crew-6-vehicle-alone-where-a-bear-of-his-power-cannot`
 -- and `sulu-heroic-helmsman-stations-six-charge-counters-off-his-power-of-two`.
 tapsCounted :: [TapCount.TapCount] -> Maybe Integer -> Maybe Integer -> Maybe Integer
@@ -5773,9 +5774,9 @@ myriadExile =
 -- planeswalker they control": a CR 508.4 choice narrowed to the iteration's
 -- opponent, made by the controller in Parun.Engine.Combat and elided at one
 -- candidate. An opponent who is not a defending player narrows to nothing, and
--- the token enters not attacking (docs/decisions.md, "Whether a myriad token
--- attacks an opponent who is not a defending player") -- which is what a game not
--- using CR 802's option leaves.
+-- the token enters not attacking
+-- (docs/decisions/whether-a-myriad-token-attacks-an-opponent-who-is-not-a-defending-player.md)
+-- -- which is what a game not using CR 802's option leaves.
 --
 -- Rule 702.116a's "you may" is PER OPPONENT, so it is the loop's own
 -- LoopMembers.AnyNumber rather than a clause's Optionality: the controller picks

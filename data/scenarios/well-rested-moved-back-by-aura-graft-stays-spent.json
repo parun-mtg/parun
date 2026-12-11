@@ -1,6 +1,6 @@
 {
   "description": "CR 113.2c / 613.7e: a creature that gets Well Rested's ability back from the same Aura that turn has the same ability, already spent, though the Aura was moved and stamped anew",
-  "note": "docs/decisions.md, 'A rider ability regained from one granter stays spent'. Twiddle untaps the first Elves and Well Rested's ability fires. Aura Graft moves the Aura to the second Elves, whose untap fires it there. A second Aura Graft moves it back, and the first Elves' third untap fires nothing. A grant keyed by its timestamp would fire again.",
+  "note": "docs/decisions/a-rider-ability-regained-from-one-granter-stays-spent.md. Twiddle untaps the first Elves and Well Rested's ability fires. Aura Graft moves the Aura to the second Elves, whose untap fires it there. A second Aura Graft moves it back, and the first Elves' third untap fires nothing. A grant keyed by its timestamp would fire again.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",

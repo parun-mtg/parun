@@ -312,9 +312,9 @@ resolveOneWith runSubgame = do
 
 -- CR 400.7k: after a madness trigger resolves, what its exiled card became, unless
 -- that is a spell ("wasn't cast") or in a hidden zone ("a public zone"). Only a
--- card still there as it began (`before`), the trigger's own move: see "What
--- moved a madness card" in docs/decisions.md. Both zone conditions are the rule's
--- and fences: a move stating its origin already misses such an arrival.
+-- card still there as it began (`before`), the trigger's own move: see
+-- docs/decisions/what-moved-a-madness-card.md. Both zone conditions are the
+-- rule's and fences: a move stating its origin already misses such an arrival.
 afterMadness :: TriggerCondition.TriggerCondition -> ObjectId.ObjectId -> GameState.GameState -> Game.Type.Game ()
 afterMadness condition exiled before = case condition of
   TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self DiscardWay.ExiledForMadness _ _)

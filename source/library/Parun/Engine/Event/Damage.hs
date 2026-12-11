@@ -287,15 +287,15 @@ asDealt before after de =
         then damageEvent after (DamageEvent.kind de) (DamageEvent.source de) (DamageEvent.target de) (DamageEvent.amount de)
         else de
 
--- Which threads settle this round. A row that adds damage or moves it (CR 614.9)
--- and is its event's only effect asks no one anything (CR 616.1's "two or
--- more"), so it goes ahead of every question. Otherwise the adding row's chooser
--- has a choice, which takes its APNAP turn (CR 101.4): the earliest such seat's
--- adding threads settle, behind every thread whose first question or CR 616.1
--- choice is an earlier seat's (`threadShapes`). A thread with neither waits, its
--- shield free to meet what is added. docs/decisions.md, "Whether damage a
--- replacement adds joins a division already owed". Seats rank by `order`
--- (settleThreads).
+-- Which threads settle this round. A row that adds damage or moves it (CR
+-- 614.9) and is its event's only effect asks no one anything (CR 616.1's "two
+-- or more"), so it goes ahead of every question. Otherwise the adding row's
+-- chooser has a choice, which takes its APNAP turn (CR 101.4): the earliest
+-- such seat's adding threads settle, behind every thread whose first question
+-- or CR 616.1 choice is an earlier seat's (`threadShapes`). A thread with
+-- neither waits, its shield free to meet what is added.
+-- docs/decisions/whether-damage-a-replacement-adds-joins-a-division-already-owed.md.
+-- Seats rank by `order` (settleThreads).
 settlesFirst :: [PlayerId.PlayerId] -> Replacement.Tally -> GameState.GameState -> [Replacement.DamageThread] -> Replacement.DamageThread -> Bool
 settlesFirst order tally gs threads =
   let (adds, lone, _, _, turn) = threadShapes order tally gs threads

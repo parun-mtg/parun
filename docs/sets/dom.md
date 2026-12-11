@@ -117,9 +117,8 @@ Finished 2026-11-30.
   Dean of Iteration's empty `oracleText` (#10521), and its restamps of 15
   other cards were left out, filed as #10554.
 - Owner review:
-  - The `docs/decisions.md` entry "Which spell or ability causes a gain or
-    a draw a replacement substitutes", revised by #10531, #10536, #10537 and
-    #10538.
+  - `docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md`,
+    revised by #10531, #10536, #10537 and #10538.
   - Wire-format changes: #10515 `RepeatIf.across`; #10518 `LifeChange`
     gains `causedBy`, `Cause` gains `kind`, `CausedBy` gains `sourceKind`
     and `sourceFilter`; #10536 `PreventionRider` gains `kind`; #10537

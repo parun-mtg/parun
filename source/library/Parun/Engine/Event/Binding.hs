@@ -576,8 +576,8 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- CR 602.2b's "that ability" and "that player": the ability on the stack and
   -- its activator (CR 602.2a). Unconditional given a match. An activation that
   -- put nothing on the stack leaves "that ability" unbound, so a copy of it
-  -- copies nothing (docs/decisions.md, "Whether copying an activation that
-  -- never reached the stack copies anything").
+  -- copies nothing
+  -- (docs/decisions/whether-copying-an-activation-that-never-reached-the-stack-copies-anything.md).
   (TriggerCondition.AbilityActivated _, GameEvent.AbilityActivated activated) ->
     Binding.setTriggerPlayer (AbilityWasActivated.player activated) (maybe id Binding.setThatAbility (AbilityWasActivated.ability activated) Map.empty)
   -- CR 603.2's "that player": the player who acted, Ob Nixilis, Unshackled's
@@ -1614,8 +1614,7 @@ attackBindings board gs bearer you trigger event = case (trigger, event) of
 -- target (CR 508.3b / 508.3e), and the creatures the declaration named (CR
 -- 508.3c / 508.3d), a count's being those it admits. None for CR 508.3f's
 -- "attacks and isn't blocked", whose event is the declaration of blockers
--- (docs/decisions.md, "Which abilities a creature attacking causes to
--- trigger").
+-- (docs/decisions/which-abilities-a-creature-attacking-causes-to-trigger.md).
 attackCausers :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Set.Set ObjectId.ObjectId
 attackCausers board gs bearer you condition event = case condition of
   TriggerCondition.AnyOf conditions -> foldMap (\each -> attackCausers board gs bearer you each event) conditions

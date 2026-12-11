@@ -70,9 +70,9 @@ Finished 2026-11-10.
 - Cost: not recorded. Wall clock ~21h, from the census PR's opening to the
   last capability PR's merge (#6892), then the finish.
 - Owner review:
-  - #6843: decisions.md "Which objects a cast trigger's "those creatures"
-    names".
-  - #6861: decisions.md "Whether two "an additional time" grants stack".
-  - #6876: decisions.md "Whom Attuma's Merfolk attack".
-  - #6891: decisions.md "What Jin Sakai's "no other creatures are attacking
-    that player" asks".
+  - #6843:
+    `docs/decisions/which-objects-a-cast-triggers-those-creatures-names.md`.
+  - #6861: `docs/decisions/whether-two-an-additional-time-grants-stack.md`.
+  - #6876: `docs/decisions/whom-attumas-merfolk-attack.md`.
+  - #6891:
+    `docs/decisions/what-jin-sakais-no-other-creatures-are-attacking-that-player-asks.md`.

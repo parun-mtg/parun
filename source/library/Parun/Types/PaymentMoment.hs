@@ -14,8 +14,8 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- 602.2b, an ability activated -- causes nothing, and neither does CR 508.1j's
 -- or CR 509.1f's combat toll. A cost paid under CR 118.12, as the spell or
 -- ability RESOLVES, keeps the resolving object's cause, though it is still a
--- cost and no effect (docs/decisions.md, "Whether a cost paid on resolution is
--- an effect").
+-- cost and no effect
+-- (docs/decisions/whether-a-cost-paid-on-resolution-is-an-effect.md).
 --
 -- Carried into Parun.Engine.Cost.pay rather than derived there, because nothing
 -- about a cost says which moment it is being paid at: Soul Immolation's "blight

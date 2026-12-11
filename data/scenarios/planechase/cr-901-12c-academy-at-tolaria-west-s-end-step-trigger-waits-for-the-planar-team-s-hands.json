@@ -168,7 +168,7 @@
       }
     }
   ],
-  "note": "A Two-Headed Giant Planechase game, alice and dave against bob and carol, alice the active team's primary player and so the planar controller (CR 901.12b). Academy's \"if you have no cards in hand\" reads \"you\" as the planar team (CR 901.12c; docs/decisions.md, \"A plane's you is the planar team\"): dave holds a Plains, so the team has a card in hand, and at the shared end step the ability does not trigger although alice's hand is empty. Read with alice alone as its \"you\", she would draw seven.",
+  "note": "A Two-Headed Giant Planechase game, alice and dave against bob and carol, alice the active team's primary player and so the planar controller (CR 901.12b). Academy's \"if you have no cards in hand\" reads \"you\" as the planar team (CR 901.12c; docs/decisions/a-planes-you-is-the-planar-team.md): dave holds a Plains, so the team has a card in hand, and at the shared end step the ability does not trigger although alice's hand is empty. Read with alice alone as its \"you\", she would draw seven.",
   "timeline": [
     {
       "check": {

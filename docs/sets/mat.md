@@ -57,5 +57,5 @@ Finished 2026-11-18.
   2026-11-17, added 133 rows: all 42 MAT cards and 91 cards other units
   added since the TRK finish (#8503). It wrote no card. It restamped the
   out-of-set Blue Mage's Cane from a newer wording, reverted.
-- Owner review: no `docs/decisions.md` entry and no respelling wire
+- Owner review: no `docs/decisions/` entry and no respelling wire
   change. Additive wire shapes: #8569 (`Measure.ActivatedAbilityCount`).

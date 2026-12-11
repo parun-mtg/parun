@@ -619,8 +619,8 @@ printingOf table first number name at card =
             | otherwise -> Right (lit entry)
 
 -- Each card's first printing in the table, by set code then collector number:
--- the printing a bare name means (docs/decisions.md, "Which printing a deck
--- list's bare name brings").
+-- the printing a bare name means
+-- (docs/decisions/which-printing-a-deck-lists-bare-name-brings.md).
 firstPrintings :: PrintingTable.PrintingTable -> Map.Map Text.Text PrintingEntry.PrintingEntry
 firstPrintings table = Map.fromListWith (\_ earlier -> earlier) (fmap (\entry -> (PrintingEntry.card entry, entry)) (foldMap Map.elems (Map.elems (PrintingTable.printings table))))
 

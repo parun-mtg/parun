@@ -79,7 +79,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 101.4, 616.1: Battletide Alchemist's \"may\" on its active controller's own damage is her question, asked before a later seat's order choice moves damage onto her",
-  "note": "Alice, active, controls Battletide Alchemist (X is 1) and activates Pestilence; bob's Harm's Way names it and alice. Alice's damage meets only her Alchemist, a question of hers, so it settles in her APNAP turn ahead of bob's order choice on his own damage (docs/decisions.md, \"Whether damage a replacement adds joins a division already owed\"). She prevents her 1; bob applies Harm's Way first and moves his 1 onto her, where the Alchemist's 1 for Pestilence's damage to her is spent, so she takes it: X covers all of one source's damage to a player at one time (the card's ruling).",
+  "note": "Alice, active, controls Battletide Alchemist (X is 1) and activates Pestilence; bob's Harm's Way names it and alice. Alice's damage meets only her Alchemist, a question of hers, so it settles in her APNAP turn ahead of bob's order choice on his own damage (docs/decisions/whether-damage-a-replacement-adds-joins-a-division-already-owed.md). She prevents her 1; bob applies Harm's Way first and moves his 1 onto her, where the Alchemist's 1 for Pestilence's damage to her is spent, so she takes it: X covers all of one source's damage to a player at one time (the card's ruling).",
   "timeline": [
     {
       "do": {

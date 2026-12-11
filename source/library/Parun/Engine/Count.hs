@@ -787,8 +787,8 @@ zoneHolder context ref = case ref of
 --
 -- CR 801.11 still hides a seat outside the reader's range, and a seat emptied
 -- this turn is judged by where it stood (Game.wasInRangeOf); CR 801.18 lifts
--- the cut for a planar source. docs/decisions.md, "Which range a tally of what
--- happened reads through".
+-- the cut for a planar source.
+-- docs/decisions/which-range-a-tally-of-what-happened-reads-through.md.
 historyPlayersFor :: ViewOf -> Filter.Context -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]
 historyPlayersFor viewOf context gs =
   let reach = Filter.perspective context >>= \you -> maybe (Just you) (\source -> Plane.rangePerspective source you gs) (Filter.source context)
@@ -1500,7 +1500,7 @@ lastKnownView peers oid gs lastKnown =
           -- creature.
           -- CR 508.1b: what it was attacking as it left (Mangara, the Diplomat's
           -- ruling), and that planeswalker's controller as it left, which
-          -- docs/decisions.md's "The seat of a departed attacker's planeswalker"
+          -- docs/decisions/the-seat-of-a-departed-attackers-planeswalker.md
           -- settles: Combat.removedDefending, since CR 506.4 ends the attack on
           -- any change from that seat. It lasts the combat, as this read's one
           -- asker does.

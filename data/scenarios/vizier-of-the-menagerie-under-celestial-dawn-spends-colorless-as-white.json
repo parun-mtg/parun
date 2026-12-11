@@ -64,7 +64,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "docs/decisions.md, \"How a mana of any type rider combines with an only-clause\": under Celestial Dawn, Vizier of the Menagerie's permission still spends colorless mana as white on a creature spell",
+  "description": "docs/decisions/how-a-mana-of-any-type-rider-combines-with-an-only-clause.md: under Celestial Dawn, Vizier of the Menagerie's permission still spends colorless mana as white on a creature spell",
   "note": "Celestial Dawn lets Sol Ring's mana be spent only as colorless, and Vizier's clause widens it for a creature spell, a union (Parun.Engine.Mana.spendableAs). Lightning Bolt's {R} stays unoffered, no creature spell being paid for.",
   "timeline": [
     {

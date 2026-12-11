@@ -77,7 +77,7 @@
     "twoHeadedGiant": true
   },
   "description": "CR 120.4d / 810.9a two teammates' Worships settle in seat order, so bob's 1 is the loss Ob Nixilis sees",
-  "note": "A Two-Headed Giant game with alice and bob's team at 4, each controlling Worship and Grizzly Bears. Carol's Centaur Courser attacks alice and her Llanowar Elves attack bob, unblocked. The nonactive team's losses settle in seat order, each Worship counting the other teammate's loss first (docs/decisions.md, \"How teammates' life floors share one damage event\"): bob's proposed 1 leaves alice's 3 room for 2, then bob's 1 takes the team from 2 to 1. Bob loses exactly 1, so carol's Ob Nixilis, Captive Kingpin triggers. Settling bob first would cut his loss to 0 and leave Ob Nixilis without a counter.",
+  "note": "A Two-Headed Giant game with alice and bob's team at 4, each controlling Worship and Grizzly Bears. Carol's Centaur Courser attacks alice and her Llanowar Elves attack bob, unblocked. The nonactive team's losses settle in seat order, each Worship counting the other teammate's loss first (docs/decisions/how-teammates-life-floors-share-one-damage-event.md): bob's proposed 1 leaves alice's 3 room for 2, then bob's 1 takes the team from 2 to 1. Bob loses exactly 1, so carol's Ob Nixilis, Captive Kingpin triggers. Settling bob first would cut his loss to 0 and leave Ob Nixilis without a counter.",
   "timeline": [
     {
       "do": {

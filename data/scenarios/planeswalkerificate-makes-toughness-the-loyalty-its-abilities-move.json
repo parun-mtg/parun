@@ -53,7 +53,7 @@
     "step": "PrecombatMain"
   },
   "description": "Planeswalkerificate makes a creature's toughness its loyalty, and its loyalty abilities move its toughness",
-  "note": "alice enchants her 3/3 Hill Giant: a planeswalker with no loyalty counters, it survives CR 704.5i because its loyalty is its toughness. Its +1 makes it a 3/4 that stays one past cleanup, and two turns later its -X for 4 is payable off that toughness, deals 4 to bob and leaves it 3/0 (docs/decisions.md, \"What a toughness that is loyalty does\").",
+  "note": "alice enchants her 3/3 Hill Giant: a planeswalker with no loyalty counters, it survives CR 704.5i because its loyalty is its toughness. Its +1 makes it a 3/4 that stays one past cleanup, and two turns later its -X for 4 is payable off that toughness, deals 4 to bob and leaves it 3/0 (docs/decisions/what-a-toughness-that-is-loyalty-does.md).",
   "timeline": [
     {
       "do": {

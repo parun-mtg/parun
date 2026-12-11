@@ -1,6 +1,6 @@
 {
   "description": "CR 734.1 Foul Emissary eaten by a kept Altar during a reversed emerge cast still triggers",
-  "note": "alice names Foul Emissary at CR 601.2b (the first emerge candidate) and the Altar eats it in CR 601.2g's mana window, so CR 601.2h has nothing to sacrifice and the cast reverses. alice reverses the Islands (asked newest first) and keeps the Altar, whose sacrifice stands; docs/decisions.md's 'Whether a reversed craft activation fires Market Gnome' keeps the trigger. {7}{U} less three is {4}{U}, the Altar and three Islands.",
+  "note": "alice names Foul Emissary at CR 601.2b (the first emerge candidate) and the Altar eats it in CR 601.2g's mana window, so CR 601.2h has nothing to sacrifice and the cast reverses. alice reverses the Islands (asked newest first) and keeps the Altar, whose sacrifice stands; docs/decisions/whether-a-reversed-craft-activation-fires-market-gnome.md keeps the trigger. {7}{U} less three is {4}{U}, the Altar and three Islands.",
   "board": {
     "seats": [
       {

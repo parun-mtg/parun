@@ -77,7 +77,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 603.2c / 510.2: bob loses 1 and carol 2 in one combat damage step, and Ob Nixilis, Captive Kingpin triggers once",
-  "note": "docs/decisions.md, \"One opponent losing exactly the amount is enough\": bob is an opponent who lost exactly 1, so the ability triggers, once for the batch. Requiring every opponent who lost life to lose exactly 1 would give no counter.",
+  "note": "docs/decisions/one-opponent-losing-exactly-the-amount-is-enough.md: bob is an opponent who lost exactly 1, so the ability triggers, once for the batch. Requiring every opponent who lost life to lose exactly 1 would give no counter.",
   "timeline": [
     {
       "do": {

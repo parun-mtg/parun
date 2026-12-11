@@ -69,7 +69,7 @@ Finished 2026-12-10.
   MTGJSON of 2026-12-08. It gained 92 rows and lost none. It wrote and
   restamped no card.
 - Owner review:
-  - No `docs/decisions.md` entry was added by any unit PR.
+  - No `docs/decisions/` entry was added by any unit PR.
   - Wire-format changes: #12008 (`ManaSpecification`), #12007 (`LeftTheGame`
     again), #12004 (`LeftTheGame` event), #11990 (`Snow` to `Supertype
     Snow`), #11974 (cost types), #11992 (`ObjectRef`).

@@ -1,6 +1,6 @@
 {
   "description": "CR 603.2d / 603.2c: a creature reanimated with Yarok, the Desecrated out triggers Spirit Mascot's \"one or more cards leave your graveyard\" an additional time",
-  "note": "The entry and the departure are one zone change (docs/decisions.md, \"A silenced entry silences its departure\"), so the Mascot's batch trigger triggers twice and gets two counters.",
+  "note": "The entry and the departure are one zone change (docs/decisions/a-silenced-entry-silences-its-departure.md), so the Mascot's batch trigger triggers twice and gets two counters.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",

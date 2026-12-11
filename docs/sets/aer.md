@@ -104,8 +104,8 @@ Finished 2026-12-03.
   rule that only the finish commits it. Every AER name now has one, no
   existing row changed, and no card's Oracle text was restamped.
 - Owner review:
-  - No merged unit added a `docs/decisions.md` or
-    `docs/synthetic-readings.md` entry.
+  - No merged unit added a `docs/decisions/` or
+    `docs/synthetic-readings/` entry.
   - Wire-format change: #10760 `AlternativeActivationCost.cost` became a
     whole `Cost` (the six existing producers rewritten `{"mana": []}`), and
     gained `criterion` (defaulted `And []`).

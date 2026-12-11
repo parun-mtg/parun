@@ -171,8 +171,8 @@ Finished 2026-12-04.
     merge (#10965, 2026-12-04 17:35 UTC), then the finish. Weekly quota: not
     recorded.
 - Owner review:
-  - No merged unit added an entry to `docs/decisions.md` or
-    `docs/synthetic-readings.md`.
+  - No merged unit added an entry to `docs/decisions/` or
+    `docs/synthetic-readings/`.
   - Wire-format changes: #10920 the `Transform` restricted-action tag;
     #10930 `DamageTrigger.batching` (default `EachOccurrence`); #10927
     `Create.investigate` and the `Investigate` player action, every pool

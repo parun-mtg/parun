@@ -1275,16 +1275,16 @@ stillLegal :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -
 stillLegal kind reader perspective bindings acquisition source recipient slot gs =
   Set.member recipient (legalRecipientsGiven kind reader (wholePools gs) perspective False bindings acquisition source slot gs)
 
--- CR 608.2b over one slot's targets: each judged alone (stillLegal), then
--- the survivors together against the slot's `total`, which refuses them all
+-- CR 608.2b over one slot's targets: each judged alone (stillLegal), then the
+-- survivors together against the slot's `total`, which refuses them all
 -- (Reunion of the House's ruling, "the entire selection of targets is
 -- illegal"), and its `together` in the same posture (togetherRefused), a
 -- reading no test observes, since none renames a target in its graveyard. The
 -- total is over the targets still legal alone
--- (docs/decisions.md, "A capped target set is re-totalled over its legal
--- targets"). data/scenarios/target's Cytoshape cases prove both. Totalling
--- every recipient instead reddens only the hexproof one: a departed target's
--- object is gone (CR 400.7) and weighs nothing.
+-- (docs/decisions/a-capped-target-set-is-re-totalled-over-its-legal-targets.md).
+-- data/scenarios/target's Cytoshape cases prove both. Totalling every recipient
+-- instead reddens only the hexproof one: a departed target's object is gone (CR
+-- 400.7) and weighs nothing.
 stillLegalAmong :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Acquisition.Acquisition -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> Set.Set Recipient.Recipient -> GameState.GameState -> Set.Set Recipient.Recipient
 stillLegalAmong kind reader perspective bindings acquisition source slot recipients gs =
   let alone = Set.filter (\recipient -> stillLegal kind reader perspective bindings acquisition source recipient slot gs) recipients
@@ -2591,9 +2591,9 @@ piledOffer most perspective gs recipients =
 --
 -- Answers the cards it drew beside the whole answer: CR 406.4 reveals them once
 -- the casting or activation is paid for, which is Parun.Engine.Cast's and
--- Parun.Engine.Activate's to do (docs/synthetic-readings.md, "Whether a target
--- drawn out of a face-down pile is revealed"). Nothing reveals here, so
--- nobody sees the card during CR 601.2g-h.
+-- Parun.Engine.Activate's to do
+-- (docs/synthetic-readings/whether-a-target-drawn-out-of-a-face-down-pile-is-revealed.md).
+-- Nothing reveals here, so nobody sees the card during CR 601.2g-h.
 drawFromPiles :: Maybe PlayerId.PlayerId -> Set.Set Recipient.Recipient -> Game.Type.Game (Set.Set Recipient.Recipient, Set.Set ObjectId.ObjectId)
 drawFromPiles perspective picked = do
   let drawOf recipient = case recipient of
@@ -2637,7 +2637,7 @@ pileOption perspective candidate gs
 -- and Parun.Engine.Event.Core's EntryPrice.PutExiledIntoGraveyard ask it.
 --
 -- The pile offered, and drawn from, is its cards the instruction admits
--- (docs/decisions.md, "A resolution-time draw out of a face-down pile"), so the
+-- (docs/decisions/a-resolution-time-draw-out-of-a-face-down-pile.md), so the
 -- draw always names a pick.
 --
 -- Unprinted: an "up to" choice over face-down exiled cards is asked by name

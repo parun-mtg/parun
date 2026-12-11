@@ -58,7 +58,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 614.5 / 616.1f: alice applies Alhammarret's Archive to her cycling draw first, and her Unpredictable Cyclone replaces each of the two draws it makes: the cycling ability still causes both, and each is a new draw Cyclone has not yet applied to",
-  "note": "See docs/decisions.md, \"Which spell or ability causes a gain or a draw a replacement substitutes\". Each draw is its own event, as the Archive's ruling (two Archives draw four) has it, so Cyclone applies to each once: two walks, each to a Grizzly Bears cast free. Before #10535 both draws were the Archive's and alice drew the Forest and the Lightning Bolt.",
+  "note": "See docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md. Each draw is its own event, as the Archive's ruling (two Archives draw four) has it, so Cyclone applies to each once: two walks, each to a Grizzly Bears cast free. Before #10535 both draws were the Archive's and alice drew the Forest and the Lightning Bolt.",
   "timeline": [
     {
       "do": {

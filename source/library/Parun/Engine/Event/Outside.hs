@@ -128,7 +128,7 @@ import qualified Parun.Types.Zone as Zone
 -- object IS -- an object's copiable values would then have to be recomputed from
 -- its printing at every frame boundary, which no rule asks for -- and it makes
 -- the wish able to name a card by a face the rules say the object does not have.
--- docs/decisions.md, "How a subgame's wish sees a face-down main-game object".
+-- docs/decisions/how-a-subgames-wish-sees-a-face-down-main-game-object.md.
 --
 -- Reading it leaks nothing CR 708.5 protects, and less than the printed face
 -- did: what the filter is matched against is CR 708.2a's public 2/2, and every
@@ -432,8 +432,8 @@ holdOwned source pid = do
 -- `bringInFrom`'s arrival does; no scenario observes it.
 --
 -- A melded or merged main-game permanent is not stood in for: it is one object
--- of several cards, and casting or playing moves one card. docs/decisions.md,
--- "Whether a subgame's play permission reaches a merged main-game permanent".
+-- of several cards, and casting or playing moves one card.
+-- docs/decisions/whether-a-subgames-play-permission-reaches-a-merged-main-game-permanent.md.
 -- Parun.OutsideTheGameSpec's Spawnsire of Ulamog case proves it.
 standInLone :: PlayerId.PlayerId -> OutsideCard.OutsideCard -> GameState.GameState -> (Maybe ObjectId.ObjectId, GameState.GameState)
 standInLone pid card gs =

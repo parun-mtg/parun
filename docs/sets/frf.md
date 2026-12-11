@@ -73,4 +73,4 @@ Finished 2026-12-05.
   - #11107: wire-format change, `SourcePlayer.Defending`.
   - #11114: wire-format change, `riderObligation` on `PreventAllDamage`.
   - #11120: wire-format change, `shuffled` on `MoveToZone`.
-  - No PR on the tracker added a `docs/decisions.md` entry.
+  - No PR on the tracker added a `docs/decisions/` entry.

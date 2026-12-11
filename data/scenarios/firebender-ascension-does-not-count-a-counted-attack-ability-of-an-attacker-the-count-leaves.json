@@ -1,6 +1,6 @@
 {
   "description": "CR 508.3c: a \"whenever you attack with one or more Birds\" ability of an attacking creature that is no Bird is not caused by that creature attacking, so Firebender Ascension gets no quest counter",
-  "note": "Hermes, Overseer of Elpis, an Elder Wizard, attacks beside Storm Crow. Hermes' ability triggers for the Crow's attack, not its own. docs/decisions.md, \"Which abilities a creature attacking causes to trigger\".",
+  "note": "Hermes, Overseer of Elpis, an Elder Wizard, attacks beside Storm Crow. Hermes' ability triggers for the Crow's attack, not its own. docs/decisions/which-abilities-a-creature-attacking-causes-to-trigger.md.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",

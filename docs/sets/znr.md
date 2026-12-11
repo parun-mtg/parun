@@ -114,8 +114,8 @@ Finished 2026-11-28.
   God of Lies // Tibalt, Cosmic Impostor's bracketed loyalty costs, which
   do not match Scryfall and were reverted.
 - Owner review:
-  - `docs/decisions.md`: #10244 added "Whether a land-subtype setter strips
-    a characteristic-defining ability that applied first".
+  - `docs/decisions/`: #10244 added
+    `docs/decisions/whether-a-land-subtype-setter-strips-a-characteristic-defining-ability-that-applied-first.md`.
   - Wire-format changes: #10232 (`SpellWasCast.paidCosts`), #10233
     (`PlayerRef.Together`, tag `AttackedThisTurnByBound`; #10241 kept both
     tags), #10234 (`ForbiddenAct.PayLifeToCastOrActivate` became

@@ -81,7 +81,7 @@
     "step": "Upkeep"
   },
   "description": "Plots That Span Centuries replaces My Laughter Echoes' set in motion with three schemes off the deck",
-  "note": "docs/decisions.md, \"Plots That Span Centuries replaces a named scheme's set in motion with three off the deck\". Plots' own trigger resolves first, then alice abandons My Laughter Echoes: setting Plots in motion again is the next time she would set a scheme in motion, and three schemes come off the top of her deck instead. Plots is not set in motion again, so nothing waits for turn 3, which sets one scheme in motion: My Laughter Echoes.",
+  "note": "docs/decisions/plots-that-span-centuries-replaces-a-named-schemes-set-in-motion-with-three-off-the-deck.md. Plots' own trigger resolves first, then alice abandons My Laughter Echoes: setting Plots in motion again is the next time she would set a scheme in motion, and three schemes come off the top of her deck instead. Plots is not set in motion again, so nothing waits for turn 3, which sets one scheme in motion: My Laughter Echoes.",
   "timeline": [
     {
       "do": {

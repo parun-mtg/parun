@@ -65,7 +65,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 614.5 / 616.1f: alice applies Alhammarret's Archive to a white Revitalize's draw first, then Words of Worship to the first draw it makes: the 5 life is still Revitalize's, so Firesong and Sunspeaker triggers twice",
-  "note": "See docs/decisions.md, \"Which spell or ability causes a gain or a draw a replacement substitutes\". The Archive doubles Revitalize's 3 and Words of Worship's 5: 20 + 6 + 10 = 36; two triggers deal 3 each to bob, 20 - 6 = 14. The Archive's second draw draws an Island. Before #10535 the gain was the Archive's and Firesong triggered once.",
+  "note": "See docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md. The Archive doubles Revitalize's 3 and Words of Worship's 5: 20 + 6 + 10 = 36; two triggers deal 3 each to bob, 20 - 6 = 14. The Archive's second draw draws an Island. Before #10535 the gain was the Archive's and Firesong triggered once.",
   "timeline": [
     {
       "do": {

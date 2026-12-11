@@ -76,9 +76,9 @@ Finished 2026-11-18.
   finish); every MOM name now has a row. It wrote no card; it restamped the
   out-of-set Blue Mage's Cane from a newer wording, reverted.
 - Owner review:
-  - #8685: `docs/decisions.md`, the entry "What "since your last turn ended"
-    spans before your first turn" gained a second site,
-    `Parun.Engine.Game.turnLog`'s `SinceOwnLastTurn`.
+  - #8685:
+    `docs/decisions/what-since-your-last-turn-ended-spans-before-your-first-turn.md`
+    gained a second site, `Parun.Engine.Game.turnLog`'s `SinceOwnLastTurn`.
   - #8695: wire-format change, `DeclaredThisTurn`'s role became a tagged
     `DeclaredRole` (`"Attacker"` to `{"type":"Attacked"}`, `"Blocker"` to
     `{"type":"Blocked"}`; 21 cards respelled).

@@ -73,7 +73,7 @@ Finished 2026-11-16.
     atom. The audit's one open reading: Moritte of the Frost entering as a
     copy of Alania excludes the Moritte spell from "the first Otter spell
     other than Alania"; the PR reads CR 201.5 and 400.7d as forcing it and
-    adds no `docs/decisions.md` entry.
+    adds no `docs/decisions/` entry.
   - Wire-format changes: #8009 (`ChosenQuality`'s `CardType` payload becomes
     an object, `except` and `among`), #8012 (`perColor` renamed `onePer`,
     with a `ColorAmong` or `CardType` payload; Sanar rewritten), #8018

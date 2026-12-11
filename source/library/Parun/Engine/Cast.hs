@@ -1415,8 +1415,9 @@ castGrantsOf held castFor sid spent gs = Maybe.maybeToList (grantedCastKeyword c
 --
 -- Warp passes it too: rule 702.185a's "you may cast this card from your hand"
 -- names the zone it allows the cast from, flashback's shape, though a hand
--- needs no permission (docs/decisions.md, "Whether a warp granted to a card in
--- a hand carries onto the spell"). The scenario
+-- needs no permission
+-- (docs/decisions/whether-a-warp-granted-to-a-card-in-a-hand-carries-onto-the-spell.md).
+-- The scenario
 -- tannuk-steadfast-second-warps-a-red-creature-card-that-is-exiled-at-the-next-end-step
 -- proves it.
 --
@@ -1461,8 +1462,8 @@ stampCastFrom sid castFrom gs =
 
 -- CR 723.3d: record on the spell that it was cast as a prepare spell -- cast
 -- from the copy CR 723.3c minted -- which CR 400.7 would otherwise forget, so
--- Filter.IsPreparedSpell can answer (docs/decisions.md, "What "a prepared
--- spell" names"). stampCastFrom's shape above.
+-- Filter.IsPreparedSpell can answer
+-- (docs/decisions/what-a-prepared-spell-names.md). stampCastFrom's shape above.
 stampCastPrepared :: ObjectId.ObjectId -> Bool -> GameState.GameState -> GameState.GameState
 stampCastPrepared sid prepared gs =
   gs
@@ -2090,8 +2091,9 @@ inCastableZone pid oid name gs =
 -- The SPELL's own supertypes and card types are read off its projection on the
 -- stack (Cost.asSpellProjected), not the printed face: CR 205.4b lets an effect
 -- grant or remove a supertype, and CR 601.2a starts an effect modifying the
--- spell as it is put on the stack (docs/synthetic-readings.md, "Whether CR
--- 205.4e sees a supertype the spell gains on the stack"). The scenario
+-- spell as it is put on the stack
+-- (docs/synthetic-readings/whether-cr-205-4e-sees-a-supertype-the-spell-gains-on-the-stack.md).
+-- The scenario
 -- synthetic-storied-decree/cr-205-4e-a-bolt-made-legendary-needs-a-legendary-creature
 -- proves it.
 --
@@ -2927,8 +2929,8 @@ projectedKeywords oid gs = Map.keysSet (Projection.keywordsOf oid gs)
 --
 -- `portion` is CR 701.23f's: the cards of the library a replaced search looks
 -- through (Aven Mindcensor), or Nothing for the whole of it. A card outside it
--- is not offered (docs/decisions.md, "Whether a card outside a narrowed search
--- can be cast while searching").
+-- is not offered
+-- (docs/decisions/whether-a-card-outside-a-narrowed-search-can-be-cast-while-searching.md).
 castableWhileSearching :: Maybe (Set.Set ObjectId.ObjectId) -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
 castableWhileSearching portion pid gs =
   let allowed oid face facing =
@@ -3135,7 +3137,7 @@ castSpellWith perform timed offered applied widened pid oid name facing = Event.
   -- CR 406.3a, run BEFORE `before` is read and so before CR 601.2e's rewind
   -- captures it: the turn happens just before the announcement rather than
   -- inside it, so a cast the player backs out of leaves the card face up
-  -- (docs/decisions.md, "Whether a reversed cast turns a face-down card back down").
+  -- (docs/decisions/whether-a-reversed-cast-turns-a-face-down-card-back-down.md).
   State.modify' (turnedUpForPlay oid facing)
   before <- State.get
   -- CR 601.3: which permission the card holds this cast is made under, where
@@ -3297,8 +3299,8 @@ castSpellWith perform timed offered applied widened pid oid name facing = Event.
       -- Nothing means the id was unknown or the CR 616.1 replacement loop
       -- cancelled the move, and a proposal whose first step did not happen is
       -- one the game returns from (CR 601.2). A redirect that lands the card
-      -- elsewhere is not Nothing, and the cast runs on: docs/synthetic-readings.md,
-      -- "Whether a cast redirected off the stack is still a cast".
+      -- elsewhere is not Nothing, and the cast runs on:
+      -- docs/synthetic-readings/whether-a-cast-redirected-off-the-stack-is-still-a-cast.md.
       --
       -- CR 708.4 is the same claim about the other status: the object is turned
       -- face down BEFORE it is put onto the stack, so the move carries the
@@ -3998,11 +4000,11 @@ bindUser spent spell gs =
 -- the spell, which Parun.Engine.Event.Carry.reenter follows onto the permanent it
 -- becomes. Nothing for a cast made under no permission or one stating none.
 --
--- STORED as the spell is cast, as Parun.Engine.Event.Leave.permissionRiders' rows
--- are, so the rider outlives its source: docs/decisions.md, "Does a
--- permission's entry rider outlive its source?". Scenarios under
--- data/scenarios/cast-permission prove it on Leonardo and on Mikey & Don,
--- Party Planners.
+-- STORED as the spell is cast, as Parun.Engine.Event.Leave.permissionRiders'
+-- rows are, so the rider outlives its source:
+-- docs/decisions/does-a-permissions-entry-rider-outlive-its-source.md.
+-- Scenarios under data/scenarios/cast-permission prove it on Leonardo and on
+-- Mikey & Don, Party Planners.
 --
 -- CR 614.3's `uses` is Once and its expiry is Never, armCastFromGraveyard's
 -- reason: a spell resolves once, and the rider states no duration.
@@ -4022,8 +4024,8 @@ installPermissionEntry caster permission spell gs = case permission of
 -- carries none of the spell's bindings. A kind fixed at none is dropped, and a
 -- payoff left with no kind installs no row. Created as the cost is paid, so the
 -- addition's source leaving the battlefield after the cast takes nothing back
--- (docs/decisions.md, "Whether Chorus of the Conclave's counters need Chorus as
--- the creature enters"). The scenarios chorus-of-the-conclave-* prove it.
+-- (docs/decisions/whether-chorus-of-the-conclaves-counters-need-chorus-as-the-creature-enters.md).
+-- The scenarios chorus-of-the-conclave-* prove it.
 installAdditionEntries :: PlayerId.PlayerId -> [WithCounters.WithCounters] -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 installAdditionEntries caster payoffs spell gs0 =
   let fixed (WithCounters.MkWithCounters counters) =
@@ -5451,12 +5453,11 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               Event.becameTarget pricedGs sid StackObjectKind.Spell pid chosen
                               -- CR 700.13: and casting it may be a crime.
                               Event.committedCrime pricedGs sid pid chosen
-                              -- CR 406.4: a target drawn out of a face-down pile is
-                              -- revealed only now the cost is paid
-                              -- (docs/synthetic-readings.md, "Whether a target drawn
-                              -- out of a face-down pile is revealed"), for CR
-                              -- 701.20a's brief time: none of its extensions
-                              -- covers a target.
+                              -- CR 406.4: a target drawn out of a face-down
+                              -- pile is revealed only now the cost is paid
+                              -- (docs/synthetic-readings/whether-a-target-drawn-out-of-a-face-down-pile-is-revealed.md),
+                              -- for CR 701.20a's brief time: none of its
+                              -- extensions covers a target.
                               Monad.mapM_ (Event.reveal RevealCause.Ordinary pid) drawn
                               Monad.when (castFrom == Just Zone.Graveyard) (armCastFromGraveyard pid keywordsBefore castFor sid)
                               -- CR 903.8: the cast is now announced, so this is a

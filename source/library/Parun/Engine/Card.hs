@@ -592,23 +592,24 @@ merge2 l r =
           -- `l` answers Nothing there, and the permanent is a 0/0, a planeswalker
           -- with no loyalty counters or a battle with no defense counters.
           --
-          -- Where BOTH halves print one, no rule answers and the left bias below is
-          -- arbitrary rather than wrong. CR 709.4's three worked readings of
-          -- "combined" -- 709.4a's two names, 709.4b's concatenated mana cost,
-          -- 709.4c's card types and abilities -- each give the combined object what
-          -- both halves have AT ONCE, and none of them picks a half. A printed box
-          -- cannot be had twice: CR 208.1 gives a creature one power, CR 208.5 speaks
-          -- of a creature having "no value for its power" and never of two, and CR
-          -- 613.4 has one number to work on. SUMMING was the alternative, generalising
-          -- the mana value that falls out of CR 709.4b -- rejected because 709.4b adds
-          -- symbol LISTS and states no arithmetic over numbers, and because addition
-          -- is not idempotent: a characteristic printed once and belonging to both
-          -- halves, which is exactly what CR 709.5a's shared type line is, survives
-          -- unionTypeLines and would be doubled here.
-          -- docs/synthetic-readings.md, "Which half of a split card answers for a
-          -- box both halves have". Parun.CardSpec's "CR 709.4 the left half answers
-          -- for a box both halves print or define" proves it for toughness, and
-          -- its siblings there for loyalty, defense and starting intensity.
+          -- Where BOTH halves print one, no rule answers and the left bias
+          -- below is arbitrary rather than wrong. CR 709.4's three worked
+          -- readings of "combined" -- 709.4a's two names, 709.4b's concatenated
+          -- mana cost, 709.4c's card types and abilities -- each give the
+          -- combined object what both halves have AT ONCE, and none of them
+          -- picks a half. A printed box cannot be had twice: CR 208.1 gives a
+          -- creature one power, CR 208.5 speaks of a creature having "no value
+          -- for its power" and never of two, and CR 613.4 has one number to
+          -- work on. SUMMING was the alternative, generalising the mana value
+          -- that falls out of CR 709.4b -- rejected because 709.4b adds symbol
+          -- LISTS and states no arithmetic over numbers, and because addition
+          -- is not idempotent: a characteristic printed once and belonging to
+          -- both halves, which is exactly what CR 709.5a's shared type line is,
+          -- survives unionTypeLines and would be doubled here.
+          -- docs/synthetic-readings/which-half-of-a-split-card-answers-for-a-box-both-halves-have.md.
+          -- Parun.CardSpec's "CR 709.4 the left half answers for a box both
+          -- halves print or define" proves it for toughness, and its siblings
+          -- there for loyalty, defense and starting intensity.
           --
           -- The power and toughness boxes are picked by definedBox rather than by
           -- firstJust, because CR 709.4c reaches THEM through the ability that
@@ -635,18 +636,19 @@ merge2 l r =
           -- Synthetic Twinned Titan.
           --
           -- Two halves defining the SAME box is left-biased, and no rule says
-          -- otherwise: CR 613.4a applies both in layer 7a in timestamp order and CR
-          -- 613.7a gives each the timestamp of the object it is on, so the two are
-          -- tied. CR 613.8's dependency system does not break the tie -- clause (c)
-          -- of CR 613.8a does admit a pair of characteristic-defining abilities, but
-          -- neither of a pair like this changes what the other does (clause (b)), and
-          -- CR 613.8b's fallback is timestamp order again. Nothing is asked of a
-          -- player either, since CR 613.7m's choice orders objects and these are one
-          -- object's two abilities, so the bias
-          -- is where the rules run out, as it is for the printed boxes above.
-          -- docs/synthetic-readings.md, "Which half of a split card answers for a
-          -- box both halves have". Parun.CardSpec's "CR 709.4 the left half answers
-          -- for a box both halves print or define" proves it for power.
+          -- otherwise: CR 613.4a applies both in layer 7a in timestamp order
+          -- and CR 613.7a gives each the timestamp of the object it is on, so
+          -- the two are tied. CR 613.8's dependency system does not break the
+          -- tie -- clause (c) of CR 613.8a does admit a pair of
+          -- characteristic-defining abilities, but neither of a pair like this
+          -- changes what the other does (clause (b)), and CR 613.8b's fallback
+          -- is timestamp order again. Nothing is asked of a player either,
+          -- since CR 613.7m's choice orders objects and these are one object's
+          -- two abilities, so the bias is where the rules run out, as it is for
+          -- the printed boxes above.
+          -- docs/synthetic-readings/which-half-of-a-split-card-answers-for-a-box-both-halves-have.md.
+          -- Parun.CardSpec's "CR 709.4 the left half answers for a box both
+          -- halves print or define" proves it for power.
           Face.characteristicPT = case (snd powerBox, snd toughnessBox) of
             (Nothing, Nothing) -> Nothing
             -- CR 208.2's star stands in where one box has no ability behind it: the

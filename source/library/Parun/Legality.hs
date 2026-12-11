@@ -422,13 +422,12 @@ inPool standing =
         Just (Just Legality.Legal) -> []
    in foldMap judge . cardsIn
 
--- CR 607.2n: the cards exiled before the game with cards of each name are
--- ones an ability of that name exiles, and as many as some number of the
--- deck's cards of that name, each revealed, exile between them (Arcane
--- Savant's and Volatile Chimera's rulings of 2016-08-23). Whether a card was
--- drafted is the deck's own statement in limited play and false in
--- constructed (docs/decisions.md, "Which cards a player drafted that aren't in
--- their deck").
+-- CR 607.2n: the cards exiled before the game with cards of each name are ones
+-- an ability of that name exiles, and as many as some number of the deck's
+-- cards of that name, each revealed, exile between them (Arcane Savant's and
+-- Volatile Chimera's rulings of 2016-08-23). Whether a card was drafted is the
+-- deck's own statement in limited play and false in constructed
+-- (docs/decisions/which-cards-a-player-drafted-that-arent-in-their-deck.md).
 exiledBeforeGame :: Bool -> Deck.Deck -> [Violation.Violation]
 exiledBeforeGame drafted deck =
   let context = Filter.contextFor Teams.none Nothing Nothing

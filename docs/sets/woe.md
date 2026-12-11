@@ -84,7 +84,7 @@ Finished 2026-11-17.
   - #8372: wire-format change, the damage event carries its source's
     announced targets; contested reading, a target made illegal before
     resolution still counts toward "targets only a single creature" (no
-    ruling, no decisions.md entry).
+    ruling, no `docs/decisions/` entry).
   - #8376: wire-format change, `Effect.Tap` gains `tapper`;
     implementation-defined, a tapper naming nobody or several players
     credits the controller.

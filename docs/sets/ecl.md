@@ -112,15 +112,17 @@ Finished 2026-11-13.
   (#7192), not work. Wall clock ~13h, from the tracker's opening to the last
   unit's merge (#7195), then the finish.
 - Owner review:
-  - #7160: decisions.md "Whether a replaced copy effect's exceptions reach
-    Mirrormind Crown's copies".
-  - #7179: decisions.md "Whether a token creation that creates nothing
-    spends Mirrormind Crown's first time"; it also replaced the `Moved`
-    field #7166 had added with a `TurnRegisters` field.
-  - #7181: decisions.md, Twilight Diviner's "they" in a batch only partly
-    from a graveyard, moved there from `docs/synthetic-readings.md` once
-    Ecological Appreciation was found to build the batch; `WasCastFrom` now
-    names no caster unless the card adds one.
+  - #7160:
+    `docs/decisions/whether-a-replaced-copy-effects-exceptions-reach-mirrormind-crowns-copies.md`.
+  - #7179:
+    `docs/decisions/whether-a-token-creation-that-creates-nothing-spends-mirrormind-crowns-first-time.md`;
+    it also replaced the `Moved` field #7166 had added with a `TurnRegisters`
+    field.
+  - #7181:
+    `docs/decisions/which-creatures-twilight-diviners-they-are-in-a-batch-only-partly-from-a-graveyard.md`,
+    moved there from `docs/synthetic-readings/` once Ecological Appreciation was
+    found to build the batch; `WasCastFrom` now names no caster unless the card
+    adds one.
   - Wire-format changes: #7158 (`ChosenQuality.Subtype` is an object with an
     optional list; 28 cards rewritten), #7164 (`Anchor.Bound` is an object;
     29 anchors rewritten), #7156 (`ManaSpent` takes a cost portion, replacing

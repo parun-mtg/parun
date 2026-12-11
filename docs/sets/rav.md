@@ -48,7 +48,7 @@ Finished 2026-12-10.
     #11920.
   - #11901: the optional extra mana offered to a bestowed creature card
     (fix issue #11926); Torgaar's ChooseX bound 0 once the amount is an {X}
-    symbol (fix issue #11927); a contested `docs/decisions.md` entry, below.
+    symbol (fix issue #11927); a contested `docs/decisions/` entry, below.
   - #11921 and #11924 skipped (card data, scenarios, lint-spec rows, no
     engine change); #11923, #11939 and the batches skipped or reviewed
     inline (additive renderer alternatives at most).
@@ -57,7 +57,7 @@ Finished 2026-12-10.
   fixes 74.8M/543); the audit subagents' cost is not recorded. Wall clock
   for the run: not recorded.
 - Owner review:
-  - #11901: a `docs/decisions.md` entry (Chorus of the Conclave's counters
+  - #11901: a `docs/decisions/` entry (Chorus of the Conclave's counters
     survive Chorus leaving after the cast); the audit argues CR 604.2 and
     611.3b where the entry cites 611.3a, and the three Scryfall rulings are
     silent.

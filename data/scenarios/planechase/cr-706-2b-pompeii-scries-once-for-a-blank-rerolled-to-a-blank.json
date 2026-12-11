@@ -82,7 +82,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 706.2b Pompeii scries once for a blank rerolled to a blank",
-  "note": "The planar die's face is read once, off the roll's result (docs/decisions.md, \"Which face of a rerolled planar die a trigger reads\"). alice rolls a blank and Monitor Monitor rerolls it to a blank: Pompeii scries and adds a counter once. Her Planeswalker roll does not trigger it: the stack holds only the planeswalking ability (\"object 20\", having no source to name it by), which walks her to the Academy.",
+  "note": "The planar die's face is read once, off the roll's result (docs/decisions/which-face-of-a-rerolled-planar-die-a-trigger-reads.md). alice rolls a blank and Monitor Monitor rerolls it to a blank: Pompeii scries and adds a counter once. Her Planeswalker roll does not trigger it: the stack holds only the planeswalking ability (\"object 20\", having no source to name it by), which walks her to the Academy.",
   "timeline": [
     {
       "do": {

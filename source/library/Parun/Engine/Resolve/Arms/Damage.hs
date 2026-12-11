@@ -210,12 +210,11 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
         -- "each creature without flying and each player" -- reaches
         -- applyDamage as a single CR 608.2f batch rather than one per clause.
         --
-        -- And one EVENT per recipient within that batch (docs/decisions.md,
-        -- "Whether one instruction naming a recipient twice deals one damage
-        -- event"), which is
-        -- Replacement.oneEventPerRecipient's business: two clauses can name the
-        -- same recipient -- Char aimed at its own caster -- and one source
-        -- dealing damage to one recipient at one moment deals one event.
+        -- And one EVENT per recipient within that batch
+        -- (docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md),
+        -- which is Replacement.oneEventPerRecipient's business: two clauses can
+        -- name the same recipient -- Char aimed at its own caster -- and one
+        -- source dealing damage to one recipient at one moment deals one event.
         --
         -- And from every DEALER: several objects dealing under one
         -- instruction deal at once (CR 608.2f), each its own event's source
@@ -935,9 +934,9 @@ search settle performManaAbility runSubgame resolving source controller legal (S
             cap = fmap evaluateCap quantity
             -- Search.top: how many of the library's top cards the card itself
             -- names (Assemble the Team), read once on the same board (CR
-            -- 608.2h). It narrows the look and nothing else: docs/decisions.md,
-            -- "Whether a search printed over a portion of a library searches
-            -- that library". The scenarios assemble-the-team-* are the proof.
+            -- 608.2h). It narrows the look and nothing else:
+            -- docs/decisions/whether-a-search-printed-over-a-portion-of-a-library-searches-that-library.md.
+            -- The scenarios assemble-the-team-* are the proof.
             printedTop = fmap evaluateCap top
             -- CR 608.2h: what a found card enters with (Search.counters, CR
             -- 122.6) is determined once, on the board the cap reads.
@@ -970,9 +969,8 @@ search settle performManaAbility runSubgame resolving source controller legal (S
           -- scenarios aven-mindcensor-* are the proof.
           --
           -- A printed portion (Search.top) is a second source for the same
-          -- cards, and the lesser of the two is searched: docs/decisions.md,
-          -- "What a replaced search leaves of a search printed over a
-          -- portion".
+          -- cards, and the lesser of the two is searched:
+          -- docs/decisions/what-a-replaced-search-leaves-of-a-search-printed-over-a-portion.md.
           portion <- State.gets $ \g ->
             let counts = Maybe.maybeToList printedTop <> Maybe.maybeToList (PlayerEffect.searchPortion searcher g)
              in if null counts then Nothing else Just (Set.fromList (List.genericTake (minimum counts) (Game.zoneMembers Zone.Library owner g)))
@@ -1565,8 +1563,9 @@ choosePlayerAtRandom resolving source controller choice = do
 --
 -- CR 607.2d: a linked choice is also assigned to the source's record for the
 -- acquisition the resolving ability came with (CR 607.5), replacing an earlier
--- one and an empty pick clearing it: docs/decisions.md, "A linked choice made
--- again replaces the earlier one". The Zenos yae Galvus scenarios prove it.
+-- one and an empty pick clearing it:
+-- docs/decisions/a-linked-choice-made-again-replaces-the-earlier-one.md. The
+-- Zenos yae Galvus scenarios prove it.
 choosePermanents :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChoosePermanents.ChoosePermanents -> Game.Type.Game ()
 choosePermanents resolving source controller legal (ChoosePermanents.MkChoosePermanents choice slot pileChooser rest linked) = do
   candidates <- State.gets (\gs -> Slots.chosenCandidates legal resolving controller source gs choice)
@@ -1798,12 +1797,13 @@ rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
         pure (roller, n)
       -- Ricochet's "reroll to break ties, if necessary": the players tied for
       -- the lowest result reroll, each a fresh roll of the instruction's own
-      -- (CR 706.1), in APNAP order, until one is lowest (docs/decisions.md,
-      -- "Who rerolls Ricochet's tie"). Bounded by the tie alone: an answerer
-      -- that ties forever never ends it, as a die that did would not. Each
-      -- reroll is a roll a "whenever you roll" trigger sees. Each round is
-      -- judged among the `contenders` alone, the players the last tie left:
-      -- a standing result outside it neither wins nor ties, as the scenario
+      -- (CR 706.1), in APNAP order, until one is lowest
+      -- (docs/decisions/who-rerolls-ricochets-tie.md). Bounded by the tie
+      -- alone: an answerer that ties forever never ends it, as a die that did
+      -- would not. Each reroll is a roll a "whenever you roll" trigger sees.
+      -- Each round is judged among the `contenders` alone, the players the last
+      -- tie left: a standing result outside it neither wins nor ties, as the
+      -- scenario
       -- cr-706-1-the-players-tied-for-the-lowest-roll-reroll-until-one-is-lowest--bystander
       -- proves. Returns the renewed table and the lowest contenders.
       breakTies contenders current =
@@ -2013,8 +2013,8 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
   --
   -- Until a loss, each flip waits on the one before it, so none is flipped "at
   -- once" with another and the statements are read afresh per flip: Edgar wins
-  -- only the first (docs/decisions.md, "Which of Mirror March's flips Edgar's
-  -- statement reaches").
+  -- only the first
+  -- (docs/decisions/which-of-mirror-marchs-flips-edgars-statement-reaches.md).
   --
   -- Unprinted: a statement that the flipper wins every flip makes an
   -- until-loss flip CR 104.4b's loop, which is not detected; Parun.CardSpec's

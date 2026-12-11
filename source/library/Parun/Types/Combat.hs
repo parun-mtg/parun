@@ -111,13 +111,13 @@ data Combat = MkCombat
     -- when it was first seen attacked as a battle -- the comparand for "if its
     -- ... protector changes".
     --
-    -- SEPARATE from attackedUnder for attackedControlledBy's reason, mirrored: a
-    -- battle announcement's seat already IS the protector (CR 310.9d), while a
-    -- planeswalker announcement's is the controller (CR 508.5), which a
+    -- SEPARATE from attackedUnder for attackedControlledBy's reason, mirrored:
+    -- a battle announcement's seat already IS the protector (CR 310.9d), while
+    -- a planeswalker announcement's is the controller (CR 508.5), which a
     -- protector change leaves where it was (CR 310.9f). Holds an entry only for
     -- a planeswalker announcement whose permanent is a battle with a protector,
-    -- from the first CR 117.5 moment it is one (docs/synthetic-readings.md,
-    -- "Whether an attacked battle's first protector is a changed one").
+    -- from the first CR 117.5 moment it is one
+    -- (docs/synthetic-readings/whether-an-attacked-battles-first-protector-is-a-changed-one.md).
     --
     -- Keyed by the ATTACKER for attackedControlledBy's reason. Written and
     -- read by Parun.Engine.Combat.noteAttackingNothing, pruned by

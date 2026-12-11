@@ -71,7 +71,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 614.5 / 616.1f: Lich turns a white Revitalize's 3 life into three draws and Words of Worship turns the first into 5 life: that gain is still Revitalize's, so Firesong and Sunspeaker triggers",
-  "note": "See docs/decisions.md, \"Which spell or ability causes a gain or a draw a replacement substitutes\". Lich does not apply to the 5 life again (CR 614.5): alice 20 + 5 = 25, and draws two from Lich and one from Revitalize. Bob takes 3. Before #10535 the gain was Lich's and Firesong did not trigger.",
+  "note": "See docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md. Lich does not apply to the 5 life again (CR 614.5): alice 20 + 5 = 25, and draws two from Lich and one from Revitalize. Bob takes 3. Before #10535 the gain was Lich's and Firesong did not trigger.",
   "timeline": [
     {
       "do": {

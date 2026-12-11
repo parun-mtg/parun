@@ -1,6 +1,6 @@
 {
   "description": "CR 118.12 Doubling Season does not double a blight paid as the trigger resolves",
-  "note": "Boggart Mischief's \"you may blight 1\" is CR 118.12's cost, paid as the enters trigger resolves, and a cost is no effect (docs/decisions.md, \"Whether a cost paid on resolution is an effect\"), so CR 614.16's row does not apply: one -1/-1 counter, not two, as for Soul Immolation's cast cost. Wall of Stone is 0/8 and alice's only creature, so it survives either reading. Four Goblins, not two, show the payment was made and Doubling Season's other clause doubled the effect half.",
+  "note": "Boggart Mischief's \"you may blight 1\" is CR 118.12's cost, paid as the enters trigger resolves, and a cost is no effect (docs/decisions/whether-a-cost-paid-on-resolution-is-an-effect.md), so CR 614.16's row does not apply: one -1/-1 counter, not two, as for Soul Immolation's cast cost. Wall of Stone is 0/8 and alice's only creature, so it survives either reading. Four Goblins, not two, show the payment was made and Doubling Season's other clause doubled the effect half.",
   "board": {
     "seats": [
       {

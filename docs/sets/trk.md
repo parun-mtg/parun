@@ -89,9 +89,9 @@ Finished 2026-11-18.
   (batch 6), kept, and restamped the out-of-set Blue Mage's Cane from a
   newer wording, reverted.
 - Owner review:
-  - #8415: `docs/decisions.md` entry, All Good Things... chapter IV holds
+  - #8415: `docs/decisions/` entry, All Good Things... chapter IV holds
     over an empty exile pile.
-  - #8446: `docs/decisions.md` entry, Dominion Saboteur's copied counters
+  - #8446: `docs/decisions/` entry, Dominion Saboteur's copied counters
     are a CR 707.9e exception a later copy effect takes back; new
     `CopyClause.copiedCounters` field.
   - #8461: wire-format change, `LandPlayed.from` became a `CastOrigin`, and

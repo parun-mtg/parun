@@ -83,7 +83,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 101.4, 616.1: Battletide Alchemist asks its controller once about one source's damage to her, though a later seat moves more of it onto her after she answers",
-  "note": "Alice, active, controls Battletide Alchemist and Arashin Cleric (X is 2) and activates Pestilence; bob's Harm's Way names it and alice. Alice's damage meets only her Alchemist, so she answers in her APNAP turn ahead of bob's order choice (docs/decisions.md, \"Whether damage a replacement adds joins a division already owed\") and prevents. Bob applies Harm's Way first and moves his 1 onto her, which joins her event (\"Whether one instruction naming a recipient twice deals one damage event\"): her answer covers it, and the Alchemist's 1 left prevents it unasked. The choice for each player is made once (the card's ruling), so she takes 20 or 18 and never 19.",
+  "note": "Alice, active, controls Battletide Alchemist and Arashin Cleric (X is 2) and activates Pestilence; bob's Harm's Way names it and alice. Alice's damage meets only her Alchemist, so she answers in her APNAP turn ahead of bob's order choice (docs/decisions/whether-damage-a-replacement-adds-joins-a-division-already-owed.md) and prevents. Bob applies Harm's Way first and moves his 1 onto her, which joins her event (docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md): her answer covers it, and the Alchemist's 1 left prevents it unasked. The choice for each player is made once (the card's ruling), so she takes 20 or 18 and never 19.",
   "timeline": [
     {
       "do": {

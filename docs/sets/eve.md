@@ -52,5 +52,5 @@ Finished 2026-12-09.
 - Owner review:
   - #11696: the cost wire shape (`BlightCost`, `CostComponent` codecs)
     changed; whether a non-keyword -1/-1 cost counts as blighting is read
-    as forced, with no `docs/synthetic-readings.md` entry. No PR touched
-    `docs/decisions.md`.
+    as forced, with no `docs/synthetic-readings/` entry. No PR touched
+    `docs/decisions/`.

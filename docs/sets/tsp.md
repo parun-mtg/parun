@@ -58,4 +58,4 @@ Finished 2026-12-10, against MTGJSON 5.3.0+20261208: the same 286 cards.
   per-PR figures are on #11829's run record. The finish unit's is on its own
   PR. Wall clock: not recorded.
 - Owner review:
-  - #11936: a `docs/decisions.md` entry (an echo payment's reading).
+  - #11936: a `docs/decisions/` entry (an echo payment's reading).

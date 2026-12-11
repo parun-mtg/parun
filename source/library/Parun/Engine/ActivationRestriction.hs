@@ -210,11 +210,11 @@ restrictionMet pid srcId ability gs restriction =
         ActivationRestriction.TimesEachTurn limit -> case ability of
           Nothing -> False
           Just this -> unspent limit srcId this (spentThisTurn srcId gs) gs
-        -- Goblin Bookie's "any time it makes sense": while a die is being rolled or a
-        -- coin has just been flipped, or while a permanent is a die to reroll -- Pippa,
-        -- Duchess of Dice's rulings let a Die creature be rerolled at any time -- and
-        -- not with nothing to reroll (docs/decisions.md, "Whether Goblin Bookie can be
-        -- activated with nothing to reroll").
+        -- Goblin Bookie's "any time it makes sense": while a die is being
+        -- rolled or a coin has just been flipped, or while a permanent is a die
+        -- to reroll -- Pippa, Duchess of Dice's rulings let a Die creature be
+        -- rerolled at any time -- and not with nothing to reroll
+        -- (docs/decisions/whether-goblin-bookie-can-be-activated-with-nothing-to-reroll.md).
         ActivationRestriction.DuringThrow -> Maybe.isJust (Scratch.throwing (GameState.scratch gs)) || not (null (Game.diceOnBattlefield gs))
         -- A payment rule, not a gate: Parun.Engine.Mana.admitsUnder spends only the
         -- mana it names (PaymentSubject.Activating's narrowing).
@@ -247,7 +247,7 @@ onlyIfHolds pid srcId board =
 -- sets CR 602.5b's per-turn count, so a second grant adds nothing and none
 -- lowers a count, as Oath of Teferi's ruling reads the same words. Wonder Man's
 -- "an additional time" adds one to the once-only count, each grant its own
--- (docs/decisions.md, "Whether two "an additional time" grants stack"), and
+-- (docs/decisions/whether-two-an-additional-time-grants-stack.md), and
 -- Elvish Refueler's "as though they haven't been activated" lifts it: Nothing.
 -- Exhaustive, so a new clause is named here by -Werror.
 relaxedBy :: RiderClause.RiderClause -> ActivationRestriction.ActivationRestriction -> Maybe ActivationRestriction.ActivationRestriction

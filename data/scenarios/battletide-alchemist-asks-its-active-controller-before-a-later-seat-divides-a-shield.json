@@ -87,7 +87,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 101.4, 616.1: Battletide Alchemist's \"may\" on its active controller's damage is asked before a later seat divides a shield over its own",
-  "note": "Alice, active, controls Battletide Alchemist (X is 1) and activates Pestilence; bob answers with Divine Deflection for 1, aimed at the Alchemist, over 2 damage to him and his Grizzly Bears. Alice's damage meets only her Alchemist, so she answers in her APNAP turn, before bob divides the shield in his (docs/decisions.md, \"Whether damage a replacement adds joins a division already owed\"). Bob gives the shield to the Bears; alice declines for bob, who takes 1, and Divine Deflection deals the 1 it prevented to the Alchemist.",
+  "note": "Alice, active, controls Battletide Alchemist (X is 1) and activates Pestilence; bob answers with Divine Deflection for 1, aimed at the Alchemist, over 2 damage to him and his Grizzly Bears. Alice's damage meets only her Alchemist, so she answers in her APNAP turn, before bob divides the shield in his (docs/decisions/whether-damage-a-replacement-adds-joins-a-division-already-owed.md). Bob gives the shield to the Bears; alice declines for bob, who takes 1, and Divine Deflection deals the 1 it prevented to the Alchemist.",
   "timeline": [
     {
       "do": {

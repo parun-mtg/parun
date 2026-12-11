@@ -237,7 +237,7 @@ loreOn oid gs = case Game.lookupObject oid gs of
 
 -- | When CR 715.3c's turn-based action reaches this Saga: as its controller's
 -- precombat main phase begins, or under bedtime story as their end step begins
--- (docs/decisions.md, "Bedtime story's lore counter is a turn-based action").
+-- (docs/decisions/bedtime-storys-lore-counter-is-a-turn-based-action.md).
 loreStepOf :: PC.ProjectedCharacteristics -> Phase.Phase
 loreStepOf pc
   | Map.member Keyword.BedtimeStory (PC.keywords pc) = Phase.Ending EndingStep.EndStep

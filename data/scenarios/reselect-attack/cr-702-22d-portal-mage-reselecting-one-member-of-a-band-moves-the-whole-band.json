@@ -94,7 +94,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 702.22d: Portal Mage reselecting one member of an attacking band moves the whole band to the new target",
-  "note": "Benalish Hero and Grizzly Bears attack bob as a band; Portal Mage moves the Hero to carol's Jace, and the Bears go with it. Jace loses 3 loyalty, not 1, and bob takes nothing. The reading is docs/decisions.md's \"A reselected attacker takes its band along\".",
+  "note": "Benalish Hero and Grizzly Bears attack bob as a band; Portal Mage moves the Hero to carol's Jace, and the Bears go with it. Jace loses 3 loyalty, not 1, and bob takes nothing. The reading is docs/decisions/a-reselected-attacker-takes-its-band-along.md.",
   "timeline": [
     {
       "do": {

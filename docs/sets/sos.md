@@ -67,7 +67,7 @@ Finished 2026-11-11.
   orchestrator could not reach). Wall clock ~5.5h, from the census PR's
   opening to the last capability PR's merge (#6962), then the finish.
 - Owner review:
-  - No `docs/decisions.md` entry. Moment of Reckoning's zero-mode cast (#6962)
+  - No `docs/decisions/` entry. Moment of Reckoning's zero-mode cast (#6962)
     is forced by the Season cycle's ruling.
   - Codec keys added: #6927 (`CreateCopy.creator`), #6928
     (`CountersPutThisTurn.kind`, now optional), #6935 (`SpellCast.while`),

@@ -278,7 +278,7 @@ rewatch oldId newId row = case ActiveReplacement.effect row of
 -- THIRD difference from carryOver beside it, which names the head alone because
 -- CR 400.7a's exception is about the permanent a SPELL becomes and a spell melds
 -- into nothing. data/scenarios/meld/'s CR 713.8c cases are the proof.
--- docs/decisions.md, "How perpetual effects follow a meld".
+-- docs/decisions/how-perpetual-effects-follow-a-meld.md.
 --
 -- meld calls this too, one component at a time -- the same shape read backwards,
 -- two departures with one arrival each. Its own comment has the reason.

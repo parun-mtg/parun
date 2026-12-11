@@ -641,7 +641,7 @@ newGame perform matchup = do
 -- (Face.gameStartActions), the starting player first, then each other in turn
 -- order, CR 103.6's order for actions taken before the game. With the starting
 -- life totals (CR 103.4, 103.4b), before CR 103.5's opening hands:
--- docs/decisions.md, "When a vanguard's game-start actions are taken". No stack,
+-- docs/decisions/when-a-vanguards-game-start-actions-are-taken.md. No stack,
 -- so a creature put onto the battlefield is under its controller's control when
 -- their first turn begins (CR 302.6). Shared by a new game, a restart (CR 728.1)
 -- and a subgame (CR 730.2b brings the vanguard along).
@@ -947,12 +947,12 @@ chooseConspiracies pid = do
 -- you shuffle your deck to start the game" and exile cards they drafted that
 -- are not in it, linked by the revealed card's name. One question a name, its
 -- cards being one ability (Parun.Legality.exiledBeforeGame). Which cards those
--- are is docs/decisions.md's "Which cards a rebuilt game offers to exile before
--- shuffling": what Event.outsideOffer finds outside the game, unless the
--- format's decks are not drafted. Each is brought in as a wished-in card is
--- (Event.bringChosen), so CR 730.5 puts one a subgame exiled into its owner's
--- main-game library. Parun.SetupSpec's "exiling before the shuffle" cases
--- prove it.
+-- are is
+-- docs/decisions/which-cards-a-rebuilt-game-offers-to-exile-before-shuffling.md:
+-- what Event.outsideOffer finds outside the game, unless the format's decks are
+-- not drafted. Each is brought in as a wished-in card is (Event.bringChosen),
+-- so CR 730.5 puts one a subgame exiled into its owner's main-game library.
+-- Parun.SetupSpec's "exiling before the shuffle" cases prove it.
 --
 -- The first game's is the deck list's (createDeck). Nothing is asked where no
 -- legal number is on offer. FILTERED, NOT TRUSTED: an answer naming a number
@@ -1013,9 +1013,9 @@ anteFromLibraries seated = do
 -- A restart (CR 728.1) and a subgame (CR 730.2) each follow rule 103, so each
 -- draws again. A sticker that stayed on its object goes on applying off a sheet
 -- not drawn, CR 123.6-123.8 having no access condition and CR 123.2c's access
--- being read only by CR 123.3's choice, which does not offer it again off a drawn
--- one. Whether it stays is docs/decisions.md's "Whether a card a restart leaves in
--- exile keeps its stickers".
+-- being read only by CR 123.3's choice, which does not offer it again off a
+-- drawn one. Whether it stays is
+-- docs/decisions/whether-a-card-a-restart-leaves-in-exile-keeps-its-stickers.md.
 drawStickerSheets :: [PlayerId.PlayerId] -> Game.Type.Game ()
 drawStickerSheets seated = Monad.forM_ seated $ \pid -> do
   gs <- State.get
@@ -1230,9 +1230,8 @@ resetPlayers settings seats lifeModifier players =
               -- CR 103.2d: the new game draws again. Player.stickerSheets is
               -- NOT reset, for Player.dungeons' reason.
               --
-              -- Player.draftNotes is NOT reset either (docs/decisions.md,
-              -- "Whether a restart or a subgame keeps what was noted during
-              -- the draft").
+              -- Player.draftNotes is NOT reset either
+              -- (docs/decisions/whether-a-restart-or-a-subgame-keeps-what-was-noted-during-the-draft.md).
               Player.chosenStickerSheets = Set.empty
             }
         Status.Departed _ -> player
@@ -1333,8 +1332,8 @@ restartGame perform exempt starter = do
           }
   -- Karn Liberated's ruling, "No actions taken in the game that was restarted
   -- apply to the new game": every sticker comes off, a commander's included. A
-  -- CR 728.5 card's stays: docs/decisions.md, "Whether a card a restart leaves in
-  -- exile keeps its stickers".
+  -- CR 728.5 card's stays:
+  -- docs/decisions/whether-a-card-a-restart-leaves-in-exile-keeps-its-stickers.md.
   State.modify' $ \gs ->
     let staying oid = Set.member oid exempt && Set.member oid (GameState.exile gs)
      in gs {GameState.objects = Map.mapWithKey (\oid obj -> if staying oid then obj else obj {Object.stickers = Seq.empty}) (GameState.objects gs)}
@@ -1562,12 +1561,12 @@ applyCrossings finalSub parent =
       isOurs oid = Map.member oid (GameState.objects parent)
       (mine, further) = List.partition isOurs crossed
       -- One crossing: Event.leaveTheGame, the step CR 800.4a's departure
-      -- shares, then the events. Read against `g` -- the running state, which is
-      -- this game as it stands at the moment THIS card crosses: the cards which
-      -- crossed EARLIER have already gone, so CR 608.2h's record and CR 604.2's
-      -- handover are what was true at this instant, and the handed-over set is then
-      -- frozen (docs/decisions.md, "Whether a lingering static effect's set is fixed
-      -- as its permanent leaves").
+      -- shares, then the events. Read against `g` -- the running state, which
+      -- is this game as it stands at the moment THIS card crosses: the cards
+      -- which crossed EARLIER have already gone, so CR 608.2h's record and CR
+      -- 604.2's handover are what was true at this instant, and the handed-over
+      -- set is then frozen
+      -- (docs/decisions/whether-a-lingering-static-effects-set-is-fixed-as-its-permanent-leaves.md).
       --
       -- The events LAST, so that Event.recordEvent's CR 603.10 sample is of the
       -- board immediately after this card left and before the next one does.

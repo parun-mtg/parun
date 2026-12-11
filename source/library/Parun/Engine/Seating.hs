@@ -62,8 +62,8 @@ openings teams seats =
 -- emperor not in the middle of its team (CR 809.2), or within another emperor's
 -- range of influence (CR 809.6a), that emperor.
 --
--- An even-sized team's middle is either of its two centre seats; see "The
--- middle seat of an even-sized Emperor team" in docs/decisions.md.
+-- An even-sized team's middle is either of its two centre seats; see
+-- docs/decisions/the-middle-seat-of-an-even-sized-emperor-team.md.
 emperorFault :: GameState.GameState -> Maybe PlayerId.PlayerId
 emperorFault gs =
   let settings = MatchScope.settings (GameState.match gs)
