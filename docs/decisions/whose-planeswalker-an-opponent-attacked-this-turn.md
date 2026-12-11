@@ -12,8 +12,9 @@
 - **Rejected**: Now, which reads "you control" as a question about the
   planeswalker rather than about the attack, and is the reading "The seat of a
   departed attacker's planeswalker" already turned down for Mangara.
-- **Site**: `Parun.Engine.Game.attacked`, a FENCE: no scenario changes an
-  attacked planeswalker's controller. The scenario
+- **Site**: `Parun.Engine.Game.attacked`. The scenario
   cr-508-5-sandswirl-wanderglyph-stops-an-opponent-who-attacked-your-planeswalker-from-casting
-  proves the planeswalker arm; the control change is gap #12138.
+  proves the planeswalker arm, and
+  cr-508-5-sandswirl-wanderglyph-stops-an-opponent-who-took-the-planeswalker-they-attacked
+  the first board, Coveted Falcon taking the planeswalker back.
 - **Issue**: #8290, #12138.
