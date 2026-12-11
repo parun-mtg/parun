@@ -1923,7 +1923,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Transform's would make a flip card transform instead.
   --
   -- The SLOT arm only. CR 710.1a puts the ability that flips a permanent in that
-  -- permanent's own text box, and every flip card in the pool prints "flip it";
+  -- permanent's own text box, and every flip card in the pool prints "flip it" or "flip this creature";
   -- the filter arm is here because ObjectRef offers it, not because a printing
   -- sweeps a set.
   Spec.it s "Flip round-trips both ObjectRef arms, and is not Transform" $ do
