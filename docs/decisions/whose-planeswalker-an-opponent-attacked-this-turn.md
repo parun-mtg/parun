@@ -15,5 +15,5 @@
 - **Site**: `Parun.Engine.Game.attacked`, a FENCE: no scenario changes an
   attacked planeswalker's controller. The scenario
   cr-508-5-sandswirl-wanderglyph-stops-an-opponent-who-attacked-your-planeswalker-from-casting
-  proves the planeswalker arm.
-- **Issue**: #8290.
+  proves the planeswalker arm; the control change is gap #12138.
+- **Issue**: #8290, #12138.

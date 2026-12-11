@@ -1773,7 +1773,8 @@ planeswalkSpec s registry = Spec.describe s "CR 901.11" $ do
 
   -- Mojave Desert's chaos: "create X 1/1 black Snake creature token with
   -- deathtouch, where X is 1 plus the number of nonbasic land types among lands
-  -- that player controls", that player read as the trigger's controller, alice.
+  -- that player controls", that player read as the trigger's controller, alice
+  -- (docs/decisions/whose-lands-mojave-deserts-chaos-counts.md).
   -- Her Desert and Scavenger Grounds share one Desert type, Urza's Mine adds
   -- Urza's and Mine, the Forest's basic type adds nothing, and bob's Cave is
   -- not hers: X is 1 + 3.

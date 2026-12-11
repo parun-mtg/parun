@@ -13,5 +13,6 @@
   planar die, whom the text names nowhere and chaos ensuing otherwise lacks.
 - **Site**: `data/cards/mojave-desert.json`'s second triggered ability, proved
   by `Parun.PlanechaseSpec`'s "CR 205.3i Mojave Desert's chaos makes one Snake
-  plus one per nonbasic land type among alice's lands" (bob's Cave adds none).
+  plus one per nonbasic land type among alice's lands" (bob's Secret Tunnel,
+  a Cave, adds none), whose comment cites this entry.
 - **Issue**: #5088.

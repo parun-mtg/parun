@@ -12,5 +12,6 @@
   613.11), which makes the answer depend on which permanent arrived first when
   neither order composes the two wordings any differently.
 - **Site**: `Parun.Engine.Keyword.tapsCounted`, a FENCE: no card in the pool
-  grants the offset to another creature.
-- **Issue**: #7749.
+  grants the offset to another creature. No test (gap #12137: Stoic
+  Star-Captain, YEOE, does).
+- **Issue**: #7749, #12137.
