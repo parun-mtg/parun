@@ -65,6 +65,7 @@ import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProductionTag as ProductionTag
+import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.StickerKind as StickerKind
@@ -920,14 +921,26 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     Common.assertCodec
       s
       codec
-      (Filter.HasActivatedAbility Nothing)
+      (Filter.HasActivatedAbility Nothing ProhibitedCost.EveryCost)
       " {\"type\":\"HasActivatedAbility\"} "
   Spec.it s "HasActivatedAbility NonManaAbility" $
     Common.assertCodec
       s
       codec
-      (Filter.HasActivatedAbility (Just AbilityKind.NonManaAbility))
-      " {\"type\":\"HasActivatedAbility\",\"value\":\"NonManaAbility\"} "
+      (Filter.HasActivatedAbility (Just AbilityKind.NonManaAbility) ProhibitedCost.EveryCost)
+      " {\"type\":\"HasActivatedAbility\",\"value\":{\"kind\":\"NonManaAbility\"}} "
+  Spec.it s "HasActivatedAbility WithTapSymbol" $
+    Common.assertCodec
+      s
+      codec
+      (Filter.HasActivatedAbility Nothing ProhibitedCost.WithTapSymbol)
+      " {\"type\":\"HasActivatedAbility\",\"value\":{\"costs\":\"WithTapSymbol\"}} "
+  Spec.it s "HasActivatedAbility ManaAbility WithTapSymbol" $
+    Common.assertCodec
+      s
+      codec
+      (Filter.HasActivatedAbility (Just AbilityKind.ManaAbility) ProhibitedCost.WithTapSymbol)
+      " {\"type\":\"HasActivatedAbility\",\"value\":{\"costs\":\"WithTapSymbol\",\"kind\":\"ManaAbility\"}} "
   Spec.it s "HasAbility" $
     Common.assertCodec
       s

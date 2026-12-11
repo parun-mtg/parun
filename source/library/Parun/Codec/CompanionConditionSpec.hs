@@ -12,6 +12,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CompanionCondition as CompanionCondition
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 
 -- | Instantiated at 'Keyword.Keyword', the only concrete instantiation anywhere
 -- in the pool.
@@ -24,7 +25,7 @@ spec s = Spec.describe s "Parun.Codec.CompanionCondition" $ do
     Common.assertCodec
       s
       codec
-      (CompanionCondition.EachCard (Filter.HasActivatedAbility Nothing))
+      (CompanionCondition.EachCard (Filter.HasActivatedAbility Nothing ProhibitedCost.EveryCost))
       " {\"type\":\"EachCard\",\"value\":{\"type\":\"HasActivatedAbility\"}} "
   Spec.it s "CardsOverMinimum" $
     Common.assertCodec

@@ -74,6 +74,7 @@ import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProductionTag as ProductionTag
+import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.SlotName as SlotName
@@ -211,7 +212,7 @@ blackCreature =
       Filter.manaSpentOnX = Mana.MkMana [],
       -- CR 602.1 / 605.1a: a vanilla creature as far as this axis goes, so the
       -- atom's own cases below say which view they want rather than inheriting it.
-      Filter.activatedAbilityKinds = [],
+      Filter.activatedAbilityCosts = [],
       Filter.hasAbility = False,
       Filter.controllerGrants = Set.empty,
       Filter.tapCounts = Map.empty,
@@ -330,7 +331,7 @@ devoidBigCreature =
       Filter.manaSpentTagColors = Map.empty,
       Filter.manaSpent = Mana.MkMana [],
       Filter.manaSpentOnX = Mana.MkMana [],
-      Filter.activatedAbilityKinds = [],
+      Filter.activatedAbilityCosts = [],
       Filter.hasAbility = False,
       Filter.controllerGrants = Set.empty,
       Filter.tapCounts = Map.empty,
@@ -2963,8 +2964,8 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
   -- Zirda, the Dawnwaker's condition asks Nothing -- matches Nothing and
   -- ManaAbility and not NonManaAbility.
   Spec.describe s "HasActivatedAbility" $ do
-    let has kinds = blackCreature {Filter.activatedAbilityKinds = kinds}
-        asks view kind = Filter.matches self view (Filter.Type.HasActivatedAbility kind)
+    let has kinds = blackCreature {Filter.activatedAbilityCosts = fmap (\k -> (k, Cost.MkCost Nothing [])) kinds}
+        asks view kind = Filter.matches self view (Filter.Type.HasActivatedAbility kind ProhibitedCost.EveryCost)
     Spec.it s "matches a permanent whose view records a non-mana ability" $ do
       Spec.assertBool s (asks (has [AbilityKind.NonManaAbility]) (Just AbilityKind.NonManaAbility)) "has one"
       Spec.assertBool s (not (asks (has [AbilityKind.NonManaAbility]) (Just AbilityKind.ManaAbility))) "and no mana ability"
@@ -2981,6 +2982,19 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     -- CR 109.1: a player is not an object and has no abilities.
     Spec.it s "a player candidate is vacuously false" $ do
       Spec.assertBool s (not (any (asks aPlayer) [Nothing, Just AbilityKind.ManaAbility, Just AbilityKind.NonManaAbility])) "player"
+
+    -- CR 107.5 / 602.1a: WithTapSymbol asks the cost of the SAME ability the
+    -- kind does, so a {T} mana ability beside a non-mana one costing no {T} is no
+    -- non-mana ability with {T} in its cost.
+    Spec.it s "WithTapSymbol reads the cost of the ability the kind names" $ do
+      let tap = Cost.MkCost Nothing [CostComponent.TapThis]
+          free = Cost.MkCost Nothing []
+          elves = blackCreature {Filter.activatedAbilityCosts = [(AbilityKind.ManaAbility, tap), (AbilityKind.NonManaAbility, free)]}
+          tapsWith view kind = Filter.matches self view (Filter.Type.HasActivatedAbility kind ProhibitedCost.WithTapSymbol)
+      Spec.assertBool s (tapsWith elves Nothing) "an ability with {T}"
+      Spec.assertBool s (tapsWith elves (Just AbilityKind.ManaAbility)) "and it is the mana ability"
+      Spec.assertBool s (not (tapsWith elves (Just AbilityKind.NonManaAbility))) "not the non-mana one"
+      Spec.assertBool s (not (tapsWith (has [AbilityKind.NonManaAbility]) Nothing)) "none without {T}"
 
 -- Void Winnower's "even mana values".
 evenManaValue :: Filter.Type.Filter keyword

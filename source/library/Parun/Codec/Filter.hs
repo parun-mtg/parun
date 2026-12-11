@@ -49,6 +49,7 @@ import qualified Parun.Codec.PermanentAction as PermanentAction
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
 import qualified Parun.Codec.ProductionTag as ProductionTag
+import qualified Parun.Codec.ProhibitedCost as ProhibitedCost
 import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.Codec.StickerKind as StickerKind
 import qualified Parun.Codec.Subtype as Subtype
@@ -60,6 +61,7 @@ import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Types.AbilityKind as AbilityKind.Type
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria.Type
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AttackWindow as AttackWindow.Type
@@ -77,6 +79,7 @@ import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.ProhibitedCost as ProhibitedCost.Type
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Zone as ZoneType
@@ -239,7 +242,8 @@ codec keywordCodec =
       Arm.nullary "HasCountersOfAnyKind" Filter.HasCountersOfAnyKind,
       Arm.payload "HasSticker" StickerKind.codec Filter.HasSticker (\x -> case x of Filter.HasSticker y -> Just y; _ -> Nothing),
       Arm.nullary "Stickered" Filter.Stickered,
-      Arm.optionalPayload "HasActivatedAbility" AbilityKind.codec Filter.HasActivatedAbility (\x -> case x of Filter.HasActivatedAbility y -> Just y; _ -> Nothing),
+      -- The bare tag is every activated ability, any kind and any cost.
+      Arm.optionalPayload "HasActivatedAbility" hasActivatedAbility (uncurry Filter.HasActivatedAbility . Maybe.fromMaybe (Nothing, ProhibitedCost.Type.EveryCost)) (\x -> case x of Filter.HasActivatedAbility Nothing ProhibitedCost.Type.EveryCost -> Just Nothing; Filter.HasActivatedAbility k c -> Just (Just (k, c)); _ -> Nothing),
       Arm.nullary "HasAbility" Filter.HasAbility,
       Arm.payload "IsInZone" Zone.codec Filter.IsInZone (\x -> case x of Filter.IsInZone y -> Just y; _ -> Nothing),
       Arm.optionalPayload "WasCastFrom" Zone.codec Filter.WasCastFrom (\x -> case x of Filter.WasCastFrom y -> Just y; _ -> Nothing),
@@ -327,6 +331,15 @@ countersMovedThisTurn keywordCodec =
     (,)
       <$> Fields.required "motion" CounterMotion.codec fst
       <*> Fields.defaulted "kind" Nothing (Common.maybe (CounterKind.codec keywordCodec)) snd
+
+-- | CR 605.1a's kind, any for an absent key, and the costs reached, every one
+-- for an absent key.
+hasActivatedAbility :: Codec.Codec (Maybe AbilityKind.Type.AbilityKind, ProhibitedCost.Type.ProhibitedCost)
+hasActivatedAbility =
+  Fields.object $
+    (,)
+      <$> Fields.defaulted "kind" Nothing (Common.maybe AbilityKind.codec) fst
+      <*> Fields.defaulted "costs" ProhibitedCost.Type.EveryCost ProhibitedCost.codec snd
 
 -- | Which of the candidate's players, and how it relates to the perspective.
 heldBy :: Codec.Codec (Holder.Holder, ControllerRelation.ControllerRelation)

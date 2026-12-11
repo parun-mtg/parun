@@ -1,0 +1,13 @@
+{
+  "description": "CR 613.1f / 107.5: under Humility, Prodigal Pyromancer has no activated ability, so Magewright's Stone can't untap it",
+  "note": "Two Arcane Teachings younger than Humility grant their Grizzly Bears a {T} ability in layer 6's timestamp order (CR 613.7), so the bears are the candidates and the Pyromancer is not.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "manaPool": "C", "battlefield": [{"card": "Magewright's Stone", "label": "stone"}, {"card": "Humility", "label": "humility"}, {"card": "Grizzly Bears", "label": "taught", "tapped": true}, {"card": "Arcane Teachings", "label": "teachings", "attached": "taught"}, {"card": "Grizzly Bears", "label": "other", "tapped": true}, {"card": "Arcane Teachings", "label": "lesson", "attached": "other"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Prodigal Pyromancer", "label": "pyromancer", "tapped": true}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Activate": {"object": "$stone", "targets": ["$pyromancer"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$stone", "targets": ["$taught"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$taught", "tapped": false}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$pyromancer", "tapped": true}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$other", "tapped": true}}}
+  ]
+}

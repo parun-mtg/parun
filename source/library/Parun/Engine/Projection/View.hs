@@ -132,7 +132,7 @@ viewOfCardLapsed :: Set.Set Condition.Type.Condition -> Face.Face Card.Type.Card
 viewOfCardLapsed lapsed face =
   let typeLine = Face.typeLine face
       roster = filter (Count.grantHeld lapsed) (printedAbilitiesOf face)
-      activated = ManaAbility.abilityKinds (length (Subtype.intrinsicMana (TypeLine.types typeLine) (Set.fromList (TypeLine.subtypes typeLine)))) roster
+      activated = ManaAbility.abilityCosts (length (Subtype.intrinsicMana (TypeLine.types typeLine) (Set.fromList (TypeLine.subtypes typeLine)))) roster
    in Filter.MkView
         { -- CR 201.1 off the printed FACE. A multi-faced card's combined view
           -- carries the halves joined for rendering (Engine.Card.merge2); CR
@@ -379,8 +379,8 @@ viewOfCardLapsed lapsed face =
           -- CR 305.6's intrinsic ability through the reader every view builder
           -- shares: a Mountain must answer the same here as it does on the
           -- battlefield.
-          Filter.activatedAbilityKinds = activated,
-          -- CR 113.1a off the PRINTED face, `activatedAbilityKinds` above among
+          Filter.activatedAbilityCosts = activated,
+          -- CR 113.1a off the PRINTED face, `activatedAbilityCosts` above among
           -- its disjuncts.
           Filter.hasAbility = printedHasAbility activated face,
           -- CR 702.184c reaches a permanent's CONTROLLER; this builder describes
@@ -403,7 +403,7 @@ viewOfCardLapsed lapsed face =
 -- actions, and a vanguard's game-start ones). A REGRESSION FENCE: a card in a
 -- game is read through its projection, and no card in the pool asks this of a
 -- card outside one.
-printedHasAbility :: [AbilityKind.AbilityKind] -> Face.Face Card.Type.Card -> Bool
+printedHasAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> Face.Face Card.Type.Card -> Bool
 printedHasAbility activated face =
   let types = TypeLine.types (Face.typeLine face)
    in not (null activated)
@@ -1022,11 +1022,11 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- PROJECTION, so a land that lost its basic land type in layer 4 has lost
       -- the ability with it (CR 305.7) and one that lost all its abilities in
       -- layer 6 has too (CR 613.1f).
-      Filter.activatedAbilityKinds = ManaAbility.abilityKinds (length (Subtype.intrinsicManaOf pc)) (abilitiesFromCharacteristics peers pc oid gs),
-      -- CR 113.1a off the PROJECTION, `activatedAbilityKinds` above among its
+      Filter.activatedAbilityCosts = ManaAbility.abilityCosts (length (Subtype.intrinsicManaOf pc)) (abilitiesFromCharacteristics peers pc oid gs),
+      -- CR 113.1a off the PROJECTION, `activatedAbilityCosts` above among its
       -- disjuncts: a layer-6 grant or wipe moves it (CR 613.1f), and a face-down
       -- permanent's projection holds no ability (CR 708.2a).
-      Filter.hasAbility = Count.characteristicsHaveAbility (ManaAbility.abilityKinds (length (Subtype.intrinsicManaOf pc)) (abilitiesFromCharacteristics peers pc oid gs)) pc,
+      Filter.hasAbility = Count.characteristicsHaveAbility (ManaAbility.abilityCosts (length (Subtype.intrinsicManaOf pc)) (abilitiesFromCharacteristics peers pc oid gs)) pc,
       -- CR 702.184c / 702.179d off the PROJECTION, applyModification's GrantsController
       -- arm being layer 6's only writer.
       Filter.controllerGrants = PC.controllerGrants pc,

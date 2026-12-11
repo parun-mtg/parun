@@ -36,7 +36,9 @@
                     },
                     "filter": {
                       "type": "HasActivatedAbility",
-                      "value": "NonManaAbility"
+                      "value": {
+                        "kind": "NonManaAbility"
+                      }
                     },
                     "scope": {
                       "type": "InZone",

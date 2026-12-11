@@ -70,7 +70,9 @@
                                   },
                                   {
                                     "type": "HasActivatedAbility",
-                                    "value": "ManaAbility"
+                                    "value": {
+                                      "kind": "ManaAbility"
+                                    }
                                   },
                                   {
                                     "type": "HeldByBound",
