@@ -49,6 +49,8 @@ import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.Designation as Designation
@@ -1360,9 +1362,9 @@ targetedMonarchSpec s = Spec.describe s "TargetedMonarch" $ do
   -- convenience, keeping all three answers in one place.
   Spec.it s "CR 726.1 slotsOf reads the targeted monarch's slot, and only that arm's" $ do
     let slot = SlotName.MkSlotName (Text.pack "player")
-    Spec.assertEqWith s "the targeted arm names its slot" (Resolve.slotsOf (Effect.BecomeMonarch (MonarchTarget.InSlot slot))) (Map.singleton slot SlotArity.One)
-    Spec.assertEqWith s "the resolving controller names none" (Resolve.slotsOf (Effect.BecomeMonarch MonarchTarget.TheController)) Map.empty
-    Spec.assertEqWith s "and neither does CR 726.2's crown steal" (Resolve.slotsOf (Effect.BecomeMonarch MonarchTarget.ControllerOfSource)) Map.empty
+    Spec.assertEqWith s "the targeted arm names its slot" (Resolve.slotsOf (Effect.BecomeMonarch (Crowned.MkCrowned Crown.Monarch (MonarchTarget.InSlot slot)))) (Map.singleton slot SlotArity.One)
+    Spec.assertEqWith s "the resolving controller names none" (Resolve.slotsOf (Effect.BecomeMonarch (Crowned.MkCrowned Crown.Monarch MonarchTarget.TheController))) Map.empty
+    Spec.assertEqWith s "and neither does CR 726.2's crown steal" (Resolve.slotsOf (Effect.BecomeMonarch (Crowned.MkCrowned Crown.Monarch MonarchTarget.ControllerOfSource))) Map.empty
 
 -- Palace Jailer's ruling (Scryfall, 2021-03-19): "If you're not the monarch as
 -- Palace Jailer's second ability resolves, the creature will be exiled until
@@ -1382,7 +1384,7 @@ exileUntilMonarchSpec s registry = Spec.describe s "ExileUntilMonarch" $ do
   Spec.it s "CR 726 an exile that resolves while an opponent is already the monarch does not return at once" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (oid, base0) = S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers)
-        base = base0 {GameState.monarch = Just S.bob}
+        base = S.withMonarch S.bob base0
         slot = SlotName.MkSlotName (Text.pack "target")
         exile =
           Resolve.applyEffect
@@ -1395,7 +1397,7 @@ exileUntilMonarchSpec s registry = Spec.describe s "ExileUntilMonarch" $ do
         exiled = snd (Engine.runGamePure S.identityAnswer base exile)
         settled = snd (Engine.runGamePure S.identityAnswer exiled (MoveDuration.returnDue Settle.none))
     Spec.assertEqWith s "the watch was registered" (Map.size (GameState.movedUntil exiled)) 1
-    Spec.assertEqWith s "bob is still the monarch, unchanged" (GameState.monarch settled) (Just S.bob)
+    Spec.assertEqWith s "bob is still the monarch, unchanged" (S.monarchOf settled) (Just S.bob)
     Spec.assertEqWith s "nothing came back to the battlefield" (Set.size (GameState.battlefield settled)) 0
     Spec.assertEqWith s "and the watch is still armed" (Map.size (GameState.movedUntil settled)) 1
   -- The whole arc, still two seats. The crown must actually CHANGE HANDS to an
@@ -1404,7 +1406,7 @@ exileUntilMonarchSpec s registry = Spec.describe s "ExileUntilMonarch" $ do
   Spec.it s "CR 726 the exile returns when a NEW monarch is crowned who is an opponent" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (oid, base0) = S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers)
-        base = base0 {GameState.monarch = Just S.bob}
+        base = S.withMonarch S.bob base0
         slot = SlotName.MkSlotName (Text.pack "target")
         exile =
           Resolve.applyEffect
@@ -1417,12 +1419,12 @@ exileUntilMonarchSpec s registry = Spec.describe s "ExileUntilMonarch" $ do
         exiled = snd (Engine.runGamePure S.identityAnswer base exile)
         -- Palace Jailer's OTHER entry trigger: alice takes the crown. She is
         -- not her own opponent, so this must not return the creature. Through
-        -- Monarch.crown and not a write to GameState.monarch, because that is
+        -- Monarch.crown and not a write to GameState.crowns, because that is
         -- where a crowning marks the watches now -- a bare field write is not a
         -- crowning at all.
-        alicesCrown = snd (Engine.runGamePure S.identityAnswer (Monarch.crown S.alice exiled) (MoveDuration.returnDue Settle.none))
+        alicesCrown = snd (Engine.runGamePure S.identityAnswer (Monarch.crown Crown.Monarch S.alice exiled) (MoveDuration.returnDue Settle.none))
         -- bob deals combat damage to the monarch (CR 726.3) and takes it back.
-        bobsCrown = snd (Engine.runGamePure S.identityAnswer (Monarch.crown S.bob alicesCrown) (MoveDuration.returnDue Settle.none))
+        bobsCrown = snd (Engine.runGamePure S.identityAnswer (Monarch.crown Crown.Monarch S.bob alicesCrown) (MoveDuration.returnDue Settle.none))
     Spec.assertEqWith s "alice holding the crown does not discharge the watch" (Map.size (GameState.movedUntil alicesCrown)) 1
     Spec.assertEqWith s "nor return the creature" (Set.size (GameState.battlefield alicesCrown)) 0
     Spec.assertEqWith s "bob retaking it does return the creature" (Set.size (GameState.battlefield bobsCrown)) 1
@@ -1434,7 +1436,7 @@ exileUntilMonarchSpec s registry = Spec.describe s "ExileUntilMonarch" $ do
   Spec.it s "CR 726.1 the crown vanishing is not an opponent becoming the monarch" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (oid, base0) = S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers)
-        base = base0 {GameState.monarch = Just S.bob}
+        base = S.withMonarch S.bob base0
         slot = SlotName.MkSlotName (Text.pack "target")
         exile =
           Resolve.applyEffect
@@ -1447,7 +1449,7 @@ exileUntilMonarchSpec s registry = Spec.describe s "ExileUntilMonarch" $ do
         exiled = snd (Engine.runGamePure S.identityAnswer base exile)
         -- CR 726.4's third sentence is the only way back to no monarch, and it
         -- crowns nobody, so this is a bare field write by construction.
-        noMonarch = snd (Engine.runGamePure S.identityAnswer exiled {GameState.monarch = Nothing} (MoveDuration.returnDue Settle.none))
+        noMonarch = snd (Engine.runGamePure S.identityAnswer exiled {GameState.crowns = Map.empty} (MoveDuration.returnDue Settle.none))
     Spec.assertEqWith s "the watch is still armed" (Map.size (GameState.movedUntil noMonarch)) 1
     Spec.assertEqWith s "and nothing returned" (Set.size (GameState.battlefield noMonarch)) 0
 

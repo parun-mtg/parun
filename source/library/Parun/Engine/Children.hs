@@ -190,6 +190,7 @@ import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.CreateEmblem as CreateEmblem
 import qualified Parun.Types.CrewRole as CrewRole
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.Cycling as Cycling
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DamagePattern as DamagePattern
@@ -911,7 +912,7 @@ quantityChildren children quantity =
         Quantity.StartingLifeTotal ref -> fmap Quantity.StartingLifeTotal (player children ref)
         Quantity.StartingDeckSize ref -> fmap Quantity.StartingDeckSize (player children ref)
         Quantity.Speed ref -> fmap Quantity.Speed (player children ref)
-        Quantity.IsMonarch ref -> fmap Quantity.IsMonarch (player children ref)
+        Quantity.IsMonarch (Crowned.MkCrowned crown ref) -> fmap (Quantity.IsMonarch . Crowned.MkCrowned crown) (player children ref)
         Quantity.Boons ref -> fmap Quantity.Boons (player children ref)
         Quantity.HasDaytime daytime -> pure (Quantity.HasDaytime daytime)
         Quantity.HasPlayerDesignation (PlayerDesignationTally.MkPlayerDesignationTally ref mark) -> fmap (\renamed -> Quantity.HasPlayerDesignation (PlayerDesignationTally.MkPlayerDesignationTally renamed mark)) (player children ref)
@@ -1375,7 +1376,7 @@ effectChildren c effect = case effect of
   Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration affected barred) ->
     fmap Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked <$> onDuration c duration <*> onFilter c affected <*> onFilter c barred)
   Effect.CreateEmblem (CreateEmblem.MkCreateEmblem card who) -> fmap Effect.CreateEmblem (CreateEmblem.MkCreateEmblem <$> onCard c card <*> onPlayer c who)
-  Effect.BecomeMonarch target -> fmap Effect.BecomeMonarch (monarchTargetChildren c target)
+  Effect.BecomeMonarch (Crowned.MkCrowned crown target) -> fmap (Effect.BecomeMonarch . Crowned.MkCrowned crown) (monarchTargetChildren c target)
   Effect.TakeTheInitiative _ -> pure effect
   Effect.BecomeProtector named -> fmap Effect.BecomeProtector (onSlot c named)
   Effect.Designate (Designate.MkDesignate designation named value) -> fmap Effect.Designate (Designate.MkDesignate designation <$> onSlot c named <*> traverse (onQuantity c) value)
@@ -1741,7 +1742,7 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.PlayerIsDealtDamage (PlayerIsDealtDamage.MkPlayerIsDealtDamage dealt orTheirPlaneswalkers batching turn) -> fmap (TriggerCondition.PlayerIsDealtDamage . PlayerIsDealtDamage.MkPlayerIsDealtDamage dealt orTheirPlaneswalkers batching) (triggerTurn c turn)
   TriggerCondition.PermanentsDealDamageToPlayer (PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer filter_ kind recipient oneOrMore anyController orBattle while_) ->
     fmap TriggerCondition.PermanentsDealDamageToPlayer (PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer <$> triggerFilter c filter_ <*> pure kind <*> pure recipient <*> pure oneOrMore <*> pure anyController <*> pure orBattle <*> traverse (triggerState c) while_)
-  TriggerCondition.CreatureDealtCombatDamageToMonarch -> pure condition
+  TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> pure condition
   TriggerCondition.CreaturesDealtCombatDamageToInitiative -> pure condition
   TriggerCondition.PlayerTookInitiative -> pure condition
   TriggerCondition.SelfRevealedForMiracle -> pure condition

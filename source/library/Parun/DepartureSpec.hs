@@ -41,6 +41,8 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.Face as Face
@@ -104,7 +106,7 @@ crownings gs = Maybe.mapMaybe crownedIn (S.eventsOf gs)
 
 crownedIn :: GameEvent.GameEvent -> Maybe PlayerId.PlayerId
 crownedIn event = case event of
-  GameEvent.BecameMonarch pid -> Just pid
+  GameEvent.BecameMonarch (Crowned.MkCrowned Crown.Monarch pid) -> Just pid
   _ -> Nothing
 
 -- CR 603.6a: one permanent already on the battlefield having its entry gathered
@@ -246,7 +248,7 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
     let board = S.withMonarch S.carol (S.departs Departure.Type.Conceded S.alice S.threePlayerGame)
         gone = S.departs Departure.Type.Conceded S.carol board
     Spec.assertEqWith s "alice is still the active player's seat (CR 800.4j)" (TurnRegisters.activePlayer (GameState.turn gone)) S.alice
-    Spec.assertEqWith s "bob takes the crown" (GameState.monarch gone) (Just S.bob)
+    Spec.assertEqWith s "bob takes the crown" (S.monarchOf gone) (Just S.bob)
 
   -- CR 726.4: the anchor-discriminating case. Four seats, not three: once the
   -- active player and the monarch have both departed, three seats leave only
@@ -263,7 +265,7 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
     let aliceGone = S.departs Departure.Type.Conceded S.alice S.fourPlayerGame
         board = S.withMonarch S.carol aliceGone
         gone = S.departs Departure.Type.Conceded S.carol board
-    Spec.assertEqWith s "bob, the seat after alice's -- dave would be the seat after carol's" (GameState.monarch gone) (Just S.bob)
+    Spec.assertEqWith s "bob, the seat after alice's -- dave would be the seat after carol's" (S.monarchOf gone) (Just S.bob)
 
   -- CR 726.4's OTHER half: "the next player in turn order WHO CAN BECOME THE
   -- MONARCH". Jared Carthalion, True Heir is the only printing that makes that
@@ -287,9 +289,20 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
         board = entersResolved jaredId gs1
         gone = S.departs Departure.Type.Conceded S.bob board
     Spec.assertEqWith s "alice is the active player" (TurnRegisters.activePlayer (GameState.turn board)) S.alice
-    Spec.assertEqWith s "bob was crowned by Jared's trigger" (GameState.monarch board) (Just S.bob)
-    Spec.assertEqWith s "carol takes the crown, not the restricted active player" (GameState.monarch gone) (Just S.carol)
+    Spec.assertEqWith s "bob was crowned by Jared's trigger" (S.monarchOf board) (Just S.bob)
+    Spec.assertEqWith s "carol takes the crown, not the restricted active player" (S.monarchOf gone) (Just S.carol)
     Spec.assertEqWith s "and the two crownings are bob's then carol's" (crownings gone) [S.bob, S.carol]
+
+  -- The same board with bob the head chef too: each crown passes on alone, and
+  -- "can't become the monarch" gates the monarch's alone, so the active player
+  -- takes the head chef the restriction keeps the monarch from.
+  Spec.it s "CR 726.4 a departing head chef's crown passes to the active player the monarch's skips" $ do
+    jared <- S.printingOf s registry "Jared Carthalion, True Heir"
+    let (jaredId, gs1) = S.addPermanent jared S.alice S.threePlayerGame
+        board = (entersResolved jaredId gs1) {GameState.crowns = Map.fromList [(Crown.Monarch, S.bob), (Crown.HeadChef, S.bob)]}
+        gone = S.departs Departure.Type.Conceded S.bob board
+    Spec.assertEqWith s "carol takes the monarch" (S.monarchOf gone) (Just S.carol)
+    Spec.assertEqWith s "alice, the active player, takes the head chef" (Map.lookup Crown.HeadChef (GameState.crowns gone)) (Just S.alice)
 
   -- The same clause, discriminating for the WALK rather than for the active
   -- player's own branch. Four seats and TWO Jareds, one apiece for alice and bob:
@@ -311,8 +324,8 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
     -- Bob's Jared targeted the first opponent his slot offered, which is alice --
     -- already restricted by her own Jared, so that crowning did nothing and bob
     -- keeps the crown his own opponent handed him.
-    Spec.assertEqWith s "bob still holds the crown alice's Jared gave him" (GameState.monarch board) (Just S.bob)
-    Spec.assertEqWith s "dave takes the crown: alice and bob are both restricted, and carol is leaving" (GameState.monarch gone) (Just S.dave)
+    Spec.assertEqWith s "bob still holds the crown alice's Jared gave him" (S.monarchOf board) (Just S.bob)
+    Spec.assertEqWith s "dave takes the crown: alice and bob are both restricted, and carol is leaving" (S.monarchOf gone) (Just S.dave)
 
   -- CR 726.4: "If no player still in the game can become the monarch, the
   -- game continues with no monarch."
@@ -324,7 +337,7 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
             (S.departs Departure.Type.Conceded S.alice S.threePlayerGame)
         board = S.withMonarch S.carol twoGone
         gone = S.departs Departure.Type.Conceded S.carol board
-    Spec.assertEqWith s "nobody is left to become the monarch" (GameState.monarch gone) Nothing
+    Spec.assertEqWith s "nobody is left to become the monarch" (S.monarchOf gone) Nothing
     Spec.assertEqWith s "and the roster is untouched" (GameState.seating gone) [S.alice, S.bob, S.carol]
     -- The third sentence records NOTHING: a crown that went nowhere is not a
     -- player becoming the monarch. The two earlier departures record none

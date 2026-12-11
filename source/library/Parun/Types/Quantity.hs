@@ -22,6 +22,7 @@ import qualified Parun.Types.ControllerGrant as ControllerGrant
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterMotion as CounterMotion
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageTally as DamageTally
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.DealtDamage as DealtDamage
@@ -142,9 +143,9 @@ data Quantity
     StartingDeckSize PlayerRef.PlayerRef
   | -- | CR 702.179: that player's speed; no speed reads 0 (CR 702.179f).
     Speed PlayerRef.PlayerRef
-  | -- | CR 726.1: 1 if that player is the monarch, else 0; no monarch reads 0
+  | -- | CR 726.1: 1 if that player holds the crown, else 0; no holder reads 0
     -- (CR 726.5).
-    IsMonarch PlayerRef.PlayerRef
+    IsMonarch (Crowned.Crowned PlayerRef.PlayerRef)
   | -- | How many unfired one-time boons that player has (Tenacious Pup's
     -- ruling): their delayed triggers marked DelayedKind.OneTimeBoon.
     Boons PlayerRef.PlayerRef

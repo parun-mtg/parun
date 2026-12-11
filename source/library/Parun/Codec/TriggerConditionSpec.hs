@@ -44,6 +44,7 @@ import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.CounteredKind as CounteredKind
 import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.CrewRole as CrewRole
+import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.DamageTrigger as DamageTrigger
@@ -194,8 +195,8 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
     Common.assertCodec
       s
       TriggerCondition.codec
-      TriggerCondition.CreatureDealtCombatDamageToMonarch
-      " {\"type\":\"CreatureDealtCombatDamageToMonarch\"} "
+      (TriggerCondition.CreatureDealtCombatDamageToMonarch Crown.HeadChef)
+      " {\"type\":\"CreatureDealtCombatDamageToMonarch\",\"value\":\"HeadChef\"} "
   -- CR 727.2: one or more creatures dealt combat damage to the player who has the
   -- initiative, and a player took the initiative.
   Spec.it s "CreaturesDealtCombatDamageToInitiative" $

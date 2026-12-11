@@ -67,6 +67,8 @@ import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Departure as Departure.Type
@@ -698,8 +700,8 @@ monarchSpec s registry = Spec.describe s "Monarch" $ do
         -- an opponent (bob) takes the crown: the creature returns. Monarch.crown
         -- and not S.withMonarch, which seeds the designation without a crowning
         -- -- and it is the CROWNING that marks the watch.
-        afterSteal = monarchResolveAll (monarchSettle (Monarch.crown S.bob heldExiled))
-    Spec.assertEqWith s "alice is monarch on ETB" (GameState.monarch afterEtb) (Just S.alice)
+        afterSteal = monarchResolveAll (monarchSettle (Monarch.crown Crown.Monarch S.bob heldExiled))
+    Spec.assertEqWith s "alice is monarch on ETB" (S.monarchOf afterEtb) (Just S.alice)
     Spec.assertEqWith s "victim is exiled" (length (filter (== victim) (Set.toList (GameState.battlefield afterEtb)))) 0
     Spec.assertBool s (not (Map.null (GameState.movedUntil afterEtb))) "victim registered for return"
     Spec.assertBool s (not (Map.null (GameState.movedUntil heldExiled))) "still exiled while alice stays monarch"
@@ -743,7 +745,7 @@ monarchSpec s registry = Spec.describe s "Monarch" $ do
             )
         gone = S.departs Departure.Type.Conceded S.alice afterEtb
         settled = monarchSettle gone
-    Spec.assertEqWith s "alice is the monarch on ETB" (GameState.monarch afterEtb) (Just S.alice)
+    Spec.assertEqWith s "alice is the monarch on ETB" (S.monarchOf afterEtb) (Just S.alice)
     Spec.assertEqWith s "bob's creature is exiled under the watch, keyed to alice and undischarged" (fmap ReturnWatch.ending (Map.elems (GameState.movedUntil afterEtb))) [ReturnEnding.OpponentCrowned MonarchWatch.MkMonarchWatch {MonarchWatch.controller = S.alice, MonarchWatch.due = Nothing}]
     Spec.assertEqWith s "the original is off the battlefield" (length (filter (== victim) (Set.toList (GameState.battlefield afterEtb)))) 0
     -- CR 800.4a: alice's own object leaves; bob's exiled card does not.
@@ -759,7 +761,7 @@ monarchSpec s registry = Spec.describe s "Monarch" $ do
       )
       [(S.alice, True)]
     -- CR 726.4, first sentence.
-    Spec.assertEqWith s "carol, the active player, is the monarch" (GameState.monarch gone) (Just S.carol)
+    Spec.assertEqWith s "carol, the active player, is the monarch" (S.monarchOf gone) (Just S.carol)
     -- CR 800.4i: carol is in departed alice's frozen opponent set, so the
     -- watch fires at the next settle (CR 704.3 fixes that as the coarsest
     -- moment anything can observe it).
@@ -800,7 +802,7 @@ garlandCondition :: Condition.Type.Condition
 garlandCondition =
   Condition.Type.Compares
     ( Compares.MkCompares
-        (Quantity.Type.IsMonarch (PlayerRef.Specific S.bob))
+        (Quantity.Type.IsMonarch (Crowned.MkCrowned Crown.Monarch (PlayerRef.Specific S.bob)))
         Comparison.AtLeast
         (Quantity.Type.Literal 1)
     )
@@ -829,7 +831,7 @@ garlandSpec s registry = Spec.describe s "GarlandRoyalKidnapper" $ do
     garland <- S.printingOf s registry "Garland, Royal Kidnapper"
     let (bobs, carols, entering) = garlandBoard piker garland
         stolen = S.runPure garlandPlan (monarchSettle entering) Engine.priorityLoop
-    Spec.assertEqWith s "CR 726.1: Garland's own entry crowned bob" (GameState.monarch stolen) (Just S.bob)
+    Spec.assertEqWith s "CR 726.1: Garland's own entry crowned bob" (S.monarchOf stolen) (Just S.bob)
     Spec.assertEqWith s "so alice controls bob's creature" (Projection.controllerOf bobs stolen) (Just S.alice)
     Spec.assertEqWith s "and carol's is untouched" (Projection.controllerOf carols stolen) (Just S.carol)
     Spec.assertEqWith

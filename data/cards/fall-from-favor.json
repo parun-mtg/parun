@@ -49,7 +49,9 @@
                       {
                         "type": "BecomeMonarch",
                         "value": {
-                          "type": "TheController"
+                          "player": {
+                            "type": "TheController"
+                          }
                         }
                       }
                     ]
@@ -100,7 +102,9 @@
                     "value": {
                       "type": "IsMonarch",
                       "value": {
-                        "type": "Candidate"
+                        "player": {
+                          "type": "Candidate"
+                        }
                       }
                     }
                   },

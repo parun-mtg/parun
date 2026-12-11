@@ -11,6 +11,7 @@ import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CounterLink as CounterLink
+import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.ExileLink as ExileLink
@@ -193,8 +194,9 @@ data GameState = MkGameState
     -- one must give that one back when it lapses; see #3351. Never empty -- a
     -- player with no control has no key.
     control :: Map.Map PlayerId.PlayerId (NonEmpty.NonEmpty PlayerControl.PlayerControl),
-    -- | CR 726.1 / 726.3: the monarch, a single game-wide designation.
-    monarch :: Maybe PlayerId.PlayerId,
+    -- | CR 726.1 / 726.3: who holds each crown, each a single game-wide
+    -- designation; a crown nobody holds has no key.
+    crowns :: Map.Map Crown.Crown PlayerId.PlayerId,
     -- | CR 727.1 / 727.3: the initiative, the monarch's sibling designation.
     initiative :: Maybe PlayerId.PlayerId,
     -- | CR 732.1: the game's day\/night designation; Nothing is the rule's "neither",

@@ -177,6 +177,8 @@ import qualified Parun.Codec.CreateSpec
 import qualified Parun.Codec.CrewRoleSpec
 import qualified Parun.Codec.CrewSpec
 import qualified Parun.Codec.CrewingSpec
+import qualified Parun.Codec.CrownSpec
+import qualified Parun.Codec.CrownedSpec
 import qualified Parun.Codec.CyclingSpec
 import qualified Parun.Spec as Spec
 
@@ -341,6 +343,8 @@ spec s = do
   Parun.Codec.CommanderColorsSpec.spec s
   Parun.Codec.ComputedLifeSpec.spec s
   Parun.Codec.CrewSpec.spec s
+  Parun.Codec.CrownSpec.spec s
+  Parun.Codec.CrownedSpec.spec s
   Parun.Codec.CasualtySpec.spec s
   Parun.Codec.CardsFromHandSpec.spec s
   Parun.Codec.CardAbilitiesSpec.spec s

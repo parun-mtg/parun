@@ -16,6 +16,7 @@ import qualified Parun.Codec.CompletedDungeon as CompletedDungeon
 import qualified Parun.Codec.ControllerGrant as ControllerGrant
 import qualified Parun.Codec.Count as Count
 import qualified Parun.Codec.CounterKind as CounterKind
+import qualified Parun.Codec.Crowned as Crowned
 import qualified Parun.Codec.DamageTally as DamageTally
 import qualified Parun.Codec.Daytime as Daytime
 import qualified Parun.Codec.DealtDamage as DealtDamage
@@ -131,7 +132,7 @@ codec =
       -- CR 726.1's designation, with only a PlayerRef on the wire: the answer is
       -- a 0/1 rather than a stored number, so there is nothing beside the
       -- reference.
-      Arm.payload "IsMonarch" PlayerRef.codec Quantity.IsMonarch (\x -> case x of Quantity.IsMonarch y -> Just y; _ -> Nothing),
+      Arm.payload "IsMonarch" (Crowned.codec PlayerRef.codec) Quantity.IsMonarch (\x -> case x of Quantity.IsMonarch y -> Just y; _ -> Nothing),
       Arm.payload "Boons" PlayerRef.codec Quantity.Boons (\x -> case x of Quantity.Boons y -> Just y; _ -> Nothing),
       Arm.payload "HasDaytime" Daytime.codec Quantity.HasDaytime (\x -> case x of Quantity.HasDaytime y -> Just y; _ -> Nothing),
       -- CR 702.131c / 702.195b's marks, IsMonarch's 0/1 answer with the mark

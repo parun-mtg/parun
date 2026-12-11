@@ -3,9 +3,11 @@
 module Parun.Types.Board where
 
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AttackOption as AttackOption
+import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Seat as Seat
@@ -21,8 +23,8 @@ data Board = MkBoard
     -- | CR 500.1: which turn of the game it is.
     turn :: Natural.Natural,
     phase :: Phase.Phase,
-    -- | CR 726.1: the seat holding the monarch designation, if any.
-    monarch :: Maybe Label.Label,
+    -- | CR 726.1: the seat holding each crown; a crown nobody holds has no key.
+    crowns :: Map.Map Crown.Crown Label.Label,
     -- | CR 806.2b: the attack option the game uses; Nothing is CR 507.1's
     -- choice among every opponent.
     attackOption :: Maybe AttackOption.AttackOption,

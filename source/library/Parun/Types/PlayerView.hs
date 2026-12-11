@@ -7,6 +7,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ObjectId as ObjectId
@@ -59,8 +60,8 @@ data PlayerView = MkPlayerView
     -- | The previous turn's log entries the seat witnessed, for a client that
     -- last looked before that turn ended (CR 514.1's discard, for one).
     witnessedLastTurn :: [LoggedEvent.LoggedEvent],
-    -- | CR 726.1: the monarch.
-    monarch :: Maybe PlayerId.PlayerId,
+    -- | CR 726.1: who holds each crown.
+    crowns :: Map.Map Crown.Crown PlayerId.PlayerId,
     -- | CR 727.1: who has the initiative.
     initiative :: Maybe PlayerId.PlayerId,
     -- | CR 732.1: day or night, Nothing until it first becomes either.

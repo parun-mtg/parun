@@ -384,7 +384,7 @@ blankGame match order active =
       GameState.departedThisTurn = mempty,
       GameState.pendingControl = Map.empty,
       GameState.control = Map.empty,
-      GameState.monarch = Nothing,
+      GameState.crowns = Map.empty,
       GameState.initiative = Nothing,
       -- CR 732.1: "the game starts with neither designation".
       GameState.daytime = Nothing,

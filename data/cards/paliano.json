@@ -35,8 +35,10 @@
               "measured": {
                 "type": "IsMonarch",
                 "value": {
-                  "type": "Relative",
-                  "value": "AnyPlayer"
+                  "player": {
+                    "type": "Relative",
+                    "value": "AnyPlayer"
+                  }
                 }
               },
               "threshold": {
@@ -54,7 +56,9 @@
                       {
                         "type": "BecomeMonarch",
                         "value": {
-                          "type": "TheController"
+                          "player": {
+                            "type": "TheController"
+                          }
                         }
                       }
                     ]

@@ -2531,14 +2531,16 @@ main.game {
   }
 }
 
-/* The seat's designations: the monarch, the initiative, the archenemy, the Ring, speed. */
+/* The seat's designations: the crowns, the initiative, the archenemy, the Ring, speed. */
 .count.monarch,
+.count.head-chef,
 .count.initiative,
 .count.archenemy {
   background: color-mix(in srgb, var(--band-multi) 22%, var(--raised));
 }
 
 .count.monarch .k,
+.count.head-chef .k,
 .count.initiative .k,
 .count.archenemy .k {
   color: var(--text);

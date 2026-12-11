@@ -21,6 +21,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Check as Check
 import qualified Parun.Types.CountIs as CountIs
 import qualified Parun.Types.CountersAre as CountersAre
+import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageIs as DamageIs
 import qualified Parun.Types.DefendersAre as DefendersAre
 import qualified Parun.Types.Entry as Entry
@@ -28,7 +29,6 @@ import qualified Parun.Types.KeywordsAre as KeywordsAre
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.LifeIs as LifeIs
 import qualified Parun.Types.ManaValueIs as ManaValueIs
-import qualified Parun.Types.MonarchIs as MonarchIs
 import qualified Parun.Types.NamesAre as NamesAre
 import qualified Parun.Types.PlayerCountersAre as PlayerCountersAre
 import qualified Parun.Types.PowerToughnessIs as PowerToughnessIs
@@ -122,10 +122,10 @@ perturb seats check = case check of
         added = fmap (\seat -> players <> [seat]) (take 1 (filter (\seat -> notElem seat players) seats))
      in fmap (Check.Defenders . DefendersAre.MkDefendersAre) (initOf players <> added)
   Check.Monarch x ->
-    let changed = case MonarchIs.player x of
+    let changed = case Crowned.player x of
           Just _ -> [Nothing]
           Nothing -> fmap Just (take 1 seats)
-     in fmap (Check.Monarch . MonarchIs.MkMonarchIs) changed
+     in fmap (\p -> Check.Monarch x {Crowned.player = p}) changed
   Check.PowerToughness x ->
     [ Check.PowerToughness x {PowerToughnessIs.power = PowerToughnessIs.power x + 1},
       Check.PowerToughness x {PowerToughnessIs.toughness = PowerToughnessIs.toughness x + 1}

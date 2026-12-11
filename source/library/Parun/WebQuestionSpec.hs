@@ -79,6 +79,7 @@ import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostStep as CostStep
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterKindFor as CounterKindFor
+import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.Decider as Decider
@@ -435,7 +436,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     let (walker, gs0) = S.addPermanent liliana S.alice (Setup.emptyGame S.bothPlayers)
         gs =
           gs0
-            { GameState.monarch = Just S.bob,
+            { GameState.crowns = Map.singleton Crown.Monarch S.bob,
               GameState.daytime = Just Daytime.Night,
               GameState.objects = Map.adjust (\o -> o {Object.counters = Map.singleton CounterKind.Loyalty 5}) walker (GameState.objects gs0),
               GameState.players = Map.adjust (\p -> p {Player.counters = Map.singleton PlayerCounterKind.Poison 3}) S.bob (Map.adjust (\p -> p {Player.counters = Map.singleton PlayerCounterKind.Energy 3}) S.alice (GameState.players gs0))
@@ -2155,7 +2156,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
 
   Spec.it s "CR 800.4a the other seats sit in turn order from the viewer's, a departed one dropped, each showing its turn, priority and monarchy" $ do
     let marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
-        start = (inMain S.fourPlayerGame) {GameState.monarch = Just S.bob}
+        start = S.withMonarch S.bob (inMain S.fourPlayerGame)
         held = start {GameState.turn = (GameState.turn start) {TurnRegisters.priority = Just S.dave}}
         -- Each seat's section of carol's table, by its label, in page order.
         sections :: GameState.GameState -> [(Text.Text, Text.Text)]

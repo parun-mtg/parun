@@ -24,14 +24,18 @@
                   {
                     "type": "BecomeMonarch",
                     "value": {
-                      "type": "InSlot",
-                      "value": "player"
+                      "player": {
+                        "type": "InSlot",
+                        "value": "player"
+                      }
                     }
                   },
                   {
                     "type": "BecomeMonarch",
                     "value": {
-                      "type": "TheController"
+                      "player": {
+                        "type": "TheController"
+                      }
                     }
                   }
                 ]

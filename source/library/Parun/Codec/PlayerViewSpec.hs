@@ -15,6 +15,7 @@ import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
@@ -47,8 +48,8 @@ spec s = Spec.describe s "Parun.Codec.PlayerView" $ do
     Common.assertCodec
       s
       PlayerView.codec
-      testView {PlayerView.monarch = Just (PlayerId.MkPlayerId 0), PlayerView.initiative = Just (PlayerId.MkPlayerId 1), PlayerView.daytime = Just Daytime.Night, PlayerView.phasedOut = [ObjectViewSpec.hidden], PlayerView.command = [ObjectViewSpec.hidden]}
-      (viewJsonWith (",\"phasedOut\":[" <> ObjectViewSpec.hiddenJson <> "],\"command\":[" <> ObjectViewSpec.hiddenJson <> "],\"monarch\":0,\"initiative\":1,\"daytime\":\"Night\""))
+      testView {PlayerView.crowns = Map.fromList [(Crown.Monarch, PlayerId.MkPlayerId 0), (Crown.HeadChef, PlayerId.MkPlayerId 1)], PlayerView.initiative = Just (PlayerId.MkPlayerId 1), PlayerView.daytime = Just Daytime.Night, PlayerView.phasedOut = [ObjectViewSpec.hidden], PlayerView.command = [ObjectViewSpec.hidden]}
+      (viewJsonWith (",\"phasedOut\":[" <> ObjectViewSpec.hiddenJson <> "],\"command\":[" <> ObjectViewSpec.hiddenJson <> "],\"monarch\":0,\"headChef\":1,\"initiative\":1,\"daytime\":\"Night\""))
   -- CR 500.1 / 500.8: the steps still scheduled, and an extra step.
   Spec.it s "the steps to come and an extra step" $
     Common.assertCodec
@@ -87,7 +88,7 @@ testView =
       PlayerView.parkedStacks = Map.empty,
       PlayerView.witnessed = [],
       PlayerView.witnessedLastTurn = [],
-      PlayerView.monarch = Nothing,
+      PlayerView.crowns = Map.empty,
       PlayerView.initiative = Nothing,
       PlayerView.daytime = Nothing,
       PlayerView.result = Just (Result.Won (PlayerId.MkPlayerId 1)),

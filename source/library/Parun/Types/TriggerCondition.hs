@@ -18,6 +18,7 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.CrewRole as CrewRole
+import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.DamageTrigger as DamageTrigger
 import qualified Parun.Types.DiscardTrigger as DiscardTrigger
 import qualified Parun.Types.EntersTrigger as EntersTrigger
@@ -83,9 +84,9 @@ data TriggerCondition
     -- simultaneous batch, damagers' controller and damaged player (Pia Nalaar,
     -- Chief Mechanic; The Thing, Ben Grimm).
     PermanentsDealDamageToPlayer PermanentsDealDamageToPlayer.PermanentsDealDamageToPlayer
-  | -- | CR 726.2: a creature dealt combat damage to the monarch. Borne by no
-    -- card.
-    CreatureDealtCombatDamageToMonarch
+  | -- | CR 726.2: a creature dealt combat damage to the holder of this crown.
+    -- Borne by no card.
+    CreatureDealtCombatDamageToMonarch Crown.Crown
   | -- | CR 727.2: one or more creatures a player controls dealt combat damage to
     -- the player who has the initiative. Borne by no card.
     CreaturesDealtCombatDamageToInitiative

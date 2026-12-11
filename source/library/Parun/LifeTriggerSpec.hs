@@ -540,7 +540,7 @@ forthEorlingasSpec s registry =
                     _ -> S.aggressiveAnswer p
                   (placed, after) = connectingWith split ready
               Spec.assertEqWith s "one trigger on the stack for the step, not one per damaged player" (length (TurnRegisters.stack (GameState.turn placed))) 1
-              Spec.assertEqWith s "alice became the monarch" (GameState.monarch after) (Just S.alice)
+              Spec.assertEqWith s "alice became the monarch" (S.monarchOf after) (Just S.alice)
               Spec.assertEqWith s "CR 508.1b each Knight connected with its own player, for two each" (S.lifeOf S.bob after, S.lifeOf S.carol after) (Just 18, Just 18)
             other -> Spec.assertFailure s ("expected exactly two Knight tokens, got " <> show (length other))
         -- The floor the two readings share: one Knight is one occurrence either
@@ -549,7 +549,7 @@ forthEorlingasSpec s registry =
         Spec.it s "CR 603.2c a lone Knight connecting is one trigger event as well" $ do
           gs <- armed 1
           let (placed, after) = connecting (runUntil (\g -> S.runPure S.identityAnswer g Engine.runStep) ((== declareAttackers) . (TurnRegisters.phase . GameState.turn)) gs)
-          Spec.assertEqWith s "alice became the monarch" (GameState.monarch after) (Just S.alice)
+          Spec.assertEqWith s "alice became the monarch" (S.monarchOf after) (Just S.alice)
           Spec.assertEqWith s "one trigger on the stack" (length (TurnRegisters.stack (GameState.turn placed))) 1
           Spec.assertEqWith s "the one Knight connected, for two" (S.lifeOf S.bob after) (Just 18)
         -- The control that separates "once per event GROUP" from a collapse

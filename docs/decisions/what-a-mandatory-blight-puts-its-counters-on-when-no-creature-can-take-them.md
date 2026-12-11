@@ -22,7 +22,6 @@
 - **Site**: `Parun.Engine.Blight.instructed`, proved by
   `Parun.EventTriggerSpec`'s "CR 701.68d Solemnity keeps every counter off
   and the Chronicler still triggers", on Synthetic Blight Chronicler. Ms.
-  Bumbleflower, No Longer Kind (playtest) observes it under Solemnity, its
-  "blighted creature" losing flying or not, and owes a scenario once it is in
-  the pool (#12148).
+  Bumbleflower, No Longer Kind (playtest) observes it on a real card:
+  data/scenarios/ms-bumbleflower-no-longer-kind/the-blighted-creature-loses-flying-under-solemnity.json.
 - **Issue**: #5830, #12148.
