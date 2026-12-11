@@ -237,6 +237,17 @@ amounts context q = case q of
     | f > 1 -> do
         (one, _, ms) <- counting context c
         [MkAmount (ForEach f one) ms]
+  -- CR 509.1g: the creatures blocking the source, "for each creature blocking
+  -- it" (Gang of Elk), or blocking the creature a slot names (Beastmaster's
+  -- Magemark).
+  Quantity.BlockersBeyond 0 -> [MkAmount (ForEach 1 (Text.pack "creature blocking " <> self context)) []]
+  Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot s (Quantity.BlockersBeyond 0)) -> do
+    blocked <- object context All (ObjectRef.InSlot s)
+    Monad.guard (null (mentions blocked) && number blocked == Filter.Singular)
+    -- Free: "it" once the sentence has named the creature (Spined Sliver's
+    -- "that Sliver gets +1/+1 ... for each creature blocking it").
+    named <- ListUtils.nubOrd [wording blocked, Text.pack "it"]
+    [MkAmount (ForEach 1 (Text.pack "creature blocking " <> named)) []]
   Quantity.Measure m -> do
     word <- measure m
     -- Free: a sentence after "it" may return to the name (Krenko, Tin Street

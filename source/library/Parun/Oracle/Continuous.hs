@@ -22,6 +22,7 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AffectedUnless as AffectedUnless
+import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
 import qualified Parun.Types.Card as Card
@@ -167,7 +168,9 @@ data Trailing = MkTrailing Text.Text Text.Text
 -- | A change to power and toughness, "+3/+3", and the clause defining an X it
 -- uses. A change that counts reads "+1/+1 for each card in your hand" or
 -- "+X/+X, where X is the number of cards in your hand" (CR 107.3), and one
--- that subtracts it "-0/-X" (Monoist Circuit-Feeder). Free: "for
+-- that subtracts it "-0/-X" (Monoist Circuit-Feeder), or counts the
+-- creatures blocking it, "+2/+2 for each creature blocking it" (Gang of
+-- Elk). Free: "for
 -- each" (Empyrial Armor) or "where X is" (Inner Calm, Outer Strength). A
 -- measure reads "where X is" only floored (CR 107.1b, Rush of Blood); bare,
 -- it is doubling (CR 701.10b-c), which no change here reads as.
@@ -177,9 +180,15 @@ powerToughness context power toughness =
       unit q = case q of
         Quantity.Literal n -> Just (n, Nothing)
         Quantity.Count _ -> Just (1, Just q)
-        Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal f) c@(Quantity.Count _))) -> Just (f, Just c)
+        Quantity.BlockersBeyond 0 -> Just (1, Just q)
+        Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal f) c)) | counts c -> Just (f, Just c)
+        Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot s (Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal f) c@(Quantity.BlockersBeyond 0))))) -> Just (f, Just (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot s c)))
         Quantity.Arithmetic (Arithmetic.Negate inner) -> fmap (Bifunctor.first negate) (unit inner)
         _ -> Nothing
+      counts c = case c of
+        Quantity.Count _ -> True
+        Quantity.BlockersBeyond 0 -> True
+        _ -> False
    in let plain = do
             p <- signed toughness power
             t <- signed power toughness

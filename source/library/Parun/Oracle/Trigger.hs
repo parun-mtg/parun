@@ -12,7 +12,9 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Text as Text.Extra
+import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Target as Target
@@ -35,6 +37,7 @@ import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Copies as Copies
+import qualified Parun.Types.CostPortion as CostPortion
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
@@ -58,6 +61,8 @@ import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.ManaSpent as ManaSpent
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.OwnedZone as OwnedZone
 import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
 import qualified Parun.Types.Phase as Phase
@@ -561,6 +566,26 @@ condition context c = case c of
         [Text.pack "it's your " <> Prose.listing "or" places <> Text.pack " turn of the game"]
   _ -> []
 
+-- | An intervening "if" clause's condition on the mana spent to cast the
+-- source (CR 601.2h), which a triggered ability whose event named the source
+-- calls "it": "{R} was spent to cast it" (Gruul Scrapper), "{W}{W}"
+-- (Catharsis), and as much of one color as of any other, "at least three mana
+-- of the same color was spent to cast it" (Clockwork Servant). Three or more
+-- of one type ("at least three white mana"), or a spell's own condition on
+-- it, is not spelled out here.
+spent :: Condition.Condition -> [Text.Text]
+spent c =
+  let castIt = Text.pack " was spent to cast it"
+      ofColor k color = Condition.Compares (Compares.MkCompares (Quantity.ManaSpent (ManaSpent.OfType (ManaType.Colored color) CostPortion.TotalCost)) Comparison.AtLeast (Quantity.Literal k))
+   in case c of
+        Condition.Compares (Compares.MkCompares (Quantity.ManaSpent (ManaSpent.OfType t CostPortion.TotalCost)) Comparison.AtLeast (Quantity.Literal k))
+          | elem k [1, 2] -> [Text.replicate (Integer.toIntSaturating k) (Cost.braced (Cost.manaType t)) <> castIt]
+        Condition.Any cs@(Condition.Compares (Compares.MkCompares _ _ (Quantity.Literal k)) : _)
+          | k > 1,
+            List.sort cs == List.sort (fmap (ofColor k) [minBound .. maxBound]) ->
+              [Text.pack "at least " <> Prose.cardinal k <> Text.pack " mana of the same color" <> castIt]
+        _ -> []
+
 -- | The condition holding exactly when this one fails, where the DSL can say
 -- it: a count of at least k and one of at most k - 1, either way, and a count
 -- of exactly zero and one of at least one, whether it is a player's turn, and
@@ -602,7 +627,7 @@ lifeChanged tally =
 -- (Foolish Fate). Free for survival: printed (Cautious Survivor). Free for
 -- descend 4 and descend 8: printed (Join the Dead, Frilled Cave-Wurm). Free
 -- for metalcraft: printed (Dispatch). Free for fateful hour: printed (Break of
--- Day).
+-- Day). Free for adamant: printed (Clockwork Servant).
 abilityWord :: Text.Text -> [Text.Text]
 abilityWord words' =
   [Text.empty]
@@ -633,6 +658,10 @@ abilityWord words' =
     <> ( do
            Monad.guard (words' == Text.pack "you control three or more artifacts")
            [Text.pack "Metalcraft \8212 "]
+       )
+    <> ( do
+           Monad.guard (words' == Text.pack "at least three mana of the same color was spent to cast it")
+           [Text.pack "Adamant \8212 "]
        )
     <> ( do
            Monad.guard (Text.isSuffixOf (Text.pack " is tapped") words')

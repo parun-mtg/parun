@@ -64,6 +64,7 @@ import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostModifier as CostModifier
+import qualified Parun.Types.CostPortion as CostPortion
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.Count as Count
@@ -132,6 +133,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaRetention as ManaRetention
+import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MayPass as MayPass
@@ -190,6 +192,8 @@ import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
+import qualified Parun.Types.SkipPhase as SkipPhase
+import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpellCast as SpellCast
@@ -219,6 +223,8 @@ import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Ward as Ward
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.Zone as Zone
+import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
+import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 import qualified Parun.Types.ZoneScope as ZoneScope
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -568,6 +574,18 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "At the beginning of your upkeep, if you control a Whale and haven't begun an extra turn this game, you gain 1 life.")) (Oracle.render (gated (upkeeps (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You))) (Condition.All [whales, unextended]) [gainLife 1]))
     -- CR 103.8: not the game's first turn (Necropotence Avatar).
     Spec.assertEq s (Just (Text.pack "At the beginning of your end step, if it's not the first turn of the game, you gain 1 life.")) (Oracle.render (gated endStep (compares (Quantity.TurnIs TurnTrait.FirstOfGame) Comparison.Exactly 0) [gainLife 1]))
+    -- CR 601.2h: mana of one type spent to cast the source (Gruul Scrapper,
+    -- Catharsis), or at least as much of some color (Clockwork Servant's
+    -- adamant, CR 207.2c), not of four colors alone, nor before an event has
+    -- named the source.
+    let spent k color = compares (Quantity.ManaSpent (ManaSpent.OfType (ManaType.Colored color) CostPortion.TotalCost)) Comparison.AtLeast k
+        entering condition = withFace (\f -> (typed [CardType.Creature] [] f) {Face.triggeredAbilities = [(triggered (TriggerCondition.Enters EntersTrigger.defaultValue) [clause [gainLife 1]] []) {TriggeredAbility.intervening = Just condition}]})
+    Spec.assertBool s (Oracle.says (entering (spent 1 Color.Red)) spark (Text.pack "When Spark enters, if {R} was spent to cast it, you gain 1 life.")) "{R}"
+    Spec.assertBool s (Oracle.says (entering (spent 2 Color.White)) spark (Text.pack "When Spark enters, if {W}{W} was spent to cast it, you gain 1 life.")) "{W}{W}"
+    Spec.assertBool s (Oracle.says (entering (Condition.Any (fmap (spent 3) [minBound .. maxBound]))) spark (Text.pack "Adamant \8212 When Spark enters, if at least three mana of the same color was spent to cast it, you gain 1 life.")) "adamant"
+    Spec.assertEq s Nothing (Oracle.render (entering (Condition.Any (fmap (spent 3) [Color.White, Color.Blue, Color.Black, Color.Red]))))
+    Spec.assertEq s Nothing (Oracle.render (entering (spent 3 Color.Red)))
+    Spec.assertEq s Nothing (Oracle.render (gated endStep (spent 1 Color.Red) [gainLife 1]))
 
   -- A creature type names creatures alone ("target attacking Goblin you
   -- control", Boggart Prankster); a change to each of several objects reads
@@ -1121,6 +1139,36 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let tapped = PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (EntryRewrite.EntersTapState TapState.Tapped))) Set.empty Nothing
     Spec.assertEq s (Just (Text.pack "Spark enters tapped.")) (Oracle.render (withFace (\f -> f {Face.replacementEffects = [tapped]})))
     Spec.assertEq s Nothing (Oracle.render (withFace (\f -> f {Face.replacementEffects = [tapped {PrintedReplacement.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.Literal 1) Comparison.AtLeast (Quantity.Literal 1)))}]})))
+
+  -- CR 614.1a / 700.4: a creature's dying replaced by its return to hand
+  -- (Necromancer's Magemark); one from anywhere is not spelled out.
+  Spec.it s "render prints a creature returned to hand instead of dying" $ do
+    let mine = [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.HasAttached (Filter.HasSubtype Subtype.Aura)]
+        returning f = withFace (\g -> g {Face.replacementEffects = [PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.ZoneChangeR (ZoneChangeR.MkZoneChangeR (ZoneChangePattern.MkZoneChangePattern (Just Zone.Graveyard) (ControllerRelation.Related PlayerRelation.AnyPlayer) f Nothing Nothing False) Zone.Hand False False LibraryPosition.defaultValue False Nothing Seq.empty)) Set.empty Nothing]})
+    Spec.assertBool s (Oracle.says (returning (Filter.And (Filter.IsInZone Zone.Battlefield : mine))) spark (Text.pack "If a creature you control that's enchanted would die, return it to its owner's hand instead.")) "would die"
+    Spec.assertEq s Nothing (Oracle.render (returning (Filter.And mine)))
+
+  -- CR 509.1g: a pump for each creature blocking the source (Gang of Elk) or
+  -- the creature an event names (Beastmaster's Magemark).
+  Spec.it s "render counts the creatures blocking an attacker" $ do
+    let blocked who = TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker who BlockCount.Once Batching.EachOccurrence Nothing)
+        blockers f = Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal f) (Quantity.BlockersBeyond 0)))
+        pumped ref q = modify ref Duration.UntilEndOfTurn (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness q q))
+        creature' event effect = withFace (\f -> (typed [CardType.Creature] [] f) {Face.triggeredAbilities = [triggered event [clause [effect]] []]})
+        attacker = SlotName.MkSlotName (Text.pack "thatAttackingCreature")
+        mine = Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]
+    Spec.assertBool s (Oracle.says (creature' (blocked Filter.IsSource) (pumped (ObjectRef.InSlot self) (blockers 2))) spark (Text.pack "Whenever Spark becomes blocked, it gets +2/+2 until end of turn for each creature blocking it.")) "own blockers"
+    Spec.assertBool s (Oracle.says (creature' (blocked mine) (pumped (ObjectRef.InSlot attacker) (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot attacker (blockers 1))))) spark (Text.pack "Whenever a creature you control becomes blocked, it gets +1/+1 until end of turn for each creature blocking it.")) "its blockers"
+    Spec.assertEq s Nothing (Oracle.render (creature' (blocked Filter.IsSource) (pumped (ObjectRef.InSlot self) (Quantity.BlockersBeyond 1))))
+
+  -- CR 614.10: a player's next step, phase or turn skipped; two of them are
+  -- not spelled out.
+  Spec.it s "render prints a skipped step, phase or turn" $ do
+    let skipping who window n = Effect.SkipPhase SkipPhase.MkSkipPhase {SkipPhase.player = who, SkipPhase.selector = window, SkipPhase.uses = Uses.Once, SkipPhase.duration = Duration.Indefinite, SkipPhase.count = Quantity.Literal n}
+        players = [(target, TargetSlot.required Pool.Players Nothing)]
+    Spec.assertEq s (Just (Text.pack "Target player skips their next combat phase.")) (Oracle.render (spell [clause [skipping (PlayerRef.InSlot target) (SkipWindow.PartOfTurn PhaseSelector.CombatPhase) 1]] players))
+    Spec.assertBool s (Oracle.says (spell [clause [skipping (PlayerRef.Relative PlayerRelation.You) (SkipWindow.WholeTurn TurnKind.AnyTurn) 1]] []) spark (Text.pack "You skip your next turn.")) "you skip"
+    Spec.assertEq s Nothing (Oracle.render (spell [clause [skipping (PlayerRef.InSlot target) (SkipWindow.PartOfTurn PhaseSelector.CombatPhase) 2]] players))
 
   -- CR 601.2i: a cast trigger names the caster as the controller the spell's
   -- filter gives it (CR 112.2), and no controller as "a player".
