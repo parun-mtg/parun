@@ -127,7 +127,8 @@
         "Activate": {
           "mana": [
             "$w0",
-            "$w1"
+            "$w1",
+            null
           ],
           "object": "$banner",
           "targets": [

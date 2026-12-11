@@ -61,7 +61,7 @@
         }
       ],
       "name": "Konda's Banner",
-      "oracleText": "",
+      "oracleText": "Konda's Banner can be attached only to a legendary creature.\nCreatures that share a color with equipped creature get +1/+1.\nCreatures that share a creature type with equipped creature get +1/+1.\nEquip {2}",
       "staticAbilities": [
         {
           "affected": {
