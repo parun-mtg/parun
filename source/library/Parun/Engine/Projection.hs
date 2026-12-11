@@ -1818,17 +1818,17 @@ framedBySlots gs recipients context =
           Filter.castViews = Seq.fromList (Maybe.mapMaybe (Count.snapshotView lastKnown context gs (EventShape.SpellCast CastWindow.ThisTurn) . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))),
           -- CR 508.5's second case, for a source with no attack of its own: an
           -- ability referring to an attacking creature it has bound means that
-          -- creature's defending player (Kusari-Gama's damager). Exactly one, or
-          -- none: the lint "CR 508.5 no card writes ControlledByRole Defending
-          -- outside ..." admits only a damage trigger, binding one damager.
-          -- With no bound creature attacking, CR 506.2's defending player, the
-          -- one CR 802.2a's controller chose as the ability resolved
-          -- (Parun.Engine.Resolve's chooseDefendingPlayer).
+          -- creature's defending player (Kusari-Gama's damager). Only the one
+          -- damager (Binding.combatDamager), which is all the lint "CR 508.5 no
+          -- card writes ControlledByRole Defending outside ..." admits; never
+          -- the damaged object, which Kusari-Gama asks to be blocking. With the
+          -- damager neither attacking nor removed from an attack, CR 506.2's
+          -- defending player, the one CR 802.2a's controller chose as the
+          -- ability resolved (Parun.Engine.Resolve's chooseDefendingPlayer).
           Filter.defendingPlayers = case Filter.defendingPlayers context of
-            [] -> case ListUtils.nubOrd (Maybe.mapMaybe (\oid -> Defender.defendingPlayerOf viewWithLastKnownAnywhere oid gs) (Set.toList (Foldable.fold objects))) of
-              [] -> foldMap Set.toList (Map.lookup Binding.chosenDefendingPlayers (Binding.playersBySlot recipients))
-              [one] -> [one]
-              _ -> []
+            [] -> case (\oid -> Defender.defendingPlayerOf viewWithLastKnownAnywhere oid gs) =<< oneObject =<< Map.lookup Binding.combatDamager objects of
+              Just one -> [one]
+              Nothing -> foldMap Set.toList (Map.lookup Binding.chosenDefendingPlayers (Binding.playersBySlot recipients))
             framed -> framed
         }
 

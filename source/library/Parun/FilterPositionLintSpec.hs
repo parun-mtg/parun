@@ -143,6 +143,7 @@ import qualified Parun.Types.Create as Create
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.Cycling as Cycling
+import qualified Parun.Types.DamageTrigger as DamageTrigger
 import qualified Parun.Types.DamagedParty as DamagedParty
 import qualified Parun.Types.DealtDamageTo as DealtDamageTo
 import qualified Parun.Types.Destroy as Destroy
@@ -4822,9 +4823,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- combat, so a static ability affecting just its source (Gaea's Liege) and the
   -- source's own "whenever this creature attacks" ability (Swathcutter Giant).
   -- Parun.Engine.Projection.framedBySlots answers for a source with no attack
-  -- from the attacking creature its ability bound, so a damage trigger, which
-  -- binds its one damager (Kusari-Gama), and otherwise from the defending
-  -- player its controller chose as it resolved (Parun.Engine.Resolve's
+  -- from the attacking creature its ability bound, so a damage trigger binding
+  -- one damager (Batching.EachOccurrence; Kusari-Gama), and otherwise from the
+  -- defending player its controller chose as it resolved (Parun.Engine.Resolve's
   -- chooseDefendingPlayer). A
   -- combat restriction GRANTED as a Rules ability is inForce's too, through
   -- Projection.grantedRuleAbilities (Veiled Serpent). Any OTHER position -- an
@@ -4845,7 +4846,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         onItsSource ability = StaticAbility.affected ability == Affected.Matching Filter.Type.IsSource
         framedTrigger ability = case TriggeredAbility.condition ability of
           TriggerCondition.Attacks (AttackTrigger.Attacker trigger) -> AttackerTrigger.creature trigger == Filter.Type.IsSource
-          TriggerCondition.DealsDamage {} -> True
+          TriggerCondition.DealsDamage trigger -> DamageTrigger.batching trigger == Batching.EachOccurrence
           _ -> False
         granted = occurrences needle . Codec.encode (GrantedAbility.Codec.codec Card.codec) . GrantedAbility.Rules
         inGrantedGates c = sum (fmap (\rules -> granted rules - granted rules {RuleAbilities.combatRestrictions = []}) (CardSpec.grantedRuleAbilities c))
@@ -4907,14 +4908,17 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "the Serpent's granted gate carries the atom" (atoms serpentFace) 1
     Spec.assertEqWith s "and as a granted gate it is accepted" (elsewhere serpentFace) 0
     Spec.assertEqWith s "and in a granted counter restriction it is not" (elsewhere grantedCounter) 1
-    -- Seven: Kusari-Gama's damage trigger carries the atom and is accepted, and
-    -- the same effect as a static's affected set is not.
+    -- Seven: Kusari-Gama's damage trigger, binding one damager, carries the atom
+    -- and is accepted, and the same trigger batched, binding several, is not.
     gama <- S.printingOf s registry "Kusari-Gama"
     let gamaFace = S.combinedFace gama
-        asStatic = gamaFace {Face.triggeredAbilities = [], Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching (Filter.Type.ControlledByRole TurnRole.Defending)) Nothing]}
+        batch ability = case TriggeredAbility.condition ability of
+          TriggerCondition.DealsDamage trigger -> ability {TriggeredAbility.condition = TriggerCondition.DealsDamage trigger {DamageTrigger.batching = Batching.OneOrMore}}
+          _ -> ability
+        batched = gamaFace {Face.triggeredAbilities = fmap batch (Face.triggeredAbilities gamaFace)}
     Spec.assertEqWith s "Kusari-Gama's trigger carries the atom" (atoms gamaFace) 1
-    Spec.assertEqWith s "and on a damage trigger it is accepted" (elsewhere gamaFace) 0
-    Spec.assertEqWith s "and outside it it is not" (elsewhere asStatic) 1
+    Spec.assertEqWith s "and on a one-damager trigger it is accepted" (elsewhere gamaFace) 0
+    Spec.assertEqWith s "and on a batched one it is not" (elsewhere batched) 1
   -- CR 802.2a: a source with no attack chooses its defending player through
   -- the targets (Parun.Engine.Target.targetsChoseDefending), which settles the
   -- choice only where a slot's filter conjoins the atom. Anywhere else in a
