@@ -1,0 +1,140 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "ready": true
+          },
+          {
+            "attached": "giant",
+            "card": "Errantry"
+          },
+          {
+            "card": "Grizzly Bears",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "ready": true
+          },
+          {
+            "card": "Craw Wurm",
+            "label": "t1",
+            "ready": true
+          },
+          {
+            "card": "Craw Wurm",
+            "label": "t2",
+            "ready": true
+          },
+          {
+            "card": "Craw Wurm",
+            "label": "t3",
+            "ready": true
+          },
+          {
+            "card": "Season of the Witch",
+            "ready": true
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "War's Toll"
+          },
+          {
+            "attached": "t1",
+            "card": "Brainwash"
+          },
+          {
+            "attached": "t2",
+            "card": "Brainwash"
+          },
+          {
+            "attached": "t3",
+            "card": "Brainwash"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "DeclareAttackers"
+  },
+  "description": "CR 508.1d Season of the Witch spares a creature that can only attack alone when a quiet War's Toll outscores it",
+  "note": "Bob controls War's Toll. Declaring none obeys what the free Bears could, 2, so the Giant, which can only attack alone, is in no legal declaration and lives; the Bears die. The taxed creatures attack nothing paid for. Without War's Toll the Giant dies (cr-508-1c-season-of-the-witch-destroys-an-errantry-creature-that-could-have-attacked-alone).",
+  "timeline": [
+    {
+      "do": {
+        "Attack": []
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Hill Giant",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Grizzly Bears",
+          "count": 0,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    }
+  ]
+}

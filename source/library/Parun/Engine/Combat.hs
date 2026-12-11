@@ -857,7 +857,7 @@ attackCeilingGiven limits alone barred candidates gs =
       -- (docs/decisions/a-quiet-wars-toll-obeys-what-an-attack-could.md), so a
       -- creature kept home by a cost or a restriction requires nothing. Settled
       -- once here, with the true `freely`, so couldAttack's narrowed searches
-      -- score against the same credits.
+      -- score against the same credits; Requirement.boosted weighs past them.
       achievable these =
         let only = Requirement.MkInstances {Requirement.pairs = these, Requirement.groups = Map.empty, Requirement.exactly = Map.empty, Requirement.conditional = Map.empty}
          in Requirement.met only (Set.fromList (Map.toList (snd (ceilingPlain freely only limits alone barred candidates gs))))

@@ -83,10 +83,11 @@ gather atoms sets exactSets conditionals =
 -- `required` together, and that weight: a maximum reaching it times the atoms
 -- held, plus the old maximum, holds them all and obeys as many as before
 -- (Parun.Engine.Combat's couldAttack, attackCreaturesAllowedGiven and
--- declarableBlockers).
+-- declarableBlockers). A `conditional` entry weighs the more of its credit and
+-- its pairs, which a search ignoring costs can obey past a 'settled' credit.
 boosted :: (Ord key) => [key] -> Instances key -> (Natural.Natural, Instances key)
 boosted atoms required =
-  let heavier = 1 + sum (pairs required) + sum (groups required) + sum (exactly required) + sum (fmap fst (conditional required))
+  let heavier = 1 + sum (pairs required) + sum (groups required) + sum (exactly required) + sum (fmap (\(count, these) -> max count (sum these)) (conditional required))
    in (heavier, required {pairs = Map.unionWith (+) (Map.fromList (fmap (\atom -> (atom, heavier)) atoms)) (pairs required)})
 
 -- Is nothing in force at all? The board almost every game is played on, and what
