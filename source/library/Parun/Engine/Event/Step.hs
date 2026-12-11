@@ -13,7 +13,6 @@ import qualified Data.Maybe as Maybe
 import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Event.CommandZone as CommandZone
 import qualified Parun.Engine.Event.Counters as Counters
 import qualified Parun.Engine.Game as Game
@@ -63,7 +62,7 @@ import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 -- battletide-alchemist-declined-earlier-stays-applied-to-a-part-moved-onto-an-unhit-player,
 -- battletide-alchemist-exhausted-earlier-stays-applied-to-a-part-moved-onto-an-unhit-player
 -- and hedron-field-purists-spent-earlier-stay-applied-to-a-part-moved-onto-an-unhit-creature.
-freshCandidates :: [Projection.AffectingRow] -> Maybe GameState.GameState -> GameState.GameState -> Set.Set ObjectId.ObjectId -> Map.Map CandidateId.CandidateId Natural.Type.Natural -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> CommandZone.ComponentSplit -> ProposedEvent.ProposedEvent -> ([ReplacementCandidate.ReplacementCandidate], [ReplacementCandidate.ReplacementCandidate])
+freshCandidates :: [Projection.AffectingRow] -> Maybe GameState.GameState -> GameState.GameState -> Set.Set ObjectId.ObjectId -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> CommandZone.ComponentSplit -> ProposedEvent.ProposedEvent -> ([ReplacementCandidate.ReplacementCandidate], [ReplacementCandidate.ReplacementCandidate])
 freshCandidates affecting asOf gs batch allowances applied prevented split event =
   -- From scratch each iteration: collect against the CURRENT state (or, for a
   -- CR 608.2f batch, the state the batch began in), minus CR 614.5's

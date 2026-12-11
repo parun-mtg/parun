@@ -66,7 +66,7 @@
     ],
     "step": "BeginningOfCombat"
   },
-  "description": "Cover of Winter with five age counters prevents 5 in all of an Earth Elemental's 1 and 3 to two Dreadmaws that Torbran, applied first, raises to 3 and 5: each event's share is its own amount and the 1 beyond them, and the first takes 2, leaving the second 3 (CR 616.1)",
+  "description": "Cover of Winter with five age counters prevents 5 in all of an Earth Elemental's 1 and 3 to two Dreadmaws that Torbran, applied first, raises to 3 and 5: the 1 beyond the proposed total is yours to divide, so preventing only 1 of the first leaves the second 4 of its 5 (CR 616.1)",
   "timeline": [
     {
       "do": {
@@ -133,6 +133,17 @@
     {
       "do": {
         "Answer": {
+          "prompt": "ChooseNumber",
+          "with": 1
+        }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
           "prompt": "ChooseReplacement",
           "with": 0
         }
@@ -144,7 +155,7 @@
     {
       "check": {
         "Damage": {
-          "damage": 1,
+          "damage": 2,
           "object": "$maw1"
         }
       },
@@ -155,7 +166,7 @@
     {
       "check": {
         "Damage": {
-          "damage": 2,
+          "damage": 1,
           "object": "$maw2"
         }
       },
