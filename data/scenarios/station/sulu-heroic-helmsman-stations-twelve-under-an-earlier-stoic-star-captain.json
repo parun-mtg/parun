@@ -1,0 +1,101 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Lumen-Class Frigate",
+            "label": "frigate",
+            "ready": true
+          },
+          {
+            "card": "Stoic Star-Captain",
+            "label": "captain",
+            "ready": true
+          },
+          {
+            "card": "Sulu, Heroic Helmsman",
+            "label": "sulu",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      },
+      {
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Sulu, Heroic Helmsman stations twelve under an earlier Stoic Star-Captain",
+  "final": [
+    {
+      "Counters": {
+        "count": 12,
+        "kind": {
+          "type": "Named",
+          "value": "charge"
+        },
+        "object": "$frigate"
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$sulu",
+        "tapped": true
+      }
+    }
+  ],
+  "note": "CR 613.11 / 702.184a: the two \"as though\" effects apply in timestamp order, the Star-Captain's +2 first and Sulu's tripling after, so his power of 2 loads (2 + 2) x 3 = 12 charge counters.",
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseTaps",
+          "with": [
+            "$sulu"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "object": "$frigate"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 12,
+          "kind": {
+            "type": "Named",
+            "value": "charge"
+          },
+          "object": "$frigate"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

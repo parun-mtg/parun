@@ -1025,9 +1025,11 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
           pc {PC.controllerGrants = Set.insert grant (PC.controllerGrants pc)}
         -- CR 613.11: an ACCUMULATION, unlike the marker above -- each grant is
         -- its own "as though"
-        -- (docs/decisions/whether-two-crew-power-offsets-add.md), appended so
-        -- Parun.Engine.Keyword.tapsCounted reads them in the timestamp order CR
-        -- 613.11 applies them in.
+        -- (docs/decisions/whether-two-crew-power-offsets-add.md, proved by the
+        -- scenario
+        -- `hotshot-mechanic-under-stoic-star-captain-crews-a-crew-6-vehicle-alone-adding-both-offsets`),
+        -- appended so Parun.Engine.Keyword.tapsCounted reads them in the
+        -- timestamp order CR 613.11 applies them in.
         Modification.TapsCounting keywords count ->
           pc {PC.tapCounts = Map.unionWith (<>) (PC.tapCounts pc) (fmap (\permanent -> [(permanent, count)]) keywords)}
         -- Alchemy's "intensifies by N": an object with no starting intensity
