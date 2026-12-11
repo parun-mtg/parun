@@ -9,6 +9,7 @@
 - **Rejected**: Either list's, which picks the construction rules for both
   players on one's say; no format, which silently drops a companion condition
   both decks were built for (Yorion, Sky Nomad).
-- **Site**: `Parun.Play.Command.gameFormat`. Proved by `Parun.LegalitySpec`'s
+- **Site**: `Parun.Play.Command.gameFormat`, read by `settle`, whose haddock
+  cites this entry. Proved by `Parun.LegalitySpec`'s
   "parun play refuses lists whose headers name different formats".
 - **Issue**: #6724.

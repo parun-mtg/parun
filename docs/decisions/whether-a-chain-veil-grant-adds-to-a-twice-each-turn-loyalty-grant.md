@@ -14,5 +14,6 @@
   activations made before it under Kaito's count: it makes the total depend
   on the order of the two grants, as the Veil's own rulings' running count
   does not.
-- **Site**: `Parun.Engine.Activatable.loyaltyOk`.
+- **Site**: `Parun.Engine.Activatable.loyaltyOk`, proved by the scenario
+  `kaito-dancing-shadow-and-the-chain-veil-activate-three-times`.
 - **Issue**: #8775.

@@ -9,6 +9,5 @@
   step by position, though the rule names it only by the turn it is in. The
   card's rulings do not reach the first turn.
 - **Site**: `Parun.Engine.Engine.skipsDraw`, proved by the scenario
-  "CR 103.8a: the starting player skips the draw step Sphinx of the Second Sun
-  adds to their first turn too".
+  `sphinx-of-the-second-sun-s-added-draw-step-is-skipped-on-the-starting-player-s-first-turn`.
 - **Issue**: #4782.
