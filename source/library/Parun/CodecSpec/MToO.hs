@@ -32,6 +32,7 @@ import qualified Parun.Codec.ManaSymbolSpec
 import qualified Parun.Codec.ManaTypeSpec
 import qualified Parun.Codec.ManaUnitSpec
 import qualified Parun.Codec.ManaValueIsSpec
+import qualified Parun.Codec.ManaValuePaymentSpec
 import qualified Parun.Codec.ManifestedDreadSpec
 import qualified Parun.Codec.MeasureSpec
 import qualified Parun.Codec.MeasuresSpec
@@ -142,6 +143,7 @@ spec s = do
   Parun.Codec.ManaTypeSpec.spec s
   Parun.Codec.ManaUnitSpec.spec s
   Parun.Codec.ManaValueIsSpec.spec s
+  Parun.Codec.ManaValuePaymentSpec.spec s
   Parun.Codec.ManifestedDreadSpec.spec s
   Parun.Codec.MeasureSpec.spec s
   Parun.Codec.MeasuresSpec.spec s

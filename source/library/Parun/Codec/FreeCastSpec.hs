@@ -25,6 +25,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -42,14 +43,14 @@ spec s = Spec.describe s "Parun.Codec.FreeCast" $ do
     Common.assertCodec
       s
       FreeCast.codec
-      (FreeCast.MkFreeCast {FreeCast.spells = Filter.And [], FreeCast.mana = ManaCost.MkManaCost [], FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Nothing, FreeCast.onlyNth = Nothing, FreeCast.limit = PermissionLimit.Unlimited})
+      (FreeCast.MkFreeCast {FreeCast.spells = Filter.And [], FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []), FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Nothing, FreeCast.onlyNth = Nothing, FreeCast.limit = PermissionLimit.Unlimited})
       " {\"spells\":{\"type\":\"And\",\"value\":[]}} "
   -- Omniscience: "from your hand".
   Spec.it s "MkFreeCast, from written" $
     Common.assertCodec
       s
       FreeCast.codec
-      (FreeCast.MkFreeCast {FreeCast.spells = Filter.And [], FreeCast.mana = ManaCost.MkManaCost [], FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Just Zone.Hand, FreeCast.onlyNth = Nothing, FreeCast.limit = PermissionLimit.Unlimited})
+      (FreeCast.MkFreeCast {FreeCast.spells = Filter.And [], FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []), FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Just Zone.Hand, FreeCast.onlyNth = Nothing, FreeCast.limit = PermissionLimit.Unlimited})
       " {\"spells\":{\"type\":\"And\",\"value\":[]},\"from\":\"Hand\"} "
   -- Omnipresence: the number the spells' mana value compares against.
   Spec.it s "MkFreeCast, amount written" $
@@ -58,7 +59,7 @@ spec s = Spec.describe s "Parun.Codec.FreeCast" $ do
       FreeCast.codec
       ( FreeCast.MkFreeCast
           { FreeCast.spells = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost Operand.EnclosingAmount),
-            FreeCast.mana = ManaCost.MkManaCost [],
+            FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []),
             FreeCast.instead = [],
             FreeCast.amount = Just (Quantity.Literal 2),
             FreeCast.from = Nothing,
@@ -72,7 +73,7 @@ spec s = Spec.describe s "Parun.Codec.FreeCast" $ do
     Common.assertCodec
       s
       FreeCast.codec
-      (FreeCast.MkFreeCast {FreeCast.spells = Filter.And [], FreeCast.mana = ManaCost.MkManaCost [], FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Nothing, FreeCast.onlyNth = Just (TurnOrdinal.MkTurnOrdinal (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)) 1), FreeCast.limit = PermissionLimit.Unlimited})
+      (FreeCast.MkFreeCast {FreeCast.spells = Filter.And [], FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []), FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Nothing, FreeCast.onlyNth = Just (TurnOrdinal.MkTurnOrdinal (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)) 1), FreeCast.limit = PermissionLimit.Unlimited})
       " {\"spells\":{\"type\":\"And\",\"value\":[]},\"onlyNth\":{\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"ordinal\":1}} "
   -- Dream Halls: a discard sharing a colour with the spell, paid instead.
   Spec.it s "MkFreeCast, instead written" $
@@ -81,7 +82,7 @@ spec s = Spec.describe s "Parun.Codec.FreeCast" $ do
       FreeCast.codec
       ( FreeCast.MkFreeCast
           { FreeCast.spells = Filter.And [],
-            FreeCast.mana = ManaCost.MkManaCost [],
+            FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []),
             FreeCast.instead = [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Shares Trait.Color Anchor.Source) CardSelection.ByChoice Nothing)],
             FreeCast.amount = Nothing,
             FreeCast.from = Nothing,
@@ -91,18 +92,18 @@ spec s = Spec.describe s "Parun.Codec.FreeCast" $ do
       )
       " {\"spells\":{\"type\":\"And\",\"value\":[]},\"instead\":[{\"type\":\"DiscardCards\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichCards\":{\"type\":\"Shares\",\"value\":{\"trait\":{\"type\":\"Color\"},\"anchor\":{\"type\":\"Source\"}}}}}]} "
   -- Leyline of Mutation: {W}{U}{B}{R}{G} paid instead.
-  Spec.it s "MkFreeCast, mana written" $
+  Spec.it s "MkFreeCast, price written" $
     Common.assertCodec
       s
       FreeCast.codec
-      (FreeCast.MkFreeCast {FreeCast.spells = Filter.And [], FreeCast.mana = ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.White)], FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Nothing, FreeCast.onlyNth = Nothing, FreeCast.limit = PermissionLimit.Unlimited})
-      " {\"spells\":{\"type\":\"And\",\"value\":[]},\"mana\":[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"White\"}}]} "
+      (FreeCast.MkFreeCast {FreeCast.spells = Filter.And [], FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.White)]), FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Nothing, FreeCast.onlyNth = Nothing, FreeCast.limit = PermissionLimit.Unlimited})
+      " {\"spells\":{\"type\":\"And\",\"value\":[]},\"price\":{\"type\":\"InsteadOfManaCost\",\"value\":[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"White\"}}]}} "
   -- Warped Space: "Once each turn".
   Spec.it s "MkFreeCast, limit written" $
     Common.assertCodec
       s
       FreeCast.codec
-      (FreeCast.MkFreeCast {FreeCast.spells = Filter.IsInZone Zone.Exile, FreeCast.mana = ManaCost.MkManaCost [], FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Nothing, FreeCast.onlyNth = Nothing, FreeCast.limit = PermissionLimit.OnceEachTurn})
+      (FreeCast.MkFreeCast {FreeCast.spells = Filter.IsInZone Zone.Exile, FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []), FreeCast.instead = [], FreeCast.amount = Nothing, FreeCast.from = Nothing, FreeCast.onlyNth = Nothing, FreeCast.limit = PermissionLimit.OnceEachTurn})
       " {\"spells\":{\"type\":\"IsInZone\",\"value\":\"Exile\"},\"limit\":\"OnceEachTurn\"} "
   Spec.it s "refuses onlyNth beside amount" $
     Spec.assertBool
