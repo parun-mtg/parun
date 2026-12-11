@@ -69,7 +69,7 @@
                         {
                           "type": "Search",
                           "value": {
-                            "destination": "Battlefield",
+                            "destination": "Stay",
                             "filter": {
                               "type": "Shares",
                               "value": {
@@ -95,7 +95,8 @@
                             "searcher": {
                               "type": "Relative",
                               "value": "You"
-                            }
+                            },
+                            "slot": "found"
                           }
                         }
                       ],
@@ -125,6 +126,23 @@
                         }
                       },
                       "slot": "permanent"
+                    }
+                  },
+                  {
+                    "type": "MoveToZone",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "found"
+                      },
+                      "zone": "Battlefield"
+                    }
+                  },
+                  {
+                    "type": "Shuffle",
+                    "value": {
+                      "type": "InSlot",
+                      "value": "opponent"
                     }
                   }
                 ]

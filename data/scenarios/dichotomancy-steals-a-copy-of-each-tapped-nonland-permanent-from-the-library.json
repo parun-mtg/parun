@@ -152,21 +152,6 @@
     {
       "do": {
         "Answer": {
-          "prompt": "Shuffle",
-          "with": [
-            "$l4",
-            "$l2",
-            "$l3"
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
           "prompt": "Search",
           "with": [
             "Hill Giant#2"
@@ -179,11 +164,22 @@
     },
     {
       "do": {
+        "OrderTimestamps": [
+          "Grizzly Bears#2",
+          "Hill Giant#2"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
         "Answer": {
           "prompt": "Shuffle",
           "with": [
-            "Island#2",
-            "Serra Angel#2"
+            "$l4",
+            "$l3"
           ]
         }
       },
