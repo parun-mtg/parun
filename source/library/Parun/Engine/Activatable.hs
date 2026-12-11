@@ -80,6 +80,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
 -- CR 302.6: a creature's {T}-cost ability can't be activated while summoning
@@ -110,7 +111,8 @@ sicknessOkGiven grants pcs pid srcId ability =
 -- whose CR 113.6p limb keeps an emblem's (CR 114.4) and a face-up vanguard card's (CR
 -- 902.7) rows that state no zone at all. In EXILE: the same reader, which
 -- admits only a row stating exile (CR 113.6b), such as the one Q, Stacking the
--- Deck grants. Anywhere else: nothing -- flashback and
+-- Deck grants. On the STACK: the same reader, admitting only a row stating
+-- the stack (CR 113.6b), Lightning Storm's. Anywhere else: nothing -- flashback and
 -- rule 702's other zone abilities are CASTING permissions (CR 702.34a), so they reach
 -- Parun.Engine.Cast instead. The first ability ACTIVATED from a library adds
 -- an arm here: CR 113.6j reaches "any zone in which its cost can be paid", and
@@ -207,14 +209,20 @@ abilitiesForGiven pcs offBoard oid gs =
         -- exile ability. Q, Stacking the Deck's grant ("Activate only ... if this card
         -- is exiled") is the producer; its scenario proves it.
         Just Zone.Exile -> zoneAbilitiesOf offProjected Zone.Exile oid gs
+        -- CR 113.6b: only a row stating the stack functions here, so a spell's
+        -- own -- Lightning Storm's "only if Lightning Storm is on the stack".
+        -- An ability on the stack has no card, so zoneAbilitiesOf offers it none.
+        -- data/scenarios/lightning-storm proves it.
+        Just Zone.Stack -> zoneAbilitiesOf offProjected Zone.Stack oid gs
         _ -> []
 
 -- CR 113.6j + CR 113.6m + CR 702.178b: the AUTHORED abilities a card outside the
--- battlefield offers from the zone it is in. Four zones ask it today -- the
+-- battlefield offers from the zone it is in. Five zones ask it today -- the
 -- graveyard, the hand for Faerie Macabre's "Discard this card: Exile up to
 -- two target cards from graveyards", the command zone for Barrin's
--- "Sacrifice a permanent: Return target creature to its owner's hand", and exile
--- for the ability Q, Stacking the Deck grants -- and the
+-- "Sacrifice a permanent: Return target creature to its owner's hand", exile
+-- for the ability Q, Stacking the Deck grants, and the stack for Lightning
+-- Storm's -- and the
 -- zone is a parameter because nothing in the reading below is about which zone
 -- it is: CR 113.6j says an
 -- ability functions "from any zone in which its cost can be paid", and
@@ -250,6 +258,7 @@ abilitiesForGiven pcs offBoard oid gs =
 -- with no controller to ask about, so activatorOf below answers the owner for the
 -- same reason, and the condition reads activatorOf so the two cannot disagree.
 -- A face-up plane card is the exception CR 901.6 makes: its planar controller.
+-- A spell is the other: CR 108.4 gives it a controller, who activatorOf answers.
 --
 -- The VIEW is Projection.fullView, matching Projection.abilitiesGiven: nothing
 -- here is inside the layer fold, so there is no circularity to bound against.
@@ -310,6 +319,8 @@ activatorOfGiven grants oid gs = case Game.lookupObject oid gs of
     Zone.Command -> Just (Plane.commandControllerOf oid obj gs)
     -- CR 108.4a: an exiled card has no controller, so its owner.
     Zone.Exile -> Just (Object.owner obj)
+    -- CR 112.2 through CR 108.4: a spell's controller.
+    Zone.Stack -> Projection.controllerOfGiven grants oid gs
     _ -> Nothing
 
 -- CR 602.2's whole permission conjunct: its default, and the "unless the object
@@ -335,7 +346,9 @@ mayActivateGiven grants pid srcId ability gs = case activatorOfGiven grants srcI
 -- exiled cards (CR 400.3 and CR 108.4a, and CR 902.6 / CR 114.2 for two of the
 -- objects rule 113.6p names there),
 -- plus CR 602.1b's exception -- a permanent someone else controls whose ability
--- says this player may activate it.
+-- says this player may activate it -- plus a spell on the stack, whoever
+-- controls it, with an ability functioning there that this player may
+-- activate (CR 113.6b; Lightning Storm).
 --
 -- ONE reader for both. Action.legalActions and Parun.ActivateSpec's differential
 -- reference each used to build this list themselves, and the widening is exactly
@@ -343,11 +356,11 @@ mayActivateGiven grants pid srcId ability gs = case activatorOfGiven grants srcI
 -- the opponent's Glittering Lion would have offered it to nobody, because no
 -- enumeration named the Lion.
 --
--- The exception arm reads the BATTLEFIELD only. Every printing of the clause is
--- on a permanent (Scryfall o:"any player may activate" game:paper, 2026-09-02;
--- MTGJSON's "may activate", 2026-11-04), and another player's hand, graveyard,
--- command zone or exiled card offers nothing any card asks for, so those four
--- arms stay this player's own.
+-- The exception arm reads the BATTLEFIELD and the STACK only. Every other
+-- printing of the clause is on a permanent (Scryfall o:"any player may
+-- activate" game:paper, 2026-09-02; MTGJSON's "may activate", 2026-11-04), and
+-- another player's hand, graveyard, command zone or exiled card offers nothing
+-- any card asks for, so those four arms stay this player's own.
 --
 -- That is where the DIVISION OF LABOUR between this list and mayActivateGiven
 -- lies, and it is not symmetric. On the battlefield the two agree by
@@ -370,7 +383,10 @@ activationSourcesGiven grants pcs pid gs =
       mine = Set.fromList own
       openToThem oid ability = ActivatedAbility.activator ability /= Activator.Related PlayerRelation.You && mayActivateGiven grants pid oid ability gs
       others = filter (\oid -> not (Set.member oid mine) && any (openToThem oid) (abilitiesForGiven pcs Map.empty oid gs)) (Set.toList (GameState.battlefield gs))
-   in own <> others <> Game.activationZoneMembers pid gs
+      -- CR 113.6b: a spell on the live stack whose own ability `pid` may
+      -- activate, whoever controls it (Lightning Storm's "any player").
+      spells = filter (\oid -> any (\ability -> mayActivateGiven grants pid oid ability gs) (abilitiesForGiven pcs Map.empty oid gs)) (TurnRegisters.stack (GameState.turn gs))
+   in own <> others <> Game.activationZoneMembers pid gs <> spells
 
 -- CR 606.3 (CR 306.5d says the same for planeswalkers): a loyalty ability may be
 -- activated only with priority and an empty stack during a main phase of its
