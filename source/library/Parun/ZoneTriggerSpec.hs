@@ -23,6 +23,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
+import qualified Parun.Codec.ManaSpec as ManaSpec
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Binding as Binding
@@ -173,6 +174,7 @@ import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LostPermanent as LostPermanent
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.MadnessCost as MadnessCost
+import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
 import qualified Parun.Types.ManaAdded as ManaAdded
 import qualified Parun.Types.ManaAddedCause as ManaAddedCause
@@ -2030,9 +2032,11 @@ representativeEvents cond =
         TriggerCondition.Transforms t -> one (GameEvent.Transformed Transformed.MkTransformed {Transformed.object = departed, Transformed.characteristics = S.emptyCharacteristics {PC.names = if TransformTrigger.intoItself t then Set.singleton (CardName.MkCardName (Text.pack "Goblin Piker")) else Set.empty}, Transformed.controller = Nothing, Transformed.attachments = Set.empty, Transformed.lapsedGrants = Set.empty})
         -- CR 603.2's own event, carrying the watched action, on `departed`: under
         -- the trivial Filter the pair really matches, and under Self it does not,
-        -- which pins the floor for a matching pair too, this arm binding nothing
-        -- either way.
-        TriggerCondition.PermanentActs watched -> one (GameEvent.PermanentActed (PermanentActed.MkPermanentActed (PermanentActed.action (PermanentActsTrigger.acted watched)) departed Nothing))
+        -- which pins the floor for a matching pair too. Once spending no mana and
+        -- once spending some, a PayGate.marks payment's (Binding.paidMana).
+        TriggerCondition.PermanentActs watched ->
+          let acted spent = noTable (GameEvent.PermanentActed (PermanentActed.MkPermanentActed (PermanentActed.action (PermanentActsTrigger.acted watched)) departed Nothing spent))
+           in acted Nothing :| [acted (Just (Mana.MkMana [ManaSpec.plain ManaType.Colorless]))]
         -- CR 708.9's reveal, the only event this condition admits.
         TriggerCondition.FaceDownPermanentLeavesRevealed -> one (GameEvent.Revealed (Revealed.MkRevealed S.alice departed RevealCause.LeavingFaceDown S.emptyCharacteristics))
         -- CR 702.112b's own event, and the only one this condition admits, on
@@ -2626,7 +2630,7 @@ everyTriggerCondition =
       action <- [minBound .. maxBound]
       subject <- [ActingPermanent.Self, ActingPermanent.Matching (Filter.Type.And [])]
       batching <- [minBound .. maxBound]
-      pure (TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action subject Nothing) batching))
+      pure (TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action subject Nothing ()) batching))
 
 -- CR 702.46 soulshift N, the first minted keyword ability that TARGETS A CARD IN
 -- A GRAVEYARD -- CR 115.2's clause (a) pool, which until now only card data

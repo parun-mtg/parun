@@ -401,9 +401,14 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- Foe-Razer Regent's "put two +1/+1 counters on it": the actor, CR 400.7e's
   -- slot as the printed word, the Matching TurnedFaceUp reading above. Per
   -- occurrence only: a OneOrMore batch's one slot would name one of several
-  -- actors (leavesSlots' reason).
-  (TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed _ (ActingPermanent.Matching _) _) Batching.EachOccurrence), GameEvent.PermanentActed acted) ->
-    Binding.setBecame (PermanentActed.permanent acted) Map.empty
+  -- actors (leavesSlots' reason). A Self actor is the bearer, CR 113.7a's
+  -- source slot. Under either, the mana the act spent (Binding.paidMana):
+  -- Balduvian Fallen's "spent this way".
+  (TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger watched Batching.EachOccurrence), GameEvent.PermanentActed acted) ->
+    let actor = case PermanentActed.permanent watched of
+          ActingPermanent.Matching _ -> Binding.setBecame (PermanentActed.permanent acted)
+          ActingPermanent.Self -> id
+     in actor (maybe Map.empty (\spent -> Binding.setPaidMana spent Map.empty) (PermanentActed.spent acted))
   -- CR 701.32b's "that scheme" (My Laughter Echoes): the scheme set in motion.
   -- No zone change need have happened, so CR 400.7e's slot is the printed word,
   -- CountersChange's reason.
@@ -969,9 +974,9 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- The CR 701/702 keyword-action conditions reach this fallthrough and
   -- stamp nothing, deliberately: no card in the pool reads the scrying player,
   -- the plotted card, the explorer or the forager, and
-  -- a self-scoped PermanentActs' "it" is the bearer, which CR 113.7a's source slot already
-  -- names. eventBindingSlots claims nothing for any of them; see that function's
-  -- arms.
+  -- a self-scoped PermanentActs batch's "it" is the bearer, which CR 113.7a's source slot
+  -- already names. eventBindingSlots claims nothing for any of them; see that
+  -- function's arms.
   --
   -- CR 705.2's FlipsCoin reaches it too, under either outcome, on the
   -- same reasoning: the winner or loser is CR 109.5's "you", whom Binding.setYou
@@ -1736,7 +1741,7 @@ eventBindingSlots cond = case cond of
   -- Under a Filter, one occurrence's actor is CR 400.7e's slot, as a Matching
   -- TurnedFaceUp's is (Foe-Razer Regent's "it"); a OneOrMore batch binds
   -- nothing, eventBindings' arm's reason.
-  TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed _ (ActingPermanent.Matching _) _) Batching.EachOccurrence) -> Set.singleton Binding.became
+  TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed _ (ActingPermanent.Matching _) _ _) Batching.EachOccurrence) -> Set.singleton Binding.became
   TriggerCondition.PermanentActs _ -> Set.empty
   -- Empty as a floor: CR 701.62b fires on a manifest dread that put nothing into
   -- the graveyard, which binds nothing. The `became` it binds otherwise is
@@ -2137,6 +2142,9 @@ eventBindingSlotsSometimes cond = case cond of
   TriggerCondition.PermanentSacrificed t -> case SacrificeTrigger.batching t of
     Batching.EachOccurrence -> Set.singleton Binding.became
     Batching.OneOrMore -> Set.empty
+  -- The mana an act spent, which only a paid PayGate.marks act carries
+  -- (Balduvian Fallen).
+  TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger _ Batching.EachOccurrence) -> Set.singleton Binding.paidMana
   -- The damaged player for damage to them, the damaged planeswalker for damage
   -- to one: eventBindings' arm binds whichever the event's recipient is. Nothing
   -- in data/cards/ names either under it.

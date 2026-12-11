@@ -21,20 +21,20 @@ spec s = Spec.describe s "Parun.Codec.PermanentActsTrigger" $ do
     Common.assertCodec
       s
       PermanentActsTrigger.codec
-      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.PhaseOut ActingPermanent.Self Nothing) Batching.EachOccurrence)
+      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.PhaseOut ActingPermanent.Self Nothing ()) Batching.EachOccurrence)
       " {\"action\":\"PhaseOut\",\"permanent\":{\"type\":\"Self\"}} "
   -- The War Doctor: one or more other permanents.
   Spec.it s "round-trips OneOrMore" $
     Common.assertCodec
       s
       PermanentActsTrigger.codec
-      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.PhaseOut (ActingPermanent.Matching (Filter.Not Filter.IsSource)) Nothing) Batching.OneOrMore)
+      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.PhaseOut (ActingPermanent.Matching (Filter.Not Filter.IsSource)) Nothing ()) Batching.OneOrMore)
       " {\"action\":\"PhaseOut\",\"permanent\":{\"type\":\"Matching\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"IsSource\"}}},\"batching\":\"OneOrMore\"} "
   -- Nicanzil, Current Conductor: the revealed card's Filter survives the trip.
   Spec.it s "round-trips a revealed-card Filter" $
     Common.assertCodec
       s
       PermanentActsTrigger.codec
-      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.Explore ActingPermanent.Self (Just (Filter.HasCardType CardType.Land))) Batching.EachOccurrence)
+      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.Explore ActingPermanent.Self (Just (Filter.HasCardType CardType.Land)) ()) Batching.EachOccurrence)
       " {\"action\":\"Explore\",\"permanent\":{\"type\":\"Self\"},\"revealed\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s PermanentActsTrigger.codec

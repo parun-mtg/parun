@@ -2405,11 +2405,14 @@ payOffers runSubgame resolving source controller offer legal gate offers = do
         (Just _, Nothing) -> fmap snd (rehearse (Seq.takeWhileL ((/= payer) . fst) rehearsed) payer)
         _ -> pure replayed
       pure (payer, asked)
-  State.modify' (Common.foldPaid resolving (foldr Binding.mergePaid Map.empty (Maybe.mapMaybe snd (Foldable.toList answered))))
+  let paid = foldr Binding.mergePaid Map.empty (Maybe.mapMaybe snd (Foldable.toList answered))
+  State.modify' (Common.foldPaid resolving paid)
   -- PayGate.marks: the source performs the act once anybody has paid (CR
-  -- 702.30a's echo cost, Shah of Naar Isle).
+  -- 702.30a's echo cost, Shah of Naar Isle), carrying the mana every payer
+  -- spent (Binding.paidMana): CR 702.24a's cumulative upkeep, whose payment
+  -- Balduvian Fallen counts.
   Foldable.for_ (PayGate.marks gate) $ \action ->
-    Monad.when (any (Maybe.isJust . snd) answered) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action source Nothing))))
+    Monad.when (any (Maybe.isJust . snd) answered) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action source Nothing (Binding.Type.mana =<< Map.lookup Binding.paidMana paid)))))
   pure (Map.fromList (fmap (Bifunctor.second Maybe.isJust) (Foldable.toList answered)))
 
 -- CR 805.2 / 118.12: a Jointly gate's one offer to `team`, the players it

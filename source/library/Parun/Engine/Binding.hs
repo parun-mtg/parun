@@ -21,6 +21,7 @@ import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExiledPile as ExiledPile
+import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -1949,15 +1950,30 @@ paidRecipients recipients =
 -- "Sacrifice a Swamp and a Forest" is two Sacrifice components writing one
 -- reserved name, and what that names is the pair -- which onlyOne then declines
 -- to read as a single object, rather than silently answering with whichever
--- component was paid first. Amounts are SUMMED for the same reason.
+-- component was paid first. Amounts are SUMMED for the same reason, and spent
+-- mana is appended: several payers paying one offer (payOffers) spent all of it.
 mergePaid :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 mergePaid =
   let recipientsOf b = Maybe.fromMaybe Set.empty (Binding.targets b)
       merge a b =
         (paidRecipients (Set.union (recipientsOf a) (recipientsOf b)))
-          { Binding.amount = Foldable.asum [(+) <$> Binding.amount a <*> Binding.amount b, Binding.amount a, Binding.amount b]
+          { Binding.amount = Foldable.asum [(+) <$> Binding.amount a <*> Binding.amount b, Binding.amount a, Binding.amount b],
+            Binding.mana = Foldable.asum [(\x y -> Mana.MkMana (Mana.unwrap x <> Mana.unwrap y)) <$> Binding.mana a <*> Binding.mana b, Binding.mana a, Binding.mana b]
           }
    in Map.unionWith merge
+
+-- CR 118.12 / 603.2: the reserved slot a resolution-time payment binds the
+-- mana it spent under (Parun.Engine.Cost.payReadingThen), and a trigger of
+-- the act that payment marks binds it under too (PayGate.marks, eventBindings):
+-- Balduvian Fallen's "spent this way", read by Quantity.AgainstSlot.
+paidMana :: SlotName.SlotName
+paidMana = SlotName.MkSlotName (Text.pack "manaSpentThisWay")
+
+-- Bind `spent` under paidMana; nothing for a payment that spent no mana.
+setPaidMana :: Mana.Mana -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setPaidMana spent
+  | null (Mana.unwrap spent) = id
+  | otherwise = Map.insert paidMana (Binding.empty {Binding.mana = Just spent})
 
 -- Bind a number under the reserved eventAmount slot (CR 603.2).
 setEventAmount :: Natural.Natural -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
@@ -2056,6 +2072,10 @@ onlyOne rs = case Set.toList rs of
 -- The amount (X) bound at a slot, if any.
 amountOf :: SlotName.SlotName -> Map.Map SlotName.SlotName Binding.Binding -> Maybe Natural.Natural
 amountOf slot m = Binding.amount =<< Map.lookup slot m
+
+-- The mana bound at a slot (Binding.paidMana's), if any.
+manaOf :: SlotName.SlotName -> Map.Map SlotName.SlotName Binding.Binding -> Maybe Mana.Mana
+manaOf slot m = Binding.mana =<< Map.lookup slot m
 
 -- The objects bound as a GROUP at a slot, if any. Nothing when the slot holds a
 -- single target instead, or nothing at all -- so a reader that offers both shapes
@@ -2259,7 +2279,8 @@ mergeBinding a b =
       Binding.sticker = Foldable.asum [Binding.sticker a, Binding.sticker b],
       Binding.votes = Foldable.asum [Binding.votes a, Binding.votes b],
       Binding.division = Foldable.asum [Binding.division a, Binding.division b],
-      Binding.perMember = Foldable.asum [Binding.perMember a, Binding.perMember b]
+      Binding.perMember = Foldable.asum [Binding.perMember a, Binding.perMember b],
+      Binding.mana = Foldable.asum [Binding.mana a, Binding.mana b]
     }
 
 -- CR 400.7h: `recipient` with a naming of `old` renamed to `new`, keeping its
@@ -2291,5 +2312,6 @@ renameObject old new binding =
           Binding.sticker = Binding.sticker binding,
           Binding.votes = Binding.votes binding,
           Binding.division = fmap (Map.mapKeys renameRecipient) (Binding.division binding),
-          Binding.perMember = fmap (Map.mapKeys renameRecipient) (Binding.perMember binding)
+          Binding.perMember = fmap (Map.mapKeys renameRecipient) (Binding.perMember binding),
+          Binding.mana = Binding.mana binding
         }

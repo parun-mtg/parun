@@ -10,10 +10,13 @@ import qualified Parun.Types.PermanentAction as PermanentAction
 -- Parun.Types.TriggerCondition's PermanentActs -- and the card the act revealed,
 -- which the `revealed` parameter carries: CR 701.44a's explore reveal on the
 -- event, a Filter on that card on the trigger ("explores a land card"), and
--- nothing on Parun.Types.Effect's CounterAndMark.
-data PermanentActed revealed permanent = MkPermanentActed
+-- nothing on Parun.Types.Effect's CounterAndMark -- and the mana the act spent,
+-- which the `spent` parameter carries: CR 702.24a's cumulative upkeep payment
+-- on the event (Balduvian Fallen's "spent this way"), nothing elsewhere.
+data PermanentActed revealed spent permanent = MkPermanentActed
   { action :: PermanentAction.PermanentAction,
     permanent :: permanent,
-    revealed :: revealed
+    revealed :: revealed,
+    spent :: spent
   }
   deriving (Eq, Ord, Show)

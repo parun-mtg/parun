@@ -1657,7 +1657,7 @@ eventTriggersGiven scope standing events gs =
               GameEvent.ControlChanged (ControlChanged.MkControlChanged oid before _) ->
                 let abilities = maybe (foldMap snd (Map.lookup oid onBattlefield)) (battlefieldAbilitiesOf . Projection.project oid) (filed oid)
                  in Map.singleton oid (before, lookingBack abilities)
-              GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PhaseOut oid _) -> case filed oid of
+              GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PhaseOut oid _ _) -> case filed oid of
                 Just board | Just controller <- Projection.controllerOf oid board -> Map.singleton oid (controller, lookingBack (battlefieldAbilitiesOf (Projection.project oid board)))
                 _ -> Map.empty
               _ -> Map.empty

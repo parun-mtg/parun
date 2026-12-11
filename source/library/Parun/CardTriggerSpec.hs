@@ -1993,7 +1993,7 @@ ironMongerSpec s registry =
           (mongerId, informantId, gs) <- board S.alice
           let after = settle gs
           Spec.assertEqWith s "CR 701.50f alice's Monger took its +1/+1 counter" (S.powerToughnessOf mongerId after) (Just (3, 3))
-          Spec.assertBool s (elem (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Connive informantId Nothing)) (S.eventsOf after)) "the connive recorded its event"
+          Spec.assertBool s (elem (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Connive informantId Nothing Nothing)) (S.eventsOf after)) "the connive recorded its event"
           Spec.assertEqWith s "and the Informant grew off its own nonland discard" (S.powerToughnessOf informantId after) (Just (3, 2))
         -- The negative, one thing different: bob controls the Informant. The
         -- connive still happens and still records its event, so what fails is the
@@ -2002,7 +2002,7 @@ ironMongerSpec s registry =
           (mongerId, informantId, gs) <- board S.bob
           let after = settle gs
           Spec.assertEqWith s "alice's Monger is still 2/2" (S.powerToughnessOf mongerId after) (Just (2, 2))
-          Spec.assertBool s (elem (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Connive informantId Nothing)) (S.eventsOf after)) "bob's Informant really did connive"
+          Spec.assertBool s (elem (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Connive informantId Nothing Nothing)) (S.eventsOf after)) "bob's Informant really did connive"
           Spec.assertEqWith s "and bob's Informant grew off its own nonland discard" (S.powerToughnessOf informantId after) (Just (3, 2))
 
 -- CR 701.50e over a whole card. Spymaster's Vault, Land, "{B}, {T}: Target
@@ -2041,7 +2041,7 @@ spymastersVaultSpec s registry =
           (mongerId, after) <- board False
           Spec.assertEqWith s "no card was drawn" (length (Game.zoneMembers Zone.Hand S.alice after), length (Game.zoneMembers Zone.Library S.alice after)) (0, 1)
           Spec.assertEqWith s "the Monger neither grew nor triggered" (S.powerToughnessOf mongerId after) (Just (2, 2))
-          Spec.assertBool s (notElem (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Connive mongerId Nothing)) (S.eventsOf after)) "and no connive event was recorded"
+          Spec.assertBool s (notElem (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Connive mongerId Nothing Nothing)) (S.eventsOf after)) "and no connive event was recorded"
         Spec.it s "CR 701.50d with a creature dead, the Monger connives 1" $ do
           (mongerId, after) <- board True
           Spec.assertEqWith s "the Giant was drawn and discarded" (length (Game.zoneMembers Zone.Hand S.alice after), length (Game.zoneMembers Zone.Library S.alice after)) (0, 0)

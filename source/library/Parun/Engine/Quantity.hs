@@ -421,9 +421,20 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- of them -- so the four cases collapse onto the one answer, unanswered, which
         -- every caller already treats as a no-op.
         --
+        -- A slot holding the mana a payment spent (Binding.paidMana) names no
+        -- object: the payload is read against the resolving object with that
+        -- mana as what was spent, so ManaSpent counts the payment -- Balduvian
+        -- Fallen's "for each {B} or {R} spent this way".
+        --
+        -- Unprinted: any other payload aimed there, which would read the
+        -- resolving object itself; Parun.EffectLintSpec's "no card aims anything
+        -- but a mana-spent read at a payment's mana" keeps it out of card data.
+        --
         -- Terminating: the payload is a strictly smaller subterm.
         Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner) -> case Filter.soleInSlot Filter.slotObjects slot context of
-          Nothing -> Nothing
+          Nothing -> do
+            spent <- Binding.manaOf slot (maybe Map.empty Object.bindings (Game.lookupObject announcedOn gs))
+            evaluateAgainst viewOf context gs announcedOn (Just announcedOn) (fmap (Filter.spending spent) (viewOf announcedOn)) inner
           Just oid -> evaluateAgainst viewOf context gs announcedOn (Just oid) (viewOf oid) inner
         -- CR 607.2a's other half of the AgainstSlot posture: a STATIC ability has no
         -- resolution and so no slot to aim at, and the objects it wants are the ones

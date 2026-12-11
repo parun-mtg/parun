@@ -51,6 +51,7 @@ import qualified Parun.Codec.LandPlayed as LandPlayed
 import qualified Parun.Codec.LeftTheGame as LeftTheGame
 import qualified Parun.Codec.LifeChange as LifeChange
 import qualified Parun.Codec.Looked as Looked
+import qualified Parun.Codec.Mana as Mana
 import qualified Parun.Codec.ManaAbilityResolved as ManaAbilityResolved
 import qualified Parun.Codec.ManaAdded as ManaAdded
 import qualified Parun.Codec.ManifestedDread as ManifestedDread
@@ -132,7 +133,7 @@ codec =
       Arm.payload "CountersRemoved" CounterChange.codec GameEvent.CountersRemoved (\x -> case x of GameEvent.CountersRemoved y -> Just y; _ -> Nothing),
       Arm.payload "HalfUnlocked" HalfUnlocked.codec GameEvent.HalfUnlocked (\x -> case x of GameEvent.HalfUnlocked y -> Just y; _ -> Nothing),
       Arm.payload "TurnedFaceUp" TurnedFaceUp.codec GameEvent.TurnedFaceUp (\x -> case x of GameEvent.TurnedFaceUp y -> Just y; _ -> Nothing),
-      Arm.payload "PermanentActed" (PermanentActed.codec (Fields.defaulted "revealed" Nothing (Common.maybe Revealed.codec) PermanentActed.Type.revealed) ObjectId.codec) GameEvent.PermanentActed (\x -> case x of GameEvent.PermanentActed y -> Just y; _ -> Nothing),
+      Arm.payload "PermanentActed" (PermanentActed.codec (Fields.defaulted "revealed" Nothing (Common.maybe Revealed.codec) PermanentActed.Type.revealed) (Fields.defaulted "spent" Nothing (Common.maybe Mana.codec) PermanentActed.Type.spent) ObjectId.codec) GameEvent.PermanentActed (\x -> case x of GameEvent.PermanentActed y -> Just y; _ -> Nothing),
       Arm.payload "Transformed" Transformed.codec GameEvent.Transformed (\x -> case x of GameEvent.Transformed y -> Just y; _ -> Nothing),
       Arm.payload "BecameDesignated" BecameDesignated.codec GameEvent.BecameDesignated (\x -> case x of GameEvent.BecameDesignated y -> Just y; _ -> Nothing),
       Arm.payload "Mentored" Mentored.codec GameEvent.Mentored (\x -> case x of GameEvent.Mentored y -> Just y; _ -> Nothing),

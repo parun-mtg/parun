@@ -2632,6 +2632,7 @@ reservedSlots =
       Binding.airbentObjects,
       Binding.discoveredCards,
       Binding.eventAmount,
+      Binding.paidMana,
       Binding.preventedDamageSource,
       Binding.sacrificedAsEntered,
       Binding.devoured,

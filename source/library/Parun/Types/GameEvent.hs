@@ -46,6 +46,7 @@ import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.Looked as Looked
+import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
 import qualified Parun.Types.ManaAdded as ManaAdded
 import qualified Parun.Types.ManifestedDread as ManifestedDread
@@ -614,7 +615,7 @@ data GameEvent
     TriggeredAbilityFinished AbilityTriggered.AbilityTriggered
   | -- | CR 603.2: a permanent performed a Parun.Types.PermanentAction, with the
     -- reveal it made: CR 701.44a's explore, where the library had a card.
-    PermanentActed (PermanentActed.PermanentActed (Maybe Revealed.Revealed) ObjectId.ObjectId)
+    PermanentActed (PermanentActed.PermanentActed (Maybe Revealed.Revealed) (Maybe Mana.Mana) ObjectId.ObjectId)
   | -- | CR 603.2: a player performed a Parun.Types.PlayerAction.
     PlayerActed (PlayerActed.PlayerActed PlayerId.PlayerId)
   | -- | CR 603.2: a player performed a Parun.Types.PlayerAction for a number,

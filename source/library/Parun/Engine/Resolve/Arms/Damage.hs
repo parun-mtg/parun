@@ -364,7 +364,7 @@ fight runPreventionRiders settleWith runSubgame resolving source controller lega
       -- data/scenarios/foe-razer-regent-grows-each-creature-you-control-that-fought.json
       -- proves it.
       Monad.forM_ (ListUtils.nubOrd (concatMap (\((one, _), (two, _)) -> [one, two]) pairs)) $ \oid ->
-        State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Fight oid Nothing)))
+        State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Fight oid Nothing Nothing)))
       -- ONE batch: CR 701.14a's "each of those creatures deals damage" is one
       -- action, so the two blows land simultaneously and a creature that dies
       -- to the first still dealt the second. A paired fight's pairs share it,
@@ -2321,7 +2321,7 @@ turnFaceDown resolving source controller legal (TurnFaceDown.MkTurnFaceDown ref 
     )
   -- CR 701.27b: one event per permanent that actually turned, after the writes,
   -- so a trigger's Filter reads the face-down permanent (CR 603.10).
-  Monad.mapM_ (State.modify' . Event.recordEvent . GameEvent.PermanentActed . (\oid -> PermanentActed.MkPermanentActed PermanentAction.TurnFaceDown oid Nothing)) ordered
+  Monad.mapM_ (State.modify' . Event.recordEvent . GameEvent.PermanentActed . (\oid -> PermanentActed.MkPermanentActed PermanentAction.TurnFaceDown oid Nothing Nothing)) ordered
   -- CR 611.2a: "until this creature is turned face down" (Vesuvan
   -- Shapeshifter) ends here, for each permanent that actually turned. This
   -- arm is the only road that turns a permanent face down.
