@@ -2888,6 +2888,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Reap Intellect", 1), -- its search's filter, against its loop's member
         ("Kotose, the Silent Spider", 1), -- its search's filter, against its exiled target
         ("Counterbore", 1), -- its search's filter, against its countered target
+        ("Quash", 1), -- its search's filter, against its countered target
         ("Minamo's Meddling", 1), -- its hand sweep's filter, Spliced against its countered target
         ("Infernal Tutor", 1), -- its search's filter, against its revealed card
         ("Extirpate", 1), -- its search's filter, against its graveyard target
@@ -2931,6 +2932,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Yenna, Redtooth Regent", 1), -- its ability's target slot, negated, at AnyPermanent excluding the candidate
         ("The End", 1), -- its search's filter, against its exiled target
         ("Crumble to Dust", 1), -- its search's filter, against its exiled target
+        ("Scour", 1), -- its search's filter, against its exiled target
         ("Sowing Salt", 1), -- its search's filter, against its exiled target
         ("Splinter", 1), -- its search's filter, against its exiled target
         ("Deicide", 1), -- its search's filter, against its exiled target

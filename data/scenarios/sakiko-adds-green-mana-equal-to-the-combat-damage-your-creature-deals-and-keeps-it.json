@@ -1,0 +1,11 @@
+{
+  "description": "CR 106.4 / 510.2: Sakiko, Mother of Summer adds that much {G} when a creature you control deals combat damage to a player, kept until end of turn",
+  "note": "Alice's Grizzly Bears hits bob for 2; two green sit in her pool through the end of combat into the second main phase.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Sakiko, Mother of Summer"}, {"card": "Grizzly Bears", "label": "gb", "ready": true}], "hand": [], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [], "hand": [], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$gb"]}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PostcombatMain", "player": "alice", "check": {"Life": {"player": "bob", "life": 18}}},
+    {"turn": 1, "step": "PostcombatMain", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "alice", "is": [{"manaType": {"type": "Colored", "value": "Green"}, "tags": [{"CardType": "Creature"}], "retention": "UntilEndOfTurn", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "Green"}, "tags": [{"CardType": "Creature"}], "retention": "UntilEndOfTurn", "restriction": null, "rider": null, "sourceChoices": null}]}}}
+  ]
+}
