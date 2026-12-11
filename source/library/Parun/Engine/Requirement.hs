@@ -36,14 +36,24 @@ import qualified Numeric.Natural as Natural
 -- (Parun.Types.RequiredBlockers.ExactlyOne). Unlike the other two, a larger
 -- declaration can obey it less. Only the blocking side states one, so the
 -- attacking maximization never reads it.
+--
+-- `conditional` is CR 508.1d's "attacks if some condition is met" where the
+-- condition is the declaration itself (War's Toll). Keyed by the TRIGGER atoms:
+-- a declaration holding none of them obeys every requirement of the entry, its
+-- count, and one holding any obeys those its pairs name, read as `pairs` is.
+-- Not monotone, so the attacking maximization branches on each key
+-- (Parun.Engine.Combat.ceilingUnder); only the attacking side states one.
 data Instances key = MkInstances
   { pairs :: Map.Map key Natural.Natural,
     groups :: Map.Map (Set.Set key) Natural.Natural,
-    exactly :: Map.Map (Set.Set key) Natural.Natural
+    exactly :: Map.Map (Set.Set key) Natural.Natural,
+    conditional :: Map.Map (Set.Set key) (Natural.Natural, Map.Map key Natural.Natural)
   }
   deriving (Eq, Ord, Show)
 
--- The three multisets built at once, from one gathering walk's outputs.
+-- The four multisets built at once, from one gathering walk's outputs. A
+-- conditional entry with no trigger atom is obeyed by every declaration, so it
+-- is dropped for the empty group's reason.
 --
 -- An EMPTY group, of either kind, is dropped, which is the "if able" of "must
 -- be blocked if able": a requirement no declaration can obey raises the maximum by nothing.
@@ -52,13 +62,20 @@ data Instances key = MkInstances
 -- entirely, the pruning posture Parun.Engine.BlockRequirement.instances takes
 -- with its `able` predicate. Mutating the drop away leaves the Combat subtree
 -- green, and this states why.
-gather :: (Ord key) => [key] -> [Set.Set key] -> [Set.Set key] -> Instances key
-gather atoms sets exactSets =
+gather :: (Ord key) => [key] -> [Set.Set key] -> [Set.Set key] -> [(Set.Set key, Natural.Natural, [key])] -> Instances key
+gather atoms sets exactSets conditionals =
   let multiset these = Map.fromListWith (+) (fmap (\set -> (set, 1)) (filter (not . Set.null) these))
    in MkInstances
         { pairs = Map.fromListWith (+) (fmap (\atom -> (atom, 1)) atoms),
           groups = multiset sets,
-          exactly = multiset exactSets
+          exactly = multiset exactSets,
+          conditional =
+            Map.fromListWith
+              (\(n, these) (m, those) -> (n + m, Map.unionWith (+) these those))
+              ( do
+                  (triggers, count, atoms') <- conditionals
+                  if Set.null triggers then [] else pure (triggers, (count, Map.fromListWith (+) (fmap (\atom -> (atom, 1)) atoms')))
+              )
         }
 
 -- `required` plus one requirement on each of `atoms` heavier than all of
@@ -68,13 +85,13 @@ gather atoms sets exactSets =
 -- declarableBlockers).
 boosted :: (Ord key) => [key] -> Instances key -> (Natural.Natural, Instances key)
 boosted atoms required =
-  let heavier = 1 + sum (pairs required) + sum (groups required) + sum (exactly required)
+  let heavier = 1 + sum (pairs required) + sum (groups required) + sum (exactly required) + sum (fmap fst (conditional required))
    in (heavier, required {pairs = Map.unionWith (+) (Map.fromList (fmap (\atom -> (atom, heavier)) atoms)) (pairs required)})
 
 -- Is nothing in force at all? The board almost every game is played on, and what
 -- lets both maximizations skip their search entirely.
 vacuous :: Instances key -> Bool
-vacuous instances = Map.null (pairs instances) && Map.null (groups instances) && Map.null (exactly instances)
+vacuous instances = Map.null (pairs instances) && Map.null (groups instances) && Map.null (exactly instances) && Map.null (conditional instances)
 
 -- CR 508.1d / 509.1c: how many requirements this declaration obeys. Summing
 -- multiplicities rather than counting keys, because both rules count
@@ -84,6 +101,31 @@ met instances declaration =
   sum (Map.filterWithKey (\atom _ -> Set.member atom declaration) (pairs instances))
     + groupsMet instances declaration
     + exactlyMet instances declaration
+    + conditionalMet instances declaration
+
+-- The `conditional` half of 'met': an entry none of whose trigger atoms is
+-- declared counts whole, any other only the pairs it names that are declared.
+conditionalMet :: (Ord key) => Instances key -> Set.Set key -> Natural.Natural
+conditionalMet instances declaration =
+  sum
+    ( fmap
+        ( \(triggers, (count, these)) ->
+            if Set.disjoint triggers declaration
+              then count
+              else sum (Map.filterWithKey (\atom _ -> Set.member atom declaration) these)
+        )
+        (Map.toList (conditional instances))
+    )
+
+-- One branch of the search over `conditional`: the entries keyed by `quiet`
+-- dropped, their trigger atoms being the caller's to bar and their count
+-- 'met''s to credit, and every other entry's pairs folded into `pairs`.
+resolved :: (Ord key) => Set.Set (Set.Set key) -> Instances key -> Instances key
+resolved quiet instances =
+  instances
+    { pairs = Map.unionsWith (+) (pairs instances : fmap snd (Map.elems (Map.withoutKeys (conditional instances) quiet))),
+      conditional = Map.empty
+    }
 
 -- The group half of 'met' alone, which is what a search that tracks the two
 -- halves separately adds as it pins a witness.

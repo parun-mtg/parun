@@ -3,6 +3,7 @@
 
 module Parun.Codec.AttackRequirement where
 
+import qualified Data.Text as Text
 import qualified Parun.Codec.Affected as Affected
 import qualified Parun.Codec.Condition as Condition
 import qualified Parun.Codec.RequiredDefender as RequiredDefender
@@ -25,16 +26,27 @@ import qualified Parun.Types.RequirementArity as RequirementArity
 --
 -- The wire format is unchanged by the conversion to a bundle; what it adds is
 -- the schema.
+--
+-- Unprinted: "ifAttacking" beside an "object" or beside AnySubject. It is
+-- refused, and Parun.Codec.AttackRequirementSpec's "rejects" cases prove it.
 codec :: Codec.Codec AttackRequirement.AttackRequirement
-codec = Fields.object $ do
+codec = Fields.objectWith conditionalIsPrinted $ do
   subject <- Fields.required "subject" Affected.codec AttackRequirement.subject
   object <- Fields.defaulted "object" Nothing (Common.maybe RequiredDefender.codec) AttackRequirement.object
   while <- Fields.defaulted "while" Nothing (Common.maybe Condition.codec) AttackRequirement.while
+  ifAttacking <- Fields.defaulted "ifAttacking" Nothing (Common.maybe Affected.codec) AttackRequirement.ifAttacking
   arity <- Fields.defaulted "arity" RequirementArity.EachSubject RequirementArity.codec AttackRequirement.arity
   pure
     AttackRequirement.MkAttackRequirement
       { AttackRequirement.subject = subject,
         AttackRequirement.object = object,
         AttackRequirement.while = while,
+        AttackRequirement.ifAttacking = ifAttacking,
         AttackRequirement.arity = arity
       }
+
+conditionalIsPrinted :: AttackRequirement.AttackRequirement -> Either Text.Text AttackRequirement.AttackRequirement
+conditionalIsPrinted requirement = case (AttackRequirement.ifAttacking requirement, AttackRequirement.object requirement, AttackRequirement.arity requirement) of
+  (Nothing, _, _) -> Right requirement
+  (Just _, Nothing, RequirementArity.EachSubject) -> Right requirement
+  _ -> Left (Text.pack "AttackRequirement: ifAttacking beside an object or AnySubject is unprinted and not supported")

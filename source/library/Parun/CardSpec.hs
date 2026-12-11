@@ -5242,11 +5242,12 @@ untapRestrictionFilters restriction =
   fmap ((,) AffectedSetFramed) (affectedFilters (UntapRestriction.affected restriction))
     <> foldMap conditionFilters (UntapRestriction.while restriction)
 
--- CR 508.1d's subject, plus the CR 604.2 clause the second reading of that rule
--- rides on (Otarian Juggernaut's threshold), whose Count holds a Filter.
+-- CR 508.1d's subject and the attackers its declaration condition names (War's
+-- Toll), plus the CR 604.2 clause the second reading of that rule rides on
+-- (Otarian Juggernaut's threshold), whose Count holds a Filter.
 attackRequirementFilters :: AttackRequirement.AttackRequirement -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 attackRequirementFilters requirement =
-  unframed (affectedFilters (AttackRequirement.subject requirement))
+  unframed (affectedFilters (AttackRequirement.subject requirement) <> foldMap affectedFilters (AttackRequirement.ifAttacking requirement))
     <> foldMap conditionFilters (AttackRequirement.while requirement)
 
 combatRestrictionFilters :: CombatRestriction.CombatRestriction -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
