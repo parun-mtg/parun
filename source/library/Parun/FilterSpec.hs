@@ -15,6 +15,7 @@ import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Extra.Generics as Generics
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
@@ -39,6 +40,7 @@ import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterMotion as CounterMotion
+import qualified Parun.Types.Crew as Crew
 import qualified Parun.Types.Cycling as Cycling
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
@@ -518,6 +520,24 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     Spec.it s "a family matches nothing outside it" $ do
       Spec.assertBool s (not (Filter.matches self (withKeyword Keyword.Flying) (Filter.Type.HasKeywordFamily KeywordFamily.Toxic))) "flying is not toxic"
       Spec.assertBool s (not (Filter.matches self (withKeyword (Keyword.Poisonous 2)) (Filter.Type.HasKeywordFamily KeywordFamily.Toxic))) "CR 702.70a poisonous 2 is not toxic 2"
+
+    -- CR 702.122a: crew N writes its N too, so a Crew 3 vehicle's crew total is
+    -- 3, as toxic's is its N (CR 702.164b).
+    Spec.it s "TotalKeywordValue sums a crew N" $ do
+      let vehicle = withKeyword (Keyword.Crew (Crew.MkCrew 3 Nothing))
+      Spec.assertEq s (Filter.measureOf (Measure.TotalKeywordValue KeywordFamily.Crew) vehicle) (Just 3)
+      Spec.assertEq s (Filter.measureOf (Measure.TotalKeywordValue KeywordFamily.Crew) (withKeyword (Keyword.Toxic 2))) (Just 0)
+
+    -- What Context.sourceMeasures and slotMeasures hold: a Measure left out of
+    -- Filter.everyMeasure finds no value for a Filter.Measures comparison.
+    Spec.it s "measuresOf answers every Measure" $ do
+      let view =
+            blackCreature
+              { Filter.cardTypes = Set.fromList [CardType.Creature, CardType.Planeswalker],
+                Filter.modesChosen = Just 2,
+                Filter.castOrdinal = Just 1
+              }
+      Spec.assertEq s (Map.keysSet (Filter.measuresOf view)) (Set.fromList Generics.every)
 
     -- CR 702.14a's generic term, and the reason the exact atom had to survive:
     -- Quagmire is "creatures with SWAMPWALK", not creatures with landwalk, and
