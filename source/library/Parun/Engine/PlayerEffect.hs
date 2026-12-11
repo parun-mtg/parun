@@ -2533,7 +2533,7 @@ alternativeTriggerCosts pid srcId stamp gs =
 -- an echo whose permanent an opponent took in response (the scenario
 -- thick-skinned-goblin-offers-no-zero-for-the-echo-of-a-permanent-an-opponent-took-in-response).
 -- A `srcId` no longer on the battlefield matches no "permanent": see
--- docs/decisions.md, "Thick-Skinned Goblin and an echo whose permanent is gone".
+-- docs/decisions/thick-skinned-goblin-and-an-echo-whose-permanent-is-gone.md.
 alternativeKeywordRows :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe Keyword.Type.Keyword -> GameState.GameState -> [(RowSource.RowSource, AlternativeKeywordCost.AlternativeKeywordCost)]
 alternativeKeywordRows effects pid srcId stamp gs =
   let reaching (source, effect) = case effect of
@@ -5027,7 +5027,7 @@ prohibitsDrawing = prohibitsMore LimitedAct.Draw 1
 -- Veils's 2019-05-03 ruling) and a draw a replacement took does not (Spirit of
 -- the Labyrinth's 2014-02-01 ruling). A Venture limit counts the turn's
 -- GameEvent.VentureMarkerEntered of this player's, one per venture that moved
--- their marker (docs/decisions.md, "Which ventures Keen-Eared Sentry counts").
+-- their marker (docs/decisions/which-ventures-keen-eared-sentry-counts.md).
 prohibitsMore :: LimitedAct.LimitedAct -> Natural.Type.Natural -> PlayerId.PlayerId -> GameState.GameState -> Bool
 prohibitsMore act count pid gs =
   let done = case act of

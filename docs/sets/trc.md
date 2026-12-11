@@ -88,7 +88,7 @@ tracker; `docs/sets/sds.md` has SDS's share.
   card; it restamped the out-of-set Blue Mage's Cane from a newer wording,
   reverted.
 - Owner review:
-  - #8675: `docs/decisions.md` entry, a station power multiplier does not
+  - #8675: `docs/decisions/` entry, a station power multiplier does not
     raise a toughness stationer; `PC.tapPowerBonus` and
     `PC.tapsUsingToughness` folded into `PC.tapCounts`.
   - #8667: wire-format change, `AddPhases` became a record carrying its

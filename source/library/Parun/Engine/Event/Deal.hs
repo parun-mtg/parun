@@ -64,12 +64,13 @@ resolveDamage allowances spent earlier de = do
 --
 -- Replacement.oneEventPerRecipient joins what landed on one recipient: a
 -- redirect moving one proposal of a source onto a recipient another proposal of
--- it is already damaging, which docs/decisions.md's "Whether one
--- instruction naming a recipient twice deals one damage event" makes one event.
--- A split that moved nothing is rejoined earlier, in chooseAndApply. Run over
--- the whole batch because a half can come back as a DamageThread;
--- the key's source component keeps a CR 510.2 batch's separate dealers apart.
--- Halves that come back together are joined earlier, in settleThreads.
+-- it is already damaging, which
+-- docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md
+-- makes one event. A split that moved nothing is rejoined earlier, in
+-- chooseAndApply. Run over the whole batch because a half can come back as a
+-- DamageThread; the key's source component keeps a CR 510.2 batch's separate
+-- dealers apart. Halves that come back together are joined earlier, in
+-- settleThreads.
 --
 -- Each event still runs its OWN CR 616.1 loop and the loop's unit is still one
 -- event, which is what CR 614.5 and CR 615.10 both describe. Four things this

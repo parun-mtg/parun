@@ -119,7 +119,7 @@
     "step": "PrecombatMain"
   },
   "description": "With Yarok, the Desecrated out, Zenos yae Galvus's enter trigger resolves twice: the first chooses bob's Colossal Dreadmaw, alice then takes it with Ray of Command, so the second has no creature an opponent controls to choose; Murder on the Dreadmaw leaves Zenos as it is.",
-  "note": "Pins docs/decisions.md's \"A linked choice made again replaces the earlier one\": a later resolution choosing nothing leaves no chosen creature.",
+  "note": "Pins docs/decisions/a-linked-choice-made-again-replaces-the-earlier-one.md: a later resolution choosing nothing leaves no chosen creature.",
   "timeline": [
     {
       "do": {

@@ -80,6 +80,6 @@ Finished 2026-12-10.
   `oracleText` placeholders of Gamble and Gaea's Bounty, which were
   reverted.
 - Owner review:
-  - No `docs/decisions.md` entry was added by any unit PR.
+  - No `docs/decisions/` entry was added by any unit PR.
   - Wire-format changes: #11956 (`While`, `WhileLimit` and `Duration`
     shapes), #11952 (the `StillResolves` codec shape).

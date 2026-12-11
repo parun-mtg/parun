@@ -115,10 +115,11 @@ Finished 2026-11-30.
   Avenger (added beside Verity Circle in #10440), and lost or changed none;
   every RNA name now has one. It restamped no card's `oracleText`.
 - Owner review:
-  - #10445 added the `docs/decisions.md` entry "How much life a replaced
-    payment pays". The auditor notes it does not name a third reading, that
-    a payment Bloodletter doubles is no longer a payment at all under CR
-    614.6, and that it overstates Ashiok's ruling.
-  - #10452 added the `docs/decisions.md` entry "Which of Mirror March's
-    flips Edgar's statement reaches". The auditor reads it as forced by
-    Edgar's own wording, so it would belong at the code site instead.
+  - #10445 added `docs/decisions/how-much-life-a-replaced-payment-pays.md`.
+    The auditor notes it does not name a third reading, that a payment
+    Bloodletter doubles is no longer a payment at all under CR 614.6, and that
+    it overstates Ashiok's ruling.
+  - #10452 added the
+    `docs/decisions/which-of-mirror-marchs-flips-edgars-statement-reaches.md`.
+    The auditor reads it as forced by Edgar's own wording, so it would belong at
+    the code site instead.

@@ -286,11 +286,11 @@ offerOutsideCopy runSubgame resolving context caster printingIds offer choice = 
      in g {GameState.objects = foldr Map.delete (GameState.objects g) uncast, GameState.outsideCopies = foldr Set.delete (GameState.outsideCopies g) uncast}
 
 -- CR 118.12 on an instruction's own gate (Parun.Types.OfferNamedCopy's and
--- Parun.Types.Repeat's payGate): payGatePaid's offer and payment, under the
--- offer given, and whether its branch selects anybody.
-instructionGatePaid :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayGate.PayGate -> Game.Type.Game Bool
-instructionGatePaid runSubgame resolving source controller offer legal gate = do
-  asked <- payGatePaid runSubgame resolving source controller offer legal Nothing Set.empty gate
+-- Parun.Types.Repeat's payGate): payGatePaid's offer and payment, and whether
+-- its branch selects anybody.
+instructionGatePaid :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayGate.PayGate -> Game.Type.Game Bool
+instructionGatePaid runSubgame resolving source controller legal gate = do
+  asked <- payGatePaid runSubgame resolving source controller PayOffer.OfInstruction legal Nothing Set.empty gate
   pure (not (Set.null (Common.branchSelects (PayGate.branch gate) asked)))
 
 -- One round of the offer above: CR 608.2d's choice among the cards `named`
@@ -695,7 +695,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.PutSticker payload -> Zones.putSticker resolving source controller legal chosen payload
   Effect.Shuffle payload -> Zones.shuffle resolving source controller legal payload
   Effect.OfferCast payload -> Zones.offerCastArm offerCast runSubgame resolving source controller legal chosen payload
-  Effect.OfferNamedCopy payload -> Zones.offerNamedCopy (offerOutsideCopy runSubgame resolving) (instructionGatePaid runSubgame resolving source controller PayOffer.ForCopies legal) resolving source controller legal payload
+  Effect.OfferNamedCopy payload -> Zones.offerNamedCopy (offerOutsideCopy runSubgame resolving) (instructionGatePaid runSubgame resolving source controller legal) resolving source controller legal payload
   Effect.OfferNotedCopy payload -> Zones.offerNotedCopy (offerOutsideCopy runSubgame resolving) resolving source controller legal payload
   Effect.GrantPlayFromExile payload -> Zones.grantPlayFromExile resolving source controller legal payload
   Effect.GrantCopyCast payload -> Zones.grantCopyCast resolving source controller legal payload
@@ -706,7 +706,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.Heal payload -> Zones.healArm resolving source controller legal payload
   Effect.ForEach payload -> Zones.forEach (settleWith runSubgame) applyEffectWith loopOffers runSubgame resolving source controller legal chosen payload
   Effect.ForEachNumber payload -> Zones.forEachNumber applyLoopBody runSubgame resolving source controller legal chosen payload
-  Effect.Repeat payload -> Zones.repeatArm applyLoopBody (instructionGatePaid runSubgame resolving source controller PayOffer.ToRepeat legal) runSubgame resolving source controller legal chosen payload
+  Effect.Repeat payload -> Zones.repeatArm applyLoopBody (instructionGatePaid runSubgame resolving source controller legal) runSubgame resolving source controller legal chosen payload
   Effect.RepeatIf payload -> Zones.repeatIf applyLoopBody runSubgame resolving source controller legal chosen payload
   Effect.Discover payload -> Zones.discover applyLoopBody runSubgame resolving source controller legal chosen payload
   Effect.Draw payload -> Zones.draw (settleWith runSubgame) resolving source controller legal payload
@@ -873,14 +873,16 @@ runPreventionRiders runSubgame = do
 -- Run ONCE PER SOURCE the application covered (preventionRuns), ascending by
 -- id, each run with that source bound under the reserved
 -- Binding.preventedDamageSource and that source's own amount: Comeuppance deals
--- each attacker the damage prevented from it, and Deflecting Palm's "that source's controller" reads the one source
--- bound. CR 615.5's "amount of damage that was prevented" is the SUM over the
--- recipients this application covered from that source (two recipients of one
--- source: one lot of 3, not a 2 and a 1). Two sources run twice (docs/decisions.md,
--- "How many times a prevention's additional effect runs"). The amount is a Quantity.InSlot read of the reserved
--- Binding.eventAmount slot, published through Scratch.ambientAmounts rather
--- than bound onto an object, because the shielded recipient may be a PLAYER.
--- Restored rather than cleared, so this cannot clobber an outer amount.
+-- each attacker the damage prevented from it, and Deflecting Palm's "that
+-- source's controller" reads the one source bound. CR 615.5's "amount of damage
+-- that was prevented" is the SUM over the recipients this application covered
+-- from that source (two recipients of one source: one lot of 3, not a 2 and a
+-- 1). Two sources run twice
+-- (docs/decisions/how-many-times-a-preventions-additional-effect-runs.md). The
+-- amount is a Quantity.InSlot read of the reserved Binding.eventAmount slot,
+-- published through Scratch.ambientAmounts rather than bound onto an object,
+-- because the shielded recipient may be a PLAYER. Restored rather than cleared,
+-- so this cannot clobber an outer amount.
 --
 -- `resolving` and `source` are both the rider's own source (CR 113.7). Every slot
 -- the rider names is treated as a LEGAL target, CR 608.2b having been applied
@@ -918,7 +920,8 @@ runPreventionRider runSubgame prevention = Foldable.for_ (Prevention.rider preve
 -- well, with that recipient's own share: Vigor's "put a +1/+1 counter on that
 -- creature for each 1 damage prevented this way" counts each creature's damage
 -- against that creature alone (CR 615.5). Any other runs once per source over
--- every recipient, the docs/decisions.md entry runPreventionRider cites.
+-- every recipient
+-- (docs/decisions/how-many-times-a-preventions-additional-effect-runs.md).
 -- The binding shadows a `became` a triggered installer snapshotted into a
 -- floating rider's targets; no rider in data/cards/ reads one (a jq walk of
 -- every PreventNextDamage, PreventAllDamage, NextDamageInstance and DamageR
@@ -945,8 +948,8 @@ runLaterPayment runSubgame payoff = runRider runSubgame (PreventionRider.targets
 -- CR 615.5 / 609.1: a rider's effects, `targets` its slots, performed as the
 -- installing spell's or ability's instruction (Common.causeOf keeps the
 -- PreventionRider.kind this cause carries), though that object left the stack.
--- See docs/decisions.md, "Which spell or ability causes a gain or a draw a
--- replacement substitutes".
+-- See
+-- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
 runRider :: Game.Type.Game Result.Result -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PreventionRider.PreventionRider -> Game.Type.Game ()
 runRider runSubgame targets rider =
   let src = PreventionRider.source rider
@@ -1383,11 +1386,10 @@ throwSettled runSubgame roll perDie = do
       -- roller, or whoever activated a reroll in the window below
       -- (`windowCandidates`), the face of the die's first roll with its
       -- thrower, none where a coin gave it, and the die's rerolls not yet
-      -- recorded, each with its own natural result (`rethrow`).
-      -- Each roll is read at the face it came up: CR 706.2's natural result
-      -- is "before any modifiers", and a reroll is a modifier (CR 706.2b)
-      -- and a roll of its own (docs/decisions.md, "Whether a natural 20
-      -- rerolled away was rolled").
+      -- recorded, each with its own natural result (`rethrow`). Each roll is
+      -- read at the face it came up: CR 706.2's natural result is "before any
+      -- modifiers", and a reroll is a modifier (CR 706.2b) and a roll of its
+      -- own (docs/decisions/whether-a-natural-20-rerolled-away-was-rolled.md).
       -- The static offers and those activations compete in the one step, so
       -- both are candidates for the roller's pick.
       --
@@ -1573,8 +1575,7 @@ throwSettled runSubgame roll perDie = do
       -- a die".
       --
       -- A die the CR 706.6 ignore would take may still be rerolled first:
-      -- docs/decisions.md, "Whether a reroll reaches a die before the lowest roll is
-      -- ignored".
+      -- docs/decisions/whether-a-reroll-reaches-a-die-before-the-lowest-roll-is-ignored.md.
       --
       -- Answers the `count` dice, in the order thrown, each carrying its
       -- rerolls' events, this one's last: `key` names this one where several
@@ -1604,11 +1605,11 @@ throwSettled runSubgame roll perDie = do
                   then Event.proposeDiceRoll (reflipWindow runSubgame) by sides count 0
                   else pure (Right roll {Throw.thrower = by, Throw.units = Seq.replicate (Natural.toIntSaturating count) 1, Throw.ignored = 0})
               case settled of
-                -- Each coin's event rides with the die it stood in for, ahead of
-                -- that die's later rerolls: a die CR 706.6 ignores never happened,
-                -- its rerolls included, so neither did the flip standing in for one
-                -- (docs/decisions.md, "Whether a coin flipped for an ignored die's
-                -- reroll was flipped").
+                -- Each coin's event rides with the die it stood in for, ahead
+                -- of that die's later rerolls: a die CR 706.6 ignores never
+                -- happened, its rerolls included, so neither did the flip
+                -- standing in for one
+                -- (docs/decisions/whether-a-coin-flipped-for-an-ignored-dies-reroll-was-flipped.md).
                 Left flipped -> do
                   landed <- State.gets Trigger.battlefieldCandidates
                   pure (fmap (\(result, event) -> opened False by result (\(thrower, natural, rolls, pending) -> (thrower, natural, rolls, foldMap (\e -> [(stamp, Nothing, Left e, landed)]) event <> pending))) (padded (1, Nothing) (fmap (fmap Just) flipped)))
@@ -1627,7 +1628,7 @@ throwSettled runSubgame roll perDie = do
                   --
                   -- Each kept die carries the face it came up, before any reroll of
                   -- it: a later reroll modifies the original roll, not this one
-                  -- (docs/decisions.md, "Which result a reroll's trigger reads").
+                  -- (docs/decisions/which-result-a-rerolls-trigger-reads.md).
                   -- A d20 rolled for that coin keeps its own face, the one "a
                   -- natural 20" reads (Pokey, the Scallywagg's rulings).
                   --
@@ -1640,8 +1641,8 @@ throwSettled runSubgame roll perDie = do
       -- CR 706.1's event for each reroll a kept die carries, once the roll's
       -- own CR 706.6 ignore is done: a die it ignores "never happened", so
       -- neither did its rerolls, and "no abilities trigger because of the
-      -- ignored roll" (docs/decisions.md, "Whether a reroll reaches a die
-      -- before the lowest roll is ignored").
+      -- ignored roll"
+      -- (docs/decisions/whether-a-reroll-reaches-a-die-before-the-lowest-roll-is-ignored.md).
       --
       -- A reroll rerolls its dice at once, so "whenever you roll one or more
       -- dice" triggers once for it (CR 603.2): one event per `key`, its number
@@ -1660,15 +1661,15 @@ throwSettled runSubgame roll perDie = do
       -- a reroll's natural result (Left) is its own per die, uncounted.
       --
       -- Beside it, per die, the result "whenever you roll a 6" reads: the face
-      -- the reroll came up, as Farideh's reading has it (docs/decisions.md,
-      -- "Which result a reroll's trigger reads"). The scenario
+      -- the reroll came up, as Farideh's reading has it
+      -- (docs/decisions/which-result-a-rerolls-trigger-reads.md). The scenario
       -- night-shift-of-the-living-dead-triggers-for-a-6-rerolled-away proves
       -- it.
       recordRerolls pending =
         let -- A reroll of the planar die is a roll of the planar die too, with no
             -- result of its own: it modifies the roll's, which
-            -- Parun.Engine.Planechase.roll records (docs/decisions.md, "Which
-            -- face of a rerolled planar die a trigger reads").
+            -- Parun.Engine.Planechase.roll records
+            -- (docs/decisions/which-face-of-a-rerolled-planar-die-a-trigger-reads.md).
             rolled by number =
               if numbered
                 then [GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice by number)]
@@ -1778,10 +1779,10 @@ throwSettled runSubgame roll perDie = do
       -- CR 706.2a's second sentence gives the ROLLER a chance to activate mana
       -- abilities before a modifier with a mana cost applies, beside the
       -- payer's own CR 605.3a window: `rollerWindow`, run ahead of the payment
-      -- (docs/synthetic-readings.md, "When the roller's mana window opens for a
-      -- modifier another player pays for"). Where the roller pays, the
-      -- payment's window is that chance. The scenario "CR 706.2a the roller
-      -- gets a mana window before another player's mana-cost reroll" proves it.
+      -- (docs/synthetic-readings/when-the-rollers-mana-window-opens-for-a-modifier-another-player-pays-for.md).
+      -- Where the roller pays, the payment's window is that chance. The
+      -- scenario "CR 706.2a the roller gets a mana window before another
+      -- player's mana-cost reroll" proves it.
       --
       -- payGateCost's payment, read against no slots and with the bound slots
       -- dropped, which is not an elision: the cost is printed on the
@@ -1899,13 +1900,13 @@ throwSettled runSubgame roll perDie = do
       -- `atTop` is whether this is the roll itself or a die `rethrow` rerolls.
       --
       -- Answers, beside each die kept, the face it was thrown with before any
-      -- reroll of it and the board once every face was up, for a reroll's
-      -- event (`rethrow`); Nothing at the top, whose event is the roll's
-      -- once every modifier has applied (docs/decisions.md, "Which board a
-      -- roll's trigger is checked against"). Carried through the choice and
-      -- the ignore with the die's rerolls not yet recorded, so none is read
-      -- for a die not kept (CR 706.6), and two dice differing in any are told
-      -- apart there.
+      -- reroll of it and the board once every face was up, for a reroll's event
+      -- (`rethrow`); Nothing at the top, whose event is the roll's once every
+      -- modifier has applied
+      -- (docs/decisions/which-board-a-rolls-trigger-is-checked-against.md).
+      -- Carried through the choice and the ignore with the die's rerolls not
+      -- yet recorded, so none is read for a die not kept (CR 706.6), and two
+      -- dice differing in any are told apart there.
       --
       -- Every die's face is asked for before any die is offered a reroll:
       -- the dice are thrown at once, and Night Shift of the Living Dead's
@@ -2270,10 +2271,9 @@ activateWhileRolling runSubgame pid oid ability = Common.withEnteringHeldOff . E
   case payment of
     -- CR 734.1: the payment reversed the activation back to `before` itself.
     Payment.Unpaid -> pure False
-    -- CR 602.2b: the activation is recorded with no stack object to name, so
-    -- a trigger copying "that ability" copies nothing (docs/decisions.md,
-    -- "Whether copying an activation that never reached the stack copies
-    -- anything").
+    -- CR 602.2b: the activation is recorded with no stack object to name, so a
+    -- trigger copying "that ability" copies nothing
+    -- (docs/decisions/whether-copying-an-activation-that-never-reached-the-stack-copies-anything.md).
     Payment.Paid _ -> do
       State.modify' (ActivationRestriction.recordActivation oid ability)
       State.modify' (ActivationRestriction.logActivation before pid oid (Just ability) AbilityKind.NonManaAbility Set.empty)

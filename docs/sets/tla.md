@@ -94,16 +94,18 @@ face name in the pool.
   The finish unit's is on its own PR. Wall clock ~6h, from the census PR's
   opening to the last capability PR's merge (#7330), then the finish.
 - Owner review:
-  - #7275 and #7303: decisions.md "Which abilities a creature attacking
-    causes to trigger", first written on a reading the Isshin ruling refutes
-    and rewritten by #7303 to the halves left open.
-  - #7299 and #7335: decisions.md "A capped target set is re-totalled over
-    its legal targets".
-  - #7318: decisions.md "Two "that mana becomes" replacements are chosen
-    between once for the pool" (Ozai with Horizon Stone).
+  - #7275 and #7303:
+    `docs/decisions/which-abilities-a-creature-attacking-causes-to-trigger.md`,
+    first written on a reading the Isshin ruling refutes and rewritten by #7303
+    to the halves left open.
+  - #7299 and #7335:
+    `docs/decisions/a-capped-target-set-is-re-totalled-over-its-legal-targets.md`.
+  - #7318:
+    `docs/decisions/two-that-mana-becomes-replacements-are-chosen-between-once-for-the-pool.md`
+    (Ozai with Horizon Stone).
   - #7273: two control effects on one player layer, the earlier resuming
     after the later ends (`Resolve.Common.pushControl`, from #3351), with no
-    decisions.md entry; the audit judged it an arguably unforced CR 724.1a
+    `docs/decisions/` entry; the audit judged it an arguably unforced CR 724.1a
     reading.
   - Wire-format changes: #7273 (`pendingControl` rows per duration,
     `ControlPlayerNext`), #7275 (`TriggerCondition.SagaFinalChapter` became

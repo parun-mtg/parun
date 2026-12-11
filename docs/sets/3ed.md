@@ -44,9 +44,9 @@ Finished 2026-11-05.
   counted: #6357 (19.5M), #6323 (15.2M), #6353 (15.2M). Wall clock ~10h, one
   build lane.
 - Owner review:
-  - #6323: decisions.md "Whether a permanent's counters are divided among
-    simultaneous damage"; `Replacement.unpaidDamage` changes `PreventNext`
-    shields generally.
+  - #6323:
+    `docs/decisions/whether-a-permanents-counters-are-divided-among-simultaneous-damage.md`;
+    `Replacement.unpaidDamage` changes `PreventNext` shields generally.
   - #6353: `asDealt` rereads riders only for a source the batch turned face up,
     a scope choice.
   - #6357: `CardsDiscardedThisTurn`, `CardsDrawnThisTurn` and

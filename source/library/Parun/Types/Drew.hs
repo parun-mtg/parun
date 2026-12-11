@@ -11,8 +11,8 @@ data Drew = MkDrew
   { player :: PlayerId.PlayerId,
     nth :: Natural.Natural,
     -- | CR 504.1: the drawer's own turn-based draw, the one "except the first
-    -- one they draw in each of their draw steps" exempts (docs/decisions.md,
-    -- "Which draw is the first one drawn in a draw step").
+    -- one they draw in each of their draw steps" exempts
+    -- (docs/decisions/which-draw-is-the-first-one-drawn-in-a-draw-step.md).
     turnBased :: Bool
   }
   deriving (Eq, Ord, Show)

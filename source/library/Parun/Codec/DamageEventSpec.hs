@@ -55,13 +55,14 @@ spec s = Spec.describe s "Parun.Codec.DamageEvent" $ do
           DamageEvent.dealtByTargets = Map.empty,
           DamageEvent.recipientCardTypes = Set.empty,
           DamageEvent.recipientController = Nothing,
-          DamageEvent.kind = DamageKind.Combat
+          DamageEvent.kind = DamageKind.Combat,
+          DamageEvent.unpreventable = False
         }
       " {\"source\":1,\"target\":{\"type\":\"ToPlayer\",\"value\":2},\"amount\":3,\"dealtByDeathtouch\":true,\"dealtByWither\":true,\"dealtByToxic\":2,\"dealtByController\":4,\"dealtByCreatureTypes\":[\"Rogue\"],\"dealtByCommander\":true,\"dealtByCardTypes\":[\"Artifact\"],\"dealtBySupertypes\":[\"Legendary\"],\"dealtByColors\":[\"Red\"],\"dealtByNames\":[\"Blazing Effigy\"],\"kind\":\"Combat\"} "
   -- CR 120.3c's recipient tag and CR 608's noncombat damage are each the other
   -- arm of their type. CR 702.15b's lifelink payee is a concrete PlayerId, and
   -- CR 120.10's excess, CR 400.1's zone, CR 115.1's targets and CR 120.3's recipient card types
-  -- and controller are away from their defaults.
+  -- and controller, and CR 615.12's unpreventable, are away from their defaults.
   Spec.it s "MkDamageEvent, dealt to a planeswalker, with lifelink" $
     Common.assertCodec
       s
@@ -87,9 +88,10 @@ spec s = Spec.describe s "Parun.Codec.DamageEvent" $ do
           DamageEvent.dealtByTargets = Map.singleton (SlotName.MkSlotName (Text.pack "target")) (Set.singleton (Recipient.ToPlaneswalker (ObjectId.MkObjectId 5))),
           DamageEvent.recipientCardTypes = Set.singleton CardType.Planeswalker,
           DamageEvent.recipientController = Just (PlayerId.MkPlayerId 3),
-          DamageEvent.kind = DamageKind.Noncombat
+          DamageEvent.kind = DamageKind.Noncombat,
+          DamageEvent.unpreventable = True
         }
-      " {\"source\":1,\"target\":{\"type\":\"ToPlaneswalker\",\"value\":5},\"amount\":4,\"excess\":1,\"dealtByInfect\":true,\"dealtByLifelink\":2,\"dealtFromZone\":\"Stack\",\"dealtByTargets\":{\"target\":[{\"type\":\"ToPlaneswalker\",\"value\":5}]},\"recipientCardTypes\":[\"Planeswalker\"],\"recipientController\":3,\"kind\":\"Noncombat\"} "
+      " {\"source\":1,\"target\":{\"type\":\"ToPlaneswalker\",\"value\":5},\"amount\":4,\"excess\":1,\"dealtByInfect\":true,\"dealtByLifelink\":2,\"dealtFromZone\":\"Stack\",\"dealtByTargets\":{\"target\":[{\"type\":\"ToPlaneswalker\",\"value\":5}]},\"recipientCardTypes\":[\"Planeswalker\"],\"recipientController\":3,\"kind\":\"Noncombat\",\"unpreventable\":true} "
   -- Every dealtBy* rider at its default, which is what an event carrying none
   -- of them means.
   Spec.it s "an all-default value omits every optional key" $
@@ -117,6 +119,7 @@ spec s = Spec.describe s "Parun.Codec.DamageEvent" $ do
           DamageEvent.dealtByTargets = Map.empty,
           DamageEvent.recipientCardTypes = Set.empty,
           DamageEvent.recipientController = Nothing,
-          DamageEvent.kind = DamageKind.Combat
+          DamageEvent.kind = DamageKind.Combat,
+          DamageEvent.unpreventable = False
         }
       " {\"source\":1,\"target\":{\"type\":\"ToPlayer\",\"value\":2},\"amount\":3,\"kind\":\"Combat\"} "

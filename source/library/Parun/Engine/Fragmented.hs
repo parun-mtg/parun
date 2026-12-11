@@ -99,13 +99,13 @@ import qualified Text.Read as Read
 -- timestamp.
 --
 -- Renumbered because a zone change makes a new object (CR 400.7) that no card
--- or player can tell from the old one but by what the history says of it, and
--- a stamp is read only for its order (CR 613.7). By rank, so every map and set
+-- or player can tell from the old one but by what the history says of it, and a
+-- stamp is read only for its order (CR 613.7). By rank, so every map and set
 -- keyed by either keeps its order, and the renaming is the identity on two
--- states that hold the same ids. A rank is relative to what the state holds,
--- so a loop is caught only from the lap whose new objects rank as the last
--- lap's did -- an under-detection. docs/decisions.md, "When a re-created
--- object is the same game state".
+-- states that hold the same ids. A rank is relative to what the state holds, so
+-- a loop is caught only from the lap whose new objects rank as the last lap's
+-- did -- an under-detection.
+-- docs/decisions/when-a-re-created-object-is-the-same-game-state.md.
 --
 -- Dropped as bookkeeping no card reads: GameState.bookkeeping whole -- the id,
 -- timestamp, printing and event group supplies, the grow-only printing
@@ -754,7 +754,7 @@ planarDieRolled event = case event of
 -- the announcement, its Freed from the Real cases the payment and the mana
 -- ability, its Fatestitcher case a choice at resolution, and its Blinking
 -- Spirit case a cast of a re-created object (CR 400.7).
--- docs/decisions.md, "What a fragmented loop forbids, and who is involved".
+-- docs/decisions/what-a-fragmented-loop-forbids-and-who-is-involved.md.
 forbidden :: StateDigest.StateDigest -> GameState.GameState -> PlayerId.PlayerId -> LoopTrail.LoopTrail -> (Set.Set String, Set.Set (String, (Maybe String, StateDigest.StateDigest)))
 forbidden here gs pid loopTrail =
   case Map.findWithDefault [] here (LoopTrail.seen loopTrail) of

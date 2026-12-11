@@ -62,4 +62,4 @@ Finished 2026-12-08.
 - Cost: summed over the 6 unit PRs, 145.1M cache read and 1218 turns, as each
   PR's `Cost:` line wrote it. The finish unit's is on its own PR. Wall clock
   for the run: not recorded. Weekly quota: not recorded.
-- Owner review: none. No `docs/decisions.md` entry or wire-format change.
+- Owner review: none. No `docs/decisions/` entry or wire-format change.

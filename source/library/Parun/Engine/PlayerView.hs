@@ -5,6 +5,7 @@
 -- or over the line, until it is added here on purpose.
 module Parun.Engine.PlayerView where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
@@ -12,6 +13,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Decide as Decide
@@ -113,8 +115,8 @@ extraStep gs =
 -- | CR 400.2: a hidden zone by its size and the members `pid` may see; a public
 -- one in full. A library card whose id reached a seat is re-minted when
 -- shuffled (Parun.Engine.Event.Reveal.forgetShown), so no seat follows it through.
--- The draft notes and the commander damage go to every seat (CR 905.2b,
--- 903.10a).
+-- The draft notes, the commander damage and who is an archenemy go to every
+-- seat (CR 905.2b, 903.10a, 904.2a).
 seatView :: PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> Maybe SeatView.SeatView
 seatView pid gs seat = do
   player <- Map.lookup seat (GameState.players gs)
@@ -126,6 +128,7 @@ seatView pid gs seat = do
       { SeatView.player = seat,
         SeatView.status = Player.status player,
         SeatView.team = Teams.teamOf (GameSettings.teams (MatchScope.settings (GameState.match gs))) seat,
+        SeatView.archenemy = Archenemy.isArchenemy seat gs,
         SeatView.life = Player.life player,
         SeatView.counters = Player.counters player,
         SeatView.handSize = Natural.length (members Zone.Hand),
@@ -150,7 +153,8 @@ seatView pid gs seat = do
 -- card behind a face-down object for a seat that may look at it (CR 406.3,
 -- 708.5), and beside whichever of the two the seat gets its characteristics
 -- under its own static abilities alone; the cards merged under a merged
--- permanent (CR 731.2); what a permanent a copy effect changed is beneath it,
+-- permanent (CR 731.2); a noncreature permanent's copiable power and
+-- toughness (CR 208.3); what a permanent a copy effect changed is beneath it,
 -- for a seat that sees it face up (CR 707.2); the foretell cost it was given
 -- with it (CR 702.143e); what an ability came from; what a stack
 -- object targets, which CR 601.2c / 602.2b / 603.3d announce to every seat;
@@ -172,6 +176,14 @@ objectView pid gs oid = do
       chosen field = if public || seen then Map.withoutKeys (Game.objectChoices field object) secrets else Map.empty
       shown = public || (seen && not faceDown)
       gathered = Projection.gather gs
+      projected = Projection.withRulesTextStrip oid gs (Projection.projectFrom gathered oid gs)
+      -- CR 208.3: a noncreature permanent has no power or toughness, so the
+      -- numbers it would have as a creature are its copiable values' (CR
+      -- 707.2), a face-down one's being CR 708.2's.
+      printedPT = do
+        Monad.guard (shown && Game.zoneOf oid gs == Just Zone.Battlefield && Set.notMember CardType.Creature (ProjectedCharacteristics.cardTypes projected))
+        let copiable = Projection.View.copiableCharacteristics oid gs
+        (,) <$> ProjectedCharacteristics.power copiable <*> ProjectedCharacteristics.toughness copiable
       -- The parts of the object's own static abilities (CR 604.1): an effect
       -- this object's text applies to itself is what that text says.
       ownOf = filter (maybe False ((== oid) . fst) . Projection.gEffect)
@@ -214,7 +226,7 @@ objectView pid gs oid = do
         ObjectView.attachedTo = Object.attachedTo object,
         ObjectView.characteristics =
           if shown
-            then Just (Projection.withRulesTextStrip oid gs (Projection.projectFrom gathered oid gs))
+            then Just projected
             else Nothing,
         ObjectView.face =
           if seen && faceDown
@@ -224,6 +236,7 @@ objectView pid gs oid = do
           if seen && faceDown
             then if isMerged || not (null lookedOwn) then Just (Projection.projectFrom lookedOwn oid looked) else Nothing
             else if shown && (isMerged || not (null own)) then Just (Projection.projectFrom own oid gs) else Nothing,
+        ObjectView.printedPowerToughness = printedPT,
         ObjectView.merged = Seq.fromList (Maybe.mapMaybe named under),
         ObjectView.beneathCopy = if seen && not faceDown then beneathCopy else Nothing,
         ObjectView.foretellCostReduction =

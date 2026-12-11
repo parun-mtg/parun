@@ -54,4 +54,4 @@ Finished 2026-12-09.
   MTGJSON of 2026-12-08. It gained 112 rows; no other row changed. It wrote
   and restamped no card.
 - Owner review: wire-format change: `LastKnown` (#11647, `devoured` replacing
-  `devouredCount`). No PR touched `docs/decisions.md`.
+  `devouredCount`). No PR touched `docs/decisions/`.

@@ -102,6 +102,7 @@ import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DuringPhase as DuringPhase
+import qualified Parun.Types.Echo as Echo
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntersTrigger as EntersTrigger
@@ -712,7 +713,7 @@ numbered =
 -- | The keywords that carry a cost (CR 702), by mtgish's name for each.
 costed :: [(String, Cost.Cost Keyword.Keyword -> Keyword.Keyword)]
 costed =
-  [ ("Echo", Keyword.Echo),
+  [ ("Echo", \c -> Keyword.Echo Echo.MkEcho {Echo.cost = c, Echo.definedX = Nothing}),
     ("CumulativeUpkeep", Keyword.CumulativeUpkeep),
     ("Buyback", Keyword.Buyback),
     ("Kicker", Keyword.Kicker),
@@ -1309,7 +1310,7 @@ effects context n =
         refs <- case Node.tag r of
           "MultipleRecipients" -> Node.arguments r >>= traverse (damageRecipient context)
           _ -> fmap pure (damageRecipient context recipient)
-        pure [Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.fromList (fmap (\ref -> DamagePart.MkDamagePart ref q) refs), DealDamage.dealer = dealer, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing}]
+        pure [Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.fromList (fmap (\ref -> DamagePart.MkDamagePart ref q) refs), DealDamage.dealer = dealer, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False}]
       destroy regenerability ref = pure [Effect.Destroy Destroy.MkDestroy {Destroy.ref = ref, Destroy.regenerability = regenerability, Destroy.slot = Nothing, Destroy.buried = Nothing, Destroy.permanents = Nothing}]
       move zone ref = pure [Effect.MoveToZone (moveTo zone ref)]
       -- "Target creature can't be blocked this turn" (CR 509.1b): a
@@ -1337,7 +1338,7 @@ effects context n =
           s <- Node.child n
           Monad.unless (Node.tag s == "ThisSpell") (Node.untranslated s)
           case dividing context of
-            Just name -> pure [Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot name) (Quantity.Share name)), DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing}]
+            Just name -> pure [Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot name) (Quantity.Share name)), DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing, DealDamage.unpreventable = False}]
             Nothing -> Node.untranslated n
         "SpellDealsDamage" -> do
           (source, amount, recipient) <- triple n

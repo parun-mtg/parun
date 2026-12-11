@@ -45,6 +45,8 @@ data ObjectView = MkObjectView
     face :: Maybe ProjectedCharacteristics.ProjectedCharacteristics,
     -- | CR 613.1 / 702.140e: the characteristics `face`, or else `characteristics`, holds under its own static abilities alone, where one applies to it or it is merged: what its printed text, or its cards', says it has.
     ownEffects :: Maybe ProjectedCharacteristics.ProjectedCharacteristics,
+    -- | CR 208.3 / 707.2: a noncreature permanent's copiable power and toughness, which it has none of until it is a creature; Nothing for anything else.
+    printedPowerToughness :: Maybe (Integer, Integer),
     -- | CR 731.2 / 702.140e: the cards and tokens under a merged permanent's topmost one, top to bottom, each by the face it shows, and Nothing for a face-down one the seat may not look at (CR 708.5).
     merged :: Seq.Seq (Maybe CardName.CardName),
     -- | CR 707.2 / 613.2a: the name of what a permanent a copy effect changed is beneath that effect, for a seat that sees it face up.

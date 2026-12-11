@@ -9,9 +9,9 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 -- | CR 116.2c's offer as a card prints it: who may pay, and what.
 data UntilPaid = MkUntilPaid
   { -- | Relative You for a Licid's "you may pay" (CR 109.5), InSlot for Nafs
-    -- Asp's "they". Parun.Engine.Expiry.arm samples it once, as the offer begins
-    -- (docs/decisions.md, "Who pays Quenchable Fire's price once the planeswalker
-    -- changes hands").
+    -- Asp's "they". Parun.Engine.Expiry.arm samples it once, as the offer
+    -- begins
+    -- (docs/decisions/who-pays-quenchable-fires-price-once-the-planeswalker-changes-hands.md).
     payer :: PlayerRef.PlayerRef,
     cost :: Cost.Cost Keyword.Keyword
   }

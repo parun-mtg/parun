@@ -25,6 +25,9 @@ data SeatView = MkSeatView
     -- | CR 808.1: the team the player is on, Nothing in a game not played
     -- between teams (CR 102.4).
     team :: Maybe TeamId.TeamId,
+    -- | CR 904.2a / 904.12b: whether the player is an archenemy
+    -- (Parun.Engine.Archenemy.isArchenemy).
+    archenemy :: Bool,
     -- | CR 810.4: the team's shared total where its life is shared
     -- (Parun.Engine.Game.lifeSharers keeps each member's equal to it).
     life :: Integer,

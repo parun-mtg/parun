@@ -404,11 +404,11 @@ activationSourcesGiven grants pcs pid gs =
 -- window stands. One letting them activate it "twice this turn rather than only
 -- once" (Kaito, Dancing Shadow) raises the turn's count to that many, the
 -- largest such grant winning, per Kaito's ruling that his grant is not
--- additive; a Veil grant adds one on top of it (docs/decisions.md, "Whether a
--- Chain Veil grant adds to a twice-each-turn loyalty grant"). The grant is its
--- holder's: it ignores every earlier activation, whoever made it, and only its
--- holder's own activations beyond the turn's first spend it (graceUsed).
--- data/scenarios/the-chain-veil proves the count, and its
+-- additive; a Veil grant adds one on top of it
+-- (docs/decisions/whether-a-chain-veil-grant-adds-to-a-twice-each-turn-loyalty-grant.md).
+-- The grant is its holder's: it ignores every earlier activation, whoever made
+-- it, and only its holder's own activations beyond the turn's first spend it
+-- (graceUsed). data/scenarios/the-chain-veil proves the count, and its
 -- each-players-grant-is-spent-by-their-own-activations scenario the per-player
 -- spending; data/scenarios' kaito-dancing-shadow cases prove the raised count.
 loyaltyOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool

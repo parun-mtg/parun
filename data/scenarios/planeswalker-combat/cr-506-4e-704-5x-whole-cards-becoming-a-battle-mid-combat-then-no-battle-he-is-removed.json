@@ -80,7 +80,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 506.4e / 704.5x whole cards: becoming a battle mid-combat, then no battle, he is removed from combat, no protector controlling him",
-  "note": "The board of the Luxior case, with Synthetic Lift the Siege in the declare blockers step instead: Jace was a planeswalker and a battle while attacked, is a planeswalker only, and has no protector to control him, so he is removed from combat (docs/synthetic-readings.md) and the Elf deals no damage.",
+  "note": "The board of the Luxior case, with Synthetic Lift the Siege in the declare blockers step instead: Jace was a planeswalker and a battle while attacked, is a planeswalker only, and has no protector to control him, so he is removed from combat (docs/synthetic-readings/whether-an-attacked-planeswalker-that-stops-being-an-unprotected-battle-is-removed-from-combat.md) and the Elf deals no damage.",
   "timeline": [
     {
       "do": {

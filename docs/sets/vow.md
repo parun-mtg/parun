@@ -80,7 +80,7 @@ Finished 2026-11-21.
   MTGJSON of 2026-11-19. It gained 215 rows and lost none, all VOW names the
   run added; Brine Comber's row came with #9171. The other 56 VOW names,
   reprints, already had rows. Every VOW name now has a row. It wrote no card.
-- Owner review: no `docs/decisions.md` entry this run.
+- Owner review: no `docs/decisions/` entry this run.
   - Wire-format changes respelling cards: #9172 (`Filter.IsAttackingPlayer`
     takes a `ControllerRelation`; 21 cards respelled).
   - Codec changes respelling no card: #9174 (`Anchor.AnyPermanent` became

@@ -93,10 +93,10 @@ data DamageRewrite effect
     -- kind for each 1 damage prevented, and pays it for damage that can't be
     -- prevented too (its ruling; CR 615.12).
     --
-    -- Not PreventRemovingShieldCounter: rule 122.1c counts events, which an order
-    -- divides, and this counts damage, which only a division can
-    -- (Parun.Engine.Replacement.allocations; docs/decisions.md's "Whether a
-    -- permanent's counters are divided among simultaneous damage").
+    -- Not PreventRemovingShieldCounter: rule 122.1c counts events, which an
+    -- order divides, and this counts damage, which only a division can
+    -- (Parun.Engine.Replacement.allocations;
+    -- docs/decisions/whether-a-permanents-counters-are-divided-among-simultaneous-damage.md).
     PreventRemovingCounters (CounterKind.CounterKind Keyword.Keyword)
   | PreventNext Natural.Natural
   | -- | CR 615.10 / 615.8: a prevention that leaves this much of each applicable damage

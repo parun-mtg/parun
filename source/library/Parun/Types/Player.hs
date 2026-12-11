@@ -69,10 +69,10 @@ data Player = MkPlayer
     -- makes a counter a MARKER an effect can add or remove, and rule 702.179
     -- never calls speed one -- proliferate (CR 701.34a) would find it if it were.
     --
-    -- Not bounded above: CR 702.179d's "if your speed is less than 4" caps only its
-    -- own climb, and an effect may pass 4 (docs/decisions.md, "Whether speed can
-    -- pass 4"). CR 702.179e reads 4 as max speed. Nothing in rule 702.179 lowers
-    -- it.
+    -- Not bounded above: CR 702.179d's "if your speed is less than 4" caps only
+    -- its own climb, and an effect may pass 4
+    -- (docs/decisions/whether-speed-can-pass-4.md). CR 702.179e reads 4 as max
+    -- speed. Nothing in rule 702.179 lowers it.
     speed :: Maybe Natural.Natural,
     -- | CR 702.131c \/ 702.195b: the rest-of-game marks this player has, empty
     -- for a player with none. Written only by Parun.Engine.PlayerDesignation and
@@ -85,8 +85,8 @@ data Player = MkPlayer
     -- nothing in either rule takes one back.
     designations :: Set.Set PlayerDesignation.PlayerDesignation,
     -- | The event team the player is on, fixed before the game and never
-    -- written in it; Nothing for a player on none (docs/decisions.md, "Where a
-    -- player's event team comes from").
+    -- written in it; Nothing for a player on none
+    -- (docs/decisions/where-a-players-event-team-comes-from.md).
     eventTeam :: Maybe EventTeam.EventTeam,
     -- | CR 903.3: the cards this player designated as their commanders, empty
     -- outside a Commander game. The designation is made before the game begins

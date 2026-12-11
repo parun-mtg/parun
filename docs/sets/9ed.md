@@ -40,5 +40,5 @@ Finished 2026-10-24.
     choice; wire change `RevealsFirstDraw` to `RevealsDraw`.
   - #5569: the untap step untaps simultaneously across several active
     players.
-  - #5572: decisions.md "Cost reductions on a confined X" (pruned by #5608);
-    wire change, a discard's count became a `CardCount`.
+  - #5572: `docs/decisions/` entry "Cost reductions on a confined X" (pruned by
+    #5608); wire change, a discard's count became a `CardCount`.

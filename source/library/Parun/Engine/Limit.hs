@@ -15,11 +15,12 @@ import qualified Parun.Types.MatchScope as MatchScope
 reached :: GameState.GameState -> Bool
 reached gs = Int.toNaturalSaturating (Map.size (GameState.objects gs)) >= Limits.objects (MatchScope.limits (GameState.match gs))
 
--- | A priority menu as the host's limits leave it: Pass alone once the game
--- has `reached` its object limit, which refuses an action before it starts
--- rather than stopping one halfway (see docs/decisions.md, "What a game does
--- at a host limit"). Parun.LimitSpec proves it. Carries whether the menu
--- offers anything beyond Pass (Parun.Engine.Action.legalMenu).
+-- | A priority menu as the host's limits leave it: Pass alone once the game has
+-- `reached` its object limit, which refuses an action before it starts rather
+-- than stopping one halfway (see
+-- docs/decisions/what-a-game-does-at-a-host-limit.md). Parun.LimitSpec proves
+-- it. Carries whether the menu offers anything beyond Pass
+-- (Parun.Engine.Action.legalMenu).
 offered :: GameState.GameState -> ([Action.Action], Bool) -> ([Action.Action], Bool)
 offered gs menu@(actions, _) = if reached gs then (filter (== Action.Pass) actions, False) else menu
 

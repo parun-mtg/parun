@@ -72,9 +72,9 @@ every face name in the pool.
   issue's labelling (about 13:40 UTC) to the last unit's merge (#7539, 19:20
   UTC), then the finish.
 - Owner review:
-  - #7526: decisions.md "Whether a warp granted to a card in a hand carries
-    onto the spell" (yes, by CR 400.7g; no ruling on Tannuk, Steadfast
-    Second).
+  - #7526:
+    `docs/decisions/whether-a-warp-granted-to-a-card-in-a-hand-carries-onto-the-spell.md`
+    (yes, by CR 400.7g; no ruling on Tannuk, Steadfast Second).
   - #7530 and #7539: every draw (the draw step's, each spell's, learn's, and
     those Lich, Chains of Mephistopheles, Alhammarret's Archive, Teferi's
     Ageless Insight and Aladdin's Lamp make) now goes through one CR 121.2a

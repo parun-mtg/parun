@@ -243,10 +243,10 @@ merge sid target side = do
             -- face-down characteristics, read through layer 1b, and with them
             -- only the abilities the rule that turned it face down lists. A
             -- face-up target that is itself such a pile gives its own reading
-            -- in force the same way. docs/decisions.md, "What a face-down
-            -- component gives its face-up merged permanent"; data/scenarios/
-            -- mutate's "CR 708.2 a face-down component gives its face-up pile
-            -- none of its card's abilities" proves it.
+            -- in force the same way.
+            -- docs/decisions/what-a-face-down-component-gives-its-face-up-merged-permanent.md;
+            -- data/scenarios/ mutate's "CR 708.2 a face-down component gives
+            -- its face-up pile none of its card's abilities" proves it.
             readings = readingsWith (\ask -> if hostStaysDown then Projection.copiableCharacteristics else ask)
             -- CR 731.2f: the reading once every component is face up, which
             -- Binding.setMergeCopy keeps where it differs from the one in

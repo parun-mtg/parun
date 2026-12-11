@@ -164,7 +164,7 @@ import qualified Parun.Types.Unblocking as Unblocking
 import qualified Parun.Types.Zone as Zone
 
 dealDamage :: (Game.Type.Game Result.Result -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Settle.Settle) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> DealDamage.DealDamage -> Game.Type.Game ()
-dealDamage runPreventionRiders settleWith runSubgame resolving source controller legal (DealDamage.MkDealDamage parts dealer sweep excess mTally mDamaged mExcessTally) = do
+dealDamage runPreventionRiders settleWith runSubgame resolving source controller legal (DealDamage.MkDealDamage parts dealer sweep excess mTally mDamaged mExcessTally unpreventable) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       -- CR 120.1a: damage only to a battle, creature, or planeswalker, so every
@@ -210,12 +210,11 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
         -- "each creature without flying and each player" -- reaches
         -- applyDamage as a single CR 608.2f batch rather than one per clause.
         --
-        -- And one EVENT per recipient within that batch (docs/decisions.md,
-        -- "Whether one instruction naming a recipient twice deals one damage
-        -- event"), which is
-        -- Replacement.oneEventPerRecipient's business: two clauses can name the
-        -- same recipient -- Char aimed at its own caster -- and one source
-        -- dealing damage to one recipient at one moment deals one event.
+        -- And one EVENT per recipient within that batch
+        -- (docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md),
+        -- which is Replacement.oneEventPerRecipient's business: two clauses can
+        -- name the same recipient -- Char aimed at its own caster -- and one
+        -- source dealing damage to one recipient at one moment deals one event.
         --
         -- And from every DEALER: several objects dealing under one
         -- instruction deal at once (CR 608.2f), each its own event's source
@@ -229,7 +228,9 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
             recipient <- recipientsOf (DamagePart.ref part)
             Just n <- [amountFor context (DamagePart.quantity part) recipient]
             Monad.guard (n > 0)
-            pure (Event.damageEvent gs DamageKind.Noncombat dealt recipient (Integer.toNaturalSaturating n))
+            -- CR 615.12's "the damage can't be prevented" rides each event,
+            -- so it outlives no event this instruction deals.
+            pure (Event.damageEvent gs DamageKind.Noncombat dealt recipient (Integer.toNaturalSaturating n)) {DamageEvent.unpreventable = unpreventable}
         events = Replacement.oneEventPerRecipient aimed
         -- CR 120.4a, and BEFORE applyDamage's CR 120.4b, against the same
         -- pre-effect state every amount was read against.
@@ -933,9 +934,9 @@ search settle performManaAbility runSubgame resolving source controller legal (S
             cap = fmap evaluateCap quantity
             -- Search.top: how many of the library's top cards the card itself
             -- names (Assemble the Team), read once on the same board (CR
-            -- 608.2h). It narrows the look and nothing else: docs/decisions.md,
-            -- "Whether a search printed over a portion of a library searches
-            -- that library". The scenarios assemble-the-team-* are the proof.
+            -- 608.2h). It narrows the look and nothing else:
+            -- docs/decisions/whether-a-search-printed-over-a-portion-of-a-library-searches-that-library.md.
+            -- The scenarios assemble-the-team-* are the proof.
             printedTop = fmap evaluateCap top
             -- CR 608.2h: what a found card enters with (Search.counters, CR
             -- 122.6) is determined once, on the board the cap reads.
@@ -968,9 +969,8 @@ search settle performManaAbility runSubgame resolving source controller legal (S
           -- scenarios aven-mindcensor-* are the proof.
           --
           -- A printed portion (Search.top) is a second source for the same
-          -- cards, and the lesser of the two is searched: docs/decisions.md,
-          -- "What a replaced search leaves of a search printed over a
-          -- portion".
+          -- cards, and the lesser of the two is searched:
+          -- docs/decisions/what-a-replaced-search-leaves-of-a-search-printed-over-a-portion.md.
           portion <- State.gets $ \g ->
             let counts = Maybe.maybeToList printedTop <> Maybe.maybeToList (PlayerEffect.searchPortion searcher g)
              in if null counts then Nothing else Just (Set.fromList (List.genericTake (minimum counts) (Game.zoneMembers Zone.Library owner g)))
@@ -1153,7 +1153,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                 -- portion: enigma-sphinx-avatar-s-random-find-stays-in-aven-
                 -- mindcensor-s-top-four is the proof. Drawing up to the cap
                 -- leaves the completion below nothing.
-                let mayDecline zone = exactly || upTo || Maybe.isNothing cap || (isHidden zone && Filter.statesAQuality admits)
+                let mayDecline zone = exactly || upTo || (isHidden zone && Filter.statesAQuality admits)
                     randomCount
                       | any (\(zone, inZone) -> not (null inZone) && mayDecline zone) byZone =
                           min capHere <$> Game.choose (Prompt.ChooseNumber decider searcher resolving 0 NumberFloor.Least (Just capHere))
@@ -1177,18 +1177,20 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                 -- the searcher passed over in the zones that may NOT be
                 -- declined.
                 --
-                -- Only the FIRST of the three ways to decline is the rule's
+                -- Only the FIRST of the two ways to decline is the rule's
                 -- and so scoped to a hidden zone: CR 701.23b's "isn't required
                 -- to find" for a filter stating a quality. Search.upTo -- a
-                -- card's own "up to" -- and a search
-                -- stating no quantity are the CARD's own permissions, printed
-                -- over the whole instruction, so they hold in a public zone
-                -- too; CR 701.23d cannot force the second either, a search
-                -- stating no quantity not being one "simply for a quantity of
-                -- cards".
+                -- card's own "up to" or "any number of" -- is the CARD's own
+                -- permission, printed over the whole instruction, so it holds
+                -- in a public zone too. A search stating no count without it is
+                -- "all cards", which leaves a public zone's matches nothing to
+                -- decline: the scenarios extirpate-must-find-every-graveyard-
+                -- match-but-may-leave-the-hand-and-library-ones and its
+                -- Counterbore twin are the proof.
                 --
-                -- Both are proven over a PUBLIC zone, where the first disjunct
-                -- cannot answer for them: Bruna, Light of Alabaster's scenario
+                -- Search.upTo is proven over a PUBLIC zone, where the first
+                -- disjunct cannot answer for it: Bruna, Light of Alabaster's
+                -- scenario
                 -- (cr-701-3a-whole-card-bruna-light-of-alabaster-gathers-auras-
                 -- as-she-attacks.json) leaves a Pacifism in her graveyard
                 -- unchosen, and Ancient Vendetta's (cr-701-23a-whole-card-
@@ -1561,8 +1563,9 @@ choosePlayerAtRandom resolving source controller choice = do
 --
 -- CR 607.2d: a linked choice is also assigned to the source's record for the
 -- acquisition the resolving ability came with (CR 607.5), replacing an earlier
--- one and an empty pick clearing it: docs/decisions.md, "A linked choice made
--- again replaces the earlier one". The Zenos yae Galvus scenarios prove it.
+-- one and an empty pick clearing it:
+-- docs/decisions/a-linked-choice-made-again-replaces-the-earlier-one.md. The
+-- Zenos yae Galvus scenarios prove it.
 choosePermanents :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChoosePermanents.ChoosePermanents -> Game.Type.Game ()
 choosePermanents resolving source controller legal (ChoosePermanents.MkChoosePermanents choice slot pileChooser rest linked) = do
   candidates <- State.gets (\gs -> Slots.chosenCandidates legal resolving controller source gs choice)
@@ -1794,12 +1797,13 @@ rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
         pure (roller, n)
       -- Ricochet's "reroll to break ties, if necessary": the players tied for
       -- the lowest result reroll, each a fresh roll of the instruction's own
-      -- (CR 706.1), in APNAP order, until one is lowest (docs/decisions.md,
-      -- "Who rerolls Ricochet's tie"). Bounded by the tie alone: an answerer
-      -- that ties forever never ends it, as a die that did would not. Each
-      -- reroll is a roll a "whenever you roll" trigger sees. Each round is
-      -- judged among the `contenders` alone, the players the last tie left:
-      -- a standing result outside it neither wins nor ties, as the scenario
+      -- (CR 706.1), in APNAP order, until one is lowest
+      -- (docs/decisions/who-rerolls-ricochets-tie.md). Bounded by the tie
+      -- alone: an answerer that ties forever never ends it, as a die that did
+      -- would not. Each reroll is a roll a "whenever you roll" trigger sees.
+      -- Each round is judged among the `contenders` alone, the players the last
+      -- tie left: a standing result outside it neither wins nor ties, as the
+      -- scenario
       -- cr-706-1-the-players-tied-for-the-lowest-roll-reroll-until-one-is-lowest--bystander
       -- proves. Returns the renewed table and the lowest contenders.
       breakTies contenders current =
@@ -2009,8 +2013,8 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
   --
   -- Until a loss, each flip waits on the one before it, so none is flipped "at
   -- once" with another and the statements are read afresh per flip: Edgar wins
-  -- only the first (docs/decisions.md, "Which of Mirror March's flips Edgar's
-  -- statement reaches").
+  -- only the first
+  -- (docs/decisions/which-of-mirror-marchs-flips-edgars-statement-reaches.md).
   --
   -- Unprinted: a statement that the flipper wins every flip makes an
   -- until-loss flip CR 104.4b's loop, which is not detected; Parun.CardSpec's

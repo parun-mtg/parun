@@ -83,7 +83,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 614.5 / 616.1f: alice's Plagiarize hands bob's cycling draw to her, and her Unpredictable Cyclone replaces that draw: the cycling ability still causes it, exiling past a land and an instant to a creature card cast free",
-  "note": "See docs/decisions.md, \"Which spell or ability causes a gain or a draw a replacement substitutes\". Before #10535 the draw was Plagiarize's and alice drew the Forest.",
+  "note": "See docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md. Before #10535 the draw was Plagiarize's and alice drew the Forest.",
   "timeline": [
     {
       "do": {

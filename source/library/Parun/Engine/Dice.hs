@@ -85,10 +85,10 @@ rerollOffers reach sides natural modifiers =
 -- time ... by effects of cards like Wall of Fortune"): each reroll modifier
 -- reaching a permanent that is a die outside any roll, with the object stating
 -- it, the die, and the player who rerolls it -- the die's owner, who rolled it
--- (docs/decisions.md, "Who rolled a Die creature's die"). Only a modifier
--- reaching that die alone and stating no number, `rerollOffers`'s Nothing:
--- docs/decisions.md, "Whether Monitor Monitor rerolls a Die creature outside a
--- roll". One with no object behind it has no payer and is not offered.
+-- (docs/decisions/who-rolled-a-die-creatures-die.md). Only a modifier reaching
+-- that die alone and stating no number, `rerollOffers`'s Nothing:
+-- docs/decisions/whether-monitor-monitor-rerolls-a-die-creature-outside-a-roll.md.
+-- One with no object behind it has no payer and is not offered.
 shownDieRerolls :: GameState.GameState -> [(ObjectId.ObjectId, ModifiedRoll.ModifiedRoll, ObjectId.ObjectId, PlayerId.PlayerId)]
 shownDieRerolls gs =
   do

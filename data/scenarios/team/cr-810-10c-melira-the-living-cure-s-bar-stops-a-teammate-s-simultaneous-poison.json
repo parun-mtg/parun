@@ -72,7 +72,7 @@
       }
     }
   ],
-  "note": "A Two-Headed Giant game. Alice controls Melira, the Living Cure. Carol's Ichor Rats gives each player a poison counter as it enters, one placement each, simultaneously (CR 810.10). Melira turns alice's into one and bars more this turn, which bars bob too (CR 810.10c), and the bar meets the simultaneous sibling whichever order the players are settled in (docs/decisions.md, \"Whether simultaneous poison counters meet Melira, the Living Cure's bar\"). The team is on one either way; its pair seats Melira on the other teammate.",
+  "note": "A Two-Headed Giant game. Alice controls Melira, the Living Cure. Carol's Ichor Rats gives each player a poison counter as it enters, one placement each, simultaneously (CR 810.10). Melira turns alice's into one and bars more this turn, which bars bob too (CR 810.10c), and the bar meets the simultaneous sibling whichever order the players are settled in (docs/decisions/whether-simultaneous-poison-counters-meet-melira-the-living-cures-bar.md). The team is on one either way; its pair seats Melira on the other teammate.",
   "timeline": [
     {
       "do": {

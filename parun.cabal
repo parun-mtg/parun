@@ -904,6 +904,8 @@ library
     Parun.Codec.EachCardInHand
     Parun.Codec.EachCardInHandSpec
     Parun.Codec.Earthbend
+    Parun.Codec.Echo
+    Parun.Codec.EchoSpec
     Parun.Codec.Effect
     Parun.Codec.EffectSpec
     Parun.Codec.Emerge
@@ -1850,6 +1852,8 @@ library
     Parun.Codec.ScalingSpec
     Parun.Codec.Scenario
     Parun.Codec.ScenarioSpec
+    Parun.Codec.Schema
+    Parun.Codec.SchemaSpec
     Parun.Codec.Scope
     Parun.Codec.ScopeSpec
     Parun.Codec.Search
@@ -3135,6 +3139,7 @@ library
     Parun.Types.EachCardInGraveyard
     Parun.Types.EachCardInHand
     Parun.Types.Earthbend
+    Parun.Types.Echo
     Parun.Types.Effect
     Parun.Types.Emerge
     Parun.Types.Emperors

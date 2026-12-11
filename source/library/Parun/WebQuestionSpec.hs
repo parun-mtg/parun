@@ -28,6 +28,7 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.ManaType as Codec.ManaType
 import qualified Parun.Codec.Reply as Codec.Reply
+import qualified Parun.CrewSpec as CrewSpec
 import qualified Parun.Engine.Action as Engine.Action
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Departure as Departure
@@ -39,6 +40,7 @@ import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Resolve.Common as Resolve.Common
+import qualified Parun.Engine.Resolve.Effect as Resolve.Effect
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Subtype as Engine.Subtype
@@ -80,11 +82,13 @@ import qualified Parun.Types.CounterKindFor as CounterKindFor
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.Decider as Decider
+import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Dividing as Dividing
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
@@ -133,6 +137,7 @@ import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
+import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Stop as Stop
 import qualified Parun.Types.Subtype as Subtype
@@ -443,6 +448,28 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack "title=\"Loyalty\">5</span>") page) "loyalty is its counters"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "5 loyalty") page)) "not a badge too"
 
+  Spec.it s "CR 208.3 an uncrewed Vehicle's tile shows its printed power and toughness muted, a crewed one its own" $ do
+    dreadnought <- S.printingOf s registry "Consulate Dreadnought"
+    hillGiant <- S.printingOf s registry "Hill Giant"
+    blindSpot <- S.printingOf s registry "Blind-Spot Giant"
+    let (vehicle, _, board) = CrewSpec.board dreadnought [blindSpot, hillGiant]
+        pageOf gs = Html.toText (Question.Web.view Wording.unnamed (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) Question.Web.blank)
+        printed = Text.pack "<span class=\"pt printed\" title=\"Printed power and toughness: it has none until it's a creature\">7/11</span>"
+        uncrewed = pageOf board
+        crewed = pageOf (CrewSpec.crewWith S.identityAnswer vehicle board)
+        faceDown = pageOf board {GameState.objects = Map.adjust (\o -> o {Object.facing = Facing.faceDown FaceDownReason.Manifested}) vehicle (GameState.objects board)}
+        inHand = pageOf (fst (S.handOne dreadnought (Setup.emptyGame S.bothPlayers)))
+    Spec.assertBool s (Text.isInfixOf printed uncrewed) "uncrewed, its printed 7/11 muted"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "printed 7/11") uncrewed) "read aloud as printed"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"pt\" title=\"Power and toughness, base 7/11\">7/11</span>") crewed) "crewed, its own 7/11"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "pt printed") crewed)) "crewed, nothing muted"
+    -- CR 708.2: a face-down permanent is a 2/2 creature, never the hidden card's numbers.
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "7/11") faceDown)) "face down, not the card's 7/11"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "\">2/2</span>") faceDown) "face down, a 2/2"
+    -- CR 208.3's second sentence: off the battlefield the card has its numbers.
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"pt\" title=\"Power and toughness, base 7/11\">7/11</span>") inHand) "in a hand, its 7/11"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "pt printed") inHand)) "in a hand, nothing muted"
+
   Spec.it s "the kinds no scenario answers yet have forms too, a companion by its name" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     lutri <- S.printingOf s registry "Lutri, the Spellchaser"
@@ -738,11 +765,13 @@ spec s registry = Spec.describe s "WebQuestion" $ do
 
   Spec.it s "a zone's chip draws its icon, its name read aloud" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
-    let (_, gs) = S.addObjectIn Zone.Graveyard bears S.alice (inMain (Setup.emptyGame S.bothPlayers))
+    let (_, gs1) = S.addObjectIn Zone.Graveyard bears S.alice (inMain (Setup.emptyGame S.bothPlayers))
+        (_, gs) = S.addObjectIn Zone.Ante bears S.alice gs1
         marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
         page = Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor S.alice gs)
         chips = fmap (\summary -> (Html.spoken summary, glyphs summary)) (Html.elements (Text.pack "summary") page)
     Spec.assertEqWith s "the graveyard's chip" (filter (Text.isPrefixOf (Text.pack "Graveyard") . fst) chips) [(Text.pack "Graveyard1", [Text.pack "#ui-graveyard"])]
+    Spec.assertEqWith s "the ante's chip" (filter (Text.isPrefixOf (Text.pack "Ante") . fst) chips) [(Text.pack "Ante1", [Text.pack "#ui-ante"])]
 
   Spec.it s "CR 702.29a a keyword's ability is offered and stacked by its keyword, Irrigated Farmland's \"Cycling {2}\"" $ do
     farmland <- S.printingOf s registry "Irrigated Farmland"
@@ -2166,6 +2195,36 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     has "<div class=\"teammates\">"
     has "<span class=\"count team\" title=\"On Team 2 (CR 808.1)\"><span class=\"k\">Team 2</span></span>"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "teammate") (Html.toText (Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor S.carol start))))) "no team, no teammate"
+
+  -- CR 904.2a / 904.12b through Setup.newGame: carol alone brings a scheme
+  -- deck, then everyone does (Supervillain Rumble), then nobody does in a
+  -- game of two teams. Each seat head, as alice sees it, holds the Archenemy chip
+  -- in its team's place, or its team's chip.
+  Spec.it s "CR 904.2a the archenemy's seat head names it the archenemy, the others their team" $ do
+    forest <- S.printingOf s registry "Forest"
+    look <- S.printingOf s registry "Look Skyward and Despair"
+    let plain = Deck.fromCards (Map.singleton forest 20)
+        schemer = plain {Deck.sideDecks = Map.singleton SideDeck.Scheme (Map.singleton look 2)}
+        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
+        started setup decks = S.runPure S.identityAnswer setup (Setup.newGame (Resolve.Effect.performHandAction Resolve.Common.noSubgame) decks)
+        three alices bobs carols = started (Setup.emptyGame S.threePlayers) ((S.alice, alices) :| [(S.bob, bobs), (S.carol, carols)])
+        teams = Teams.MkTeams (Map.fromList [(S.alice, TeamId.MkTeamId 0), (S.bob, TeamId.MkTeamId 1)])
+        teamed =
+          let gs = Setup.emptyGame S.bothPlayers
+           in started (gs {GameState.match = (GameState.match gs) {MatchScope.settings = (MatchScope.settings (GameState.match gs)) {GameSettings.teams = teams}}}) ((S.alice, plain) :| [(S.bob, plain)])
+        -- Each seat head's chip naming its side, in page order: the
+        -- archenemy's, its team's, or neither.
+        chips gs =
+          fmap
+            ( \head' ->
+                if Text.isInfixOf (Text.pack "<span class=\"count archenemy\" title=\"An archenemy, who sets a scheme in motion on each of their turns (CR 904.2a, 904.9)\"><span class=\"k\">") head' && Text.isInfixOf (Text.pack "</svg> Archenemy</span>") head'
+                  then "Archenemy"
+                  else if Text.isInfixOf (Text.pack "class=\"count team\"") head' then "Team" else "neither"
+            )
+            (drop 1 (Text.Extra.splitOn ('<' :| "div class=\"seat-head") (Html.toText (Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor S.alice gs)))))
+    Spec.assertEqWith s "carol the archenemy, bob and alice the other team" (chips (three plain plain schemer)) ["Archenemy", "Team", "Team"]
+    Spec.assertEqWith s "CR 904.12b every player an archenemy" (chips (three schemer schemer schemer)) ["Archenemy", "Archenemy", "Archenemy"]
+    Spec.assertEqWith s "two teams and no archenemy" (chips teamed) ["Team", "Team"]
 
 -- | The sheet's Oracle text (Card.oracle) of the one battlefield object named,
 -- as the stop's active player reads it.

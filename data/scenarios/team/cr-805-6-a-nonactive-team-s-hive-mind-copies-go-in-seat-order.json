@@ -74,7 +74,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 805.6 a nonactive team's Hive Mind copies go in seat order, unasked",
-  "note": "Shared team turns, alice and bob against carol and dave. Alice casts Threaten on carol's Hill Giant, and dave's Hive Mind has bob, carol and dave copy it: bob first, the active team's only copier, then carol's team in seat order, carol before dave, with no prompt (docs/decisions.md, \"Whether a nonactive team names its players' order\"); a prompt would be unscheduled and fail the run. The copies resolve dave's, carol's, bob's, then the original, and Hill Giant passes to each controller in turn.",
+  "note": "Shared team turns, alice and bob against carol and dave. Alice casts Threaten on carol's Hill Giant, and dave's Hive Mind has bob, carol and dave copy it: bob first, the active team's only copier, then carol's team in seat order, carol before dave, with no prompt (docs/decisions/whether-a-nonactive-team-names-its-players-order.md); a prompt would be unscheduled and fail the run. The copies resolve dave's, carol's, bob's, then the original, and Hill Giant passes to each controller in turn.",
   "timeline": [
     {
       "do": {

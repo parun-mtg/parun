@@ -76,5 +76,5 @@ Finished 2026-12-08.
   #11544's figures come from the tracker's run record. The finish unit's is on
   its own PR. Wall clock for the run: not recorded. Weekly quota: not
   recorded.
-- Owner review: none. No `docs/decisions.md` entry or wire-format change was
+- Owner review: none. No `docs/decisions/` entry or wire-format change was
   recorded in the unit PRs.

@@ -51,6 +51,7 @@ codec = Fields.object $ do
   recipientCardTypes <- Fields.defaulted "recipientCardTypes" Set.empty (Common.set CardType.codec) DamageEvent.recipientCardTypes
   recipientController <- Fields.defaulted "recipientController" Nothing (Common.maybe PlayerId.codec) DamageEvent.recipientController
   kind <- Fields.required "kind" DamageKind.codec DamageEvent.kind
+  unpreventable <- Fields.defaulted "unpreventable" False Common.boolean DamageEvent.unpreventable
   pure
     DamageEvent.MkDamageEvent
       { DamageEvent.source = source,
@@ -73,5 +74,6 @@ codec = Fields.object $ do
         DamageEvent.dealtByTargets = dealtByTargets,
         DamageEvent.recipientCardTypes = recipientCardTypes,
         DamageEvent.recipientController = recipientController,
-        DamageEvent.kind = kind
+        DamageEvent.kind = kind,
+        DamageEvent.unpreventable = unpreventable
       }

@@ -41,7 +41,8 @@
                       "searcher": {
                         "type": "Relative",
                         "value": "You"
-                      }
+                      },
+                      "upTo": true
                     }
                   }
                 ]

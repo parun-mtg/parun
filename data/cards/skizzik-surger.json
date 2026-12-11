@@ -8,22 +8,24 @@
         {
           "type": "Echo",
           "value": {
-            "components": [
-              {
-                "type": "Sacrifice",
-                "value": {
-                  "count": {
-                    "type": "Fixed",
-                    "value": 2
-                  },
-                  "whichPermanents": {
-                    "type": "HasCardType",
-                    "value": "Land"
+            "cost": {
+              "components": [
+                {
+                  "type": "Sacrifice",
+                  "value": {
+                    "count": {
+                      "type": "Fixed",
+                      "value": 2
+                    },
+                    "whichPermanents": {
+                      "type": "HasCardType",
+                      "value": "Land"
+                    }
                   }
                 }
-              }
-            ],
-            "mana": []
+              ],
+              "mana": []
+            }
           }
         }
       ],

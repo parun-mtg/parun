@@ -69,8 +69,8 @@ data Search = MkSearch
     -- (Parun.Types.SearchPlace), and the one count covers the union.
     outsideTheGame :: Bool,
     -- | How many cards the search may find, or 'Nothing' where the printed
-    -- instruction states no count at all -- Mana Severance's "any number of land
-    -- cards".
+    -- instruction states no count at all -- Extirpate's "all cards", or, beside
+    -- `upTo`, Mana Severance's "any number of land cards".
     --
     -- A Maybe rather than a Quantity arm: CR 701.23a's find is bounded by what
     -- the zone holds, and "any number" is the ABSENCE of a count rather than a
@@ -79,11 +79,10 @@ data Search = MkSearch
     -- search turns into a cap of zero, so an unbounded arm there would be
     -- indistinguishable from an unevaluable one at every other call site.
     --
-    -- Unbounded does not mean mandatory. CR 701.23b still governs a search
-    -- stating a quality, so Mana Severance may find none of the lands it can see;
-    -- CR 701.23d's "simply for a quantity of cards" cannot reach a search that
-    -- states no quantity, so an unbounded search never completes its answer from
-    -- the cards it passed over.
+    -- "All" does not mean mandatory everywhere. CR 701.23b still governs a
+    -- hidden zone searched for a stated quality, so Extirpate may leave a match
+    -- in the library or hand, though never in the graveyard (CR 701.23b's
+    -- Splinter example).
     quantity :: Maybe Quantity.Quantity,
     filter :: Filter.Filter Keyword.Keyword,
     -- | CR 701.23h: the descriptions of several search instructions before one
@@ -109,10 +108,10 @@ data Search = MkSearch
     -- search is not "simply for a quantity of cards".
     --
     -- A Bool beside the Quantity rather than a Quantity arm: "up to" is a
-    -- permission attached to a count, not a different count. An unbounded "any
-    -- number of cards" is the other axis, and is spelled by the absence of the
-    -- count itself -- over which this flag is unobservable, both readings
-    -- landing in CR 701.23b's branch.
+    -- permission attached to a count, not a different count. Beside no count it
+    -- is "any number of", against "all": the permission holds in a public zone
+    -- too, where "all" leaves nothing to decline -- Surgical Extraction against
+    -- Extirpate.
     upTo :: Bool,
     destination :: SearchDestination.SearchDestination,
     -- | CR 122.6: the counters a found card enters the battlefield with, said by

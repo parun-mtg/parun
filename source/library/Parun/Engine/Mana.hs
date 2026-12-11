@@ -1810,11 +1810,11 @@ partitionLoss replaced = Either.partitionEithers . fmap (\unit -> maybe (Right u
 -- effect applies wherever two would make the mana different types (Ozai, the
 -- Phoenix King beside Horizon Stone), in APNAP order. ONE choice per set of
 -- types on offer and not one per unit, the loss being one event
--- (docs/decisions.md, "Two "that mana becomes" replacements are chosen between
--- once for the pool"). Elided at one type, the effects being indistinguishable.
+-- (docs/decisions/two-that-mana-becomes-replacements-are-chosen-between-once-for-the-pool.md).
+-- Elided at one type, the effects being indistinguishable.
 -- Prompt.ChooseManaType carries it, the type being all that tells the effects
--- apart, with the object whose effect is offered first as its source. The
--- APNAP order is a FENCE: no assertion tells two players' choices apart.
+-- apart, with the object whose effect is offered first as its source. The APNAP
+-- order is a FENCE: no assertion tells two players' choices apart.
 chooseLossReplacements :: [(PlayerId.PlayerId, [ManaUnit.ManaUnit])] -> Game.Type.Game LossChoices
 chooseLossReplacements atRisk = do
   gs <- State.get
@@ -2395,10 +2395,11 @@ supplyOf admitting unit =
 -- A UNION over the applicable clauses, with no CR 613.11 timestamp ordering,
 -- because a union has nothing to order: two clauses that permit different types
 -- are not in conflict, so neither running first changes the answer. Two clauses
--- that both said "only" of the same mana would each be permitting what the other
--- forbids, and the union is the reading that keeps CR 101.2 out of it -- an
--- "only" clause names types the mana may be spent as rather than saying "can't".
--- docs/synthetic-readings.md, "How two only-clauses about spending one mana combine".
+-- that both said "only" of the same mana would each be permitting what the
+-- other forbids, and the union is the reading that keeps CR 101.2 out of it --
+-- an "only" clause names types the mana may be spent as rather than saying
+-- "can't".
+-- docs/synthetic-readings/how-two-only-clauses-about-spending-one-mana-combine.md.
 -- The scenario "CR 609.4b two only-clauses about one red mana each permit their
 -- own type" proves it on Celestial Dawn and Synthetic Verdant Prism.
 spendableAs :: [SpendManaAsThough.SpendManaAsThough] -> Set.Set ProductionTag.ProductionTag -> ManaType.ManaType -> Set.Set ManaType.ManaType
@@ -2465,8 +2466,8 @@ anyTypeDemand = (ofTypes everyManaType) {demandGeneric = True}
 -- why this widens rather than deleting the demand outright -- a demand nothing
 -- constrains would spend a non-snow mana on {S}.
 --
--- A rider beside Celestial Dawn's only-clause: docs/decisions.md, "How a mana of
--- any type rider combines with an only-clause".
+-- A rider beside Celestial Dawn's only-clause:
+-- docs/decisions/how-a-mana-of-any-type-rider-combines-with-an-only-clause.md.
 --
 -- CR 609.4b's "as though it were mana of any color" is not relaxed here: it
 -- speaks about the mana its filter names (Draugr Necromancer's "mana from snow
@@ -3251,11 +3252,11 @@ canPayCommitting subject capacity spending pid committed committedEnergy claimed
 -- CR 119.4b: where an effect says `pid` can't pay life toward this subject's
 -- cost (PlayerEffect.prohibitsPayingLife), only a cost committing none is
 -- payable. A Phyrexian symbol's life is committed too by the time a cast or an
--- activation asks (`completions`, `announce`), so CR 601.2b's offer refuses
--- its life route here; the mana abilities paying for the cost keep their own
+-- activation asks (`completions`, `announce`), so CR 601.2b's offer refuses its
+-- life route here; the mana abilities paying for the cost keep their own
 -- subjects and their own life. data/scenarios/cant-pay-life proves it. The
--- board is read as the cast is proposed, not after the window (docs/decisions.md,
--- "Whether a mana ability that would remove Karn's Sylex reopens the life route").
+-- board is read as the cast is proposed, not after the window
+-- (docs/decisions/whether-a-mana-ability-that-would-remove-karns-sylex-reopens-the-life-route.md).
 --
 -- `costClauses` is costClausesFor's answer for the subject on `gs`.
 canPayCommittingGiven :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> Bool

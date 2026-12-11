@@ -103,8 +103,9 @@ spec s registry =
           -- At range 1 apiece no emperor reaches another, so only the edge is wrong.
           Spec.assertEqWith s "CR 809.2 seat 0, at range 1, names itself" (Seating.misseated (withRanges [0, 0, 0, 1, 1, 1] [0, 4])) (Just (seat 0))
 
-        -- CR 809.2 / 809.6, decisions.md "The middle seat of an even-sized Emperor
-        -- team": two teams of four. Either centre seat is the middle; the edge isn't.
+        -- CR 809.2 / 809.6,
+        -- docs/decisions/the-middle-seat-of-an-even-sized-emperor-team.md: two
+        -- teams of four. Either centre seat is the middle; the edge isn't.
         Spec.it s "CR 809.6 an even-sized team's emperor sits in either centre seat" $ do
           Spec.assertEqWith s "seats 1 and 5, each its team's second seat, start" (fmap Seating.misseated (emperorGame [0, 0, 0, 0, 1, 1, 1, 1] [1, 5])) (Just Nothing)
           Spec.assertEqWith s "seat 3, team 0's edge, is refused" (fmap Seating.misseated (emperorGame [0, 0, 0, 0, 1, 1, 1, 1] [3, 5])) Nothing

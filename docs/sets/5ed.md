@@ -57,11 +57,13 @@ Finished 2026-11-04.
   counted: #6038 (19.0M), #6058 (15.6M), #6049 (14.3M). Wall clock ~30h. Unit 10 left no log entry; a session failing
   after #6078's merge left another written up afterwards.
 - Owner review:
-  - #6058: decisions.md "Whether assigning no combat damage beats assigning
-    toughness", an open call against Narod's 2024-11-08 playtest ruling.
+  - #6058:
+    `docs/decisions/whether-assigning-no-combat-damage-beats-assigning-toughness.md`,
+    an open call against Narod's 2024-11-08 playtest ruling.
   - #6057: Confusion in the Ranks counts Kindred as a shared type (CR 205.2a).
-  - #6038: decisions.md "Whether damage a replacement adds joins a division
-    already owed"; a contested shield can be asked twice.
+  - #6038:
+    `docs/decisions/whether-damage-a-replacement-adds-joins-a-division-already-owed.md`;
+    a contested shield can be asked twice.
   - #6049, #6053: new `ChooseReplacement` prompts with no consequence on alike
     shields and two Island Sanctuaries, asked rather than elided.
   - Breaking wire: #6008 (`whosePhase`), #6015 (`MilledThisTurn`), #6016

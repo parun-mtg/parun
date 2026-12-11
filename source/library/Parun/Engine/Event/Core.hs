@@ -307,7 +307,7 @@ transformSource oid = do
 --
 -- The loss it records and returns is the settled one, carrying ByPayment, which
 -- is what Font of Agonies counts and Plague of Vermin's "life they paid this
--- way" reads: docs/decisions.md, "How much life a replaced payment pays".
+-- way" reads: docs/decisions/how-much-life-a-replaced-payment-pays.md.
 payLife :: Settle.Settle -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game Natural.Type.Natural
 payLife settle pid n = do
   settled <- resolveLifeLoss settle LifeLossCause.ByPayment pid n
@@ -445,8 +445,8 @@ turnFaceUpByEffect pid oid = do
 
 -- CR 614.1a / Illusionary Mask's "instead it's turned face up": a status the
 -- face-down permanent carries (FaceDownState.turnsUpBefore) names no player, so
--- its controller turns it, CR 708.7's player. Per docs/decisions.md, "Who turns
--- up a creature Illusionary Mask's effect turns face up".
+-- its controller turns it, CR 708.7's player. Per
+-- docs/decisions/who-turns-up-a-creature-illusionary-masks-effect-turns-face-up.md.
 turnFaceUpByStatus :: ObjectId.ObjectId -> Game.Type.Game ()
 turnFaceUpByStatus oid = do
   gs <- State.get
@@ -813,9 +813,10 @@ applyPicked settle asOf batch diverting allowances applied prevented exiledBy sh
   --
   -- A cover that moved its half nowhere (Harm's Way aimed at the recipient
   -- already being hit) is no split: the halves rejoin at once and continue as
-  -- the one event docs/decisions.md's "Whether one instruction naming a
-  -- recipient twice deals one damage event" makes them, so a flat bonus
-  -- applies once (CR 614.5). Proved by the scenarios
+  -- the one event
+  -- docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md
+  -- makes them, so a flat bonus applies once (CR 614.5). Proved by the
+  -- scenarios
   -- harms-way-back-onto-its-recipient-takes-pyromancers-gauntlet-once-*.
   --
   -- Halves that land together LATER, each moved there by its own row, are
@@ -1501,9 +1502,9 @@ apply settle batch applied batchPrevented candidate event =
             --
             -- CR 614.1c / 609.1: the sacrifice is the effect of the entering
             -- permanent's own ability, its controller's (candidateCause), never
-            -- the spell that put it there -- so Tamiyo, Collector of Tales stops
-            -- none of it. See docs/decisions.md, "Which spell or ability causes
-            -- a gain or a draw a replacement substitutes".
+            -- the spell that put it there -- so Tamiyo, Collector of Tales
+            -- stops none of it. See
+            -- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
             Caused.causedBy (Caused.candidateCause candidate) (sacrificeIn settle cause Nothing (fmap ((,) controller) (Set.toAscList chosen)))
             -- "That many": the permanents CHOSEN, which is also the permanents
             -- sacrificed -- every member was on the battlefield under this
@@ -3342,7 +3343,7 @@ apply settle batch applied batchPrevented candidate event =
       -- kept because the CR states it: no board observes it, since the look
       -- changes no hand size Quantum Riddler reads, and one card is under Alms
       -- Collector's threshold.
-      -- See docs/decisions.md, "Which draw is the first one drawn in a draw step".
+      -- See docs/decisions/which-draw-is-the-first-one-drawn-in-a-draw-step.md.
       DrawRewrite.KeepOneOfTopThenDraw quantity -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
@@ -3475,9 +3476,9 @@ apply settle batch applied batchPrevented candidate event =
     -- already applied off it -- Pokey's ruling, "the nonsense stops there" --
     -- and a flip row such as Krark's Thumb no longer applies to it. The Thumb's
     -- extra coins become extra dice, of which one is still kept. One "you may"
-    -- for the whole event: docs/decisions.md, "Whether Pokey's swap is one
-    -- choice for the units a replacement added". `flipOneCoin` throws the roll
-    -- it settles to and reads the face back.
+    -- for the whole event:
+    -- docs/decisions/whether-pokeys-swap-is-one-choice-for-the-units-a-replacement-added.md.
+    -- `flipOneCoin` throws the roll it settles to and reads the face back.
     (ReplacementEffect.InstructionR row, ProposedEvent.WouldThrow throw) -> case InstructionR.rewrite row of
       InstructionRewrite.Scaled scaling -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
@@ -3765,8 +3766,8 @@ apply settle batch applied batchPrevented candidate event =
           Replacement.consume identity_
           gs <- State.get
           let matched lot = Replacement.reachesLot pat lot && Replacement.matchesTokenLot gs (Replacement.candidateContext gs candidate) (TokenPattern.whatToken pat) pid lot
-              -- Each token of a scaled lot is its own die: docs/decisions.md,
-              -- "Whether Die creatures a doubled creation makes share a die".
+              -- Each token of a scaled lot is its own die:
+              -- docs/decisions/whether-die-creatures-a-doubled-creation-makes-share-a-die.md.
               scaleLot factor lot
                 | matched lot = lot {TokenLot.count = Replacement.scale gs candidate factor (TokenLot.count lot)}
                 | otherwise = lot
@@ -3789,8 +3790,7 @@ apply settle batch applied batchPrevented candidate event =
                 -- The token's own card is the copied permanent's, CreateCopy's
                 -- pairing. No pick, or a pick with no card behind it, swaps
                 -- nothing. The swap drops a replaced copy effect's exceptions:
-                -- docs/decisions.md, "Whether a replaced copy effect's
-                -- exceptions reach Mirrormind Crown's copies".
+                -- docs/decisions/whether-a-replaced-copy-effects-exceptions-reach-mirrormind-crowns-copies.md.
                 Just (TokenPlus.InsteadCopies _) -> case picked >>= \src -> (,) src <$> Copy.copiedTokenCard src gs of
                   Just (src, card) -> fmap (swapFor card (Just ((Copy.copiedToken src gs) {TokenCopy.values = Copy.copiedSnapshot src gs}))) scaled
                   Nothing -> scaled
@@ -3829,13 +3829,13 @@ apply settle batch applied batchPrevented candidate event =
     -- for the next step to actually begin (StoredEffects.pendingSkipEffects), where
     -- pendingReplacementEffects' drains would run them at once.
     --
-    -- CR 733.3: a skip whose source has one queued already, at the same turns to
-    -- come and floating replacement rows, is a repeated state, every seat
+    -- CR 733.3: a skip whose source has one queued already, at the same turns
+    -- to come and floating replacement rows, is a repeated state, every seat
     -- between having skipped too; a lap that spent a row (Meditate) is not. The
     -- active player, or the first involved player in turn order from them, must
     -- break the loop, so that player declines unasked; another is still asked.
-    -- The active player is the one whose turn last ended (docs/decisions.md,
-    -- "Who is the active player while a turn is skipped").
+    -- The active player is the one whose turn last ended
+    -- (docs/decisions/who-is-the-active-player-while-a-turn-is-skipped.md).
     (ReplacementEffect.PhaseR (PhaseR.MkPhaseR _ (PhaseRewrite.MaySkipFor effects)), ProposedEvent.WouldBeginPhase _ pid) -> do
       gs <- State.get
       let decider = Maybe.fromMaybe pid (ReplacementCandidate.controller candidate)
@@ -4085,10 +4085,9 @@ apply settle batch applied batchPrevented candidate event =
 -- the containing event began. CR 616.1g recognizes an entry like this as an
 -- event CONTAINED within another rather than a second member of the batch, but
 -- speaks only to the ORDER the two events' effects are chosen in, not to which
--- board each collects from. That a contained event keeps its own footing is this
--- engine's reading, resting on CR 614.12; no rule states it outright.
--- docs/decisions.md, "Which board an entry inside a batch collects replacement
--- effects from".
+-- board each collects from. That a contained event keeps its own footing is
+-- this engine's reading, resting on CR 614.12; no rule states it outright.
+-- docs/decisions/which-board-an-entry-inside-a-batch-collects-replacement-effects-from.md.
 runEntry :: Settle.Settle -> Maybe Zone.Zone -> Maybe EntryOrigin.EntryOrigin -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game (Maybe EntryRefusal.EntryRefusal)
 runEntry settle diverting origin given oid = do
   -- CR 608.2f / 614.12: inside one action (`together`), what an EARLIER call
@@ -6292,9 +6291,9 @@ drawInstructionReturning settle first spent pid n = do
 -- CR 121.4's (Maralen of the Mornsong's 2008-04-01 rulings say both). The ONE
 -- gate every draw passes -- the draw step's, an effect's, one made in another's
 -- place -- since each is CR 121.2's individual draws. data/scenarios/cant-draw
--- proves each. An opening hand's draw passes it unasked (docs/decisions.md,
--- "Whether a vanguard's draw prohibition reaches the opening hand"), proved by
--- Parun.VanguardSpec's Maralen of the Mornsong Avatar case.
+-- proves each. An opening hand's draw passes it unasked
+-- (docs/decisions/whether-a-vanguards-draw-prohibition-reaches-the-opening-hand.md),
+-- proved by Parun.VanguardSpec's Maralen of the Mornsong Avatar case.
 drawCardSpentReturning :: DrawKind.DrawKind -> Settle.Settle -> Set.Set CandidateId.CandidateId -> PlayerId.PlayerId -> Game.Type.Game (Maybe ObjectId.ObjectId)
 drawCardSpentReturning kind settle spent pid = do
   let prohibited who = if kind == DrawKind.OpeningHand then pure False else State.gets (PlayerEffect.prohibitsDrawing who)

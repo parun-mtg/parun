@@ -4565,10 +4565,11 @@ announcedTopSpec s registry = Spec.describe s "CR 401.5" $ do
     Spec.assertBool s (not (sacrificed goblins after)) "Snoop had no ability of the Prospector during the payment"
     Spec.assertEqWith s "the Piker became cast" (fmap (\oid -> Game.namesOf oid after) (TurnRegisters.stack (GameState.turn after))) [Set.singleton (CardName.MkCardName (Text.pack "Goblin Piker"))]
     Spec.assertEqWith s "and the mark is gone with the window" (Scratch.announcedTops (GameState.scratch after)) Nothing
-  -- The same hold-back, read by Vampire Nocturnus (the docs/decisions.md entry
-  -- "Whether a library's held-back top card is its top card"). Leafkin Avenger
-  -- tells: it adds {G}{G} for Grizzly Bears' {1}{G} exactly when Nocturnus has
-  -- +2/+1, and {G} otherwise, leaving the Forest to pay the rest.
+  -- The same hold-back, read by Vampire Nocturnus
+  -- (docs/decisions/whether-a-librarys-held-back-top-card-is-its-top-card.md).
+  -- Leafkin Avenger tells: it adds {G}{G} for Grizzly Bears' {1}{G} exactly
+  -- when Nocturnus has +2/+1, and {G} otherwise, leaving the Forest to pay the
+  -- rest.
   let nocturnusBoard :: (Stack.HasCallStack) => [(String, String)] -> [(String, String)] -> Board.Board
       nocturnusBoard library held =
         let alice =

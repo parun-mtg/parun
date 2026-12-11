@@ -41,7 +41,8 @@ normalise name =
 -- Omnipotent, "Kiora" for Kiora of Fire and Ashes), its first and last words
 -- for a name of three or more ("Captain Kirk" for Captain James T. Kirk), such
 -- a name less a closing regnal numeral ("King Darien" for King Darien XLVIII), and
--- "this creature" and
+-- the words before " of " when two or more ("Jedit Ojanen" for Jedit Ojanen of
+-- Efrava), "this creature" and
 -- its siblings, which Oracle text uses
 -- for the same thing on newer cards (CR 700.7). A named character's "he",
 -- "she" or "him" is written "it", the pronoun the renderer gives the source
@@ -54,6 +55,10 @@ selfReferences name text =
       epithet separator =
         let (before, after) = Text.Extra.breakOn (Text.pack separator) full
          in if Text.null after || Text.any (== ' ') before then Text.empty else before
+      -- A name of two or more words before " of ": "Jedit Ojanen" for Jedit Ojanen of Efrava.
+      beforeOf =
+        let (before, after) = Text.Extra.breakOn (Text.pack " of ") full
+         in if Text.null after || length (Text.words before) < 2 then Text.empty else before
       titled = case Text.words short of
         title : _ : rest | Just (_, final) <- List.unsnoc rest -> Text.unwords [title, final]
         _ -> Text.empty
@@ -61,7 +66,7 @@ selfReferences name text =
         Just (rest@(_ : _ : _), numeral) | Text.all (\x -> elem x "ivxlc") numeral -> Text.unwords rest
         _ -> Text.empty
       nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme"]
-      named = List.foldl' (\t needle -> replaceWord needle (Text.pack "~") t) text ([full, short, titled, regnal, epithet " the ", epithet " of "] <> nouns)
+      named = List.foldl' (\t needle -> replaceWord needle (Text.pack "~") t) text ([full, short, titled, regnal, beforeOf, epithet " the ", epithet " of "] <> nouns)
    in List.foldl' (\t pronoun -> replaceWord pronoun (Text.pack "it") t) named (fmap Text.pack ["he", "she", "him"])
 
 -- | Every occurrence of the needle standing as whole words replaced, so a card

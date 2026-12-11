@@ -3713,14 +3713,14 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.Destroy {} -> False
         Effect.Sacrifice {} -> False
         -- CR 701.3b: an attach to a fixed destination where no move would do
-        -- anything -- the Equipment destroyed or animated in response (CR 301.5c),
-        -- or already on that host (docs/decisions.md, "Whether an attach to the host
-        -- it is already on can be chosen"). The movers and destinations are the
-        -- executing arms' own reads, judged by Event.attach's Attach.moveFor.
-        -- data/scenarios/magitek-scythe's "offers no attach" scenarios prove Attach,
-        -- and data/scenarios/aura's "sigarda-s-aid-offers-no-attach" AttachBound;
-        -- AttachAsThoughCreature is a regression fence, no printed "may" in
-        -- data/cards reaching it.
+        -- anything -- the Equipment destroyed or animated in response (CR
+        -- 301.5c), or already on that host
+        -- (docs/decisions/whether-an-attach-to-the-host-it-is-already-on-can-be-chosen.md).
+        -- The movers and destinations are the executing arms' own reads, judged
+        -- by Event.attach's Attach.moveFor. data/scenarios/magitek-scythe's
+        -- "offers no attach" scenarios prove Attach, and data/scenarios/aura's
+        -- "sigarda-s-aid-offers-no-attach" AttachBound; AttachAsThoughCreature
+        -- is a regression fence, no printed "may" in data/cards reaching it.
         Effect.Attach slot ->
           let destinations = case fmap Foldable.toList (Slots.slotGroup slot resolving gs) of
                 Just group@(_ : _) -> fmap Recipient.ToObject group
@@ -3938,12 +3938,13 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- face-down permanent, so CR 608.2b drops a face-up one first.
         -- A slot naming nobody is never impossible, the haddock's invariant.
         --
-        -- CR 701.40g and 701.58g: a permanent that would be revealed and left face
-        -- down can be CHOSEN to turn up (Bustle's "may", which reveals it) but is a
-        -- cost that cannot be paid, Etrata, Deadly Fugitive's ruling of 2024-02-02.
-        -- The scenario etrata-deadly-fugitive-exiles-a-face-down-sorcery-it-cannot-turn-up-and-offers-it-free
-        -- proves it. A face-up permanent is unpayable too: docs/decisions.md,
-        -- "Whether Etrata's ability exiles a creature already turned face up".
+        -- CR 701.40g and 701.58g: a permanent that would be revealed and left
+        -- face down can be CHOSEN to turn up (Bustle's "may", which reveals it)
+        -- but is a cost that cannot be paid, Etrata, Deadly Fugitive's ruling
+        -- of 2024-02-02. The scenario
+        -- etrata-deadly-fugitive-exiles-a-face-down-sorcery-it-cannot-turn-up-and-offers-it-free
+        -- proves it. A face-up permanent is unpayable too:
+        -- docs/decisions/whether-etratas-ability-exiles-a-creature-already-turned-face-up.md.
         Effect.TurnFaceUp ref ->
           let named = Slots.objectRefObjects legal resolving controller source gs ref
               staysDown target = case asked of
@@ -4368,12 +4369,12 @@ bindEarthbentLand resolving land gs =
 -- GainAbility per activated ability each lender has now, CR 305.6 intrinsic
 -- ones among them, and one GainLentKeyword per keyword it lends, so the
 -- receiver is "with" it (CR 702.1d; Quicksilver Elemental's rulings) and keeps
--- them after the lender leaves (docs/decisions.md, "A resolving lend takes the
--- lender's abilities as it resolves"). Each is named for the resolving ability
--- (Binding.acquiredFrom), not the lender: CR 607.5 links the pairs one
--- resolution lends and no others, and a once-each-turn ability lent twice is
--- two abilities (the 2004-10-04 rulings). The quicksilver-elemental-*
--- scenarios prove it.
+-- them after the lender leaves
+-- (docs/decisions/a-resolving-lend-takes-the-lenders-abilities-as-it-resolves.md).
+-- Each is named for the resolving ability (Binding.acquiredFrom), not the
+-- lender: CR 607.5 links the pairs one resolution lends and no others, and a
+-- once-each-turn ability lent twice is two abilities (the 2004-10-04 rulings).
+-- The quicksilver-elemental-* scenarios prove it.
 --
 -- CR 608.2h: a lend of bound objects (LentCards.Bound) freezes the same way,
 -- its lenders the objects the resolution's slots name that its Filter
@@ -4488,12 +4489,11 @@ recordRoll controller throwers results = do
   -- roll (CR 706.6). Recorded under the player who threw the die's final
   -- natural result: Pippa, Duchess of Dice's ruling gives a reroll of another
   -- player's die to the rerolling player's "whenever you roll" triggers. A
-  -- reroll's own result is recorded with the reroll (docs/decisions.md,
-  -- "Which result a reroll's trigger reads").
-  -- Beside it the natural result of the die's first roll, under the player
-  -- who threw it, for "whenever you roll a natural 20"; a reroll's is
-  -- recorded with the reroll (docs/decisions.md, "Whether a natural 20
-  -- rerolled away was rolled").
+  -- reroll's own result is recorded with the reroll
+  -- (docs/decisions/which-result-a-rerolls-trigger-reads.md). Beside it the
+  -- natural result of the die's first roll, under the player who threw it, for
+  -- "whenever you roll a natural 20"; a reroll's is recorded with the reroll
+  -- (docs/decisions/whether-a-natural-20-rerolled-away-was-rolled.md).
   Foldable.for_ (zip throwers results) $ \((thrower, naturals), result) -> do
     State.modify' (Event.recordEvent (settledResult RollReading.FinalResult thrower result))
     Foldable.for_ naturals (State.modify' . Event.recordEvent . uncurry (settledResult RollReading.NaturalResult))
@@ -5269,10 +5269,10 @@ clash resolving source controller = do
           moving <- State.get
           let whole = Game.zoneMembers Zone.Library pid moving
           State.modify' (Event.reorderLibrary pid [top] (filter (/= top) whole <> [top]))
-      -- Each of them clashed, an empty library included (docs/decisions.md,
-      -- "Whether a player with an empty library clashes"). Recorded after the
-      -- moves: a "whenever you clash" ability "triggers after the clash ends"
-      -- (Entangling Trap's reminder text).
+      -- Each of them clashed, an empty library included
+      -- (docs/decisions/whether-a-player-with-an-empty-library-clashes.md).
+      -- Recorded after the moves: a "whenever you clash" ability "triggers
+      -- after the clash ends" (Entangling Trap's reminder text).
       Monad.forM_ clashers $ \pid -> do
         let wonIt = wonBy pid
         State.modify' (Event.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Clash pid (if wonIt then 1 else 0))))

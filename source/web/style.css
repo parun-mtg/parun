@@ -2531,14 +2531,16 @@ main.game {
   }
 }
 
-/* The seat's designations: the monarch, the initiative, the Ring, speed. */
+/* The seat's designations: the monarch, the initiative, the archenemy, the Ring, speed. */
 .count.monarch,
-.count.initiative {
+.count.initiative,
+.count.archenemy {
   background: color-mix(in srgb, var(--band-multi) 22%, var(--raised));
 }
 
 .count.monarch .k,
-.count.initiative .k {
+.count.initiative .k,
+.count.archenemy .k {
   color: var(--text);
 }
 
@@ -3553,9 +3555,10 @@ details.pile[open] {
 }
 
 /* An icon on a line of text sits on its baseline: the legendary tile's
-   crown, the monarch's, and poison's droplet. */
+   crown, the monarch's, the archenemy's mask, and poison's droplet. */
 .card .legend .icon,
 .count.monarch .k .icon,
+.count.archenemy .k .icon,
 .count.poison .k .icon {
   vertical-align: -0.125em;
 }
@@ -3675,6 +3678,13 @@ details.pile[open] {
 .pt.mixed {
   border-style: dashed;
   border-color: var(--text);
+}
+
+/* A noncreature permanent's printed numbers, which it has none of yet. */
+.pt.printed {
+  color: var(--muted);
+  font-weight: 600;
+  border-style: dotted;
 }
 
 /* Tapped: turned a little, its colours and text as they were, room made

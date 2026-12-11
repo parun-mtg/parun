@@ -1,6 +1,6 @@
 {
   "description": "CR 702.179c an effect raises speed past 4 with no Gomif out",
-  "note": "A reading only a synthetic card can observe (docs/synthetic-readings.md, \"Whether an effect can raise speed past 4\"): an effect's increase has no cap, with no Gomif, Fast Racer out. Alice starts at 1 and two Synthetic Speed Boosts take her to 3 and then 5, the effect's arithmetic alone: nobody loses life, so CR 702.179d adds nothing. At 5 the Raceway's tap offers both its yields, and the granted one makes {C}{C}. Samut, the Driving Force gives alice's other creatures +X/+0 for her speed X, so her Grizzly Bears' power is 2 plus her speed: the speed gauge.",
+  "note": "A reading only a synthetic card can observe (docs/synthetic-readings/whether-an-effect-can-raise-speed-past-4.md): an effect's increase has no cap, with no Gomif, Fast Racer out. Alice starts at 1 and two Synthetic Speed Boosts take her to 3 and then 5, the effect's arithmetic alone: nobody loses life, so CR 702.179d adds nothing. At 5 the Raceway's tap offers both its yields, and the granted one makes {C}{C}. Samut, the Driving Force gives alice's other creatures +X/+0 for her speed X, so her Grizzly Bears' power is 2 plus her speed: the speed gauge.",
   "board": {
     "seats": [
       {

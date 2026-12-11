@@ -7,8 +7,8 @@ import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 
 -- | CR 707.9: the power and toughness a copy exception gives the copy in place
 -- of the copied object's. Either kind clears the copied object's
--- characteristic-defining P/T (CR 707.9d; docs/decisions.md, "Whether a copy
--- exception granting a power-and-toughness ability strips the copied one").
+-- characteristic-defining P/T (CR 707.9d;
+-- docs/decisions/whether-a-copy-exception-granting-a-power-and-toughness-ability-strips-the-copied-one.md).
 data CopyPowerToughness
   = -- | CR 707.9b: these numbers ("except it's 7/7").
     Numbers SetPowerToughness.SetPowerToughness

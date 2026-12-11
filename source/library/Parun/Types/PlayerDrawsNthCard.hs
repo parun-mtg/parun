@@ -19,7 +19,7 @@ data PlayerDrawsNthCard = MkPlayerDrawsNthCard
     -- | CR 504.1: every draw but the drawer's own turn-based one fires it --
     -- Orcish Bowmasters' "except the first one they draw in each of their draw
     -- steps", read as Parun.Types.DrawR's flag of the same name is
-    -- (docs/decisions.md, "Which draw is the first one drawn in a draw step").
+    -- (docs/decisions/which-draw-is-the-first-one-drawn-in-a-draw-step.md).
     exceptFirstInDrawStep :: Bool
   }
   deriving (Eq, Ord, Show)

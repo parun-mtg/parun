@@ -57,14 +57,14 @@ candidates pid gs = List.sort (filter (\oid -> Projection.isCreatureOf oid gs) (
 payable :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 payable pid gs = filter (\oid -> not (CounterRestriction.prohibited oid CounterKind.MinusOneMinusOne gs)) (candidates pid gs)
 
--- | CR 701.68a's pool for a blight an effect INSTRUCTS: `payable` where it holds
--- a creature, since CR 608.2d forbids choosing an impossible option, and
+-- | CR 701.68a's pool for a blight an effect INSTRUCTS: `payable` where it
+-- holds a creature, since CR 608.2d forbids choosing an impossible option, and
 -- `candidates` where it holds none, so the blight still happens (CR 701.68c and
--- 701.68d); see docs/synthetic-readings.md, "What a mandatory blight puts its
--- counters on when no creature can take them". Proved by Parun.EventTriggerSpec's "CR
--- 608.2d a mandatory blight refuses the creature that can't take the counter"
--- and "CR 701.68d Solemnity keeps every counter off and the Chronicler still
--- triggers".
+-- 701.68d); see
+-- docs/synthetic-readings/what-a-mandatory-blight-puts-its-counters-on-when-no-creature-can-take-them.md.
+-- Proved by Parun.EventTriggerSpec's "CR 608.2d a mandatory blight refuses the
+-- creature that can't take the counter" and "CR 701.68d Solemnity keeps every
+-- counter off and the Chronicler still triggers".
 instructed :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 instructed pid gs = case payable pid gs of
   [] -> candidates pid gs
@@ -105,7 +105,7 @@ canBlight pid gs = not (null (payable pid gs))
 -- the player putting the counters, so one argument cannot disagree with itself.
 -- A cost, CR 601.2h's or CR 118.12's, is CounterCause.ByPayment and an effect
 -- CounterCause.ByEffect -- one procedure, three provenances; see
--- docs/decisions.md, "Whether a cost paid on resolution is an effect".
+-- docs/decisions/whether-a-cost-paid-on-resolution-is-an-effect.md.
 --
 -- CHOOSE, not target: rule 701.68a says "a creature you control" without saying
 -- "target", so nothing was declared on the stack (CR 601.2c) and there is no CR

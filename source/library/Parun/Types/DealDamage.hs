@@ -20,11 +20,10 @@ data DealDamage = MkDealDamage
     -- and their permanents can tell apart.
     --
     -- Two clauses naming ONE recipient are one event of the total, not two
-    -- (docs/decisions.md, "Whether one instruction naming a recipient twice deals
-    -- one damage event"), and
-    -- Parun.Engine.Replacement.oneEventPerRecipient is where the sum happens. Char
-    -- aimed at its own caster is the sentence, and Parun.ReplacementSpec's Ajani
-    -- Steadfast emblem case is the proof.
+    -- (docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md),
+    -- and Parun.Engine.Replacement.oneEventPerRecipient is where the sum
+    -- happens. Char aimed at its own caster is the sentence, and
+    -- Parun.ReplacementSpec's Ajani Steadfast emblem case is the proof.
     parts :: Seq.Seq DamagePart.DamagePart,
     -- | WHICH OBJECT DEALS IT -- CR 120.1's "an object that deals damage is the
     -- source of that damage", which CR 120.2b lets a spell or ability name for
@@ -120,6 +119,12 @@ data DealDamage = MkDealDamage
     -- | Where to record how much of `tally`'s settled damage was EXCESS (CR
     -- 120.10), summed over the instruction's own recipients: Goblin Negotiation's
     -- "excess damage dealt to that creature this way".
-    excessTally :: Maybe SlotName.SlotName
+    excessTally :: Maybe SlotName.SlotName,
+    -- | CR 615.12: "the damage can't be prevented", said of THIS instruction's
+    -- damage (Volcano Hellion), so each event it deals carries
+    -- Parun.Types.DamageEvent.unpreventable. A sentence that says it of all
+    -- damage for a duration is Parun.Types.PlayerEffect's DamageCantBePrevented
+    -- instead (Skullcrack). False says nothing.
+    unpreventable :: Bool
   }
   deriving (Eq, Ord, Show)

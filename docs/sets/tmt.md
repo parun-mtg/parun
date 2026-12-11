@@ -67,8 +67,8 @@ Finished 2026-11-12.
   clock ~5.5h, from the census PR's opening to the last fix PR's merge
   (#7095), then the finish.
 - Owner review:
-  - #7091: decisions.md "Does a permission's entry rider outlive its
-    source?" (a cast permission's entry-counter rider is fixed at cast).
+  - #7091: `docs/decisions/does-a-permissions-entry-rider-outlive-its-source.md`
+    (a cast permission's entry-counter rider is fixed at cast).
   - #7095: reversed the reading #4050 introduced, that a cast an effect
     offers may be made under a static permission. Forced by CR 608.2g and
     the timing rulings, so no decisions entry.

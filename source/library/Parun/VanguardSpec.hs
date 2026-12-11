@@ -128,7 +128,7 @@ commandNames gs = fmap (\oid -> maybe (CardName.MkCardName (Text.pack "?")) S.na
 
 -- One noncombat hit, the shape Parun.Engine.Damage.applyDamage takes.
 hit :: ObjectId.ObjectId -> Recipient.Recipient -> Natural.Natural -> DamageEvent.DamageEvent
-hit src recipient n = DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
+hit src recipient n = DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat False
 
 -- How much life `pid` lost between the two boards. A difference rather than a
 -- total, because the vanguard's own CR 902.4 modifier moves the starting number
@@ -495,7 +495,7 @@ spec s registry = Spec.describe s "Vanguard" $ do
     Spec.assertEqWith s "so she drew no card on that turn, holding the seven she kept" (handOf S.alice none) 7
     Spec.assertEqWith s "bob, under no vanguard, drew on his turn" (length (Game.zoneMembers Zone.Library S.bob none)) 22
 
-  -- docs/decisions.md, "When a vanguard's game-start actions are taken": with
+  -- docs/decisions/when-a-vanguards-game-start-actions-are-taken.md: with
   -- the starting life totals (CR 103.4), before CR 103.6's opening-hand
   -- actions, so no Leyline of Vitality alice began the game with sees her Elf
   -- enter. The proof is the Elf beside seven Leylines and no life gained.

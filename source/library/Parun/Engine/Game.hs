@@ -982,8 +982,7 @@ topOf zone pid gs = Maybe.listToMaybe (topDown zone pid gs)
 
 -- The cards a Parun.Types.Scope's InPosition names in one player's zone, the source
 -- being the object asking. A library's top card is the shown one (shownTop), per
--- the docs/decisions.md entry "Whether a library's held-back top card is its top
--- card".
+-- docs/decisions/whether-a-librarys-held-back-top-card-is-its-top-card.md.
 atPosition :: ZonePosition.ZonePosition -> Maybe ObjectId.ObjectId -> Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 atPosition position source zone pid gs =
   let pile = topDown zone pid gs
@@ -3013,9 +3012,9 @@ facesTurned before after =
 -- "CR 731.2i/702.145c a Cubwarden over a nightbound Werewolf turns with the day
 -- and back with the night".
 --
--- Where a pile's double-faced components show different faces the CR defines
--- no answer, and the topmost double-faced one still decides: docs/decisions.md,
--- "Which component of a merged permanent answers for day and night".
+-- Where a pile's double-faced components show different faces the CR defines no
+-- answer, and the topmost double-faced one still decides:
+-- docs/decisions/which-component-of-a-merged-permanent-answers-for-day-and-night.md.
 isFrontFaceUp :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isFrontFaceUp oid gs = case lookupObject oid gs of
   Nothing -> True
@@ -3545,9 +3544,9 @@ opponentsOf you gs = filter (areOpponents gs you) (stillPlaying gs)
 -- A loop's choices (Parun.Engine.Resolve.Arms.Zones.forEach), draws
 -- (Event.inDrawOrder), simultaneous as-enters effects (Event.orderEntries) and
 -- a damage batch's CR 616.1 choices (Event.settleThreads) ask the team its
--- order instead. Parun.Engine.Damage.processDamage's life
--- losses settle in seat order, a choice of no one's: docs/decisions.md, "How
--- teammates' life floors share one damage event".
+-- order instead. Parun.Engine.Damage.processDamage's life losses settle in seat
+-- order, a choice of no one's:
+-- docs/decisions/how-teammates-life-floors-share-one-damage-event.md.
 --
 -- Every other caller takes a team's players in seat order from the active
 -- player's for CR 805.6's "in whatever order they like": no printed card's
@@ -3590,13 +3589,13 @@ primaryOf gs pid =
 -- players. Without the shared team turns option Turn.activePlayers is the
 -- active seat alone, so nothing is asked. The team scenario "CR 726.4 the
 -- active team's primary player names the new monarch" proves it.
--- docs/decisions.md, "Which active player takes the monarch or initiative
--- under shared team turns".
+-- docs/decisions/which-active-player-takes-the-monarch-or-initiative-under-shared-team-turns.md.
 --
 -- No range cut: the choosing team holds every candidate, each in their own
--- range (CR 801.2b). docs/decisions.md, "Whose range of influence cuts a team's
--- choice"; the range scenario "CR 801.5a / 805.2 the primary player crowns a
--- teammate outside their own range" proves it.
+-- range (CR 801.2b).
+-- docs/decisions/whose-range-of-influence-cuts-a-teams-choice.md; the range
+-- scenario "CR 801.5a / 805.2 the primary player crowns a teammate outside
+-- their own range" proves it.
 --
 -- The walk anchors on the ACTIVE seat and excludes it, unlike
 -- Engine.nextStillPlaying's CR 800.4a walk, which anchors on the departing
@@ -3834,14 +3833,15 @@ castsPerPlayer events =
     (fmap (\cast -> (SpellWasCast.player cast, 1)) (Maybe.mapMaybe (castOf . LoggedEvent.event) (Foldable.toList events)))
 
 -- CR 608.2i: the log of the turn a tally names. This turn is every running
--- turn's log (Turn.eventsThisTurn), Engine.closeTurn clearing each at its end; the newest of
--- History.pastTurns is the one before, whoever's it was. None on the game's
--- first turn; the second turn's holds the pre-game entries too.
+-- turn's log (Turn.eventsThisTurn), Engine.closeTurn clearing each at its end;
+-- the newest of History.pastTurns is the one before, whoever's it was. None on
+-- the game's first turn; the second turn's holds the pre-game entries too.
 -- SinceOwnLastTurn's "your" is the perspective's: every turn after their own
 -- last one (ownLastTurn), then the live log; the whole game before their first
--- turn has ended (docs/decisions.md, "What "since your last turn ended" spans
--- before your first turn"), and none for a reading no perspective frames.
--- ThisGame is every past turn's log, then the live one.
+-- turn has ended
+-- (docs/decisions/what-since-your-last-turn-ended-spans-before-your-first-turn.md),
+-- and none for a reading no perspective frames. ThisGame is every past turn's
+-- log, then the live one.
 turnLog :: WhichTurn.WhichTurn -> Maybe PlayerId.PlayerId -> GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
 turnLog which perspective gs =
   let past = History.pastTurns (GameState.history gs)
@@ -4202,9 +4202,9 @@ enteredUnderThisTurn oid current gs
 -- CR 701.9a / 608.2i: whether a discard this turn, by any player
 -- (discardedThisTurnBy), made this object the object it is now, or, CR 400.7k,
 -- exiled the madness card whose declined trigger moved it here. That move is
--- the trigger's own, its cause's source the exiled card (see "What moved a
--- madness card" in docs/decisions.md). Filter.EnteredThisTurn's `discarded`
--- reads it.
+-- the trigger's own, its cause's source the exiled card (see
+-- docs/decisions/what-moved-a-madness-card.md).
+-- Filter.EnteredThisTurn's `discarded` reads it.
 discardedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Bool
 discardedThisTurn oid gs =
   let events = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
@@ -4242,11 +4242,11 @@ arrivalThisCombat :: ObjectId.ObjectId -> GameState.GameState -> Maybe MovedBetw
 arrivalThisCombat oid gs = fmap movedBetween (arrivalIn (Turn.eventsThisCombat gs) oid)
 
 -- The same entry, over every turn since each player's own most recent turn
--- ended (ownLastTurn), the live one included, keyed by each player still in
--- the game it falls within. A player whose first turn has not ended reads the
--- whole game: see docs/decisions.md, "What "since your last turn ended" spans
--- before your first turn". Filter.EnteredThisTurn's SinceOwnLastTurn window
--- reads it.
+-- ended (ownLastTurn), the live one included, keyed by each player still in the
+-- game it falls within. A player whose first turn has not ended reads the whole
+-- game: see
+-- docs/decisions/what-since-your-last-turn-ended-spans-before-your-first-turn.md.
+-- Filter.EnteredThisTurn's SinceOwnLastTurn window reads it.
 --
 -- One search, newest turn first, down to the oldest of those last turns: the
 -- newest arrival is the one that made the object (CR 400.7), and a player's
@@ -5088,9 +5088,10 @@ attackersInTheirLastTurn gs victim = Natural.length (filter (\attacking -> attac
 -- Sentinels' "players who attacked you during their last turn", Sandswirl
 -- Wanderglyph's "attacked you or a planeswalker you control this turn". The
 -- defender is the one the declaration recorded, so "you control" is read as the
--- attack was declared (docs/decisions.md, "Whose planeswalker an opponent
--- "attacked" this turn"). Declarations only: CR 508.4's creature put onto the
--- battlefield attacking never "attacked".
+-- attack was declared
+-- (docs/decisions/whose-planeswalker-an-opponent-attacked-this-turn.md).
+-- Declarations only: CR 508.4's creature put onto the battlefield attacking
+-- never "attacked".
 attacked :: GameState.GameState -> AttackedDuring.AttackedDuring -> Set.Set AttackTargetKind.AttackTargetKind -> PlayerId.PlayerId -> PlayerId.PlayerId -> Bool
 attacked gs during kinds attacking victim =
   let rows = case during of

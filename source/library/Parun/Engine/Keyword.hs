@@ -127,6 +127,7 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
+import qualified Parun.Types.Echo as Echo
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Emerge as Emerge
 import qualified Parun.Types.EndingStep as EndingStep
@@ -510,11 +511,11 @@ expansionOf keyword = case keyword of
         -- the card, it never casts it. Rule 702.122a is one too, one zone over.
         KeywordExpansion.permissions = const []
       }
-  Keyword.Echo cost ->
+  Keyword.Echo e ->
     mempty
       { -- Rule 702.30 prints no multiplicity clause the way rule 702.24b does; two
         -- instances are two abilities all the same, each asking its own cost.
-        KeywordExpansion.triggered = perInstance [echo cost]
+        KeywordExpansion.triggered = perInstance [echo e]
       }
   Keyword.Horsemanship -> mempty
   Keyword.Fading n ->
@@ -2817,11 +2818,12 @@ saddle n =
 -- and station's (Parun.Engine.Quantity's StationMeasure arm) one reader.
 --
 -- A UsingToughness grant replaces the power, and the power offsets and
--- multipliers then go unread (docs/decisions.md, "Whether a crew power offset
--- raises a toughness crewer"). Otherwise each grant applies to the power in
--- turn, CR 613.11's timestamp order, a FENCE: no card in the pool grants an
--- offset or a multiplier to another creature, so no board stacks two kinds.
--- Sulu, Heroic Helmsman's multiplier is proved by the scenarios
+-- multipliers then go unread
+-- (docs/decisions/whether-a-crew-power-offset-raises-a-toughness-crewer.md).
+-- Otherwise each grant applies to the power in turn, CR 613.11's timestamp
+-- order, a FENCE: no card in the pool grants an offset or a multiplier to
+-- another creature, so no board stacks two kinds. Sulu, Heroic Helmsman's
+-- multiplier is proved by the scenarios
 -- `sulu-heroic-helmsman-crews-a-crew-6-vehicle-alone-where-a-bear-of-his-power-cannot`
 -- and `sulu-heroic-helmsman-stations-six-charge-counters-off-his-power-of-two`.
 tapsCounted :: [TapCount.TapCount] -> Maybe Integer -> Maybe Integer -> Maybe Integer
@@ -5772,9 +5774,9 @@ myriadExile =
 -- planeswalker they control": a CR 508.4 choice narrowed to the iteration's
 -- opponent, made by the controller in Parun.Engine.Combat and elided at one
 -- candidate. An opponent who is not a defending player narrows to nothing, and
--- the token enters not attacking (docs/decisions.md, "Whether a myriad token
--- attacks an opponent who is not a defending player") -- which is what a game not
--- using CR 802's option leaves.
+-- the token enters not attacking
+-- (docs/decisions/whether-a-myriad-token-attacks-an-opponent-who-is-not-a-defending-player.md)
+-- -- which is what a game not using CR 802's option leaves.
 --
 -- Rule 702.116a's "you may" is PER OPPONENT, so it is the loop's own
 -- LoopMembers.AnyNumber rather than a clause's Optionality: the controller picks
@@ -5904,6 +5906,7 @@ keywordCount n = case n of
   KeywordCount.Power -> Quantity.Measure Measure.Power
   KeywordCount.Tally tally -> Quantity.Count Count.MkCount {Count.scope = KeywordTally.scope tally, Count.filter = KeywordTally.filter tally, Count.aggregation = Aggregation.Members}
   KeywordCount.PlayerCounters tally -> Quantity.PlayerCounters tally
+  KeywordCount.LifeTotal whose -> Quantity.LifeTotal whose
 
 -- | CR 702.181a's token: 1\/1 red Warrior creature. Rule 702.181a names no name,
 -- so CR 111.4 supplies one -- rebelToken's shape one rule over.
@@ -9079,6 +9082,8 @@ cumulativeUpkeep cost =
 -- of an Optional offer, and Effect.Sacrifice rather than Destroy because CR
 -- 701.21a says a sacrifice is not a destruction. No PayGate.perEach: rule
 -- 702.30a's cost is paid once, where rule 702.24a's is paid per age counter.
+-- An X the text defines rides PayGate.x, so it is read as this resolves (CR
+-- 608.2h), Volcano Hellion's ruling.
 --
 -- THE INTERVENING "IF" is rule 702.30a's own, so CR 603.4 keeps the ability off
 -- the stack when the clock has run out and CR 608.2a re-reads it at resolution.
@@ -9097,8 +9102,8 @@ cumulativeUpkeep cost =
 --
 -- PayGate.marks is what "when this creature's echo cost is paid" watches,
 -- proved by data\/scenarios\/shah-of-naar-isle-lets-each-opponent-draw-up-to-three-when-its-echo-cost-is-paid.
-echo :: Cost.Cost Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-echo cost =
+echo :: Echo.Echo Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+echo (Echo.MkEcho cost definedX) =
   let cameUnderYourControl =
         Condition.Compares
           ( Compares.MkCompares
@@ -9115,7 +9120,7 @@ echo cost =
             PayGate.branch = PayBranch.IfNotPaid,
             PayGate.obligation = PayObligation.Optional,
             PayGate.perEach = Nothing,
-            PayGate.x = Nothing,
+            PayGate.x = fmap keywordCount definedX,
             PayGate.offeredAt = Nothing,
             PayGate.marks = Just PermanentAction.PayEcho
           }

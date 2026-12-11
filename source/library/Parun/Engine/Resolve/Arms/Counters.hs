@@ -1876,11 +1876,11 @@ removePlayerCounters resolving source controller legal (RemovePlayerCounters.MkR
 -- is asked.
 --
 -- What is bound is the life the payer LOST, which a replacement can grow,
--- shrink or remove (CR 614.6): docs/decisions.md, "How much life a replaced
--- payment pays". Cost.spendEnergy runs no replacement, so energy paid is the
--- amount chosen.
--- The Plague of Vermin scenarios with Ashiok, Wicked Manipulator and Bloodletter
--- of Aclazotz prove it.
+-- shrink or remove (CR 614.6):
+-- docs/decisions/how-much-life-a-replaced-payment-pays.md. Cost.spendEnergy
+-- runs no replacement, so energy paid is the amount chosen. The Plague of
+-- Vermin scenarios with Ashiok, Wicked Manipulator and Bloodletter of Aclazotz
+-- prove it.
 --
 -- A linked payment (CR 607.2d) records the amount PAID on the source, as
 -- Effect.ChooseQuality's linked number is recorded, for Quantity.ChosenNumber
@@ -2270,8 +2270,7 @@ endTurn runDamageRewriteEffect runReplacementEffects runSubgame = do
   -- graveyard.
   --
   -- In Grand Melee, the stack and turn of Time Stop's own marker
-  -- (docs/decisions.md, "Which stack and turn a resolving Grand Melee object
-  -- names").
+  -- (docs/decisions/which-stack-and-turn-a-resolving-grand-melee-object-names.md).
   onStack <- State.gets (TurnRegisters.stack . GameState.turn)
   Foldable.traverse_ Common.exileOrCease onStack
   -- CR 725.1c: check state-based actions, granting no priority and putting no

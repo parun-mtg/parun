@@ -83,7 +83,7 @@
       }
     }
   ],
-  "note": "docs/decisions.md, \"Whether a search printed over a portion of a library searches that library\". Bob's Ob Nixilis, Unshackled watches alice search the top card of her two: she sacrifices her Grizzly Bears and loses 10 life.",
+  "note": "docs/decisions/whether-a-search-printed-over-a-portion-of-a-library-searches-that-library.md. Bob's Ob Nixilis, Unshackled watches alice search the top card of her two: she sacrifices her Grizzly Bears and loses 10 life.",
   "timeline": [
     {
       "do": {

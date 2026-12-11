@@ -46,7 +46,7 @@ Finished 2026-12-10.
   - #11814: Twinning Glass read the name on the card in hand, not the half
     cast; fix issue #11833.
   - #11818: no defect; one open reading (an empty library clashes); fix
-    issue #11832, a `docs/decisions.md` entry.
+    issue #11832, a `docs/decisions/` entry.
   - #11819: an exiled spell copy was offered a free cast; fix issue #11834.
   - #11840: Pollen Lullaby's hold followed the wrong controller; fix issue
     #11884.
@@ -62,4 +62,4 @@ Finished 2026-12-10.
   MTGJSON of 2026-12-08. It gained 488 lines; it wrote and restamped no
   card.
 - Owner review:
-  - `docs/decisions.md` entry added by #11837 (an empty library clashes).
+  - `docs/decisions/` entry added by #11837 (an empty library clashes).

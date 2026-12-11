@@ -101,6 +101,8 @@ spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
     Common.assertCodec s ObjectView.codec hidden {ObjectView.onAdventure = True} (Common.withMembers hiddenJson "\"onAdventure\":true")
   Spec.it s "an object its own static abilities affect" $
     Common.assertCodec s ObjectView.codec hidden {ObjectView.ownEffects = Just ProjectedCharacteristicsSpec.testCharacteristics} (Common.withMembers hiddenJson ("\"ownEffects\":" <> ProjectedCharacteristicsSpec.testCharacteristicsJson))
+  Spec.it s "CR 208.3 an uncrewed Vehicle's printed power and toughness" $
+    Common.assertCodec s ObjectView.codec hidden {ObjectView.printedPowerToughness = Just (7, 11)} (Common.withMembers hiddenJson "\"printedPowerToughness\":[7,11]")
   -- CR 731.2 / 708.5: a card merged under it and a face-down one the seat may not look at.
   Spec.it s "a merged permanent" $
     Common.assertCodec s ObjectView.codec hidden {ObjectView.merged = Seq.fromList [Just (CardName.MkCardName (Text.pack "Silent Arbiter")), Nothing]} (Common.withMembers hiddenJson "\"merged\":[\"Silent Arbiter\",null]")
@@ -127,6 +129,7 @@ hidden =
       ObjectView.face = Nothing,
       ObjectView.foretellCostReduction = Nothing,
       ObjectView.ownEffects = Nothing,
+      ObjectView.printedPowerToughness = Nothing,
       ObjectView.merged = Seq.empty,
       ObjectView.beneathCopy = Nothing,
       ObjectView.links = Seq.empty,

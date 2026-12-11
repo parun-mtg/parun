@@ -69,12 +69,12 @@ Finished 2026-10-31.
   card. The costliest units: #5760 (~61M), #5787 (~48M), #5780 (~41M),
   #5797 (~39M). Wall clock ~32h.
 - Owner review:
-  - #5787: decisions.md "Which draw is the first one drawn in a draw step";
+  - #5787: `docs/decisions/which-draw-is-the-first-one-drawn-in-a-draw-step.md`;
     `ProposedEvent.WouldDraw` gained `DrawKind`; Baral, Chief of Compliance
     re-encoded with `ifTaken`.
   - #5793: paid flash permission at sorcery timing (CR 702.8a, 117.1a); synthetic
     card `synthetic-hasty-hydra`.
-  - #5797: decisions.md "Whether a token an entry redirect takes was
+  - #5797: `docs/decisions/` entry "Whether a token an entry redirect takes was
     created"; elision #5798.
   - #5795: the `shuffled` slot keeps one arrival per moved object (a melded
     pair is one entry).

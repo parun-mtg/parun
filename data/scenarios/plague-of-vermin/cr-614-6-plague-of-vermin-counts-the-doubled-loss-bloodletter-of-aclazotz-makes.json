@@ -55,7 +55,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 119.4 / 614.6 Plague of Vermin gives a Rat per life lost where Bloodletter of Aclazotz doubles a payment",
-  "note": "alice controls Bloodletter and casts Plague on her turn. Round one: alice 0, bob 3, carol 2; bob loses 6 and carol 4, so each paid that much life (docs/decisions.md, 'How much life a replaced payment pays') and creates 6 and 4 Rats, not the 3 and 2 they chose. alice's own payment is not an opponent's, so the round-two 2 she pays stays 2. Round three: no one pays.",
+  "note": "alice controls Bloodletter and casts Plague on her turn. Round one: alice 0, bob 3, carol 2; bob loses 6 and carol 4, so each paid that much life (docs/decisions/how-much-life-a-replaced-payment-pays.md) and creates 6 and 4 Rats, not the 3 and 2 they chose. alice's own payment is not an opponent's, so the round-two 2 she pays stays 2. Round three: no one pays.",
   "timeline": [
     {
       "do": {

@@ -479,7 +479,7 @@ summary :: PlayerView.PlayerView -> Cue msg -> ObjectView.ObjectView -> Text.Tex
 summary view cue o =
   let pt = case ObjectView.characteristics o of
         Just c | Just p <- ProjectedCharacteristics.power c, Just t <- ProjectedCharacteristics.toughness c -> [Text.pack (show p <> "/" <> show t)]
-        _ -> []
+        _ -> foldMap (\(p, t) -> [Text.pack ("printed " <> show p <> "/" <> show t)]) (ObjectView.printedPowerToughness o)
       doing =
         (Monad.guard (ObjectView.tapped o == TapState.Tapped) *> [Text.pack "tapped"])
           <> ( do
@@ -596,7 +596,8 @@ badges o =
    in (Monad.guard (ObjectView.damage o > 0) *> [Element.el "span" ["badge", "damage"] [Element.attr "title" (Text.pack "Damage")] [Element.string (show (ObjectView.damage o) <> " dmg")]])
         <> fmap (\(kind, n) -> Element.el "span" ["badge", "counter"] [] [Element.text (Text.pack (show n <> " ") <> Wording.counterName kind)]) (filter (\(kind, n) -> (n > 0) && not (cornered kind)) (Map.toList (ObjectView.counters o)))
 
--- | Power and toughness, loyalty or defense, as printed in the corner.
+-- | Power and toughness, loyalty or defense, as printed in the corner; a
+-- noncreature permanent's printed power and toughness muted (CR 208.3).
 stats :: ObjectView.ObjectView -> [Html.Html msg]
 stats o = case ObjectView.characteristics o of
   Nothing -> []
@@ -619,6 +620,7 @@ stats o = case ObjectView.characteristics o of
             | otherwise -> ["mixed"]
           Nothing -> []
      in foldMap (\(p, t) -> [Element.el "span" (["pt"] <> change p t) [Element.attr "title" (Text.pack ("Power and toughness" <> base))] [Element.string (show p <> "/" <> show t)]]) ((,) <$> ProjectedCharacteristics.power c <*> ProjectedCharacteristics.toughness c)
+          <> foldMap (\(p, t) -> [Element.el "span" ["pt", "printed"] [Element.attr "title" (Text.pack "Printed power and toughness: it has none until it's a creature")] [Element.string (show p <> "/" <> show t)]]) (ObjectView.printedPowerToughness o)
           <> foldMap (\l -> [Element.el "span" ["pt", "loyalty"] [Element.attr "title" (Text.pack "Loyalty")] [Element.string (maybe (loyalty l) show (counted CounterKind.Loyalty))]]) (ProjectedCharacteristics.loyalty c)
           <> foldMap (\d -> [Element.el "span" ["pt", "defense"] [Element.attr "title" (Text.pack "Defense")] [Element.string (maybe (show (Defense.unwrap d)) show (counted CounterKind.Defense))]]) (ProjectedCharacteristics.defense c)
 

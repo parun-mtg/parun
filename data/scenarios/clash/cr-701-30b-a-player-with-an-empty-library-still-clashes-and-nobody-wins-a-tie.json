@@ -68,7 +68,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 701.30b a player with an empty library still clashes, and nobody wins a tie",
-  "note": "bob clashes with alice and neither has a library card, so nothing is revealed and nobody wins (CR 701.30d): carol discards one card, not two. alice still clashed (docs/decisions.md, \"Whether a player with an empty library clashes\"), so her Entangling Trap triggers and taps carol's Bears over bob's; as she did not win, they untap in carol's untap step.",
+  "note": "bob clashes with alice and neither has a library card, so nothing is revealed and nobody wins (CR 701.30d): carol discards one card, not two. alice still clashed (docs/decisions/whether-a-player-with-an-empty-library-clashes.md), so her Entangling Trap triggers and taps carol's Bears over bob's; as she did not win, they untap in carol's untap step.",
   "timeline": [
     {
       "do": {

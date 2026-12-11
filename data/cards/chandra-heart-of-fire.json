@@ -170,6 +170,7 @@
                             "value": "You"
                           },
                           "slot": "found",
+                          "upTo": true,
                           "zones": [
                             "Library",
                             "Graveyard"

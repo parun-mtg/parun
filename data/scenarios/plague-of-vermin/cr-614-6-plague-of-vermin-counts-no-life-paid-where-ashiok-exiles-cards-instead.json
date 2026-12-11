@@ -91,7 +91,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 119.4 / 614.6 Plague of Vermin counts no life paid where Ashiok, Wicked Manipulator exiles cards instead, so the process ends and bob gets no Rats",
-  "note": "Round one: alice 0, bob 5, carol 0. Ashiok replaces bob's payment: five cards are exiled and no life moves, so no one paid life (docs/decisions.md, 'How much life a replaced payment pays'), no second round is asked (an unscheduled prompt would fail the run), and bob creates 0 Rats rather than 5. The Plague in alice's graveyard shows the spell finished.",
+  "note": "Round one: alice 0, bob 5, carol 0. Ashiok replaces bob's payment: five cards are exiled and no life moves, so no one paid life (docs/decisions/how-much-life-a-replaced-payment-pays.md), no second round is asked (an unscheduled prompt would fail the run), and bob creates 0 Rats rather than 5. The Plague in alice's graveyard shows the spell finished.",
   "timeline": [
     {
       "do": {

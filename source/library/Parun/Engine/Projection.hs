@@ -459,11 +459,11 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- granter (Binding.acquiredFrom), so a new granter's is a different
         -- ability, unspent, as the rulings on Tyvar the Bellicose say; one
         -- regained from the same granter is the same ability, still spent
-        -- (docs/decisions.md, "A rider ability regained from one granter stays
-        -- spent"). The Well Rested, Tyvar, Aura Graft and Touch of Vitae files
-        -- in data/scenarios prove it. CR 607.1a / 607.5: so is every ability
-        -- another object lends, so what it exiles is linked to its own pair
-        -- and none of the receiver's (Binding.isLinkedExile); one the receiver
+        -- (docs/decisions/a-rider-ability-regained-from-one-granter-stays-spent.md).
+        -- The Well Rested, Tyvar, Aura Graft and Touch of Vitae files in
+        -- data/scenarios prove it. CR 607.1a / 607.5: so is every ability
+        -- another object lends, so what it exiles is linked to its own pair and
+        -- none of the receiver's (Binding.isLinkedExile); one the receiver
         -- grants itself counts as printed and stays unnamed.
         Modification.GainAbility g -> case g of
           -- The cost names its granter by id (Binding.grantingPermanent);
@@ -989,9 +989,9 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- CR 612.8: the object loses its names and has only this one.
         Modification.SetName named -> pc {PC.names = Set.singleton named}
         -- CR 123.6b-c / 612.9: the sticker's word after the first @k@ words of
-        -- each name the fold has reached (docs/decisions.md, "Where a name
-        -- sticker's word goes in an object with several names"), or the name of
-        -- an object with none.
+        -- each name the fold has reached
+        -- (docs/decisions/where-a-name-stickers-word-goes-in-an-object-with-several-names.md),
+        -- or the name of an object with none.
         Modification.InsertNameWords (NameInsertion.MkNameInsertion ws k) ->
           pc {PC.names = if Set.null (PC.names pc) then Set.singleton (CardName.MkCardName ws) else Set.map (NameWords.insertAfter k ws) (PC.names pc)}
         -- CR 613.1b layer 2: controllerOf reads StoredEffects.continuousEffects
@@ -1010,8 +1010,8 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         Modification.SwitchPowerToughness ->
           pc {PC.power = PC.toughness pc, PC.toughness = PC.power pc}
         -- CR 510.1a: a marker read only while assigning combat damage; the
-        -- greater amount holds whatever the timestamps (docs/decisions.md,
-        -- "Whether assigning no combat damage beats assigning toughness").
+        -- greater amount holds whatever the timestamps
+        -- (docs/decisions/whether-assigning-no-combat-damage-beats-assigning-toughness.md).
         Modification.AssignCombatDamage amount ->
           pc {PC.combatDamageAmount = max (PC.combatDamageAmount pc) (Just amount)}
         -- CR 510.1b-c: a marker read only while assigning combat damage; a
@@ -1024,9 +1024,10 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         Modification.GrantsController grant ->
           pc {PC.controllerGrants = Set.insert grant (PC.controllerGrants pc)}
         -- CR 613.11: an ACCUMULATION, unlike the marker above -- each grant is
-        -- its own "as though" (docs/decisions.md, "Whether two crew power
-        -- offsets add"), appended so Parun.Engine.Keyword.tapsCounted reads
-        -- them in the timestamp order CR 613.11 applies them in.
+        -- its own "as though"
+        -- (docs/decisions/whether-two-crew-power-offsets-add.md), appended so
+        -- Parun.Engine.Keyword.tapsCounted reads them in the timestamp order CR
+        -- 613.11 applies them in.
         Modification.TapsCounting keywords count ->
           pc {PC.tapCounts = Map.unionWith (<>) (PC.tapCounts pc) (fmap (\permanent -> [(permanent, count)]) keywords)}
         -- Alchemy's "intensifies by N": an object with no starting intensity
@@ -2710,9 +2711,8 @@ liveGiven functioning setEffs oid gs =
       -- applying, so the strip does not stop it: one the setter depends on for
       -- what it applies to (CR 613.8a), Ashaya's, which keeps her animation
       -- standing under Blood Moon; and a characteristic-defining one (CR 613.3,
-      -- docs/decisions.md's "Whether a land-subtype setter strips a
-      -- characteristic-defining ability that applied first"), Stonework
-      -- Packbeast's.
+      -- docs/decisions/whether-a-land-subtype-setter-strips-a-characteristic-defining-ability-that-applied-first.md),
+      -- Stonework Packbeast's.
       spared first src aff =
         let own =
               Set.toList
@@ -3249,7 +3249,9 @@ conditionHolds cands gs =
       -- not settle either is applied in timestamp order (CR 613.8b), one sweep
       -- from its members unapplied. The scenario
       -- cr-613-8b-a-ring-of-as-long-as-clauses-applies-in-timestamp-order
-      -- proves it; docs/synthetic-readings.md has the reading.
+      -- proves it;
+      -- docs/synthetic-readings/when-a-same-layer-as-long-as-clause-depends-on-another.md
+      -- has the reading.
       reps =
         Map.fromList
           ( do
@@ -3946,11 +3948,11 @@ permanentParts statics stripped waited functioning setEffs setStripped gs permId
               grantedParts = concat (zipWith granted [List.genericLength printed ..] (View.grantedStaticAbilitiesOf permId gs))
            in printedParts printed permObj <> grantedParts
 
--- CR 611.2c's freeze, by analogy over a static ability's effect (docs/decisions.md,
--- "Whether a lingering static effect's set is fixed as its permanent leaves"): the parts
--- `src`'s own static abilities are generating RIGHT NOW, each with the index of the ability it
--- belongs to, the timestamp CR 613.7a gave it, and its affected set resolved to
--- the concrete objects it names at this instant.
+-- CR 611.2c's freeze, by analogy over a static ability's effect
+-- (docs/decisions/whether-a-lingering-static-effects-set-is-fixed-as-its-permanent-leaves.md):
+-- the parts `src`'s own static abilities are generating RIGHT NOW, each with
+-- the index of the ability it belongs to, the timestamp CR 613.7a gave it, and
+-- its affected set resolved to the concrete objects it names at this instant.
 --
 -- The one reader is Parun.Engine.Event's departure handover, where an effect that
 -- outlives its own permanent (StaticAbility.lingers) becomes a STORED one whose set is
@@ -4868,7 +4870,7 @@ bestowedView oid gs =
 -- long as it's suspected". The rule's other half, "can't block", is a combat
 -- restriction and lives in Parun.Engine.CombatRestriction, reading the SAME
 -- timestamp through abilityRemovalAfter so one sentence gets one order.
--- docs/decisions.md, "Which timestamp the suspected designation's abilities have".
+-- docs/decisions/which-timestamp-the-suspected-designations-abilities-have.md.
 designationGathered :: GameState.GameState -> [Gathered]
 designationGathered gs =
   let fromObject oid = case Game.lookupObject oid gs of
@@ -7036,7 +7038,7 @@ lethalDamageMeasure pc
 
 -- CR 306.5c: a permanent's loyalty is the number of loyalty counters on it, or
 -- its toughness floored at 0 under Modification.LoyaltyIsToughness
--- (docs/decisions.md, "What a toughness that is loyalty does"). Zero for an
+-- (docs/decisions/what-a-toughness-that-is-loyalty-does.md). Zero for an
 -- object with neither, which CR 704.5i reads as loyalty 0.
 loyaltyOf :: PC.ProjectedCharacteristics -> Object.Object -> Natural.Type.Natural
 loyaltyOf pc obj

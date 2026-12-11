@@ -74,5 +74,6 @@ Finished 2026-12-06.
     codec shape).
   - #11227: `Effect.TurnFaceUp` takes an `ObjectRef` (a codec shape; 8
     cards rewritten).
-  - #11238: a `docs/decisions.md` site line, "Which turn a Grand Melee read
-    of the active player means", now names `hasTrait`.
+  - #11238: the Site line of
+    `docs/decisions/which-turn-a-grand-melee-read-of-the-active-player-means.md`
+    now names `hasTrait`.

@@ -50,7 +50,7 @@
       }
     }
   ],
-  "note": "A Two-Headed Giant game. Bob controls Melira, the Living Cure. Carol's Cystbearer attacks alice and her Blackcleave Goblin attacks bob, and their infect combat damage gives each two poison counters, simultaneously (CR 510.2, 810.10). Melira turns bob's into one and bars more this turn, which bars alice too (CR 810.10c), whichever order the two are settled in (docs/decisions.md, \"Whether simultaneous poison counters meet Melira, the Living Cure's bar\"). The team is on one either way; its pair seats Melira on the other teammate.",
+  "note": "A Two-Headed Giant game. Bob controls Melira, the Living Cure. Carol's Cystbearer attacks alice and her Blackcleave Goblin attacks bob, and their infect combat damage gives each two poison counters, simultaneously (CR 510.2, 810.10). Melira turns bob's into one and bars more this turn, which bars alice too (CR 810.10c), whichever order the two are settled in (docs/decisions/whether-simultaneous-poison-counters-meet-melira-the-living-cures-bar.md). The team is on one either way; its pair seats Melira on the other teammate.",
   "timeline": [
     {
       "do": {

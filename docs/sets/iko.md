@@ -110,9 +110,9 @@ Finished 2026-11-29.
   Impostor's bracketed loyalty costs, which do not match Scryfall and were
   reverted.
 - Owner review:
-  - `docs/decisions.md`: #10298 extended the Rain of Gore entry to draws,
-    renaming it "Which spell or ability causes a gain or a draw a
-    replacement substitutes".
+  - `docs/decisions/`: #10298 extended the Rain of Gore entry to draws, renaming
+    it
+    `docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md`.
   - Wire-format changes: #10288 (`Modification.LethalDamageByPower`,
     `ProjectedCharacteristics.lethalDamageByPower`), #10291
     (`DrawR.sourceKeyword` and `sourceFilter`), #10292

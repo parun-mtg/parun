@@ -72,14 +72,15 @@ every face name in the pool.
   own PR. Wall clock ~5.0h, from the census issue's labelling (09:48 UTC) to
   the last unit's merge (#7829, 14:45 UTC), then the finish.
 - Owner review:
-  - #7804: decisions.md "Whether two crew power offsets add" (offsets add).
+  - #7804: `docs/decisions/whether-two-crew-power-offsets-add.md` (offsets add).
     Only an Alchemy card (Stoic Star-Captain, YEOE) observes it, and its
     audit argued CR 613.11 may force the answer, which would make it a site
     citation instead.
-  - #7816: decisions.md "Whether a crew power offset raises a toughness
-    crewer" (a 0/4 Interface Ace counts 4). Again only Stoic Star-Captain
-    observes it; its audit called the case against timestamp order circular,
-    the decision itself sound.
+  - #7816:
+    `docs/decisions/whether-a-crew-power-offset-raises-a-toughness-crewer.md` (a
+    0/4 Interface Ace counts 4). Again only Stoic Star-Captain observes it; its
+    audit called the case against timestamp order circular, the decision itself
+    sound.
   - Wire changes: #7804 and #7816 (`Modification.TapsCounting` with
     `TapCount`, and `TapForTotalPower.keywordCost`); #7798
     (`EventShape.AttackerDeclared` gains an `AttackWindow`); #7829

@@ -88,12 +88,13 @@ spec s registry =
           Spec.assertEqWith s "CR 807.3 each seat drawn from the players not yet seated" drawnFrom (fmap seats [[1, 2, 3, 4], [1, 2, 3], [1, 2]])
           Spec.assertEqWith s "CR 807.3 the seating drawn" (GameState.seating started) (seats [0, 4, 3, 2, 1])
 
-        -- CR 807.4b-d: seats 0 and 4 begin at once. Seat 0's marker passes to seat
-        -- 1, which waits (seat 4 holds a marker within three seats) until seat 4's
-        -- passes to seat 5, and the two begin together, in number order
-        -- (docs/decisions.md, "In what order Grand Melee's running turns are
-        -- asked"). Each seat takes one turn in eight, seat 0's marker reaching seat
-        -- 4 as seat 4's reaches seat 0.
+        -- CR 807.4b-d: seats 0 and 4 begin at once. Seat 0's marker passes to
+        -- seat 1, which waits (seat 4 holds a marker within three seats) until
+        -- seat 4's passes to seat 5, and the two begin together, in number
+        -- order
+        -- (docs/decisions/in-what-order-grand-melees-running-turns-are-asked.md).
+        -- Each seat takes one turn in eight, seat 0's marker reaching seat 4 as
+        -- seat 4's reaches seat 0.
         Spec.it s "CR 807.4d eight players take turns 0, 4, 1, 5, ..." $ do
           forest <- S.printingOf s registry "Forest"
           Spec.assertEqWith s "CR 807.4d the order" (fmap fst (turnsAfter 9 (melee forest 8))) (seats [4, 1, 5, 2, 6, 3, 7, 4, 0])
@@ -154,11 +155,12 @@ spec s registry =
             (turnsAfter 7 conceded)
             [(seat 5, False), (seat 6, False), (seat 7, False), (seat 0, True), (seat 0, False), (seat 2, False), (seat 3, False)]
 
-        -- CR 500.11 / 614.10a: seat 0 casts Meditate ("You skip your next turn."),
-        -- so when seat 4's marker reaches seat 0 the turn is skipped and the marker
-        -- passes on to seat 1 as at the end of a turn (docs/decisions.md, "Where a
-        -- skipped Grand Melee turn leaves its marker"). Seat 1 then waits while
-        -- seat 4, holding the other marker, takes its turn.
+        -- CR 500.11 / 614.10a: seat 0 casts Meditate ("You skip your next
+        -- turn."), so when seat 4's marker reaches seat 0 the turn is skipped
+        -- and the marker passes on to seat 1 as at the end of a turn
+        -- (docs/decisions/where-a-skipped-grand-melee-turn-leaves-its-marker.md).
+        -- Seat 1 then waits while seat 4, holding the other marker, takes its
+        -- turn.
         Spec.it s "CR 500.11 a skipped turn passes its marker on" $ do
           forest <- S.printingOf s registry "Forest"
           island <- S.printingOf s registry "Island"
@@ -233,19 +235,19 @@ spec s registry =
           Spec.assertEqWith s "CR 104.3a the others are asked to concede" (conceding cast) (foldMap (\p -> p : filter (/= p) (seats [0 .. 7])) (asked cast))
 
         -- CR 807.4b / 807.5: in both turns' upkeeps, the questions go round the
-        -- markers one priority decision at a time: seat 0's stack asks 0, 1 and 7,
-        -- seat 4's asks 4, 5 and 3 (CR 807.5a), interleaved (docs/decisions.md, "In
-        -- what order Grand Melee's running turns are asked").
+        -- markers one priority decision at a time: seat 0's stack asks 0, 1 and
+        -- 7, seat 4's asks 4, 5 and 3 (CR 807.5a), interleaved
+        -- (docs/decisions/in-what-order-grand-melees-running-turns-are-asked.md).
         Spec.it s "CR 807.4b both running turns' questions alternate" $ do
           forest <- S.printingOf s registry "Forest"
           let units = Monad.replicateM_ 12 Engine.runStep
               asked = snd (State.execState (Engine.runGame recordAsked (melee forest 8) units) ([], []))
           Spec.assertEqWith s "CR 807.4b the asked seats" (take 6 asked) (seats [0, 4, 1, 5, 7, 3])
 
-        -- CR 807.5 / 725.1b: seat 4 has Shock on its marker's stack when seat 0's
-        -- Time Stop resolves on seat 0's. Only seat 0's stack is exiled and only
-        -- seat 0's turn ends (docs/decisions.md, "Which stack and turn a resolving
-        -- Grand Melee object names").
+        -- CR 807.5 / 725.1b: seat 4 has Shock on its marker's stack when seat
+        -- 0's Time Stop resolves on seat 0's. Only seat 0's stack is exiled and
+        -- only seat 0's turn ends
+        -- (docs/decisions/which-stack-and-turn-a-resolving-grand-melee-object-names.md).
         Spec.it s "CR 725.1b Time Stop ends only its own marker's turn" $ do
           forest <- S.printingOf s registry "Forest"
           island <- S.printingOf s registry "Island"
@@ -361,9 +363,9 @@ spec s registry =
           Spec.assertEqWith s "CR 807.5b Ankh of Mishra's trigger is on seat 4's stack, unasked" (resolveAsked, stackSizes resolved) ([], Map.fromList [(1, 0), (2, 1)])
 
         -- CR 102.1 / 807.4: seat 4's Gideon Blackblade is a 4/4 creature while
-        -- seat 0's turn is worked, seat 4's turn running beside it; seat 2's, whose
-        -- turn is not running, is not (docs/decisions.md, "Which turn a Grand Melee
-        -- read of the active player means").
+        -- seat 0's turn is worked, seat 4's turn running beside it; seat 2's,
+        -- whose turn is not running, is not
+        -- (docs/decisions/which-turn-a-grand-melee-read-of-the-active-player-means.md).
         Spec.it s "CR 807.4 it is your turn while your marker's turn runs" $ do
           forest <- S.printingOf s registry "Forest"
           gideon <- S.printingOf s registry "Gideon Blackblade"
@@ -391,8 +393,7 @@ spec s registry =
         -- its Gnarled Sage is 4/6 and its Brightspear Zealot 4/4; the Sage is dealt
         -- 5 damage. Once seat 4's turn is worked, "this turn" still reads seat 0's
         -- draws and casts, so the Sage survives state-based actions
-        -- (docs/decisions.md, "What "this turn" and "last turn" read in Grand
-        -- Melee").
+        -- (docs/decisions/what-this-turn-and-last-turn-read-in-grand-melee.md).
         Spec.it s "CR 608.2i this turn reads every running Grand Melee turn" $ do
           forest <- S.printingOf s registry "Forest"
           island <- S.printingOf s registry "Island"
@@ -451,12 +452,12 @@ spec s registry =
           Spec.assertEqWith s "CR 601.3 seat 4 cannot cast a second" (S.castable (seat 4) fourSecond oneMore) False
 
         -- CR 500.7 / 807.4i: seat 4 holds Medomai the Ageless and waits in its
-        -- main phase while seat 0 casts Time Walk and, keeping its marker, begins
-        -- the extra turn beside seat 4's. In seat 4's declare attackers step
-        -- Medomai can't attack, though seat 4's own turn is not extra (Scryfall
-        -- ruling: whose turn it is doesn't matter). The pair differs only in seat
-        -- 0's turn being extra (docs/decisions.md, "Which turn a Grand Melee read
-        -- of the active player means").
+        -- main phase while seat 0 casts Time Walk and, keeping its marker,
+        -- begins the extra turn beside seat 4's. In seat 4's declare attackers
+        -- step Medomai can't attack, though seat 4's own turn is not extra
+        -- (Scryfall ruling: whose turn it is doesn't matter). The pair differs
+        -- only in seat 0's turn being extra
+        -- (docs/decisions/which-turn-a-grand-melee-read-of-the-active-player-means.md).
         Spec.it s "CR 807.4 Medomai can't attack while another marker's extra turn runs" $ do
           forest <- S.printingOf s registry "Forest"
           island <- S.printingOf s registry "Island"

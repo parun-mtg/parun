@@ -109,7 +109,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 614.5, 616.1: Battletide Alchemist declined for one player is asked for another whose unasked damage a redirect's part joins",
-  "note": "Alice, active, controls Battletide Alchemist (X is 1) and activates Pestilence; bob's Harm's Way names it and carol, who controls a second Alchemist. Carol's damage meets two rows, so it waits for her turn behind bob's (docs/decisions.md, \"Whether damage a replacement adds joins a division already owed\"). Bob applies alice's Alchemist first, and she declines for him; then Harm's Way, moving his 1 onto carol, where it joins her unasked event (\"Whether one instruction naming a recipient twice deals one damage event\"). Alice's answer was for bob, and the choice for each player is made separately (the card's ruling), so she is asked for carol: both Alchemists prevent 1 of the 2, and carol takes none.",
+  "note": "Alice, active, controls Battletide Alchemist (X is 1) and activates Pestilence; bob's Harm's Way names it and carol, who controls a second Alchemist. Carol's damage meets two rows, so it waits for her turn behind bob's (docs/decisions/whether-damage-a-replacement-adds-joins-a-division-already-owed.md). Bob applies alice's Alchemist first, and she declines for him; then Harm's Way, moving his 1 onto carol, where it joins her unasked event (docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md). Alice's answer was for bob, and the choice for each player is made separately (the card's ruling), so she is asked for carol: both Alchemists prevent 1 of the 2, and carol takes none.",
   "timeline": [
     {
       "do": {

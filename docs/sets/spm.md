@@ -97,7 +97,7 @@ face name in the pool.
     `matching`, nine cards).
   - #7425: a spell copy no longer counts as cast using web-slinging (CR
     707.10), while sneak, mayhem and prowl's "cost was paid" readers keep
-    copies; no ruling on copies for either, judged forced, no decisions.md
+    copies; no ruling on copies for either, judged forced, no `docs/decisions/`
     entry.
   - #7424: a reading every last-known reader shares changed: it makes a
     departed Aura read as it last existed for every last-known reader, so

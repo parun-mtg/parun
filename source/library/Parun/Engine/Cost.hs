@@ -639,12 +639,13 @@ withOptionalAdditions pid oid gs candidate =
 -- of the card's X of 0 (CR 107.3g) and not always of the spell's; the
 -- scenarios silver-scrutiny-* prove it.
 --
--- One naming a delayed ability (CR 603.7g) is offered as a candidate of its
--- own too, tagged with the name: Spider Climb's ruling (2022-12-08) has a cast
+-- One naming a delayed ability (CR 603.7g) is offered as a candidate of its own
+-- too, tagged with the name: Spider Climb's ruling (2022-12-08) has a cast
 -- another permission allowed create none, and which permission a cast used is
--- the caster's to say (docs/decisions.md, "Who says which permission a cast of
--- Spider Climb used"). Parun.Engine.Cast.windowedCandidates keeps it only
--- where CR 307.5a's test holds.
+-- the caster's to say
+-- (docs/decisions/who-says-which-permission-a-cast-of-spider-climb-used.md).
+-- Parun.Engine.Cast.windowedCandidates keeps it only where CR 307.5a's test
+-- holds.
 withFlashPermission :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> CandidateCost.CandidateCost -> [CandidateCost.CandidateCost]
 withFlashPermission projected pid oid face gs =
   let -- CR 107.3g: the card's {X} is 0 off the stack.
@@ -1053,11 +1054,11 @@ candidateCostsGiven permitted projected spell pid name oid gs =
               -- what Keyword.resolutionDelayedAbility reads back off
               -- Object.castUsing to arm rule 702.185a's exile.
               --
-              -- Read off `keywords` too, sneak's two reads: a grant to cards in a
-              -- hand (Tannuk, Steadfast Second) ends as the card leaves it, and
-              -- CR 400.7g carries it onto the spell (docs/decisions.md, "Whether
-              -- a warp granted to a card in a hand carries onto the spell"). The
-              -- scenario
+              -- Read off `keywords` too, sneak's two reads: a grant to cards in
+              -- a hand (Tannuk, Steadfast Second) ends as the card leaves it,
+              -- and CR 400.7g carries it onto the spell
+              -- (docs/decisions/whether-a-warp-granted-to-a-card-in-a-hand-carries-onto-the-spell.md).
+              -- The scenario
               -- tannuk-steadfast-second-warps-a-red-creature-card-that-is-exiled-at-the-next-end-step
               -- proves it.
               warped =
@@ -3774,9 +3775,9 @@ dividesMixedRemoval spread owed offered division =
 --
 -- Replaced by its toughness where a TapsCounting substitution names that
 -- keyword (Interface Ace), proved by the scenario
--- `interface-ace-crews-and-saddles-using-its-toughness-untapping-once`.
--- The offsets then go unread (docs/decisions.md, "Whether a crew power offset
--- raises a toughness crewer").
+-- `interface-ace-crews-and-saddles-using-its-toughness-untapping-once`. The
+-- offsets then go unread
+-- (docs/decisions/whether-a-crew-power-offset-raises-a-toughness-crewer.md).
 tapPower :: Maybe TapKeyword.TapKeyword -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Integer
 tapPower keyword = tapPowerGiven keyword Map.empty
 
@@ -6769,7 +6770,7 @@ paySubstitutingReading :: (GameState.GameState -> Bool) -> Map.Map SlotName.Slot
 paySubstitutingReading refuses slots perform began earlier moment subject announced spending pid oid substituting follows cost = Monad.join (paySubstitutingReadingThen refuses slots perform began earlier moment subject announced spending pid oid substituting follows cost)
 
 -- CR 118.5: no symbol, or only {0}s, asks for no mana, so no window opens
--- (docs/decisions.md, "Whether a total cost of {0} opens a mana window"). The
+-- (docs/decisions/whether-a-total-cost-of-0-opens-a-mana-window.md). The
 -- {0}s are a gate's (`Clash of Wills` at X of 0) and a toll's (Collective Restraint
 -- with no basic land type); a cast's or an activation's total drops the symbol.
 requiresNoMana :: ManaCost.ManaCost -> Bool
@@ -6806,7 +6807,7 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
             linkSubstitutedExiles pid announced oid (fmap fst substitutes) arrived
             pure paid
       -- CR 601.2g / 605.3a: no window where the total cost holds no mana payment
-      -- (docs/decisions.md, "Whether a total cost of {0} opens a mana window").
+      -- (docs/decisions/whether-a-total-cost-of-0-opens-a-mana-window.md).
       entry <- State.get
       settle <-
         if requiresNoMana manaCost
@@ -9268,7 +9269,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- CR 122.6's placement, through the Event.putCounters funnel -- the same call
   -- AddLoyaltyToThis above makes, and for its reason. CR 118.12's endure, paid
   -- as the spell or ability RESOLVES, is a cost all the same; see
-  -- docs/decisions.md, "Whether a cost paid on resolution is an effect".
+  -- docs/decisions/whether-a-cost-paid-on-resolution-is-an-effect.md.
   -- Doubling Season doubles neither endure's counter nor a planeswalker's +1:
   -- the scenarios "CR 118.12 Doubling Season does not double endure's counter"
   -- and Parun.PlaneswalkerSpec's pair pin it. Yisan, the Wanderer Bard's verse
@@ -9435,10 +9436,11 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- CR 406.2's move again, for CHOSEN cards: the payer picks which, so this is a
   -- prompt. Elided only when forced, Sacrifice's elision.
   --
-  -- Gurzigost's cards go to the library's bottom instead, in an order their owner
-  -- (the payer, CR 400.3) states (docs/decisions.md, "Who orders the cards a
-  -- cost puts on the bottom of a library"): asked at two or more, answered from
-  -- the bottom inward and moved in reverse, Resolve.Common.settleArrivals' order.
+  -- Gurzigost's cards go to the library's bottom instead, in an order their
+  -- owner (the payer, CR 400.3) states
+  -- (docs/decisions/who-orders-the-cards-a-cost-puts-on-the-bottom-of-a-library.md):
+  -- asked at two or more, answered from the bottom inward and moved in reverse,
+  -- Resolve.Common.settleArrivals' order.
   --
   -- Reject-not-repair, Sacrifice's posture verbatim. The candidates are read
   -- ONCE, before the prompt, so the answer is checked against the same list the

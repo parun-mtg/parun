@@ -89,7 +89,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 614.5 / 616.1f: bob's Plagiarize hands him the draw of alice's white Revitalize and his Words of Worship turns it into 5 life: Revitalize still causes the gain, so bob's Firesong and Sunspeaker triggers and Rain of Gore, which reads alice as the spell's controller, leaves it",
-  "note": "See docs/decisions.md, \"Which spell or ability causes a gain or a draw a replacement substitutes\". Rain of Gore turns Revitalize's own 3 for alice into a loss: 20 - 3 = 17, then 3 from Firesong, 14; bob 20 + 5 = 25. Before #10535 the gain was Plagiarize's, so Rain of Gore made it a 5-life loss for bob and Firesong did not trigger.",
+  "note": "See docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md. Rain of Gore turns Revitalize's own 3 for alice into a loss: 20 - 3 = 17, then 3 from Firesong, 14; bob 20 + 5 = 25. Before #10535 the gain was Plagiarize's, so Rain of Gore made it a 5-life loss for bob and Firesong did not trigger.",
   "timeline": [
     {
       "do": {

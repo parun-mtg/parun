@@ -124,7 +124,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 614.5: Battletide Alchemist, whose \"yes\" for alice spent all of X, stays applied to a part moved onto her, so nobody is asked when Harm's Way moves it on to a player its source left unhit",
-  "note": "As battletide-alchemist-declined-earlier-stays-applied-to-a-part-moved-onto-an-unhit-player, but alice exercises the Alchemist on her own 3 (X is 1) and the Salve prevents the other 2, keeping 1. Carol moves 2 onto alice and alice declines the Alchemist for carol's 1. The Alchemist's ceiling for alice is spent (Replacement.ceilingLeft), so it is not offered on the part moved onto her, and alice applies her Harm's Way ahead of the Salve, moving the 2 on to bob. The Alchemist had its one opportunity on that part (CR 614.5), so alice is not asked for bob, who takes 2 (docs/decisions.md, \"Whether one instruction naming a recipient twice deals one damage event\").",
+  "note": "As battletide-alchemist-declined-earlier-stays-applied-to-a-part-moved-onto-an-unhit-player, but alice exercises the Alchemist on her own 3 (X is 1) and the Salve prevents the other 2, keeping 1. Carol moves 2 onto alice and alice declines the Alchemist for carol's 1. The Alchemist's ceiling for alice is spent (Replacement.ceilingLeft), so it is not offered on the part moved onto her, and alice applies her Harm's Way ahead of the Salve, moving the 2 on to bob. The Alchemist had its one opportunity on that part (CR 614.5), so alice is not asked for bob, who takes 2 (docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md).",
   "timeline": [
     {
       "do": {

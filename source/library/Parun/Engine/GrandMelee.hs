@@ -70,7 +70,7 @@ handOut gs
        in gs {GameState.turnMarkers = zipWith marker [1 ..] holders}
 
 -- | CR 807.4a: how many markers this many players have, never fewer than one
--- (docs/decisions.md, "Whether a Grand Melee game keeps a turn marker").
+-- (docs/decisions/whether-a-grand-melee-game-keeps-a-turn-marker.md).
 markersFor :: Natural.Type.Natural -> Natural.Type.Natural
 markersFor players = max 1 (div players 4)
 
@@ -102,7 +102,7 @@ rightOf pid gs = reverse (leftOf pid gs)
 
 -- Whether another marker is held within three seats of this one, on the side
 -- `side` lists. CR 807.4d's seats are the still-playing players'
--- (docs/decisions.md, "Which seats Grand Melee's three-seat window counts").
+-- (docs/decisions/which-seats-grand-melees-three-seat-window-counts.md).
 crowded :: (PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]) -> TurnMarker.TurnMarker -> GameState.GameState -> Bool
 crowded side marker gs =
   let near = take 3 (side (TurnMarker.holder marker) gs)

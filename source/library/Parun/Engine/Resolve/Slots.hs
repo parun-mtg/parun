@@ -1251,7 +1251,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- excess damage (CR 120.4a, 120.10). Its dealer stays one object, so
   -- Parun.AbilitySlotLintSpec's "every slot that may take more than one target
   -- is read where a set fits" refuses a plural dealer slot there.
-  Effect.DealDamage (DealDamage.MkDealDamage parts dealer sweep excess _ _ excessTally) ->
+  Effect.DealDamage (DealDamage.MkDealDamage parts dealer sweep excess _ _ excessTally _) ->
     let amounts = joinSlots (fmap (quantitySlots . DamagePart.quantity) (Foldable.toList parts))
      in case dealer of
           Just slot | Maybe.isJust sweep -> Map.delete slot amounts
@@ -2308,7 +2308,7 @@ slotsAreExhaustive effect = all (all Quantity.slotsAreExhaustive . objectRefQuan
 -- Exhaustive, not over Parun.Engine.Children: a classification, every arm judged by someone reading it.
 ownSlotsAreExhaustive :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 ownSlotsAreExhaustive effect = case effect of
-  Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _) -> all (Quantity.slotsAreExhaustive . DamagePart.quantity) parts
+  Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _ _) -> all (Quantity.slotsAreExhaustive . DamagePart.quantity) parts
   Effect.Fight {} -> True
   Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration modification _ _) ->
     durationSlotsAreExhaustive duration
@@ -2636,7 +2636,7 @@ hasRead wanted =
       -- effectHasRead's half that is not an ObjectRef's: this opcode's own fields,
       -- and its nested effects through the recursion back into hasRead.
       effectOwnHasRead effect = case effect of
-        Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _) -> any (Quantity.hasRead wanted . DamagePart.quantity) parts
+        Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _ _) -> any (Quantity.hasRead wanted . DamagePart.quantity) parts
         Effect.Fight {} -> False
         -- Untamed Might's "+X/+X" sits inside the Modification, not on the effect.
         Effect.ModifyTarget (ModifyTarget.MkModifyTarget _ modification _ _) -> any (Quantity.hasRead wanted) (Projection.quantitiesOf modification)
@@ -2954,7 +2954,7 @@ boundSlots effect = case effect of
   -- Soul's "the damage dealt this way" (Parun.Types.DealDamage.tally), and the
   -- objects it reached, for Incinerate's "a creature dealt damage this way", and
   -- CR 120.10's excess, for Goblin Negotiation's "excess damage dealt this way".
-  Effect.DealDamage (DealDamage.MkDealDamage _ _ _ _ mTally mDamaged mExcessTally) -> foldMap Set.singleton mTally <> foldMap Set.singleton mDamaged <> foldMap Set.singleton mExcessTally
+  Effect.DealDamage (DealDamage.MkDealDamage _ _ _ _ mTally mDamaged mExcessTally _) -> foldMap Set.singleton mTally <> foldMap Set.singleton mDamaged <> foldMap Set.singleton mExcessTally
   -- CR 120.10's excess again, The Last Agni Kai's "is dealt excess damage this
   -- way".
   Effect.Fight (Fight.MkFight _ _ _ mExcessTally _) -> foldMap Set.singleton mExcessTally
@@ -3535,13 +3535,13 @@ objectRefObjects legal resolving controller source gs ref = case ref of
      in filter
           (\oid -> Map.lookup oid (GameState.encoded gs) == Just source && stated oid)
           (Set.toList (GameState.exile gs))
-  -- CR 109.2b's reading of a description carrying the word "spell" -- the stack,
-  -- not the battlefield. Game.isSpell keeps the abilities sharing the zone out
-  -- (CR 112.1), a classification of the object's kind and not of its identity. In
-  -- the STACK's own order, top first (CR 405.2), not APNAP: one shared zone has an
-  -- order the rules already read. Read LIVE (CR 608.2h). In Grand Melee, the
-  -- resolving object's own marker's stack (docs/decisions.md, "Which stack and
-  -- turn a resolving Grand Melee object names").
+  -- CR 109.2b's reading of a description carrying the word "spell" -- the
+  -- stack, not the battlefield. Game.isSpell keeps the abilities sharing the
+  -- zone out (CR 112.1), a classification of the object's kind and not of its
+  -- identity. In the STACK's own order, top first (CR 405.2), not APNAP: one
+  -- shared zone has an order the rules already read. Read LIVE (CR 608.2h). In
+  -- Grand Melee, the resolving object's own marker's stack
+  -- (docs/decisions/which-stack-and-turn-a-resolving-grand-melee-object-names.md).
   ObjectRef.EachSpell filter_ ->
     let context = effectContext gs resolving controller source legal (slotBindings resolving gs)
         viewOf = Projection.viewsOf gs

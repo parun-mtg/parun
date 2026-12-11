@@ -88,4 +88,4 @@ Finished 2026-11-19.
   - Additive wire shapes, no respelling: #8854 (`ChooseGroup.chooser`), #8855
     (`TopOfLibrary.end`), #8857 (`OnePer.CardType`'s optional tally), #8858
     (`CopyPowerToughness.Own`), #8861 (`Meld.riders`).
-  - No `docs/decisions.md` entry was added by any BRO unit.
+  - No `docs/decisions/` entry was added by any BRO unit.

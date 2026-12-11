@@ -58,9 +58,9 @@ Finished 2026-11-09.
 - Cost: not recorded. Wall clock ~20h, from the census PR's opening to the
   last card's merge (#6761).
 - Owner review:
-  - #6744: decisions.md "What a short attack spends of Desert Were-Worm's
-    first time".
-  - #6752: decisions.md "Whether copying an activation that never reached
-    the stack copies anything".
+  - #6744:
+    `docs/decisions/what-a-short-attack-spends-of-desert-were-worms-first-time.md`.
+  - #6752:
+    `docs/decisions/whether-copying-an-activation-that-never-reached-the-stack-copies-anything.md`.
   - Wire-format change: #6741 `CastAsThoughItHadFlash` payload becomes
     `{matching, onlyFirst}` (8 pool cards rewritten).

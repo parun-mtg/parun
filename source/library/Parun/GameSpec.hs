@@ -1163,7 +1163,7 @@ turnOrderSpec s registry = Spec.describe s "TurnOrder (CR 800.4)" $ do
     -- Alice's Goblin Piker is on the stack. Alice passes; carol concedes
     -- while BOB holds priority, before he acts, so he keeps it, and alice's
     -- pass no longer counts: she must pass again before the Piker resolves
-    -- (docs/decisions.md, "Whether a concession restarts the pass count").
+    -- (docs/decisions/whether-a-concession-restarts-the-pass-count.md).
     -- Kept, her pass would resolve it on bob's, and the list would be four
     -- long.
     piker <- S.printingOf s registry "Goblin Piker"

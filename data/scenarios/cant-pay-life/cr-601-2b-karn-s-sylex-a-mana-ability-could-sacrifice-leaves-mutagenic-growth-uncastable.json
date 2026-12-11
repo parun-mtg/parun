@@ -41,7 +41,7 @@
       }
     }
   ],
-  "note": "Krark-Clan Ironworks could sacrifice the Sylex during CR 601.2g's window, before CR 601.2h's payment; the life route is still not offered (docs/decisions.md, \"Whether a mana ability that would remove Karn's Sylex reopens the life route\").",
+  "note": "Krark-Clan Ironworks could sacrifice the Sylex during CR 601.2g's window, before CR 601.2h's payment; the life route is still not offered (docs/decisions/whether-a-mana-ability-that-would-remove-karns-sylex-reopens-the-life-route.md).",
   "timeline": [
     {
       "check": {

@@ -40,12 +40,11 @@ data MergeComponent
     -- which CR 731.2a is answerable: rule 701.42a puts the two cards down as "a
     -- single object", giving them no order between them, so a model that made
     -- each its own component would leave "its topmost component" with two heads
-    -- and no tie-break. CR 731.2c is what keeps the meld intact across the merge
-    -- -- "a merged permanent is the same object that it was before" -- so CR
-    -- 713.5c still gives that component only the combined back face, which is
-    -- what Parun.Engine.Game.printingOfComponent answers with.
-    -- docs/decisions.md, "Whether a melded permanent is one mutate component
-    -- or two".
+    -- and no tie-break. CR 731.2c is what keeps the meld intact across the
+    -- merge -- "a merged permanent is the same object that it was before" -- so
+    -- CR 713.5c still gives that component only the combined back face, which
+    -- is what Parun.Engine.Game.printingOfComponent answers with.
+    -- docs/decisions/whether-a-melded-permanent-is-one-mutate-component-or-two.md.
     --
     -- CR 731.3's departure still puts down two CARDS, not a melded permanent:
     -- Parun.Engine.Game.componentsOf expands this arm into rule 713.8's two

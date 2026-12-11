@@ -1,6 +1,6 @@
 {
   "description": "CR 504.1 bob dredges his draw step's turn-based draw, then draws with Think Twice there, and Orcish Bowmasters shoots: the exemption went to the replaced draw",
-  "note": "docs/decisions.md, \"Which draw is the first one drawn in a draw step\": counting cards drawn would exempt Think Twice's draw, the first bob drew in that step.",
+  "note": "docs/decisions/which-draw-is-the-first-one-drawn-in-a-draw-step.md: counting cards drawn would exempt Think Twice's draw, the first bob drew in that step.",
   "board": {
     "seats": [
       {

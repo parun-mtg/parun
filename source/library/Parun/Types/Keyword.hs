@@ -14,6 +14,7 @@ import qualified Parun.Types.Craft as Craft
 import qualified Parun.Types.Crew as Crew
 import qualified Parun.Types.Cycling as Cycling
 import qualified Parun.Types.Devour as Devour
+import qualified Parun.Types.Echo as Echo
 import qualified Parun.Types.Emerge as Emerge
 import qualified Parun.Types.Equip as Equip
 import qualified Parun.Types.Filter as Filter
@@ -166,7 +167,7 @@ data Keyword
     -- your control since the beginning of your last upkeep, sacrifice it unless
     -- you pay [cost]. CR 702.30b's Urza-block errata is already in the Oracle
     -- text, so the cost is always printed and never defaulted from the mana cost.
-    Echo (Cost.Cost Keyword)
+    Echo (Echo.Echo Keyword)
   | -- | 702.31b: a creature with horsemanship can't be blocked by creatures
     -- without horsemanship.
     Horsemanship

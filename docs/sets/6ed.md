@@ -50,7 +50,7 @@ Finished 2026-10-23.
   recorded (the run's own estimate was ~9M). Wall clock not recorded (the
   run's own estimate was ~26--30h); two lanes.
 - Owner review:
-  - #5510: decisions.md "How many times two draw-time reveals reveal one
-    card" (pruned by #5608).
+  - #5510: `docs/decisions/` entry "How many times two draw-time reveals reveal
+    one card" (pruned by #5608).
   - #5538: wire change, a cost increase's amount became a mana cost; a
     concurrent PR's card (Feroz's Ban, #5539) needed a fix after merge.

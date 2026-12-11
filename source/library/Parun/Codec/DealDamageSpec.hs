@@ -42,14 +42,15 @@ spec s = Spec.describe s "Parun.Codec.DealDamage" $ do
             DealDamage.excess = Nothing,
             DealDamage.tally = Nothing,
             DealDamage.damaged = Nothing,
-            DealDamage.excessTally = Nothing
+            DealDamage.excessTally = Nothing,
+            DealDamage.unpreventable = False
           }
       )
       " {\"parts\":[{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":3}}]} "
   -- CR 120.2b's dealer, CR 120.4a's excess destination, the tally of what was
-  -- dealt and the objects it reached, the keys a card writes only when its sentence says them -- over the
-  -- SEVERAL clauses one instruction may name, which CR 608.2f deals as one
-  -- batch, and whose amounts may differ (Char).
+  -- dealt and the objects it reached, the keys a card writes only when its
+  -- sentence says them -- over the SEVERAL clauses one instruction may name,
+  -- which CR 608.2f deals as one batch, and whose amounts may differ (Char).
   Spec.it s "MkDealDamage, two clauses at different amounts plus every optional key" $
     Common.assertCodec
       s
@@ -71,10 +72,34 @@ spec s = Spec.describe s "Parun.Codec.DealDamage" $ do
             DealDamage.excess = Just ExcessDestination.ToRecipientController,
             DealDamage.tally = Just (SlotName.MkSlotName (Text.pack "dealt")),
             DealDamage.damaged = Just (SlotName.MkSlotName (Text.pack "hit")),
-            DealDamage.excessTally = Just (SlotName.MkSlotName (Text.pack "over"))
+            DealDamage.excessTally = Just (SlotName.MkSlotName (Text.pack "over")),
+            DealDamage.unpreventable = False
           }
       )
       " {\"parts\":[{\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasKeyword\",\"value\":{\"type\":\"Flying\"}}},\"quantity\":{\"type\":\"Literal\",\"value\":3}},{\"ref\":{\"type\":\"Players\",\"value\":{\"players\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}},\"quantity\":{\"type\":\"Literal\",\"value\":2}}],\"dealer\":\"dealer\",\"excess\":\"ToRecipientController\",\"tally\":\"dealt\",\"damaged\":\"hit\",\"excessTally\":\"over\"} "
+  -- CR 615.12's unpreventable, said of one instruction's damage (Volcano
+  -- Hellion).
+  Spec.it s "MkDealDamage, unpreventable" $
+    Common.assertCodec
+      s
+      DealDamage.codec
+      ( DealDamage.MkDealDamage
+          { DealDamage.parts =
+              Seq.singleton
+                DamagePart.MkDamagePart
+                  { DamagePart.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")),
+                    DamagePart.quantity = Quantity.Literal 3
+                  },
+            DealDamage.dealer = Nothing,
+            DealDamage.dealers = Nothing,
+            DealDamage.excess = Nothing,
+            DealDamage.tally = Nothing,
+            DealDamage.damaged = Nothing,
+            DealDamage.excessTally = Nothing,
+            DealDamage.unpreventable = True
+          }
+      )
+      " {\"parts\":[{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":3}}],\"unpreventable\":true} "
   -- CR 608.2h's sweep of dealers, each bound under the dealer slot's name
   -- (Judgment of Alexander).
   Spec.it s "MkDealDamage, a sweep of dealers" $
@@ -93,7 +118,8 @@ spec s = Spec.describe s "Parun.Codec.DealDamage" $ do
             DealDamage.excess = Nothing,
             DealDamage.tally = Nothing,
             DealDamage.damaged = Nothing,
-            DealDamage.excessTally = Nothing
+            DealDamage.excessTally = Nothing,
+            DealDamage.unpreventable = False
           }
       )
       " {\"parts\":[{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":3}}],\"dealer\":\"dealer\",\"dealers\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasKeyword\",\"value\":{\"type\":\"Flying\"}}}} "
@@ -108,5 +134,11 @@ spec s = Spec.describe s "Parun.Codec.DealDamage" $ do
     Spec.assertBool
       s
       (Either.isLeft (Codec.decode DealDamage.codec =<< Common.parse (Text.pack "{\"parts\":[],\"dealer\":\"dealer\",\"dealers\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasKeyword\",\"value\":{\"type\":\"Flying\"}}},\"excess\":\"ToRecipientController\"}")))
+      "expected a decode failure"
+  -- Unprinted: a stated excess beside unpreventable, so refused.
+  Spec.it s "rejects unpreventable beside excess" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode DealDamage.codec =<< Common.parse (Text.pack "{\"parts\":[],\"excess\":\"ToRecipientController\",\"unpreventable\":true}")))
       "expected a decode failure"
   Spec.it s "has a schema" $ Common.assertHasSchema s DealDamage.codec

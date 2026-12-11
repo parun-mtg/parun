@@ -150,8 +150,8 @@ data Quantity
   | -- | CR 702.131c \/ 702.195b: 1 if that player has that rest-of-game mark, else
     -- 0; a player who has never had it reads 0.
     HasPlayerDesignation PlayerDesignationTally.PlayerDesignationTally
-  | -- | 1 if that player is on that event team, else 0 (docs/decisions.md,
-    -- "Where a player's event team comes from").
+  | -- | 1 if that player is on that event team, else 0
+    -- (docs/decisions/where-a-players-event-team-comes-from.md).
     OnEventTeam EventTeamTally.EventTeamTally
   | -- | CR 103.1 \/ 103.1c: 1 if that player is the starting player -- the head
     -- of GameState.seating -- else 0.

@@ -34,7 +34,7 @@
     "step": "BeginningOfCombat"
   },
   "description": "CR 506.5 / 508.1k a co-attacker sacrificed to Exalted Dragon leaves the Dragon attacking alone: Akrasan Squire exalts it",
-  "note": "Alice animates Mishra's Factory, attacks with it and the Dragon, and pays the Dragon's land with the Factory. Only the Dragon becomes attacking, so exalted triggers (docs/decisions.md, \"Attacks alone after a sacrificed co-attacker\").",
+  "note": "Alice animates Mishra's Factory, attacks with it and the Dragon, and pays the Dragon's land with the Factory. Only the Dragon becomes attacking, so exalted triggers (docs/decisions/attacks-alone-after-a-sacrificed-co-attacker.md).",
   "timeline": [
     {
       "do": {

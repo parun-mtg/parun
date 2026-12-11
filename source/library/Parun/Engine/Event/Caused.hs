@@ -283,8 +283,8 @@ announcing body = do
 -- names once it is announced, so a move made during it records it
 -- (Moved.whileActivating). The activations under way as it began are restored
 -- when `body` returns, whether or not the ability became activated: one
--- reversed (CR 734.1) was still under way while it lasted (docs/decisions.md,
--- "Whether a reversed craft activation fires Market Gnome").
+-- reversed (CR 734.1) was still under way while it lasted
+-- (docs/decisions/whether-a-reversed-craft-activation-fires-market-gnome.md).
 activating :: Game.Type.Game a -> Game.Type.Game a
 activating body = do
   outer <- State.gets (Scratch.activating . GameState.scratch)
@@ -294,10 +294,10 @@ activating body = do
 
 -- CR 601.2's window: run `body` as `pid`'s casting of the spell `sid`, so a
 -- sacrifice made during it records it (PermanentWasSacrificed.whileCasting).
--- The casts under way as it began are restored when `body` returns, whether
--- or not the spell became cast: one reversed (CR 734.1) was still under way
--- while it lasted (docs/decisions.md, "Whether a reversed craft activation
--- fires Market Gnome").
+-- The casts under way as it began are restored when `body` returns, whether or
+-- not the spell became cast: one reversed (CR 734.1) was still under way while
+-- it lasted
+-- (docs/decisions/whether-a-reversed-craft-activation-fires-market-gnome.md).
 casting :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game a -> Game.Type.Game a
 casting pid sid body = do
   outer <- State.gets (Scratch.casting . GameState.scratch)
@@ -334,20 +334,18 @@ payingOnResolution paying body = do
   State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.payingOnResolution = saved}})
   pure result
 
--- CR 609.1 / 614.1: a replacement row's substituted event is the effect of
--- the ability that made the row, controlled by the row's controller; a
--- substituted life gain, loss or draw is substitutedCause's.
--- See docs/decisions.md, "Which spell or ability causes a gain or a draw a
--- replacement substitutes".
+-- CR 609.1 / 614.1: a replacement row's substituted event is the effect of the
+-- ability that made the row, controlled by the row's controller; a substituted
+-- life gain, loss or draw is substitutedCause's. See
+-- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
 candidateCause :: ReplacementCandidate.ReplacementCandidate -> Maybe Cause.Cause
 candidateCause candidate = fmap (\controller -> Cause.MkCause controller (ReplacementCandidate.source candidate) Nothing Nothing) (ReplacementCandidate.controller candidate)
 
 -- CR 614.5 / 614.6 / 609.1: the cause of a life gain, loss or draw a
--- replacement row substitutes, given the replaced event's: the spell or
--- ability that caused the replaced event, through any chain of replacements,
--- else the row's (candidateCause).
--- See docs/decisions.md, "Which spell or ability causes a gain or a draw a
--- replacement substitutes".
+-- replacement row substitutes, given the replaced event's: the spell or ability
+-- that caused the replaced event, through any chain of replacements, else the
+-- row's (candidateCause). See
+-- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
 substitutedCause :: ReplacementCandidate.ReplacementCandidate -> Maybe Cause.Cause -> Maybe Cause.Cause
 substitutedCause candidate replaced = Foldable.asum [replaced, candidateCause candidate]
 
@@ -379,11 +377,11 @@ resolvingDiscardCause gs
   | Scratch.payingOnResolution (GameState.scratch gs) = DiscardCause.Ordinary
   | otherwise = DiscardCause.ByEffect
 
--- Why `pid`'s resolving instruction puts counters: CR 609.1's effect, unless
--- it is CR 118.12's cost (payingOnResolution), which CR 614.16's rows do not
--- reach; see docs/decisions.md, "Whether a cost paid on resolution is an
--- effect". resolvingDiscardCause's twin. The scenario "CR 118.12 Doubling
--- Season does not double Grub's blight" proves it.
+-- Why `pid`'s resolving instruction puts counters: CR 609.1's effect, unless it
+-- is CR 118.12's cost (payingOnResolution), which CR 614.16's rows do not
+-- reach; see docs/decisions/whether-a-cost-paid-on-resolution-is-an-effect.md.
+-- resolvingDiscardCause's twin. The scenario "CR 118.12 Doubling Season does
+-- not double Grub's blight" proves it.
 resolvingCounterCause :: PlayerId.PlayerId -> GameState.GameState -> CounterCause.CounterCause
 resolvingCounterCause pid gs
   | Scratch.payingOnResolution (GameState.scratch gs) = CounterCause.ByPayment pid

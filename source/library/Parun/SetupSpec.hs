@@ -309,10 +309,10 @@ setupSpec s registry = Spec.describe s "Setup" $ do
     Spec.assertEqWith s "twenty without" (S.lifeOf S.alice (build Map.empty)) (Just 20)
     Spec.assertEqWith s "and bob, whose deck was never built, keeps CR 103.4's twenty" (S.lifeOf S.bob (build (Map.singleton shimatsu 1))) (Just 20)
 
-  -- CR 905.2b: what a player noted during the draft arrives with their
-  -- deck. CR 728's restart and CR 730's subgame both reset the player through
-  -- Setup.resetPlayers, so the subgame stands for both (docs/decisions.md,
-  -- "Whether a restart or a subgame keeps what was noted during the draft").
+  -- CR 905.2b: what a player noted during the draft arrives with their deck. CR
+  -- 728's restart and CR 730's subgame both reset the player through
+  -- Setup.resetPlayers, so the subgame stands for both
+  -- (docs/decisions/whether-a-restart-or-a-subgame-keeps-what-was-noted-during-the-draft.md).
   Spec.it s "CR 905.2b createDeck records the draft notes, and a subgame keeps them" $ do
     let notes = Map.fromList [(CardName.MkCardName (Text.pack "Lurking Automaton"), Seq.fromList [DraftNote.Number 4, DraftNote.Number 9]), (CardName.MkCardName (Text.pack "Regicide"), Seq.singleton (DraftNote.Color Color.Red))]
         built = S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.createDeck S.alice (Deck.fromCards Map.empty) {Deck.draftNotes = notes})
@@ -1533,9 +1533,8 @@ pregameExileSpec s registry = Spec.describe s "exiling before the shuffle" $ do
     Spec.assertEqWith s "and her sideboard is whole" (poolNames S.alice declined) [("Lightning Bolt", 1), ("Mountain", 1), ("Shock", 1)]
     Spec.assertEqWith s "one Savant exiles at most one" (offersOf (snd (runExiling (const True) karnAnswer one))) [OfferedExile 0 S.alice ["Lightning Bolt", "Shock"] 0 1]
 
-  -- docs/decisions.md, "Which cards a rebuilt game offers to exile before
-  -- shuffling": a constructed sideboard was not drafted, and a game under no
-  -- format asks.
+  -- docs/decisions/which-cards-a-rebuilt-game-offers-to-exile-before-shuffling.md:
+  -- a constructed sideboard was not drafted, and a game under no format asks.
   Spec.it s "CR 607.2n a restart offers no exile from a constructed sideboard" $ do
     constructed <- restarting =<< exileBoard s registry (Just RuleFamily.Constructed) "Arcane Savant" 1 [("Lightning Bolt", 1)]
     unformatted <- restarting =<< exileBoard s registry Nothing "Arcane Savant" 1 [("Lightning Bolt", 1)]

@@ -41,13 +41,15 @@
                             "type": "Relative",
                             "value": "You"
                           },
-                          "quantity": null,
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
                           "searcher": {
                             "type": "Relative",
                             "value": "You"
                           },
-                          "slot": "found",
-                          "upTo": true
+                          "slot": "found"
                         }
                       },
                       {

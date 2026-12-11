@@ -97,9 +97,9 @@ turnScopeAdmits named gs scope active own = case scope of
 
 -- CR 103.8 / 807.4b: is this a turn the game began with -- its first turn, or
 -- in Grand Melee any opening marker's, those turns starting together and
--- numbered 1 up to the marker count (Parun.Engine.Engine.newTurn), which
--- CR 807.4 never raises. docs/decisions.md, "Which upkeep is the first of a
--- Grand Melee game".
+-- numbered 1 up to the marker count (Parun.Engine.Engine.newTurn), which CR
+-- 807.4 never raises.
+-- docs/decisions/which-upkeep-is-the-first-of-a-grand-melee-game.md.
 isFirstTurn :: GameState.GameState -> Bool
 isFirstTurn gs =
   let n = TurnRegisters.turnNumber (GameState.turn gs)
@@ -139,8 +139,8 @@ perspectiveFree scope = case scope of
 -- | CR 805.4a / 805.9: is this player an active player -- the active player, or
 -- under the shared team turns option a member of the active team? In Grand
 -- Melee, of GameState.turn, an anchor read
--- (docs/decisions.md, "Which turn a Grand Melee read of the active player
--- means"); hasTurnRunning is the relation read.
+-- (docs/decisions/which-turn-a-grand-melee-read-of-the-active-player-means.md);
+-- hasTurnRunning is the relation read.
 isActive :: GameState.GameState -> PlayerId.PlayerId -> Bool
 isActive gs = sharesTurn gs (TurnRegisters.activePlayer (GameState.turn gs))
 
@@ -158,11 +158,12 @@ runningTurns gs =
 workedMarker :: GameState.GameState -> Maybe Natural.Type.Natural
 workedMarker gs = fmap TurnMarker.number (List.find (\m -> TurnMarker.underWay m && Map.notMember (TurnMarker.number m) (GameState.parkedTurns gs)) (GameState.turnMarkers gs))
 
--- | CR 807.4b: every running turn's registers, GameState.turn first, then
--- each parked Grand Melee turn by marker number. A history read ("this turn")
--- reads them all (docs/decisions.md, "What "this turn" and "last turn" read in
--- Grand Melee"); a positional one (a watermark, a before/after window, a
--- stack's own record) reads GameState.turn alone.
+-- | CR 807.4b: every running turn's registers, GameState.turn first, then each
+-- parked Grand Melee turn by marker number. A history read ("this turn") reads
+-- them all
+-- (docs/decisions/what-this-turn-and-last-turn-read-in-grand-melee.md); a
+-- positional one (a watermark, a before/after window, a stack's own record)
+-- reads GameState.turn alone.
 runningRegisters :: GameState.GameState -> [TurnRegisters.TurnRegisters]
 runningRegisters gs = GameState.turn gs : Map.elems (GameState.parkedTurns gs)
 
@@ -252,35 +253,37 @@ mergedOn key =
    in Seq.fromList . foldr (merge . Foldable.toList) []
 
 -- | CR 102.1 / 807.4: is it this player's turn -- an active player of some
--- running turn? The relation read (docs/decisions.md, "Which turn a Grand
--- Melee read of the active player means"); isActive outside Grand Melee.
+-- running turn? The relation read
+-- (docs/decisions/which-turn-a-grand-melee-read-of-the-active-player-means.md);
+-- isActive outside Grand Melee.
 hasTurnRunning :: GameState.GameState -> PlayerId.PlayerId -> Bool
 hasTurnRunning gs pid = any (\(active, _) -> sharesTurn gs active pid) (runningTurns gs)
 
--- | CR 102.1 / 500.1 / 807.4: does some running turn belong to the scope,
--- and stand in the window when one is named? Both read off the same turn
--- (docs/decisions.md, "Which turn a Grand Melee read of the active player
--- means"); `own` is turnScopeAdmits' own.
+-- | CR 102.1 / 500.1 / 807.4: does some running turn belong to the scope, and
+-- stand in the window when one is named? Both read off the same turn
+-- (docs/decisions/which-turn-a-grand-melee-read-of-the-active-player-means.md);
+-- `own` is turnScopeAdmits' own.
 duringRunningTurn :: (PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]) -> GameState.GameState -> Maybe PhaseSelector.PhaseSelector -> TurnScope.TurnScope -> PlayerId.PlayerId -> Bool
 duringRunningTurn named gs window scope own =
   any (\(active, phase) -> maybe True (\x -> inWindow x phase) window && turnScopeAdmits named gs scope active own) (runningTurns gs)
 
 -- | CR 103.1 / glossary "Starting Player": is the turn being worked the game's
 -- first, the starting player's, numbered 1 at setup? In Grand Melee the other
--- opening markers' turns are not (CR 807.4b), though 'isFirstTurn' admits
--- them for "the first upkeep of the game". An anchor read
--- (docs/decisions.md, "Which turn a Grand Melee read of the active player
--- means"): "it" is the turn the question arises in, as a step paired with its
--- player is, not any running turn; an end step's trigger is checked and
--- resolved (CR 603.4) during that step's own turn.
+-- opening markers' turns are not (CR 807.4b), though 'isFirstTurn' admits them
+-- for "the first upkeep of the game". An anchor read
+-- (docs/decisions/which-turn-a-grand-melee-read-of-the-active-player-means.md):
+-- "it" is the turn the question arises in, as a step paired with its player is,
+-- not any running turn; an end step's trigger is checked and resolved (CR
+-- 603.4) during that step's own turn.
 isFirstTurnOfGame :: GameState.GameState -> Bool
 isFirstTurnOfGame gs = TurnRegisters.turnNumber (GameState.turn gs) == 1
 
--- | CR 103.8 / 500.7 / 807.4: whether the turn has that trait. FirstOfGame
--- is an anchor read (isFirstTurnOfGame); Extra a relation read, holding while
--- any running turn is an extra turn (docs/decisions.md, "Which turn a Grand
--- Melee read of the active player means"). Parun.GrandMeleeSpec's "CR 807.4
--- Medomai can't attack while another marker's extra turn runs" proves it.
+-- | CR 103.8 / 500.7 / 807.4: whether the turn has that trait. FirstOfGame is
+-- an anchor read (isFirstTurnOfGame); Extra a relation read, holding while any
+-- running turn is an extra turn
+-- (docs/decisions/which-turn-a-grand-melee-read-of-the-active-player-means.md).
+-- Parun.GrandMeleeSpec's "CR 807.4 Medomai can't attack while another marker's
+-- extra turn runs" proves it.
 hasTrait :: TurnTrait.TurnTrait -> GameState.GameState -> Bool
 hasTrait trait gs = case trait of
   TurnTrait.FirstOfGame -> isFirstTurnOfGame gs

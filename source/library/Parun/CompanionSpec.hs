@@ -251,7 +251,7 @@ deckSize s registry = Spec.describe s "CR 702.139a a deck-size condition" $ do
     Spec.assertBool s (Maybe.isJust (companionOf S.alice gs)) "CR 903.5a: 119 and the commander are twenty over 100"
     Spec.assertEqWith s "CR 702.139b: 118 and the commander are one short" (companionOf S.bob gs) Nothing
 
-  -- docs/decisions.md, "A deck-size companion in a game under no format".
+  -- docs/decisions/a-deck-size-companion-in-a-game-under-no-format.md.
   Spec.it s "CR 100.2 a game under no format has no minimum, so Yorion is never revealed" $ do
     yorion <- S.printingOf s registry "Yorion, Sky Nomad"
     mountain <- S.printingOf s registry "Mountain"

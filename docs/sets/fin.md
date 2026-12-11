@@ -74,7 +74,7 @@ Finished 2026-11-15.
   - #7657: a merged or melded death's arrival trigger was not doubled
     (#7662; its Hushbringer half did not hold).
   - #7685: replacing a repeated linked choice was an unforced observable
-    reading with no decisions.md entry (#7694).
+    reading with no `docs/decisions/` entry (#7694).
 - Leads audits raised that were not filed, each unverified: `TransformR`
   effects queued on the day/night settle road drain after that pass's
   state-based actions (#7660; no pool producer); the synthetic-only skipped
@@ -96,9 +96,10 @@ Finished 2026-11-15.
   own PR. Wall clock ~7.4h, from the tracker's opening to the last unit's
   merge (#7695), then the finish.
 - Owner review:
-  - #7695: decisions.md "A linked choice made again replaces the earlier
-    one" (Zenos yae Galvus).
-  - #7667: a forced reading cited at the code site, no decisions.md entry:
+  - #7695:
+    `docs/decisions/a-linked-choice-made-again-replaces-the-earlier-one.md`
+    (Zenos yae Galvus).
+  - #7667: a forced reading cited at the code site, no `docs/decisions/` entry:
     every card a melded or merged creature's death puts into a graveyard
     counts as "a creature dying" for Teysa Karlov.
   - Wire-format changes: #7659 (`CrewedThisTurn` takes an `Actor`;

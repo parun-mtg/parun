@@ -104,7 +104,7 @@
       }
     }
   ],
-  "note": "A Two-Headed Giant Planechase game, alice and dave against bob and carol, alice the planar controller (CR 901.12b) under Ten Wizards Mountain. Its \"you\" is the planar team (CR 901.12c; docs/decisions.md, \"A plane's you is the planar team\"), so dave's blank roll (CR 901.12d) matches \"whenever you roll the planar die\", and the one ability it triggers is alice's (CR 311.7, 901.6): she, not dave, announces its target, and picks dave's Grizzly Bears. Read with alice alone as its \"you\", dave's roll would trigger nothing.",
+  "note": "A Two-Headed Giant Planechase game, alice and dave against bob and carol, alice the planar controller (CR 901.12b) under Ten Wizards Mountain. Its \"you\" is the planar team (CR 901.12c; docs/decisions/a-planes-you-is-the-planar-team.md), so dave's blank roll (CR 901.12d) matches \"whenever you roll the planar die\", and the one ability it triggers is alice's (CR 311.7, 901.6): she, not dave, announces its target, and picks dave's Grizzly Bears. Read with alice alone as its \"you\", dave's roll would trigger nothing.",
   "timeline": [
     {
       "do": "Pass",

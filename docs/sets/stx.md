@@ -98,7 +98,7 @@ Finished 2026-11-22.
   Silencer's, which #9596 wrote without `parun ingest`, already agreed with
   MTGJSON.
 - Owner review:
-  - `docs/decisions.md`: no STX PR added or changed an entry.
+  - `docs/decisions/`: no STX PR added or changed an entry.
   - Wire-format changes: #9577 (the `ChooseModes` prompt offer gains
     `sizes`; `ModeSelection.ChooseOptionally`; `PutCounters.putter`), #9562
     (`AbilityTriggered.attackers` became `causers`;

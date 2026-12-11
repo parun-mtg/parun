@@ -23,6 +23,10 @@
             "label": "bolt"
           },
           {
+            "card": "Lava Axe",
+            "label": "axe"
+          },
+          {
             "card": "Divination"
           }
         ],
@@ -120,7 +124,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 406.3 / 701.23: Chandra, Heart of Fire's first +1 discards and lets you play three exiled cards this turn, her second deals 2, -9 exiles red instants and sorceries from graveyard and library to cast with six red mana",
+  "description": "CR 406.3 / 701.23: Chandra, Heart of Fire's first +1 discards and lets you play three exiled cards this turn, her second deals 2, -9 exiles the red instants and sorceries chosen from graveyard and library (any number, so one stays in the public graveyard), to cast with six red mana",
   "timeline": [
     {
       "do": {
@@ -329,6 +333,19 @@
             "Island#3",
             "Island#4"
           ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 5
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Lava Axe",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
         }
       },
       "player": "alice",

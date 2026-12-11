@@ -1,5 +1,5 @@
 {
-  "description": "CR 400.7k Tinybones, Bauble Burglar: a madness card another effect moved before the trigger resolved is not found, as docs/decisions.md's 'What moved a madness card' reads it",
+  "description": "CR 400.7k Tinybones, Bauble Burglar: a madness card another effect moved before the trigger resolved is not found, as docs/decisions/what-moved-a-madness-card.md reads it",
   "note": "Pull from Eternity moves the exiled card ahead of both triggers, so it is a new object in the graveyard that madness never moved.",
   "board": {
     "seats": [

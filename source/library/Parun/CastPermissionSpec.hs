@@ -1074,7 +1074,7 @@ etbResolved oid gs =
 -- damage to bob, who must be the monarch for the inherent ability to match.
 damageToTheMonarch :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 damageToTheMonarch attacker gs =
-  let dmg = DamageEvent.MkDamageEvent attacker (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat
+  let dmg = DamageEvent.MkDamageEvent attacker (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat False
       withEvent = S.withEvents [GameEvent.DamageDealt dmg] gs
    in S.runPure S.identityAnswer (S.runPure S.identityAnswer withEvent Engine.settleForPriority) Engine.priorityLoop
 
@@ -1840,6 +1840,18 @@ uriangerSpec s registry =
           racers = filter (\oid -> Projection.namesOf oid cast == Set.singleton racer) (Game.zoneMembers Zone.Battlefield S.alice cast)
       Spec.assertEqWith s "CR 702.162a cast converted from exile, it arrives as Ratchet, Rescue Racer" (length racers) 1
       Spec.assertBool s (elem racer offeredNames) "and the converted face is offered there"
+
+    -- CR 406.3a / 734.1: one Mountain cannot pay the {1}{R} Play Arcanum leaves
+    -- of Hill Giant's {3}{R}, so the cast from exile is reversed; the turn face
+    -- up came before the announcement and stays
+    -- (docs/decisions/whether-a-reversed-cast-turns-a-face-down-card-back-down.md).
+    Spec.it s "CR 406.3a / 734.1 a reversed cast leaves the card Urianger exiled face down face up" $ do
+      (exiledGiant, _, gs) <- uriangerPlayBoard s registry "Hill Giant" 1
+      let faceDown board = fmap Object.exiledFaceDown (Game.lookupObject exiledGiant board)
+          after = S.runPure exilingAnswer gs (Cast.castSpell S.manaPerformer S.alice exiledGiant (CardName.MkCardName (Text.pack "Hill Giant")) Facing.FaceUp)
+      Spec.assertEqWith s "the reversed cast leaves the Hill Giant face up in exile" (faceDown after) (Just False)
+      Spec.assertBool s (Set.member exiledGiant (GameState.exile after)) "the cast was reversed: the Hill Giant is still in exile"
+      Spec.assertEqWith s "and it was exiled face down" (faceDown gs) (Just True)
 
 -- Urianger's play board: alice's Urianger and `mountains` Mountains, one copy
 -- of `name` on top of her library and another in her hand, Draw Arcanum run

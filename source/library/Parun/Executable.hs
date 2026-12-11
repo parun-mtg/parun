@@ -21,7 +21,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Benchmark
 import qualified Parun.Benchmark.Config
 import qualified Parun.Codec.Card as Card
-import qualified Parun.Codec.Scenario as Codec.Scenario
+import qualified Parun.Codec.Schema as Codec.Schema
 import qualified Parun.Codec.StickerSheet as StickerSheet
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.CommandLine.Bare.Config as Bare.Config
@@ -39,7 +39,6 @@ import qualified Parun.CommandLine.Translate.Config as Translate.Config
 import qualified Parun.CommandLine.Translate.Flag as Translate.Flag
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Exceptions.InvalidOption as InvalidOption
-import qualified Parun.Exceptions.UnexpectedArgument as UnexpectedArgument
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Ingest as Ingest
@@ -112,7 +111,7 @@ data Subcommand = MkSubcommand
 -- | Every subcommand, in the order the usage lists them.
 subcommands :: (Stack.HasCallStack) => [Subcommand]
 subcommands =
-  [ MkSubcommand ((Command.new "schema" Bare.Flag.flags) {Command.positionals = [Completion.Value.MkChoices schemaArguments]}) schemaCommand,
+  [ MkSubcommand (Command.new "schema" Bare.Flag.flags) schemaCommand,
     MkSubcommand Deck.Config.command deckCommand,
     MkSubcommand ((Command.new "ingest" Bare.Flag.reading) {Command.values = [("data", Completion.Value.MkFiles)], Command.positionals = [Completion.Value.MkFiles]}) ingestCommand,
     MkSubcommand ((Command.new "oracle" Bare.Flag.reading) {Command.values = [("data", Completion.Value.MkFiles)]}) oracleCommand,
@@ -567,39 +566,23 @@ writeCard :: FilePath -> Card.Type.Card -> IO ()
 writeCard file = ByteString.writeFile file . Encoding.encodeUtf8 . Common.render . Codec.encode Card.codec
 
 -- | `parun schema`: its command line read (Parun.CommandLine.Bare.Config),
--- then 'scenarioSchema' for a `scenario` argument and 'schema' for none.
+-- then 'schema'.
 schemaCommand :: (Stack.HasCallStack) => [String] -> IO ()
-schemaCommand arguments = do
-  let usage = Bare.Flag.usage Bare.Flag.flags "schema" "[scenario]"
-  config <- CommandLine.configured usage Bare.Config.help $ do
-    config <- Bare.Flag.fromArguments Bare.Flag.flags arguments >>= uncurry (Bare.Config.fromFlags [] (Just 1))
-    Monad.unless (Bare.Config.help config) $ mapM_ (Exception.Extra.throw . UnexpectedArgument.MkUnexpectedArgument) (filter (\x -> notElem x schemaArguments) (Bare.Config.arguments config))
-    pure config
-  if null (Bare.Config.arguments config) then schema else scenarioSchema
+schemaCommand arguments =
+  CommandLine.configured (Bare.Flag.usage Bare.Flag.flags "schema" "") Bare.Config.help (Bare.Flag.fromArguments Bare.Flag.flags arguments >>= uncurry (Bare.Config.fromFlags [] (Just 0))) >> schema
 
--- | The arguments `parun schema` takes.
-schemaArguments :: [String]
-schemaArguments = ["scenario"]
-
--- | Emits the card format's JSON Schema, which is otherwise reachable only
--- from a REPL. Card rather than Printing because Parun.Registry.parseCard is what reads
--- a committed file and it decodes a Card; the two write the same wire.
+-- | Emits the JSON Schema of both file formats, a card or a scenario
+-- (Parun.Codec.Schema), for an editor or a contributor writing one by hand;
+-- otherwise reachable only from a REPL.
 --
 -- Emitted on demand rather than committed as a file: a committed copy would
 -- need a test regenerating and comparing it, which is a second mechanism to
--- keep honest, and Parun.CardsSpec already validates the corpus against this
--- exact value.
+-- keep honest, and Parun.CardsSpec and Parun.ScenarioSpec already validate
+-- the corpus against this exact value.
 schema :: IO ()
 schema =
   Builder.hPutBuilder IO.stdout $
-    Value.encode (Define.toValue (Define.run (Codec.schema Card.codec))) <> Builder.charUtf8 '\n'
-
--- | The scenario format's JSON Schema, for an editor or a contributor writing
--- one by hand. Emitted on demand for 'schema''s reason.
-scenarioSchema :: IO ()
-scenarioSchema =
-  Builder.hPutBuilder IO.stdout $
-    Value.encode (Define.toValue (Define.run (Codec.schema Codec.Scenario.codec))) <> Builder.charUtf8 '\n'
+    Value.encode (Define.toValue Codec.Schema.document) <> Builder.charUtf8 '\n'
 
 -- | `parun scenario`: its command line read
 -- (Parun.CommandLine.Scenario.Config), then 'scenario', 'perturbed' under

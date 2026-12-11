@@ -457,10 +457,10 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
                   OptionalDecision.Declines -> declined
                 pure (Just (Maybe.fromMaybe pid who), division, thresholds)
             -- Cunning Giant: all of it to one creature its defending player
-            -- controls, whether or not it is attacking anything: its text overrides
-            -- CR 510.1b and 506.4c (CR 101.1), and two players have one defending
-            -- player (CR 506.2). With several, see docs/decisions.md, "Which
-            -- defending player Cunning Giant attacking nothing reads".
+            -- controls, whether or not it is attacking anything: its text
+            -- overrides CR 510.1b and 506.4c (CR 101.1), and two players have
+            -- one defending player (CR 506.2). With several, see
+            -- docs/decisions/which-defending-player-cunning-giant-attacking-nothing-reads.md.
             defendingCreatures = foldMap (\pid -> filter (\y -> Projection.isCreatureOf y gs) (Projection.controls pid gs)) defending
             unblocked = case Projection.controllerOf attacker gs of
               Just pid
@@ -508,12 +508,12 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
               -- excess -- unless CR 702.22j or assignerFor moves the choice.
               Just pid -> do
                 -- CR 702.22j: with a banding creature among the blockers, or a
-                -- [quality] creature with "bands with other [quality]" and another
-                -- [quality] creature, the DEFENDING player divides the attacking
-                -- creature's damage. Trample's
-                -- thresholds and CR 510.1e's check are untouched, and the division
-                -- may pass the blockers; see docs/decisions.md, "Who sends a trampler's
-                -- excess past a banding blocker".
+                -- [quality] creature with "bands with other [quality]" and
+                -- another [quality] creature, the DEFENDING player divides the
+                -- attacking creature's damage. Trample's thresholds and CR
+                -- 510.1e's check are untouched, and the division may pass the
+                -- blockers; see
+                -- docs/decisions/who-sends-a-tramplers-excess-past-a-banding-blocker.md.
                 --
                 -- CR 702.22k is the mirror, moving the division of a BLOCKING
                 -- creature's damage to the active player. Its site is
@@ -549,15 +549,15 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
 -- active players still playing and within the chooser's range (CR 801.5a).
 -- Banding creatures with different controllers leave that choice to the team,
 -- and CR 805.2 gives a team's unsettled choice to its primary player, cut to
--- the union of the controllers' ranges (docs/decisions.md, "Whose range of
--- influence cuts a team's choice"; the range scenario "CR 801.5a / 805.9
--- banding creatures of two controllers offer an active player in either range"
--- proves it). The team
--- scenario "CR 805.9 the banding creature's controller names the active player
--- who divides" proves both, its "a departed teammate is not offered" sibling
--- the still-playing cut (CR 800.4a), and the range-of-influence scenario "CR
--- 801.5a / 805.9 the banding creature's controller names an active player
--- within range" the range cut.
+-- the union of the controllers' ranges
+-- (docs/decisions/whose-range-of-influence-cuts-a-teams-choice.md; the range
+-- scenario "CR 801.5a / 805.9 banding creatures of two controllers offer an
+-- active player in either range" proves it). The team scenario "CR 805.9 the
+-- banding creature's controller names the active player who divides" proves
+-- both, its "a departed teammate is not offered" sibling the still-playing cut
+-- (CR 800.4a), and the range-of-influence scenario "CR 801.5a / 805.9 the
+-- banding creature's controller names an active player within range" the range
+-- cut.
 blockerChooser :: GameState.GameState -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> Game.Type.Game PlayerId.PlayerId
 blockerChooser gs attackers controller =
   let banding = filter (\attacker -> Projection.hasKeyword Keyword.Banding attacker gs) attackers <> Combat.bandingWithOther attackers gs
@@ -1035,6 +1035,10 @@ redirectExcess gs destination events = case destination of
 -- which the sibling reading in Resolve's DealDamage arm already takes for a
 -- quantity that evaluates to 0. An already-lethal creature therefore sends the
 -- whole amount on and takes no second event.
+--
+-- Unprinted: an unpreventable instruction (CR 615.12) stating an excess
+-- destination, whose redirected half this builds without the flag.
+-- Parun.Codec.DealDamage refuses it.
 splitExcess :: GameState.GameState -> DamageEvent.DamageEvent -> [DamageEvent.DamageEvent]
 splitExcess gs event =
   Maybe.fromMaybe [event] $ do
@@ -1395,11 +1399,11 @@ processDamage settle events = do
               -- gives the sum. Toxic is scoped to COMBAT damage, so a noncombat
               -- event's captured value is ignored.
               --
-              -- ONE placement and not two: docs/decisions.md, "Whether infect and
-              -- toxic from one source give poison once". Two calls would run two
-              -- CR 616.1 loops over one player's poison. No printing has both
-              -- keywords, but Tainted Strike gives infect to a toxic creature
-              -- (DamageSpec hand-builds the event).
+              -- ONE placement and not two:
+              -- docs/decisions/whether-infect-and-toxic-from-one-source-give-poison-once.md.
+              -- Two calls would run two CR 616.1 loops over one player's
+              -- poison. No printing has both keywords, but Tainted Strike gives
+              -- infect to a toxic creature (DamageSpec hand-builds the event).
               (if DamageEvent.dealtByInfect ev then DamageEvent.amount ev else 0)
                 + case DamageEvent.kind ev of
                   DamageKind.Combat -> DamageEvent.dealtByToxic ev
@@ -1538,8 +1542,8 @@ processDamage settle events = do
   -- floor (CR 810.9a, 120.4d). Every proposal is written first; each player's
   -- own comes back off while it settles, so a teammate's loss counts settled if
   -- settled already and as proposed if not. Players settle in APNAP order (CR
-  -- 101.4): docs/decisions.md, "How teammates' life floors share one damage
-  -- event". The scenarios
+  -- 101.4): docs/decisions/how-teammates-life-floors-share-one-damage-event.md.
+  -- The scenarios
   -- `cr-120-4d-worship-judges-both-teammates-combat-damage-to-the-shared-life-total-together`
   -- prove it.
   --

@@ -67,15 +67,17 @@ Finished 2026-11-03.
   8.5M, output 2.9M; 0.75M cache reads per card. The costliest units: #5957
   (26.5M), #5945 (21.6M), #5932 (21.4M). Wall clock ~23h.
 - Owner review:
-  - #5957: decisions.md "How a mana of any type rider combines with an
-    only-clause" and "What moved a madness card"; #5958, which no ruling
+  - #5957:
+    `docs/decisions/how-a-mana-of-any-type-rider-combines-with-an-only-clause.md`
+    and `docs/decisions/what-moved-a-madness-card.md`; #5958, which no ruling
     settles.
   - #5932: payers now choose before anything happens (#5933 needs a prompt
     payload decision); `Object.castBy` in the `Object` codec.
   - #5960: #5959 needs a prompt payload decision.
   - #5961: a Fishing Pole another player controls can pay (forced by CR
     701.26a, cited in its scenario).
-  - #5962: #5963; one sentence added to the any-type rider's decisions.md entry.
+  - #5962: #5963; one sentence added to the any-type rider's `docs/decisions/`
+    entry.
   - #5964: `sourceDealtDamageEarlier` has no card, kept and disclosed as a
     fence.
   - #5979: `sameBefore` can add a mana-source prompt on a rare board (audit

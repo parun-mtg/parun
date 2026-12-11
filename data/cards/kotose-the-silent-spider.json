@@ -86,6 +86,7 @@
                             "value": "You"
                           },
                           "slot": "searched",
+                          "upTo": true,
                           "zones": [
                             "Library",
                             "Hand",

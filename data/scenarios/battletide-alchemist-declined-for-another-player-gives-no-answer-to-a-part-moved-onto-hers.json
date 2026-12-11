@@ -83,7 +83,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 614.5, 616.1: Battletide Alchemist declined for another player brings that player no answer to a part moved onto its controller's settled damage",
-  "note": "The board of battletide-alchemist-asks-once-per-player-though-more-damage-joins-hers, but bob applies alice's Alchemist first to his own damage and she declines for him; then Harm's Way moves his 1 onto her alone, after her own damage settled. It joins her event (docs/decisions.md, \"Whether one instruction naming a recipient twice deals one damage event\"), so her answer for herself covers it, not her answer for bob: the Alchemist's 1 left prevents it unasked, and she takes 20 whichever order bob picks.",
+  "note": "The board of battletide-alchemist-asks-once-per-player-though-more-damage-joins-hers, but bob applies alice's Alchemist first to his own damage and she declines for him; then Harm's Way moves his 1 onto her alone, after her own damage settled. It joins her event (docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md), so her answer for herself covers it, not her answer for bob: the Alchemist's 1 left prevents it unasked, and she takes 20 whichever order bob picks.",
   "timeline": [
     {
       "do": {

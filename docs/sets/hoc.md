@@ -41,4 +41,4 @@ Finished 2026-12-07.
   write, 473k output. Wall clock ~3h45m, from the tracker's
   opening (10:16 UTC) to the last merge (#11419, 14:02 UTC).
 - Owner review:
-  - #11405: a decisions.md entry and a `turnBased` field on `Drew`.
+  - #11405: a `docs/decisions/` entry and a `turnBased` field on `Drew`.

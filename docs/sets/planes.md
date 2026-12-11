@@ -136,15 +136,19 @@ Finished 2026-11-28.
   It! and B'Elanna Torres, Scrapper, as earlier finishes saw; both reverted,
   since their abilities still say the old wording.
 - Owner review:
-  - `docs/decisions.md`: entries added by #10030 (replaced by a ruling in
-    #10041), #10049 ("Which upkeep is the first of a Grand Melee game"),
-    #10074 (deleted in #10088), #10075 ("Whether a permanent that can't
-    become tapped phases in tapped from Oubliette"), #10080 ("What Hotel of
-    Fears' another creature excludes"), #10083 ("Whether the player to your
-    left closes up over a seat that emptied"), #10089 ("Whether Chaotic
-    Aether's chaos roll is still a blank roll") and #10102 (retitled by the
-    finish "Which face of a rerolled planar die a trigger reads"); #10029
-    extended the held-back top card entry; the planar-team entry was
+  - `docs/decisions/`: entries added by #10030 (replaced by a ruling in #10041),
+    #10049
+    (`docs/decisions/which-upkeep-is-the-first-of-a-grand-melee-game.md`),
+    #10074 (deleted in #10088), #10075
+    (`docs/decisions/whether-a-permanent-that-cant-become-tapped-phases-in-tapped-from-oubliette.md`),
+    #10080 (`docs/decisions/what-hotel-of-fears-another-creature-excludes.md`),
+    #10083
+    (`docs/decisions/whether-the-player-to-your-left-closes-up-over-a-seat-that-emptied.md`),
+    #10089
+    (`docs/decisions/whether-chaotic-aethers-chaos-roll-is-still-a-blank-roll.md`)
+    and #10102 (retitled by the finish
+    `docs/decisions/which-face-of-a-rerolled-planar-die-a-trigger-reads.md`);
+    #10029 extended the held-back top card entry; the planar-team entry was
     narrowed by #10091 and rewritten by #10103.
   - Owner decisions: #10093, a planar ability exists once in Two-Headed
     Giant, its "you" the planar team (#10103); #10109, Pools of Becoming

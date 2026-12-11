@@ -134,7 +134,7 @@ planarControllers gs
 -- | CR 901.6 / 901.14a: the controller of this face-up plane or phenomenon
 -- card: the planar controller, or in Grand Melee the planar controller of the
 -- turn marker it was turned face up under (Object.planarMarker;
--- docs/decisions.md, "Which planar controller controls a Grand Melee plane").
+-- docs/decisions/which-planar-controller-controls-a-grand-melee-plane.md).
 -- Nothing for a card whose marker carries no planar control.
 planarControllerOf :: Object.Object -> GameState.GameState -> Maybe PlayerId.PlayerId
 planarControllerOf obj gs
@@ -192,7 +192,7 @@ rangePerspective source controller gs = if exemptFromRange source gs then Nothin
 -- ability still exists once, controlled by the planar controller (CR 311.7,
 -- 901.6, 113.8); a player reference it writes as "you" names both members,
 -- while an instruction's unstated subject (CR 608.2c) is the planar
--- controller alone (docs/decisions.md, "A plane's you is the planar team").
+-- controller alone (docs/decisions/a-planes-you-is-the-planar-team.md).
 -- Read by Parun.Engine.SourceContext.framedWith's Filter.youIsTeam, and through
 -- 'planarYous' by the readers of a "you" no Filter holds.
 readsYouAsTeam :: ObjectId.ObjectId -> GameState.GameState -> Bool

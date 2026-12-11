@@ -431,7 +431,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                 -- The resolving controller's own hand, not objectRefObjects'
                 -- planar team's: the controller performs the move (CR 608.2c)
                 -- and cannot move a teammate's cards (CR 810.5;
-                -- docs/decisions.md, "A plane's you is the planar team").
+                -- docs/decisions/a-planes-you-is-the-planar-team.md).
                 -- Pools of Becoming in Two-Headed Giant --
                 -- data/scenarios/planechase/cr-810-5-pools-of-becoming-bottoms-only-the-planar-controller-s-hand.json.
                 ObjectRef.EachCardInYourHand -> State.gets (Game.cardsIn Zone.Hand controller)
@@ -870,10 +870,10 @@ offerCastArm offerCast runSubgame resolving source controller legal chosen (Offe
 --
 -- Jhoira of the Ghitu Avatar's are distinct reference cards drawn at random
 -- (Common.drawReferenceCards). Maelstrom Archangel Avatar's are drawn so per
--- object, each pick narrowed to the object's mana cost as it is or last
--- existed (CR 608.2h), so a creature that died after dealing the damage still
--- names one; one with no mana cost names none (docs/decisions.md, "Maelstrom
--- Archangel Avatar and no mana cost").
+-- object, each pick narrowed to the object's mana cost as it is or last existed
+-- (CR 608.2h), so a creature that died after dealing the damage still names
+-- one; one with no mana cost names none
+-- (docs/decisions/maelstrom-archangel-avatar-and-no-mana-cost.md).
 --
 -- CR 118.12: the gate is offered once every pick is drawn, so the payer knows
 -- the copies, and an unpaid gate offers nothing. It is offered with no copy
@@ -1255,8 +1255,7 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
       -- individually processed loop, whose APNAP order (CR 608.2f) rule 805.6
       -- modifies alike. APNAP order only: a card naming the seat to start with
       -- (`startingWith`) sets its own. The nonactive teams keep seat order:
-      -- docs/decisions.md, "Whether a nonactive team names its players'
-      -- order".
+      -- docs/decisions/whether-a-nonactive-team-names-its-players-order.md.
       overMembers observable run state
         | observable && Maybe.isNothing startingWith = do
             let seatOf = Common.recipientSeat gs0
@@ -1274,9 +1273,9 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
         Nothing -> overMembers True (\member state -> Monad.foldM (step member) state body)
       -- A walk starting with a named seat re-reads the turn order before each
       -- member, from the seat of the member just done, so a Topsy Turvy one
-      -- member put onto the battlefield turns who is next: docs/decisions.md,
-      -- "Whether a round of Thieves' Auction re-reads the turn order". Ties
-      -- keep `members`' order, which is forEachOrder's.
+      -- member put onto the battlefield turns who is next:
+      -- docs/decisions/whether-a-round-of-thieves-auction-re-reads-the-turn-order.md.
+      -- Ties keep `members`' order, which is forEachOrder's.
       inTurnOrder pending seat run state = case pending of
         [] -> pure state
         _ : _ -> do
@@ -1399,6 +1398,10 @@ forEachNumber applyLoopBody runSubgame resolving source controller legal chosen 
 -- A pay gate (CR 118.12) is offered where the chooser would be asked, and its
 -- branch selecting anybody is going again; the Shrouded Lore scenarios prove
 -- it.
+--
+-- Unprinted: a pay gate whose payer is not the chooser, whom the payer would
+-- overrule; Parun.EffectLintSpec's "no pay-gated Repeat asks a chooser other
+-- than its payer" keeps it out of card data.
 repeatArm :: (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> (PayGate.PayGate -> Game.Type.Game Bool) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Repeat.Repeat (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 repeatArm applyLoopBody gatePaid runSubgame resolving source controller legal chosen (Repeat.MkRepeat again body gate otherChooser ifAgain payGate) = do
   gs0 <- State.get
@@ -1486,7 +1489,7 @@ discover applyLoopBody runSubgame resolving source controller legal chosen (Disc
 -- order who picked in that run (Common.pickByChooser) may not pick the same
 -- again while the state recurs (Bookkeeping.repeatPicks). A run that changes the
 -- state lifts every refusal. Each refusal removes an option, so the runs end.
--- docs/decisions.md, "Who a fragmented loop inside a resolution refuses".
+-- docs/decisions/who-a-fragmented-loop-inside-a-resolution-refuses.md.
 --
 -- Parun.PlaneswalkerSpec's GristLoyalty group proves the run count, and the
 -- Thieves' Auction scenarios with a stranded Aura the condition and the
@@ -2465,7 +2468,7 @@ redistributeLifeTotals settle source controller = do
 -- speed BECOME the value -- are spelled separately, since DecreaseSpeed below
 -- must not create a speed out of nothing. No cap: nothing in rule 702.179
 -- bounds speed from above, a reading only Synthetic Speed Boost observes
--- (docs/synthetic-readings.md, "Whether an effect can raise speed past 4").
+-- (docs/synthetic-readings/whether-an-effect-can-raise-speed-past-4.md).
 increaseSpeed :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()
 increaseSpeed resolving source controller legal (PlayerQuantity.MkPlayerQuantity ref quantity) = do
   gs <- State.get

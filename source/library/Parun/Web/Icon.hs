@@ -47,6 +47,10 @@ data Icon
     MkExile
   | -- | The command zone (CR 408): a pennant.
     MkCommand
+  | -- | The ante zone (CR 407): a stack of coins.
+    MkAnte
+  | -- | An archenemy (CR 904.2a): a horned mask.
+    MkArchenemy
   | -- | Poison counters (CR 122.1f): a droplet.
     MkPoison
   deriving (Bounded, Enum, Eq, Ord, Show)
@@ -71,6 +75,8 @@ iconId i = Text.pack . ("ui-" <>) $ case i of
   MkGraveyard -> "graveyard"
   MkExile -> "exile"
   MkCommand -> "command"
+  MkAnte -> "ante"
+  MkArchenemy -> "archenemy"
   MkPoison -> "poison"
 
 -- | A zone's icon, where it has one.
@@ -83,7 +89,7 @@ zoneIcon z = case z of
   Zone.Command -> Just MkCommand
   Zone.Battlefield -> Nothing
   Zone.Stack -> Nothing
-  Zone.Ante -> Nothing
+  Zone.Ante -> Just MkAnte
 
 -- | An icon, hidden from assistive technology: what it means is said by
 -- the element holding it.

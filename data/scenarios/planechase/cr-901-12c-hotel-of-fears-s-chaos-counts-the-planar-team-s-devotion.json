@@ -82,7 +82,7 @@
     "twoHeadedGiant": true
   },
   "description": "CR 901.12c Hotel of Fears' chaos counts the planar team's devotion",
-  "note": "A Two-Headed Giant Planechase game, alice and dave against bob and carol, alice the planar controller (CR 901.12b) under Hotel of Fears. Devotion counts the permanents \"you\" control (CR 700.5), and the plane's \"you\" is the planar team (CR 901.12c; docs/decisions.md, \"A plane's you is the planar team\"), so alice choosing black counts dave's Hypnotic Specter: her Grizzly Bears get two counters, where her own devotion to black is 0. Bob's Specter, on the other team, counts for nothing. The unstated sacrificer is alice (CR 608.2c), who sacrifices her Ornithopter.",
+  "note": "A Two-Headed Giant Planechase game, alice and dave against bob and carol, alice the planar controller (CR 901.12b) under Hotel of Fears. Devotion counts the permanents \"you\" control (CR 700.5), and the plane's \"you\" is the planar team (CR 901.12c; docs/decisions/a-planes-you-is-the-planar-team.md), so alice choosing black counts dave's Hypnotic Specter: her Grizzly Bears get two counters, where her own devotion to black is 0. Bob's Specter, on the other team, counts for nothing. The unstated sacrificer is alice (CR 608.2c), who sacrifices her Ornithopter.",
   "timeline": [
     {
       "do": {

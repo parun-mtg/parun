@@ -90,12 +90,12 @@ data StaticAbility ability = MkStaticAbility
     -- permanent; Just d is the card overriding that with a duration of its own.
     --
     -- The handover is Parun.Engine.Event's, at the moment the permanent leaves,
-    -- and what it hands over is stored as if a resolution had made it, a reading
-    -- no rule forces (docs/decisions.md, "Whether a lingering static effect's set is
-    -- fixed as its permanent leaves"). So the clause treats the ability's effect as CR 611.2c treats
-    -- a resolution's: the live
-    -- `affected` set below is resolved to the concrete objects it names right
-    -- then, and never re-derived again.
+    -- and what it hands over is stored as if a resolution had made it, a
+    -- reading no rule forces
+    -- (docs/decisions/whether-a-lingering-static-effects-set-is-fixed-as-its-permanent-leaves.md).
+    -- So the clause treats the ability's effect as CR 611.2c treats a
+    -- resolution's: the live `affected` set below is resolved to the concrete
+    -- objects it names right then, and never re-derived again.
     --
     -- A Duration and not a Bool, because the clause states one in words the
     -- printed vocabulary already has -- "until end of turn" is

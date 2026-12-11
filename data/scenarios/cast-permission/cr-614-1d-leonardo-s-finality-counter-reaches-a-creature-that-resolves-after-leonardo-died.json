@@ -1,6 +1,6 @@
 {
   "description": "CR 614.1d Leonardo's finality counter reaches a creature that resolves after Leonardo died",
-  "note": "docs/decisions.md, \"Does a permission's entry rider outlive its source?\"",
+  "note": "docs/decisions/does-a-permissions-entry-rider-outlive-its-source.md",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",

@@ -82,7 +82,7 @@ Finished 2026-11-20.
   Skipped the census and the other six batches (card data, scenarios and
   renderer wording). Each is recorded on #8932.
   - #8986: no defect; the per-kind prompt named no counter kind, filed #8992.
-  - #8987: no defect; two proof gaps and a misplaced decisions.md entry,
+  - #8987: no defect; two proof gaps and a misplaced `docs/decisions/` entry,
     filed #8993.
   - #8989: a Lagrella copying something as its ability resolved never
     triggered, the link and the delayed trigger recording different
@@ -110,12 +110,14 @@ Finished 2026-11-20.
   Ring, Worldgorger Dragon). The other 40 SNC names, reprints, already had
   rows. Every SNC name now has a row. It wrote no card.
 - Owner review:
-  - #8987: a `docs/decisions.md` entry, "Whose combat phase its controller's
-    next combat phase is after a control change".
-  - #9000: a `docs/decisions.md` entry, "Whether a combat phase under way is
-    its controller's next" (it is not).
-  - #9003: a `docs/decisions.md` entry, "How often Rigo draws for a player and
-    their planeswalker" (once per player or planeswalker attacked).
+  - #8987:
+    `docs/decisions/whose-combat-phase-its-controllers-next-combat-phase-is-after-a-control-change.md`.
+  - #9000:
+    `docs/decisions/whether-a-combat-phase-under-way-is-its-controllers-next.md`
+    (it is not).
+  - #9003:
+    `docs/decisions/how-often-rigo-draws-for-a-player-and-their-planeswalker.md`
+    (once per player or planeswalker attacked).
   - Wire-format changes respelling cards: #8987 (the next-combat window
     became a parameter on the existing `Duration` and `Expiry` windows; 14
     cards respelled), #8995 (`TokenPlus.Instead` carries a list of cards;
