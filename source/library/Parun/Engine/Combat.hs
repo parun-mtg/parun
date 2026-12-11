@@ -1357,8 +1357,9 @@ forcedAttackDeclaration (_, best) =
   Maybe.mapMaybe (\oid -> fmap ((,) oid) (Map.lookup oid best))
 
 -- CR 509.1a: a blocking creature must be untapped, unless a waiver lifts that,
--- and controlled by the defending player. Plus CR 509.1b's PER-CREATURE restrictions, which are the
--- last conjunct, on canAttackGiven's terms and for its reason.
+-- and controlled by the defending player. Plus CR 509.1b's PER-CREATURE
+-- restrictions, which are the last conjunct, on canAttackGiven's terms and for
+-- its reason.
 --
 -- Only the per-creature ones. CR 509.1b's restrictions are mostly PAIRWISE
 -- (flying, fear), which live in pairAllowed, and CR 702.111b's menace is
