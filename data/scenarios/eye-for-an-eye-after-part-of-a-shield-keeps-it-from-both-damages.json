@@ -239,11 +239,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "AllocateDamage",
-          "with": [
-            3,
-            1
-          ]
+          "prompt": "ChooseNumber",
+          "with": 1
         }
       },
       "player": "bob",

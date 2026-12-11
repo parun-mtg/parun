@@ -75,6 +75,7 @@
     "step": "BeginningOfCombat"
   },
   "description": "Cover of Winter with seven age counters meets a Cinderheart Giant's 3 and 2 to two blockers and 2 to you, whose Pariah settles your 2 first: Cover prevents it, so the blockers share the 5 left, and Torbran applied first raises the 3 to 5, which meets only its share of 3 (CR 615.7, 616.1)",
+  "note": "Counting X whole again in the later round changes nothing here: the Hill Giant's open share is bounded by what is left of the ceiling now, beyond the Bears' own 2 (claimSurplus), so the same 3 is prevented and nothing is asked. Board (b), cover-of-winter-divides-only-what-is-left-of-x-after-an-earlier-round, is the damage proof of the later round's X.",
   "timeline": [
     {
       "do": {

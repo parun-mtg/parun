@@ -4097,7 +4097,7 @@ partialCoverage :: GameState.GameState -> Allowances -> ReplacementCandidate.Rep
 partialCoverage gs allowances candidate event = case (ReplacementCandidate.effect candidate, event) of
   (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _), ProposedEvent.WouldDealDamage de) -> case rewrite of
     DamageRewrite.RedirectNext remaining dest ->
-      let covered = min remaining (maybe (DamageEvent.amount de) snd (Map.lookup (ReplacementCandidate.identity candidate) allowances))
+      let covered = min remaining (maybe (DamageEvent.amount de) mostOf (Map.lookup (ReplacementCandidate.identity candidate) allowances))
        in if Maybe.isJust (redirectDestination gs candidate dest) && covered < DamageEvent.amount de
             then Just covered
             else Nothing
@@ -4131,7 +4131,7 @@ partialCoverage gs allowances candidate event = case (ReplacementCandidate.effec
 -- CR 615.7: the share of a countdown the batch's allocation gave this event,
 -- where that is less than the whole event.
 shareBelowEvent :: Allowances -> ReplacementCandidate.ReplacementCandidate -> DamageEvent.DamageEvent -> Maybe Natural.Type.Natural
-shareBelowEvent allowances candidate de = Monad.mfilter (< DamageEvent.amount de) (fmap snd (Map.lookup (ReplacementCandidate.identity candidate) allowances))
+shareBelowEvent allowances candidate de = Monad.mfilter (< DamageEvent.amount de) (fmap mostOf (Map.lookup (ReplacementCandidate.identity candidate) allowances))
 
 -- The two halves of a damage event `partialCoverage` split: the covered part,
 -- which the candidate is applied to, and the residue, which continues through
@@ -4782,7 +4782,7 @@ orderBatch order tally asked turnOf settle start threads = do
             -- When a position settles: its turn, waiting threads last, then
             -- batch order.
             settles j = fmap (\thread -> (if asked thread then turnOf thread else maxBound, j)) (Map.lookup j byPosition)
-            shares = Map.unionWith Map.union (fmap (fmap (\n -> (n, n))) divided) (reservations tally gs (\i j -> settles j > settles i) ordered)
+            shares = Map.unionWith Map.union (fmap (fmap (\n -> (n, n, 0))) divided) (reservations tally gs (\i j -> settles j > settles i) ordered)
             due = fmap (\(i, thread) -> (thread, Map.findWithDefault Map.empty i shares)) (filter (\(_, thread) -> asked thread && turnOf thread == turn) (zip [0 ..] ordered))
         settled <- Monad.foldM settle built due
         pure (ordered, divided, settled)
@@ -4821,7 +4821,7 @@ askSeat tally gs asked (batch, allowances) pid = do
   ordered <- case lookup pid (fst (batchQuestions tally asked gs batch)) of
     Nothing -> pure batch
     Just positions -> askOne batch (pid, positions)
-  divided <- Monad.foldM (askAllocation ordered) allowances (filter (\(_, _, chooser, _, _) -> chooser == pid) (snd (batchQuestions tally asked gs ordered)))
+  divided <- Monad.foldM (askAllocation asked ordered) allowances (filter (\(_, _, chooser, _, _) -> chooser == pid) (snd (batchQuestions tally asked gs ordered)))
   pure (ordered, divided)
 
 -- `contested` and `allocations`, narrowed to the questions touching a thread
@@ -4852,30 +4852,62 @@ batchQuestions tally asked gs batch =
 -- choice later makes of it:
 -- docs/decisions/whether-a-ceiling-divided-across-recipients-meets-damage-a-replacement-adds.md.
 --
+-- Where some of the chooser's hits wait for a later round (`asked`), which
+-- divides again what is left (`allocationPools`), only the hits settling now
+-- are asked about: how much they take, from what the waiting hits cannot
+-- absorb up to what they can, then how that divides over them. The rest stays
+-- reserved for the waiting hits against a later seat's division. Proved by the
+-- scenario cover-of-winter-divides-only-what-is-left-of-x-after-an-earlier-round.
+--
 -- Elided on the two readings the rule cannot tell apart: one hit, where the
 -- whole share is forced onto it, and a share large enough for every hit, where
 -- every division covers everything.
-askAllocation :: [DamageThread] -> Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural) -> Division -> Game.Type.Game (Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural))
-askAllocation ordered allowances (identity_, left, pid, positions, pool) = do
+askAllocation :: (DamageThread -> Bool) -> [DamageThread] -> Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural) -> Division -> Game.Type.Game (Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural))
+askAllocation asked ordered allowances (candidate, left, pid, positions, pool) = do
   gs <- State.get
-  let byPosition :: Map.Map Natural.Type.Natural DamageEvent.DamageEvent
-      byPosition = Map.fromList (zip [0 ..] (fmap fst ordered))
-      group = Maybe.mapMaybe (\i -> Map.lookup i byPosition) positions
+  let identity_ = ReplacementCandidate.identity candidate
+      byPosition :: Map.Map Natural.Type.Natural DamageThread
+      byPosition = Map.fromList (zip [0 ..] ordered)
+      located = Maybe.mapMaybe (\i -> fmap (\thread -> (i, thread)) (Map.lookup i byPosition)) positions
+      group = fmap (fst . snd) located
       committed = sum (fmap (\i -> Map.findWithDefault 0 identity_ (Map.findWithDefault Map.empty i allowances)) pool)
       share = min (left - min left committed) (sum (fmap DamageEvent.amount group))
-      canonical = spendDown share group
-      record division = List.foldl' (\acc (i, n) -> Map.insertWith (<>) i (Map.singleton identity_ n) acc) allowances (zip positions division)
+      (now, later) = List.partition (asked . snd) located
+      record = List.foldl' (\acc (i, n) -> Map.insertWith (<>) i (Map.singleton identity_ n) acc) allowances
   if length group < 2 || share >= sum (fmap DamageEvent.amount group)
-    then pure (record canonical)
-    else do
-      answer <- Game.choose (Prompt.AllocateDamage (Decide.deciderFor pid gs) pid group share)
-      let honoured
-            | length answer == length group,
-              sum answer == share,
-              and (zipWith (\n event -> n <= DamageEvent.amount event) answer group) =
-                answer
-            | otherwise = canonical
-      pure (record honoured)
+    then pure (record (zip (fmap fst located) (spendDown share group)))
+    else
+      if null later
+        then record . zip (fmap fst located) <$> divide pid gs share group
+        else do
+          let nowEvents = fmap (fst . snd) now
+              laterEvents = fmap (fst . snd) later
+              laterTotal = sum (fmap DamageEvent.amount laterEvents)
+              lo = share - min share laterTotal
+              hi = min share (sum (fmap DamageEvent.amount nowEvents))
+          taken <-
+            if hi > lo
+              then do
+                answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor pid gs) pid (ReplacementCandidate.source candidate) lo NumberFloor.Least (Just hi))
+                pure (max lo (min hi answer))
+              else pure hi
+          nowDivision <- divide pid gs taken nowEvents
+          pure (record (zip (fmap fst now) nowDivision <> zip (fmap fst later) (spendDown (share - taken) laterEvents)))
+
+-- CR 615.7: `askAllocation`'s division of `share` over `group`, asked where two
+-- or more divisions differ.
+divide :: PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> [DamageEvent.DamageEvent] -> Game.Type.Game [Natural.Type.Natural]
+divide pid gs share group =
+  let canonical = spendDown share group
+   in if length group < 2 || share >= sum (fmap DamageEvent.amount group)
+        then pure canonical
+        else do
+          answer <- Game.choose (Prompt.AllocateDamage (Decide.deciderFor pid gs) pid group share)
+          pure
+            ( if length answer == length group && sum answer == share && and (zipWith (\n event -> n <= DamageEvent.amount event) answer group)
+                then answer
+                else canonical
+            )
 
 -- Spend a countdown down a list of events in their own order, each taking as
 -- much as it can. The canonical division, and the one parun settled a contested
@@ -4885,7 +4917,7 @@ spendDown countdown =
   snd . List.mapAccumL (\left event -> let spend = min left (DamageEvent.amount event) in (left - spend, spend)) countdown
 
 -- CR 615.7 / Harm's Way's rulings: the countdowns a batch cannot satisfy, one
--- entry per (row, pool, chooser) as (the row's identity, what the pool has
+-- entry per (row, pool, chooser) as (the row, what the pool has
 -- left, whose choice it is, the batch positions it is contested over, and every
 -- position drawing on that pool, whoever's).
 --
@@ -4908,7 +4940,7 @@ allocations tally gs threads =
         -- counters (CR 615.12), so a batch of nothing else divides nothing.
         Monad.guard (not (prevents rewrite) || any (preventable viewOf gs . snd) hits)
         fmap
-          (\(pid, ps) -> (ReplacementCandidate.identity candidate, left, pid, Set.toAscList (Set.fromList ps), fmap fst hits))
+          (\(pid, ps) -> (candidate, left, pid, Set.toAscList (Set.fromList ps), fmap fst hits))
           (Map.toList (Map.fromListWith (<>) (Maybe.mapMaybe (\(position, event) -> fmap (\pid -> (pid, [position])) (chooserOf gs (ProposedEvent.WouldDealDamage event))) hits)))
 
 -- Every pool of two or more hits a counted rewrite draws on in this batch, as
@@ -4950,37 +4982,47 @@ reservations tally gs settlesAfter threads =
         Monad.guard (spansRecipients rewrite && left >= proposed)
         (position, event) <- hits
         let share = DamageEvent.amount event + surplus
+            later = sum (fmap (DamageEvent.amount . snd) (filter (settlesAfter position . fst) hits))
             open = surplus > 0 && any (settlesAfter position . fst) hits
-        pure (position, Map.singleton (ReplacementCandidate.identity candidate) (if open then DamageEvent.amount event else share, share))
+        pure (position, Map.singleton (ReplacementCandidate.identity candidate) (if open then DamageEvent.amount event else share, share, later))
     )
 
 -- Cover of Winter's ruling: how much of this event a spanning ceiling's open
 -- share (`reservations`) prevents, asked of the event's chooser as the row
--- meets it, from the event's amount as proposed up to its share, what is left
--- of the ceiling (`ceilingLeft`) and the event itself; what it leaves of the
--- surplus is left to the hits settling later. Elided where the event has not
+-- meets it, from the event's amount as proposed up to its share, the event
+-- itself and the surplus still unclaimed: what is left of the ceiling
+-- (`ceilingLeft`) beyond the proposed amounts of the hits settling later, which
+-- get it next. Proved by the scenario
+-- cover-of-winter-leaves-a-later-hit-its-own-proposed-share-of-x-though-an-earlier-claims-surplus.
+-- Elided where the event has not
 -- risen past its amount as proposed, the one answer then.
 -- docs/decisions/whether-a-ceiling-divided-across-recipients-meets-damage-a-replacement-adds.md.
 claimSurplus :: Tally -> Allowances -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Game.Type.Game Allowances
 claimSurplus tally allowances candidate event = case (Map.lookup (ReplacementCandidate.identity candidate) allowances, event) of
-  (Just (least, most), ProposedEvent.WouldDealDamage de) | least < most -> do
+  (Just (least, most, later), ProposedEvent.WouldDealDamage de) | least < most -> do
     gs <- State.get
     let amount = DamageEvent.amount de
         lo = min amount least
-        hi = minimum (amount : most : Maybe.maybeToList (ceilingLeft gs tally candidate event))
+        unclaimed left = left - min left later
+        hi = minimum (amount : most : fmap unclaimed (Maybe.maybeToList (ceilingLeft gs tally candidate event)))
     claimed <- case chooserOf gs event of
       Just pid
         | hi > lo -> do
             answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor pid gs) pid (ReplacementCandidate.source candidate) lo NumberFloor.Least (Just hi))
             pure (max lo (min hi answer))
       _ -> pure hi
-    pure (Map.insert (ReplacementCandidate.identity candidate) (claimed, claimed) allowances)
+    pure (Map.insert (ReplacementCandidate.identity candidate) (claimed, claimed, 0) allowances)
   _ -> pure allowances
 
 -- CR 615.7: what a batch's division gives each counted row on one event, as
--- (the least it may take there, the most), the two equal except for an open
--- share of a spanning ceiling's surplus (`reservations`).
-type Allowances = Map.Map CandidateId.CandidateId (Natural.Type.Natural, Natural.Type.Natural)
+-- (the least it may take there, the most, what the pool's hits settling after
+-- it proposed), the first two equal except for an open share of a spanning
+-- ceiling's surplus (`reservations`), and the third read only there.
+type Allowances = Map.Map CandidateId.CandidateId (Natural.Type.Natural, Natural.Type.Natural, Natural.Type.Natural)
+
+-- The most an allowance lets its row take of the event.
+mostOf :: (Natural.Type.Natural, Natural.Type.Natural, Natural.Type.Natural) -> Natural.Type.Natural
+mostOf (_, most, _) = most
 
 -- Whether a rewrite's ceiling spans its source's recipients.
 spansRecipients :: Rewrite -> Bool
@@ -4989,7 +5031,7 @@ spansRecipients rewrite = case rewrite of
   _ -> False
 
 -- One division question: `allocations`' entry.
-type Division = (CandidateId.CandidateId, Natural.Type.Natural, PlayerId.PlayerId, [Natural.Type.Natural], [Natural.Type.Natural])
+type Division = (ReplacementCandidate.ReplacementCandidate, Natural.Type.Natural, PlayerId.PlayerId, [Natural.Type.Natural], [Natural.Type.Natural])
 
 -- What a counted rewrite's hits draw on, as (what is left, the hits): one pool
 -- for a row's countdown, and one per source for a ceiling spanning that
@@ -5046,7 +5088,7 @@ hitsOf viewOf grants gs indexed candidate =
 -- covers none of this event, so CR 616.1 never offers it. Event.Step.freshCandidates's
 -- filter, which is why the Map's shape stays here rather than being read there.
 allocatedOut :: Allowances -> ReplacementCandidate.ReplacementCandidate -> Bool
-allocatedOut allowances candidate = fmap snd (Map.lookup (ReplacementCandidate.identity candidate) allowances) == Just 0
+allocatedOut allowances candidate = fmap mostOf (Map.lookup (ReplacementCandidate.identity candidate) allowances) == Just 0
 
 -- A damage batch's record so far: the preventions CR 615.13 reports, and what
 -- each CR 615.10 floor or half let through (a Passage: the row, and the event

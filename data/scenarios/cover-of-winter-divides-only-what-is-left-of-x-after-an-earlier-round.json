@@ -70,7 +70,7 @@
     ],
     "step": "BeginningOfCombat"
   },
-  "description": "Cover of Winter with three age counters is divided 1, 1 and 1 over a Cinderheart Giant's 3 and 2 to two blockers and 2 to you, whose Pariah settles your 2 first: Cover prevents 1 of it, so the blockers' division is asked again over the 2 left, and each takes what you gave it (CR 615.7)",
+  "description": "Cover of Winter with three age counters meets a Cinderheart Giant's 3 and 2 to two blockers and 2 to you, whose Pariah settles your 2 first: you are asked only how much of it Cover prevents, 1, so the blockers' division is asked over the 2 left, and each takes what you gave it (CR 615.7)",
   "timeline": [
     {
       "do": {
@@ -133,12 +133,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "AllocateDamage",
-          "with": [
-            1,
-            1,
-            1
-          ]
+          "prompt": "ChooseNumber",
+          "with": 1
         }
       },
       "player": "alice",
