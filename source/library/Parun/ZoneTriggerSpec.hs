@@ -2295,9 +2295,9 @@ everyTriggerCondition =
     TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger (DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Type.And []))) DiscardWay.Cycled Batching.EachOccurrence TriggerFrequency.EveryTime),
     TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger (DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn PlayerRelation.Opponent (Filter.Type.And []))) DiscardWay.Cycled Batching.EachOccurrence TriggerFrequency.EveryTime),
     TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger (DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Type.And []))) DiscardWay.AnyDiscard Batching.OneOrMore TriggerFrequency.FirstTimeEachTurn),
-    TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard PlayerRelation.You (Just 2) Nothing False),
-    TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard PlayerRelation.You Nothing Nothing False),
-    TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard PlayerRelation.You Nothing Nothing True),
+    TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) (Just 2) Nothing False),
+    TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) Nothing Nothing False),
+    TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) Nothing Nothing True),
     TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue),
     -- Each field away from its default, so an arm that had cased on one and
     -- stamped nothing under it would go unseen if only the default were listed.

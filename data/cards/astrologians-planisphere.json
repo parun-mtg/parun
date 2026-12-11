@@ -109,7 +109,9 @@
                         "type": "PlayerDrawsNthCard",
                         "value": {
                           "nth": 3,
-                          "player": "You"
+                          "player": {
+                            "type": "You"
+                          }
                         }
                       }
                     ]

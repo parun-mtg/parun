@@ -64,7 +64,9 @@
             "type": "PlayerDrawsNthCard",
             "value": {
               "nth": 2,
-              "player": "Opponent"
+              "player": {
+                "type": "Opponent"
+              }
             }
           },
           "modal": {
