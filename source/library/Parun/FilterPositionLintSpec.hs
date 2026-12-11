@@ -3756,6 +3756,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Fortitude", 1), -- Regeneration's wording, its cost a Forest sacrifice
         ("Ring of Xathrid", 1), -- Regeneration's wording, through an Equipment
         ("Gaea's Embrace", 1), -- Regeneration's wording
+        ("Serpent Skin", 1), -- Regeneration's wording
         ("Claustrophobia", 1), -- Bewitching Leechcraft's entering tap
         ("Charmed Sleep", 1), -- Claustrophobia's wording
         ("Encase in Ice", 1), -- Claustrophobia's wording
