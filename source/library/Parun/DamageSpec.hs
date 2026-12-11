@@ -482,6 +482,20 @@ toxicSpec s registry =
       Spec.assertEqWith s "bob has five poison" (S.playerCounterOf PlayerCounterKind.Poison S.bob after) 5
       Spec.assertEqWith s "bob's life unchanged" (S.lifeOf S.bob after) (Just 20)
 
+    -- The sum is ONE placement
+    -- (docs/decisions/whether-infect-and-toxic-from-one-source-give-poison-once.md):
+    -- bob's Vorinclex, Monstrous Raider halves alice's 3 infect and 1 toxic as
+    -- 4 to 2, where two placements would halve them to 1 and 0.
+    Spec.it s "CR 120.3b/120.3g infect and toxic poison is one placement: Vorinclex halves the sum" $ do
+      piker <- S.printingOf s registry "Goblin Piker"
+      vorinclex <- S.printingOf s registry "Vorinclex, Monstrous Raider"
+      let (oid, gs0) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
+          (_, gs1) = S.addPermanent vorinclex S.bob gs0
+          ev = DamageEvent.MkDamageEvent oid (Recipient.ToPlayer S.bob) 3 0 False True False 1 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat False
+          after = S.runPure S.identityAnswer gs1 (Damage.applyDamage Settle.none [ev])
+      Spec.assertEqWith s "bob has two poison, half of four" (S.playerCounterOf PlayerCounterKind.Poison S.bob after) 2
+      Spec.assertEqWith s "bob's life unchanged" (S.lifeOf S.bob after) (Just 20)
+
     Spec.it s "CR 702.164c Branchblight Stalker poisons an unblocked player AND drains its life" $ do
       stalker <- S.printingOf s registry "Branchblight Stalker"
       let (gs, _, _) = S.combatBoardOf [stalker] []

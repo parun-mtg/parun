@@ -13,7 +13,8 @@
 - **Rejected**: 5, flooring the damage alone and then taking the loss, which
   ignores the event's other results as the example does not. 7, flooring the whole
   event, which affects a loss the rulings say it doesn't.
-- **Site**: `Parun.Engine.Replacement.breaches` and `Parun.Engine.Event.Core`'s
+- **Site**: `Parun.Engine.Replacement.changesLoss`, through `breaches`, and
+  `Parun.Engine.Event.Core`'s
   `LeaveAtLeast` arm, proved by the scenario
   `cr-120-4c-elderscale-wurm-reads-the-life-before-tainted-remedy-s-loss-from-the-same-damage`.
 - **Issue**: #5809.

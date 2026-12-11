@@ -295,7 +295,8 @@ castFromOutside caster oid requestedDest shown facing = do
                   }
           -- CR 400.11b / 730.4a: a stand-in's card (`offerOutside`) is
           -- brought in, so it is spent; a `standInCopies` copy spends the one
-          -- cast its row allows.
+          -- cast its row allows
+          -- (docs/decisions/how-many-copies-discord-lord-of-disharmonys-permission-casts.md).
           let spend g = maybe g (\card -> Outside.spendOutside (Object.owner obj) card g) (Map.lookup oid (GameState.outsideFinds g))
               spendRow g = maybe g (\x -> Outside.dropCopyCast x g) (Map.lookup oid (GameState.copyStandIns g))
           State.modify' $ \g ->

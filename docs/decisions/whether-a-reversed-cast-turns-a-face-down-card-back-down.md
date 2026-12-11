@@ -5,9 +5,10 @@
 - **Rules**: CR 406.3a, 601.2, 734.1; CR of 2026-11-06.
 - **Decision**: No. The turn precedes the action reversed, so the card stays up,
   and Riftsweeper may now target it.
-- **Rejected**: Turning it back down, because CR 734.1's list of the irreversible
-  omits it. The 2026-11-04 audit preferred this, moderate confidence, on that
-  closed list.
+- **Rejected**: Turning it back down, on CR 734.1's "the entire action is
+  reversed", whose list of the irreversible omits the turn: the turn precedes
+  the announcement that begins the action (CR 601.2), so it is no part of it.
 - **Site**: `Parun.Engine.Cast.castSpellWith`, the `turnedUpForPlay` step ahead of
-  `before`. No test names it.
+  `before`, proved by `Parun.CastPermissionSpec`'s "CR 406.3a / 734.1 a reversed
+  cast leaves the card Urianger exiled face down face up".
 - **Issue**: none.

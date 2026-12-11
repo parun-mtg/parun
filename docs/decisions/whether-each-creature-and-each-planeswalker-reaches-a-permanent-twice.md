@@ -21,7 +21,8 @@
   union names each member once. War Report's "Each artifact creature on the
   battlefield is counted twice" is the contrast: there two counts are added.
 - **Site**: `data/cards/magmaquake.json`, one damage part over an `Or`
-  filter. The scenario "CR 120.3c/120.3e: Magmaquake deals a creature
-  planeswalker without flying X once, not once per description" proves it on
-  a Chandra Nalaar that Liquimetal Coating and March of the Machines animate.
+  filter. The scenario
+  `magmaquake-deals-a-creature-planeswalker-without-flying-x-once` proves it
+  on a Chandra Nalaar that Liquimetal Coating and March of the Machines
+  animate.
 - **Issue**: none.
