@@ -41,7 +41,9 @@
   its answer covering what joins at `Parun.Engine.Replacement.earlierAnswer`,
   proved by `battletide-alchemist-asks-once-per-player-though-more-damage-joins-hers`
   and `battletide-alchemist-declined-once-stays-declined-for-more-damage-joining-it`;
-  for a team, the `cr-805-6` damage-choice pair in `data/scenarios/team`,
+  for a team,
+  `cr-805-6-the-active-team-names-which-teammate-s-damage-choice-comes-first`
+  and its `--control`,
   `cr-805-6-damage-a-teammate-s-own-battletide-alchemist-raises-the-order` and
   `cr-805-6-damage-a-teammate-s-alchemist-on-an-opponent-s-damage-raises-the-order`.
 - **Issue**: #5991, #6047, #9273, #11775, #11780, #11783.

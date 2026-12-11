@@ -29,9 +29,12 @@
   Rows with no question first: whether an as-enters row asks anything
   depends on the effects it runs, where the damage entry's lone row is known
   by its event's shape alone.
-- **Site**: `Parun.Engine.Event.Record.orderEntries`, proved by the scenarios "CR
-  616.1 / 101.4: Ixidron and a Clone of different players returning together
-  on Ixidron's controller's turn apply in APNAP order" and its control, on
-  Resolve's move by the two `cr-616-1` Exhume scenarios, and for a team by
-  the `cr-805-6` Exhume pair in `data/scenarios/team`.
+- **Site**: `Parun.Engine.Event.Record.orderEntries`, proved by the scenario
+  `cr-616-1-ixidron-and-a-clone-returning-together-apply-in-apnap-order` and
+  its `--control`; on Resolve's move by
+  `cr-616-1-ixidron-and-a-clone-exhumed-together-apply-in-apnap-order` and
+  `cr-616-1-ixidron-and-a-clone-of-two-nonactive-players-exhumed-together-apply-in-turn-order`;
+  for a team by
+  `cr-805-6-the-active-team-names-which-teammate-s-entry-applies-first` and
+  its `--control`.
 - **Issue**: #9259, #9265.

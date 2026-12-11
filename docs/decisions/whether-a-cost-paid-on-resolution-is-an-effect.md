@@ -19,7 +19,8 @@
   (a resolution to hang an effect on): CR 118.12 already names the action a
   cost.
 - **Site**: `Parun.Engine.Event.Caused.resolvingCounterCause`, and
-  `Parun.Engine.Cost`'s counter-placing arms, proved by the scenarios "CR
-  118.12 Doubling Season does not double Grub's blight" and "CR 118.12
-  Doubling Season does not double a blight paid as the trigger resolves".
+  `Parun.Engine.Cost`'s counter-placing arms, proved by the scenarios
+  `cr-118-12-doubling-season-does-not-double-grub-s-blight`,
+  `cr-118-12-doubling-season-does-not-double-a-blight-paid-as-the-trigger-resolves`
+  and the other `cr-118-12-doubling-season-does-not-double-*` scenarios.
 - **Issue**: #4544.
