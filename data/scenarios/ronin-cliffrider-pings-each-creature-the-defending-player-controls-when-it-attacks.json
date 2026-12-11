@@ -1,0 +1,14 @@
+{
+  "description": "CR 508.1m / 120.3: Ronin Cliffrider's attack trigger is a may and hits only the creatures defending player controls",
+  "note": "Alice's attack trigger pings bob's 2/2 Grizzly Bears and not her own bears.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Ronin Cliffrider", "label": "rc", "ready": true}, {"card": "Grizzly Bears", "label": "ab"}], "hand": [], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Grizzly Bears", "label": "bb"}], "hand": [], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$rc"]}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"ChooseOptional": "Exercises"}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "do": {"Block": {}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "check": {"Damage": {"object": "$bb", "damage": 1}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "check": {"Damage": {"object": "$ab", "damage": 0}}}
+  ]
+}
