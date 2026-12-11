@@ -238,7 +238,7 @@ dealDamage context d
               among <- ListUtils.nubOrd [plain, Text.Extra.replace ('c' :| "reatures and planeswalkers") (Text.pack "creatures and/or planeswalkers") plain]
               [Predicate.MkPredicate (Just source) (Text.pack "deals " <> n <> Text.pack " damage divided as you choose among " <> among) [] (Target.mentions ref) Nothing False]
         parts -> do
-          let shared = all (each . DamagePart.ref) parts
+          let shared = all (groupable . DamagePart.ref) parts
               groups
                 | shared = List.groupBy (\a b -> DamagePart.quantity a == DamagePart.quantity b) parts
                 | otherwise = fmap pure parts
@@ -259,6 +259,12 @@ dealDamage context d
                         [Predicate.MkPredicate (Just source) (Text.pack "deals " <> Text.intercalate (Text.pack " and ") (fmap (\(t, _, _) -> t) variable) <> Text.pack ", where X is " <> e) [] (concatMap (\(_, _, ms) -> ms) variable) Nothing False]
                   _ -> []
           plain <> named
+
+-- | Whether a damage part may share its amount with a neighbour: a group, or
+-- the controller ("1 damage to you and each creature you control", Hail
+-- Storm).
+groupable :: ObjectRef.ObjectRef -> Bool
+groupable ref = each ref || ref == ObjectRef.InSlot Target.youSlot
 
 -- | Whether the reference names a group rather than one object or player:
 -- "each creature", "each player".
