@@ -14,7 +14,8 @@
           },
           {
             "card": "Stonehewer Giant",
-            "label": "sg"
+            "label": "sg",
+            "ready": true
           },
           {
             "card": "Grizzly Bears",
@@ -182,7 +183,7 @@
     {
       "check": {
         "View": {
-          "is": "Grizzly Bears",
+          "is": "$gb",
           "object": "Loxodon Warhammer",
           "of": "AttachedTo"
         }
