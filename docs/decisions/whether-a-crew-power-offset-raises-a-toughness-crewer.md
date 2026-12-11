@@ -11,7 +11,6 @@
   reads "its power" as "the number it crews with"; and timestamp order (CR
   613.11), which makes the answer depend on which permanent arrived first when
   neither order composes the two wordings any differently.
-- **Site**: `Parun.Engine.Keyword.tapsCounted`, a FENCE: no card in the pool
-  grants the offset to another creature. No test (gap #12137: Stoic
-  Star-Captain, YEOE, does).
+- **Site**: `Parun.Engine.Keyword.tapsCounted`; the scenario
+  `interface-ace-under-stoic-star-captain-crews-with-its-toughness-the-offset-unread`.
 - **Issue**: #7749, #12137.
