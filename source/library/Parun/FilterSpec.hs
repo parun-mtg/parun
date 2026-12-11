@@ -75,6 +75,7 @@ import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Protection as Protection
@@ -83,6 +84,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
+import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Trait as Trait
@@ -99,6 +101,7 @@ blackCreature =
       Filter.colors = Set.singleton Color.Black,
       Filter.subtypes = Set.singleton Subtype.Zombie,
       Filter.keywords = Map.singleton Keyword.Flying 1,
+      Filter.enchant = [],
       Filter.power = Just 2,
       Filter.toughness = Just 2,
       Filter.basePower = Just 2,
@@ -233,6 +236,7 @@ devoidBigCreature =
       Filter.colors = Set.empty,
       Filter.subtypes = Set.empty,
       Filter.keywords = Map.empty,
+      Filter.enchant = [],
       Filter.power = Just 5,
       Filter.toughness = Just 5,
       Filter.basePower = Just 5,
@@ -492,6 +496,18 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
 
   Spec.it s "Or matches when either arm matches" $ do
     Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.HasCardType CardType.Enchantment])) "creature or enchantment"
+
+  -- CR 702.5a: HasEnchant asks for an enchant instance written "Enchant [card
+  -- type]" and nothing more, in either spelling a card uses.
+  Spec.it s "HasEnchant reads the bare enchant ability" $ do
+    let aura slots = blackCreature {Filter.enchant = slots}
+        creature = Filter.Type.HasEnchant CardType.Creature
+        yours = Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+    Spec.assertBool s (Filter.matches self (aura [TargetSlot.required Pool.Creatures Nothing]) creature) "enchant creature, Pacifism's spelling"
+    Spec.assertBool s (Filter.matches self (aura [TargetSlot.required Pool.Permanents (Just (Filter.Type.HasCardType CardType.Creature))]) creature) "enchant creature, Celestial Mantle's spelling"
+    Spec.assertBool s (not (Filter.matches self (aura [TargetSlot.required Pool.Creatures (Just yours)]) creature)) "enchant creature you control"
+    Spec.assertBool s (not (Filter.matches self (aura [TargetSlot.required Pool.Permanents (Just (Filter.Type.HasCardType CardType.Land))]) creature)) "enchant land"
+    Spec.assertBool s (Filter.matches self (aura [TargetSlot.required Pool.Permanents (Just (Filter.Type.HasCardType CardType.Land))]) (Filter.Type.HasEnchant CardType.Land)) "enchant land is enchant land"
 
   -- CR 702.1 gives an ability a NAME and rule 702.164a says toxic "is written
   -- 'toxic N'". The two atoms ask about those two things, and this group is what

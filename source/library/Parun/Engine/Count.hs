@@ -1943,6 +1943,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.colors = PC.colors snapshot,
       Filter.subtypes = PC.subtypes snapshot,
       Filter.keywords = Keyword.heldBy snapshot,
+      Filter.enchant = PC.enchant snapshot,
       Filter.power = PC.power snapshot,
       Filter.toughness = PC.toughness snapshot,
       Filter.basePower = PC.basePower snapshot,
