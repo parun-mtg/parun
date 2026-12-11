@@ -18,7 +18,7 @@
   the same whether or not Hermes attacks. Counting "attacks and isn't
   blocked": its event is the declaration of blockers.
 - **Site**: `Parun.Engine.Event.Binding.attackCausers`, read by
-  `Parun.Engine.Event.Match.matchesTriggerGiven`'s `AbilityWatch` arm and by
+  `Parun.Engine.Event.Match.armMatches`' `AbilityWatch` arm and by
   `Parun.Engine.Event.Match.additionalAttackTriggers` (Windcrag Siege). Proved
   by the scenarios
   `firebender-ascension-does-not-count-a-counted-attack-ability-of-an-attacker-the-count-leaves`,

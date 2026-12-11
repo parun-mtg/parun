@@ -11,5 +11,5 @@
   the most recent or cheapest printing, which the table cannot order without
   more data and which a new set would silently change.
 - **Site**: `Parun.DeckList.printingOf`, through `firstPrintings`. Proved by
-  `Parun.DeckList`'s "CR 718.1 a bare name is the card's first printing".
+  `Parun.DeckListSpec`'s "CR 718.1 a bare name is the card's first printing".
 - **Issue**: #4118.

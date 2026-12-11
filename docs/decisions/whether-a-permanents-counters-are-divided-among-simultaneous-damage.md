@@ -12,7 +12,8 @@
 - **Rejected**: Each event reading all the counters, as CR 615.10's static
   shield applies separately: it would stop 4 damage for 3 counters. An order
   fixed by the engine: that makes a player's choice.
-- **Site**: `Parun.Engine.Replacement`'s `allocationSupply`. The scenarios
+- **Site**: `Parun.Engine.Replacement`'s `allocationSupply`, cited at
+  `Parun.Types.DamageRewrite.PreventRemovingCounters`. The scenarios
   rock-hydra-divides-its-counters-away-from-the-lifelink and
   rock-hydra-divides-its-counters-onto-the-other-blocker.
 - **Issue**: #6276.
