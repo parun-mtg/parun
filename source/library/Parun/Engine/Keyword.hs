@@ -1173,7 +1173,7 @@ expansionOf keyword = case keyword of
       { -- CR 702.127a's FIRST static ability. Ungated, unlike flashback's arm,
         -- rule 702.127a's own first sentence already confining aftermath to split cards.
         -- Its SECOND ability, "can't be cast from any zone other than a graveyard", is a
-        -- PROHIBITION and so Parun.Engine.Cast's, at its Zone.Hand arm.
+        -- PROHIBITION and so Parun.Engine.Cast's, at printedRestrictionsOk.
         KeywordExpansion.permissions = const [CastingPermission.CastFrom Zone.Graveyard Nothing Nothing [] Nothing Nothing False]
       }
   Keyword.Embalm cost ->

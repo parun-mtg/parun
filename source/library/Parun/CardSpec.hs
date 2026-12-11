@@ -1139,6 +1139,7 @@ castingRestrictionConditions restriction = case restriction of
   CastingRestriction.DuringTurn _ -> []
   CastingRestriction.NotDuringFirstTurns _ -> []
   CastingRestriction.OnlyIf condition -> [condition]
+  CastingRestriction.OnlyFrom _ -> []
   CastingRestriction.SpendOnlyOnX _ -> []
   CastingRestriction.SpendOnly _ -> []
 
