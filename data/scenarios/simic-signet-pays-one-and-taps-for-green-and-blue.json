@@ -1,0 +1,135 @@
+{
+ "description": "CR 605.1a, 602.1a, 106.4: Simic Signet pays {1} and taps to add {G}{U}",
+ "note": "The Signet's {1} is paid by a Wastes, whose colourless mana is spent, not passed through; the pool then holds exactly the Signet's two colours.",
+ "board": {
+  "active": "alice",
+  "step": "Upkeep",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Simic Signet",
+      "label": "s"
+     },
+     {
+      "card": "Wastes",
+      "label": "w0"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": {
+    "Take": {
+     "action": "ActivateManaAbility $s",
+     "mana": [
+      "$w0"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$s",
+     "tapped": true
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "ManaPool",
+     "player": "alice",
+     "is": [
+      {
+       "manaType": {
+        "type": "Colored",
+        "value": "Green"
+       },
+       "tags": [
+        {
+         "CardType": "Artifact"
+        }
+       ],
+       "retention": "Ordinary",
+       "restriction": null,
+       "rider": null,
+       "sourceChoices": null
+      },
+      {
+       "manaType": {
+        "type": "Colored",
+        "value": "Blue"
+       },
+       "tags": [
+        {
+         "CardType": "Artifact"
+        }
+       ],
+       "retention": "Ordinary",
+       "restriction": null,
+       "rider": null,
+       "sourceChoices": null
+      }
+     ]
+    }
+   }
+  }
+ ]
+}
