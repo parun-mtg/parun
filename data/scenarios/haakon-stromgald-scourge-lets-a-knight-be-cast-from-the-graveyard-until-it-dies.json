@@ -14,6 +14,10 @@
           {
             "card": "White Knight",
             "label": "knight"
+          },
+          {
+            "card": "Savannah Lions",
+            "label": "lions"
           }
         ],
         "hand": [
@@ -89,7 +93,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 601.3: Haakon, Stromgald Scourge lets its controller cast Knight cards from their graveyard while it is on the battlefield, and its controller loses 2 life when it dies",
+  "description": "CR 601.3: Haakon, Stromgald Scourge lets its controller cast Knight cards, and no other creature cards, from their graveyard while it is on the battlefield, and its controller loses 2 life when it dies",
   "timeline": [
     {
       "check": {
