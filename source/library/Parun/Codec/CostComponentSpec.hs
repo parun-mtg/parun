@@ -359,7 +359,7 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     Common.assertCodec
       s
       codec
-      (CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed 1) (Filter.HasCardType CardType.Creature) CostDestination.Exile (PlayerScope.Related PlayerRelation.You)))
+      (CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed 1) (Filter.HasCardType CardType.Creature) CostDestination.Exile (PlayerScope.Related PlayerRelation.You) Nothing))
       " {\"type\":\"MoveCardsFromGraveyard\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichCards\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- CR 702.167a's [materials], which CR 702.167b reads across two zones -- a
   -- separate tag from the arm above, whose pool is the graveyard alone.

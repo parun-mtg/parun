@@ -3769,7 +3769,7 @@ costComponentFilters component = case component of
   CostComponent.ExilePermanents (ExilePermanents.MkExilePermanents _ f _) -> [f]
   CostComponent.Unattach f -> [f]
   -- CR 406.2 as a cost: Headless Skaab's "a creature card from your graveyard".
-  CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard _ f _ _) -> [f]
+  CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard _ f _ _ _) -> [f]
   -- CR 406.2 with a threshold: Baron Helmut Zemo's "black cards".
   CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling _ _ _ _ f _) -> [f]
   -- CR 702.167a over the battlefield and the graveyard at once: Tithing Blade's

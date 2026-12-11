@@ -19,6 +19,7 @@ import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.Trait as Trait
 
 -- | Instantiated at 'Keyword.Keyword', the only concrete instantiation anywhere
 -- in the pool.
@@ -36,7 +37,8 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
           { MoveCardsFromGraveyard.count = CostAmount.Fixed 1,
             MoveCardsFromGraveyard.whichCards = Filter.HasCardType CardType.Creature,
             MoveCardsFromGraveyard.destination = CostDestination.Exile,
-            MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You
+            MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You,
+            MoveCardsFromGraveyard.sharing = Nothing
           }
       )
       " {\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichCards\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
@@ -49,7 +51,8 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
           { MoveCardsFromGraveyard.count = CostAmount.Announced (SlotName.MkSlotName (Text.pack "X")),
             MoveCardsFromGraveyard.whichCards = Filter.HasCardType CardType.Creature,
             MoveCardsFromGraveyard.destination = CostDestination.Exile,
-            MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You
+            MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You,
+            MoveCardsFromGraveyard.sharing = Nothing
           }
       )
       " {\"count\":{\"type\":\"Announced\",\"value\":\"X\"},\"whichCards\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
@@ -62,7 +65,8 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
           { MoveCardsFromGraveyard.count = CostAmount.Fixed 2,
             MoveCardsFromGraveyard.whichCards = Filter.And [],
             MoveCardsFromGraveyard.destination = CostDestination.LibraryBottom,
-            MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You
+            MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You,
+            MoveCardsFromGraveyard.sharing = Nothing
           }
       )
       " {\"count\":{\"type\":\"Fixed\",\"value\":2},\"destination\":\"LibraryBottom\",\"whichCards\":{\"type\":\"And\",\"value\":[]}} "
@@ -76,10 +80,25 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
           { MoveCardsFromGraveyard.count = CostAmount.Fixed 1,
             MoveCardsFromGraveyard.whichCards = Filter.IsBound (SlotName.MkSlotName (Text.pack "became")),
             MoveCardsFromGraveyard.destination = CostDestination.Exile,
-            MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.AnyPlayer
+            MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.AnyPlayer,
+            MoveCardsFromGraveyard.sharing = Nothing
           }
       )
       " {\"count\":{\"type\":\"Fixed\",\"value\":1},\"players\":{\"type\":\"AnyPlayer\"},\"whichCards\":{\"type\":\"IsBound\",\"value\":\"became\"}} "
+  -- Jötun Grunt's "two cards from a single graveyard".
+  Spec.it s "sharing" $
+    Common.assertCodec
+      s
+      codec
+      ( MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
+          { MoveCardsFromGraveyard.count = CostAmount.Fixed 2,
+            MoveCardsFromGraveyard.whichCards = Filter.And [],
+            MoveCardsFromGraveyard.destination = CostDestination.LibraryBottom,
+            MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.AnyPlayer,
+            MoveCardsFromGraveyard.sharing = Just Trait.Owner
+          }
+      )
+      " {\"count\":{\"type\":\"Fixed\",\"value\":2},\"destination\":\"LibraryBottom\",\"players\":{\"type\":\"AnyPlayer\"},\"sharing\":{\"type\":\"Owner\"},\"whichCards\":{\"type\":\"And\",\"value\":[]}} "
   -- Unprinted: graveyard cards on top of a library, so refused.
   Spec.it s "rejects LibraryTop" $
     Spec.assertBool

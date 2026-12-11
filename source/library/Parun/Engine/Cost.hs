@@ -2118,7 +2118,7 @@ substituteComponent :: Keyword.Substitute -> Natural.Type.Natural -> CostCompone
 substituteComponent substitute n = case substitute of
   Keyword.TapUntapped criterion -> CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) criterion Nothing TapState.Tapped)
   Keyword.TapToConvoke criterion -> CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) criterion Nothing TapState.Tapped)
-  Keyword.ExileFromGraveyard criterion -> CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed n) criterion CostDestination.Exile yourGraveyard)
+  Keyword.ExileFromGraveyard criterion -> CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed n) criterion CostDestination.Exile yourGraveyard Nothing)
 
 -- The components an offer's substitutes are paid as, `substituteComponent` over
 -- each.
@@ -3874,6 +3874,17 @@ sharingCount sharing candidates gs = case sharing of
           )
       )
 
+-- The candidates a selection of `n` sharing one value can include: every one
+-- where no trait is asked, else those holding a value at least `n` of them
+-- hold -- Jötun Grunt's cards in the graveyards holding two.
+sharingAtLeast :: Maybe Trait.Trait -> Natural.Type.Natural -> [ObjectId.ObjectId] -> GameState.GameState -> [ObjectId.ObjectId]
+sharingAtLeast sharing n candidates gs = case sharing of
+  Nothing -> candidates
+  Just trait ->
+    let valuesOf candidate = sharedValuesOf trait candidate gs
+        tally = Map.fromListWith (+) (fmap (\value -> (value, 1 :: Natural.Type.Natural)) (foldMap (Set.toList . valuesOf) candidates))
+     in filter (any (\value -> Map.findWithDefault 0 value tally >= n) . valuesOf) candidates
+
 -- CR 701.26a: tap one permanent, through Parun.Engine.Event's funnel so that
 -- paying a tap cost is a becomes-tapped event like any other route. Shared by
 -- every component that taps -- see payComponent's TapThis arm -- which is what
@@ -3892,7 +3903,9 @@ tapObject = Event.tap TapCause.OtherTap
 -- own example of scarcity, hence ClaimAxis.Tapping.
 --
 -- The ZONE alone keys a Removal soundly even though a hand and a graveyard are
--- per-player (CR 400.3, CR 108.4): every such claim below is on `pid`'s own copy.
+-- per-player (CR 400.3, CR 108.4): every such claim below is on `pid`'s own copy,
+-- or, for MoveCardsFromGraveyard's other graveyards (Jötun Grunt), on objects no
+-- other pool holds.
 -- A `*This` arm whose component `canPayComponent` refuses answers an EMPTY pool
 -- rather than Nothing.
 --
@@ -3991,10 +4004,16 @@ claimOfGiven board slots pid oid component gs =
           claim (ClaimAxis.Removal Zone.Hand) (Set.fromList (moveFromHandCandidates slots pid oid criterion gs)) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
         CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand (CostAmount.Announced _) _ _) -> Nothing
-        CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed n) criterion _ scope) ->
-          claim (ClaimAxis.Removal Zone.Graveyard) (Set.fromList (exileCandidatesGiven board slots pid oid scope criterion gs)) n
+        -- One selection of `n` sharing an owner where they come from a single
+        -- graveyard (CR 400.3), DiscardCards' grouping: two of Jötun Grunt's
+        -- repetitions cannot both draw on a graveyard holding three cards.
+        CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed n) criterion _ scope sharing) ->
+          let candidates = exileCandidatesGiven board slots pid oid scope criterion gs
+           in case sharing of
+                Just trait -> grouped (ClaimAxis.Removal Zone.Graveyard) Selection.SharingOne n (\candidate -> Just (sharedValuesOf trait candidate gs)) candidates
+                Nothing -> claim (ClaimAxis.Removal Zone.Graveyard) (Set.fromList candidates) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
-        CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Announced _) _ _ _) -> Nothing
+        CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Announced _) _ _ _ _) -> Nothing
         -- The same pool and the same axis, as ONE selection reaching the
         -- threshold rather than the component's number of cards: the number is a
         -- THRESHOLD on the cards' total tally, so which cards a payment exiles is
@@ -4647,6 +4666,8 @@ uncountedCeiling pid oid claims gs component =
         CostComponent.RevealThis -> Nothing
         CostComponent.PutCardFromHandOntoBattlefield _ -> Nothing
         CostComponent.MoveCardsFromHand {} -> Nothing
+        -- 1 where the cards must share a value, DiscardCards' arm above.
+        CostComponent.MoveCardsFromGraveyard move | Maybe.isJust (MoveCardsFromGraveyard.sharing move) -> Just 1
         CostComponent.MoveCardsFromGraveyard {} -> Nothing
         -- 1, and counted by none of the four totals: `claimOf` states no claim for
         -- this component either, Forage's answer below and for its reason. An
@@ -5763,8 +5784,11 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- many matching cards. Headless Skaab with an empty graveyard is never OFFERED
   -- rather than merely unpaid, which is what puts the additional cost INSIDE the
   -- total cost as CR 601.2f says. This component ALONE, Sacrifice's caveat.
-  CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard amount criterion _ scope) ->
-    payableAnnounced amount (\n -> Natural.length (exileCandidatesGiven board slots pid oid scope criterion gs) >= n)
+  -- Where the cards share an owner, one graveyard must hold that many (CR 400.3):
+  -- redundant with claimOf's grouping for a one-component cost, Night Soil's
+  -- and Jötun Grunt's scenarios staying green with either one relaxed.
+  CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard amount criterion _ scope sharing) ->
+    payableAnnounced amount (\n -> sharingCount sharing (exileCandidatesGiven board slots pid oid scope criterion gs) gs >= n)
   -- CR 118.3: the arm above over CR 702.167a's two pools at once, so that a craft
   -- ability is not OFFERED where the battlefield and the graveyard together hold
   -- too few materials. ">=" answers both readings of the count: an exact one is
@@ -9593,7 +9617,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- prompt. Elided only when forced, Sacrifice's elision.
   --
   -- Gurzigost's cards go to the library's bottom instead, in an order their
-  -- owner (the payer, CR 400.3) states
+  -- owner states, each owner their own (CR 400.3; Jötun Grunt's from another
+  -- player's graveyard)
   -- (docs/decisions/who-orders-the-cards-a-cost-puts-on-the-bottom-of-a-library.md):
   -- asked at two or more, answered from the bottom inward and moved in reverse,
   -- Resolve.Common.settleArrivals' order.
@@ -9614,9 +9639,13 @@ payPayable perform moment paidFor slots pid oid component = case component of
   --
   -- A count of 0 (Gorex, the Tombshell announcing none) has the empty set as
   -- its one answer, so nothing is asked.
-  CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard amount criterion destination scope) -> paidAnnounced amount $ \n -> do
+  --
+  -- Cards from a single graveyard (Trait.Owner, CR 400.3) are offered from the
+  -- graveyards holding enough (`sharingAtLeast`) and asked of the answer,
+  -- DiscardCards' shared name: two graveyards mixed are unpaid.
+  CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard amount criterion destination scope sharing) -> paidAnnounced amount $ \n -> do
     gs <- State.get
-    let candidates = exileCandidates slots pid oid scope criterion gs
+    let candidates = sharingAtLeast sharing n (exileCandidates slots pid oid scope criterion gs) gs
         decider = Decide.deciderFor pid gs
     chosen <-
       if n == 0
@@ -9627,18 +9656,21 @@ payPayable perform moment paidFor slots pid oid component = case component of
             else Game.choose (Prompt.ChooseExilesFromGraveyard decider pid oid candidates n)
     -- Unpaid where Parun.Codec.MoveCardsFromGraveyard's fence keeps a card from
     -- reaching: the top would owe CR 401.4's order, which nothing asks.
-    if Set.isSubsetOf chosen (Set.fromList candidates) && Natural.length chosen == n && destination /= CostDestination.LibraryTop
+    if Set.isSubsetOf chosen (Set.fromList candidates) && Natural.length chosen == n && sharesOne sharing (Set.toList chosen) gs && destination /= CostDestination.LibraryTop
       then do
         moves <- case destination of
           CostDestination.Exile -> pure (fmap (\c -> (c, Zone.Exile)) (Set.toAscList chosen))
           CostDestination.LibraryBottom -> do
-            ordered <- case Set.toAscList chosen of
-              batch@(_ : _ : _) -> do
-                asked <- State.get
-                order <- Game.choose (Prompt.ArrangeLibraryArrivals (Decide.deciderFor pid asked) pid LibraryPosition.Bottom batch)
-                pure (Game.permute batch order)
-              batch -> pure batch
-            pure (fmap (\c -> (c, Zone.Library)) (reverse ordered))
+            let ownerOf c = maybe pid Object.owner (Game.lookupObject c gs)
+                byOwner = Map.toAscList (Map.fromListWith (flip (<>)) (fmap (\c -> (ownerOf c, [c])) (Set.toAscList chosen)))
+            fmap concat . Monad.forM byOwner $ \(owner, cards) -> do
+              ordered <- case cards of
+                batch@(_ : _ : _) -> do
+                  asked <- State.get
+                  order <- Game.choose (Prompt.ArrangeLibraryArrivals (Decide.deciderFor owner asked) owner LibraryPosition.Bottom batch)
+                  pure (Game.permute batch order)
+                batch -> pure batch
+              pure (fmap (\c -> (c, Zone.Library)) (reverse ordered))
           CostDestination.LibraryTop -> pure []
         arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) moves
         case destination of
