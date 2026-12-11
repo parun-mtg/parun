@@ -950,7 +950,7 @@ quantityChildren children quantity =
         Quantity.OpponentsAttacked window ref -> fmap (Quantity.OpponentsAttacked window) (player children ref)
         Quantity.AttackersDeclaredThisTurn ref -> fmap Quantity.AttackersDeclaredThisTurn (player children ref)
         Quantity.AttackersDeclaredThisCombat -> pure quantity
-        Quantity.AttackedInLastTurnOf ref -> fmap Quantity.AttackedInLastTurnOf (player children ref)
+        Quantity.DeclaredDuring during declarations ref -> fmap (Quantity.DeclaredDuring during declarations) (player children ref)
         Quantity.AttackersInTheirLastTurn ref -> fmap Quantity.AttackersInTheirLastTurn (player children ref)
         -- CR 608.2i: a discard tally's filter is judged of each discarded card.
         Quantity.Tallied tally ref -> Quantity.Tallied <$> turnTallyChildren tally <*> player children ref

@@ -104,10 +104,16 @@
             "value": {
               "comparison": "AtLeast",
               "measured": {
-                "type": "AttackedInLastTurnOf",
+                "type": "DeclaredDuring",
                 "value": {
-                  "type": "Relative",
-                  "value": "You"
+                  "declarations": [
+                    "Attackers"
+                  ],
+                  "during": "TheirLastTurn",
+                  "player": {
+                    "type": "Relative",
+                    "value": "You"
+                  }
                 }
               },
               "threshold": {

@@ -18,10 +18,12 @@ import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AtMost as AtMost
 import qualified Parun.Types.AttackWindow as AttackWindow
+import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFrom as CastFrom
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.CombatDeclaration as CombatDeclaration
 import qualified Parun.Types.CommanderColors as CommanderColors
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.CompletedDungeon as CompletedDungeon
@@ -738,13 +740,19 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.AttackersDeclaredThisTurn (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       " {\"type\":\"AttackersDeclaredThisTurn\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-  -- Giant Turtle's and Avenge's last-turn reads, each a PlayerRef alone.
-  Spec.it s "AttackedInLastTurnOf and AttackersInTheirLastTurn" $ do
+  -- Giant Turtle's and Shape of the Wiitigo's windowed reads, and Avenge's
+  -- last-turn read, a PlayerRef alone.
+  Spec.it s "DeclaredDuring and AttackersInTheirLastTurn" $ do
     Common.assertCodec
       s
       Quantity.codec
-      (Quantity.AttackedInLastTurnOf (PlayerRef.Relative PlayerRelation.You))
-      " {\"type\":\"AttackedInLastTurnOf\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+      (Quantity.DeclaredDuring AttackedDuring.TheirLastTurn (Set.singleton CombatDeclaration.Attackers) (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"DeclaredDuring\",\"value\":{\"during\":\"TheirLastTurn\",\"declarations\":[\"Attackers\"],\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
+    Common.assertCodec
+      s
+      Quantity.codec
+      (Quantity.DeclaredDuring AttackedDuring.SinceTheirLastUpkeep (Set.fromList [CombatDeclaration.Attackers, CombatDeclaration.Blockers]) (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"DeclaredDuring\",\"value\":{\"during\":\"SinceTheirLastUpkeep\",\"declarations\":[\"Attackers\",\"Blockers\"],\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
     Common.assertCodec
       s
       Quantity.codec

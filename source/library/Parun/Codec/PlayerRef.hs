@@ -99,8 +99,10 @@ tagOf x = case x of
   PlayerRef.PlayerHostOfBound {} -> "PlayerHostOfBound"
   PlayerRef.AttackedByBound Nothing _ -> "AttackedByBound"
   PlayerRef.AttackedByBound (Just AttackedDuring.ThisTurn) _ -> "AttackedThisTurnByBound"
-  -- Unprinted: "attacked during its controller's last turn"; no arm decodes it.
+  -- Unprinted: "attacked during its controller's last turn" or "since their
+  -- last upkeep"; no arm decodes either.
   PlayerRef.AttackedByBound (Just AttackedDuring.TheirLastTurn) _ -> "AttackedLastTurnByBound"
+  PlayerRef.AttackedByBound (Just AttackedDuring.SinceTheirLastUpkeep) _ -> "AttackedSinceLastUpkeepByBound"
   PlayerRef.HolderOfObject {} -> "HolderOfObject"
   PlayerRef.AtGrant {} -> "AtGrant"
   PlayerRef.ChosenPlayerOfBound {} -> "ChosenPlayerOfBound"

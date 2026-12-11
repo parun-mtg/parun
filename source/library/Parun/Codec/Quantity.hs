@@ -8,7 +8,9 @@ import qualified Parun.Codec.AgainstExiledPile as AgainstExiledPile
 import qualified Parun.Codec.AgainstLastCardExiledWith as AgainstLastCardExiledWith
 import qualified Parun.Codec.AgainstSlot as AgainstSlot
 import qualified Parun.Codec.AtMost as AtMost
+import qualified Parun.Codec.AttackedDuring as AttackedDuring
 import qualified Parun.Codec.CastFrom as CastFrom
+import qualified Parun.Codec.CombatDeclaration as CombatDeclaration
 import qualified Parun.Codec.CommanderColors as CommanderColors
 import qualified Parun.Codec.CompletedDungeon as CompletedDungeon
 import qualified Parun.Codec.ControllerGrant as ControllerGrant
@@ -57,6 +59,8 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AttackWindow as AttackWindow
+import qualified Parun.Types.AttackedDuring as AttackedDuringType
+import qualified Parun.Types.CombatDeclaration as CombatDeclarationType
 import qualified Parun.Types.ControlWindow as ControlWindow
 import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.DiscardWay as DiscardWayType
@@ -212,7 +216,7 @@ codec =
       -- a window a card could state. Rule 207.2c's raid is this against 1.
       Arm.payload "AttackersDeclaredThisTurn" PlayerRef.codec Quantity.AttackersDeclaredThisTurn (\x -> case x of Quantity.AttackersDeclaredThisTurn y -> Just y; _ -> Nothing),
       Arm.nullary "AttackersDeclaredThisCombat" Quantity.AttackersDeclaredThisCombat,
-      Arm.payload "AttackedInLastTurnOf" PlayerRef.codec Quantity.AttackedInLastTurnOf (\x -> case x of Quantity.AttackedInLastTurnOf y -> Just y; _ -> Nothing),
+      Arm.payload "DeclaredDuring" declaredDuringCodec (\(during, declarations, ref) -> Quantity.DeclaredDuring during declarations ref) (\x -> case x of Quantity.DeclaredDuring during declarations ref -> Just (during, declarations, ref); _ -> Nothing),
       Arm.payload "AttackersInTheirLastTurn" PlayerRef.codec Quantity.AttackersInTheirLastTurn (\x -> case x of Quantity.AttackersInTheirLastTurn y -> Just y; _ -> Nothing),
       -- The tally is the tag, as ControlGained's window is: CR 603.1b's bending
       -- verbs, CR 700.17's dilemmas, CR 700.13's crimes and
@@ -319,6 +323,16 @@ landsPlayedCodec =
 
 -- TurnTally.CardsDiscarded's payload: any discard of any card this turn
 -- unless the card names more, and whose discards.
+-- Quantity.DeclaredDuring's payload: whose window, which declarations, and
+-- whose window it is.
+declaredDuringCodec :: Codec.Codec (AttackedDuringType.AttackedDuring, Set.Set CombatDeclarationType.CombatDeclaration, PlayerRefType.PlayerRef)
+declaredDuringCodec =
+  Fields.object $
+    (,,)
+      <$> Fields.required "during" AttackedDuring.codec (\(during, _, _) -> during)
+      <*> Fields.required "declarations" (Common.set CombatDeclaration.codec) (\(_, declarations, _) -> declarations)
+      <*> Fields.required "player" PlayerRef.codec (\(_, _, ref) -> ref)
+
 cardsDiscardedCodec :: Codec.Codec (DiscardTally.DiscardTally, PlayerRefType.PlayerRef)
 cardsDiscardedCodec =
   Fields.object $
@@ -421,7 +435,7 @@ tagOf x = case x of
   Quantity.OpponentsAttacked AttackWindow.ThisTurn _ -> "OpponentsAttackedThisTurn"
   Quantity.AttackersDeclaredThisTurn {} -> "AttackersDeclaredThisTurn"
   Quantity.AttackersDeclaredThisCombat {} -> "AttackersDeclaredThisCombat"
-  Quantity.AttackedInLastTurnOf {} -> "AttackedInLastTurnOf"
+  Quantity.DeclaredDuring {} -> "DeclaredDuring"
   Quantity.AttackersInTheirLastTurn {} -> "AttackersInTheirLastTurn"
   Quantity.Tallied TurnTally.CardsDiscarded {} _ -> "CardsDiscarded"
   Quantity.Tallied TurnTally.CardsDrawn {} _ -> "CardsDrawn"

@@ -45,6 +45,8 @@ import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.AttackerBlocked as AttackerBlocked
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.BecameTapped as BecameTapped
+import qualified Parun.Types.BeginningStep as BeginningStep
+import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardIdentity as CardIdentity
@@ -55,6 +57,7 @@ import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat
+import qualified Parun.Types.CombatDeclaration as CombatDeclaration
 import qualified Parun.Types.CommittedCrime as CommittedCrime
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.ControlChanged as ControlChanged
@@ -109,6 +112,7 @@ import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermanentPartner as PermanentPartner
+import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
@@ -132,6 +136,7 @@ import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.Status as Status
+import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StickerContent as StickerContent
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.StickerPlacement as StickerPlacement
@@ -5065,16 +5070,58 @@ attacksInLog events =
 -- before their first turn has ended, nor once a departed player's next turn
 -- would have begun (History.expiredLastTurns).
 attacksInOwnLastTurn :: GameState.GameState -> PlayerId.PlayerId -> Seq.Seq AttackerDeclared.AttackerDeclared
-attacksInOwnLastTurn gs pid =
-  let history = GameState.history gs
-   in if Set.member pid (History.expiredLastTurns history)
-        then Seq.empty
-        else maybe Seq.empty (attacksInLog . PastTurn.events . Seq.index (History.pastTurns history)) (ownLastTurn pid gs)
+attacksInOwnLastTurn gs = attacksInLog . declarationWindow gs AttackedDuring.TheirLastTurn
 
--- CR 508.1a: was this object declared as an attacker during this player's own
--- most recent turn? Giant Turtle's "if it attacked during your last turn".
-attackedInLastTurnOf :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool
-attackedInLastTurnOf gs pid oid = any ((== oid) . AttackerDeclared.attacker) (attacksInOwnLastTurn gs pid)
+-- CR 508.1a / 509.1a: the log a window relative to this player spans.
+-- TheirLastTurn is their own most recent turn's (ownLastTurn), empty before it
+-- has ended or once a departed player's next turn would have begun (CR 800.4i,
+-- History.expiredLastTurns).
+declarationWindow :: GameState.GameState -> AttackedDuring.AttackedDuring -> PlayerId.PlayerId -> Seq.Seq LoggedEvent.LoggedEvent
+declarationWindow gs during pid = case during of
+  AttackedDuring.TheirLastTurn ->
+    let history = GameState.history gs
+     in if Set.member pid (History.expiredLastTurns history)
+          then Seq.empty
+          else maybe Seq.empty (PastTurn.events . Seq.index (History.pastTurns history)) (ownLastTurn pid gs)
+  AttackedDuring.ThisTurn -> Turn.eventsThisTurn gs
+  AttackedDuring.SinceTheirLastUpkeep -> sinceLastUpkeep gs pid
+
+-- CR 503.1 / 608.2i: the game's log after the beginning of this player's most
+-- recent upkeep that has ended, past turns' (History.pastTurns) and this one's.
+-- An upkeep in progress, the latest step to have begun, is not their "last":
+-- ControlClock.SinceLastUpkeep's reading at the beginning of an upkeep. An upkeep
+-- is theirs when they were among its turn's active players (CR 805.4).
+--
+-- Implementation-defined: with no such upkeep, the whole game's log.
+sinceLastUpkeep :: GameState.GameState -> PlayerId.PlayerId -> Seq.Seq LoggedEvent.LoggedEvent
+sinceLastUpkeep gs pid =
+  let newestFirst =
+        (Turn.activePlayers gs, Turn.eventsThisTurn gs)
+          : fmap (\past -> (PastTurn.activePlayers past, PastTurn.events past)) (Foldable.toList (Seq.reverse (History.pastTurns (GameState.history gs))))
+      entries = concatMap (\(actives, events) -> fmap ((,) (elem pid actives)) (Foldable.toList (Seq.reverse events))) newestFirst
+      -- Newest first, so the scan stops at the upkeep it is after; `begun`
+      -- once the latest step to have begun is behind it.
+      scan begun kept rest = case rest of
+        [] -> kept
+        (ours, entry) : older -> case LoggedEvent.event entry of
+          GameEvent.StepBegan step
+            | begun && ours && StepBegan.phase step == Phase.Beginning BeginningStep.Upkeep -> kept
+            | otherwise -> scan True (entry : kept) older
+          _ -> scan begun (entry : kept) older
+   in Seq.fromList (scan False [] entries)
+
+-- CR 508.1a / 509.1a: was this object declared as one of these, as an attacker
+-- or a blocker, in this player's window? Giant Turtle's "if it attacked during
+-- your last turn", Shape of the Wiitigo's "if it attacked or blocked since your
+-- last upkeep". Declarations only, Filter.DeclaredThisTurn's footing: CR 508.4's
+-- creature put onto the battlefield attacking, or CR 509.4's blocking, never did.
+declaredDuring :: GameState.GameState -> AttackedDuring.AttackedDuring -> Set.Set CombatDeclaration.CombatDeclaration -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool
+declaredDuring gs during declarations pid oid =
+  let declaredAs event = case event of
+        GameEvent.AttackerDeclared declared | AttackerDeclared.attacker declared == oid -> Just CombatDeclaration.Attackers
+        GameEvent.BlocksDeclared declared | BlocksDeclared.blocker declared == oid -> Just CombatDeclaration.Blockers
+        _ -> Nothing
+   in any (maybe False (\declaration -> Set.member declaration declarations) . declaredAs . LoggedEvent.event) (declarationWindow gs during pid)
 
 -- CR 508.1b / 800.4i: how many players attacked this player during their OWN
 -- most recent turn -- Avenge's "a player attacked you during their last turn".
@@ -5094,9 +5141,7 @@ attackersInTheirLastTurn gs victim = Natural.length (filter (\attacking -> attac
 -- never "attacked".
 attacked :: GameState.GameState -> AttackedDuring.AttackedDuring -> Set.Set AttackTargetKind.AttackTargetKind -> PlayerId.PlayerId -> PlayerId.PlayerId -> Bool
 attacked gs during kinds attacking victim =
-  let rows = case during of
-        AttackedDuring.TheirLastTurn -> attacksInOwnLastTurn gs attacking
-        AttackedDuring.ThisTurn -> attacksInLog (Turn.eventsThisTurn gs)
+  let rows = attacksInLog (declarationWindow gs during attacking)
    in any
         (\row -> AttackerDeclared.attackingPlayer row == attacking && AttackerDeclared.defender row == victim && Set.member (attackTargetKind (AttackerDeclared.target row)) kinds)
         rows

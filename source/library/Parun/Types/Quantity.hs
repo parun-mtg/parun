@@ -2,6 +2,7 @@
 
 module Parun.Types.Quantity where
 
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ActivationsThisTurn as ActivationsThisTurn
@@ -11,7 +12,9 @@ import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AtMost as AtMost
 import qualified Parun.Types.AttackWindow as AttackWindow
+import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.CastFrom as CastFrom
+import qualified Parun.Types.CombatDeclaration as CombatDeclaration
 import qualified Parun.Types.CommanderColors as CommanderColors
 import qualified Parun.Types.CompletedDungeon as CompletedDungeon
 import qualified Parun.Types.ControlWindow as ControlWindow
@@ -306,10 +309,10 @@ data Quantity
   | -- | CR 508.1a: how many creatures, of any player, were declared as attackers
     -- this combat, departed ones included (Kytheon, Hero of Akros).
     AttackersDeclaredThisCombat
-  | -- | CR 508.1a: 1 if the object this quantity is evaluated against was
-    -- declared as an attacker during that player's own most recent turn
-    -- (Game.ownLastTurn), else 0.
-    AttackedInLastTurnOf PlayerRef.PlayerRef
+  | -- | CR 508.1a / 509.1a: 1 if the object this quantity is evaluated against
+    -- was declared as one of these in that player's window
+    -- (Game.declarationWindow), else 0.
+    DeclaredDuring AttackedDuring.AttackedDuring (Set.Set CombatDeclaration.CombatDeclaration) PlayerRef.PlayerRef
   | -- | CR 508.1b / 800.4i: how many players attacked that player during their
     -- own most recent turn, a departed one included until their next turn
     -- would have begun.

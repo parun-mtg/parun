@@ -49,10 +49,12 @@ import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AimedPlayers as AimedPlayers
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AttackWindow as AttackWindow
+import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
 import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.BlockRole as BlockRole
+import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardIdentity as CardIdentity
@@ -424,7 +426,9 @@ representatives pcs gs candidates =
 --     step while the stack holds one. They are read for their damage too
 --     (Game.damageBeforeThisTurn), through the two views objects compares
 --     and through actedOnBy. Each player's own last turn
---     (Game.ownLastTurn) is read for its attacks, by namedByRelation. Every
+--     (Game.ownLastTurn) is read for its attacks, and every turn since each
+--     player's last upkeep for its attacks and blocks (CR 503.1), by
+--     namedByRelation. Every
 --     one is read, through Game.turnLog ThisGame, for its mutations
 --     (Quantity's TimesHappened Mutated), which are keyed by a merged
 --     permanent still on the battlefield, so Mentions' turnHistory reads
@@ -746,7 +750,9 @@ affectedNames oid source gs affected = case affected of
 --     triggerings), instructionsTakenThisTurn (CR 603.2h),
 --     activationsThisTurn (CR 602.2), rollsThisTurn (CR 706.1) and each
 --     player's own last turn's attacks
---     (Game.attacksInOwnLastTurn, CR 508.1a), by the object each entry names.
+--     (Game.attacksInOwnLastTurn, CR 508.1a) and the earlier turns' attacks and
+--     blocks since each player's last upkeep (declaredBeforeThisTurn, CR
+--     503.1), by the object each entry names.
 --
 -- phasedOut and a crowning or planeswalk watch can never name a CANDIDATE
 -- through their keys in the one caller (Parun.Engine.Cost's mana-source window):
@@ -840,6 +846,7 @@ namedByRelation oid gs =
         || any (any (activationNames oid) . TurnRegisters.activationsThisTurn) parked
         || any (any (rollNames oid) . TurnRegisters.rollsThisTurn) parked
         || any (any (attackedLastTurnNames oid) . Game.attacksInOwnLastTurn gs) (GameState.seating gs)
+        || any (any (declaredEarlierNames oid . LoggedEvent.event) . declaredBeforeThisTurn gs) (GameState.seating gs)
         -- CR 106.3: a unit naming its producer (ManaUnit.producer), in a pool
         -- or among what paid for an object (CR 601.2h).
         || any (producedBy oid) (Map.elems (GameState.manaPool gs))
@@ -933,6 +940,21 @@ rollNames oid entry = case entry of
       Source.OfAbility activated -> ActivatedAbilitySource.source activated == oid
       Source.OfTrigger triggered -> TriggeredAbilitySource.source triggered == oid
       _ -> False
+
+-- CR 503.1: the earlier turns' part of a player's since-last-upkeep window
+-- (Game.declarationWindow), this turn's being read through the two views.
+declaredBeforeThisTurn :: GameState.GameState -> PlayerId.PlayerId -> Seq.Seq LoggedEvent.LoggedEvent
+declaredBeforeThisTurn gs pid =
+  let window = Game.declarationWindow gs AttackedDuring.SinceTheirLastUpkeep pid
+   in Seq.take (Seq.length window - Seq.length (Turn.eventsThisTurn gs)) window
+
+-- Whether a declaration of an earlier turn (CR 508.1a, 509.1a) names this
+-- object, as the attacker, the planeswalker or battle attacked, or the blocker.
+declaredEarlierNames :: ObjectId.ObjectId -> GameEvent.GameEvent -> Bool
+declaredEarlierNames oid event = case event of
+  GameEvent.AttackerDeclared entry -> attackedLastTurnNames oid entry
+  GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker _blocked) -> blocker == oid
+  _ -> False
 
 -- Whether an attack declared in its player's last turn (CR 508.1a) names this
 -- object, as the attacker or the planeswalker or battle attacked. Positional

@@ -1030,11 +1030,10 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- onto it attacking. Always a number: no object or player is read.
         Quantity.AttackersDeclaredThisCombat ->
           Just (toInteger (Set.size (Combat.declaredAttackers (TurnRegisters.combat (GameState.turn gs)))))
-        -- CR 508.1a as a 0/1, PlayedBy's footing: an object related to a player,
-        -- read off the player's own last turn (Game.ownLastTurn) rather than this
-        -- turn's log.
-        Quantity.AttackedInLastTurnOf ref -> case (playersOf ref, mOid) of
-          (Just [pid], Just oid) -> Just (if Game.attackedInLastTurnOf gs pid oid then 1 else 0)
+        -- CR 508.1a / 509.1a as a 0/1, PlayedBy's footing: an object related to a
+        -- player, read off the player's window (Game.declarationWindow).
+        Quantity.DeclaredDuring during declarations ref -> case (playersOf ref, mOid) of
+          (Just [pid], Just oid) -> Just (if Game.declaredDuring gs during declarations pid oid then 1 else 0)
           _ -> Nothing
         -- CR 508.1b / 800.4i: AttackersDeclaredThisTurn's footing, over every
         -- player's own last turn rather than this one.
@@ -2032,7 +2031,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.OpponentsAttacked _ _ -> False
   Quantity.AttackersDeclaredThisTurn _ -> False
   Quantity.AttackersDeclaredThisCombat -> False
-  Quantity.AttackedInLastTurnOf _ -> False
+  Quantity.DeclaredDuring {} -> False
   Quantity.AttackersInTheirLastTurn _ -> False
   Quantity.Tallied _ _ -> True
   Quantity.LifeChanged _ -> True
