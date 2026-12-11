@@ -14,6 +14,7 @@ import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.EachCardInHand as EachCardInHand
+import qualified Parun.Types.EachCardInLibrary as EachCardInLibrary
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FromAnywhere as FromAnywhere
 import qualified Parun.Types.Keyword as Keyword
@@ -50,12 +51,12 @@ data ObjectRef
   | -- | CR 109.2a / Amnesia: every card the optional Filter matches in the hands
     -- the payload's ZoneScope names.
     EachCardInHand EachCardInHand.EachCardInHand
-  | -- | CR 400.12 / 109.2a / Leveler, Caldera Breaker: every card in the resolving
-    -- controller's library that the optional Filter matches. Not CR 701.23a's
+  | -- | CR 400.12 / 109.2a / Leveler, Mindblaze: every card the optional Filter
+    -- matches in the libraries the payload's ZoneScope names. Not CR 701.23a's
     -- search, so no search trigger fires and CR 701.24 shuffles nothing -- proved
     -- by Parun.MassEffectSpec's "CR 701.23a a sweep is not a search, and CR 701.24
     -- shuffles nothing".
-    EachCardInYourLibrary (Maybe (Filter.Filter Keyword.Keyword))
+    EachCardInLibrary EachCardInLibrary.EachCardInLibrary
   | -- | CR 108.2: every card the Filter matches, in every zone at once --
     -- Static Discharge's "cards you own" (HeldBy Owner) and Glimmervoid Basin's
     -- "card not on the battlefield". Never a token or a copy, which CR 108.2

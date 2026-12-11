@@ -910,6 +910,8 @@ library
     Parun.Codec.EachCardInGraveyardSpec
     Parun.Codec.EachCardInHand
     Parun.Codec.EachCardInHandSpec
+    Parun.Codec.EachCardInLibrary
+    Parun.Codec.EachCardInLibrarySpec
     Parun.Codec.Earthbend
     Parun.Codec.Echo
     Parun.Codec.EchoSpec
@@ -3147,6 +3149,7 @@ library
     Parun.Types.EachCardInExiledPile
     Parun.Types.EachCardInGraveyard
     Parun.Types.EachCardInHand
+    Parun.Types.EachCardInLibrary
     Parun.Types.Earthbend
     Parun.Types.Echo
     Parun.Types.Effect

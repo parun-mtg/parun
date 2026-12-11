@@ -236,6 +236,7 @@ import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.EachCardInHand as EachCardInHand
+import qualified Parun.Types.EachCardInLibrary as EachCardInLibrary
 import qualified Parun.Types.Earthbend as Earthbend
 import qualified Parun.Types.Echo as Echo
 import qualified Parun.Types.Effect as Effect
@@ -1331,8 +1332,8 @@ effectChildren c effect = case effect of
   Effect.RemovePlayerCounters (RemovePlayerCounters.MkRemovePlayerCounters who kind quantity tally) ->
     fmap Effect.RemovePlayerCounters (RemovePlayerCounters.MkRemovePlayerCounters <$> onPlayer c who <*> pure kind <*> onQuantity c quantity <*> traverse (onSlot c) tally)
   Effect.PayAny (PayAny.MkPayAny resource named linked payer) -> fmap Effect.PayAny (PayAny.MkPayAny resource <$> onSlot c named <*> pure linked <*> onPlayer c payer)
-  Effect.ChooseNumber (ChooseNumber.MkChooseNumber named upTo chooser selection) ->
-    fmap Effect.ChooseNumber (ChooseNumber.MkChooseNumber <$> onSlot c named <*> traverse (onQuantity c) upTo <*> onPlayer c chooser <*> pure selection)
+  Effect.ChooseNumber (ChooseNumber.MkChooseNumber named least upTo chooser selection) ->
+    fmap Effect.ChooseNumber (ChooseNumber.MkChooseNumber <$> onSlot c named <*> pure least <*> traverse (onQuantity c) upTo <*> onPlayer c chooser <*> pure selection)
   Effect.BindAmount (BindAmount.MkBindAmount quantity named) -> fmap Effect.BindAmount (BindAmount.MkBindAmount <$> onQuantity c quantity <*> onSlot c named)
   Effect.BindPlayers (BindPlayers.MkBindPlayers who named) -> fmap Effect.BindPlayers (BindPlayers.MkBindPlayers <$> onPlayer c who <*> onSlot c named)
   Effect.BindObjects (BindObjects.MkBindObjects ref named) -> fmap Effect.BindObjects (BindObjects.MkBindObjects <$> onObjectRef c ref <*> onSlot c named)
@@ -3643,7 +3644,7 @@ objectRefChildren c ref = case ref of
   ObjectRef.EachCardInGraveyard (EachCardInGraveyard.MkEachCardInGraveyard graveyards filter_) -> fmap ObjectRef.EachCardInGraveyard (EachCardInGraveyard.MkEachCardInGraveyard <$> refZones c graveyards <*> refFilter c filter_)
   ObjectRef.EachCardInYourHand -> pure ref
   ObjectRef.EachCardInHand (EachCardInHand.MkEachCardInHand hands filter_) -> fmap ObjectRef.EachCardInHand (EachCardInHand.MkEachCardInHand <$> refZones c hands <*> traverse (refFilter c) filter_)
-  ObjectRef.EachCardInYourLibrary filter_ -> ObjectRef.EachCardInYourLibrary <$> traverse (refFilter c) filter_
+  ObjectRef.EachCardInLibrary (EachCardInLibrary.MkEachCardInLibrary libraries filter_) -> fmap ObjectRef.EachCardInLibrary (EachCardInLibrary.MkEachCardInLibrary <$> refZones c libraries <*> traverse (refFilter c) filter_)
   ObjectRef.EachCard filter_ -> ObjectRef.EachCard <$> refFilter c filter_
   ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile pile filter_) -> fmap ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile pile <$> traverse (refFilter c) filter_)
   ObjectRef.EachCardEncodedOnSource filter_ -> ObjectRef.EachCardEncodedOnSource <$> traverse (refFilter c) filter_

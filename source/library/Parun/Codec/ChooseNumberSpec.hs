@@ -20,24 +20,31 @@ spec s = Spec.describe s "Parun.Codec.ChooseNumber" $ do
     Common.assertCodec
       s
       ChooseNumber.codec
-      (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "number")) Nothing (PlayerRef.Relative PlayerRelation.You) CardSelection.ByChoice)
+      (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "number")) 0 Nothing (PlayerRef.Relative PlayerRelation.You) CardSelection.ByChoice)
       " {\"slot\":\"number\"} "
+  -- Mindblaze's "a number greater than 0".
+  Spec.it s "a floor" $
+    Common.assertCodec
+      s
+      ChooseNumber.codec
+      (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "number")) 1 Nothing (PlayerRef.Relative PlayerRelation.You) CardSelection.ByChoice)
+      " {\"slot\":\"number\",\"least\":1} "
   Spec.it s "bounded" $
     Common.assertCodec
       s
       ChooseNumber.codec
-      (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "drawn")) (Just (Quantity.Literal 4)) (PlayerRef.Relative PlayerRelation.You) CardSelection.ByChoice)
+      (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "drawn")) 0 (Just (Quantity.Literal 4)) (PlayerRef.Relative PlayerRelation.You) CardSelection.ByChoice)
       " {\"slot\":\"drawn\",\"upTo\":{\"type\":\"Literal\",\"value\":4}} "
   Spec.it s "a chooser other than you" $
     Common.assertCodec
       s
       ChooseNumber.codec
-      (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "drawn")) (Just (Quantity.Literal 2)) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "player"))) CardSelection.ByChoice)
+      (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "drawn")) 0 (Just (Quantity.Literal 2)) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "player"))) CardSelection.ByChoice)
       " {\"slot\":\"drawn\",\"upTo\":{\"type\":\"Literal\",\"value\":2},\"chooser\":{\"type\":\"InSlot\",\"value\":\"player\"}} "
   Spec.it s "at random" $
     Common.assertCodec
       s
       ChooseNumber.codec
-      (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "damage")) (Just (Quantity.Literal 4)) (PlayerRef.Relative PlayerRelation.You) CardSelection.AtRandom)
+      (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "damage")) 0 (Just (Quantity.Literal 4)) (PlayerRef.Relative PlayerRelation.You) CardSelection.AtRandom)
       " {\"slot\":\"damage\",\"upTo\":{\"type\":\"Literal\",\"value\":4},\"selection\":\"AtRandom\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s ChooseNumber.codec
