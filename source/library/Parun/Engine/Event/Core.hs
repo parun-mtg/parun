@@ -3379,13 +3379,17 @@ apply settle batch applied batchPrevented candidate event =
       --
       -- CR 113.7: the source of the spell or ability causing the draw is bound
       -- under Binding.causingSource, Unpredictable Cyclone's "the cycled card".
+      -- CR 614.6: the would-be drawer under Binding.triggerPlayer, Uba Mask's
+      -- "that player exiles that card".
       --
       -- CR 614.5: the queued effects carry the rows spent on the draw
       -- (Step.spentWith), so Blood Scrivener's own two draws are not offered
       -- to it; data/scenarios/blood-scrivener-* prove it.
       DrawRewrite.RunEffects optional effects -> do
         gs <- State.get
-        let causedFrom = maybe id (Map.insert Binding.causingSource . Set.singleton . Recipient.ToObject . Cause.source) replaced
+        let causedFrom =
+              maybe id (Map.insert Binding.causingSource . Set.singleton . Recipient.ToObject . Cause.source) replaced
+                . Map.insert Binding.triggerPlayer (Set.singleton (Recipient.ToPlayer pid))
         answer <-
           if optional
             then Game.choose (Prompt.ChooseSubstitute (Decide.deciderFor pid gs) pid (ReplacementCandidate.source candidate))

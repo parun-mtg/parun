@@ -2136,9 +2136,12 @@ permissionHolder pid source gs = Maybe.fromMaybe pid (source >>= \sid -> Project
 -- CR 601.3: the Context a CastFrom row's `matching` is matched against, for
 -- castPermissionsFrom and admitsAtManaValue alike: matchesObjectFor's, at the
 -- holder's "you", with the grant's `amount` framed in (Maralen, Fae Ascendant).
+-- The player the row applies to is the Context's recipient, as `printedRows`
+-- makes it for a condition: Uba Mask's "cards they exiled" is
+-- Filter.HeldByRecipient Owner.
 permissionContext :: PlayerId.PlayerId -> RowSource.RowSource -> CastFromZone.CastFromZone -> ObjectId.ObjectId -> GameState.GameState -> Filter.Context
 permissionContext pid source grant oid gs =
-  amountFramed (targetPerspective pid source gs) source (CastFromZone.amount grant) oid gs (contextFor (Just (permissionHolder pid (RowSource.object source) gs)) source gs)
+  amountFramed (targetPerspective pid source gs) source (CastFromZone.amount grant) oid gs ((contextFor (Just (permissionHolder pid (RowSource.object source) gs)) source gs) {Filter.recipient = Just pid})
 
 -- CR 601.2e / 601.3: prohibitsAtManaValue's permission-side twin. Does the CR
 -- 601.3 permission the cast is made under still admit `oid` at `manaValue`?

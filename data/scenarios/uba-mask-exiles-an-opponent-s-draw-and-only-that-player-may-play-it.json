@@ -1,0 +1,58 @@
+{
+  "description": "CR 614.6 Uba Mask exiles an opponent's draw and only that player may play it",
+  "note": "alice controls Uba Mask; bob would draw Lightning Bolt in his draw step and exiles it instead. Bob, not the Mask's controller, is offered the instant from exile; alice, holding untapped mana of her own, is not.",
+  "board": {
+    "active": "bob",
+    "turn": 2,
+    "step": "Upkeep",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Uba Mask"
+          },
+          {
+            "card": "Mountain",
+            "label": "red",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "mountain",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Lightning Bolt"
+          },
+          {
+            "card": "Hill Giant"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {"turn": 2, "step": "DrawStep", "player": "bob", "check": {"Count": {"player": "bob", "zone": "Exile", "card": "Lightning Bolt", "count": 1}}},
+    {"turn": 2, "step": "DrawStep", "player": "bob", "check": {"Count": {"player": "bob", "zone": "Hand", "card": "Lightning Bolt", "count": 0}}},
+    {"turn": 2, "step": "DrawStep", "player": "bob", "check": {"Count": {"player": "bob", "zone": "Library", "card": "Hill Giant", "count": 1}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "bob", "check": {"View": {"of": "Offered", "player": "bob", "is": ["Pass", "Cast Lightning Bolt", "ActivateManaAbility $mountain"]}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 2, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Offered", "player": "alice", "is": ["Pass", "ActivateManaAbility $red"]}}},
+    {"turn": 2, "step": "PostcombatMain", "player": "bob", "do": {"Cast": {"object": "Lightning Bolt", "targets": ["$alice"], "mana": ["$mountain"]}}},
+    {"turn": 2, "step": "PostcombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 2, "step": "PostcombatMain", "player": "bob", "check": {"Life": {"player": "alice", "life": 17}}}
+  ]
+}
