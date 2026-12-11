@@ -11,6 +11,8 @@
   the same ability for "how many times that ability has resolved", the
   nearest per-turn record the rules address; Quantity.TimesHappened already
   reads it that way.
-- **Site**: Parun.Engine.Quantity's RollTotalsThisTurn arm and
-  Parun.Engine.Resolve.Arms.Damage.rollDieArm. No scenario copies the ability.
+- **Site**: `Parun.Engine.Quantity`'s `RollTotalsThisTurn` arm and
+  `Parun.Engine.Resolve.Arms.Damage.rollDieArm`, proved by the scenario
+  `cr-707-10b-a-copy-of-free-range-chicken-s-ability-rolls-for-that-ability`
+  (Rings of Brighthearth) and its control.
 - **Issue**: #4873.

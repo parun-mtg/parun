@@ -619,7 +619,8 @@ recordMintedArrival zone newId = do
 -- and "CR 121.2d the active team names which teammate draws first for Temple
 -- Bell" prove the choice, and "CR 805.6a the active team names which teammate
 -- draws first with no replacement" proves it is asked where no replacement
--- effect applies.
+-- effect applies, and "CR 805.6a a team of three names its next drawer after
+-- each teammate's draw" that it is asked after each drawer's draws.
 inDrawOrder :: [PlayerId.PlayerId] -> (PlayerId.PlayerId -> Game.Type.Game a) -> Game.Type.Game [a]
 inDrawOrder drawers act =
   reverse <$> inActiveTeamOrder (\_ _ -> True) drawers (\pid results -> (: results) <$> act pid) []

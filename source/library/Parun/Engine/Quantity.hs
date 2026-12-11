@@ -1223,7 +1223,9 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- The roller is CR 109.5's "you", the activating player, so a new
         -- controller compares only their own rolls. "Other" leaves out every
         -- roll of the asking resolution, which no printing words two of.
-        -- data/scenarios' free-range-chicken scenarios prove it.
+        -- data/scenarios' free-range-chicken scenarios prove it, and
+        -- cr-707-10b-a-copy-of-free-range-chicken-s-ability-rolls-for-that-ability
+        -- the copy.
         Quantity.RollTotalsThisTurn tally -> do
           oid <- mOid
           obj <- Foldable.asum [Game.lookupObject oid gs, Map.lookup oid (Snapshots.stackArchive (GameState.snapshots gs))]
