@@ -2704,6 +2704,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Brain Pry", 1), -- its discard's ObjectRef
         ("Isperia the Inscrutable", 1), -- its clause gate
         ("Lost Legacy", 1), -- its own search
+        ("Cranial Extraction", 1), -- Lost Legacy's search
         ("The Rise of Sozin", 1), -- its chapter II's search
         ("Predict", 1), -- its own mill tally
         ("Lammastide Weave", 1), -- its own mill tally
@@ -3738,6 +3739,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Bronzehide Lion", 1), -- the quoted ability its CR 611.2e return grants
         ("Freed from the Real", 2), -- an activated tap and untap
         ("Instill Energy", 1), -- an activated untap
+        ("Aura of Dominion", 1), -- Instill Energy's activated untap, its cost a tap of a creature
         ("Burden of Guilt", 1), -- an activated tap
         ("Pooling Venom", 1), -- an activated destroy of its host
         ("Call to the Kindred", 1), -- its upkeep put's filter, a Shares anchor
