@@ -10,7 +10,7 @@
   801.2c's Example, 807.4h). The 2026-11-04 audit preferred this: one reading of
   "seat" across a game, and no player locked out by an unrelated concession.
 - **Site**: `Parun.Engine.Combat.attackableOpponents`' `Leftward` and `Rightward`
-  arms. The scenarios `attack-option-left-seat-empty` and
-  `attack-option-right-seat-after-departure` stop at the same turn; no test reaches
-  a later one.
+  arms, proved on a later turn by the scenario
+  `attack-option-left-seat-empty-on-a-later-turn`; `attack-option-left-seat-empty`
+  and `attack-option-right-seat-after-departure` cover the turn the seat empties.
 - **Issue**: none.

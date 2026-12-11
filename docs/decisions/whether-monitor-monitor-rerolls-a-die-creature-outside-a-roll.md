@@ -11,5 +11,6 @@
   Monitor's reroll of "one or more dice you rolled" stays inside a roll.
 - **Rejected**: Offering every reroll modifier stating no number: Monitor
   Monitor's own, later ruling forbids using it on a die after its roll.
-- **Site**: `Parun.Engine.Dice.shownDieRerolls`'s `RerollReach.ThatDie`.
+- **Site**: `Parun.Engine.Dice.shownDieRerolls`'s `RerollReach.ThatDie`, proved
+  by the scenario `monitor-monitor-does-not-reroll-a-die-creature-at-priority`.
 - **Issue**: #8521.

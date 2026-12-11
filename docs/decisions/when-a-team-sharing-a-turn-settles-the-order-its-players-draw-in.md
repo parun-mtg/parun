@@ -15,8 +15,9 @@
   and an individually processed loop's members
   (`Parun.Engine.Resolve.Arms.Zones.forEach`), and under CR 805.3b the
   starting team's opening-hand actions
-  (`Parun.Engine.Mulligan.openingHandActions`). The scenarios "CR 805.6a the
-  active team names which teammate draws first" and "CR 805.6 the active team
-  names which teammate chooses first for Fortunate Few" prove the choice, on
-  two teammates, where the readings agree.
+  (`Parun.Engine.Mulligan.openingHandActions`). The scenario "CR 805.6a a team
+  of three names its next drawer after each teammate's draw" proves the
+  reading; "CR 805.6a the active team names which teammate draws first" and
+  "CR 805.6 the active team names which teammate chooses first for Fortunate
+  Few" prove the choice, on two teammates, where the readings agree.
 - **Issue**: #4014, #7293.
