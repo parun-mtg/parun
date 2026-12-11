@@ -4873,6 +4873,7 @@ askAllocation asked ordered allowances (candidate, left, pid, positions, pool) =
       committed = sum (fmap (\i -> Map.findWithDefault 0 identity_ (Map.findWithDefault Map.empty i allowances)) pool)
       share = min (left - min left committed) (sum (fmap DamageEvent.amount group))
       (now, later) = List.partition (asked . snd) located
+      record :: [(Natural.Type.Natural, Natural.Type.Natural)] -> Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural)
       record = List.foldl' (\acc (i, n) -> Map.insertWith (<>) i (Map.singleton identity_ n) acc) allowances
   if length group < 2 || share >= sum (fmap DamageEvent.amount group)
     then pure (record (zip (fmap fst located) (spendDown share group)))
