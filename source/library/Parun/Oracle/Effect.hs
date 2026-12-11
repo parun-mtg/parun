@@ -621,6 +621,18 @@ instructions context es = case es of
               pe <- effect context e
               fmap (pe :) (instructions (noting context [e]) rest)
          in concatMap together [length run, length run - 1 .. 1] <> apart
+  -- Shields alike but for their recipients, as Oracle text puts them in one:
+  -- "Prevent the next 1 damage that would be dealt to each creature and each
+  -- player this turn" (Kitsune Palliator). Free: the pair together, or apart.
+  e@(Effect.PreventNextDamage p) : next@(Effect.PreventNextDamage q) : rest
+    | p {PreventNextDamage.ref = PreventNextDamage.ref q} == q ->
+        let together = do
+              pt <- Player.preventedAll context [p, q]
+              fmap (pt :) (instructions (noting context [e, next]) rest)
+            apart = do
+              pe <- effect context e
+              fmap (pe :) (instructions (noting context [e]) (next : rest))
+         in together <> apart
   e : rest
     | Just refs <- returnOf context e -> do
         p <- Object.returned context refs

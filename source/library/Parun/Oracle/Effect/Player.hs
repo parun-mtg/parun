@@ -180,21 +180,28 @@ sacrificedBy context s = case s of
 -- | "Prevent the next [N] damage that would be dealt to [object] this turn"
 -- (CR 615.7).
 prevented :: Target.Context -> PreventNextDamage.PreventNextDamage effect -> [Predicate.Predicate]
-prevented context p
-  | PreventNextDamage.duration p == Duration.UntilEndOfTurn,
-    Maybe.isNothing (PreventNextDamage.whatRecipient p),
-    Maybe.isNothing (PreventNextDamage.whoRecipient p),
-    Maybe.isNothing (PreventNextDamage.chosenSource p),
-    null (PreventNextDamage.riders p),
-    Just r <- PreventNextDamage.ref p = do
-      who <- Target.object context Target.Each r
-      n <- Target.amount (PreventNextDamage.quantity p)
-      let kind = case PreventNextDamage.kind p of
-            Nothing -> Text.empty
-            Just DamageKind.Combat -> Text.pack "combat "
-            Just DamageKind.Noncombat -> Text.pack "noncombat "
-      [Predicate.MkPredicate Nothing (Text.pack "prevent the next " <> n <> Text.pack " " <> kind <> Text.pack "damage that would be dealt to " <> Target.wording who <> Text.pack " this turn") [] (Target.mentions who) Nothing False]
-  | otherwise = []
+prevented context p = preventedAll context [p]
+
+-- | Shields alike but for their recipients, as one sentence names them: "prevent
+-- the next 1 damage that would be dealt to each creature and each player this
+-- turn" (Kitsune Palliator), one CR 615.11 shield per object either way.
+preventedAll :: Target.Context -> [PreventNextDamage.PreventNextDamage effect] -> [Predicate.Predicate]
+preventedAll context shields = case shields of
+  p : _
+    | PreventNextDamage.duration p == Duration.UntilEndOfTurn,
+      Maybe.isNothing (PreventNextDamage.whatRecipient p),
+      Maybe.isNothing (PreventNextDamage.whoRecipient p),
+      Maybe.isNothing (PreventNextDamage.chosenSource p),
+      null (PreventNextDamage.riders p),
+      Just refs <- traverse PreventNextDamage.ref shields -> do
+        whos <- traverse (Target.object context Target.Each) refs
+        n <- Target.amount (PreventNextDamage.quantity p)
+        let kind = case PreventNextDamage.kind p of
+              Nothing -> Text.empty
+              Just DamageKind.Combat -> Text.pack "combat "
+              Just DamageKind.Noncombat -> Text.pack "noncombat "
+        [Predicate.MkPredicate Nothing (Text.pack "prevent the next " <> n <> Text.pack " " <> kind <> Text.pack "damage that would be dealt to " <> Prose.listing "and" (fmap Target.wording whos) <> Text.pack " this turn") [] (concatMap Target.mentions whos) Nothing False]
+  _ -> []
 
 -- | Whether a reference names the players a slot holds.
 slotted :: PlayerRef.PlayerRef -> Bool

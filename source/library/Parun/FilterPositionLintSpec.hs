@@ -3299,7 +3299,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- bound folds over what a sibling slot names (Parun.TargetSpec's "CR 700.2d a
     -- repeated mode's computed bound measures its own occurrence's sibling
     -- slot"); Blighted Nightmare, Fabrication Foundry and
-    -- Tameshi, Reality Architect, on ACTIVATED abilities, whose X CR 602.2b
+    -- Tameshi, Reality Architect and Minamo Sightbender, on ACTIVATED abilities, whose X CR 602.2b
     -- announces; Sundering Archaic, whose bound is the colors of mana spent to
     -- cast its source (CR 601.2h); Astelli Reclaimer, whose bound is the
     -- amount of it; Squirming Emergence, whose bound counts the permanent
@@ -3376,6 +3376,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Ratchet, Field Medic", 1),
         ("Venerable Warsinger", 1),
         ("Stir the Grave", 1),
+        ("Minamo Sightbender", 1),
         ("Profane Command", 1),
         ("Confront the Past", 1),
         ("Blue Sun's Twilight", 1),
@@ -3749,6 +3750,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Pariah", 1), -- a CR 614.1 replacement row's own Filter (Parun.ReplacementSpec)
         ("Pariah's Shield", 1), -- Pariah's wording on an Equipment (CR 301.5a)
         ("With Great Power . . .", 1), -- Pariah's wording
+        ("Kumano's Blessing", 1), -- a CR 614.1 replacement row's own Filter, `DealtDamageThisTurn` by the host
         ("Animate Dead", 1), -- the ObjectRef of its return
         ("Parasitic Implant", 1), -- the ObjectRef of its sacrifice
         ("Reality Acid", 1), -- Parasitic Implant's sacrifice, in its own leaves trigger, read off its last-known host
