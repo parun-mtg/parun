@@ -1,0 +1,97 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Enemy of the Guildpact",
+            "label": "g"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "m1"
+          },
+          {
+            "card": "Plains",
+            "label": "w1"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Lightning Helix",
+            "label": "bad"
+          },
+          {
+            "card": "Lightning Bolt",
+            "label": "good"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Enemy of the Guildpact can't be targeted by a multicolored spell, but a monocolored one can",
+  "note": "Lightning Helix (red and white) is refused; Lightning Bolt (red) targets and kills the 4/2.",
+  "timeline": [
+    {
+      "player": "bob",
+      "refuse": {
+        "Cast": {
+          "mana": [
+            "$m1",
+            "$w1"
+          ],
+          "object": "$bad",
+          "targets": [
+            "$g"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$m1",
+            null
+          ],
+          "object": "$good",
+          "targets": [
+            "$g"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Enemy of the Guildpact",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

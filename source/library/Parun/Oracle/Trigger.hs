@@ -159,6 +159,9 @@ event context creature c =
             -- Constellation (CR 207.2c) is printed on later cards (Triton
             -- Waverider) and not on older ones (Ajani's Chosen).
             "an enchantment you control" -> recurring <> ["Constellation \8212 Whenever"]
+            -- Free: "When" for a source that removes itself on the first one
+            -- (Flame-Kin War Scout).
+            "another creature" -> recurring <> ["When"]
             _ -> recurring
           -- CR 603.6d: an entrant that is tapped as it arrives reads "enters
           -- tapped" (Amulet of Vigor), not "a tapped permanent enters".
