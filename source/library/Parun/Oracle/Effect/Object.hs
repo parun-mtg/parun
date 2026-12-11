@@ -506,6 +506,7 @@ searched context s =
           && not (Search.andOr s)
           && Maybe.isNothing (Search.top s)
           && Search.selection s == CardSelection.ByChoice
+          && Maybe.isNothing (Search.total s)
       card f =
         described f <> case f of
           -- Free: "card" after each description, with an article on the later

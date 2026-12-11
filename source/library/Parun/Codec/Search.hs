@@ -3,7 +3,9 @@
 
 module Parun.Codec.Search where
 
+import qualified Control.Monad as Monad
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -16,6 +18,7 @@ import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.SearchDestination as SearchDestination
 import qualified Parun.Codec.SlotName as SlotName
+import qualified Parun.Codec.TotalCap as TotalCap
 import qualified Parun.Codec.WithCounters as WithCounters
 import qualified Parun.Codec.Zone as Zone
 import qualified Parun.JsonCodec.Codec as Codec
@@ -30,10 +33,11 @@ import qualified Parun.Types.Zone as Zone.Type
 -- payload let a card file swap who looks with whose zones are looked at.
 --
 -- Unprinted: a random @selection@ beside @descriptions@, @differentIn@,
--- @exactly@ or @outsideTheGame@. It is refused, and Parun.Codec.SearchSpec's
--- "rejects a random find beside" cases prove the refusal.
+-- @exactly@ or @outsideTheGame@, and a @total@ beside a random @selection@,
+-- @exactly@ or @outsideTheGame@. Both are refused, and Parun.Codec.SearchSpec's
+-- "rejects a random find beside" and "rejects a total beside" cases prove it.
 codec :: Codec.Codec Search.Search
-codec = Fields.objectWith randomFindIsPrinted $ do
+codec = Fields.objectWith (randomFindIsPrinted Monad.>=> totalIsPrinted) $ do
   searcher <- Fields.required "searcher" PlayerRef.codec Search.searcher
   owner <- Fields.required "owner" PlayerRef.codec Search.owner
   -- Defaulted rather than required, for upTo's reason: an absent key is a card
@@ -86,6 +90,9 @@ codec = Fields.objectWith randomFindIsPrinted $ do
   -- Defaulted: an absent key is a search whose searcher chooses the find,
   -- which is every card file but one.
   selection <- Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec Search.selection
+  -- Defaulted: an absent key is a search that caps no total, which is every
+  -- card file but one.
+  total <- Fields.defaulted "total" Nothing (Common.maybe TotalCap.codec) Search.total
   pure
     Search.MkSearch
       { Search.searcher = searcher,
@@ -107,7 +114,8 @@ codec = Fields.objectWith randomFindIsPrinted $ do
         Search.exactly = exactly,
         Search.andOr = andOr,
         Search.top = top,
-        Search.selection = selection
+        Search.selection = selection,
+        Search.total = total
       }
 
 randomFindIsPrinted :: Search.Search -> Either Text.Text Search.Search
@@ -115,4 +123,11 @@ randomFindIsPrinted search
   | Search.selection search == CardSelection.Type.AtRandom
       && (not (Seq.null (Search.descriptions search)) || not (Set.null (Search.differentIn search)) || Search.exactly search || Search.outsideTheGame search) =
       Left (Text.pack "Search: a random selection beside descriptions, differentIn, exactly or outsideTheGame is unprinted and not supported")
+  | otherwise = Right search
+
+totalIsPrinted :: Search.Search -> Either Text.Text Search.Search
+totalIsPrinted search
+  | Maybe.isJust (Search.total search)
+      && (Search.selection search == CardSelection.Type.AtRandom || Search.exactly search || Search.outsideTheGame search) =
+      Left (Text.pack "Search: a total beside a random selection, exactly or outsideTheGame is unprinted and not supported")
   | otherwise = Right search

@@ -785,7 +785,7 @@ moveMana settle resolving source controller legal (MoveMana.MkMoveMana fromRef t
   Mana.moveMana settle (Common.apnapPlayersOf fromRef legal resolving source controller gs) (foldMap (\ref -> Common.apnapPlayersOf ref legal resolving source controller gs) toRef)
 
 search :: Settle.Settle -> (Game.Type.Game Result.Result -> ManaAbilityPerformer.ManaAbilityPerformer) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Search.Search -> Game.Type.Game ()
-search settle performManaAbility runSubgame resolving source controller legal (Search.MkSearch searcherRef ownerRef zones outside quantity filter_ descriptions upTo destination counters underRef subject foundSlot handSlot librarySlot differentIn exactly andOr top selection) =
+search settle performManaAbility runSubgame resolving source controller legal (Search.MkSearch searcherRef ownerRef zones outside quantity filter_ descriptions upTo destination counters underRef subject foundSlot handSlot librarySlot differentIn exactly andOr top selection total) =
   -- CR 701.23a: match each candidate through its own CR 613 projection --
   -- rule 613.1 names no zone, so a card in any of the searched zones is folded
   -- exactly as a permanent is, and CR 208.2a's characteristic-defining power
@@ -941,6 +941,24 @@ search settle performManaAbility runSubgame resolving source controller legal (S
             -- CR 608.2h: what a found card enters with (Search.counters, CR
             -- 122.6) is determined once, on the board the cap reads.
             entering = Common.freezeCounters (Slots.effectViewOf resolving source legal gs0) (Slots.effectContext gs0 resolving controller source legal (Slots.slotBindings resolving gs0)) gs0 resolving source counters
+            -- Search.total (CR 608.2d): may a card join the others found
+            -- under the printed total? Each is weighed as the card it is
+            -- where it is searched for (CR 701.23a), so an {X} in a library
+            -- card's cost is 0 (CR 202.3e) -- Protean Hulk's ruling of
+            -- 2018-03-16. The most is read once, on the board the cap reads
+            -- (CR 608.2h). The scenario
+            -- protean-hulk-dies-and-finds-creature-cards-within-total-mana-value-6
+            -- is the proof, for the offer and the refusal both.
+            withinTotal g taken oid = maybe True (\cap_ -> Common.withinTotal (Quantity.evaluateFor (Slots.effectViewOf resolving source legal g) (searchContext g) g resolving) evaluateCap cap_ taken oid) total
+            totalHolds g given = case given of
+              [] -> True
+              oid : rest -> withinTotal g rest oid
+            -- The cards of `more` kept, in order, beside `kept` under the
+            -- total: an answer repeated after its refusal, and the
+            -- completion, are held to it. A REGRESSION FENCE: no case repeats
+            -- a refused answer, and Protean Hulk's "any number" completes
+            -- nothing, so removing it reddens nothing.
+            keptWithin g kept more = drop (length kept) (List.foldl' (\acc oid -> if withinTotal g acc oid then acc <> [oid] else acc) kept more)
             evaluateCap q = case Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs0) (Slots.effectContext gs0 resolving controller source legal (Slots.slotBindings resolving gs0)) gs0 resolving source q of
               Just n | n > 0 -> Integer.toNaturalSaturating n
               _ -> 0
@@ -1089,7 +1107,10 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                 -- one instruction with one count, and asking per zone would cap
                 -- per zone. The zone is kept alongside its candidates because
                 -- CR 701.23b's permission is a property of the ZONE.
-                let byZone = fmap (\zone -> (zone, filter (\oid -> inPortion zone oid && matches1 searcher gs oid) (Game.cardsIn zone owner gs))) (Set.toAscList searchedZones)
+                --
+                -- A card the total refuses even alone is no match: no find
+                -- can hold it (Search.total).
+                let byZone = fmap (\zone -> (zone, filter (\oid -> inPortion zone oid && matches1 searcher gs oid && withinTotal gs [] oid) (Game.cardsIn zone owner gs))) (Set.toAscList searchedZones)
                     matches = concatMap snd byZone
                     outsideCopies = sum (Map.elems outsideAvailable)
                     -- CR 701.23a bounds an unbounded search by the places: every
@@ -1123,11 +1144,13 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                     -- CR 701.23a: a find is cards matching the description, so
                     -- an answer the filters below would cut down -- more than
                     -- the count, two sharing a Search.differentIn value, one
-                    -- no description admits -- is asked again, not trimmed.
+                    -- no description admits, a group past Search.total -- is
+                    -- asked again, not trimmed.
                     -- Under Search.exactly a zone answer the cards out there
                     -- can complete is whole.
                     admissible given =
                       keptTogether (fmap Left given) == fmap Left given
+                        && totalHolds gs given
                         && ( if exactly
                                then List.genericLength given <= required && List.genericLength given + outsideJoining given >= required
                                else List.genericLength given <= capHere
@@ -1206,9 +1229,9 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                     -- below is not held to it, which no card reaches: every
                     -- card in data/cards/ printing one says "up to" or
                     -- "exactly".
-                    picked = List.genericTake capHere . described searcher gs . Common.differing differentIn gs . ListUtils.nubOrd $ filter (\oid -> List.elem oid matches) answer
+                    picked = keptWithin gs [] . List.genericTake capHere . described searcher gs . Common.differing differentIn gs . ListUtils.nubOrd $ filter (\oid -> List.elem oid matches) answer
                     forced = concatMap snd (filter (not . mayDecline . fst) byZone)
-                    filler = filter (\oid -> List.notElem oid picked) forced
+                    filler = keptWithin gs picked (filter (\oid -> List.notElem oid picked) forced)
                     -- CR 701.23j: the searcher "MAY choose" a card out there,
                     -- so nothing forces a find outside the game, and what the
                     -- zones' find left of the one count is its ceiling. Asked
