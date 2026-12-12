@@ -161,7 +161,6 @@ import qualified Parun.MtgishSpec
 import qualified Parun.MulliganSpec
 import qualified Parun.MutateSpec
 import qualified Parun.ObjectRestrictionSpec
-import qualified Parun.OmenSpec
 import qualified Parun.OracleSpec
 import qualified Parun.OutsideTheGameSpec
 import qualified Parun.PhasingSpec
@@ -177,10 +176,8 @@ import qualified Parun.Play.Match.ConfigSpec
 import qualified Parun.Play.Match.FlagSpec
 import qualified Parun.Play.OpponentSpec
 import qualified Parun.PlaySpec
-import qualified Parun.PlayerDesignationSpec
 import qualified Parun.PlayerEffectSpec
 import qualified Parun.PlayerViewSpec
-import qualified Parun.PopulateSpec
 import qualified Parun.PowerToughnessSpec
 import qualified Parun.PreparationSpec
 import qualified Parun.PreventionSpec
@@ -458,7 +455,6 @@ spec s dataRoot reference corpus = do
   Parun.MoveCounterSpec.spec s registry
   Parun.MulliganSpec.spec s registry
   Parun.MutateSpec.spec s registry
-  Parun.OmenSpec.spec s registry
   Parun.MtgishSpec.spec s
   Parun.OracleSpec.spec s
   Parun.OutsideTheGameSpec.spec s registry
@@ -471,10 +467,8 @@ spec s dataRoot reference corpus = do
   Parun.PlaneswalkerSpec.tamiyoMinusXSpec s registry
   Parun.PlaneswalkerSpec.tamiyoNotebookSpec s registry
   Parun.PlaneswalkerSpec.variableLoyaltySpec s registry
-  Parun.PlayerDesignationSpec.spec s registry
   Parun.PlayerViewSpec.spec s registry
   Parun.PlayerEffectSpec.spec s registry
-  Parun.PopulateSpec.spec s registry
   Parun.PowerToughnessSpec.spec s registry
   Parun.PreparationSpec.spec s registry
   Parun.PreventionSpec.spec s registry

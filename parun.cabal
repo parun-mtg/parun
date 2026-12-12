@@ -2584,7 +2584,6 @@ library
     Parun.MulliganSpec
     Parun.MutateSpec
     Parun.ObjectRestrictionSpec
-    Parun.OmenSpec
     Parun.Oracle
     Parun.Oracle.Continuous
     Parun.Oracle.Cost
@@ -2635,11 +2634,9 @@ library
     Parun.Play.Record
     Parun.Play.Search
     Parun.Play.Wording
-    Parun.PlayerDesignationSpec
     Parun.PlayerEffectSpec
     Parun.PlayerViewSpec
     Parun.PlaySpec
-    Parun.PopulateSpec
     Parun.PowerToughnessSpec
     Parun.PreparationSpec
     Parun.PreventionSpec

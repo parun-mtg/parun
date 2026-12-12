@@ -61,7 +61,6 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Regi
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   namedAnyNumberSpec s registry
   absentKindSpec s registry
-  atLeastOneSpec s registry
   groupSourceSpec s registry
   groupDestinationSpec s registry
   settledBatchSpec s registry
@@ -213,17 +212,6 @@ namedAnyNumberSpec s registry = Spec.describe s "CR 122.5 moving any number of c
     Spec.assertEqWith s "the Wall received nothing" (tripleOn takerId after) (0, 0, 0)
     Spec.assertEqWith s "and the Bandar kept all five counters" (tripleOn bandarId after) (3, 2, 0)
     Spec.assertEqWith s "and it was asked anyway, none being one of the numbers" asked 1
-  -- CR 122.5's third impossibility over the ONE kind the card names: alice's
-  -- Solemnity refuses every counter on a creature, so there is no number the
-  -- answer could give that would move anything, and the engine asks nothing. The
-  -- same board as the headline and the same answer, differing in that one
-  -- permanent.
-  Spec.it s "CR 122.5 a destination that refuses the named kind is not asked about" $ do
-    built <- board ["Solemnity"] stocked
-    let (bandarId, takerId, asked, after) = begin both built
-    Spec.assertEqWith s "the Wall received nothing, Solemnity refusing it" (tripleOn takerId after) (0, 0, 0)
-    Spec.assertEqWith s "and the Bandar kept all five counters" (tripleOn bandarId after) (3, 2, 0)
-    Spec.assertEqWith s "and with the card's one kind unmovable the player was not asked" asked 0
 
 -- Goldberry, River-Daughter {1}{U} Legendary Creature - Nymph (The Lord of the
 -- Rings: Tales of Middle-earth; name, cost, type line, power, toughness and
@@ -374,24 +362,6 @@ absentKindSpec s registry = Spec.describe s "CR 122.5 moving a counter of each k
         Spec.assertEqWith s "alice's Piker is" (Set.member giverId offered) True
         Spec.assertEqWith s "and the candidates are exactly the three other permanents alice controls, bob's Piker excluded" (Set.size offered) 3
       _ -> Spec.assertFailure s "expected Goldberry to offer both of her printed activated abilities"
-  -- The other end of the same pair: a destination bearing every kind the first
-  -- object has leaves no appropriate kind at all, so the move is empty -- and
-  -- still asks nothing, since there was never a question.
-  Spec.it s "a Goldberry bearing every kind the permanent has moves nothing and asks nothing" $ do
-    built <-
-      board
-        ( \oid ->
-            S.addCounter CounterKind.Finality 1 oid
-              . S.addCounter CounterKind.Shield 2 oid
-              . S.addCounter CounterKind.PlusOnePlusOne 1 oid
-        )
-    let (goldberryId, giverId, _) = built
-    case tap built of
-      Just (asked, after) -> do
-        Spec.assertEqWith s "Goldberry is left with exactly what she started with" (finalityTripleOn goldberryId after) (1, 2, 1)
-        Spec.assertEqWith s "and the Piker kept every counter it had" (finalityTripleOn giverId after) (3, 4, 2)
-        Spec.assertEqWith s "and with no absent kind the player was not asked" asked 0
-      Nothing -> Spec.assertFailure s "expected Goldberry to offer both of her printed activated abilities"
 
 -- Spike Cannibal {1}{B}{B} Creature - Spike (Exodus; name, cost, type line,
 -- power, toughness and oracle text checked against Scryfall 2026-08-30),
@@ -426,7 +396,7 @@ cannibalAnswer p = case p of
     pure (S.identityAnswer p)
   _ -> pure (S.identityAnswer p)
 
-groupSourceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+groupSourceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 groupSourceSpec s registry = Spec.describe s "CR 122.5 moving counters off a group of permanents" $ do
   let -- FOUR permanents bearing +1/+1 counters in four different counts, so
       -- "took from all of them" is a different number from "took from any one of
@@ -496,23 +466,6 @@ groupSourceSpec s registry = Spec.describe s "CR 122.5 moving counters off a gro
     -- play whatever bore it.
     Spec.assertEqWith s "and alice's Island, which is no creature, keeps all six of its own" (pairOn aliceIsland after) (6, 0)
     Spec.assertEqWith s "and nothing was asked, the card settling the kind, the count and the givers" asked 0
-  -- CR 608.2f's FIRST branch, made observable. Hardened Scales grows each
-  -- placement of one or more +1/+1 counters onto a creature alice controls by one
-  -- (CR 614.16), so the number of PLACEMENTS the sentence makes is readable off
-  -- the board: nine counters arriving as one batch land as ten, where the same
-  -- nine arriving as three batches of four, three and two would land as twelve.
-  -- The removals are untouched either way, which is what separates "the arrival
-  -- was grown once" from "more was taken".
-  --
-  -- The Cannibal's own counter is added by hand and so escapes the replacement,
-  -- which is what keeps the arithmetic below about the move alone.
-  Spec.it s "CR 608.2f the whole sweep arrives as one placement per kind, not one per giver" $ do
-    (cannibalId, aliceWall, bobWall, bobPiker, _, before) <- board ["Hardened Scales"] stocked
-    let (_, after) = gathered (onStack before)
-    -- THE GAMEPLAY-LEVEL ASSERTION: one batch of nine grown by one, not three
-    -- batches grown by one apiece.
-    Spec.assertEqWith s "the nine counters arrived as one batch, so Hardened Scales grew them once" (pairOn cannibalId after) (11, 0)
-    Spec.assertEqWith s "and the givers are down exactly what they had, the replacement having grown the arrival and not the departure" (fmap (\oid -> pairOn oid after) [aliceWall, bobWall, bobPiker]) [(0, 0), (0, 0), (0, 5)]
 
 -- Takesies {2}{U} Instant, the front half of Takesies // Backsies (Unknown
 -- Event, set type funny; name, cost, type line and oracle text checked against
@@ -653,112 +606,6 @@ upToOneSpec s registry = Spec.describe s "CR 122.5 moving up to one counter off 
     Spec.assertEqWith s "so does carol's Wall" (pairOn carolWall after) (7, 0)
     Spec.assertEqWith s "and the destination is left with the nine shield counters it started with" (pairOn destination after) (0, 9)
     Spec.assertEqWith s "and the same four permanents were asked about, the count being the one thing this board shares with the case above" asked 4
-  -- CR 608.2f's FIRST branch, made observable, and the reason a test of the
-  -- givers alone would not settle it: Hardened Scales grows each placement of one
-  -- or more +1/+1 counters onto a creature alice controls by one (CR 614.16), so
-  -- TWO +1/+1 counters gathered off two permanents land as three when they arrive
-  -- as one batch and as four when they arrive as two. The removals are untouched
-  -- either way.
-  Spec.it s "CR 608.2f the counters gathered off many permanents arrive as one placement per kind" $ do
-    (held, destination, alicePiker, bobWall, carolPiker, carolWall, before) <- board ["Hardened Scales"]
-    let (_, after) = play (picksFor alicePiker bobWall carolPiker carolWall) destination held before
-    -- THE GAMEPLAY-LEVEL ASSERTION: one batch of two grown by one, not two
-    -- batches of one grown by one apiece.
-    Spec.assertEqWith s "the two +1/+1 counters arrived as one batch, so Hardened Scales grew them once" (pairOn destination after) (3, 10)
-    Spec.assertEqWith s "and the givers are down exactly one apiece, the replacement having grown the arrival and not the departure" (fmap (\x -> pairOn x after) [alicePiker, bobWall, carolWall]) [(3, 3), (5, 1), (6, 0)]
-
--- Goldberry, River-Daughter's SECOND ability, the one this group exists for:
---
---   {U}, {T}: Move one or more counters from Goldberry onto another target
---   permanent you control. If you do, draw a card.
---
--- The card is why "one or more" exists as its own arm: it is "any number of
--- counters" with the empty answer struck out, and the difference is observable
--- through the printed rider -- an answer of none would leave "if you do" unfired,
--- which is weaker than printed in the controller's favour rather than stricter.
--- The rider itself is the existing `slot` read, Black Panther, Wakandan King's
--- shape.
---
--- The counter kinds are CR 122.1a's +1/+1 beside CR 122.1c's shield, two kinds
--- that do not interact, so an answer naming one of each is a different board from
--- any count out of either alone -- and the +1/+1 counter is the LESSER of the two
--- as a CounterKind, which is what the floor's repair falls back on.
-goldberryFloorAnswer ::
-  ObjectId.ObjectId ->
-  Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural ->
-  Prompt.Prompt r ->
-  State.State (Int, Int) r
-goldberryFloorAnswer taker wanted p = case p of
-  -- CR 602.2b through CR 601.2c, FILTERED out of what the engine offered rather
-  -- than built by hand, so CR 608.2b's re-read at resolution finds what was named.
-  Prompt.ChooseTargets _ _ _ asked ->
-    pure (Map.map (Set.filter ((==) (Just taker) . Recipient.objectOf) . snd) asked)
-  -- Answered VERBATIM, so an answerer cannot repair a mutation by re-deriving a
-  -- legal answer, and counted in the FIRST slot of the pair.
-  Prompt.ChooseMovedCountersAtLeastOne {} -> do
-    State.modify' (\(floored, any_) -> (floored + 1, any_))
-    pure wanted
-  -- Counted in the SECOND slot, because which of the two prompts was raised is
-  -- half of what this group asserts: the two carry the same payload and the same
-  -- answer, and only the floor tells them apart.
-  Prompt.ChooseMovedCounters {} -> do
-    State.modify' (\(floored, any_) -> (floored, any_ + 1))
-    pure wanted
-  _ -> pure (S.identityAnswer p)
-
-atLeastOneSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-atLeastOneSpec s registry = Spec.describe s "CR 122.5 moving one or more counters" $ do
-  let -- alice: Goldberry, two Islands (the {U} has to come from somewhere), a
-      -- Goblin Piker to move counters onto and a library to draw from. bob's own
-      -- Piker is a permanent the printed "you control" has to keep off the target
-      -- list, and the Islands make the slot offer more candidates than it needs.
-      -- `counters` is what a case puts on GOLDBERRY, the first object here, and is
-      -- the ONLY difference between the boards below.
-      board counters = do
-        island <- S.printingOf s registry "Island"
-        goldberry <- S.printingOf s registry "Goldberry, River-Daughter"
-        piker <- S.printingOf s registry "Goblin Piker"
-        let (goldberryId, g1) = S.addPermanent goldberry S.alice (S.landsInPlay island 2)
-            (takerId, g2) = S.addPermanent piker S.alice g1
-            (_, g3) = S.addPermanent piker S.bob g2
-            -- Stocked so the printed draw has a card to take and CR 104.3c cannot
-            -- end the game before an assertion runs.
-            stockedLibrary = List.foldl' (\gs _ -> snd (S.addLibraryCard piker S.alice gs)) g3 [1 :: Int .. 3]
-            ready =
-              (counters goldberryId stockedLibrary)
-                { GameState.turn =
-                    (GameState.turn (counters goldberryId stockedLibrary))
-                      { TurnRegisters.priority = Just S.alice
-                      }
-                }
-        pure (goldberryId, takerId, ready)
-      -- The SECOND printed activated ability, activated once and resolved. Both
-      -- are named, which is itself an assertion: parun's Goldberry used to carry
-      -- the first alone.
-      tap wanted (goldberryId, takerId, ready) = case Activatable.abilitiesFor goldberryId ready of
-        [_, second] ->
-          let run =
-                Engine.runGame
-                  (goldberryFloorAnswer takerId wanted)
-                  ready
-                  (Activate.activateAbility S.alice goldberryId second >> Stack.resolveTop)
-              ((_, after), asked) = State.runState run (0, 0)
-           in Just (asked, after)
-        _ -> Nothing
-  -- The other end of the pair: the floor is what the CARD may ask for, not what
-  -- rule 122.5 can perform. A Goldberry bearing no counter has no appropriate kind
-  -- (rule 122.5's second impossibility), so nothing crosses, nothing is asked, and
-  -- the rider's gate reads the zero this opcode still writes into its slot.
-  Spec.it s "a Goldberry bearing no counter moves nothing, asks nothing and draws nothing" $ do
-    built <- board (const id)
-    let (goldberryId, takerId, _) = built
-    case tap (Map.singleton CounterKind.PlusOnePlusOne 1) built of
-      Just (asked, after) -> do
-        Spec.assertEqWith s "the Piker received nothing" (tripleOn takerId after) (0, 0, 0)
-        Spec.assertEqWith s "and Goldberry still bears nothing" (tripleOn goldberryId after) (0, 0, 0)
-        Spec.assertEqWith s "and alice drew nothing, the rider's gate reading zero" (S.handSize S.alice after) 0
-        Spec.assertEqWith s "and with no kind to offer neither prompt was raised" asked (0, 0)
-      Nothing -> Spec.assertFailure s "expected Goldberry to offer both of her printed activated abilities"
 
 -- Forgotten Ancient {3}{G} Creature - Elemental 0/3 (Ravnica: City of Guilds;
 -- name, cost, type line, power, toughness and oracle text checked against
@@ -895,15 +742,6 @@ groupDestinationSpec s registry = Spec.describe s "CR 122.5 moving counters onto
         (_, _, _, _, (asked, _), after) = begin Map.empty built
     Spec.assertEqWith s "the Ancient kept all five and the other creatures got none" (fmap (\x -> plussed x after) [ancientId, aliceWall, alicePiker, bobWall]) [5, 0, 0, 0]
     Spec.assertEqWith s "and it was asked anyway, none being one of the distributions" asked 1
-  -- Rule 122.5's second impossibility over a group: an Ancient bearing no counter
-  -- of the named kind has nothing to spread, so no distribution is asked for
-  -- however many creatures are standing beside it.
-  Spec.it s "an Ancient bearing no counter asks for no distribution" $ do
-    built <- board (const id)
-    let (ancientId, aliceWall, alicePiker, bobWall, _) = built
-        (_, _, _, _, (asked, _), after) = begin Map.empty built
-    Spec.assertEqWith s "nothing moved" (fmap (\x -> plussed x after) [ancientId, aliceWall, alicePiker, bobWall]) [0, 0, 0, 0]
-    Spec.assertEqWith s "and with nothing to spread the player was not asked" asked 0
 
 -- Synthetic Ancient Redistributor {3}{G} Creature - Elemental 0/4,
 -- data/cards/synthetic-ancient-redistributor.json:

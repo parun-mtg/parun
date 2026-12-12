@@ -557,7 +557,7 @@ blockCostSpec s registry = Spec.describe s "BlockCosts" $ do
 -- the last thing missing: a cost to block printed on a nontoken creature, which
 -- is what Ashaya can animate. Parun.Engine.PlayerEffect's share is pinned in
 -- Parun.PlayerEffectSpec and Parun.Engine.ObjectRestriction's in
--- Parun.ObjectRestrictionSpec.
+-- data/scenarios/object-restriction/cr-305-7-an-animated-garland-set-to-mountain-prohibits-no-sacrifice.json.
 --
 -- A BOARD THAT CANNOT DISCRIMINATE, recorded because it looks like the obvious
 -- one: Glacial Crasher ("this creature can't attack unless you control a

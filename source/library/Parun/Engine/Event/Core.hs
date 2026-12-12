@@ -6201,8 +6201,8 @@ sacrificeIn settle cause asOf victims = Record.simultaneously $ do
           -- Effect.Sacrifice names its victims through an ObjectRef and consults
           -- no candidate list at all, which is how Lightning Skelemental's "at the
           -- beginning of the end step, sacrifice this creature" reaches here.
-          -- Parun.ObjectRestrictionSpec proves that path goes through this arm
-          -- and no other -- gating only the candidate list leaves it green.
+          -- data/scenarios/object-restriction/cr-101-2-whole-cards-a-stolen-lightning-skelemental-is-not-sacrificed-at-end-of-turn.json
+          -- proves that path goes through this arm and no other -- gating only the candidate list leaves it green.
           --
           -- The other two callers that name a victim outright answer CR 101.2
           -- before they get here as well, and for their own reasons:

@@ -1913,7 +1913,7 @@ isAdventure f = elem Subtype.Adventure (TypeLine.subtypes (Face.typeLine f))
 -- one rule section over, and for the same reason -- CR 721.3b puts one named face
 -- on the stack, and CR 721.3d asks of the face already chosen whether the spell
 -- resolving is an Omen. Parun.Engine.Resolve.finishSpell is the one reader, and
--- Parun.OmenSpec's "CR 721.3d Signaling Roar is shuffled into its owner's library"
+-- data/scenarios/omen/cr-721-3d-the-resolved-omen-creates-the-token-and-is-shuffled-into-its-owner-s-library.json
 -- is what proves it.
 isOmen :: Face.Face Card.Card -> Bool
 isOmen f = elem Subtype.Omen (TypeLine.subtypes (Face.typeLine f))
