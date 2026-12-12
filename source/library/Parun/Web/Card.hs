@@ -146,7 +146,7 @@ artName view o =
         Just a -> AbilityView.source a >>= ofSource
         Nothing -> ObjectView.characteristics o >>= named
 
--- | The tile's object and what page.js reads off it: the object it was
+-- | The tile's object and what page.js reads off it: the objects it was
 -- before a move the seat witnessed (movedFrom), which it slides the tile
 -- from, and what it draws arrows to: what it targets (CR 115.1), attacks
 -- (CR 508.1b) or blocks (CR 509.1a), objects by id and players as "p" and
@@ -155,7 +155,7 @@ objectData :: PlayerView.PlayerView -> ObjectView.ObjectView -> [Attribute.Attri
 objectData view o =
   let oid = ObjectView.object o
    in Element.attr objectAttribute (objectToken oid)
-        : foldMap (pure . Element.attr fromAttribute . objectToken) (movedFrom view oid)
+        : listedAttribute fromAttribute (fmap objectToken (movedFrom view oid))
           <> pointing
             ""
             ( fmap MkTargets (ObjectView.targets o)
@@ -173,7 +173,7 @@ proposing = pointing "proposed-" . proposed
 pointing :: String -> [Pointer] -> [Attribute.Attribute msg]
 pointing prefix pointers =
   let player = Text.pack . ('p' :) . show . PlayerId.unwrap
-      listed name tokens = Monad.guard (not (null tokens)) *> [Element.attr ("data-" <> prefix <> name) (Text.unwords tokens)]
+      listed name = listedAttribute ("data-" <> prefix <> name)
       aim r = case r of
         Recipient.ToCreature x -> [objectToken x]
         Recipient.ToPlaneswalker x -> [objectToken x]
@@ -206,15 +206,20 @@ objectAttribute = "data-object"
 fromAttribute :: String
 fromAttribute = "data-from"
 
--- | The object a move this turn or last left behind as this one (CR 400.7),
--- where the seat witnessed it: the move's first departure and first arrival,
--- a meld's others unpaired.
-movedFrom :: PlayerView.PlayerView -> ObjectId.ObjectId -> Maybe ObjectId.ObjectId
+-- | The objects a move this turn or last left behind as this one (CR 400.7),
+-- where the seat witnessed it: every departure behind any arrival, so a
+-- melded permanent names each card melded into it (CR 701.42a) and each card
+-- a melded or merged permanent splits into names it (CR 713.8, 731.3).
+movedFrom :: PlayerView.PlayerView -> ObjectId.ObjectId -> [ObjectId.ObjectId]
 movedFrom view oid =
   let departed logged = case LoggedEvent.event logged of
-        GameEvent.Moved m | ZoneChange.object (Moved.change m) == oid -> Just (ZoneChange.departed (Moved.change m))
+        GameEvent.Moved m | elem oid (Moved.arrivals m) -> Just (Foldable.toList (Moved.departures m))
         _ -> Nothing
-   in Maybe.listToMaybe (Maybe.mapMaybe departed (PlayerView.witnessed view <> PlayerView.witnessedLastTurn view))
+   in Maybe.fromMaybe [] (Maybe.listToMaybe (Maybe.mapMaybe departed (PlayerView.witnessed view <> PlayerView.witnessedLastTurn view)))
+
+-- | The attribute listing the tokens, none where there are none.
+listedAttribute :: String -> [Text.Text] -> [Attribute.Attribute msg]
+listedAttribute name tokens = Monad.guard (not (null tokens)) *> [Element.attr name (Text.unwords tokens)]
 
 -- | A zone chip's traffic, as page.js reads it: the objects that witnessed
 -- moves into the seat's zone left behind (data-took) and, in the same order,
@@ -223,8 +228,7 @@ movedFrom view oid =
 traffic :: PlayerView.PlayerView -> PlayerId.PlayerId -> Zone.Zone -> [Attribute.Attribute msg]
 traffic view pid z =
   let (arrived, gave) = zoneTraffic view pid z
-      number = Text.pack . show . ObjectId.unwrap
-      listed name oids = Monad.guard (not (null oids)) *> [Element.attr name (Text.unwords (fmap number oids))]
+      listed name = listedAttribute name . fmap objectToken
    in listed "data-took" (fmap fst arrived) <> listed "data-got" (fmap snd arrived) <> listed "data-gave" gave
 
 -- | The witnessed moves into the seat's zone this turn or last, each as the

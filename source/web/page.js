@@ -307,9 +307,11 @@ function idle() {
 // the patches, against its centre after, played back on `translate` over
 // the lift it has (a hand's playable tile). The keyed patches keep a tile's
 // node while it stays in its zone. One that changes zones is a new node,
-// whose data-from names the object it was (Parun.Web.Card.objectData): it
-// slides from where that object's tile was, over the board, morphing from
-// its size as a ghost of the old tile fades into its own, or grows from
+// whose data-from names the objects it was (Parun.Web.Card.objectData): it
+// slides from where the first of those still shown was, over the board,
+// morphing from its size as a ghost of each old tile flies into its own (a
+// meld's cards into the one permanent; a melded permanent into each card it
+// splits into, each its own ghost), or grows from
 // the zone chip whose data-gave names it (Parun.Web.Card.traffic). One
 // with neither enters instead (style.css's enter). A tile that leaves for a
 // zone chip's data-took flies there as a ghost, a copy outside the view's
@@ -370,13 +372,13 @@ function slide({ tiles, objects, gave }) {
   if (objects.size === 0) return;
   const kept = [];
   const moved = [];
-  // A new tile's object, slid as the tile: from the object it was, else
+  // A new tile's object, slid as the tile: from the objects it was, else
   // from the chip that gave it.
   const arrive = (tile, object) => {
     if (!object || objects.has(object.dataset.object)) return;
-    const was = object.dataset.from && objects.get(object.dataset.from);
-    if (was) {
-      moved.push([tile, was.place, object, "tile", was]);
+    const was = (object.dataset.from?.split(" ") ?? []).flatMap((id) => objects.get(id) ?? []);
+    if (was.length > 0) {
+      moved.push([tile, was[0].place, object, "tile", was]);
       return;
     }
     const chip = chipNaming("data-gave", object.dataset.object);
@@ -399,7 +401,9 @@ function slide({ tiles, objects, gave }) {
     if (!now) continue;
     const dx = was.x - now.x;
     const dy = was.y - now.y;
-    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+    // Still where it was, and so is every other tile it was.
+    const still = (place) => Math.abs(place.x - now.x) < 1 && Math.abs(place.y - now.y) < 1;
+    if (still(was) && (across !== "tile" || old.every((source) => still(source.place)))) continue;
     const lift = getComputedStyle(tile).translate;
     const [x = "0px", y = "0px"] = lift === "none" ? [] : lift.split(" ");
     moves.push([tile, x, y, dx, dy, across, old, now, object]);
@@ -416,11 +420,11 @@ function slide({ tiles, objects, gave }) {
       const width = object.offsetWidth;
       const height = object.offsetHeight;
       if (width > 0 && height > 0) {
-        from.scale = `${old.width / width} ${old.height / height}`;
+        from.scale = `${old[0].width / width} ${old[0].height / height}`;
         from.opacity = 0;
         to.scale = "1";
         to.opacity = 1;
-        fly(old.element, old.place, old.width, old.height, now, { scale: `${width / old.width} ${height / old.height}`, duration, easing: settle });
+        for (const source of old) fly(source.element, source.place, source.width, source.height, now, { scale: `${width / source.width} ${height / source.height}`, duration, easing: settle });
       }
     }
     // The position on its own easing; the size and the fade on settle.
@@ -434,7 +438,7 @@ function slide({ tiles, objects, gave }) {
   }
   // A tile gone for a zone chip, its object no tile's data-from, flies to
   // the chip.
-  const landed = new Set(Array.from(root.querySelectorAll("[data-from]"), (element) => element.dataset.from));
+  const landed = new Set(Array.from(root.querySelectorAll("[data-from]"), (element) => element.dataset.from.split(" ")).flat());
   for (const [id, { element, place, width, height }] of objects) {
     if (element.isConnected || landed.has(id) || !element.matches(".card, .stack-item")) continue;
     const chip = chipNaming("data-took", id);
