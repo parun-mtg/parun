@@ -1,0 +1,149 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "land-1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "land-2",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "land-3",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "land-4",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Flayer Husk",
+            "label": "husk"
+          },
+          {
+            "card": "Phyrexian Metamorph",
+            "label": "meta"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 707.2 / 707.5 / 702.92a whole cards: a Phyrexian Metamorph copying Flayer Husk mints a second Germ and equips that one",
+  "final": [
+    {
+      "PowerToughness": {
+        "object": "Phyrexian Germ Token",
+        "power": 1,
+        "toughness": 1
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "Phyrexian Germ Token#2",
+        "power": 1,
+        "toughness": 1
+      }
+    },
+    {
+      "View": {
+        "is": "Phyrexian Germ Token",
+        "object": "Flayer Husk",
+        "of": "AttachedTo"
+      }
+    },
+    {
+      "View": {
+        "is": "Phyrexian Germ Token#2",
+        "object": "Phyrexian Metamorph",
+        "of": "AttachedTo"
+      }
+    },
+    {
+      "Names": {
+        "names": [
+          "Flayer Husk"
+        ],
+        "object": "Phyrexian Metamorph"
+      }
+    }
+  ],
+  "note": "The living weapon is read off the copy's copiable values, not the printed Phyrexian Metamorph; the Husk's own Germ stays a 1/1 wearing the Husk.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$land-1",
+            null
+          ],
+          "object": "$husk"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$land-2",
+            "$land-3",
+            "$land-4"
+          ],
+          "object": "$meta"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseCopyTarget": "Flayer Husk"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

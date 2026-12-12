@@ -1,0 +1,100 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Rhuk, Hexgold Nabber",
+            "label": "nabber",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "carrier",
+            "ready": true
+          },
+          {
+            "attached": "carrier",
+            "card": "Bonesplitter",
+            "label": "split",
+            "ready": true
+          },
+          {
+            "attached": "carrier",
+            "card": "Flayer Husk",
+            "label": "worn",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 508.3a / 701.3a: Rhuk takes the Equipment attached to the creature that attacked, still attached when the trigger resolves",
+  "final": [
+    {
+      "View": {
+        "is": "$nabber",
+        "object": "$split",
+        "of": "AttachedTo"
+      }
+    },
+    {
+      "View": {
+        "is": "$nabber",
+        "object": "$worn",
+        "of": "AttachedTo"
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "$carrier",
+        "power": 2,
+        "toughness": 1
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "$nabber",
+        "power": 5,
+        "toughness": 3
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$carrier"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "OrderTimestamps": [
+          "$split",
+          "$worn"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    }
+  ]
+}

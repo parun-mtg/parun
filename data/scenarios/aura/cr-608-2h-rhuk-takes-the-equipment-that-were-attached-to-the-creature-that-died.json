@@ -1,0 +1,119 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Rhuk, Hexgold Nabber",
+            "label": "nabber",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "damage": 2,
+            "label": "carrier",
+            "ready": true
+          },
+          {
+            "attached": "carrier",
+            "card": "Bonesplitter",
+            "label": "split",
+            "ready": true
+          },
+          {
+            "attached": "carrier",
+            "card": "Flayer Husk",
+            "label": "worn",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "bobs",
+            "ready": true
+          },
+          {
+            "attached": "bobs",
+            "card": "Barbed Batterfist",
+            "label": "bobs-gear",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 608.2h / 704.5n: Rhuk takes the Equipment that were attached to the creature that died, though state-based actions had unattached them",
+  "final": [
+    {
+      "View": {
+        "is": "$nabber",
+        "object": "$split",
+        "of": "AttachedTo"
+      }
+    },
+    {
+      "View": {
+        "is": "$nabber",
+        "object": "$worn",
+        "of": "AttachedTo"
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "$nabber",
+        "power": 5,
+        "toughness": 3
+      }
+    },
+    {
+      "View": {
+        "is": "$bobs",
+        "object": "$bobs-gear",
+        "of": "AttachedTo"
+      }
+    },
+    {
+      "Count": {
+        "card": "Goblin Piker",
+        "count": 0,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    }
+  ],
+  "note": "The Piker is 3/2 with the Husk and has taken 2 damage, so CR 704.5g destroys it and CR 704.5n unattaches both Equipment before the trigger resolves; bob's Batterfist on his own Giant is never 'attached to that creature'.",
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "OrderTimestamps": [
+          "$split",
+          "$worn"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

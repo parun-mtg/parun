@@ -1,0 +1,93 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "land-0",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "land-1",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Monk's Fist",
+            "label": "weapon"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.182a / 701.3a whole card: Monk's Fist mints a 1/1 colorless Hero and equips it, making it a 2/1 Hero Monk",
+  "final": [
+    {
+      "PowerToughness": {
+        "object": "Hero Token",
+        "power": 2,
+        "toughness": 1
+      }
+    },
+    {
+      "View": {
+        "is": [],
+        "object": "Hero Token",
+        "of": "Colors"
+      }
+    },
+    {
+      "Subtypes": {
+        "object": "Hero Token",
+        "subtypes": [
+          "Hero",
+          "Monk"
+        ]
+      }
+    },
+    {
+      "View": {
+        "is": "Hero Token",
+        "object": "Monk's Fist",
+        "of": "AttachedTo"
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$land-0",
+            "$land-1"
+          ],
+          "object": "$weapon"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

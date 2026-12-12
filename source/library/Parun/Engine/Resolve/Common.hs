@@ -4157,8 +4157,7 @@ stillPresent gs = filter (\oid -> Maybe.isJust (Game.lookupObject oid gs))
 -- Whether an exchange of zones (CR 701.12d) can take this object: it is still
 -- in the game (CR 400.7) and not phased out, which CR 702.26b treats as though
 -- it doesn't exist. Shared by the ExchangeCardZones arm and effectIsImpossible,
--- so the offer and the exchange cannot disagree. Parun.AuraSpec's "CR 702.26b"
--- AuraSwap case is the proof.
+-- so the offer and the exchange cannot disagree.
 exchangeable :: ObjectId.ObjectId -> GameState.GameState -> Bool
 exchangeable oid gs = Maybe.isJust (Game.lookupObject oid gs) && not (Phasing.isPhasedOut oid gs)
 
