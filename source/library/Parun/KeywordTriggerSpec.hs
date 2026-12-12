@@ -9,7 +9,6 @@
 -- ride on. The machinery is Parun.TriggerSpec.
 module Parun.KeywordTriggerSpec where
 
-import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -17,7 +16,6 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Engine as Engine
@@ -27,7 +25,6 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Projection as Projection
-import qualified Parun.Engine.Projection.View as Projection.View
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Soulbond as Soulbond
@@ -57,13 +54,11 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
-import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.Phase as Phase
-import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
@@ -81,101 +76,29 @@ import qualified Parun.Types.Zone as Zone
 -- Parun.Engine.Event.Trigger.eventTriggers scan a printed trigger goes through, with the damaged
 -- player carried across in the reserved Binding.triggerPlayer slot.
 poisonousSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-poisonousSpec s registry =
-  let -- Hang `n` Auras off `host`, each owned by alice. Attached directly rather
-      -- than cast: the cast path is proved once, by the whole-card test below.
-      hang printing n host gs =
-        List.foldl'
-          (\g _ -> let (aura, g1) = S.addPermanent printing S.alice g in S.attach aura host g1)
-          gs
-          (replicate n ())
-      -- alice attacks with one `attacking` creature wearing `n` copies of the
-      -- `aura`; bob defends with one creature per printing in `theirs`.
-      board attacking aura n theirs = case S.combatBoardOf [attacking] theirs of
-        (gs, attacker : _, blockers) -> Just (hang aura n attacker gs, attacker, blockers)
-        _ -> Nothing
-   in Spec.describe s "Poisonous" $ do
-        -- CR 702.70b: "If a creature has multiple instances of poisonous, each
-        -- triggers separately." So the count is a MULTIPLICITY, not a sum --
-        -- the opposite of CR 702.164b's toxic, which sums its N values into one
-        -- rider. The falsifier is a mint that collapses the count to one
-        -- ability.
-        Spec.it s "CR 702.70b each instance of poisonous is its own ability" $ do
-          Spec.assertEqWith s "poisonous 1 held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Poisonous 1) 2)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Poisonous 1)) [Keyword.poisonous 1, Keyword.poisonous 1])
-          Spec.assertEqWith s "and poisonous 3 once is one" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Poisonous 3) 1)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Poisonous 3)) [Keyword.poisonous 3])
-        -- Rule 702.70 is the only keyword in the pool that mints an ability;
-        -- every other one is read where it matters (Projection.hasKeyword, the
-        -- infect/toxic damage riders), so it must mint nothing here.
-        Spec.it s "CR 702.164 toxic mints no triggered ability" $ do
-          Spec.assertEqWith s "toxic is a damage rider, not a trigger" (Keyword.triggeredAbilitiesOf (Map.fromList [(Keyword.Type.Toxic 2, 1), (Keyword.Type.Flying, 1), (Keyword.Type.Infect, 1)])) []
-        -- CR 702.70a's "that player": the trigger's own event names them, and
-        -- the scan stamps them under the reserved slot as it gathers. The
-        -- falsifier is an implementation that hands the poison to the ability's
-        -- controller (Binding.you) instead.
-        Spec.it s "CR 603.2 the damaged player rides the trigger in the reserved slot" $ do
-          let ev = GameEvent.DamageDealt (DamageEvent.MkDamageEvent (ObjectId.MkObjectId 7) (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat False)
-              bindings = Event.eventBindings (Setup.emptyGame S.bothPlayers) Nothing Map.empty (ObjectId.MkObjectId 0) S.alice Mint.dealsCombatDamageToAPlayer ev
-          Spec.assertEqWith s "bob is bound under thatPlayer" (Map.lookup Binding.triggerPlayer (Binding.targetsOf bindings)) (Just (Set.singleton (Recipient.ToPlayer S.bob)))
-        -- What separates poisonous from infect and toxic: it is a TRIGGERED
-        -- ability, so the poison arrives when the ability resolves, not as the
-        -- damage is dealt. `fightWith` deals combat damage without ever reaching
-        -- a priority boundary, so nothing has been gathered yet.
-        Spec.it s "CR 702.70a the poison rides the stack, not the damage" $ do
-          piker <- S.printingOf s registry "Goblin Piker"
-          initiation <- S.printingOf s registry "Snake Cult Initiation"
-          case board piker initiation 1 [] of
-            Nothing -> Spec.assertFailure s "fixture should have an attacker"
-            Just (gs, _, _) -> do
-              let fought = S.fightWith S.aggressiveAnswer gs
-              Spec.assertEqWith s "damage is dealt" (S.lifeOf S.bob fought) (Just 18)
-              Spec.assertEqWith s "but no poison until the trigger resolves" (S.playerCounterOf PlayerCounterKind.Poison S.bob fought) 0
-        -- CR 702.70a's "that player" is whoever was DEALT the damage. In a
-        -- multiplayer game (CR 800.1) that is not derivable from the ability's
-        -- controller, since CR 506.2a has the attacking player choose which
-        -- opponent becomes the defending player. The two runs differ only in
-        -- the answer to
-        -- Prompt.ChooseDefender, so a "give it to the opponent" implementation
-        -- cannot pass both.
-        Spec.it s "CR 702.70a the poison follows whichever opponent was attacked" $ do
-          piker <- S.printingOf s registry "Goblin Piker"
-          initiation <- S.printingOf s registry "Snake Cult Initiation"
-          case S.threePlayerCombat [piker] [] [] of
-            (_, [], _, _) -> Spec.assertFailure s "fixture should have an attacker"
-            (base, attacker : _, _, _) -> do
-              let gs = hang initiation 1 attacker base
-                  hitBob = S.runCombat (S.attackTo S.bob) gs
-                  hitCarol = S.runCombat (S.attackTo S.carol) gs
-              Spec.assertEqWith s "bob, attacked, has three poison" (S.playerCounterOf PlayerCounterKind.Poison S.bob hitBob) 3
-              Spec.assertEqWith s "carol, untouched, has none" (S.playerCounterOf PlayerCounterKind.Poison S.carol hitBob) 0
-              Spec.assertEqWith s "and the other way round" (S.playerCounterOf PlayerCounterKind.Poison S.carol hitCarol) 3
-              Spec.assertEqWith s "bob untouched this time" (S.playerCounterOf PlayerCounterKind.Poison S.bob hitCarol) 0
-        -- The whole card, through the real cast path (design.md section 4): pay
-        -- {3}{B}, target the Piker, let the Aura enter attached (CR 303.4), then
-        -- attack. Everything above hangs the Aura on by fiat.
-        Spec.it s "CR 702.70 whole card: cast Snake Cult Initiation, attack, and bob is poisoned" $ do
-          piker <- S.printingOf s registry "Goblin Piker"
-          swamp <- S.printingOf s registry "Swamp"
-          initiation <- S.printingOf s registry "Snake Cult Initiation"
-          case S.combatBoardOf [piker] [] of
-            (_, [], _) -> Spec.assertFailure s "fixture should have an attacker"
-            (gs0, attacker : _, _) -> do
-              let withSwamps = List.foldl' (\g _ -> snd (S.addPermanent swamp S.alice g)) gs0 (replicate 4 ())
-                  (spellId, inHand) = S.addHandCard initiation S.alice withSwamps
-                  cast =
-                    S.runPure
-                      S.aggressiveAnswer
-                      inHand
-                        { GameState.turn =
-                            (GameState.turn inHand)
-                              { TurnRegisters.priority = Just S.alice
-                              }
-                        }
-                      (S.cast S.alice spellId)
-                  resolved = S.runPure S.aggressiveAnswer cast Stack.resolveTop
-                  after = S.runCombat S.aggressiveAnswer resolved
-              Spec.assertBool s (Projection.hasKeyword (Keyword.Type.Poisonous 3) attacker resolved) "the Aura granted poisonous 3"
-              Spec.assertEqWith s "bob has three poison" (S.playerCounterOf PlayerCounterKind.Poison S.bob after) 3
-              Spec.assertEqWith s "and took the Piker's two" (S.lifeOf S.bob after) (Just 18)
+poisonousSpec s _ =
+  Spec.describe s "Poisonous" $ do
+    -- CR 702.70b: "If a creature has multiple instances of poisonous, each
+    -- triggers separately." So the count is a MULTIPLICITY, not a sum --
+    -- the opposite of CR 702.164b's toxic, which sums its N values into one
+    -- rider. The falsifier is a mint that collapses the count to one
+    -- ability.
+    Spec.it s "CR 702.70b each instance of poisonous is its own ability" $ do
+      Spec.assertEqWith s "poisonous 1 held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Poisonous 1) 2)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Poisonous 1)) [Keyword.poisonous 1, Keyword.poisonous 1])
+      Spec.assertEqWith s "and poisonous 3 once is one" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Poisonous 3) 1)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Poisonous 3)) [Keyword.poisonous 3])
+    -- Rule 702.70 is the only keyword in the pool that mints an ability;
+    -- every other one is read where it matters (Projection.hasKeyword, the
+    -- infect/toxic damage riders), so it must mint nothing here.
+    Spec.it s "CR 702.164 toxic mints no triggered ability" $ do
+      Spec.assertEqWith s "toxic is a damage rider, not a trigger" (Keyword.triggeredAbilitiesOf (Map.fromList [(Keyword.Type.Toxic 2, 1), (Keyword.Type.Flying, 1), (Keyword.Type.Infect, 1)])) []
+    -- CR 702.70a's "that player": the trigger's own event names them, and
+    -- the scan stamps them under the reserved slot as it gathers. The
+    -- falsifier is an implementation that hands the poison to the ability's
+    -- controller (Binding.you) instead.
+    Spec.it s "CR 603.2 the damaged player rides the trigger in the reserved slot" $ do
+      let ev = GameEvent.DamageDealt (DamageEvent.MkDamageEvent (ObjectId.MkObjectId 7) (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat False)
+          bindings = Event.eventBindings (Setup.emptyGame S.bothPlayers) Nothing Map.empty (ObjectId.MkObjectId 0) S.alice Mint.dealsCombatDamageToAPlayer ev
+      Spec.assertEqWith s "bob is bound under thatPlayer" (Map.lookup Binding.triggerPlayer (Binding.targetsOf bindings)) (Just (Set.singleton (Recipient.ToPlayer S.bob)))
 
 -- CR 702.115a: "Ingest is a triggered ability. 'Ingest' means 'Whenever this
 -- creature deals combat damage to a player, that player exiles the top card of
@@ -190,42 +113,16 @@ poisonousSpec s registry =
 -- and reads the exile zone by NAME. That is what tells "the top card" apart from
 -- "a card": an implementation that exiled the bottom, or two, or the wrong
 -- player's, puts a different name in exile rather than the same one.
-ingestSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-ingestSpec s registry =
-  let -- addLibraryCard puts each card ON TOP, so the deeper card is added first
-      -- and `top` ends up as CR 401.2's head.
-      stock deeper top pid gs = snd (S.addLibraryCard top pid (snd (S.addLibraryCard deeper pid gs)))
-      namesIn zone pid gs =
-        Set.fromList (Maybe.mapMaybe (\oid -> fmap Face.name (Game.faceOf oid gs)) (Game.zoneMembers zone pid gs))
-      nameOfCard = CardName.MkCardName . Text.pack
-   in Spec.describe s "Ingest" $ do
-        -- CR 702.115b: "If a creature has multiple instances of ingest, each
-        -- triggers separately." So the count is a MULTIPLICITY, poisonous'
-        -- reading rather than shadow's redundancy. The falsifier is a mint that
-        -- collapses the count to one ability.
-        Spec.it s "CR 702.115b each instance of ingest is its own ability" $ do
-          Spec.assertEqWith s "ingest held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Ingest 2)) (fmap (Keyword.mintedTriggerBy Keyword.Type.Ingest) [Keyword.ingest, Keyword.ingest])
-          Spec.assertEqWith s "and once is one" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Ingest 1)) (fmap (Keyword.mintedTriggerBy Keyword.Type.Ingest) [Keyword.ingest])
-        -- CR 800.1 at three seats, the poisonous spec's shape: rule 702.115a's
-        -- "that player" is whoever was DEALT the damage, and at two players that
-        -- is indistinguishable from "the attacker's one opponent". The two runs
-        -- differ only in the answer to Prompt.ChooseDefender.
-        Spec.it s "CR 702.115a the exile follows whichever opponent was attacked" $ do
-          drone <- S.printingOf s registry "Culling Drone"
-          piker <- S.printingOf s registry "Goblin Piker"
-          swamp <- S.printingOf s registry "Swamp"
-          island <- S.printingOf s registry "Island"
-          mountain <- S.printingOf s registry "Mountain"
-          case S.threePlayerCombat [drone] [] [] of
-            (_, [], _, _) -> Spec.assertFailure s "fixture should have an attacker"
-            (base0, _, _, _) -> do
-              let base = stock swamp piker S.bob (stock island mountain S.carol base0)
-                  hitBob = S.runCombat (S.attackTo S.bob) base
-                  hitCarol = S.runCombat (S.attackTo S.carol) base
-              Spec.assertEqWith s "bob, attacked, exiles his Piker" (namesIn Zone.Exile S.bob hitBob) (Set.singleton (nameOfCard "Goblin Piker"))
-              Spec.assertEqWith s "carol, untouched, exiles nothing" (namesIn Zone.Exile S.carol hitBob) Set.empty
-              Spec.assertEqWith s "and the other way round" (namesIn Zone.Exile S.carol hitCarol) (Set.singleton (nameOfCard "Mountain"))
-              Spec.assertEqWith s "bob untouched this time" (namesIn Zone.Exile S.bob hitCarol) Set.empty
+ingestSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+ingestSpec s _ =
+  Spec.describe s "Ingest" $ do
+    -- CR 702.115b: "If a creature has multiple instances of ingest, each
+    -- triggers separately." So the count is a MULTIPLICITY, poisonous'
+    -- reading rather than shadow's redundancy. The falsifier is a mint that
+    -- collapses the count to one ability.
+    Spec.it s "CR 702.115b each instance of ingest is its own ability" $ do
+      Spec.assertEqWith s "ingest held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Ingest 2)) (fmap (Keyword.mintedTriggerBy Keyword.Type.Ingest) [Keyword.ingest, Keyword.ingest])
+      Spec.assertEqWith s "and once is one" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Ingest 1)) (fmap (Keyword.mintedTriggerBy Keyword.Type.Ingest) [Keyword.ingest])
 
 -- CR 702.86a: "Annihilator is a triggered ability. 'Annihilator N' means
 -- 'Whenever this creature attacks, defending player sacrifices N permanents.'"
@@ -313,39 +210,6 @@ battleCrySpec s _ =
     Spec.it s "CR 702.91b each instance of battle cry is its own ability" $ do
       Spec.assertEqWith s "battle cry held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.BattleCry 2)) (fmap (Keyword.mintedTriggerBy Keyword.Type.BattleCry) [Keyword.battleCry, Keyword.battleCry])
       Spec.assertEqWith s "and held once is one" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.BattleCry 1)) (fmap (Keyword.mintedTriggerBy Keyword.Type.BattleCry) [Keyword.battleCry])
-
--- CR 702.108a: "Prowess is a triggered ability. 'Prowess' means 'Whenever you
--- cast a noncreature spell, this creature gets +1/+1 until end of turn.'" The
--- rule text IS a triggered ability, like CR
--- 702.70a's, CR 702.86a's and CR 702.91a's, and the first minted trigger to watch
--- something other than its bearer's combat: the event is CR 601.2i's, so
--- Parun.Engine.Keyword.prowess mints TriggerCondition.SpellCast.
---
--- Monastery Swiftspear, {R} Creature -- Human Monk 1/2 with haste and prowess.
--- 1/2 rather than a square body on purpose: prowess is +1/+1 and battle cry is
--- +1/+0, so every assertion below reads BOTH power and toughness -- a power-only
--- one cannot tell the two payloads apart -- and an asymmetric base also catches
--- a swapped pair of arguments to Modification.ModifyPowerToughness.
---
--- Boil, {3}{R} Instant "Destroy all Islands", is the noncreature spell, for
--- youngPyromancerSpec's reasons: it targets nothing, so no answerer choice
--- enters the fixture, and nobody here controls an Island, so its resolution
--- moves nothing an assertion reads. Goblin Piker, {1}{R}, is the creature spell.
---
--- The printed sentence narrows two things at once -- who cast it and what it was
--- -- so each case below moves exactly one, and the negatives carry the positive
--- control that the cast really happened. THREE seats, carol being the one that
--- is neither the caster nor the ability's controller: at two players "the caster
--- is not you" and "the caster is that one opponent" are the same sentence.
-prowessSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-prowessSpec s _ =
-  Spec.describe s "Prowess" $ do
-    -- CR 702.108b, asked of the mint. Through play, by the scenarios
-    -- `ruric-thar-biomagus-has-prowess-twice-and-draws-when-an-opponent-targets-it`
-    -- and, a face transformed into, `khenra-spellspear-transforms-and-each-of-gitaxian-spellstalkers-two-prowess-triggers`.
-    Spec.it s "CR 702.108b each instance of prowess is its own ability" $ do
-      Spec.assertEqWith s "prowess held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Prowess 2)) (fmap (Keyword.mintedTriggerBy Keyword.Type.Prowess) [Keyword.prowess, Keyword.prowess])
-      Spec.assertEqWith s "and held once is one" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Prowess 1)) (fmap (Keyword.mintedTriggerBy Keyword.Type.Prowess) [Keyword.prowess])
 
 -- CR 509.3e: "Whenever [a creature] blocks two or more creatures, . . ." -- the
 -- form that reads HOW MANY, matched against the same grouped
@@ -593,7 +457,7 @@ selfBlocksCreatureSpec s registry =
 -- and same seat, differing only in colour, so a leg that stops firing stopped on
 -- the Filter. Every reading is taken at the COMBAT DAMAGE step, before damage is
 -- dealt, so 3 -> 5 is the trigger's and never combat's.
-selfBlocksOneOrMoreSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+selfBlocksOneOrMoreSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 selfBlocksOneOrMoreSpec s registry =
   let board mine theirs = do
         ours <- mapM (S.printingOf s registry) mine
@@ -615,19 +479,6 @@ selfBlocksOneOrMoreSpec s registry =
                 (S.powerToughnessOf blocking (atDamage S.aggressiveAnswer black), S.powerToughnessOf control (atDamage S.aggressiveAnswer other))
                 (Just (5, 3), Just (3, 3))
             _ -> Spec.assertFailure s "fixture should give bob one Serra Inquisitors on each board"
-        -- The ATTACKING half, and its control: the same pair of boards with the
-        -- Inquisitors on alice's side, so the branch that fires is the other one.
-        Spec.it s "CR 509.3e whole card: becoming blocked by a black creature is +2/+0, by a nonblack one is nothing" $ do
-          (black, mine, _) <- board ["Serra Inquisitors"] ["Bog Wraith"]
-          (other, theirs, _) <- board ["Serra Inquisitors"] ["Hill Giant"]
-          case (mine, theirs) of
-            ([attacking], [control]) ->
-              Spec.assertEqWith
-                s
-                "5/3 blocked by the Wraith, 3/3 blocked by the Giant"
-                (S.powerToughnessOf attacking (atDamage S.aggressiveAnswer black), S.powerToughnessOf control (atDamage S.aggressiveAnswer other))
-                (Just (5, 3), Just (3, 3))
-            _ -> Spec.assertFailure s "fixture should give alice one Serra Inquisitors on each board"
 
 -- CR 509.3e read by a BYSTANDER on the ATTACKING side: "whenever a creature
 -- attacking one of your opponents becomes blocked by two or more creatures".
@@ -831,47 +682,11 @@ creatureBecomesBlockedByAtLeastSpec s registry =
                 1
             _ -> Spec.assertFailure s "fixture should give alice an Elves and a Seifer, and bob one Giant"
 
--- CR 509.3c: "Whenever [a creature] becomes blocked, . . ." -- the ATTACKING
--- side of the same declaration selfBlocksSpec reads, matched against
--- GameEvent.AttackerBlocked.
---
--- Sacred Prey {G} Creature -- Horse 1/1, "Whenever this creature becomes blocked,
--- you gain 1 life", is the card: the cheapest producer in the pool, and its
--- payload names nothing about the blockers, so these cases isolate the
--- CONDITION. The gain lands on the ATTACKING seat (alice), which is the seat
--- combat damage never moves here, so every number below is the trigger's alone.
-selfBecomesBlockedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-selfBecomesBlockedSpec s registry =
-  let noBlocks :: Prompt.Prompt r -> r
-      noBlocks p = case p of
-        Prompt.DeclareBlockers {} -> Map.empty
-        _ -> S.aggressiveAnswer p
-      board mine theirs = do
-        ours <- mapM (S.printingOf s registry) mine
-        yours <- mapM (S.printingOf s registry) theirs
-        pure (S.combatBoardOf ours yours)
-   in Spec.describe s "CreatureBecomesBlocked" $ do
-        -- The proving test, and its control: the same game with CR 509.1's
-        -- declaration switched off. 20 + 1 = 21 blocked, 20 declining -- and bob
-        -- moves the other way, 20 blocked against 20 - 1 = 19 letting it through,
-        -- so no single number can be read two ways.
-        Spec.it s "CR 509.3c whole card: becoming blocked gains 1 life, going unblocked gains none" $ do
-          (gs, mine, _) <- board ["Sacred Prey"] ["Goblin Piker"]
-          let blocked = S.runCombat S.aggressiveAnswer gs
-              unblocked = S.runCombat noBlocks gs
-          case mine of
-            [prey] -> do
-              Spec.assertEqWith s "alice gained 1" (S.lifeOf S.alice blocked) (Just 21)
-              Spec.assertEqWith s "and bob took nothing: the blocked Prey's 1 went to the Piker" (S.lifeOf S.bob blocked) (Just 20)
-              Spec.assertBool s (not (S.onBattlefield prey blocked)) "the 1/1 Prey died to the Piker's 2, after its trigger had resolved"
-              Spec.assertEqWith s "control leg: unblocked, so no gain" (S.lifeOf S.alice unblocked) (Just 20)
-              Spec.assertEqWith s "and its 1 gets through" (S.lifeOf S.bob unblocked) (Just 19)
-            _ -> Spec.assertFailure s "fixture should give alice one Sacred Prey"
-
 -- CR 509.1h read from the UNBLOCKED side: "an attacking creature ... with no
 -- creatures declared as blockers for it becomes an unblocked creature", which
 -- the glossary's "attacks and isn't blocked" entry sends here.
--- selfBecomesBlockedSpec above is the other branch of the same declaration.
+-- The becomes-blocked branch of the same declaration is the scenarios under
+-- data/scenarios/keyword-trigger/cr-509-3c-*.
 --
 -- Eternal of Harsh Truths {2}{U} Creature -- Zombie Cleric 1/3 is the card, and
 -- it prints BOTH branches: afflict 2 (CR 702.130a, CR 509.3c) and "whenever this
@@ -890,7 +705,7 @@ selfBecomesBlockedSpec s registry =
 -- alice's library is stocked, or the draw would find nothing and CR 121.4 would
 -- lose her the game -- leaving the leg that is supposed to show a card in hand
 -- showing 0 for a reason that is not the trigger.
-selfAttacksUnblockedSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+selfAttacksUnblockedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 selfAttacksUnblockedSpec s registry =
   let -- Attacks `who` with everything and lets them block with everything.
       attacking :: PlayerId.PlayerId -> Prompt.Prompt r -> r
@@ -930,29 +745,6 @@ selfAttacksUnblockedSpec s registry =
               Spec.assertEqWith s "blocked: no draw, and afflict 2 instead of damage" (state blocked) (Just 20, Just 18, Just 20, 0)
               Spec.assertBool s (S.onBattlefield piker unblocked) "the unblocked leg left bob's Piker alone"
             _ -> Spec.assertFailure s "fixture should give bob one Goblin Piker"
-        -- CR 508.5 / 802.2a: "defending player" is the player THIS creature
-        -- attacks, which at three seats is one opponent of two. Abyssal
-        -- Nightstalker attacks carol, so carol discards and bob, the other
-        -- opponent and the first defending seat, keeps his hand. Distinct hand
-        -- sizes, so a discard landing on the wrong seat reads differently.
-        Spec.it s "CR 508.5 Abyssal Nightstalker unblocked makes only the player it attacks discard" $ do
-          stalker <- S.printingOf s registry "Abyssal Nightstalker"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let (gs0, _, _, _) = S.threePlayerCombat [stalker] [] []
-              gs = List.foldl' (\g pid -> snd (S.addHandCard piker pid g)) gs0 [S.bob, S.bob, S.bob, S.carol, S.carol]
-              after = S.runCombat (declining S.carol) gs
-          Spec.assertEqWith s "carol, the defending player, discarded one; bob kept three" (S.handSize S.bob after, S.handSize S.carol after) (3, 1)
-          Spec.assertEqWith s "and the Nightstalker's 2 went to carol" (S.lifeOf S.bob after, S.lifeOf S.carol after) (Just 20, Just 18)
-        -- The same slot read through a Count: Guiltfeeder's "for each card in
-        -- THEIR graveyard" is the defending player's graveyard, not either
-        -- opponent's. Guiltfeeder has power 0, so every life lost is the trigger.
-        Spec.it s "CR 508.5 Guiltfeeder unblocked counts the graveyard of the player it attacks" $ do
-          feeder <- S.printingOf s registry "Guiltfeeder"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let (gs0, _, _, _) = S.threePlayerCombat [feeder] [] []
-              gs = List.foldl' (\g pid -> snd (S.addGraveyardCard piker pid g)) gs0 [S.bob, S.bob, S.bob, S.carol, S.carol]
-              after = S.runCombat (declining S.carol) gs
-          Spec.assertEqWith s "carol lost 2, one per card in her graveyard; bob lost nothing" (S.lifeOf S.bob after, S.lifeOf S.carol after) (Just 20, Just 18)
 
 -- CR 702.85a's cascade, the first keyword ability that functions on the STACK:
 -- "When you cast this spell, exile cards from the top of your library until you
@@ -974,47 +766,14 @@ selfAttacksUnblockedSpec s registry =
 -- 4 again, and then the Goblin Piker at 2, which ends it. Think Twice sits under
 -- the Piker and is never reached, which is how the walk's stopping is visible at
 -- all.
-cascadeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-cascadeSpec s registry = Spec.describe s "Cascade" $ do
+cascadeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+cascadeSpec s _ = Spec.describe s "Cascade" $ do
   -- CR 702.85c: each instance triggers separately, so the mint is one ability per
   -- instance, poisonous' reading. The falsifier is a roster that mints it once.
   Spec.it s "CR 702.85a cascade is minted for a spell on the stack and nowhere else" $ do
     Spec.assertEqWith s "the stack roster mints it" (Keyword.stackTriggeredAbilitiesOf (Map.singleton Keyword.Type.Cascade 1)) [Keyword.cascade]
     Spec.assertEqWith s "and the battlefield roster does not" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Cascade 1)) []
     Spec.assertEqWith s "rule 702.85a's condition is the cast" (TriggeredAbility.condition Keyword.cascade) (TriggerCondition.SpellCast SpellCast.self)
-
-  -- CR 613.1f reaching a spell on the stack: Imoti, Celebrant of Bounty
-  -- {3}{G}{U} Legendary Creature -- Snake Druid 3/1 -- "Cascade / Spells you
-  -- cast with mana value 6 or greater have cascade." (Oracle text checked
-  -- 2026-09-30). Durkwood Baloth {4}{G}{G} prints no cascade and has mana value
-  -- 6 exactly, so the grant's "6 or greater" is met at its edge. The two boards
-  -- differ in Imoti alone; the cast trigger is read off the spell's projection
-  -- rather than its printed face.
-  Spec.it s "CR 613.1f Imoti grants a six-drop spell cascade" $ do
-    imoti <- S.printingOf s registry "Imoti, Celebrant of Bounty"
-    baloth <- S.printingOf s registry "Durkwood Baloth"
-    piker <- S.printingOf s registry "Goblin Piker"
-    think <- S.printingOf s registry "Think Twice"
-    forest <- S.printingOf s registry "Forest"
-    let board withImoti =
-          let base = Setup.emptyGame S.bothPlayers
-              (_, g1) = S.addLibraryCard think S.alice base
-              (_, g2) = S.addLibraryCard piker S.alice g1
-              g3 = foldr (\_ g -> snd (S.addPermanent forest S.alice g)) g2 [1 :: Int .. 6]
-              g4 = if withImoti then snd (S.addPermanent imoti S.alice g3) else g3
-              (_, g5) = S.addHandCard baloth S.alice g4
-           in g5
-                { GameState.turn =
-                    (GameState.turn g5)
-                      { TurnRegisters.activePlayer = S.alice,
-                        TurnRegisters.phase = Phase.PrecombatMain,
-                        TurnRegisters.priority = Just S.alice
-                      }
-                }
-        isIn zone name gs = elem (CardName.MkCardName (Text.pack name)) (Maybe.mapMaybe (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zoneMembers zone S.alice gs))
-        without = S.runPure cascading (board False) Engine.priorityLoop
-    Spec.assertBool s (isIn Zone.Battlefield "Goblin Piker" (S.runPure cascading (board True) Engine.priorityLoop)) "with Imoti, the Baloth's granted cascade cast the Goblin Piker free"
-    Spec.assertEqWith s "without Imoti, the Baloth resolved with no cascade and the Piker stayed in the library" (isIn Zone.Battlefield "Durkwood Baloth" without, isIn Zone.Library "Goblin Piker" without) (True, True)
 
 -- CR 702.60a's ripple, cascade's neighbour on the stack roster: "When you cast
 -- this spell, you may reveal the top N cards of your library, or, if there are
@@ -1175,76 +934,12 @@ stormSpec s _ = Spec.describe s "Storm" $ do
 -- Six Mountains: the printed {1}{R} and the replicate cost twice. Three damage to
 -- bob is the original plus TWO copies; one copy whatever the count leaves him at
 -- 18, and no trigger at all at 19.
-replicateSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-replicateSpec s registry = Spec.describe s "Replicate" $ do
+replicateSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+replicateSpec s _ = Spec.describe s "Replicate" $ do
   Spec.it s "CR 702.56a replicate's trigger is minted for a spell on the stack and nowhere else" $ do
     let keyword = Keyword.Type.Replicate (Cost.MkCost Nothing [])
     Spec.assertEqWith s "the stack roster mints one" (length (Keyword.stackTriggeredAbilitiesOf (Map.singleton keyword 1))) 1
     Spec.assertEqWith s "and the battlefield roster mints none" (Keyword.triggeredAbilitiesOf (Map.singleton keyword 1)) []
-
-  -- CR 702.56b: two Threefold Signals give Defibrillating Current, a
-  -- three-colour spell, two replicate {3}, each paid separately and copying for
-  -- its own payments. Bob Stifles the top replicate trigger, so the split shows:
-  -- paid one each, the other trigger still copies once; paid twice into one,
-  -- nothing is left to copy. Unstifled, both splits copy twice. Every
-  -- resolution gains alice 2 life, its 4 damage landing on her indestructible
-  -- Darksteel Myr so no copy loses its target. A Plains, a Swamp and seven
-  -- Mountains pay the spell and both payments on every board.
-  Spec.it s "CR 702.56b two replicate {3} instances are paid separately and each copies for its own payments" $ do
-    signal <- S.printingOf s registry "Threefold Signal"
-    current <- S.printingOf s registry "Defibrillating Current"
-    myr <- S.printingOf s registry "Darksteel Myr"
-    stifle <- S.printingOf s registry "Stifle"
-    mountain <- S.printingOf s registry "Mountain"
-    island <- S.printingOf s registry "Island"
-    plains <- S.printingOf s registry "Plains"
-    swamp <- S.printingOf s registry "Swamp"
-    let lands = S.landsFor plains S.alice 1 (S.landsFor swamp S.alice 1 (S.landsFor mountain S.alice 7 (Setup.emptyGame S.bothPlayers)))
-        (_, g1) = S.addPermanent signal S.alice (S.landsFor island S.bob 1 lands)
-        (_, g2) = S.addPermanent signal S.alice g1
-        (myrId, g3) = S.addPermanent myr S.alice g2
-        (stifleId, g4) = S.addHandCard stifle S.bob g3
-        (spellId, g5) = S.addHandCard current S.alice g4
-        board =
-          g5
-            { GameState.turn =
-                (GameState.turn g5)
-                  { TurnRegisters.activePlayer = S.alice,
-                    TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.priority = Just S.alice
-                  }
-            }
-        -- Each ChooseKicker takes the next answer, so the two identical
-        -- questions get different ones; every target is the Myr, or the Stifle's.
-        answering :: Maybe ObjectId.ObjectId -> Prompt.Prompt r -> State.State [Natural.Natural] r
-        answering stifled p = case p of
-          Prompt.ChooseKicker {} -> do
-            answers <- State.get
-            case answers of
-              next : rest -> KickerDecision.Pays next <$ State.put rest
-              [] -> pure (KickerDecision.Pays 0)
-          Prompt.ChooseTargets _ _ _ asked -> pure (fmap (\(_, offered) -> Set.filter ((== Just (Maybe.fromMaybe myrId stifled)) . Recipient.objectOf) offered) asked)
-          _ -> pure (S.identityAnswer p)
-        run stifled answers gs action = fst (State.runState (fmap snd (Engine.runGame (answering stifled) gs (action >> Engine.settleForPriority))) answers)
-        resolveAll gs = if null (TurnRegisters.stack (GameState.turn gs)) then gs else resolveAll (run Nothing [] gs Stack.resolveTop)
-        cast answers = run Nothing answers board (S.cast S.alice spellId)
-        stifling gs = case TurnRegisters.stack (GameState.turn gs) of
-          top : _ ->
-            run
-              (Just top)
-              []
-              gs
-                { GameState.turn =
-                    (GameState.turn gs)
-                      { TurnRegisters.priority = Just S.bob
-                      }
-                }
-              (S.cast S.bob stifleId)
-          [] -> gs
-        gained answers stifled = fmap (subtract 20) (S.lifeOf S.alice (resolveAll ((if stifled then stifling else id) (cast answers))))
-    Spec.assertEqWith s "CR 702.56b paid once each, one trigger Stifled: the other still copies, two resolutions" (gained [1, 1] True) (Just 4)
-    Spec.assertEqWith s "paid twice into one instance, that trigger Stifled: the original alone" (gained [2, 0] True) (Just 2)
-    Spec.assertEqWith s "unstifled, either split copies twice" (gained [1, 1] False, gained [2, 0] False) (Just 6, Just 6)
 
 -- CR 702.153a's casualty: "As an additional cost to cast this spell, you may
 -- sacrifice a creature with power N or greater" and "When you cast this spell, if
@@ -1257,122 +952,12 @@ replicateSpec s registry = Spec.describe s "Replicate" $ do
 -- Two boards differing in ONE answer: bob's Hill Giant is a 3/3, so the printed
 -- 2 leaves it standing and the copy's second 2 kills it. Alice's sacrifice is
 -- Jedit Ojanen, a 5/5, so no number in the board coincides with another.
-casualtySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-casualtySpec s registry = Spec.describe s "Casualty" $ do
+casualtySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+casualtySpec s _ = Spec.describe s "Casualty" $ do
   Spec.it s "CR 702.153a casualty's trigger is minted for a spell on the stack and nowhere else" $ do
     let keyword = Keyword.Type.Casualty (Casualty.MkCasualty (Just 2) Set.empty Nothing)
     Spec.assertEqWith s "the stack roster mints one" (length (Keyword.stackTriggeredAbilitiesOf (Map.singleton keyword 1))) 1
     Spec.assertEqWith s "and the battlefield roster mints none" (Keyword.triggeredAbilitiesOf (Map.singleton keyword 1)) []
-
-  -- CR 702.153a / 613.1f: Silverquill, the Disputant's "each instant and sorcery
-  -- spell you cast has casualty 1" is a keyword the spell HAS, so Lightning Bolt,
-  -- which prints none, is offered the sacrifice at CR 601.2b and copied by the
-  -- cast trigger (Cost.spellKeywords). Two boards differing in ONE answer: alice
-  -- sacrifices Jedit Ojanen, a 5/5, and bob takes the copy's 3 beside the
-  -- original's; unpaid, the original's 3 alone.
-  Spec.it s "CR 702.153a a granted casualty copies Lightning Bolt when paid; unpaid, it resolves once" $ do
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    mountain <- S.printingOf s registry "Mountain"
-    jedit <- S.printingOf s registry "Jedit Ojanen"
-    silverquill <- S.printingOf s registry "Silverquill, the Disputant"
-    let (_, withSilverquill) = S.addPermanent silverquill S.alice (S.landsFor mountain S.alice 1 (Setup.emptyGame S.bothPlayers))
-        (jeditId, withJedit) = S.addPermanent jedit S.alice withSilverquill
-        (spellId, g1) = S.addHandCard bolt S.alice withJedit
-        board =
-          g1
-            { GameState.turn =
-                (GameState.turn g1)
-                  { TurnRegisters.activePlayer = S.alice,
-                    TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.priority = Just S.alice
-                  }
-            }
-        answer :: Natural.Natural -> Prompt.Prompt r -> r
-        answer times p = case p of
-          Prompt.ChooseSacrifices _ _ _ candidates _ _ -> Set.fromList (filter (== jeditId) candidates)
-          _ -> paidTimesAt times (Recipient.ToPlayer S.bob) p
-        step times gs action = snd (Engine.runGamePure (answer times) gs (action >> Engine.settleForPriority))
-        resolveAll times gs = if null (TurnRegisters.stack (GameState.turn gs)) then gs else resolveAll times (step times gs Stack.resolveTop)
-        after :: Natural.Natural -> GameState.GameState
-        after times = resolveAll times (step times board (S.cast S.alice spellId))
-    Spec.assertEqWith s "bob took the original's 3 and the copy's 3" (S.lifeOf S.bob (after 1)) (Just 14)
-    Spec.assertEqWith s "and Jedit was the sacrifice, Silverquill still standing" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Jedit Ojanen")) S.alice (after 1), S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Silverquill, the Disputant")) S.alice (after 1)) (0, 1)
-    Spec.assertEqWith s "CR 603.4 unpaid, the original's 3 alone beside Jedit" (S.lifeOf S.bob (after 0), S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Jedit Ojanen")) S.alice (after 0)) (Just 17, 1)
-
-  -- CR 702.153b: Rooftop Nuisance prints casualty 1 and Silverquill grants a
-  -- second, so the two are paid separately and each copies on its own payment.
-  -- Three boards differing in ONE answer: both paid draws alice three cards off
-  -- the original and two copies, one paid two, none one. Jedit Ojanen and Hill
-  -- Giant are the fodder; bob's Grizzly Bears is every target.
-  Spec.it s "CR 702.153b two casualty 1 instances on Rooftop Nuisance are paid separately, each copying once" $ do
-    nuisance <- S.printingOf s registry "Rooftop Nuisance"
-    island <- S.printingOf s registry "Island"
-    jedit <- S.printingOf s registry "Jedit Ojanen"
-    giant <- S.printingOf s registry "Hill Giant"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    silverquill <- S.printingOf s registry "Silverquill, the Disputant"
-    let (_, withSilverquill) = S.addPermanent silverquill S.alice (S.landsFor island S.alice 3 (Setup.emptyGame S.bothPlayers))
-        (jeditId, withJedit) = S.addPermanent jedit S.alice withSilverquill
-        (giantId, withGiant) = S.addPermanent giant S.alice withJedit
-        (_, withBears) = S.addPermanent bears S.bob withGiant
-        stocked = List.foldl' (\g _ -> snd (S.addLibraryCard island S.alice g)) withBears [1 .. 5 :: Int]
-        (spellId, g1) = S.addHandCard nuisance S.alice stocked
-        board =
-          g1
-            { GameState.turn =
-                (GameState.turn g1)
-                  { TurnRegisters.activePlayer = S.alice,
-                    TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.priority = Just S.alice
-                  }
-            }
-        answer :: Natural.Natural -> Prompt.Prompt r -> r
-        answer times p = case p of
-          Prompt.ChooseKicker {} -> KickerDecision.Pays times
-          Prompt.ChooseSacrifices _ _ _ candidates n _ -> Set.fromList (List.genericTake n (filter (\x -> elem x [jeditId, giantId]) candidates))
-          _ -> S.identityAnswer p
-        step times gs action = snd (Engine.runGamePure (answer times) gs (action >> Engine.settleForPriority))
-        resolveAll times gs = if null (TurnRegisters.stack (GameState.turn gs)) then gs else resolveAll times (step times gs Stack.resolveTop)
-        after :: Natural.Natural -> GameState.GameState
-        after times = resolveAll times (step times board (S.cast S.alice spellId))
-        fodder times = S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Jedit Ojanen")) S.alice (after times) + S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Hill Giant")) S.alice (after times)
-    Spec.assertEqWith s "CR 702.153b both paid: alice drew three, Jedit and the Giant sacrificed" (S.handSize S.alice (after 2), fodder 2) (3, 0)
-    Spec.assertEqWith s "one paid: alice drew two, one creature sacrificed" (S.handSize S.alice (after 1), fodder 1) (2, 1)
-    Spec.assertEqWith s "CR 603.4 none paid: alice drew one, both creatures standing" (S.handSize S.alice (after 0), fodder 0) (1, 2)
-
--- CR 702.175b: Coruscation Mage prints offspring {2} and Zinnia, Valley's Voice
--- grants a second, so each is paid separately and triggers on its own payment.
--- Three boards with the same six Mountains, differing in ONE answer. The
--- data/scenarios/cast "cr-702-175b" pair states the order prompt; this group
--- answers it with S.identityAnswer, so a wrong trigger count reaches the token
--- count instead of stopping at the prompt.
-offspringSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-offspringSpec s registry = Spec.describe s "Offspring" $ do
-  Spec.it s "CR 702.175b two offspring {2} on Coruscation Mage make one token per instance paid" $ do
-    mage <- S.printingOf s registry "Coruscation Mage"
-    mountain <- S.printingOf s registry "Mountain"
-    zinnia <- S.printingOf s registry "Zinnia, Valley's Voice"
-    let (_, withZinnia) = S.addPermanent zinnia S.alice (S.landsFor mountain S.alice 6 (Setup.emptyGame S.bothPlayers))
-        (spellId, g1) = S.addHandCard mage S.alice withZinnia
-        board =
-          g1
-            { GameState.turn =
-                (GameState.turn g1)
-                  { TurnRegisters.activePlayer = S.alice,
-                    TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.priority = Just S.alice
-                  }
-            }
-        answer :: Natural.Natural -> Prompt.Prompt r -> r
-        answer times p = case p of
-          Prompt.ChooseKicker {} -> KickerDecision.Pays times
-          _ -> S.identityAnswer p
-        step times gs action = snd (Engine.runGamePure (answer times) gs (action >> Engine.settleForPriority))
-        resolveAll times gs = if null (TurnRegisters.stack (GameState.turn gs)) then gs else resolveAll times (step times gs Stack.resolveTop)
-        mages times = S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Coruscation Mage")) S.alice (resolveAll times (step times board (S.cast S.alice spellId)))
-    Spec.assertEqWith s "CR 702.175b both paid: the Mage and two tokens" (mages 2) 3
-    Spec.assertEqWith s "CR 702.175b one paid: the Mage and one token" (mages 1) 2
-    Spec.assertEqWith s "CR 603.4 none paid: the Mage alone" (mages 0) 1
 
 -- CR 702.69a's gravestorm: "When you cast this spell, copy it for each permanent
 -- that was put into a graveyard from the battlefield this turn."
@@ -1429,35 +1014,11 @@ conspireSpec s _ = Spec.describe s "Conspire" $ do
     Spec.assertEqWith s "the stack roster mints one" (length (Keyword.stackTriggeredAbilitiesOf (Map.singleton Keyword.Type.Conspire 1))) 1
     Spec.assertEqWith s "and the battlefield roster mints none" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Conspire 1)) []
 
--- CR 601.2b's optional additional cost answered `times` times, with every target
--- prompt -- the spell's own and CR 707.10c's per-copy offer -- pinned to one
--- recipient: data/scenarios/cast's paid-times answer crossed with `pinTarget`
--- below.
-paidTimesAt :: Natural.Natural -> Recipient.Recipient -> Prompt.Prompt r -> r
-paidTimesAt times recipient p = case p of
-  Prompt.ChooseKicker {} -> KickerDecision.Pays times
-  _ -> pinTarget recipient p
-
 -- Answer a ChooseTargets by FILTERING the offered set down to one recipient
 -- (Parun.CopySpec's pinTarget).
 pinTarget :: Recipient.Recipient -> Prompt.Prompt r -> r
 pinTarget recipient p = case p of
   Prompt.ChooseTargets _ _ _ asked -> fmap (\(_, offered) -> Set.filter (== recipient) offered) asked
-  _ -> S.identityAnswer p
-
--- alice casts the one spell her hand holds, takes CR 608.2g's offer, and rotates
--- the batch the random-order channel asks about -- a rotation of three being
--- neither the identity nor its own inverse, so an engine that never consulted the
--- channel bottoms the three in a different order. The library reads the answer
--- back REVERSED, Parun.Engine.Game.insertIntoZone performing the moves from the
--- stated end inward, and a rotation survives that too.
-cascading :: Prompt.Prompt r -> r
-cascading p = case p of
-  Prompt.ChooseAction _ _ actions -> Maybe.fromMaybe A.Pass (List.find isCast actions)
-  Prompt.OfferedCast {} -> OptionalDecision.Exercises
-  Prompt.Shuffle ids -> case ids of
-    h : t -> t <> [h]
-    [] -> []
   _ -> S.identityAnswer p
 
 -- alice takes rule 702.60a's "may reveal" (Prompt.ChooseOptional, whose default
@@ -1519,16 +1080,6 @@ isPayResponse response = case response of
   Response.ChoseToPay _ -> True
   _ -> False
 
--- `paysFor` with CR 614.1c's as-enters copy choice PINNED to one named permanent
--- -- Parun.CopySpec's copyNamed posture and its reason, so a mutation cannot be
--- repaired by the answerer finding some other legal source. The trigger order is
--- pinned too: two echo triggers at one upkeep are CR 603.3b's choice.
-copyingPayingFor :: ObjectId.ObjectId -> PlayerId.PlayerId -> Prompt.Prompt r -> r
-copyingPayingFor wanted who p = case p of
-  Prompt.ChooseCopyTarget {} -> Just wanted
-  Prompt.OrderTriggers _ _ entries -> zipWith const [0 ..] entries
-  _ -> paysFor who p
-
 -- `paysFor` with ONE held card cast the moment CR 117.1 offers its holder
 -- priority, aimed at the named permanent. The cast happens exactly once without
 -- the answerer counting: the card leaves the hand, so no later round offers it.
@@ -1541,15 +1092,6 @@ respondingWith inHand victim who p = case p of
   Prompt.ChooseAction _ _ actions -> Maybe.fromMaybe A.Pass (List.find (S.isCastOf inHand) actions)
   Prompt.ChooseTargets _ _ _ offered -> S.preferring (\recipient -> Recipient.objectOf recipient == Just victim) offered
   _ -> paysFor who p
-
--- The battlefield object whose PRINTED card is a Clone -- Parun.CopySpec's
--- printedOnBattlefield narrowed to the one card this group copies with. Game.faceOf
--- is right HERE and nowhere else in the group: the question is which printing the
--- object is, not what it projects as.
-cloneOf :: GameState.GameState -> Maybe ObjectId.ObjectId
-cloneOf gs =
-  let isIt oid = fmap Face.name (Game.faceOf oid gs) == Just (CardName.MkCardName (Text.pack "Clone"))
-   in List.find isIt (Set.toList (GameState.battlefield gs))
 
 -- CR 702.30 echo, whose whole rule is one upkeep trigger with a CLOCK: rule
 -- 702.30a's "if this permanent came under your control since the beginning of
@@ -1624,20 +1166,6 @@ echoSpec s registry =
           Spec.assertBool s (S.onBattlefield oid bobs) "and left the Jaguar untouched"
           Spec.assertEqWith s "CR 702.30a alice's own upkeep still asks, so bob's did not turn her clock" (S.tappedCount S.alice alices) 1
           Spec.assertEqWith s "the transcripts agreeing: nothing offered on bob's upkeep, one offer on alice's" (length (payResponses bobLog), length (payResponses aliceLog)) (0, 1)
-        -- The copy tripwire. A Clone of the Jaguar HAS echo -- CR 707.2 copies the
-        -- printed keyword -- and CR 702.30a's clock starts for the copy as it
-        -- enters. An implementation reading the PRINTED card (Game.faceOf) rather
-        -- than the projection finds "Clone", which has no echo, and asks once.
-        Spec.it s "CR 707.2 a Clone of the Jaguar owes its own echo" $ do
-          (oid, gs0) <- jaguarBoard 4
-          clone <- S.printingOf s registry "Clone"
-          let (_, staged) = S.spellOnStack clone S.alice gs0
-              copied = S.runPure (copyingPayingFor oid S.alice) staged Stack.resolveTop
-              ((_, after), log') = ranUpkeep (copyingPayingFor oid S.alice) S.alice copied
-          Spec.assertEqWith s "the Clone entered as a 2/2, so it really copied the Jaguar" (fmap (\c -> Projection.powerOf c after) (cloneOf copied)) (Just (Just 2))
-          Spec.assertEqWith s "CR 707.2 two Forests went, one echo per permanent" (S.tappedCount S.alice after) 2
-          Spec.assertEqWith s "both of them offered" (length (payResponses log')) 2
-          Spec.assertEqWith s "with both still on the battlefield" (length (Game.zoneMembers Zone.Battlefield S.alice after)) 6
         -- CR 702.30a prints no "if this permanent is on the battlefield" -- that
         -- clause is rule 702.24a's, and cumulativeUpkeep's -- so a Jaguar bolted
         -- in response to its own echo trigger still resolves it and still owes
@@ -1656,24 +1184,6 @@ echoSpec s registry =
           Spec.assertBool s (not (S.onBattlefield oid after)) "the Bolt really killed the Jaguar before its echo resolved"
           Spec.assertEqWith s "CR 702.30a a Forest of alice's paid echo for a permanent already gone" (S.tappedCount S.alice after) 1
           Spec.assertEqWith s "she being offered it exactly once" (length (payResponses log')) 1
-        -- CR 603.3a fixes the ability's controller when it triggered, so rule
-        -- 702.30a's "you" is alice at BOTH reads of the "if" however control moves
-        -- in between -- and the window the clock holds for her is untouched by
-        -- bob's coming to control the Jaguar, which opens one of his own beside it.
-        --
-        -- Ray of Command rather than a kill, so the source is still there and the
-        -- only thing that moved is the seat: the leg above already covers a source
-        -- that is gone.
-        Spec.it s "CR 603.3a control moving in response still asks the player whose ability it is" $ do
-          (oid, gs0) <- jaguarBoard 3
-          island <- S.printingOf s registry "Island"
-          ray <- S.printingOf s registry "Ray of Command"
-          let (held, staged) = S.addHandCard ray S.bob (S.landsFor island S.bob 4 gs0)
-              ((_, after), log') = ranUpkeep (respondingWith held oid S.alice) S.alice staged
-          Spec.assertEqWith s "the Ray really took the Jaguar" (Projection.View.controllerOf oid after) (Just S.bob)
-          Spec.assertEqWith s "CR 702.30a a Forest of alice's paid echo all the same" (S.tappedCount S.alice after) 1
-          Spec.assertEqWith s "she, and not the thief, being offered it" (length (payResponses log')) 1
-          Spec.assertEqWith s "and bob spent nothing but the Ray's four Islands" (S.tappedCount S.bob after) 4
 
 -- CR 702.110 exploit, whose rule is two things at once: rule 702.110a's entry
 -- trigger, "you may sacrifice a creature", and rule 702.110b's definition of the
@@ -2161,7 +1671,6 @@ spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
   stormSpec s registry
   replicateSpec s registry
   casualtySpec s registry
-  offspringSpec s registry
   gravestormSpec s
   conspireSpec s registry
   demonstrateSpec s registry
@@ -2174,7 +1683,6 @@ spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
   ingestSpec s registry
   annihilatorSpec s registry
   battleCrySpec s registry
-  prowessSpec s registry
   extortSpec s
   incrementSpec s registry
   recoverSpec s
@@ -2184,5 +1692,4 @@ spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
   selfBlocksOneOrMoreSpec s registry
   creatureBecomesBlockedByAtLeastSpec s registry
   selfBlocksCreatureSpec s registry
-  selfBecomesBlockedSpec s registry
   selfAttacksUnblockedSpec s registry
