@@ -1352,8 +1352,9 @@ withReach = Map.insertWith max Keyword.Type.Reach 1
 -- PAIRWISE, `cantBeBlockedBy`'s shape: the row's blocker filter is matched in
 -- the ATTACKER's context (Projection.pairwiseContext), so Space Beleren's "only
 -- by creatures in the same sector" compares each blocker with the attacker it
--- would block. Parun.SpaceSculptorSpec's "CR 702.158e Space Beleren's +1 lets a
--- creature be blocked only from its own sector" is the proof.
+-- would block.
+-- data/scenarios/space-sculptor/cr-702-158e-the-plus-1-lets-a-creature-be-blocked-only-from-its-own-sector.json
+-- is the proof.
 storedEvasions :: Set.Set (ObjectId.ObjectId, ObjectId.ObjectId) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
 storedEvasions reaching blockers attackers gs =
   let evading active =
