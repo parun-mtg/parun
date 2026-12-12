@@ -1,0 +1,150 @@
+{
+ "description": "CR 613.4c / 110.5: Copperhoof Vorrac gets +1/+1 for each untapped permanent its controller's opponents control, lands and tapped permanents excluded as counted",
+ "note": "Bob has an untapped Hill Giant and Mountain and a tapped Craw Wurm; carol an untapped Island; alice's own untapped Bears and Forest are not counted, nor is the tapped Wurm. Vorrac is 2/2 plus three: 5/5, and it stays 5/5 when alice taps her own Forest.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Copperhoof Vorrac",
+      "label": "vorrac"
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "abears"
+     },
+     {
+      "card": "Forest",
+      "label": "af"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     },
+     {
+      "card": "Mountain",
+      "label": "mtn"
+     },
+     {
+      "card": "Craw Wurm",
+      "label": "wurm",
+      "tapped": true
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "carol",
+    "battlefield": [
+     {
+      "card": "Island",
+      "label": "isl"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$vorrac",
+     "power": 5,
+     "toughness": 5
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Take": {
+     "action": "ActivateManaAbility $af"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$vorrac",
+     "power": 5,
+     "toughness": 5
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,155 @@
+{
+ "description": "CR 603.2 / 701.6a / 122.1: Chalice of the Void counters any player's spell whose mana value equals its charge counters, and no other",
+ "note": "Chalice holds one charge counter: bob's mana-value-one Raging Goblin is countered, his mana-value-four Hill Giant resolves. Chalice is alice's, so it counts an opponent's spells.",
+ "board": {
+  "active": "bob",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "hand": [],
+    "battlefield": [
+     {
+      "card": "Chalice of the Void",
+      "label": "chalice",
+      "counters": [
+       {
+        "key": {
+         "type": "Named",
+         "value": "charge"
+        },
+        "value": 1
+       }
+      ]
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "manaPool": "RRRRR",
+    "hand": [
+     {
+      "card": "Raging Goblin",
+      "label": "bbears"
+     },
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": {
+    "Cast": {
+     "object": "$bbears"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "Count": {
+     "card": "Raging Goblin",
+     "count": 1,
+     "player": "bob",
+     "zone": "Graveyard"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": {
+    "Cast": {
+     "object": "$giant"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "Count": {
+     "card": "Hill Giant",
+     "count": 1,
+     "player": "bob",
+     "zone": "Battlefield"
+    }
+   }
+  }
+ ]
+}

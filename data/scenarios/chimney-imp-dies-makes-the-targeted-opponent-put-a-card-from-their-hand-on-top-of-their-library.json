@@ -1,0 +1,225 @@
+{
+ "description": "CR 700.4 / 603.10a: Chimney Imp's dies trigger targets one opponent, who puts a card of their choice from hand on top of their library",
+ "note": "Three seats: carol is an opponent too and keeps her hand, so the target matters. Alice shocks her own Imp to kill it.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "manaPool": "R",
+    "hand": [
+     {
+      "card": "Shock",
+      "label": "shock"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Chimney Imp",
+      "label": "imp"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "hand": [
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     },
+     {
+      "card": "Shock",
+      "label": "bshock"
+     }
+    ],
+    "library": [
+     {
+      "card": "Forest"
+     },
+     {
+      "card": "Forest"
+     },
+     {
+      "card": "Forest"
+     }
+    ]
+   },
+   {
+    "name": "carol",
+    "hand": [
+     {
+      "card": "Mountain",
+      "label": "mtn"
+     },
+     {
+      "card": "Island",
+      "label": "isl"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$shock",
+     "targets": [
+      "$imp"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "ChooseTargets": {
+     "target": [
+      "$bob"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseCardInHand",
+     "with": "$bshock"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Chimney Imp",
+     "count": 1,
+     "player": "alice",
+     "zone": "Graveyard"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Zone",
+     "player": "bob",
+     "zone": "Hand",
+     "is": [
+      "$giant"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Zone",
+     "player": "bob",
+     "zone": "Library",
+     "is": [
+      "Shock#2",
+      "Forest",
+      "Forest#2",
+      "Forest#3"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "carol",
+     "zone": "Hand",
+     "card": "Mountain",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "carol",
+     "zone": "Hand",
+     "card": "Island",
+     "count": 1
+    }
+   }
+  }
+ ]
+}

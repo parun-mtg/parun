@@ -1,0 +1,175 @@
+{
+ "description": "CR 603.2 / 510.2 / 613.4c: Banshee's Blade puts a charge counter on itself when its equipped creature deals combat damage, and the creature gets +1/+1 per counter",
+ "note": "Bears are 2/2 with a Blade holding one charge counter, so 3/3 and bob takes 3; the combat damage adds a second counter and the Bears become 4/4. Hill Giant, unequipped, stays 3/3.",
+ "board": {
+  "active": "alice",
+  "step": "DeclareAttackers",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "bears",
+      "ready": true
+     },
+     {
+      "card": "Banshee's Blade",
+      "label": "blade",
+      "attached": "bears",
+      "counters": [
+       {
+        "key": {
+         "type": "Named",
+         "value": "charge"
+        },
+        "value": 1
+       }
+      ]
+     },
+     {
+      "card": "Hill Giant",
+      "label": "giant",
+      "ready": true
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$bears",
+     "power": 3,
+     "toughness": 3
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$bears"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "CombatDamage",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "bob",
+     "life": 17
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "CombatDamage",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Stack",
+     "is": [
+      "trigger of $blade"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "CombatDamage",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "CombatDamage",
+   "player": "alice",
+   "check": {
+    "Counters": {
+     "object": "$blade",
+     "kind": {
+      "type": "Named",
+      "value": "charge"
+     },
+     "count": 2
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "CombatDamage",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$bears",
+     "power": 4,
+     "toughness": 4
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "CombatDamage",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$giant",
+     "power": 3,
+     "toughness": 3
+    }
+   }
+  }
+ ]
+}
