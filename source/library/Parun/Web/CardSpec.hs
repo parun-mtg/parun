@@ -106,6 +106,14 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
       Spec.assertEqWith s "planeswalker" (Web.Card.objectData combat (named walker)) [attr "data-object" "10", attr "data-attacks" "5"]
       Spec.assertEqWith s "blocker" (Web.Card.objectData combat (named blocker)) [attr "data-object" "9", attr "data-blocks" "8"]
 
+    Spec.it s "CR 406.3 names a card back and what a witnessed move left behind as it" $ do
+      let back = (named permanent) {ObjectView.characteristics = Nothing, ObjectView.face = Nothing}
+          exiled = quiet {PlayerView.witnessed = [move spell permanent Zone.Battlefield Zone.Exile]}
+          rendered = Html.toText (Web.Card.tile (Naming.MkNaming Map.empty) exiled (Web.Card.MkCue [] () Nothing []) back)
+      Spec.assertBool s (Text.isInfixOf (Text.pack "class=\"card back") rendered) "the tile is a back"
+      Spec.assertBool s (Text.isInfixOf (Text.pack "data-object=\"5\"") rendered) "it names its object"
+      Spec.assertBool s (Text.isInfixOf (Text.pack "data-from=\"4\"") rendered) "it names what it was"
+
   Spec.describe s "artName" $ do
     let quiet = view {PlayerView.witnessed = [], PlayerView.witnessedLastTurn = []}
         card = ObjectViewSpec.hidden {ObjectView.object = permanent, ObjectView.characteristics = Just ProjectedCharacteristicsSpec.testCharacteristics}

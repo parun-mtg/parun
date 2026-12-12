@@ -107,7 +107,17 @@ data Pointer
 -- its status and stats.
 tile :: Naming.Naming -> PlayerView.PlayerView -> Cue msg -> ObjectView.ObjectView -> Html.Html msg
 tile naming view cue o = case ObjectView.characteristics o of
-  Nothing | Maybe.isNothing (ObjectView.face o) -> Element.button (["card", "back"] <> marks cue <> tapped o) (tap cue) [Element.el "span" ["name"] [] [Element.string "Hidden card"]]
+  -- A back is in a public zone (CR 400.2), its id every seat's, and a move
+  -- in or out of it is witnessed only where every seat saw the card leave
+  -- or arrive (Parun.Engine.Visibility.witnessed): objectData names nothing
+  -- a seat could follow through a hidden zone.
+  Nothing
+    | Maybe.isNothing (ObjectView.face o) ->
+        Element.el
+          "button"
+          (["card", "back"] <> marks cue <> tapped o)
+          ([Element.attr "type" (Text.pack "button"), Element.on "click" (tap cue)] <> objectData view o)
+          [Element.el "span" ["name"] [] [Element.string "Hidden card"]]
   _ ->
     Element.el
       "button"
