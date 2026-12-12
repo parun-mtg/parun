@@ -1,0 +1,69 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Priest of Yawgmoth",
+            "label": "priest-1",
+            "ready": true
+          },
+          {
+            "card": "Priest of Yawgmoth",
+            "label": "priest-2",
+            "ready": true
+          },
+          {
+            "card": "Krark's Thumb",
+            "label": "thumb",
+            "ready": true
+          },
+          {
+            "card": "Crucible of Worlds",
+            "label": "crucible",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Gilded Lotus",
+            "label": "lotus",
+            "ready": true
+          },
+          {
+            "card": "Wurmcoil Engine",
+            "label": "wurmcoil",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 two Priests cannot both sacrifice the one Crucible of Worlds",
+  "note": "Each supply claims only the artifacts that give its yield: {5} is the Crucible's 3 and the Thumb's 2 across two Priests, and {6} would need the Crucible twice. Gilded Lotus costs {5}, Wurmcoil Engine {6}.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $lotus",
+            "ActivateManaAbility $priest-1",
+            "ActivateManaAbility $priest-2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

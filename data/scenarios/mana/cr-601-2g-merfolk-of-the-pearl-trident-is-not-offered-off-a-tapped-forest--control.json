@@ -1,0 +1,53 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Squandered Resources",
+            "label": "squandered",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "land",
+            "ready": true,
+            "tapped": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Merfolk of the Pearl Trident",
+            "label": "merfolk",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2g Merfolk of the Pearl Trident is not offered off a tapped Forest Squandered Resources sacrifices",
+  "note": "CR 106.7 reads the sacrificed land's types, so {U} is offered beside an Island and not beside a Forest, the one difference between the two scenarios. Each land is tapped, so Squandered Resources is the only source.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $squandered"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
