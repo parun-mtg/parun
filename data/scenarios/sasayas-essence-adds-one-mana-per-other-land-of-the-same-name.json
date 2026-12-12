@@ -1,0 +1,29 @@
+{
+  "description": "Sasaya's Essence: a Forest tapped beside two other Forests and a Mountain adds two more {G}, one per other Forest",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Sasaya, Orochi Ascendant", "face": "Sasaya's Essence", "label": "essence"},
+          {"card": "Forest", "label": "f1"},
+          {"card": "Forest", "label": "f2"},
+          {"card": "Forest", "label": "f3"},
+          {"card": "Mountain", "label": "mtn"}
+        ]
+      },
+      {"name": "bob"}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "$essence", "names": ["Sasaya's Essence"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Take": {"action": "ActivateManaAbility $f1"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "alice", "is": [
+      {"manaType": {"type": "Colored", "value": "Green"}, "tags": [{"Supertype": "Basic"}, {"CardType": "Land"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null},
+      {"manaType": {"type": "Colored", "value": "Green"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null},
+      {"manaType": {"type": "Colored", "value": "Green"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}
+    ]}}}
+  ]
+}

@@ -2567,7 +2567,7 @@ componentDemandGrowsWith slot component =
         -- included (Sickening Shoal's "a black card with mana value X").
         CostComponent.MoveCardsFromHand exile -> MoveCardsFromHand.count exile == announced || criterionBounds
         -- One distinct card per reveal out of a finite hand, the arm above's reason.
-        CostComponent.RevealCardsFromHand reveal -> CardsFromHand.count reveal == announced
+        CostComponent.RevealCardsFromHand reveal -> CardsFromHand.count reveal == ObjectCount.Exactly announced
         CostComponent.Behold _ -> False
         CostComponent.BeholdAndExile _ -> False
         CostComponent.MillCards _ -> False
@@ -5754,8 +5754,12 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- Where the cards must share a trait (CR 105.2), DiscardCards' largest group
   -- above, so Illuminated Folio is not offered out of a hand of no shared colour:
   -- the scenario illuminated-folio-is-not-offered-without-two-cards-sharing-a-color.
-  CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand amount criterion sharing) ->
+  CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand (ObjectCount.Exactly amount) criterion sharing) ->
     payableAnnounced amount (\n -> sharingCount sharing (revealFromHandCandidates slots pid oid criterion gs) gs >= n)
+  -- "Reveal your hand" reveals every card there is, so an empty hand pays it,
+  -- the whole-hand discard's reading above; Sasaya, Orochi Ascendant's ruling
+  -- (2005-06-01) asks no land to activate it.
+  CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand ObjectCount.Every _ _) -> True
   -- CR 118.3: payable only if the payer's hand and battlefield together hold at
   -- least `n` objects the criterion admits, RevealCardsFromHand's arm above over
   -- CR 701.4a's two zones at once. What it decides is the OFFER;
@@ -9202,15 +9206,20 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- A shared trait is asked of the chosen cards, DiscardCards' reject-not-repair:
   -- Illuminated Folio's two cards of no common colour are unpaid, the scenario
   -- illuminated-folio-refuses-two-cards-sharing-no-color.
-  CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand amount criterion sharing) -> paidAnnounced amount $ \n -> do
+  --
+  -- Every card, Sasaya, Orochi Ascendant's "Reveal your hand", is the whole pool,
+  -- which `pickDistinct` takes unasked.
+  CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand amount criterion sharing) -> do
     gs <- State.get
-    picked <- pickDistinct (\decider who -> Prompt.ChooseCardInHand decider who oid) pid (revealFromHandCandidates slots pid oid criterion gs) n
-    case picked of
-      Nothing -> pure Payment.Unpaid
-      Just chosen | not (sharesOne sharing chosen gs) -> pure Payment.Unpaid
-      Just chosen -> do
-        Monad.forM_ chosen (revealPaying paidFor pid)
-        pure (Payment.Paid (Binding.paidObjects Binding.revealedCard (Set.fromList (fmap Recipient.ToObject chosen))))
+    let candidates = revealFromHandCandidates slots pid oid criterion gs
+    paidCount amount (Natural.length candidates) $ \n -> do
+      picked <- pickDistinct (\decider who -> Prompt.ChooseCardInHand decider who oid) pid candidates n
+      case picked of
+        Nothing -> pure Payment.Unpaid
+        Just chosen | not (sharesOne sharing chosen gs) -> pure Payment.Unpaid
+        Just chosen -> do
+          Monad.forM_ chosen (revealPaying paidFor pid)
+          pure (Payment.Paid (Binding.paidObjects Binding.revealedCard (Set.fromList (fmap Recipient.ToObject chosen))))
   -- CR 701.4a's two-zone choice through `beholdObjects`: this many distinct
   -- objects out of the payer's hand and the permanents they control taken
   -- together, each revealed where it came out of the hand, and kept revealed

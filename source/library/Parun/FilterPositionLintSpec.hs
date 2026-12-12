@@ -44,6 +44,7 @@ import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Keyword as Keyword.Engine
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Mint as Mint
+import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Target as Target
@@ -195,6 +196,7 @@ import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.LimitUnless as LimitUnless
 import qualified Parun.Types.Lookback as Lookback
+import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSpent as ManaSpent
@@ -1795,11 +1797,17 @@ pooledAtom atom = case atom of
 -- protection quality, Color at AnyObject's Permanents including the candidate
 -- (grantedPooledColor, Empty-Shrine Kannushi), which
 -- Parun.Engine.Keyword.grantedBy bakes in the granter's frame.
+--
+-- A seventh: a printed triggered ability's AddMana count (Sasaya's Essence,
+-- triggeredManaCounts), which both its readers frame by the trigger's
+-- bindings: Parun.Engine.Mana.triggerAdds for a triggered mana ability's yield
+-- and Parun.Engine.Resolve.Arms.Damage's AddMana arm. An activated ability's
+-- is not, Mana.manaOptionsOfGiven reading its count in a bare source context.
 framedNameCounts :: CardSpec.Surveyed -> (Int, Int)
 framedNameCounts card =
   let total wanted = sum (fmap (\(_, f) -> framedNameAtoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.InTargetSlot, CardSpec.SearchFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.SourceHostFramed, CardSpec.InterveningFramed, CardSpec.ClauseGateFramed, CardSpec.StoredPlayerEffectFramed] == wanted) (CardSpec.surveyedFilters card)))
       inside =
-        sum (fmap (framedNameAtoms . atomJson) (discardCostCriteria (CardSpec.surveyedFace card) <> choiceCriteria (CardSpec.surveyedFace card)))
+        sum (fmap (framedNameAtoms . atomJson) (discardCostCriteria (CardSpec.surveyedFace card) <> choiceCriteria (CardSpec.surveyedFace card) <> triggeredManaCounts (CardSpec.surveyedFace card)))
           + sum (fmap (pooledAtoms . atomJson) (castTriggerCriteria (CardSpec.surveyedFace card) <> offerRestrictionCriteria (CardSpec.surveyedFace card)))
           + sum (fmap (\(_, f) -> permanentPoolAtoms (atomJson f)) (filter ((== CardSpec.AffectedSetFramed) . fst) (CardSpec.surveyedFilters card)))
           + grantedPooledColor (CardSpec.surveyedFace card)
@@ -1822,6 +1830,15 @@ grantedPooledColor card = length $ do
 -- Parun.Engine.SourceContext.framedWith answers too.
 permanentPoolAtoms :: Value.Value -> Int
 permanentPoolAtoms = decodedAtoms "Shares" (\atom -> pooledAtom atom && case atom of Filter.Type.Shares _ (Anchor.AnyObject AnchorPool.Permanents _ _) -> True; _ -> False)
+
+-- The Count filters of this face's printed triggered abilities' AddMana counts,
+-- each among cardFilters' Unframed positions.
+triggeredManaCounts :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
+triggeredManaCounts card =
+  do
+    ability <- Face.triggeredAbilities card
+    Effect.AddMana addition <- Modal.allEffects (TriggeredAbility.modal ability)
+    snd <$> CardSpec.quantityFilters (ManaAddition.count addition)
 
 -- The spell filters of this face's printed CR 601.2i cast triggers that count
 -- no casts (no SpellCast.ordinal), each among cardFilters'
@@ -2974,8 +2991,23 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Reflector Mage", 1), -- its stored cast prohibition's filter, against its bounced target
         ("Call to the Kindred", 1), -- its put's filter, CreatureType at AnyPermanent of the host
         ("Twinning Glass", 1), -- its cast offer's restriction, Name at AnySpellCastThisTurn
-        ("Empty-Shrine Kannushi", 1) -- its static protection grant's quality, Color at AnyPermanent
+        ("Empty-Shrine Kannushi", 1), -- its static protection grant's quality, Color at AnyPermanent
+        ("Sasaya, Orochi Ascendant", 1) -- its flipped face's triggered AddMana count, against the tapped land
       ]
+    -- The triggered ability admits it alone: the same AddMana as an activated
+    -- ability's is an offence.
+    sasaya <- S.printingOf s registry "Sasaya, Orochi Ascendant"
+    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
+    let essence = NonEmpty.last (Card.Type.faces (Printing.card sasaya))
+        activatedEssence =
+          essence
+            { Face.triggeredAbilities = [],
+              Face.activatedAbilities = do
+                ability <- Face.activatedAbilities (S.combinedFace sorcerer)
+                trigger <- Face.triggeredAbilities essence
+                pure ability {ActivatedAbility.modal = TriggeredAbility.modal trigger}
+            }
+    Spec.assertEqWith s "Sasaya's Essence's AddMana count in an activated ability is an offence" (framedNameCounts (CardSpec.survey activatedEssence)) (0, 1)
     -- The static grant admits the bare atom alone: the same quality printed as
     -- a keyword is read in the OTHER object's frame, and is an offence.
     kannushi <- S.printingOf s registry "Empty-Shrine Kannushi"
