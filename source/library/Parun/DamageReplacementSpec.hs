@@ -1834,6 +1834,53 @@ harmsWaySpec s registry = Spec.describe s "Harm's Way (CR 614.9, CR 615.7, CR 60
     Spec.assertEqWith s "bob takes nothing" (S.lifeOf S.bob after) (Just 20)
     Spec.assertEqWith s "setup: no row" (countedRedirectRows ready) []
 
+-- ONE prevention effect covering SEVERAL sources in one batch: the two halves of
+-- Comeuppance's shield no scenario check can observe, the recorded prevention
+-- and the count of the rider's damage events. The scenarios under
+-- data/scenarios/damage-replacement/ prove the damage each rider deals.
+-- Comeuppance ({3}{W} Instant, "Prevent all damage that would be dealt to you
+-- and planeswalkers you control this turn by sources you don't control. If
+-- damage from a creature source is prevented this way, Comeuppance deals that
+-- much damage to that creature. If damage from a noncreature source is prevented
+-- this way, Comeuppance deals that much damage to the source's controller" --
+-- Oracle text checked against api.scryfall.com 2026-10-06) is the producer.
+comeuppanceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+comeuppanceSpec s registry = Spec.describe s "Comeuppance (CR 615.5 / 615.13)" $ do
+  -- REAL COMBAT, CR 510.2 being what makes two attackers' hits simultaneous.
+  Spec.it s "CR 615.13 one shield stopping two attackers is ONE prevention holding each source's share" $ do
+    plains <- S.printingOf s registry "Plains"
+    wolfPrinting <- S.printingOf s registry "Armored Wolf-Rider"
+    crocPrinting <- S.printingOf s registry "Catacomb Crocodile"
+    comeuppance <- S.printingOf s registry "Comeuppance"
+    let base = S.landsInPlay plains 4
+        (wolf, g1) = S.addPermanent wolfPrinting S.bob base
+        (croc, g2) = S.addPermanent crocPrinting S.bob g1
+        (unshielded, spellId) = S.handOne comeuppance g2
+        shielded = PreventionSpec.castAndResolve S.identityAnswer unshielded spellId
+        after = S.runCombat PreventionSpec.attackNoBlock (PreventionSpec.bobAttacks shielded)
+    Spec.assertEqWith
+      s
+      "ONE prevention was recorded, holding each source's share"
+      (fmap DamagePrevented.amounts (PreventionSpec.preventionsRecorded after))
+      [Map.fromList [(wolf, Map.singleton (Recipient.ToPlayer S.alice) 4), (croc, Map.singleton (Recipient.ToPlayer S.alice) 3)]]
+  -- Hand-built: no printed card has one creature source deal damage to a player
+  -- and her planeswalker in one batch with a prevented share.
+  Spec.it s "CR 615.5 one creature source over you and your planeswalker is one rider run with the summed share" $ do
+    plains <- S.printingOf s registry "Plains"
+    crocPrinting <- S.printingOf s registry "Catacomb Crocodile"
+    ajani <- S.printingOf s registry "Ajani Steadfast"
+    comeuppance <- S.printingOf s registry "Comeuppance"
+    let base = S.landsInPlay plains 4
+        (croc, g1) = S.addPermanent crocPrinting S.bob base
+        (walker, g2) = S.addPermanent ajani S.alice g1
+        (g3, spellId) = S.handOne comeuppance g2
+        shielded = PreventionSpec.castAndResolve S.identityAnswer g3 spellId
+        hit target n = DamageEvent.MkDamageEvent croc target n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat False
+        (after, _) = strikeAndSettleWith S.identityAnswer shielded [hit (Recipient.ToPlayer S.alice) 3, hit (Recipient.ToPlaneswalker walker) 2]
+        hitsOn oid = fmap DamageEvent.amount (filter (\de -> DamageEvent.target de == Recipient.ToCreature oid) (S.damageEventsOf after))
+    Spec.assertEqWith s "setup: alice's 3 was prevented" (S.lifeOf S.alice after) (Just 20)
+    Spec.assertEqWith s "the Crocodile's 3 at alice and 2 at her planeswalker come back as ONE 5" (hitsOn croc) [5]
+
 -- The names of the cards in a player's graveyard, sorted.
 graveyardNames :: PlayerId.PlayerId -> GameState.GameState -> [CardName.CardName]
 graveyardNames pid gs = List.sort (Maybe.mapMaybe (\oid -> fmap Face.name (Game.faceOf oid gs)) (Game.zoneMembers Zone.Graveyard pid gs))
@@ -1863,3 +1910,4 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
   selflessSquireSpec s registry
   harmsWaySpec s registry
   captainsManeuverSpec s registry
+  comeuppanceSpec s registry

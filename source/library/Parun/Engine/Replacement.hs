@@ -4684,8 +4684,8 @@ printedBy candidate = case candidate of
 -- events", whoever those events were addressed to. A shield over a player and
 -- the permanents they control is the producer that tells the two readings
 -- apart: one source's hits on both run CR 615.5's rider ONCE with that source's
--- total. No scenario check counts the rider's damage events, so nothing proves
--- it (gap #12561).
+-- total, which Parun.DamageReplacementSpec's Comeuppance "come back as ONE 5"
+-- proves by counting the rider's damage events rather than summing them.
 --
 -- The recipients survive as the KEYS of the collapsed amount rather than as part
 -- of the key, because a trigger scoped to one of them still has to read its own
@@ -4713,7 +4713,8 @@ printedBy candidate = case candidate of
 -- data/scenarios/damage-replacement/cr-615-5-one-shield-stopping-two-attackers-deals-each-the-damage-prevented-from.json
 -- proves the rider's per-source read and
 -- data/scenarios/damage-replacement/cr-615-13-one-application-over-two-attackers-fires-once-naming-both.json
--- the trigger's; one record holding both is not proven (gap #12561).
+-- the trigger's, and Parun.DamageReplacementSpec's Comeuppance "ONE prevention
+-- was recorded" the one record holding both.
 groupPreventions :: [Prevention.Prevention] -> [Prevention.Prevention]
 groupPreventions ps =
   let merge (a1, r1) (a2, _) = (Map.unionWith (Map.unionWith (+)) a1 a2, r1)
