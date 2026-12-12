@@ -1,0 +1,139 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "s1",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "s2",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "s3",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "s4",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Archfiend's Vessel",
+            "label": "vessel"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Yawgmoth's Will",
+            "label": "will"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2a a Vessel cast from your graveyard triggers",
+  "final": [
+    {
+      "Count": {
+        "card": "Demon Token",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Archfiend's Vessel",
+        "count": 0,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Archfiend's Vessel",
+        "count": 1,
+        "player": "alice",
+        "zone": "Exile"
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "Demon Token",
+        "power": 5,
+        "toughness": 5
+      }
+    },
+    {
+      "View": {
+        "is": [
+          "Black"
+        ],
+        "object": "Demon Token",
+        "of": "Colors"
+      }
+    },
+    {
+      "Subtypes": {
+        "object": "Demon Token",
+        "subtypes": [
+          "Demon"
+        ]
+      }
+    },
+    {
+      "Keywords": {
+        "count": 1,
+        "keyword": {
+          "type": "Flying"
+        },
+        "object": "Demon Token"
+      }
+    }
+  ],
+  "note": "Archfiend's Vessel: \"When this creature enters, if it entered from your graveyard or you cast it from your graveyard, exile it. If you do, create a 5/5 black Demon creature token with flying.\" Yawgmoth's Will is cast first in both versions, so only the Vessel's origin differs. Cast out of the graveyard (CR 601.2a, 601.2i) it enters from the stack, so only the cast-from half of the clause holds: it is exiled and a 5/5 flying Demon follows.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$s1",
+            "$s2",
+            "$s3"
+          ],
+          "object": "$will"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$s4"
+          ],
+          "object": "$vessel"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
