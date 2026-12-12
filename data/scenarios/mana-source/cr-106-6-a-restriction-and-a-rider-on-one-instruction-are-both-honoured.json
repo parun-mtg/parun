@@ -1,0 +1,156 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Delighted Halfling",
+            "label": "halfling",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Tinybones Joins Up",
+            "label": "tinybones"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "bi1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "bi2",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "bi3",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Cancel",
+            "label": "cancel"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.6 a restriction and a rider on one instruction are both honoured",
+  "final": [
+    {
+      "Count": {
+        "card": "Tinybones Joins Up",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Cancel",
+        "count": 1,
+        "player": "bob",
+        "zone": "Graveyard"
+      }
+    }
+  ],
+  "note": "The Halfling's mana may be spent only on a legendary spell and that spell can't be countered; it pays for Tinybones Joins Up and Cancel counters nothing.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$halfling"
+          ],
+          "object": "$tinybones",
+          "yields": [
+            [
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Black"
+                },
+                "restriction": {
+                  "casts": {
+                    "type": "HasSupertype",
+                    "value": "Legendary"
+                  }
+                },
+                "retention": "Ordinary",
+                "rider": {
+                  "effect": {
+                    "type": "CantBeCountered"
+                  }
+                },
+                "sourceChoices": null,
+                "tags": [
+                  {
+                    "CardType": "Creature"
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$bi1",
+            "$bi2",
+            "$bi3"
+          ],
+          "object": "$cancel"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseTargets": {
+          "targets": []
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

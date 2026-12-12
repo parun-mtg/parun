@@ -81,8 +81,9 @@ uncounterable oid gs = case Game.lookupObject oid gs of
 -- (Parun.Engine.Event.Carry.carryOver), or CR 702.140f onto the permanent a mutating
 -- spell merges with (Parun.Engine.Event.Carry.referTo). That crossing is the whole of
 -- what makes the grant observable: haste on a spell is nothing, and
--- Parun.ManaSourceSpec's and Parun.MutateSpec's Generator Servant cases read the
--- attack rather than the stored row.
+-- the Generator Servant scenario under data/scenarios/mana-source/ and
+-- Parun.MutateSpec's Generator Servant case read the attack rather than the
+-- stored row.
 --
 -- `source` is the object being paid for and not the mana's own source, which
 -- Parun.Types.ManaUnit deliberately does not carry -- mana outlives its source
