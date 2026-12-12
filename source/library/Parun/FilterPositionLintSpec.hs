@@ -2786,6 +2786,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Vexing Arcanix", 3), -- its two moves' ObjectRefs and its damage clause's gate
         ("Booby Trap", 1), -- its trigger condition
         ("Summoner's Bond", 2), -- its trigger condition and its own search
+        ("Spoils of the Vault", 3), -- its reveal's filter and its two moves' ObjectRefs
         ("Kai Winn, Faithless Leader", 2), -- its trigger condition's two disjuncts
         ("Silverquill Silencer", 1), -- its trigger condition
         ("The Clone Saga", 1), -- its delayed trigger's condition, read after the Saga is gone
@@ -3963,6 +3964,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Glistening Oil", 1), -- Forced Adaptation's upkeep put, its counter a -1/-1
         ("Crab Umbra", 1), -- Instill Energy's activated untap
         ("Unscythe, Killer of Kings", 1), -- a dies trigger's departed permanent, its host looked back at (CR 603.10a)
+        ("Scythe of the Wretched", 1), -- Unscythe's dies trigger
         ("Flowstone Embrace", 1), -- Armor of Faith's activated pump
         ("Quiet Disrepair", 1), -- Artificer's Hex's upkeep destruction, as one mode
         ("Second Wind", 2), -- Instill Energy's activated untap, and a tap beside it
