@@ -1,0 +1,84 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Aether Snap",
+      "oracleText": "Remove all counters from all permanents and exile all tokens.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "RemoveCountersAmong",
+                    "value": {
+                      "count": {
+                        "type": "All"
+                      },
+                      "from": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "IsInZone",
+                          "value": "Battlefield"
+                        }
+                      },
+                      "kind": {
+                        "type": "OfAnyKind"
+                      }
+                    }
+                  },
+                  {
+                    "type": "MoveToZone",
+                    "value": {
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "IsToken"
+                            },
+                            {
+                              "type": "IsInZone",
+                              "value": "Battlefield"
+                            }
+                          ]
+                        }
+                      },
+                      "zone": "Exile"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}
