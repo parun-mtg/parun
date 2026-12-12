@@ -505,6 +505,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
         yours = Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
     Spec.assertBool s (Filter.matches self (aura [TargetSlot.required Pool.Creatures Nothing]) creature) "enchant creature, Pacifism's spelling"
     Spec.assertBool s (Filter.matches self (aura [TargetSlot.required Pool.Permanents (Just (Filter.Type.HasCardType CardType.Creature))]) creature) "enchant creature, Celestial Mantle's spelling"
+    Spec.assertBool s (Filter.matches self (aura [(TargetSlot.required Pool.Creatures Nothing) {TargetSlot.asCast = Just Filter.Type.IsTapped}]) creature) "enchant creature, Enthralling Hold's as-cast restriction beside it"
     Spec.assertBool s (not (Filter.matches self (aura [TargetSlot.required Pool.Creatures (Just yours)]) creature)) "enchant creature you control"
     Spec.assertBool s (not (Filter.matches self (aura [TargetSlot.required Pool.Permanents (Just (Filter.Type.HasCardType CardType.Land))]) creature)) "enchant land"
     Spec.assertBool s (Filter.matches self (aura [TargetSlot.required Pool.Permanents (Just (Filter.Type.HasCardType CardType.Land))]) (Filter.Type.HasEnchant CardType.Land)) "enchant land is enchant land"

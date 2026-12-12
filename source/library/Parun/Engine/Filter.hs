@@ -2769,11 +2769,14 @@ protectionQuality keyword = case keyword of
 
 -- CR 702.5a: is this enchant instance "Enchant [card type]" for this type and
 -- nothing more? Either spelling a card writes: the Creatures pool unnarrowed for
--- a creature, or the Permanents pool narrowed by the type alone.
+-- a creature, or the Permanents pool narrowed by the type alone. Only the pool
+-- and filter: an as-cast restriction (Enthralling Hold) is a separate ability
+-- (CR 113.2c), not part of the enchant ability's wording.
 enchantsBare :: CardType.CardType -> TargetSlot.TargetSlot -> Bool
-enchantsBare t slot =
-  slot == TargetSlot.required Pool.Permanents (Just (Filter.HasCardType t))
-    || (t == CardType.Creature && slot == TargetSlot.required Pool.Creatures Nothing)
+enchantsBare t slot = case (TargetSlot.pool slot, TargetSlot.filter slot) of
+  (Pool.Permanents, Just (Filter.HasCardType t')) -> t == t'
+  (Pool.Creatures, Nothing) -> t == CardType.Creature
+  _ -> False
 
 -- CR 702.16a: whether a protection quality is protection from colour `c`: the
 -- literal colour, a chosen one Parun.Engine.Keyword.withChoices baked to it
