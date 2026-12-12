@@ -1,0 +1,155 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "ai1"
+          },
+          {
+            "card": "Island",
+            "label": "ai2"
+          },
+          {
+            "card": "Island",
+            "label": "ai3"
+          },
+          {
+            "card": "Island",
+            "label": "ai4"
+          },
+          {
+            "card": "Island",
+            "label": "ai5"
+          },
+          {
+            "card": "Island",
+            "label": "ai6"
+          },
+          {
+            "card": "Sen Triplets"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Think Twice",
+            "label": "at"
+          }
+        ],
+        "library": [
+          {
+            "card": "Goblin Piker"
+          },
+          {
+            "card": "Goblin Piker"
+          },
+          {
+            "card": "Goblin Piker"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "bi1"
+          },
+          {
+            "card": "Island",
+            "label": "bi2"
+          },
+          {
+            "card": "Island",
+            "label": "bi3"
+          },
+          {
+            "card": "Island",
+            "label": "bi4"
+          },
+          {
+            "card": "Island",
+            "label": "bi5"
+          },
+          {
+            "card": "Island",
+            "label": "bi6"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Think Twice",
+            "label": "bt"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "carol"
+      }
+    ],
+    "step": "Upkeep"
+  },
+  "description": "CR 601.3a Drannith Magistrate stops the cross-hand cast and leaves the own-hand cast alone (control)",
+  "note": "The same board with no Magistrate: Sen Triplets' grant offers alice bob's Think Twice beside her own.",
+  "timeline": [
+    {
+      "do": {
+        "ChooseTargets": {
+          "opponent": [
+            "$bob"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $at",
+            "Cast $bt",
+            "ActivateManaAbility $ai1",
+            "ActivateManaAbility $ai2",
+            "ActivateManaAbility $ai3",
+            "ActivateManaAbility $ai4",
+            "ActivateManaAbility $ai5",
+            "ActivateManaAbility $ai6"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
