@@ -450,7 +450,21 @@ activated context effects a
       let shared = do
             Monad.guard (null choices || not (null components) || maybe False (not . null . ManaCost.unwrap) (Cost.Type.mana (ActivatedAbility.cost a)))
             [printed]
-          cost = Text.intercalate (Text.pack ", ") (shared <> choices)
+          -- CR 602.2b: a choice between costs of mana alone beside a shared cost
+          -- of components alone says the shared cost with each option, "{3}, {T}
+          -- or {U}, {T}" (Crystal Shard).
+          manaOnly c = null (Cost.Type.components c) && maybe False (not . null . ManaCost.unwrap) (Cost.Type.mana c)
+          sharedOnly = not (null components) && maybe True (null . ManaCost.unwrap) (Cost.Type.mana (ActivatedAbility.cost a))
+      alternatives <- case ActivatedAbility.costChoices a of
+        [choice]
+          | sharedOnly,
+            [one, other] <- NonEmpty.toList (CostChoice.unwrap choice),
+            manaOnly one,
+            manaOnly other -> do
+              parts <- traverse (Cost.cost (Target.self context) (Target.keyword context)) [one, other]
+              [Text.intercalate (Text.pack " or ") (fmap (<> Text.pack ", " <> printed) parts)]
+        _ -> [Text.intercalate (Text.pack ", ") (shared <> choices)]
+      let cost = alternatives
       after <- if any Cost.namesSelf components then [effects {Target.self = Text.pack "it"}, effects] else [effects]
       effect <- Effect.modal after (ActivatedAbility.modal a)
       rider <- case ActivatedAbility.restrictions a of

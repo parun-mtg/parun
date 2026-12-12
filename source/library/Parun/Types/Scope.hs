@@ -11,7 +11,7 @@ import qualified Parun.Types.ZonePosition as ZonePosition
 
 -- | What a Parun.Types.Count folds over: a zone's current residents, the event
 -- log, the players themselves, the objects one of the surrounding
--- announcement's slots names, one POSITION in a zone, the permanents as the
+-- announcement's slots names, one POSITION in a zone, a zone as the
 -- turn began, or every zone at once. Seven domains rather than one because the second reads CR 608.2h
 -- last-known information from a stored snapshot, not a live object, the third
 -- folds over candidates CR 109.1 says are not objects at all, the fourth takes
@@ -92,9 +92,9 @@ data Scope keyword
   | -- | CR 401.2 / 404.1: the cards at this position of each library or graveyard
     -- the InZone names; no candidate in an unordered zone.
     InPosition ZonePosition.ZonePosition InZone.InZone
-  | -- | CR 500.12: the permanents as this turn began, seen through
-    -- TurnRegisters.permanentsAsTurnBegan; the Filter says whose.
-    AsTurnBegan
+  | -- | CR 500.12: the InZone's residents as this turn began, seen through
+    -- TurnRegisters.asTurnBegan, which records the battlefield and the hands.
+    AsTurnBegan InZone.InZone
   | -- | CR 400.1: the objects in every zone; the Filter says which -- Tangleweave
     -- Armor's "your commanders", found in all zones (CR 903.3e).
     Anywhere

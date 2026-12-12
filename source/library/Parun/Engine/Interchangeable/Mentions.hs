@@ -1288,7 +1288,7 @@ scopeNames asking x = case x of
   Scope.OverPlayers playerRef -> playerRefNames asking playerRef
   Scope.OverBound _ slotName -> slotNames asking slotName
   Scope.InPosition _position inZone -> inZoneNames asking inZone
-  Scope.AsTurnBegan -> mempty
+  Scope.AsTurnBegan inZone -> inZoneNames asking inZone
   Scope.Anywhere -> mempty
 
 specialActionNames :: (Monoid r) => Asking r -> (card -> r) -> SpecialAction.SpecialAction (Effect.Effect card (GrantedAbility.GrantedAbility card)) -> r

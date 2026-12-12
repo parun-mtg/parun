@@ -392,7 +392,7 @@ counting context c =
           many <- Filter.describe Filter.Plural fallback placed
           [(one, many, ms)]
         -- Power Surge's "lands they controlled at the beginning of this turn".
-        (Aggregation.Members, Scope.AsTurnBegan) -> do
+        (Aggregation.Members, Scope.AsTurnBegan (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) -> do
           p <- Filter.phrase (Filter.Type.And rest) (keyword context)
           (controls', ms) <- controllers >>= \f -> (Text.pack "they control", []) : controllerOf f
           let began = Text.dropWhileEnd (== 's') controls' <> Text.pack "led at the beginning of this turn"

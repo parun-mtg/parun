@@ -20,6 +20,7 @@ codec =
       Arm.nullary "Sector" Trait.Sector,
       Arm.nullary "CreatureType" Trait.CreatureType,
       Arm.nullary "LandType" Trait.LandType,
+      Arm.nullary "ManaValue" Trait.ManaValue,
       Arm.optionalPayload "CardType" (Common.set CardType.codec) Trait.CardType (\x -> case x of Trait.CardType among -> Just among; _ -> Nothing)
     ]
 
@@ -32,4 +33,5 @@ tagOf x = case x of
   Trait.Sector -> "Sector"
   Trait.CreatureType -> "CreatureType"
   Trait.LandType -> "LandType"
+  Trait.ManaValue -> "ManaValue"
   Trait.CardType {} -> "CardType"

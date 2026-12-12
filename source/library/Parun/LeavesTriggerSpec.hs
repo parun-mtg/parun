@@ -24,7 +24,6 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Binding as Binding
-import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Action as Event
 import qualified Parun.Engine.Event.Binding as Event
@@ -93,7 +92,6 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Moved as Moved
-import qualified Parun.Types.MutateSide as MutateSide
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
@@ -547,55 +545,6 @@ dutifulKnowledgeSeekerSpec s registry =
         island <- S.printingOf s registry "Island"
         pure (S.landsInPlay island 3)
    in Spec.describe s "CardsPutIntoZone" $ do
-        -- "Cards": a token is none (CR 111.1). A regression fence, not a proof of
-        -- the card's `Not IsToken`: CR 704.5d has removed the token's library
-        -- incarnation before CR 117.5's scan reads the arrival, so it is
-        -- rejected with or without that filter.
-        Spec.it s "CR 111.1 a token put into a library is no card, and the Seeker stays a 2/2" $ do
-          seeker <- S.printingOf s registry "Dutiful Knowledge Seeker"
-          pikerCard <- S.cardOf s registry "Goblin Piker"
-          lands <- islands
-          let (seekerId, withSeeker) = S.addPermanent seeker S.alice lands
-              (tokenId, gs) = S.addToken pikerCard S.alice withSeeker
-              (settled, after) = settleAfter (Event.changeZone Settle.none tokenId Zone.Library) gs
-          Spec.assertEqWith s "the Seeker is still the printed 2/2" (Projection.powerOf seekerId after, Projection.toughnessOf seekerId after) (Just 2, Just 2)
-          Spec.assertEqWith s "nothing reached the stack" (TurnRegisters.stack (GameState.turn settled)) []
-        -- CR 731.3 puts every component of a merged permanent into the zone, and
-        -- CR 731.2d makes the permanent a token when its topmost component is
-        -- one. Cubwarden {3}{W} (mutate {2}{W}{W}) mutated UNDER alice's Goblin
-        -- token is that permanent: a token on the battlefield, one of whose
-        -- components is a card. The filter has to read each ARRIVAL, not the
-        -- departed token.
-        Spec.it s "CR 731.3 a merged token put into a library still puts its Cubwarden card there, and the Seeker grows" $ do
-          seeker <- S.printingOf s registry "Dutiful Knowledge Seeker"
-          cubwarden <- S.printingOf s registry "Cubwarden"
-          plains <- S.printingOf s registry "Plains"
-          pikerCard <- S.cardOf s registry "Goblin Piker"
-          let white = ManaSymbol.OfType (ManaType.Colored Color.White)
-              mutateCost = ManaCost.MkManaCost [ManaSymbol.Generic 2, white, white]
-              (seekerId, withSeeker) = S.addPermanent seeker S.alice (S.landsFor plains S.alice 4 (Setup.emptyGame S.bothPlayers))
-              (tokenId, withToken) = S.addToken pikerCard S.alice withSeeker
-              (board, spellId) = S.handOne cubwarden withToken
-              main =
-                board
-                  { GameState.turn =
-                      (GameState.turn board)
-                        { TurnRegisters.activePlayer = S.alice,
-                          TurnRegisters.phase = Phase.PrecombatMain,
-                          TurnRegisters.priority = Just S.alice
-                        }
-                  }
-              under :: Prompt.Prompt r -> r
-              under p = case p of
-                Prompt.ChooseCost _ _ _ candidates _ _ -> Maybe.fromMaybe (Cost.firstOffered candidates) (List.find ((== Just mutateCost) . Cost.Type.mana . CandidateCost.cost) candidates)
-                Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((== Just tokenId) . Recipient.objectOf) . snd) sets
-                Prompt.ChooseMutateSide {} -> MutateSide.Under
-                _ -> S.identityAnswer p
-              merged = resolveWholeStack (S.runPure under (S.runPure under main (S.cast S.alice spellId)) (Engine.settleForPriority >> Stack.resolveTop >> Engine.settleForPriority))
-              (_, after) = settleAfter (Event.changeZone Settle.none tokenId Zone.Library) merged
-          Spec.assertEqWith s "CR 731.3 the Cubwarden card entered a library, so the printed 2/2 is a 3/3" (Projection.powerOf seekerId after, Projection.toughnessOf seekerId after) (Just 3, Just 3)
-          Spec.assertBool s (Game.isToken tokenId merged) "CR 731.2d the merged permanent was a token"
-          Spec.assertEqWith s "and the Cubwarden is in alice's library" (fmap S.nameOf (Maybe.mapMaybe (\x -> Game.cardOf x after) (Game.zoneMembers Zone.Library S.alice after))) [S.printingName cubwarden]
         -- CR 603.10a's "an object that all players can see" leaving a HIDDEN
         -- zone. Caustic Exhale {B} Instant, "As an additional cost to cast this
         -- spell, behold a Dragon or pay {1}. Target creature gets -3/-3 until
@@ -654,6 +603,9 @@ dutifulKnowledgeSeekerSpec s registry =
         -- instead." (Oracle checked against Scryfall 2026-10-15.) bob's Nexus is
         -- discarded from his hand as the Seeker is exiled, and is shown as it
         -- leaves.
+        -- Stays in Haskell: no real card exiles the Seeker in the same event as a
+        -- hand's discard (a cost paying both is sequential, so the Seeker would
+        -- still stand), and a scenario has no move for that event.
         Spec.it s "CR 603.10a an exiled Seeker looks back at Nexus of Fate revealed on its way from a hand into a library" $ do
           seeker <- S.printingOf s registry "Dutiful Knowledge Seeker"
           nexus <- S.printingOf s registry "Nexus of Fate"
@@ -758,6 +710,8 @@ dutifulKnowledgeSeekerSpec s registry =
         -- bob's Island card is manifested face down from his library; it goes
         -- into his library in the same event as the Seeker is exiled, so only
         -- the look-back can see it, and only CR 708.9's reveal shows it to alice.
+        -- Stays in Haskell: no real card puts a face-down permanent into a library in
+        -- the event that exiles the Seeker, and a scenario has no such move.
         Spec.it s "CR 708.9 an exiled Seeker looks back at a face-down permanent revealed on its way into a library" $ do
           seeker <- S.printingOf s registry "Dutiful Knowledge Seeker"
           island <- S.printingOf s registry "Island"
@@ -1363,9 +1317,6 @@ promiseOfTomorrowReturnSpec s registry =
       -- Everything in exile by name, whoever owns it -- CR 400.1 makes exile one
       -- shared zone, and the Sentry there is bob's card.
       exiledNames gs = List.sort (Maybe.mapMaybe (\x -> nameOf x gs) (Set.toList (GameState.exile gs)))
-      -- Both graveyards, since CR 400.1 makes the graveyard a per-player zone and
-      -- the Sentry is bob's card.
-      namesInGraveyards gs = List.sort (concatMap (\pid -> Maybe.mapMaybe (\x -> nameOf x gs) (Game.zoneMembers Zone.Graveyard pid gs)) (NonEmpty.toList S.bothPlayers))
       named = CardName.MkCardName . Text.pack
    in Spec.describe s "CR 607.2a Promise of Tomorrow returns the cards it exiled" $ do
         Spec.it s "CR 700.4 whole card: the linked cards come back under alice, the unlinked one stays in exile" $ do
@@ -1405,48 +1356,6 @@ promiseOfTomorrowReturnSpec s registry =
           Spec.assertEqWith s "CR 603.4: nothing was placed on the stack" (length (TurnRegisters.stack (GameState.turn placed))) 0
           Spec.assertBool s (S.onBattlefield promiseId after) "the enchantment is still there"
           Spec.assertEqWith s "and exile is unchanged" (exiledNames after) (fmap named ["Goblin Piker", "Ogre Sentry", "Wall of Stone"])
-        -- CR 607.2b: the SAME resolution, with Rest in Peace on the battlefield
-        -- so that the sacrifice in Promise's own effect list is replaced by an
-        -- exile. That exile is a "direct result of a replacement event caused
-        -- by" Rest in Peace, so the Promise CARD links to Rest in Peace and not
-        -- to the Promise permanent whose ability is resolving; CR 607.2a's link
-        -- is scoped to cards exiled "as a result of an instruction to exile them
-        -- in the first ability", which this is not. Filed against the resolving
-        -- source, the enchantment would return itself to the battlefield out of
-        -- its own exile.
-        --
-        -- Rest in Peace is placed AFTER both deaths, not on the starting board:
-        -- its replacement would otherwise exile the Piker and the Sentry on the
-        -- way to the graveyard, so neither would die, Promise's first ability
-        -- would never trigger, and the linked set would be empty -- which is
-        -- also the control this leg needs, since an over-narrowed fix that filed
-        -- nothing at all would leave the battlefield just as empty of returns.
-        -- Placed rather than cast, so its own "exile all graveyards" trigger
-        -- does not fire and file a second set of arrivals.
-        Spec.it s "CR 607.2b the card Rest in Peace's replacement exiles is linked to IT, not to the resolving enchantment" $ do
-          (promiseId, pikerId, sentryId, wallId, board0) <- board S.bob
-          rip <- S.printingOf s registry "Rest in Peace"
-          let exiled = killIt sentryId (killIt pikerId board0)
-              (ripId, guarded) = S.addPermanent rip S.alice exiled
-              (placed, after) = endStepOf guarded
-          Spec.assertEqWith s "CR 603.4: the ability still triggered" (length (TurnRegisters.stack (GameState.turn placed))) 1
-          Spec.assertBool s (not (S.onBattlefield promiseId after)) "CR 701.21a: the enchantment sacrificed itself"
-          -- The discriminating pair. Under the ambient diff the Promise card is
-          -- filed against its own permanent, so it comes back on the battlefield
-          -- and leaves exile; under CR 607.2b it is Rest in Peace's, so it stays
-          -- in exile beside the decoy and only the two cards Promise itself
-          -- exiled return.
-          Spec.assertEqWith
-            s
-            "only the cards Promise itself exiled returned, and the replaced sacrifice stayed in exile"
-            (controlledNames S.alice after, exiledNames after)
-            (fmap named ["Goblin Piker", "Ogre Sentry", "Rest in Peace"], fmap named ["Promise of Tomorrow", "Wall of Stone"])
-          -- The falsifier: with Rest in Peace out, nothing can be in a graveyard
-          -- at all, so a green result above cannot be a sacrifice that quietly
-          -- went to the graveyard instead of being replaced.
-          Spec.assertEqWith s "CR 614.6: the sacrifice was replaced, so no graveyard holds anything" (namesInGraveyards after) []
-          Spec.assertBool s (Maybe.isJust (Game.lookupObject wallId after)) "and the decoy, which never moved, keeps its id"
-          Spec.assertBool s (S.onBattlefield ripId after) "Rest in Peace itself never moved"
 
 -- The same rule read against what CR 613 does NOT leave behind. CR 122.1a folds
 -- a +1/+1 counter into the object's power and toughness at layer 7c, so a

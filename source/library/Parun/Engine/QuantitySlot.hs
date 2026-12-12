@@ -127,7 +127,7 @@ scopeRefs scope = case scope of
   Scope.OverPlayers ref -> Set.singleton (Left ref)
   Scope.OverBound _ slot -> Set.singleton (Right slot)
   Scope.InPosition _ (InZone.MkInZone _ ref) -> Set.singleton (Left ref)
-  Scope.AsTurnBegan -> Set.empty
+  Scope.AsTurnBegan (InZone.MkInZone _ ref) -> Set.singleton (Left ref)
   Scope.Anywhere -> Set.empty
 
 -- Every slot NAME renameSlots above would rewrite, as a set: `slots`' amount half
@@ -204,7 +204,7 @@ renameScope rename scope = case scope of
   Scope.OverPlayers _ -> scope
   Scope.InHistory _ -> scope
   Scope.InPosition {} -> scope
-  Scope.AsTurnBegan -> scope
+  Scope.AsTurnBegan {} -> scope
   Scope.Anywhere -> scope
 
 -- A scope's reference, rewritten. Every scope that names players takes one; CR
@@ -220,5 +220,5 @@ mapScope f scope = case scope of
   -- nothing here for either baking to rewrite.
   Scope.OverBound {} -> scope
   Scope.InPosition position (InZone.MkInZone zone ref) -> Scope.InPosition position (InZone.MkInZone zone (f ref))
-  Scope.AsTurnBegan -> scope
+  Scope.AsTurnBegan (InZone.MkInZone zone ref) -> Scope.AsTurnBegan (InZone.MkInZone zone (f ref))
   Scope.Anywhere -> scope
