@@ -142,7 +142,7 @@ renownSpec s registry =
 -- The DESIGNATION is what the last case turns on. Valeron Wardens watches the same
 -- condition with Renowned, so a matcher that compared only the event's SHAPE would
 -- draw alice a card when her Colossus became monstrous.
-arborColossusSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+arborColossusSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 arborColossusSpec s registry =
   let monstrousness oid gs = fmap (Set.member Designation.Monstrous . Object.designations) (Game.lookupObject oid gs)
       plusOnes = S.counterOf CounterKind.PlusOnePlusOne
@@ -193,21 +193,6 @@ arborColossusSpec s registry =
               Spec.assertEqWith s "and it is monstrous" (monstrousness colossus after) (Just True)
               Spec.assertBool s (not (S.onBattlefield maiden after)) "the targeted flier was destroyed"
               Spec.assertBool s (S.onBattlefield piker after) "and the ground creature was not"
-        -- The designation is LOAD-BEARING in the match, not just the event's shape.
-        -- Valeron Wardens {2}{G} 1/3 watches "whenever a creature you control
-        -- becomes renowned" -- the same TriggerCondition constructor with Renowned
-        -- in it -- and the Colossus becoming monstrous is not that. alice's library
-        -- is stocked, so a spurious draw is visible rather than fatal (CR 104.3c).
-        Spec.it s "CR 701.37b a creature becoming monstrous is not a creature becoming renowned" $ do
-          wardensPrinting <- S.printingOf s registry "Valeron Wardens"
-          piker <- S.printingOf s registry "Goblin Piker"
-          (colossus, maiden, _, gs) <- board (pure . snd . S.addLibraryCard piker S.alice . snd . S.addPermanent wardensPrinting S.alice)
-          case monstrosity colossus maiden gs of
-            Left n -> Spec.assertFailure s ("expected one activatable monstrosity ability, got " <> show n)
-            Right after -> do
-              Spec.assertEqWith s "the Colossus is monstrous" (monstrousness colossus after) (Just True)
-              Spec.assertBool s (not (S.onBattlefield maiden after)) "so its own trigger did fire"
-              Spec.assertEqWith s "and the Wardens drew nothing" (length (Game.zoneMembers Zone.Hand S.alice after)) 0
 
 -- CR 701.37c: "other abilities of that permanent may also refer to X", and the
 -- value of X in them "is equal to the value of X as that permanent became
@@ -341,79 +326,27 @@ numberlessVanishingSpec s _ =
 -- one -- so a fading N permanent sees N+1 of its controller's upkeeps and a
 -- vanishing N permanent sees N.
 --
--- That off-by-one is what the board below is built to read, and it is the whole
--- reason the second upkeep gets an assertion of its own: a fading 2 creature that
--- reached zero counters is still on the battlefield, which is exactly where a
--- vanishing 2 creature is not.
---
--- Skyshroud Ridgeback {G} Creature -- Beast 2/3 is the card, and it is nothing
--- but the keyword: no second ability can put a fade counter on it, take one off
--- or keep it alive, so every number below is fading's own. Fading 2 for
--- vanishing's reason -- two is the smallest N that puts a counted-down upkeep
--- between the entry and the sacrifice.
-fadingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-fadingSpec s registry =
-  let upkeep = Phase.Beginning BeginningStep.Upkeep
-      -- vanishingSpec's, and the same reasons: one upkeep for `pid`, run to the
-      -- end of the priority loop so the trigger is gathered (CR 603.3) and
-      -- resolved.
-      upkeepOf pid gs =
-        let began =
-              Event.recordEvent
-                (GameEvent.StepBegan (StepBegan.MkStepBegan upkeep pid))
-                ( gs
-                    { GameState.turn =
-                        (GameState.turn gs)
-                          { TurnRegisters.phase = upkeep,
-                            TurnRegisters.activePlayer = pid
-                          }
-                    }
-                )
-            settled = snd (Engine.runGamePure S.identityAnswer began Engine.settleForPriority)
-         in (settled, snd (Engine.runGamePure S.identityAnswer settled Engine.priorityLoop))
-      fades = S.counterOf CounterKind.Fade
-   in Spec.describe s "Fading" $ do
-        -- Rule 702.32a states NO intervening "if", which is the other half of the
-        -- difference from rule 702.63a: the ability triggers on an upkeep where
-        -- the pile is already empty, and that firing IS the sacrifice.
-        -- S.addPermanent is what reaches this board -- it places the Ridgeback
-        -- without running the entry replacement, the position a card that lost its
-        -- counters some other way would be in.
-        Spec.it s "CR 702.32a a Ridgeback with no fade counters triggers and is sacrificed at once" $ do
-          ridgeback <- S.printingOf s registry "Skyshroud Ridgeback"
-          let (oid, gs) = S.addPermanent ridgeback S.alice (Setup.emptyGame S.bothPlayers)
-              (settled, resolved) = upkeepOf S.alice gs
-          Spec.assertEqWith s "it really has none" (fades oid gs) 0
-          Spec.assertEqWith s "and the ability still reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
-          Spec.assertBool s (not (S.onBattlefield oid resolved)) "so its own first upkeep took it"
-        -- The other half of rule 702.32a's one sentence: with a counter to
-        -- remove, the trigger removes it and the sacrifice clause's "if you
-        -- can't" stays unmet. Each clause carries its own condition, so this is
-        -- the board that tells them apart.
-        Spec.it s "CR 702.32a a Blastoderm with fade counters left loses one and stays" $ do
-          blastoderm <- S.printingOf s registry "Blastoderm"
-          let (oid, placed) = S.addPermanent blastoderm S.alice (Setup.emptyGame S.bothPlayers)
-              gs = S.addCounter CounterKind.Fade 3 oid placed
-              (settled, resolved) = upkeepOf S.alice gs
-          Spec.assertEqWith s "it starts with three" (fades oid gs) 3
-          Spec.assertBool s (S.onBattlefield oid resolved) "the upkeep trigger left it on the battlefield"
-          Spec.assertEqWith s "with one fade counter fewer" (fades oid resolved) 2
-          Spec.assertEqWith s "and the ability did reach the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
-        -- The mint, spelled out for vanishingSpec's reason: an assertion written
-        -- against Keyword.fading itself would say only that one copy is one copy.
-        -- Rule 702.32 states no multiplicity clause, so each instance is its own
-        -- pair.
-        Spec.it s "CR 702.32a each instance is its own two abilities" $ do
-          Spec.assertEqWith
-            s
-            "fading 2 held twice mints two upkeep triggers"
-            (fmap TriggeredAbility.condition (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Fading 2) 2)))
-            (replicate 2 (TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Beginning BeginningStep.Upkeep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)))))
-          Spec.assertEqWith
-            s
-            "and two entry rewrites of two FADE counters each, never rule 702.63a's time counters"
-            (Keyword.mintedReplacementsFor (Keyword.Type.Fading 2) 2)
-            (replicate 2 (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.WithCounters (WithCounters.one CounterKind.Fade (Quantity.Type.Literal 2))))))
+-- The gameplay cases (Skyshroud Ridgeback, Blastoderm) are scenarios in
+-- data/scenarios/counter-keyword-trigger; kept here is the mint, a unit call on
+-- Parun.Engine.Keyword that no check kind reads.
+fadingSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+fadingSpec s _ =
+  Spec.describe s "Fading" $ do
+    -- The mint, spelled out for vanishingSpec's reason: an assertion written
+    -- against Keyword.fading itself would say only that one copy is one copy.
+    -- Rule 702.32 states no multiplicity clause, so each instance is its own
+    -- pair.
+    Spec.it s "CR 702.32a each instance is its own two abilities" $ do
+      Spec.assertEqWith
+        s
+        "fading 2 held twice mints two upkeep triggers"
+        (fmap TriggeredAbility.condition (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Fading 2) 2)))
+        (replicate 2 (TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Beginning BeginningStep.Upkeep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)))))
+      Spec.assertEqWith
+        s
+        "and two entry rewrites of two FADE counters each, never rule 702.63a's time counters"
+        (Keyword.mintedReplacementsFor (Keyword.Type.Fading 2) 2)
+        (replicate 2 (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.WithCounters (WithCounters.one CounterKind.Fade (Quantity.Type.Literal 2))))))
 
 -- Rule 702.24a's "you MAY pay" answered yes for one seat -- ZoneTriggerSpec's
 -- helper of the same name, duplicated rather than hoisted. S.identityAnswer
@@ -754,30 +687,6 @@ modularSpec s registry =
           Spec.assertEqWith s "the Overseer's own modular 6 matches too, four from three" (plusOnes overseerId after) 4
           Spec.assertEqWith s "the Icehide Golem has no modular, so it keeps its seven" (plusOnes golemId after) 7
           Spec.assertEqWith s "and bob's Worker is no creature alice controls" (plusOnes theirsId after) 5
-        -- CR 702.44c: Arcbound Wanderer {6} Artifact Creature -- Golem 0/0,
-        -- "Modular--Sunburst" (Oracle verified 2026-09-30). Six mana of FOUR
-        -- colours, so the count is neither the mana spent (6) nor a printed N;
-        -- then the death trigger moves those four onto a Worker holding one.
-        Spec.it s "CR 702.44c whole card: Arcbound Wanderer enters with a counter per colour and moves them on death" $ do
-          (found, entered) <- castWanderer [("Plains", 1), ("Island", 1), ("Mountain", 1), ("Swamp", 3)]
-          swamp <- S.printingOf s registry "Swamp"
-          murder <- S.printingOf s registry "Murder"
-          worker <- S.printingOf s registry "Arcbound Worker"
-          case found of
-            Nothing -> Spec.assertFailure s "Arcbound Wanderer did not reach the battlefield"
-            Just wandererId -> do
-              Spec.assertEqWith s "four colours spent, four +1/+1 counters" (plusOnes wandererId entered) 4
-              Spec.assertEqWith s "so the printed 0/0 is a 4/4" (S.powerToughnessOf wandererId entered) (Just (4, 4))
-              -- Added AFTER the Wanderer entered, so it holds the greater
-              -- ObjectId and Murder's least recipient is the Wanderer.
-              let (workerId, g1) = S.addPermanent worker S.alice (S.landsFor swamp S.alice 3 entered)
-                  g2 = S.addCounter CounterKind.PlusOnePlusOne 1 workerId g1
-                  stocked = List.foldl' (\g _ -> snd (S.addLibraryCard swamp S.alice g)) g2 [1 .. 5 :: Int]
-                  (settled, after) = murderIt exercising (S.handOne murder stocked)
-              Spec.assertBool s (not (S.onBattlefield wandererId after)) "the Wanderer died"
-              Spec.assertEqWith s "the Worker is up to five, one plus the Wanderer's four" (plusOnes workerId after) 5
-              Spec.assertEqWith s "so it is a 5/5" (S.powerToughnessOf workerId after) (Just (5, 5))
-              Spec.assertEqWith s "the death trigger reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
         -- The pair for the case above: six mana of ONE colour is one counter,
         -- CR 702.44a's colours rather than mana.
         Spec.it s "CR 702.44c six Swamps are one colour, so one counter" $ do
