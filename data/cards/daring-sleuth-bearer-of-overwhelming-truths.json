@@ -68,6 +68,9 @@
       }
     },
     {
+      "colorIndicator": [
+        "Blue"
+      ],
       "keywords": [
         {
           "type": "Prowess"

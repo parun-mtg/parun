@@ -152,7 +152,7 @@
         }
       ],
       "colorIndicator": [
-        "White"
+        "Red"
       ],
       "name": "Incited Rabble",
       "oracleText": "This creature attacks each combat if able.\n{2}: This creature gets +1/+0 until end of turn.",

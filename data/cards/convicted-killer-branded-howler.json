@@ -112,6 +112,9 @@
       }
     },
     {
+      "colorIndicator": [
+        "Red"
+      ],
       "name": "Branded Howler",
       "oracleText": "At the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
       "power": {
