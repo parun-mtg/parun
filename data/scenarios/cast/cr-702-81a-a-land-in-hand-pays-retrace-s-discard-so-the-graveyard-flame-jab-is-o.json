@@ -1,0 +1,54 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "m0",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Flame Jab",
+            "label": "jab"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Mountain",
+            "label": "hm"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.81a a land in hand pays retrace's discard, so the graveyard Flame Jab is offered",
+  "note": "One Mountain on every board, so the only thing a negative can turn on is the card in hand.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "PlayLand $hm",
+            "Cast $jab",
+            "ActivateManaAbility $m0"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
