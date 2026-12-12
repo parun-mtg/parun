@@ -3079,9 +3079,11 @@ protectionFromEach = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Etch
 -- which any subset of the domain satisfies. Council Guardian's per-colour
 -- grants, each gated on that colour's votes, are listed the same way, and so
 -- are Akroma, Angel of Wrath Avatar's, two branches of a random group, and
--- Eight-and-a-Half-Tails Avatar's five, one drawn at random.
+-- Eight-and-a-Half-Tails Avatar's five, one drawn at random. Pristine Angel's
+-- "from artifacts and from each color" is a list (CR 702.16g) whose second
+-- member is a whole domain.
 protectionListed :: Set.Set CardName.CardName
-protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma, Angel of Fury", "Akroma, Angel of Wrath", "Akroma, Angel of Wrath Avatar", "Akroma's Memorial", "Animar, Soul of Elements", "Auriok Champion", "Blood Baron of Vizkopa", "Council Guardian", "Eight-and-a-Half-Tails Avatar", "Great Sable Stag", "Mirran Crusader", "Oversoul of Dusk", "Paladin en-Vec", "Phyrexian Crusader", "Sphinx of the Steel Wind", "Stillmoon Cavalier", "Sword of Body and Mind", "Sword of Feast and Famine", "Sword of Forge and Frontier", "Sword of Light and Shadow", "Sword of Once and Future", "Sword of War and Peace", "Sword of Wealth and Power", "Ureni, the Song Unending"])
+protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma, Angel of Fury", "Akroma, Angel of Wrath", "Akroma, Angel of Wrath Avatar", "Akroma's Memorial", "Animar, Soul of Elements", "Auriok Champion", "Blood Baron of Vizkopa", "Council Guardian", "Eight-and-a-Half-Tails Avatar", "Great Sable Stag", "Mirran Crusader", "Oversoul of Dusk", "Paladin en-Vec", "Phyrexian Crusader", "Pristine Angel", "Sphinx of the Steel Wind", "Stillmoon Cavalier", "Sword of Body and Mind", "Sword of Feast and Famine", "Sword of Forge and Frontier", "Sword of Light and Shadow", "Sword of Once and Future", "Sword of War and Peace", "Sword of Wealth and Power", "Ureni, the Song Unending"])
 
 -- The qualities of each protection group a face prints: its own keywords, each
 -- static ability's grants, and every grant its resolution effects make.

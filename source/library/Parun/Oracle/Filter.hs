@@ -344,7 +344,10 @@ disjunction joining ps
             Inclusive -> ("and/or", "and/or")
             Conjoined -> ("and", "and")
       singulars <- traverse (describe Singular (MkNoun Text.empty Nothing)) ps
-      let bare p = null (adjectives p) && null (qualifiers p)
+      -- Adjectives alone keep the plural unambiguous: "artifact creatures and
+      -- black creatures" (Purge), where "creatures you control and
+      -- planeswalkers" would attach its qualifier to the last noun only.
+      let bare p = null (qualifiers p)
           plurals = traverse (Maybe.listToMaybe . describe Plural (MkNoun Text.empty Nothing)) ps
       [noun (Prose.listing one' singulars) (Monad.mfilter (const (all bare ps)) (fmap (Prose.listing many') plurals))]
   | otherwise = []
