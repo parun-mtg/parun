@@ -1,0 +1,104 @@
+{
+  "description": "CR 202.3 a mana value 2 creature card in the graveyard is a legal target of \"mana value 2 or less\", making the return mode a third choosable mode",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "i1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i2",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i3",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "plains",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Ojutai's Command",
+            "label": "oc",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Goblin Piker"
+          }
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$oc",
+          "modes": [
+            1,
+            3
+          ],
+          "mana": [
+            "$i1",
+            "$i2",
+            "$i3",
+            "$plains"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseModes",
+            "offer": {
+              "source": "Ojutai's Command",
+              "names": [
+                "Return target creature card with mana value 2 or less from your graveyard to the battlefield.",
+                "You gain 4 life.",
+                "Draw a card."
+              ],
+              "least": 2,
+              "most": 2,
+              "among": [
+                0,
+                1,
+                3
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

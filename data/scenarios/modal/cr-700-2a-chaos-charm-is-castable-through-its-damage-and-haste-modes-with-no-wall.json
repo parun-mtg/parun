@@ -1,0 +1,96 @@
+{
+  "description": "CR 700.2a a mode with no legal target cannot be chosen, so Chaos Charm is castable with no Wall on the board and offers only its other two modes (CR 601.2c)",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "mountain",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Chaos Charm",
+            "label": "charm",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "ready": true
+          }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "is": [
+            "Pass",
+            "Cast $charm",
+            "ActivateManaAbility $mountain"
+          ],
+          "player": "alice"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$charm",
+          "modes": [
+            1
+          ],
+          "mana": [
+            "$mountain"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseModes",
+            "offer": {
+              "source": "Chaos Charm",
+              "names": [
+                "Chaos Charm deals 1 damage to target creature.",
+                "Target creature gains haste until end of turn."
+              ],
+              "least": 1,
+              "most": 1,
+              "among": [
+                1,
+                2
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}
