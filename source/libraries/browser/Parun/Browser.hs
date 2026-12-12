@@ -91,14 +91,17 @@ mount = do
   listen =<< wrap (dispatch page)
   pure page
 
--- | Brings the page to the view, its version the next: the patches from the
--- last one, or the whole view the first time.
+-- | Brings the page to the view, its version the next unless nothing changed
+-- (Wire.nextVersion): the patches from the last one, or the whole view the
+-- first time. Patches are sent even when there are none, which tells the page
+-- the tap it shows busy is answered.
 display :: Page msg -> Html.Html msg -> IO ()
 display page html = do
   before <- IORef.readIORef $ shown page
-  let version = maybe 1 ((+ 1) . fst) before
+  let ps = maybe (Seq.singleton $ Patch.MkReplace Seq.empty html) ((\x -> Diff.diff x html) . snd) before
+      version = Wire.nextVersion (fmap fst before) ps
   IORef.writeIORef (shown page) $ Just (version, html)
-  json <- Exception.evaluate . Wire.patches version $ maybe (Seq.singleton $ Patch.MkReplace Seq.empty html) ((\x -> Diff.diff x html) . snd) before
+  json <- Exception.evaluate $ Wire.patches version ps
   applyJson $ Prim.toJSString json
 
 -- | The next event the shown view's handlers take, waiting for one.

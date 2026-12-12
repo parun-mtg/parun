@@ -40,6 +40,21 @@ spec s = Spec.describe s "Parun.Slug" $ do
     Spec.it s "collapses runs of underscores" $ do
       Spec.assertEq s (Slug.fromText $ Text.pack "__") . Slug.UnsafeSlug $ Text.pack "_"
 
+    Spec.it s "collapses runs of underscores between words" $ do
+      Spec.assertEq s (Slug.fromText $ Text.pack "a__b-c") . Slug.UnsafeSlug $ Text.pack "a_b-c"
+
+    Spec.it s "keeps a slug" $ do
+      Spec.assertEq s (Slug.fromText $ Text.pack "a_b-c-1") . Slug.UnsafeSlug $ Text.pack "a_b-c-1"
+
+    Spec.it s "collapses runs of hyphens" $ do
+      Spec.assertEq s (Slug.fromText $ Text.pack "a--b") . Slug.UnsafeSlug $ Text.pack "a-b"
+
+    Spec.it s "strips leading hyphens" $ do
+      Spec.assertEq s (Slug.fromText $ Text.pack "-a") . Slug.UnsafeSlug $ Text.pack "a"
+
+    Spec.it s "strips trailing hyphens" $ do
+      Spec.assertEq s (Slug.fromText $ Text.pack "a-") . Slug.UnsafeSlug $ Text.pack "a"
+
     Spec.it s "strips apostrophes" $ do
       Spec.assertEq s (Slug.fromText $ Text.pack "Serpent's Gift") . Slug.UnsafeSlug $ Text.pack "serpents-gift"
 

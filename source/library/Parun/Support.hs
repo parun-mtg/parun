@@ -568,6 +568,7 @@ fixtureRegistry reference =
     { Registry.fetchCard = \name -> pure (Right (List.find ((== name) . nameOf) reference)),
       Registry.cards = pure (Right reference),
       Registry.printings = PrintingTable.empty,
+      Registry.firstPrinted = Map.empty,
       Registry.stickerSheets = Map.empty
     }
 
