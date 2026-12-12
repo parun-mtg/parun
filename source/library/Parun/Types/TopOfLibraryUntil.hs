@@ -18,8 +18,9 @@ import qualified Parun.Types.SideDeck as SideDeck
 -- until the sum reaches 4.
 --
 -- Parun.Types.TopOfLibrary carries the same `player` and `count` and no Filter,
--- and that Filter is the whole difference between them: both name a prefix of
--- the pile from its head, one measured in CARDS and one in MATCHES. The Filter is
+-- and that Filter is the difference that matters: both name a prefix of
+-- the pile from its head, one measured in CARDS and one in MATCHES (and, given a
+-- cap, in cards too, whichever ends first). The Filter is
 -- matched against each card's own projection as the walk reaches it (CR 608.2c),
 -- so a library holding fewer matches than the count gives up all of it (CR
 -- 609.3).
@@ -37,6 +38,10 @@ data TopOfLibraryUntil = MkTopOfLibraryUntil
     -- an unevaluable or negative weight adds nothing (CR 107.2, 107.1b).
     weight :: Quantity.Quantity,
     count :: Quantity.Quantity,
+    -- | Nothing for no limit; otherwise the number of CARDS that also ends the
+    -- walk, whichever comes first (Thought Dissector's "until an artifact card or
+    -- X cards are revealed"), clamped to zero like the count.
+    cap :: Maybe Quantity.Quantity,
     -- | Nothing for the library; a side deck's top otherwise (CR 901.3 / 311.7:
     -- The Fertile Lands of Saulvinia's "until you reveal a plane card").
     deck :: Maybe SideDeck.SideDeck

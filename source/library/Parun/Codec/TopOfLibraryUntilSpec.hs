@@ -32,6 +32,7 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibraryUntil" $ do
             TopOfLibraryUntil.filter = Filter.Not (Filter.HasCardType CardType.Land),
             TopOfLibraryUntil.weight = Quantity.Literal 1,
             TopOfLibraryUntil.count = Quantity.Literal 1,
+            TopOfLibraryUntil.cap = Nothing,
             TopOfLibraryUntil.deck = Nothing
           }
       )
@@ -47,6 +48,7 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibraryUntil" $ do
             TopOfLibraryUntil.filter = Filter.HasCardType CardType.Land,
             TopOfLibraryUntil.weight = Quantity.Literal 1,
             TopOfLibraryUntil.count = Quantity.InSlot (SlotName.MkSlotName (Text.pack "X")),
+            TopOfLibraryUntil.cap = Nothing,
             TopOfLibraryUntil.deck = Nothing
           }
       )
@@ -62,10 +64,27 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibraryUntil" $ do
             TopOfLibraryUntil.filter = Filter.And [],
             TopOfLibraryUntil.weight = Quantity.Measure Measure.ManaValue,
             TopOfLibraryUntil.count = Quantity.Literal 4,
+            TopOfLibraryUntil.cap = Nothing,
             TopOfLibraryUntil.deck = Nothing
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"filter\":{\"type\":\"And\",\"value\":[]},\"weight\":{\"type\":\"Measure\",\"value\":\"ManaValue\"},\"count\":{\"type\":\"Literal\",\"value\":4}} "
+  -- Thought Dissector's "until an artifact card or X cards are revealed,
+  -- whichever comes first": the cap in cards beside the one match.
+  Spec.it s "MkTopOfLibraryUntil carries the cap Thought Dissector needs" $
+    Common.assertCodec
+      s
+      TopOfLibraryUntil.codec
+      ( TopOfLibraryUntil.MkTopOfLibraryUntil
+          { TopOfLibraryUntil.player = PlayerRef.Relative PlayerRelation.You,
+            TopOfLibraryUntil.filter = Filter.HasCardType CardType.Artifact,
+            TopOfLibraryUntil.weight = Quantity.Literal 1,
+            TopOfLibraryUntil.count = Quantity.Literal 1,
+            TopOfLibraryUntil.cap = Just (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X"))),
+            TopOfLibraryUntil.deck = Nothing
+          }
+      )
+      " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"},\"count\":{\"type\":\"Literal\",\"value\":1},\"cap\":{\"type\":\"InSlot\",\"value\":\"X\"}} "
   -- The filter is what a MATCH is, so a ref without one names a walk that never
   -- stops: a decode failure rather than a library taken whole.
   Spec.it s "a walk with no filter is rejected" $
@@ -89,6 +108,7 @@ spec s = Spec.describe s "Parun.Codec.TopOfLibraryUntil" $ do
             TopOfLibraryUntil.filter = Filter.HasCardType CardType.Plane,
             TopOfLibraryUntil.weight = Quantity.Literal 1,
             TopOfLibraryUntil.count = Quantity.Literal 1,
+            TopOfLibraryUntil.cap = Nothing,
             TopOfLibraryUntil.deck = Just SideDeck.Planar
           }
       )

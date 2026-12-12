@@ -12,7 +12,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 
 -- | The payload of Parun.Types.PlayerEffect's ModifyCost arm: CR 601.2f's
--- increase, reduction or additional cost, applied by a CR 613.11 effect to the
+-- increase, reduction, additional cost or floor, applied by a CR 613.11 effect to the
 -- spells or the activations its subject names (Thalia, Sapphire Medallion,
 -- Drought, Oppressive Rays, Heartstone, Brutal Suppression).
 --
