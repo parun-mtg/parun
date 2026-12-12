@@ -1,0 +1,145 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "s1",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "s2",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "s3",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "s4",
+            "ready": true
+          },
+          {
+            "card": "Goblin Brawler",
+            "label": "brawler",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Champion of the Weird",
+            "label": "champion"
+          },
+          {
+            "card": "Goblin Piker"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Wall of Stone",
+            "label": "wall",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 701.68a Pay 1 life, Blight 2: target opponent blights 2",
+  "final": [
+    {
+      "Life": {
+        "life": 19,
+        "player": "alice"
+      }
+    },
+    {
+      "Counters": {
+        "count": 2,
+        "kind": {
+          "type": "MinusOneMinusOne"
+        },
+        "object": "$wall"
+      }
+    },
+    {
+      "Counters": {
+        "count": 2,
+        "kind": {
+          "type": "MinusOneMinusOne"
+        },
+        "object": "Champion of the Weird"
+      }
+    },
+    {
+      "Count": {
+        "card": "Goblin Brawler",
+        "count": 1,
+        "player": "alice",
+        "zone": "Exile"
+      }
+    }
+  ],
+  "note": "Two Goblins in reach, the Brawler on the battlefield and a Piker in hand, so the behold is a real choice; the Brawler is exiled. The blight's creature choices are bob's Wall of Stone and, for alice's cost, the Champion alone.",
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseBehold",
+          "with": "$brawler"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$s1",
+            "$s2",
+            "$s3",
+            "$s4"
+          ],
+          "object": "$champion"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "object": "Champion of the Weird"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -1,0 +1,134 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "s1",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "March of Wretched Sorrow",
+            "label": "march"
+          },
+          {
+            "card": "Bog Wraith"
+          },
+          {
+            "card": "Bog Wraith"
+          },
+          {
+            "card": "Raging Goblin"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2b March of Wretched Sorrow asks its count before X, and X's bound reads the count",
+  "final": [
+    {
+      "Count": {
+        "card": "Hill Giant",
+        "count": 1,
+        "player": "bob",
+        "zone": "Graveyard"
+      }
+    },
+    {
+      "Count": {
+        "card": "Bog Wraith",
+        "count": 2,
+        "player": "alice",
+        "zone": "Exile"
+      }
+    }
+  ],
+  "note": "One Swamp, two black cards and a red one in hand: the count is bounded by the two black cards, and X's bound then reads the count announced, {X}{B} less {4} paying up to X = 4 off one Swamp.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "ChooseX",
+            "offer": {
+              "source": "March of Wretched Sorrow",
+              "variable": "exiledCount",
+              "least": 0,
+              "greatest": 2
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseX",
+          "with": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "ChooseX",
+            "offer": {
+              "source": "March of Wretched Sorrow",
+              "variable": "X",
+              "least": 0,
+              "greatest": 4
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$s1"
+          ],
+          "object": "$march",
+          "x": 4
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

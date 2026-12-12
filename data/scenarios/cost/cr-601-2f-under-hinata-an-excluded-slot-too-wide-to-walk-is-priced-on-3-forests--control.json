@@ -1,0 +1,198 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "l1",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "l2",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "l3",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "pk1",
+            "ready": true
+          },
+          {
+            "attached": "pk1",
+            "card": "Holy Strength",
+            "label": "hs1",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "pk2",
+            "ready": true
+          },
+          {
+            "attached": "pk2",
+            "card": "Holy Strength",
+            "label": "hs2",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "pk3",
+            "ready": true
+          },
+          {
+            "attached": "pk3",
+            "card": "Holy Strength",
+            "label": "hs3",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "pk4",
+            "ready": true
+          },
+          {
+            "attached": "pk4",
+            "card": "Holy Strength",
+            "label": "hs4",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "pk5",
+            "ready": true
+          },
+          {
+            "attached": "pk5",
+            "card": "Holy Strength",
+            "label": "hs5",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "pk6",
+            "ready": true
+          },
+          {
+            "attached": "pk6",
+            "card": "Holy Strength",
+            "label": "hs6",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "pk7",
+            "ready": true
+          },
+          {
+            "attached": "pk7",
+            "card": "Holy Strength",
+            "label": "hs7",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "pk8",
+            "ready": true
+          },
+          {
+            "attached": "pk8",
+            "card": "Holy Strength",
+            "label": "hs8",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "pk9",
+            "ready": true
+          },
+          {
+            "attached": "pk9",
+            "card": "Holy Strength",
+            "label": "hs9",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "pk10",
+            "ready": true
+          },
+          {
+            "attached": "pk10",
+            "card": "Holy Strength",
+            "label": "hs10",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "pk11",
+            "ready": true
+          },
+          {
+            "attached": "pk11",
+            "card": "Holy Strength",
+            "label": "hs11",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "pk12",
+            "ready": true
+          },
+          {
+            "attached": "pk12",
+            "card": "Holy Strength",
+            "label": "hs12",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Graceful Takedown",
+            "label": "takedown"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Hinata, Dawn-Crowned",
+            "label": "hinata",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2f under Hinata an excluded slot too wide to walk subset by subset is priced exactly (3 Forests)",
+  "note": "Twelve enchanted Goblin Pikers are 4096 subsets of the first slot, one class to the gate, and the \"other\" slot excludes its sibling by membership alone: the cheapest aiming, bob's Hinata alone, costs {2}{G}, which three Forests pay and two do not.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $takedown",
+            "ActivateManaAbility $l1",
+            "ActivateManaAbility $l2",
+            "ActivateManaAbility $l3"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

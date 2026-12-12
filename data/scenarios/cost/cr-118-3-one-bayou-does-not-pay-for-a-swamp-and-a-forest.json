@@ -1,0 +1,46 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Bayou",
+            "label": "bayou",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Jarad, Golgari Lich Lord",
+            "label": "jarad"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 one Bayou does not pay for a Swamp and a Forest",
+  "note": "A Bayou is both a Swamp and a Forest, so each half of Jarad's \"Sacrifice a Swamp and a Forest\" is payable off it alone, but CR 118.3 reads the whole cost, which one permanent cannot pay twice.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $bayou"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

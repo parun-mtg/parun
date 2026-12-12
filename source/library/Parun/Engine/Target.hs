@@ -1635,9 +1635,10 @@ crowdedPairs among slots =
 --     `matched` slot's (matchedSlots) are read not at all, apartAiming
 --     choosing them after the walk.
 --
--- Parun.CostSpec's "Synthetic Wide Verdict", "Graceful Takedown", "Behold the
--- Sinister Six!" and "Scout for Survivors" groups prove the gauge, the
--- exclusion, the Differing values and the weights.
+-- Parun.CostSpec's "Synthetic Wide Verdict", "Behold the Sinister Six!" and
+-- "Scout for Survivors" groups and the scenario
+-- cr-601-2f-under-hinata-an-excluded-slot-too-wide-to-walk-is-priced-on-3-forests--control
+-- prove the gauge, the exclusion, the Differing values and the weights.
 jointSignature :: GameState.GameState -> (TargetSlot.TargetSlot -> Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe Integer) -> (Map.Map SlotName.SlotName Binding.Type.Binding -> TargetSlot.TargetSlot -> Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Recipient.Recipient -> Either Recipient.Recipient (Maybe (Zone.Zone, Maybe PlayerId.PlayerId), [Maybe (Set.Set (DifferentIn.DifferentIn, DifferingValue.DifferingValue))], [Set.Set Subtype.Subtype], [Integer], [Maybe Integer], [Bool])
 jointSignature gs valueOf legalUnder apart matched slots sets =
   let declared = Map.keysSet slots

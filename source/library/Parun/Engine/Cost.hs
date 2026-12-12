@@ -2459,8 +2459,8 @@ componentUnannounced =
 --
 -- SOUND only because payability is MONOTONE in X -- a property of the
 -- PREDICATE, discharged at the call site. `substituteX` is what makes the demand
--- grow; Parun.CostSpec's "Hatred is asked for X, bounded by the life its cost can
--- pay" stops running at all if the life half ever stops charging.
+-- grow; the scenario cr-601-2b-hatred-is-asked-for-x-bounded-by-4-life
+-- stops running at all if the life half ever stops charging.
 --
 -- TERMINATING on either of two grounds, and a cost needs one of them:
 -- `mCeiling`, or a demand that GROWS without bound (`demandGrowsWithX` below).
@@ -3160,7 +3160,7 @@ beholdableTypes slots pid oid behold family gs =
 -- the same cost that emptied it leaves the component Unpaid.
 --
 -- DISTINCT: each pick is withheld from the asks after it, so no object is beheld
--- twice -- Parun.CostSpec's "CR 701.4a three Elementals are three objects" is the
+-- twice -- the scenario cr-701-4a-three-elementals-are-three-objects is the
 -- proof. One Prompt.ChooseBehold per object, through Game.chooseAmong, and
 -- only while the pool left holds more than the objects still owed; at exactly
 -- that many every one is beheld and there is nothing to choose.

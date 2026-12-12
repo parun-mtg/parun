@@ -948,9 +948,10 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
         -- which share one (Target.matchedSlots, Target.apartAiming), or
         -- dropped. Only where classes of one may sit in a slot taking several
         -- targets does the walk stop at Target.subsetBudget
-        -- (Target.cappedWalk). Parun.CostSpec's "Drafna's Restoration",
-        -- "Synthetic Wide Verdict", "Graceful Takedown" and "Behold the
-        -- Sinister Six!" groups prove the split, the classes and the refill.
+        -- (Target.cappedWalk). The scenarios cr-601-2f-under-hinata-drafna-*
+        -- and cr-601-2f-under-hinata-an-excluded-*, and Parun.CostSpec's
+        -- "Synthetic Wide Verdict" and "Behold the Sinister Six!" groups, prove
+        -- the split, the classes and the refill.
         aimingsOf slots =
           let sets = setsOf slots
               rangesOf legal = Target.aimingRanges Nothing (Just pid) oid (Just x) slots legal gs
@@ -1063,8 +1064,9 @@ affordableX modes mCeiling extra spending narrowing pid oid gs cost =
 -- under the slot, announced ahead of X: the greatest at any X a gate asks
 -- (gateXs), each climbed in the amount alone, which only adds generic mana. Never
 -- through the cost's own {X}: a reduction reading X (Torgaar, Famine
--- Incarnate's) would read the amount as X. Parun.CostSpec's "Chorus of the
--- Conclave's amount is bounded past Torgaar's dearer least X" proves it.
+-- Incarnate's) would read the amount as X. The scenario
+-- cr-601-2b-chorus-of-the-conclave-s-amount-is-bounded-past-torgaar-s-dearer-least-x
+-- proves it.
 affordableAmount :: Seq.Seq ModeIndex.ModeIndex -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> SlotName.SlotName -> Cost.Type.Cost Keyword.Type.Keyword -> Natural.Type.Natural
 affordableAmount modes extra spending narrowing pid oid gs slot cost =
   let boardReads@(MkProposalReads _ spell effects) = proposalReads pid oid gs
