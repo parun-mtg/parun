@@ -892,7 +892,8 @@ modified context m more = do
   let distributed = case ModifyTarget.ref m of
         ObjectRef.InSlot _ -> Target.number who == Filter.Plural
         _ -> False
-  (change', defined) <- Continuous.modifications Continuous.Created (Target.number who) distributed context (ModifyTarget.modification m : more)
+  (change', defined) <-
+    Continuous.modifications Continuous.Created (Target.number who) distributed context (ModifyTarget.modification m : more)
   -- Objects a change to power and toughness reaches again get "an
   -- additional" one: "That creature gets an additional +4/+4" (Wild Might).
   -- Free for some of the objects an earlier change reached: "Creatures that

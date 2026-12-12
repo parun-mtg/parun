@@ -52,6 +52,7 @@ import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.DeckLimit as DeckLimit
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.Layout as Layout
@@ -66,6 +67,7 @@ import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
@@ -225,7 +227,7 @@ described face =
         <> each CombatRestriction (Continuous.attackRequirement context attached (Face.enchant face)) (Face.attackRequirements face)
         <> each PlayerRule (Continuous.playerRule context) (Face.playerAbilities face)
         <> grouped Spell (Face.spell face) spell
-        <> each Activated (activated context) (Face.activatedAbilities face)
+        <> each Activated (activated context context) (Face.activatedAbilities face)
         <> each Triggered (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face)))) (Face.triggeredAbilities face)
         <> each DeckLimit (deckLimit self) (Maybe.maybeToList (Face.deckLimit face))
         <> (Monad.guard unread *> [MkDescribed Unread (show rest) []])
@@ -305,7 +307,27 @@ deckLimit self limit =
 -- | What an ability of the card named `self` renders in, `host` being what an
 -- aura's or equipment's ability calls the object it is attached to.
 contextOf :: Text.Text -> [Text.Text] -> Target.Context
-contextOf self host = Target.MkContext self Map.empty (Keyword.keywordWord self) [Text.pack " "] Map.empty [] [] [] [] [] host self []
+contextOf self host = Target.MkContext self Map.empty (Keyword.keywordWord self) [Text.pack " "] Map.empty [] [] [] [] [] host self [] grantedText
+
+-- | An ability a permanent grants, as the quoted words give it: its own
+-- effect names the object granted it "this creature", where a cost names the
+-- granting permanent (CR 113.3d). A static, replacement or other granted
+-- ability is not spelled out here.
+grantedText :: Target.Context -> GrantedAbility.GrantedAbility Card.Card -> [Text.Text]
+grantedText context a =
+  let isDamage c = case c of
+        TriggerCondition.DealsDamage _ -> True
+        _ -> False
+      isUnattach c = case c of
+        CostComponent.Unattach _ -> True
+        _ -> False
+      this = context {Target.self = Text.pack "this creature", Target.earlier = [], Target.pumped = [], Target.flips = [], Target.made = [], Target.bound = Map.empty, Target.owned = []}
+   in case a of
+        -- Only the grants whose words are checked against a card are spelled
+        -- out: a creature's damage, and the cost of unattaching the granter.
+        GrantedAbility.Triggered t | isDamage (TriggeredAbility.condition t) -> filter (Text.isPrefixOf (Text.pack "Whenever this creature deals damage,")) (triggered this True t)
+        GrantedAbility.Activated ab | any isUnattach (Cost.Type.components (ActivatedAbility.cost ab)) -> activated context this ab
+        _ -> []
 
 -- | A triggered ability: "[When/Whenever/At] [trigger event], [effect]" (CR
 -- 603.1), the effect calling the source "it" once the event has named it
@@ -385,8 +407,8 @@ trailingWord effect =
 -- Triskelion), or by its name again (Inferno Fist's "This Aura deals"). Only an
 -- ability its controller activates renders yet: a condition, a named or
 -- keyword ability, or a bound on X is not spelled out here.
-activated :: Target.Context -> ActivatedAbility.ActivatedAbility Card.Card Continuous.Ability -> [Text.Text]
-activated context a
+activated :: Target.Context -> Target.Context -> ActivatedAbility.ActivatedAbility Card.Card Continuous.Ability -> [Text.Text]
+activated context effects a
   | null (ActivatedAbility.maximumX a),
     Maybe.isNothing (ActivatedAbility.definedX a),
     ActivatedAbility.activator a == Activator.Related PlayerRelation.You,
@@ -403,7 +425,7 @@ activated context a
             Monad.guard (null choices || not (null components) || maybe False (not . null . ManaCost.unwrap) (Cost.Type.mana (ActivatedAbility.cost a)))
             [printed]
           cost = Text.intercalate (Text.pack ", ") (shared <> choices)
-      after <- if any Cost.namesSelf components then [context {Target.self = Text.pack "it"}, context] else [context]
+      after <- if any Cost.namesSelf components then [effects {Target.self = Text.pack "it"}, effects] else [effects]
       effect <- Effect.modal after (ActivatedAbility.modal a)
       rider <- case ActivatedAbility.restrictions a of
         [] -> [Text.empty]

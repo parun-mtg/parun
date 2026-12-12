@@ -216,7 +216,7 @@ stackedText view source stacked =
           Oracle.Keyword.printed name k
       creature = any (isA CardType.Creature) (source >>= (\x -> Map.lookup x (objects view)))
    in Maybe.listToMaybe $ case stacked of
-        StackedAbility.Activated activated -> Oracle.activated context activated <> keyworded activated
+        StackedAbility.Activated activated -> Oracle.activated context context activated <> keyworded activated
         StackedAbility.Triggered triggered -> Oracle.triggered context creature triggered
 
 -- | CR 708.2a: a face-down object has no name, and a hidden one shows none;

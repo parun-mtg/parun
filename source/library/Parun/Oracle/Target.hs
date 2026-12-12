@@ -26,6 +26,7 @@ import qualified Parun.Types.Count as Count
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.Exponentiation as Exponentiation
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
@@ -97,7 +98,11 @@ data Context = MkContext
     -- | The card types of the source, which a change that makes it a creature
     -- keeps: "This artifact becomes a 2/2 Beast artifact creature" (Darksteel
     -- Brute).
-    types :: [CardType.CardType]
+    types :: [CardType.CardType],
+    -- | How an ability the source grants reads, quoted (CR 113.3d): the
+    -- context of the object granted it, and the ability. Set where the
+    -- abilities' own renderers are in scope ('Parun.Oracle.grantedText').
+    granted :: Context -> GrantedAbility.GrantedAbility Card.Card -> [Text.Text]
   }
 
 -- | Words that name something, with the target slots they announce (each slot
@@ -144,6 +149,11 @@ youSlot = SlotName.MkSlotName (Text.pack "you")
 -- | The slot the engine binds a chosen X to (CR 107.3).
 xSlot :: SlotName.SlotName
 xSlot = SlotName.MkSlotName (Text.pack "X")
+
+-- | The slot naming the permanent that granted the ability being read (CR
+-- 113.3d), which a granted ability's cost may name.
+grantingSlot :: SlotName.SlotName
+grantingSlot = SlotName.MkSlotName (Text.pack "thatGrantingPermanent")
 
 -- | The slot the engine binds the amount a trigger event carried to (CR
 -- 603.2), "that much".

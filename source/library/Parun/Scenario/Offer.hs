@@ -57,7 +57,7 @@ offer namer gs action =
                          Monad.guard (elem ability abilities)
                          [("ability", natural (Natural.length (takeWhile (/= ability) abilities)))]
                      )
-                  <> fmap (\text -> ("text", R.Text text)) (take 1 (Oracle.activated (Oracle.contextOf (nameOf oid) []) ability <> keyworded oid abilities ability))
+                  <> fmap (\text -> ("text", R.Text text)) (take 1 (Oracle.activated (Oracle.contextOf (nameOf oid) []) (Oracle.contextOf (nameOf oid) []) ability <> keyworded oid abilities ability))
               )
         Action.ActivateManaAbility oid -> ("ActivateManaAbility", on oid)
         Action.TurnFaceUp oid procedure -> ("TurnFaceUp", on oid <> [("procedure", Reply.encode (Reply.viaCodec Codec.TurnUpProcedure.codec) namer procedure)])

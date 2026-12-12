@@ -204,6 +204,7 @@ restricted context r
                 one <- Filter.describe Filter.Singular Target.permanent p
                 many <- Filter.describe Filter.Plural Target.permanent p
                 pure (Text.pack "activate abilities of " <> many, Text.pack "activate an ability of " <> Prose.article one <> Text.pack " " <> one <> Text.pack " source", Text.pack "activate abilities of " <> one <> Text.pack " sources")
+          only :: [Text.Text] -> [[Text.Text]]
           only = fmap (\purpose -> [Text.pack "Spend this mana only to " <> purpose <> Text.pack "."])
       case (ManaRestriction.casts r, ManaRestriction.activations r) of
         (Just c, Nothing) -> do
