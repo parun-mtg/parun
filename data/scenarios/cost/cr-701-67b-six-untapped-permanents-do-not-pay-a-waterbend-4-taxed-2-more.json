@@ -1,0 +1,144 @@
+{
+  "description": "CR 701.67b six untapped permanents do not pay a waterbend {4} taxed {2} more",
+  "note": "Suppression Field adds {2} to the ability; the taps cover at most the waterbend's own {4}, so seven candidates and one Mountain reach {5} of the {6}.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Geyser Leaper",
+            "label": "leaper",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "o0",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "o1",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "o2",
+            "ready": true
+          },
+          {
+            "card": "Crawlspace",
+            "label": "o3",
+            "ready": true
+          },
+          {
+            "card": "Crawlspace",
+            "label": "o4",
+            "ready": true
+          },
+          {
+            "card": "Crawlspace",
+            "label": "o5",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m0",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Mountain"
+          },
+          {
+            "card": "Mountain"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Suppression Field",
+            "ready": true
+          }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
+        "Activate": {
+          "object": "$leaper",
+          "ability": 0,
+          "cost": []
+        }
+      }
+    }
+  ],
+  "final": [
+    {
+      "Count": {
+        "player": "alice",
+        "zone": "Graveyard",
+        "card": "Mountain",
+        "count": 0
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$leaper",
+        "tapped": false
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$o0",
+        "tapped": false
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$o1",
+        "tapped": false
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$o2",
+        "tapped": false
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$o3",
+        "tapped": false
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$o4",
+        "tapped": false
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$o5",
+        "tapped": false
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$m0",
+        "tapped": false
+      }
+    }
+  ]
+}

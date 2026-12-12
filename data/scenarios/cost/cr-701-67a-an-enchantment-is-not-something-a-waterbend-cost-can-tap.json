@@ -1,0 +1,106 @@
+{
+  "description": "CR 701.67a an enchantment is not something a waterbend cost can tap",
+  "note": "Waterbend {4} taps artifacts and creatures only: the Leaper, a Piker and a Crawlspace are three candidates, the two enchantments are none, and the board has no land.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Geyser Leaper",
+            "label": "leaper",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "o0",
+            "ready": true
+          },
+          {
+            "card": "Crawlspace",
+            "label": "o1",
+            "ready": true
+          },
+          {
+            "card": "Glorious Anthem",
+            "label": "o2",
+            "ready": true
+          },
+          {
+            "card": "Glorious Anthem",
+            "label": "o3",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Mountain"
+          },
+          {
+            "card": "Mountain"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": []
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
+        "Activate": {
+          "object": "$leaper",
+          "ability": 0,
+          "cost": []
+        }
+      }
+    }
+  ],
+  "final": [
+    {
+      "Count": {
+        "player": "alice",
+        "zone": "Graveyard",
+        "card": "Mountain",
+        "count": 0
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$leaper",
+        "tapped": false
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$o0",
+        "tapped": false
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$o1",
+        "tapped": false
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$o2",
+        "tapped": false
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$o3",
+        "tapped": false
+      }
+    }
+  ]
+}
