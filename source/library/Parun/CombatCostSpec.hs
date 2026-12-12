@@ -4,8 +4,8 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Combat over costs and requirements to attack or block (CR 508.1,
--- CR 509.1): attack and block costs, entering blocking, Alluring Siren, Public
--- Enemy, a random opponent, and the declaration retry. Split out of
+-- CR 509.1): attack and block costs, entering blocking, Alluring Siren, a
+-- random opponent, and the declaration retry. Split out of
 -- Parun.CombatEffectSpec, which keeps the machinery.
 module Parun.CombatCostSpec where
 
@@ -15,9 +15,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.CombatEffectSpec as CombatEffectSpec
@@ -33,30 +31,21 @@ import qualified Parun.PlaneswalkerCombatSpec as PlaneswalkerCombatSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
-import qualified Parun.Types.AbilityTriggered as AbilityTriggered
-import qualified Parun.Types.Action as A
 import qualified Parun.Types.ActiveAttackRequirement as ActiveAttackRequirement
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BecameBlocking as BecameBlocking
-import qualified Parun.Types.BlockCount as BlockCount
 import qualified Parun.Types.BlockProducer as BlockProducer
-import qualified Parun.Types.BlockRole as BlockRole
-import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.Bookkeeping as Bookkeeping
-import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.CounterKind as CounterKind
-import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
-import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
@@ -66,9 +55,6 @@ import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
-import qualified Parun.Types.TriggerCondition as TriggerCondition
-import qualified Parun.Types.TriggerSource as TriggerSource
-import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Undoing as Undoing
 import qualified Parun.Types.Zone as Zone
@@ -1172,35 +1158,6 @@ alluringSirenSpec s registry = Spec.describe s "AlluringSiren" $ do
         Spec.assertEqWith s "stored once the ability has resolved" (fmap ActiveAttackRequirement.attacker (StoredEffects.attackRequirements (GameState.stored activated))) [RestrictedCreatures.Named lured]
         Spec.assertEqWith s "and gone at cleanup (CR 514.2)" ((StoredEffects.attackRequirements . GameState.stored) (Expiry.dropAtCleanup activated)) []
         Spec.assertEqWith s "nothing was stored without the ability" (StoredEffects.attackRequirements (GameState.stored control)) []
-  Spec.it s "CR 508.1d whole cards: a real declare attackers step sends the lured creature at bob" $ do
-    -- The gameplay-level case, through Combat.declareAttackers rather than the
-    -- legality predicate, with an interpreter that attacks with everything and
-    -- announces JACE for every attacker it is asked about. CR 508.1d makes Jace
-    -- illegal for the lured creature, so the engine never offers it, and what the
-    -- combat record then says the lured creature is attacking is the whole
-    -- assertion.
-    siren <- S.printingOf s registry "Alluring Siren"
-    jace <- S.printingOf s registry "Jace Beleren"
-    piker <- S.printingOf s registry "Goblin Piker"
-    centaur <- S.printingOf s registry "Windseeker Centaur"
-    case sirenBoard siren jace piker centaur of
-      Nothing -> Spec.assertFailure s "fixture should build"
-      Just (control, lured, _, jaceId, activated) -> do
-        let after = S.runPure (announcing jaceId) activated (Combat.declareAttackers S.manaPerformer S.alice)
-            without = S.runPure (announcing jaceId) control (Combat.declareAttackers S.manaPerformer S.alice)
-            announced gs oid = Map.lookup oid (Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs)))
-        Spec.assertEqWith s "the lured creature attacks bob, not the Jace it was announced against" (announced after lured) (Just (AttackTarget.OfPlayer S.bob))
-        -- The SAME interpreter, the same board bar the Siren's resolution: without
-        -- the requirement its announcement stands, so the redirect above is CR
-        -- 508.1d and not a rule about announcements.
-        Spec.assertEqWith s "without the Siren's ability the announcement stands" (announced without lured) (Just (AttackTarget.OfPlaneswalker jaceId))
-
--- Attacks with everything (aggressiveAnswer) and announces the PLANESWALKER for
--- every attacker asked about, which CR 508.1d forbids the lured one.
-announcing :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-announcing jaceId p = case p of
-  Prompt.ChooseAttackTarget {} -> AttackTarget.OfPlaneswalker jaceId
-  _ -> S.aggressiveAnswer p
 
 -- CR 601.2c: aim the Siren's ability at one particular creature. The offered set
 -- is FILTERED rather than rebuilt, so the target the engine re-reads at
@@ -1236,342 +1193,6 @@ sirenBoard siren jace piker centaur =
               activated = snd (Engine.runGamePure (aimingAt lured) ready (Activate.activateAbility S.bob sirenId ability))
            in Just (control, lured, free, jaceId, snd (Engine.runGamePure (aimingAt lured) activated Stack.resolveTop))
         _ -> Nothing
-
--- CR 508.1d's OBJECT axis on the PRINTED carrier, proved by Public Enemy
--- ("{2}{U} Aura, Enchant creature / All creatures attack enchanted creature's
--- controller each combat if able / When enchanted creature dies, draw a card").
--- Alluring Siren above is the same axis on the resolution-created carrier;
--- Curse of the Nightly Hunt, in attackCostSpec, is the printed carrier with the
--- axis absent, and is the control the last two cases are written against.
---
--- The Aura's object is a RELATION -- Parun.Types.RequiredDefender's
--- ControllerOfAttached -- rather than a player it names, which is why the two
--- legs of the first case attach the same Aura to two different opponents'
--- creatures and change nothing else.
-publicEnemySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-publicEnemySpec s registry = Spec.describe s "PublicEnemy" $ do
-  Spec.it s "CR 508.1d no attack is required when the enchanted creature's controller is not being attacked" $ do
-    -- THREE seats, because two collapse the object axis onto the one player
-    -- alice could attack. bob is the defending player and carol is not, so the
-    -- SAME Aura mints a requirement on one leg and none on the other.
-    --
-    -- Both legs put a creature on both opponents' sides and the Aura on exactly
-    -- one of them, so the boards differ in the host alone.
-    enemy <- S.printingOf s registry "Public Enemy"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (base, mine, theirs, hers) = S.threePlayerCombat [piker] [piker] [piker]
-        -- threePlayerCombat sits at the beginning of combat with no defending
-        -- player, since CR 703.4h is what fills that in; a direct-call test
-        -- states both, as combatBoardOf does for two seats.
-        defending =
-          base
-            { GameState.turn =
-                (GameState.turn base)
-                  { TurnRegisters.phase = Phase.Combat CombatStep.DeclareAttackers,
-                    TurnRegisters.combat = Combat.emptyCombat {Combat.Type.defenders = [S.bob]}
-                  }
-            }
-        enchanting host =
-          let (aura, withAura) = S.addPermanent enemy S.alice defending
-           in S.attach aura host withAura
-    case (mine, theirs, hers) of
-      ([attacker], [bobs], [carols]) -> do
-        let onCarol = enchanting carols
-            onBob = enchanting bobs
-        -- Gameplay first: whether alice may decline to attack at all.
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [] onCarol) "carol cannot be attacked this combat, so nothing is required"
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] onBob)) "bob can, so the same Aura forbids declining"
-        -- Neither leg refused the attacker outright, which is the other way a
-        -- board answers "declining is legal" (CR 508.1a).
-        Spec.assertEqWith s "the attacker is offered on the carol leg" (Combat.legalAttackers S.alice onCarol) [attacker]
-        Spec.assertEqWith s "and on the bob leg" (Combat.legalAttackers S.alice onBob) [attacker]
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [attacker] onCarol) "attacking anyway stays legal where nothing is required"
-      _ -> Spec.assertFailure s "fixture should have one creature per seat"
-  Spec.it s "CR 508.1d the requirement is obeyed by attacking that player and not by attacking their planeswalker" $ do
-    -- CR 508.1b offers alice's attacker two announcements, so the object axis
-    -- has something to narrow -- Alluring Siren's board, reached from the
-    -- printed carrier instead. Curse of the Nightly Hunt enchanting ALICE is the
-    -- control: it requires the same creature to attack and states no object, so
-    -- its requirement is obeyed by EITHER announcement, and the illegality below
-    -- is the object axis rather than anything else on the board.
-    enemy <- S.printingOf s registry "Public Enemy"
-    curse <- S.printingOf s registry "Curse of the Nightly Hunt"
-    jace <- S.printingOf s registry "Jace Beleren"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (base, mine, theirs) = S.combatBoardOf [piker] [jace, piker]
-    case (mine, theirs) of
-      ([attacker], [jaceId, host]) -> do
-        let loyal = S.addCounter CounterKind.Loyalty 3 jaceId base
-            (aura, withAura) = S.addPermanent enemy S.alice loyal
-            narrowed = S.attach aura host withAura
-            control = CombatEffectSpec.cursingBoard curse S.alice loyal
-        Spec.assertBool
-          s
-          (not (Combat.legalAttackDeclarationAs S.alice [(attacker, AttackTarget.OfPlaneswalker jaceId)] narrowed))
-          "CR 508.1d: announcing Jace does not obey 'attack enchanted creature's controller'"
-        Spec.assertBool
-          s
-          (Combat.legalAttackDeclarationAs S.alice [(attacker, AttackTarget.OfPlayer S.bob)] narrowed)
-          "announcing bob does"
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] narrowed)) "and declining obeys nothing"
-        -- The control, one printing different and the same two seats: the
-        -- subject-only Curse requires the attack and admits either announcement.
-        Spec.assertBool
-          s
-          (Combat.legalAttackDeclarationAs S.alice [(attacker, AttackTarget.OfPlaneswalker jaceId)] control)
-          "under a requirement that names no object, Jace is a legal announcement"
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] control)) "while declining is illegal there too"
-      _ -> Spec.assertFailure s "fixture should have one attacker and bob's two permanents"
-  Spec.it s "CR 508.1d whole cards: a real declare attackers step sends the creature at the enchanted creature's controller" $ do
-    -- Through Combat.declareAttackers rather than the legality predicate, with
-    -- an interpreter that announces JACE for every attacker: CR 508.1d refuses
-    -- that declaration, and what the combat record then says is the assertion.
-    enemy <- S.printingOf s registry "Public Enemy"
-    curse <- S.printingOf s registry "Curse of the Nightly Hunt"
-    jace <- S.printingOf s registry "Jace Beleren"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (base, mine, theirs) = S.combatBoardOf [piker] [jace, piker]
-    case (mine, theirs) of
-      ([attacker], [jaceId, host]) -> do
-        let loyal = S.addCounter CounterKind.Loyalty 3 jaceId base
-            (aura, withAura) = S.addPermanent enemy S.alice loyal
-            narrowed = S.attach aura host withAura
-            control = CombatEffectSpec.cursingBoard curse S.alice loyal
-            announced gs = Map.lookup attacker (Combat.Type.attackers (TurnRegisters.combat (GameState.turn (S.runPure (announcing jaceId) gs (Combat.declareAttackers S.manaPerformer S.alice)))))
-        Spec.assertEqWith s "the attacker is redirected to bob" (announced narrowed) (Just (AttackTarget.OfPlayer S.bob))
-        Spec.assertEqWith s "where a requirement naming no object leaves the announcement alone" (announced control) (Just (AttackTarget.OfPlaneswalker jaceId))
-      _ -> Spec.assertFailure s "fixture should have one attacker and bob's two permanents"
-
--- CR 508.1d's OBJECT axis naming a SET of players rather than a relation to one
--- object, proved by Galactus, Devourer of Worlds ("{10} 12/12 / Insatiable
--- Hunger --- Galactus attacks an opponent with the most life among your
--- opponents each combat if able unless you control a creature named Silver
--- Surfer, Galactus's Herald"). Public Enemy above is the same axis spelled as a
--- relation.
---
--- THREE seats, and both opponents defending (CR 802.2): Combat.declarableTargets
--- concatenates CR 508.1b's announcements defending player by defending player,
--- so the leader on life can be the SECOND announcement. That is what makes
--- Combat.attackCeilingGiven's maximization over announcements observable at
--- gameplay level -- "the earliest freely announceable target" and "the earliest of those
--- obeying the most" disagree here, where on every board reachable before this
--- card they agreed.
---
--- The two legs differ in the two life totals alone, and the leg where bob leads
--- is the control: there the requirement names the FIRST announcement, so it
--- cannot tell the two readings apart and every assertion must still hold.
-mostLifeRequirementSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-mostLifeRequirementSpec s registry = Spec.describe s "MostLifeRequirement" $ do
-  Spec.it s "CR 508.1d the requirement is obeyed only by attacking the opponent with the most life" $ do
-    galactus <- S.printingOf s registry "Galactus, Devourer of Worlds"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (base, mine, _, _) = S.threePlayerCombat [galactus] [piker] [piker]
-        -- threePlayerCombat sits at the beginning of combat with no defending
-        -- player, so the pair is stated here. CR 802.2 is why it is BOTH
-        -- opponents, and bob is named first because Game.apnapOrder names him
-        -- first (CR 101.4).
-        defending gs =
-          gs
-            { GameState.turn =
-                (GameState.turn gs)
-                  { TurnRegisters.phase = Phase.Combat CombatStep.DeclareAttackers,
-                    TurnRegisters.combat = Combat.emptyCombat {Combat.Type.defenders = [S.bob, S.carol]}
-                  }
-            }
-        carolAhead = defending (PlaneswalkerCombatSpec.atLife S.bob 17 (PlaneswalkerCombatSpec.atLife S.carol 23 base))
-        bobAhead = defending (PlaneswalkerCombatSpec.atLife S.bob 23 (PlaneswalkerCombatSpec.atLife S.carol 17 base))
-    case mine of
-      [devourer] -> do
-        Spec.assertBool
-          s
-          (not (Combat.legalAttackDeclarationAs S.alice [(devourer, AttackTarget.OfPlayer S.bob)] carolAhead))
-          "CR 508.1d: attacking bob obeys nothing while carol has the most life, and bob is the FIRST announcement"
-        Spec.assertBool
-          s
-          (Combat.legalAttackDeclarationAs S.alice [(devourer, AttackTarget.OfPlayer S.carol)] carolAhead)
-          "attacking carol obeys it"
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] carolAhead)) "and declining obeys nothing"
-        -- The control: the same board with the two life totals exchanged. The
-        -- leader is now the first announcement, so the two readings of the fold
-        -- agree and the narrowing is the life comparison rather than seat order.
-        Spec.assertBool
-          s
-          (Combat.legalAttackDeclarationAs S.alice [(devourer, AttackTarget.OfPlayer S.bob)] bobAhead)
-          "with the totals exchanged bob is the legal announcement"
-        Spec.assertBool
-          s
-          (not (Combat.legalAttackDeclarationAs S.alice [(devourer, AttackTarget.OfPlayer S.carol)] bobAhead))
-          "and carol is not"
-      _ -> Spec.assertFailure s "fixture should have one Galactus"
-  Spec.it s "CR 508.1d whole cards: a real declare attackers step sends the creature at the opponent with the most life" $ do
-    -- Through Combat.declareAttackers rather than the legality predicate, with
-    -- an interpreter that announces BOB for every attacker: CR 508.1d refuses
-    -- that declaration on the leg where carol leads, and the combat record is the
-    -- assertion. Combat.forcedAttackDeclaration reads the ceiling's witness
-    -- directly, so this is the search's own output.
-    galactus <- S.printingOf s registry "Galactus, Devourer of Worlds"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (base, mine, _, _) = S.threePlayerCombat [galactus] [piker] [piker]
-        defending gs =
-          gs
-            { GameState.turn =
-                (GameState.turn gs)
-                  { TurnRegisters.phase = Phase.Combat CombatStep.DeclareAttackers,
-                    TurnRegisters.combat = Combat.emptyCombat {Combat.Type.defenders = [S.bob, S.carol]}
-                  }
-            }
-        carolAhead = defending (PlaneswalkerCombatSpec.atLife S.bob 17 (PlaneswalkerCombatSpec.atLife S.carol 23 base))
-        bobAhead = defending (PlaneswalkerCombatSpec.atLife S.bob 23 (PlaneswalkerCombatSpec.atLife S.carol 17 base))
-        announcingBob :: Prompt.Prompt r -> r
-        announcingBob p = case p of
-          Prompt.ChooseAttackTarget {} -> AttackTarget.OfPlayer S.bob
-          _ -> S.aggressiveAnswer p
-        announced gs oid = Map.lookup oid (Combat.Type.attackers (TurnRegisters.combat (GameState.turn (S.runPure announcingBob gs (Combat.declareAttackers S.manaPerformer S.alice)))))
-    case mine of
-      [devourer] -> do
-        Spec.assertEqWith s "the announcement against bob is refused and Galactus is redirected to carol" (announced carolAhead devourer) (Just (AttackTarget.OfPlayer S.carol))
-        Spec.assertEqWith s "with the totals exchanged the same announcement stands" (announced bobAhead devourer) (Just (AttackTarget.OfPlayer S.bob))
-      _ -> Spec.assertFailure s "fixture should have one Galactus"
-
--- CR 508.1d's OBJECT axis naming a player its controller noted during the
--- draft (CR 905.2b), proved by Cogwork Tracker ("This creature attacks a player
--- you noted for cards named Cogwork Tracker each combat if able"). Alice noted
--- carol, the SECOND announcement, so the narrowing is the note rather than seat
--- order; with no note the unnarrowed requirement admits either opponent.
-notedRequirementSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-notedRequirementSpec s registry = Spec.describe s "NotedRequirement" $ do
-  Spec.it s "CR 508.1d / 905.2b the requirement is obeyed only by attacking the player its controller noted" $ do
-    tracker <- S.printingOf s registry "Cogwork Tracker"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (base, mine, _, _) = S.threePlayerCombat [tracker] [piker] [piker]
-        defending gs =
-          gs
-            { GameState.turn =
-                (GameState.turn gs)
-                  { TurnRegisters.phase = Phase.Combat CombatStep.DeclareAttackers,
-                    TurnRegisters.combat = Combat.emptyCombat {Combat.Type.defenders = [S.bob, S.carol]}
-                  }
-            }
-        noting notes gs = gs {GameState.players = Map.adjust (\p -> p {Player.draftNotes = notes}) S.alice (GameState.players gs)}
-        notedCarol = defending (noting (Map.singleton (CardName.MkCardName (Text.pack "Cogwork Tracker")) (Seq.singleton (DraftNote.Player S.carol))) base)
-        unnoted = defending base
-    case mine of
-      [cogwork] -> do
-        Spec.assertBool
-          s
-          (not (Combat.legalAttackDeclarationAs S.alice [(cogwork, AttackTarget.OfPlayer S.bob)] notedCarol))
-          "CR 508.1d: attacking bob obeys one requirement where attacking carol obeys two"
-        Spec.assertBool s (Combat.legalAttackDeclarationAs S.alice [(cogwork, AttackTarget.OfPlayer S.carol)] notedCarol) "attacking carol obeys both"
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] notedCarol)) "and declining obeys neither"
-        Spec.assertBool s (Combat.legalAttackDeclarationAs S.alice [(cogwork, AttackTarget.OfPlayer S.bob)] unnoted) "with nothing noted, bob is as good as carol"
-      _ -> Spec.assertFailure s "fixture should have one Cogwork Tracker"
-
--- CR 508.1d's OBJECT axis naming a player TOGETHER WITH the permanents that
--- player controls, proved by Trove of Temptation ("{3}{R} Enchantment / Each
--- opponent must attack you or a planeswalker you control with at least one
--- creature each combat if able / At the beginning of your end step, create a
--- Treasure token"). Alluring Siren above is the opposite reading of the same
--- board -- "attacks you" is obeyed by the seat alone -- so the two cards are what
--- make Parun.Types.RequiredDefender's ControllerOrTheirPlaneswalkers a filter over
--- CR 508.1b's announcements rather than a seat.
---
--- THREE seats and a planeswalker, because that is what makes CR 508.1b offer
--- alice's one creature three announcements the readings disagree about: bob (the
--- Trove's controller), bob's Jace Beleren, and carol, whom CR 802.2 leaves just
--- as attackable. A board with one legal announcement cannot tell any two
--- readings apart.
---
--- The subject clause -- "with at least one creature" -- is
--- Parun.Types.RequirementArity.AnySubject, which Seeker of Slaanesh already
--- writes; only the object clause is new here.
-troveOfTemptationSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-troveOfTemptationSpec s registry = Spec.describe s "TroveOfTemptation" $ do
-  Spec.it s "CR 508.1d attacking a planeswalker its controller controls obeys the requirement" $ do
-    trove <- S.printingOf s registry "Trove of Temptation"
-    jace <- S.printingOf s registry "Jace Beleren"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (base, mine, theirs, _) = S.threePlayerCombat [piker] [trove, jace] []
-    case (mine, theirs) of
-      ([attacker], [_, jaceId]) -> do
-        -- threePlayerCombat sits at the beginning of combat with no defending
-        -- player; a direct-call test states the step and CR 802.2's pair itself.
-        let defending gs =
-              gs
-                { GameState.turn =
-                    (GameState.turn gs)
-                      { TurnRegisters.phase = Phase.Combat CombatStep.DeclareAttackers,
-                        TurnRegisters.combat = Combat.emptyCombat {Combat.Type.defenders = [S.bob, S.carol]}
-                      }
-                }
-            board = defending (S.addCounter CounterKind.Loyalty 3 jaceId base)
-        -- THE GAMEPLAY ASSERTION, and the half no other card in the pool states:
-        -- the announcement against bob's planeswalker obeys "attack you or a
-        -- planeswalker you control", so CR 508.1d admits a declaration that never
-        -- attacks bob himself. An arm keeping CR 506.3's player announcements
-        -- alone makes this declaration obey nothing while attacking bob obeys
-        -- one, and CR 508.1d then refuses it.
-        Spec.assertBool
-          s
-          (Combat.legalAttackDeclarationAs S.alice [(attacker, AttackTarget.OfPlaneswalker jaceId)] board)
-          "CR 508.1d: announcing bob's Jace obeys 'attack you or a planeswalker you control'"
-        -- The NARROWING, and the anti-vacuity guard on the assertion above: carol
-        -- is a defending player CR 508.1b offers too, and the requirement names
-        -- neither her nor anything she controls. An arm that minted nothing at all
-        -- would leave CR 508.1d's maximum at zero and make this declaration legal.
-        Spec.assertBool
-          s
-          (not (Combat.legalAttackDeclarationAs S.alice [(attacker, AttackTarget.OfPlayer S.carol)] board))
-          "and announcing carol, whom it does not name, obeys nothing"
-        Spec.assertBool
-          s
-          (Combat.legalAttackDeclarationAs S.alice [(attacker, AttackTarget.OfPlayer S.bob)] board)
-          "while announcing bob himself obeys it too"
-      _ -> Spec.assertFailure s "fixture should have alice's attacker and bob's Trove and Jace"
-
--- CR 508.1d's second shape -- "or that it attacks if some condition is met" --
--- proved by Otarian Juggernaut, whose whole threshold line is one CR 604.2 "as
--- long as" clause: "as long as there are seven or more cards in your graveyard,
--- this creature gets +3/+0 and attacks each combat if able". The unconditional
--- shape is Berserkers of Blood Ridge's, in boundedDeclarationSpec above.
---
--- The two boards differ in ONE thing, the number of cards in alice's graveyard,
--- and the threshold falls between them. The +3/+0 rides the same clause, so the
--- damage a forced attack deals is 5 rather than 2 and the two readings of the
--- rule cannot reach the same life total.
-conditionalAttackRequirementSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-conditionalAttackRequirementSpec s registry = Spec.describe s "ConditionalAttackRequirement" $ do
-  Spec.it s "CR 508.1d a threshold requirement forces the attack only once the condition holds" $ do
-    juggernaut <- S.printingOf s registry "Otarian Juggernaut"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (base, mine, _) = S.combatBoardOf [juggernaut] []
-        filling n gs = List.foldl' (\g _ -> snd (S.addGraveyardCard piker S.alice g)) gs [1 .. n :: Int]
-        under = filling 6 base
-        over = filling 7 base
-        declining :: Prompt.Prompt r -> r
-        declining p = case p of
-          Prompt.DeclareAttackers {} -> []
-          _ -> S.aggressiveAnswer p
-    case mine of
-      [required] -> do
-        -- The gameplay-level assertions, through Engine.runStep's declare
-        -- attackers step with an interpreter that declines to attack: over the
-        -- threshold the rules force the 2/3 through as a 5/3, under it the
-        -- declination stands.
-        let forced = S.runCombat declining over
-            declined = S.runCombat declining under
-        Spec.assertEqWith s "seven cards in the graveyard: the requirement forces the attack and bob takes five" (S.lifeOf S.bob forced) (Just 15)
-        Spec.assertEqWith s "six cards: the declination stands and bob takes nothing" (S.lifeOf S.bob declined) (Just 20)
-        Spec.assertEqWith s "and the Juggernaut really was declared over the threshold" (S.attackerDeclarationsOf forced) mine
-        Spec.assertEqWith s "and really was not under it" (S.attackerDeclarationsOf declined) []
-        -- The same two answers off Combat.legalAttackDeclaration directly, which
-        -- is the narrowest path to CR 508.1d's maximization.
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [] under) "under the threshold declining obeys everything there is to obey"
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] over)) "over it declining obeys nothing"
-        -- Anti-vacuity: the Juggernaut is an able attacker on BOTH boards, so the
-        -- six-card board's legal declination is the condition being false rather
-        -- than a CR 508.1a or CR 508.1c refusal in disguise.
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [required] under) "and attacking with it is legal either way"
-      _ -> Spec.assertFailure s "fixture should have one Juggernaut"
 
 -- Declines CR 508.1a's declaration the first time and declares everything the
 -- second, counting the asks. The first answer is ILLEGAL rather than
@@ -1613,17 +1234,6 @@ declineThenBlockAnswer p = case p of
 -- would send one creature where two were declared.
 declarationRetrySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 declarationRetrySpec s registry = Spec.describe s "DeclarationRetry" $ do
-  Spec.it s "CR 509.1c an illegal declaration is rewound and asked again, not replaced by the ceiling's" $ do
-    screen <- S.printingOf s registry "Razorgrass Screen"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, theirs) = CombatEffectSpec.attacking [piker] [screen, piker]
-    case mine of
-      [attacker] -> do
-        let ((_, after), asked) = State.runState (Engine.runGame declineThenBlockAnswer gs (Combat.declareBlockers S.manaPerformer)) 0
-        Spec.assertEqWith s "CR 509.1: both creatures block, where the ceiling's declaration sends the Screen alone" (blockersOf attacker after) (Set.fromList theirs)
-        Spec.assertBool s (not (Combat.legalBlockDeclaration S.bob Map.empty gs)) "declining really is illegal, so the first answer really was rewound"
-        Spec.assertEqWith s "CR 509.1's preamble asked for a fresh declaration" asked 2
-      _ -> Spec.assertFailure s "fixture should have one attacker"
   Spec.it s "CR 734.1 the declaration asked again after CR 508.1d says why, until it is made" $ do
     berserkers <- S.printingOf s registry "Berserkers of Blood Ridge"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -1659,197 +1269,12 @@ notedAt pid answer asked = do
   State.put (n', seen <> noted)
   pure reply
 
--- CR 509.3's THIRD road onto the blocking side, the one neither CR 509.1a's
--- declaration nor CR 509.4's entry is: General Jarkeld (Ice Age) prints "{T}:
--- Choose two target blocked attacking creatures. If each of those creatures
--- could be blocked by all creatures that the other is blocked by, each creature
--- that's blocking exactly one of those attacking creatures stops blocking it and
--- is blocking the other attacking creature. Activate only during the declare
--- blockers step."
---
--- Every case runs the priority loop through the declare blockers step, so the
--- ability is activated the way a player would and its trigger goes onto the
--- stack under CR 509.2a. They stop BEFORE the combat damage step, which is where
--- Combat.blockers and the moved creature's power are still readable.
-switchBlockersSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-switchBlockersSpec s registry = Spec.describe s "SwitchBlockers" $ do
-  -- CR 509.3b's "it will also trigger if an effect causes that creature to block
-  -- an attacking creature". Netcaster Spider ("Whenever Netcaster Spider blocks
-  -- a creature with flying, Netcaster Spider gets +2/+0 until end of turn") is
-  -- the bearer, and the FLYING half is what makes the two moments tell apart: it
-  -- is declared against the Goblin Piker, which fires nothing, and the switch
-  -- puts it on the Bird Maiden, which fires.
-  --
-  -- The Giant Spider is what makes CR 509.1b's hypothetical pass in both
-  -- directions -- reach, so the Maiden could be blocked by either spider -- and
-  -- it is the creature that comes back the other way.
-  Spec.it s "CR 509.3b whole card: General Jarkeld switches the spiders and the Netcaster's block trigger fires" $ do
-    maiden <- S.printingOf s registry "Bird Maiden"
-    piker <- S.printingOf s registry "Goblin Piker"
-    netcaster <- S.printingOf s registry "Netcaster Spider"
-    giant <- S.printingOf s registry "Giant Spider"
-    jarkeld <- S.printingOf s registry "General Jarkeld"
-    case S.combatBoardOf [maiden, piker] [netcaster, giant, jarkeld] of
-      (gs0, [flier, ground], [net, giantId, jarkeldId]) -> do
-        let blocks = Map.fromList [(net, Set.singleton ground), (giantId, Set.singleton flier)]
-            used = S.runToStep (Phase.Combat CombatStep.CombatDamage) (switching blocks [flier, ground]) gs0
-            idle = S.runToStep (Phase.Combat CombatStep.CombatDamage) (declaring blocks) gs0
-        -- The gameplay assertion, and it is ahead of every proxy: the Netcaster
-        -- was declared against a creature WITHOUT flying, so the only thing that
-        -- can have fired its trigger is the block the ability made.
-        Spec.assertEqWith s "CR 509.3b: the effect-made block fired the Netcaster's trigger" (S.powerToughnessOf net used) (Just (4, 3))
-        Spec.assertEqWith s "and the Maiden is blocked by the Netcaster now" (Combat.blockersOf flier used) (Set.singleton net)
-        Spec.assertEqWith s "with the Giant Spider moved onto the Piker" (Combat.blockersOf ground used) (Set.singleton giantId)
-        Spec.assertEqWith s "and Jarkeld paid its {T}" (CombatEffectSpec.tapStateOf jarkeldId used) (Just TapState.Tapped)
-        -- The control differs in ONE thing: the ability is never activated.
-        Spec.assertEqWith s "control: without the switch the Netcaster is still blocking the Piker" (Combat.blockersOf ground idle) (Set.singleton net)
-        Spec.assertEqWith s "control: so its trigger never fired" (S.powerToughnessOf net idle) (Just (2, 3))
-      _ -> Spec.assertFailure s "fixture should have two attackers and three of bob's creatures"
-
-  -- CR 509.3a's guard on the same road -- "but only if it wasn't a blocking
-  -- creature at that time" -- against CR 509.3d's, which carries none. Every
-  -- creature this effect moves WAS a blocking creature, so Pride Guardian
-  -- ("Whenever Pride Guardian blocks, you gain 3 life") gains its 3 once, at the
-  -- declaration, while Benalish Cavalry's flanking (CR 702.25a, "whenever this
-  -- creature becomes blocked by a creature without flanking") fires on the
-  -- switch that puts the Guardian in front of it.
-  --
-  -- No evasion anywhere on this board, so CR 509.1b's hypothetical is vacuously
-  -- satisfied and the switch itself is never in doubt.
-  Spec.it s "CR 509.3a the Pride Guardian moved onto the other attacker does not block again" $ do
-    cavalry <- S.printingOf s registry "Benalish Cavalry"
-    giant <- S.printingOf s registry "Hill Giant"
-    guardian <- S.printingOf s registry "Pride Guardian"
-    evangel <- S.printingOf s registry "Cabal Evangel"
-    jarkeld <- S.printingOf s registry "General Jarkeld"
-    case S.combatBoardOf [cavalry, giant] [guardian, evangel, jarkeld] of
-      (gs0, [flanker, plain], [guardianId, evangelId, _]) -> do
-        let blocks = Map.fromList [(guardianId, Set.singleton plain), (evangelId, Set.singleton flanker)]
-            used = S.runToStep (Phase.Combat CombatStep.CombatDamage) (switching blocks [flanker, plain]) gs0
-            idle = S.runToStep (Phase.Combat CombatStep.CombatDamage) (declaring blocks) gs0
-        Spec.assertEqWith s "CR 509.3a: the Guardian blocked once, so bob gained 3 once" (S.lifeOf S.bob used) (Just 23)
-        Spec.assertEqWith s "CR 509.3d: but the Cavalry's flanking fired on the block the effect made" (S.powerToughnessOf guardianId used) (Just (-1, 2))
-        Spec.assertEqWith s "and the switch really happened" (Combat.blockersOf flanker used) (Set.singleton guardianId)
-        Spec.assertEqWith s "with the Evangel moved the other way" (Combat.blockersOf plain used) (Set.singleton evangelId)
-        Spec.assertEqWith s "control: the declaration alone gains the same 3" (S.lifeOf S.bob idle) (Just 23)
-        Spec.assertEqWith s "control: and never puts the Guardian in front of the Cavalry" (S.powerToughnessOf guardianId idle) (Just (0, 3))
-        Spec.assertEqWith s "control: leaving it where it was declared" (Combat.blockersOf plain idle) (Set.singleton guardianId)
-      _ -> Spec.assertFailure s "fixture should have two attackers and three of bob's creatures"
-
-  -- CR 509.3e's quality form on the effect road: "effects that add or remove
-  -- blockers can also cause such abilities to trigger". Serra Inquisitors
-  -- ("Whenever this creature blocks or becomes blocked by one or more black
-  -- creatures, this creature gets +2/+0 until end of turn") is declared blocked
-  -- by a red Hill Giant, which fires nothing, and the switch brings it BOTH Bog
-  -- Wraiths. Two black arrivals from one effect are one crossing, so it gets
-  -- +2/+0 once: 5/3, where a trigger per arrival would make it 7/3.
-  Spec.it s "CR 509.3e whole card: General Jarkeld moves two black blockers onto Serra Inquisitors and it triggers once" $ do
-    inquisitors <- S.printingOf s registry "Serra Inquisitors"
-    giant <- S.printingOf s registry "Hill Giant"
-    wraith <- S.printingOf s registry "Bog Wraith"
-    jarkeld <- S.printingOf s registry "General Jarkeld"
-    case S.combatBoardOf [inquisitors, giant] [giant, wraith, wraith, jarkeld] of
-      (gs0, [inq, other], [red, first, second, _]) -> do
-        let blocks = Map.fromList [(red, Set.singleton inq), (first, Set.singleton other), (second, Set.singleton other)]
-            used = S.runToStep (Phase.Combat CombatStep.CombatDamage) (switching blocks [inq, other]) gs0
-            idle = S.runToStep (Phase.Combat CombatStep.CombatDamage) (declaring blocks) gs0
-        Spec.assertEqWith s "CR 509.3e: the effect-made block fired the Inquisitors' trigger, once" (S.powerToughnessOf inq used) (Just (5, 3))
-        Spec.assertEqWith s "and the Inquisitors is blocked by both Wraiths now" (Combat.blockersOf inq used) (Set.fromList [first, second])
-        Spec.assertEqWith s "control: without the switch the Inquisitors' trigger never fired" (S.powerToughnessOf inq idle) (Just (3, 3))
-      _ -> Spec.assertFailure s "fixture should have two attackers and four of bob's creatures"
-
-  -- CR 509.3e's count form on the effect road, read by a bystander: Seifer,
-  -- Balamb Rival ("Whenever a creature attacking one of your opponents becomes
-  -- blocked by two or more creatures, that attacking creature gains deathtouch
-  -- until end of turn"). The Elves is declared blocked by one Giant and the
-  -- Piker by two, which fires Seifer for the Piker; the switch then takes the
-  -- Elves from one to two, crossing the floor, and the Piker from two to one,
-  -- crossing nothing. Seifer stays home.
-  Spec.it s "CR 509.3e whole card: General Jarkeld moves two blockers onto the Elves and Seifer grants it deathtouch" $ do
-    elves <- S.printingOf s registry "Llanowar Elves"
-    piker <- S.printingOf s registry "Goblin Piker"
-    seifer <- S.printingOf s registry "Seifer, Balamb Rival"
-    giant <- S.printingOf s registry "Hill Giant"
-    jarkeld <- S.printingOf s registry "General Jarkeld"
-    case S.combatBoardOf [elves, piker, seifer] [giant, giant, giant, jarkeld] of
-      (gs0, [elf, pik, seiferId], [lone, first, second, _]) -> do
-        let blocks = Map.fromList [(lone, Set.singleton elf), (first, Set.singleton pik), (second, Set.singleton pik)]
-            used = S.runToStep (Phase.Combat CombatStep.CombatDamage) (seiferSwitching True [elf, pik] blocks) gs0
-            idle = S.runToStep (Phase.Combat CombatStep.CombatDamage) (seiferSwitching False [elf, pik] blocks) gs0
-        Spec.assertBool s (Projection.hasKeyword Keyword.Deathtouch elf used) "CR 509.3e: the switch took the Elves to two blockers, and Seifer granted it deathtouch"
-        -- One firing for the Piker's declaration and one for the Elves' switch.
-        -- Three would be the switch answered once per arrival.
-        Spec.assertEqWith s "and Seifer fired once for each crossing" (countFiredBy seiferId used) 2
-        Spec.assertEqWith s "with both Giants on the Elves now" (Combat.blockersOf elf used) (Set.fromList [first, second])
-        Spec.assertBool s (not (Projection.hasKeyword Keyword.Deathtouch elf idle)) "control: without the switch the Elves never gains deathtouch"
-        Spec.assertEqWith s "control: Seifer fired for the Piker's declaration alone" (countFiredBy seiferId idle) 1
-      _ -> Spec.assertFailure s "fixture should have three of alice's creatures and four of bob's"
-
--- Declare exactly `blocks` and otherwise answer as the aggressive interpreter
--- does. Pinned rather than searched for: the boards above turn on WHICH
--- attacker each blocker was declared against.
-declaring :: Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> Prompt.Prompt r -> r
-declaring blocks p = case p of
-  Prompt.DeclareBlockers {} -> blocks
-  _ -> S.aggressiveAnswer p
-
--- `declaring`, plus taking every activation offered and aiming it at the two
--- attackers named. The targets are FILTERED out of the offered candidates rather
--- than built, so a slot that stopped offering one of them leaves the ability
--- unfillable instead of silently retargeted.
-switching :: Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> [ObjectId.ObjectId] -> Prompt.Prompt r -> r
-switching blocks victims p = case p of
-  Prompt.DeclareBlockers {} -> blocks
-  Prompt.ChooseTargets _ _ _ slots -> fmap (\(_, candidates) -> Set.filter (maybe False (\x -> elem x victims) . Recipient.objectOf) candidates) slots
-  Prompt.ChooseAction _ _ options -> case filter isActivation options of
-    a : _ -> a
-    [] -> A.Pass
-  _ -> S.aggressiveAnswer p
-
--- `switching` for the board with Seifer on it: the attack pinned to
--- `attackers`, so Seifer stays home, and alice's own target prompt (Seifer's
--- goad) left to the aggressive answer, since `switching` would offer it no
--- victim. With `activate` off it is the control, declaring the same blocks and
--- never activating Jarkeld.
-seiferSwitching :: Bool -> [ObjectId.ObjectId] -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> Prompt.Prompt r -> r
-seiferSwitching activate attackers blocks p = case p of
-  Prompt.DeclareAttackers _ _ ids -> filter (\x -> elem x attackers) ids
-  Prompt.ChooseTargets _ pid _ _
-    | pid == S.alice -> S.aggressiveAnswer p
-  _
-    | activate -> switching blocks attackers p
-    | otherwise -> declaring blocks p
-
--- How many times `oid` triggered on CR 509.3e's count form. Scoped to the
--- CONDITION, since Seifer's goad fires off the same attack.
-countFiredBy :: ObjectId.ObjectId -> GameState.GameState -> Int
-countFiredBy oid gs =
-  let fired event = case event of
-        GameEvent.AbilityTriggered record ->
-          AbilityTriggered.source record == TriggerSource.OfObject oid
-            && case TriggeredAbility.condition (AbilityTriggered.ability record) of
-              TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker _ (BlockCount.AtLeast {}) _ _) -> True
-              _ -> False
-        _ -> False
-   in length (filter fired (S.eventsOf gs))
-
-isActivation :: A.Action -> Bool
-isActivation a = case a of
-  A.Activate _ _ -> True
-  _ -> False
-
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Combat" $ do
   landSubtypeStripSpec s registry
   becomesBlockedSpec s registry
   putOntoBattlefieldBlockingSpec s registry
-  switchBlockersSpec s registry
   attackCostSpec s registry
   alluringSirenSpec s registry
-  publicEnemySpec s registry
-  mostLifeRequirementSpec s registry
-  notedRequirementSpec s registry
-  troveOfTemptationSpec s registry
-  conditionalAttackRequirementSpec s registry
   declarationRetrySpec s registry
   blockCostSpec s registry

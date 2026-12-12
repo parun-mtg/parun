@@ -235,9 +235,8 @@ data GameEvent
     -- not record it: a creature put onto the battlefield blocking never
     -- "blocked". Its guard on an effect, "only if it wasn't a blocking creature
     -- at that time", is why Combat.switchBlockers does not: General Jarkeld
-    -- moves creatures that were all blocking already. Parun.CombatCostSpec's "CR
-    -- 509.3a the Pride Guardian moved onto the other attacker does not block
-    -- again" is the proof.
+    -- moves creatures that were all blocking already.
+    -- data/scenarios/combat-cost/cr-509-3a-the-pride-guardian-moved-onto-the-other-attacker-does-not-block-again.json is the proof.
     BlocksDeclared BlocksDeclared.BlocksDeclared
   | -- | CR 701.20a: a player revealed a card. The log is where it has to live, CR
     -- 701.20b moving nothing, and it carries the CARD's characteristics beside

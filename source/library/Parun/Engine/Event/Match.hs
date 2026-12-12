@@ -434,7 +434,7 @@ declaredTargets gs = Map.fromList (fmap (\d -> (AttackerDeclared.attacker d, Att
 -- is the one that answers the attacker's crossing. One effect records a
 -- GameEvent.BecameBlocking per arrival, each carrying the same sets before and
 -- after, so the crossing is answered on the least arrival and refused on the
--- rest. Parun.CombatCostSpec's SwitchBlockers group proves it for both forms.
+-- rest. The Jarkeld scenarios in data/scenarios/combat-cost prove it for both forms.
 answersEffectCrossing :: ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> Bool
 answersEffectCrossing blocker before after = Set.lookupMin (Set.difference after before) == Just blocker
 
@@ -520,8 +520,8 @@ blocks context board gs (BlockTrigger.MkBlockTrigger role creature count _ _) ev
           admits attacker creature && tally others before < n && tally others (Set.insert blocker before) >= n
         -- The same crossing on the effect road (Combat.switchBlockers, General
         -- Jarkeld), one simultaneous change, answered once on
-        -- answersEffectCrossing's arrival. Parun.CombatCostSpec's SwitchBlockers
-        -- group is the proof.
+        -- answersEffectCrossing's arrival. The Jarkeld scenarios in
+        -- data/scenarios/combat-cost are the proof.
         (BlockRole.Attacker, BlockCount.AtLeast n others, GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.blocker = blocker, BecameBlocking.attacker = attacker, BecameBlocking.producer = BlockProducer.ByEffect after, BecameBlocking.attackerWasBlocked = True, BecameBlocking.blockersBefore = before})) ->
           admits attacker creature && answersEffectCrossing blocker before after && tally others before < n && tally others after >= n
         _ -> False

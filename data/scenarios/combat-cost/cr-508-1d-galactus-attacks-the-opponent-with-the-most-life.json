@@ -1,0 +1,60 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Galactus, Devourer of Worlds",
+            "label": "galactus",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "life": 17,
+        "name": "bob"
+      },
+      {
+        "life": 23,
+        "name": "carol"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 508.1d Galactus attacks the opponent with the most life, carol here, and no other",
+  "note": "Both opponents defend (CR 802.2) and bob is the first announcement, so carol leading on life is what shows the narrowing is the life comparison and not seat order. The control exchanges the two totals. The one announcement left is bound unasked, so the declaration's own attack target is what the check reads.",
+  "timeline": [
+    {
+      "player": "alice",
+      "refuse": {
+        "Attack": []
+      },
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Attack": [
+          "$galactus"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Attackers": {
+          "attackers": {
+            "$galactus": "$carol"
+          }
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    }
+  ]
+}

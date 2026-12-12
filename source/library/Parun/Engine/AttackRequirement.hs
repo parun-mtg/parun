@@ -95,7 +95,7 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 -- attacking as such -- the object axis narrows which announcements count, so a
 -- group narrowed on that axis is a set of pairs and not a set of creatures.
 -- Trove of Temptation is the printing that is both at once, and
--- Parun.CombatCostSpec's TroveOfTemptation group proves it.
+-- data/scenarios/combat-cost/cr-508-1d-trove-of-temptation-is-obeyed-by-attacking-its-controller-s-planeswalker-not-carol.json proves it.
 --
 -- A FENCE on both halves, because nothing else is one: attackCeiling's flow is
 -- over the pairs, and exact only while a pair requirement is a weight on
