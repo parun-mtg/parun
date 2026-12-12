@@ -1,0 +1,122 @@
+{
+  "description": "CR 702.61a a spell with split second also stops a Panglacial Wurm cast from the library",
+  "note": "Rampant Growth resolves over a placed Angel's Grace (split second, no target, so it can be placed); alice holds seven Forests, enough for the Wurm in the library, yet the mid-search cast offer (CR 601.3) never comes.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "f1"
+          },
+          {
+            "card": "Forest",
+            "label": "f2"
+          },
+          {
+            "card": "Forest",
+            "label": "f3"
+          },
+          {
+            "card": "Forest",
+            "label": "f4"
+          },
+          {
+            "card": "Forest",
+            "label": "f5"
+          },
+          {
+            "card": "Forest",
+            "label": "f6"
+          },
+          {
+            "card": "Forest",
+            "label": "f7"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest",
+            "label": "lib"
+          },
+          {
+            "card": "Panglacial Wurm",
+            "label": "wurm"
+          }
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "stack": [
+      {
+        "owner": "alice",
+        "card": "Rampant Growth"
+      },
+      {
+        "owner": "alice",
+        "card": "Angel's Grace",
+        "label": "s"
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "Search",
+            "offer": {
+              "from": [
+                "$lib"
+              ],
+              "names": [
+                "Forest"
+              ],
+              "count": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": []
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "$lib",
+            "$wurm"
+          ]
+        }
+      }
+    }
+  ]
+}

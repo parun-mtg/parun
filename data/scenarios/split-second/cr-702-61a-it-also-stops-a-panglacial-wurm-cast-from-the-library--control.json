@@ -1,0 +1,143 @@
+{
+  "description": "CR 702.61a a spell with split second also stops a Panglacial Wurm cast from the library",
+  "note": "Control: over an ordinary spell the Wurm's cast is offered mid-search.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "f1"
+          },
+          {
+            "card": "Forest",
+            "label": "f2"
+          },
+          {
+            "card": "Forest",
+            "label": "f3"
+          },
+          {
+            "card": "Forest",
+            "label": "f4"
+          },
+          {
+            "card": "Forest",
+            "label": "f5"
+          },
+          {
+            "card": "Forest",
+            "label": "f6"
+          },
+          {
+            "card": "Forest",
+            "label": "f7"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest",
+            "label": "lib"
+          },
+          {
+            "card": "Panglacial Wurm",
+            "label": "wurm"
+          }
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "stack": [
+      {
+        "owner": "alice",
+        "card": "Rampant Growth"
+      },
+      {
+        "owner": "alice",
+        "card": "Divination",
+        "label": "s"
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "CastWhileSearching",
+            "offer": {
+              "entries": [
+                {
+                  "action": "Cast",
+                  "object": "$wurm",
+                  "name": "Panglacial Wurm"
+                }
+              ],
+              "options": [
+                [
+                  "$wurm",
+                  "Panglacial Wurm",
+                  {
+                    "type": "FaceUp"
+                  }
+                ],
+                null
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "CastWhileSearching",
+          "with": null
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": []
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "$lib",
+            "$wurm"
+          ]
+        }
+      }
+    }
+  ]
+}

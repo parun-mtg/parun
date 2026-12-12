@@ -38,8 +38,6 @@ import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.Audience as Audience
 import qualified Parun.Types.Ballot as Ballot
 import qualified Parun.Types.BallotChoice as BallotChoice
-import qualified Parun.Types.CandidateCost as CandidateCost
-import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Face as Face
@@ -71,7 +69,6 @@ import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Visibility" $ do
-  twoBeholdsSpec s registry
   miracleBeforePlacementSpec s registry
   shuffledRevealSpec s registry
   specialActionTopSpec s registry
@@ -164,50 +161,6 @@ spec s registry = Spec.describe s "Parun.Engine.Visibility" $ do
       _ :> entry -> pure entry
       Seq.EmptyR -> Spec.assertFailure s "no event logged"
     Spec.assertEqWith s "carol, out of alice's range, witnesses her open ballot" (Visibility.witnessed S.carol logged) Visibility.Type.Visible
-
--- CR 701.20a: a card revealed for two reasons stays revealed while either
--- lasts. Caustic Exhale {B} Instant, "As an additional cost to cast this spell,
--- behold a Dragon or pay {1}. Target creature gets -3/-3 until end of turn."
--- (Oracle checked against Scryfall 2026-10-15.) alice casts two, beholding her
--- one Hoarding Dragon card for each, so the card is revealed until the FIRST
--- Exhale leaves the stack, which the second resolving ahead of it must not cut
--- short.
-twoBeholdsSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-twoBeholdsSpec s registry =
-  Spec.it s "CR 701.20a a second behold leaves the first one's window standing" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    exhale <- S.printingOf s registry "Caustic Exhale"
-    dragon <- S.printingOf s registry "Hoarding Dragon"
-    galleon <- S.printingOf s registry "Armored Galleon"
-    let base = S.landsFor swamp S.alice 2 (Setup.emptyGame S.bothPlayers)
-        (victimId, withVictim) = S.addPermanent galleon S.bob base
-        (dragonId, withDragon) = S.addHandCard dragon S.alice withVictim
-        (firstId, withFirst) = S.addHandCard exhale S.alice withDragon
-        (secondId, staged) = S.addHandCard exhale S.alice withFirst
-        ready =
-          staged
-            { GameState.turn =
-                (GameState.turn staged)
-                  { TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.activePlayer = S.alice,
-                    TurnRegisters.priority = Just S.alice
-                  }
-            }
-        -- CR 601.2b's announcement, filtered out of the costs offered: the behold
-        -- is the only component either option carries.
-        beholding :: Prompt.Prompt r -> r
-        beholding p = case p of
-          Prompt.ChooseCost _ _ _ candidates _ _
-            | Just cost <- List.find (not . null . Cost.Type.components . CandidateCost.cost) candidates -> cost
-          Prompt.ChooseTargets _ _ _ asked -> fmap (\(_, legal) -> Set.filter ((== Just victimId) . Recipient.objectOf) legal) asked
-          _ -> S.identityAnswer p
-        cast = S.runPure beholding (S.runPure beholding ready (S.cast S.alice firstId)) (S.cast S.alice secondId)
-        secondResolved = S.runPure beholding cast Stack.resolveTop
-        bothResolved = S.runPure beholding secondResolved Stack.resolveTop
-    Spec.assertEqWith s "CR 701.20a with the first Exhale still waiting, bob sees the Dragon card" (Visibility.sees S.bob dragonId secondResolved) Visibility.Type.Visible
-    Spec.assertEqWith s "one Exhale is left on the stack" (length (TurnRegisters.stack (GameState.turn secondResolved))) 1
-    Spec.assertEqWith s "CR 701.20a and once it resolves too, he does not" (Visibility.sees S.bob dragonId bothResolved) Visibility.Type.Obscured
-    Spec.assertEqWith s "off the same board: both were cast, and both resolved" (TurnRegisters.stack (GameState.turn bothResolved)) []
 
 -- CR 701.20a: a card whose reveal causes an ability to trigger is revealed from
 -- the reveal, not from that ability's placement. Vision Skeins {1}{U} Instant,

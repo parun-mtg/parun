@@ -1,0 +1,60 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Burnout Bashtronaut",
+            "label": "fast"
+          }
+        ],
+        "name": "alice",
+        "speed": 4
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Burnout Bashtronaut",
+            "label": "slow"
+          }
+        ],
+        "name": "bob",
+        "speed": 3
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.178a at max speed Burnout Bashtronaut has double strike, one short it does not",
+  "note": "Burnout Bashtronaut's \"Max speed -- This creature has double strike\": alice's is at speed 4, bob's one short at 3, each controller's own speed read for his own copy.",
+  "timeline": [
+    {
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "DoubleStrike"
+          },
+          "object": "$fast"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "DoubleStrike"
+          },
+          "object": "$slow"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

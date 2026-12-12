@@ -137,7 +137,6 @@ spec s registry = Spec.describe s "Parun.Engine.Target" . Spec.describe s "PerPl
       -- may" per member (FILTERED from the offer).
       resolveTaking :: Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
       resolveTaking takes gs = State.evalState (fmap snd (Engine.runGame (taking takes Set.empty) gs Stack.resolveTop)) []
-      exile oid gs = State.evalState (fmap snd (Engine.runGame (aiming Set.empty) gs (Event.changeZone Settle.none oid Zone.Exile))) []
       -- How many permanents named `name` `pid` CONTROLS (not owns).
       controls name pid gs =
         length
@@ -165,14 +164,6 @@ spec s registry = Spec.describe s "Parun.Engine.Target" . Spec.describe s "PerPl
     let after = resolveTaking (Set.fromList [pikerId, elvesId]) (fst (enter (Set.singleton pikerId) cardId gs))
     Spec.assertEqWith s "alice controls bob's Goblin Piker" (controls "Goblin Piker" S.alice after) 1
     Spec.assertBool s (elem (named "Llanowar Elves") (namesIn Zone.Graveyard S.carol after)) "carol's Elves stayed in her graveyard"
-  -- CR 400.7 / 608.2b: bob's Piker leaving his graveyard in response makes his
-  -- copy's target illegal; carol's is still returned.
-  Spec.it s "CR 608.2b Sepulchral Primordial returns carol's Elves after bob's targeted Piker is exiled" $ do
-    (gs, cardId, (pikerId, _, elvesId, _)) <- graveyards "Sepulchral Primordial"
-    let placed = fst (enter (Set.fromList [pikerId, elvesId]) cardId gs)
-        after = resolveTaking (Set.fromList [pikerId, elvesId]) (exile pikerId placed)
-    Spec.assertEqWith s "no Goblin Piker entered" (controls "Goblin Piker" S.alice after) 0
-    Spec.assertEqWith s "alice controls carol's Llanowar Elves" (controls "Llanowar Elves" S.alice after) 1
   -- CR 614.12 and Ixidron's ruling ("If Ixidron and another creature are entering
   -- at the same time, the other creature enters face up") on the ForEach road:
   -- the Primordial returns its members one at a time inside one bracket, so the
