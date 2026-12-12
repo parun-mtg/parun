@@ -401,18 +401,39 @@ targetedBy view oid =
 linkEnd :: ObjectLink.ObjectLink -> ObjectId.ObjectId
 linkEnd link = case link of
   ObjectLink.ExiledWith oid -> oid
+  ObjectLink.ReturnsWhenLeaves oid -> oid
+  ObjectLink.Haunts oid -> oid
+  ObjectLink.EncodedOn oid -> oid
+  ObjectLink.PairedWith oid -> oid
+  ObjectLink.PreparedCopyOf oid -> oid
+  ObjectLink.CreatedBy oid -> oid
 
 -- | A link's words on the object carrying it, short for a tile and in full,
 -- naming its other end.
 dependentWords :: ObjectLink.ObjectLink -> Text.Text -> (String, Text.Text)
 dependentWords link other = case link of
   ObjectLink.ExiledWith _ -> ("Exiled", Text.pack "Exiled with " <> other)
+  ObjectLink.ReturnsWhenLeaves _ -> ("Returns", Text.pack "Returns when " <> other <> Text.pack " leaves the battlefield")
+  ObjectLink.Haunts _ -> ("Haunting", Text.pack "Haunts " <> other)
+  ObjectLink.EncodedOn _ -> ("Encoded", Text.pack "Encoded on " <> other)
+  ObjectLink.PairedWith _ -> ("Paired", Text.pack "Paired with " <> other)
+  ObjectLink.PreparedCopyOf _ -> ("Prepared copy", Text.pack "Prepared copy of " <> other)
+  ObjectLink.CreatedBy _ -> ("Created", Text.pack "Created by " <> other)
 
 -- | A link's words on its other end, short for a tile and in full, naming
--- every object carrying it.
-holderWords :: ObjectLink.ObjectLink -> [Text.Text] -> (String, Text.Text)
-holderWords link dependents = case link of
-  ObjectLink.ExiledWith _ -> ("Exiling " <> show (length dependents), Text.pack "Exiled with it: " <> Wording.listing dependents)
+-- every object carrying it; none for a pairing, which each end carries.
+holderWords :: ObjectLink.ObjectLink -> [Text.Text] -> Maybe (String, Text.Text)
+holderWords link dependents =
+  let count = show (length dependents)
+      listed = Wording.listing dependents
+   in case link of
+        ObjectLink.ExiledWith _ -> Just ("Exiling " <> count, Text.pack "Exiled with it: " <> listed)
+        ObjectLink.ReturnsWhenLeaves _ -> Just ("Holding " <> count, Text.pack "Returns when it leaves the battlefield: " <> listed)
+        ObjectLink.Haunts _ -> Just ("Haunted", Text.pack "Haunted by " <> listed)
+        ObjectLink.EncodedOn _ -> Just ("Encoded " <> count, Text.pack "Encoded on it: " <> listed)
+        ObjectLink.PairedWith _ -> Nothing
+        ObjectLink.PreparedCopyOf _ -> Just ("Prepared", Text.pack "Its prepared copy: " <> listed)
+        ObjectLink.CreatedBy _ -> Just ("Created " <> count, Text.pack "Created by it: " <> listed)
 
 -- | The objects in the view carrying a link to `oid`, by relation, each with
 -- one of the links.
@@ -437,7 +458,7 @@ linked view o =
         | Maybe.isNothing (ObjectView.characteristics d) && Maybe.isNothing (ObjectView.face d) = Text.pack "a face-down card"
         | otherwise = Wording.nameOf view d
    in fmap (\link -> dependentWords link (Wording.named view (linkEnd link))) (Foldable.toList (ObjectView.links o))
-        <> fmap (\(link, ds) -> holderWords link (fmap dependentName ds)) (linkedFrom view (ObjectView.object o))
+        <> Maybe.mapMaybe (\(link, ds) -> holderWords link (fmap dependentName ds)) (linkedFrom view (ObjectView.object o))
 
 -- | The objects linked to `oid` either way, which the board marks while
 -- `oid`'s sheet is open or previewed.

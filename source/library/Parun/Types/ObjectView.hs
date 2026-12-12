@@ -93,7 +93,7 @@ data ObjectView = MkObjectView
     chosenNumberBy :: Map.Map Acquisition.Acquisition (Map.Map PlayerId.PlayerId Natural.Natural),
     -- | CR 607.2d: Object.chosenObjects, less a secret choice the seat is not privy to.
     chosenObjects :: Map.Map Acquisition.Acquisition (Set.Set ObjectId.ObjectId),
-    -- | Its relations to other objects (Parun.Engine.PlayerView.objectLinks), carried on this end only; a seat inverts them for the other.
+    -- | Its relations to other objects (Parun.Engine.PlayerView.objectLinks), carried on this end only, a pairing on both; a seat inverts the rest for the other.
     links :: Seq.Seq ObjectLink.ObjectLink,
     -- | CR 903.8: the generic mana a commander in the command zone costs its owner beyond its mana cost, and 0 for anything else.
     commanderTax :: Natural.Natural
