@@ -313,7 +313,9 @@ function idle() {
 // the zone chip whose data-gave names it (Parun.Web.Card.traffic). One
 // with neither enters instead (style.css's enter). A tile that leaves for a
 // zone chip's data-took flies there as a ghost, a copy outside the view's
-// paths (at), and fades. A group (a pile, or a permanent and its
+// paths (at), and fades. A move between two chips, a tile at neither end,
+// flies as a card back from the chip whose data-gave names what it made to
+// the one whose data-got does. A group (a pile, or a permanent and its
 // attachments) slides as one: a tapped pile turns as a group, and a tile's
 // translate inside it would run along the turn.
 const slideMotion = matchMedia("(prefers-reduced-motion: no-preference)");
@@ -331,7 +333,10 @@ function travel(dx, dy, shortest, longest) {
   return Math.round(Math.min(longest, shortest + Math.hypot(dx, dy) * 0.3));
 }
 
+// An element's centre, none where it is not rendered: a closed pile's
+// tiles keep a box under content-visibility.
 function centre(element) {
+  if (element.checkVisibility?.() === false) return null;
   const rect = element.getBoundingClientRect();
   if (rect.width === 0 && rect.height === 0) return null;
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
@@ -342,11 +347,13 @@ function chipNaming(list, object) {
   return root.firstChild?.querySelector?.(`[${list}~="${object}"]`) ?? null;
 }
 
-// Each slidable tile's centre, and each shown object's tile by its id.
+// Each slidable tile's centre, each shown object's tile by its id, and the
+// objects the chips' data-gave name.
 function tilePlaces() {
   const tiles = new Map();
   const objects = new Map();
-  if (!slideMotion.matches || document.hidden) return { tiles, objects };
+  const gave = new Set();
+  if (!slideMotion.matches || document.hidden) return { tiles, objects, gave };
   for (const tile of root.querySelectorAll(slideTiles)) {
     const place = centre(tile);
     if (place) tiles.set(tile, place);
@@ -355,10 +362,11 @@ function tilePlaces() {
     const place = centre(element);
     if (place) objects.set(element.dataset.object, { element, place, width: element.offsetWidth, height: element.offsetHeight });
   }
-  return { tiles, objects };
+  for (const chip of root.querySelectorAll("[data-gave]")) for (const id of chip.dataset.gave.split(" ")) gave.add(id);
+  return { tiles, objects, gave };
 }
 
-function slide({ tiles, objects }) {
+function slide({ tiles, objects, gave }) {
   if (objects.size === 0) return;
   const kept = [];
   const moved = [];
@@ -433,6 +441,57 @@ function slide({ tiles, objects }) {
     const target = chip && centre(chip);
     if (target) fly(element, place, width, height, target, { scale: "0.3", duration: travel(target.x - place.x, target.y - place.y, 220, 380), easing: gather });
   }
+  // A move new since the last view between two chips, its object shown at
+  // neither end (a hidden zone, or a closed pile), flies from chip to chip,
+  // each card a beat after the last so a batch reads as its count.
+  const shown = (id) => {
+    const element = root.querySelector(`[data-object="${id}"]`);
+    return element !== null && centre(element) !== null;
+  };
+  let beat = 0;
+  for (const receiver of root.querySelectorAll("[data-got]")) {
+    const took = receiver.dataset.took?.split(" ") ?? [];
+    receiver.dataset.got.split(" ").forEach((id, i) => {
+      if (gave.has(id) || objects.has(took[i]) || shown(id)) return;
+      const giver = chipNaming("data-gave", id);
+      const from = giver && centre(giver);
+      const to = centre(receiver);
+      if (!from || !to) return;
+      flyBack(from, to, Math.min(beat, 8) * 70);
+      beat += 1;
+    });
+  }
+}
+
+// A card back flying from one chip's centre to another's, growing on the
+// way and shrinking into the target, after the delay given.
+function flyBack(from, to, delay) {
+  const ghost = document.createElement("button");
+  ghost.className = "card back ghost";
+  ghost.setAttribute("aria-hidden", "true");
+  ghost.tabIndex = -1;
+  ghost.inert = true;
+  Object.assign(ghost.style, { left: "0", top: "0", opacity: "0" });
+  root.append(ghost);
+  const width = ghost.offsetWidth;
+  const height = ghost.offsetHeight;
+  Object.assign(ghost.style, { left: `${from.x - width / 2}px`, top: `${from.y - height / 2}px` });
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const flight = ghost.animate(
+    [
+      { translate: "0 0", scale: "0.3", opacity: 0 },
+      { offset: 0.2, opacity: 1 },
+      { offset: 0.5, scale: "0.6" },
+      { offset: 0.8, opacity: 1 },
+      { translate: `${dx}px ${dy}px`, scale: "0.3", opacity: 0 },
+    ],
+    { duration: travel(dx, dy, 300, 520), delay, easing: settle, fill: "backwards" },
+  );
+  flight.finished.then(
+    () => ghost.remove(),
+    () => ghost.remove(),
+  );
 }
 
 // A ghost of the tile flying from its place to the target, scaled there

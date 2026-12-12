@@ -217,25 +217,26 @@ movedFrom view oid =
    in Maybe.listToMaybe (Maybe.mapMaybe departed (PlayerView.witnessed view <> PlayerView.witnessedLastTurn view))
 
 -- | A zone chip's traffic, as page.js reads it: the objects that witnessed
--- moves into the seat's zone left behind (data-took), and those that moves
--- out of it made (data-gave).
+-- moves into the seat's zone left behind (data-took) and, in the same order,
+-- those the moves made (data-got), and those that moves out of it made
+-- (data-gave).
 traffic :: PlayerView.PlayerView -> PlayerId.PlayerId -> Zone.Zone -> [Attribute.Attribute msg]
 traffic view pid z =
-  let (took, gave) = zoneTraffic view pid z
+  let (arrived, gave) = zoneTraffic view pid z
       number = Text.pack . show . ObjectId.unwrap
       listed name oids = Monad.guard (not (null oids)) *> [Element.attr name (Text.unwords (fmap number oids))]
-   in listed "data-took" took <> listed "data-gave" gave
+   in listed "data-took" (fmap fst arrived) <> listed "data-got" (fmap snd arrived) <> listed "data-gave" gave
 
--- | The objects that witnessed moves into the seat's zone this turn or last
--- left behind, and those that moves out of it made (CR 400.7), by the
--- arrival's owner, whose zone it is (CR 400.3).
-zoneTraffic :: PlayerView.PlayerView -> PlayerId.PlayerId -> Zone.Zone -> ([ObjectId.ObjectId], [ObjectId.ObjectId])
+-- | The witnessed moves into the seat's zone this turn or last, each as the
+-- object it left behind and the one it made, and the objects that moves out
+-- of it made (CR 400.7), by the arrival's owner, whose zone it is (CR 400.3).
+zoneTraffic :: PlayerView.PlayerView -> PlayerId.PlayerId -> Zone.Zone -> ([(ObjectId.ObjectId, ObjectId.ObjectId)], [ObjectId.ObjectId])
 zoneTraffic view pid z =
   let change logged = case LoggedEvent.event logged of
         GameEvent.Moved m | fmap ObjectSnapshot.owner (Moved.arrived m) == Just pid -> Just (Moved.change m)
         _ -> Nothing
       changes = Maybe.mapMaybe change (PlayerView.witnessed view <> PlayerView.witnessedLastTurn view)
-   in (fmap ZoneChange.departed (filter ((== z) . ZoneChange.to) changes), fmap ZoneChange.object (filter ((== z) . ZoneChange.from) changes))
+   in (fmap (\c -> (ZoneChange.departed c, ZoneChange.object c)) (filter ((== z) . ZoneChange.to) changes), fmap ZoneChange.object (filter ((== z) . ZoneChange.from) changes))
 
 -- | Whether the object attacks or blocks (CR 508.1, 509.1).
 combat :: PlayerView.PlayerView -> ObjectView.ObjectView -> [String]

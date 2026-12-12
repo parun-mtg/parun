@@ -71,8 +71,8 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
     Spec.it s "names what left the seat's zone as what it became" $ do
       Spec.assertEq s (snd (Web.Card.zoneTraffic seen you Zone.Library)) [drawn]
 
-    Spec.it s "names what reached the seat's zone as what it was" $ do
-      Spec.assertEq s (fst (Web.Card.zoneTraffic seen you Zone.Graveyard)) [permanent]
+    Spec.it s "names what reached the seat's zone as what it was and what it became" $ do
+      Spec.assertEq s (fst (Web.Card.zoneTraffic seen you Zone.Graveyard)) [(permanent, died)]
 
     Spec.it s "keeps to the seat that owns the card" $ do
       Spec.assertEqWith s "theirs" (Web.Card.zoneTraffic seen them Zone.Library) ([], [permanent])
