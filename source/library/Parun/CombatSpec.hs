@@ -46,7 +46,6 @@ import qualified Parun.Scenario as Scenario
 import qualified Parun.Scenario.Prompt as Scenario.Prompt
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
-import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActiveAttackRequirement as ActiveAttackRequirement
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
@@ -57,7 +56,6 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.Choices as Choices
-import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
@@ -66,11 +64,9 @@ import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.Existence as Existence
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.GameEvent as GameEvent
-import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KickerDecision as KickerDecision
-import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
@@ -92,7 +88,6 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.TurnRegisters as TurnRegisters
-import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 
 declaredAttackers :: GameState.GameState -> [ObjectId.ObjectId]
@@ -1584,9 +1579,8 @@ defendingPlayerRestrictionSpec s registry = Spec.describe s "DefendingPlayerComb
 -- Creature -- Archon 5/6, "Flying / Creatures can't attack you." -- checked
 -- against Scryfall, 2026-09-01) is one, and CR 802.3a is the rule
 -- that says such a restriction reaches only the creatures attacking that player.
--- Vow of Flight, near the foot of the group, names two of CR 506.3's three
--- attackable things where the Archon names one; Teferi's Moat, last, reads its
--- own chosen colour.
+-- Vow of Flight, at the foot of the group, names two of CR 506.3's three
+-- attackable things where the Archon names one.
 --
 -- Two seats throughout, deliberately: this is not a multiplayer rule. CR 508.1b
 -- makes a planeswalker its controller controls a SECOND announcement at two
@@ -1685,97 +1679,6 @@ aimedAttackRestrictionSpec s registry = Spec.describe s "AimedAttackRestriction"
         Spec.assertEqWith s "the Vow really is attached, so the 2/1 Piker is a 4/3" (S.powerToughnessOf pikerId board) (Just (4, 3))
       _ -> Spec.assertFailure s "fixture should give alice a Piker and bob a Vow and a Jace on one board, an Archon and a Jace on the other"
 
-  -- CR 607.2d: Teferi's Moat ("As this enchantment enters, choose a color. /
-  -- Creatures of the chosen color without flying can't attack you.", Scryfall
-  -- 2026-10-02) reads its own CR 105.2 choice in the restriction's affected set.
-  -- The boards differ only in the colour chosen; the red Bird Maiden flies.
-  Spec.it s "CR 607.2d Teferi's Moat bars only nonflying creatures of the colour it chose" $ do
-    moat <- S.printingOf s registry "Teferi's Moat"
-    piker <- S.printingOf s registry "Goblin Piker"
-    maiden <- S.printingOf s registry "Bird Maiden"
-    let (gs, mine, theirs) = S.combatBoardOf [piker, maiden] [moat]
-    case (mine, theirs) of
-      ([pikerId, maidenId], [moatId]) -> do
-        let choosing color = gs {GameState.objects = Map.adjust (\o -> o {Object.chosenColors = Map.singleton Acquisition.Own (Set.singleton color)}) moatId (GameState.objects gs)}
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [pikerId] (choosing Color.Red))) "red chosen: the red Piker may not attack bob"
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [pikerId] (choosing Color.Green)) "green chosen: the red Piker may"
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [maidenId] (choosing Color.Red)) "red chosen: the red Bird Maiden flies, so it may"
-      _ -> Spec.assertFailure s "fixture should give alice a Piker and a Bird Maiden and bob a Moat"
-
--- CR 802.3a: a restriction that applies to attacking a SPECIFIC PLAYER applies
--- only to the creatures attacking that player. Armored Galleon ({4}{U} Creature
--- -- Human Pirate 5/4, "This creature can't attack unless defending player
--- controls an Island.") is the pool's producer, and CR 508.5 is what makes its
--- gate about the player being attacked rather than about its controller.
---
--- THREE SEATS with BOTH opponents defending throughout (CR 802.2), which is the
--- only board that can tell the rule from parun's old reading: with one defending
--- player there is one answer and the first seat in turn order is it.
--- defendingPlayerRestrictionSpec above is that board, one defender at a time, and
--- proves the gate is read at all.
---
--- carol holds the only Island in every case, so "the seat that frees the attack"
--- is never the first defending player in turn order -- the seat the old reading
--- took.
-perDefenderRestrictionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-perDefenderRestrictionSpec s registry = Spec.describe s "PerDefenderAttackRestriction" $ do
-  Spec.it s "CR 802.3a the Galleon may attack the defender with an Island and not the one without" $ do
-    galleon <- S.printingOf s registry "Armored Galleon"
-    island <- S.printingOf s registry "Island"
-    let (gs, mine, _, _) = S.threePlayerCombat [galleon] [] [island]
-        declaring g =
-          g
-            { GameState.turn =
-                (GameState.turn g)
-                  { TurnRegisters.phase = Phase.Combat CombatStep.DeclareAttackers,
-                    TurnRegisters.combat = (TurnRegisters.combat (GameState.turn g)) {Combat.Type.defenders = [S.bob, S.carol]}
-                  }
-            }
-        board = declaring gs
-        -- The PAIR: the same board with carol's Island taken away, where the
-        -- restriction binds at BOTH seats and the Galleon cannot attack at all.
-        (bare, bareMine, _, _) = S.threePlayerCombat [galleon] [] []
-        noIsland = declaring bare
-    case (mine, bareMine) of
-      ([ship], [bareShip]) -> do
-        Spec.assertBool s (Combat.legalAttackDeclarationAs S.alice [(ship, AttackTarget.OfPlayer S.carol)] board) "CR 802.3a: attacking carol, who controls the Island, is legal"
-        Spec.assertBool s (not (Combat.legalAttackDeclarationAs S.alice [(ship, AttackTarget.OfPlayer S.bob)] board)) "and attacking bob, who does not, is not"
-        -- CR 508.1a's candidate list, which the old reading took the Galleon off
-        -- entirely: the restriction binds at one seat, so the creature is able to
-        -- attack and it is the ANNOUNCEMENT that is refused.
-        Spec.assertBool s (Combat.canAttack S.alice ship board) "the Galleon is a candidate"
-        Spec.assertBool s (not (Combat.canAttack S.alice bareShip noIsland)) "and is not one when NEITHER defender controls an Island"
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [] board) "declining stays legal"
-      _ -> Spec.assertFailure s "fixture should give alice one Galleon on each board"
-  Spec.it s "CR 508.5 the defending player of an attack on a planeswalker is its controller" $ do
-    -- The gate is read through the ANNOUNCEMENT's defending player, not off the
-    -- seat named directly: bob controls the planeswalker and no Island, so
-    -- attacking it is refused while attacking carol is not. A reader that
-    -- consulted only CR 506.3's player arm would allow the planeswalker.
-    galleon <- S.printingOf s registry "Armored Galleon"
-    island <- S.printingOf s registry "Island"
-    jace <- S.printingOf s registry "Jace Beleren"
-    let (gs, mine, theirs, _) = S.threePlayerCombat [galleon] [jace] [island]
-    case (mine, theirs) of
-      ([ship], [jaceId]) -> do
-        let board =
-              Game.overTurn
-                ( \registers ->
-                    registers
-                      { TurnRegisters.phase = Phase.Combat CombatStep.DeclareAttackers,
-                        TurnRegisters.combat = (TurnRegisters.combat (GameState.turn gs)) {Combat.Type.defenders = [S.bob, S.carol]}
-                      }
-                )
-                (S.addCounter CounterKind.Loyalty 3 jaceId gs)
-
-        Spec.assertBool s (not (Combat.legalAttackDeclarationAs S.alice [(ship, AttackTarget.OfPlaneswalker jaceId)] board)) "CR 508.5: bob controls the planeswalker and no Island, so his planeswalker is off limits too"
-        Spec.assertBool s (Combat.legalAttackDeclarationAs S.alice [(ship, AttackTarget.OfPlayer S.carol)] board) "while carol, who controls the Island, may still be attacked"
-        Spec.assertBool s (not (Combat.legalAttackDeclarationAs S.alice [(ship, AttackTarget.OfPlayer S.bob)] board)) "and bob himself may not"
-        -- The fixture pin: without loyalty the planeswalker is a CR 704.5i
-        -- casualty and the first assertion is about a board that cannot exist.
-        Spec.assertEqWith s "Jace is on the board with loyalty" (S.counterOf CounterKind.Loyalty jaceId board) 3
-      _ -> Spec.assertFailure s "fixture should give alice a Galleon and bob a Jace"
-
 -- CR 508.5a / 802.3a: a restriction judged against the WHOLE declaration --
 -- "can't attack alone", and an unscoped "no more than N creatures can attack" --
 -- whose gate names the defending player. The restriction applies to attacking
@@ -1841,76 +1744,6 @@ perDefenderWholeRestrictionSpec s registry = Spec.describe s "PerDefenderWholeRe
         Spec.assertBool s (Combat.legalAttackDeclarationAs S.alice [(first, AttackTarget.OfPlayer S.bob), (second, AttackTarget.OfPlayer S.carol)] board) "both attacking, one at each seat, obeys it"
       _ -> Spec.assertFailure s "fixture should give alice a Palisade and two Berserkers"
 
--- CR 508.5 / 805.10e: a pairwise blocking gate naming the defending player is
--- read at the player the ATTACKER is attacking, not at the first defending player
--- and not at the blocker's controller. Graxiplon ("can't be blocked unless
--- defending player controls three or more creatures that share a creature type")
--- is the producer; every board gives the attacked player three Hill Giants and
--- the other defender at most one.
-defendingPlayerOfBlockGateSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-defendingPlayerOfBlockGateSpec s registry = Spec.describe s "DefendingPlayerOfBlockGate" $ do
-  -- Free for all, three seats: Graxiplon and a Goblin Piker attack carol, a
-  -- second Piker attacks bob (the first defending player, with no creature).
-  -- carol's Giant blocks the Piker, and General Jarkeld's switch
-  -- (Combat.switchBlockers, which its effect performs) moves it onto Graxiplon.
-  Spec.it s "CR 508.5 a switched blocker reads Graxiplon's gate at carol, whom it attacks" $ do
-    graxiplon <- S.printingOf s registry "Graxiplon"
-    piker <- S.printingOf s registry "Goblin Piker"
-    giant <- S.printingOf s registry "Hill Giant"
-    let (gs, mine, _, hers) = S.threePlayerCombat [graxiplon, piker, piker] [] [giant, giant, giant]
-    case (mine, hers) of
-      ([grax, atCarol, atBob], blocker : _) -> do
-        let board =
-              gs
-                { GameState.turn =
-                    (GameState.turn gs)
-                      { TurnRegisters.phase = Phase.Combat CombatStep.DeclareBlockers,
-                        TurnRegisters.combat =
-                          (TurnRegisters.combat (GameState.turn gs))
-                            { Combat.Type.defenders = [S.bob, S.carol],
-                              Combat.Type.attackers = Map.fromList [(grax, AttackTarget.OfPlayer S.carol), (atCarol, AttackTarget.OfPlayer S.carol), (atBob, AttackTarget.OfPlayer S.bob)],
-                              Combat.Type.blockers = Map.singleton atCarol (Set.singleton blocker)
-                            }
-                      }
-                }
-            switched = Combat.switchBlockers atCarol grax board
-        Spec.assertEqWith s "CR 508.5: the Giant now blocks Graxiplon" (Combat.blockersOf grax switched) (Set.singleton blocker)
-        Spec.assertEqWith s "and no longer the Piker" (Combat.blockersOf atCarol switched) Set.empty
-      _ -> Spec.assertFailure s "fixture should give alice three attackers and carol three Giants"
-  -- Two-Headed Giant's combat (CR 810.7, 805.10d): alice's Graxiplon attacks
-  -- dave, and his teammate carol -- first in APNAP order, holding one Giant --
-  -- blocks it. The gate is dave's, so with his three Giants the block is legal;
-  -- the pair differs only in dave's third Giant.
-  Spec.it s "CR 805.10e a teammate's block reads Graxiplon's gate at dave, whom it attacks" $ do
-    graxiplon <- S.printingOf s registry "Graxiplon"
-    giant <- S.printingOf s registry "Hill Giant"
-    let twoHeaded = S.inTeams [[S.alice, S.bob], [S.carol, S.dave]] S.fourPlayerGame
-        shared = twoHeaded {GameState.match = (GameState.match twoHeaded) {MatchScope.settings = (MatchScope.settings (GameState.match twoHeaded)) {GameSettings.sharedTeamTurns = True}}}
-        board daveGiants =
-          let (grax, g1) = S.addPermanent graxiplon S.alice shared
-              (blocker, g2) = S.addPermanent giant S.carol g1
-              g3 = withPermanents S.dave (replicate daveGiants giant) g2
-           in ( grax,
-                blocker,
-                g3
-                  { GameState.turn =
-                      (GameState.turn g3)
-                        { TurnRegisters.activePlayer = S.alice,
-                          TurnRegisters.phase = Phase.Combat CombatStep.DeclareBlockers,
-                          TurnRegisters.combat =
-                            (TurnRegisters.combat (GameState.turn g3))
-                              { Combat.Type.defenders = [S.carol, S.dave],
-                                Combat.Type.attackers = Map.singleton grax (AttackTarget.OfPlayer S.dave)
-                              }
-                        }
-                  }
-              )
-        legal daveGiants =
-          let (grax, blocker, gs) = board daveGiants
-           in Combat.legalBlockDeclaration S.carol (Map.singleton blocker (Set.singleton grax)) gs
-    Spec.assertBool s (legal 3) "CR 805.10e: dave controls three Giants, so carol's Giant may block"
-    Spec.assertBool s (not (legal 2)) "and with two it may not"
-
 -- CR 508.1d under two CROSSING gated bounds (CR 508.5a / 802.3a). Synthetic Tidal
 -- Palisade counts the attackers at a seat without an Island, Synthetic Ridge
 -- Palisade ("No more than one creature can attack each combat unless defending
@@ -1955,289 +1788,6 @@ crossingAttackBoundsSpec s registry = Spec.describe s "CrossingAttackBounds" $ d
     Spec.assertBool s (not (Combat.legalAttackDeclarationAs S.alice [(toDave, AttackTarget.OfPlayer S.dave), (toCarol, AttackTarget.OfPlayer S.carol)] board)) "CR 508.1c: obeying both puts two under Tidal's bound"
     Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] board)) "and declining obeys fewer than the maximum"
 
--- CR 612.1 reaching a combat restriction's GATE. Glacial Crasher ({4}{U}{U}
--- Creature -- Elemental 5/5, "Trample. This creature can't attack unless there is
--- a Mountain on the battlefield." -- checked against Scryfall, 2026-08-05) is the
--- pool's first restriction whose CR 508.1c "unless" clause names a basic land
--- type, so it is the first card a Magical Hack can aim at this read-point.
---
--- Why this card and not one of the two dozen "can't attack unless defending player
--- controls an Island" printings, which are the same sentence in a commoner shape:
--- their condition is about the player being attacked, so it would test CR 508.5's
--- read (defendingPlayerRestrictionSpec's Armored Galleon) alongside CR 612.1's
--- swap. Glacial Crasher asks the same question of the WHOLE battlefield, so the
--- swap is the only thing under test. A sweep of the full Oracle corpus
--- (2026-08-05) for a combat requirement or restriction whose clause names a basic
--- land type returns this card, Harbor Serpent's five-Island count -- the same
--- shape with a bigger threshold -- Leviathan's "unless you sacrifice two
--- Islands", which is a COST and rides Parun.Types.AttackCost rather than a gate,
--- Kraken of the Straits's pairwise "can't block this creature", which
--- Parun.Types.CombatRestriction's header argues is not representable, that blocked
--- defending-player family, and landwalk reminder text.
---
--- Landwalk is deliberately not this group: textChangedLandwalkSpec above is the
--- swap reaching a KEYWORD's own land type, which is read out of the
--- Keyword.Landwalk constructor and never through a Condition.
---
--- Two directions, because "the Crasher did not attack" is equally true of a
--- restriction that was never lifted for some unrelated reason. The hack that
--- FREES it and the hack that BINDS it are asserted against the same unhacked
--- controls, and both fail against a reader that passes the printed gate through.
-textChangedCombatRestrictionSpec :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-textChangedCombatRestrictionSpec s registry = Spec.describe s "TextChangedCombatRestriction" $ do
-  -- alice attacks with a lone Glacial Crasher and holds a Magical Hack plus the
-  -- Island that pays for it; bob defends with nothing and, with `withMountain`, a
-  -- Mountain. The Island is alice's own, so it is on the battlefield to be
-  -- COUNTED as well as tapped -- which is the point in the freeing direction,
-  -- where the swap makes the gate read Islands. bob gets no creature, so the
-  -- gameplay case below turns on the declaration alone and never on a block.
-  let crasherBoard :: (Stack.HasCallStack) => Bool -> Bool -> Subtype.Subtype -> Subtype.Subtype -> m (GameState.GameState, ObjectId.ObjectId)
-      crasherBoard withMountain hacked from to = do
-        crasher <- S.printingOf s registry "Glacial Crasher"
-        island <- S.printingOf s registry "Island"
-        mountain <- S.printingOf s registry "Mountain"
-        magicalHack <- S.printingOf s registry "Magical Hack"
-        let (gs0, ours, _) = S.combatBoardOf [crasher] []
-            (_, gs1) = S.addPermanent island S.alice gs0
-            gs2 = if withMountain then snd (S.addPermanent mountain S.bob gs1) else gs1
-            (hackId, gs3) = S.addHandCard magicalHack S.alice gs2
-        case ours of
-          [crasherId] -> pure (if hacked then castHackAt hackId crasherId from to gs3 else gs3, crasherId)
-          _ -> Spec.assertFailure s "fixture should have the Crasher"
-  Spec.it s "CR 508.1c the printed gate reads Mountains" $ do
-    -- The premise the two hacked cases are read against. Nothing here involves a
-    -- text change: the restriction lifts exactly when a Mountain is on the
-    -- battlefield, and bob's Mountain counts, the clause naming no controller.
-    (without, crasher) <- crasherBoard False False Subtype.Mountain Subtype.Island
-    (with, crasher2) <- crasherBoard True False Subtype.Mountain Subtype.Island
-    Spec.assertBool s (not (Combat.canAttack S.alice crasher without)) "with no Mountain the Crasher cannot attack"
-    Spec.assertEqWith s "and is not offered" (Combat.legalAttackers S.alice without) []
-    Spec.assertBool s (Combat.canAttack S.alice crasher2 with) "with bob's Mountain it can"
-
--- castHackAt's twin for a board where alice controls more than one land, and the
--- one thing it does differently is NAME THE LAND THAT PAYS. The Swamp the Bell has
--- animated is itself a mana source, so the shared caster's interpreter -- which
--- takes the head of Parun.Engine.Cost.chooseSource's candidates -- taps the very
--- creature the cases below are about, and CR 508.1a's "must be untapped" then
--- refuses the attack for a reason that has nothing to do with a text change. That
--- is not hypothetical: it is how this group's first red run lied about which
--- assertions were failing.
-castHackPaying :: (Stack.HasCallStack) => ObjectId.ObjectId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Subtype.Subtype -> Subtype.Subtype -> GameState.GameState -> GameState.GameState
-castHackPaying island hackId target from to gs =
-  let answer :: Prompt.Prompt r -> r
-      answer p = case p of
-        Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToObject target))) sets
-        Prompt.ChooseWordSwap {} -> (TextWord.SubtypeWord from, TextWord.SubtypeWord to)
-        Prompt.ChooseManaSource {} -> Just island
-        _ -> S.identityAnswer p
-   in S.runPure
-        answer
-        ( gs
-            { GameState.turn =
-                (GameState.turn gs)
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            }
-        )
-        (do S.cast S.alice hackId; Stack.resolveTop)
-
--- CR 612.1 reaching the AFFECTED SET of a combat requirement or restriction --
--- the other half of the sentence textChangedCombatRestrictionSpec above proves
--- for the gate. Three readers share the shape and none of them is the layer fold:
--- Parun.Engine.CombatRestriction.restricted, Parun.Engine.AttackRequirement.instances
--- and Parun.Engine.BlockRequirement.instances all take an Affected printed on a
--- permanent and ask Projection.affects about it, so a text change on the source
--- must reach the subtype word inside it (CR 613.11 puts all three after the
--- layers, which is why the layer fold's own rewrite does not cover them).
---
--- SYNTHETIC CARDS, and why. A sweep of the full Oracle bulk corpus (2026-08-06,
--- 38623 oracle entries) for a line carrying combat-requirement or
--- combat-restriction vocabulary alongside a land-type word returns 218 cards, and
--- every one of them puts the land type somewhere OTHER than the affected set:
--- landwalk reminder text, which is a keyword's own word and is covered by
--- textChangedLandwalkSpec above (#523); "can't attack unless defending player
--- controls an Island", which is the gate rather than the affected set (Armored
--- Galleon, defendingPlayerRestrictionSpec); Leviathan's "unless you
--- sacrifice two Islands", which is a cost; and Kraken of the Straits, where the
--- type sits inside a count in a pairwise clause Parun.Types.CombatRestriction's
--- header argues is not representable. No printing in Magic names a basic land
--- type as the SUBJECT of one of these effects, so the two cards below are
--- written. Nothing in the CR forbids them: CR 508.1c and CR 509.1c describe the
--- effects in terms of the creatures they name, and CR 305.7's basic land types
--- are ordinary subtypes an Affected may match on -- Kormus Bell prints exactly
--- that affected set for a static ability.
---
---   Synthetic Wetland Embargo {2}{W} Enchantment
---     "Swamps can't attack. Islands can't block."
---   Synthetic Wetland Frenzy {2}{R} Enchantment
---     "Swamps attack each combat if able.
---      All creatures able to block Islands do so."
---
--- Each card names TWO DIFFERENT land types on purpose, so one printing gives both
--- directions of the discriminator. The Swamp half is read against animated Swamps
--- and is FREED by a hack; the Island half is read against the same animated
--- Swamps and is BOUND by one. A reader that dropped the restriction or the
--- requirement whenever any text change was present would pass the freeing half
--- and fail the binding half.
---
--- Kormus Bell ("All Swamps are 1/1 black creatures that are still lands") is what
--- makes a land a combat participant at all, and Magical Hack is the text changer.
--- Both are real printings already in the pool.
-textChangedCombatAffectedSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-textChangedCombatAffectedSpec s registry = Spec.describe s "TextChangedCombatAffected" $ do
-  -- alice controls a Kormus Bell, the Swamp it animates into a 1/1, the card under
-  -- test, and the Island that pays for the Magical Hack in her hand; `theirs` is
-  -- bob's side. With `hacked`, the Hack is cast at the card under test before
-  -- anything is declared.
-  --
-  -- Her OWN Island, and it is never animated: the Bell names Swamps, so the land
-  -- that pays for the swap is not also a creature that could attack or block and
-  -- confuse a count.
-  let board :: (Stack.HasCallStack) => String -> [Printing.Printing] -> Bool -> Subtype.Subtype -> Subtype.Subtype -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, [ObjectId.ObjectId])
-      board name theirs hacked from to = do
-        bell <- S.printingOf s registry "Kormus Bell"
-        swamp <- S.printingOf s registry "Swamp"
-        island <- S.printingOf s registry "Island"
-        magicalHack <- S.printingOf s registry "Magical Hack"
-        printing <- S.printingOf s registry name
-        let (gs0, ours, yours) = S.combatBoardOf [bell, swamp] theirs
-            (islandId, gs1) = S.addPermanent island S.alice gs0
-            (sourceId, gs2) = S.addPermanent printing S.alice gs1
-            (hackId, gs3) = S.addHandCard magicalHack S.alice gs2
-        case ours of
-          [_, swampId] -> pure (if hacked then castHackPaying islandId hackId sourceId from to gs3 else gs3, swampId, sourceId, yours)
-          _ -> Spec.assertFailure s "fixture should have the Bell and the Swamp"
-      embargo :: (Stack.HasCallStack) => [Printing.Printing] -> Bool -> Subtype.Subtype -> Subtype.Subtype -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, [ObjectId.ObjectId])
-      embargo = board "Synthetic Wetland Embargo"
-      frenzy :: (Stack.HasCallStack) => [Printing.Printing] -> Bool -> Subtype.Subtype -> Subtype.Subtype -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, [ObjectId.ObjectId])
-      frenzy = board "Synthetic Wetland Frenzy"
-  Spec.it s "CR 508.1c the printed Embargo stops the Bell's animated Swamp attacking" $ do
-    -- The premise, and the anti-vacuity check for every negative below: the
-    -- animated Swamp really is an attack candidate, so "it did not attack" is the
-    -- restriction talking rather than a land that was never a creature. Both
-    -- worlds on one board -- with the Embargo and without it.
-    (gs, swampId, _, _) <- embargo [] False Subtype.Swamp Subtype.Forest
-    bell <- S.printingOf s registry "Kormus Bell"
-    swamp <- S.printingOf s registry "Swamp"
-    let (bare, ours, _) = S.combatBoardOf [bell, swamp] []
-    Spec.assertBool s (not (Combat.canAttack S.alice swampId gs)) "under the Embargo the animated Swamp cannot attack"
-    Spec.assertEqWith s "and nothing is offered" (Combat.legalAttackers S.alice gs) []
-    Spec.assertEqWith s "without it the same Swamp is offered" (Combat.legalAttackers S.alice bare) (drop 1 ours)
-  Spec.it s "CR 508.1d the printed Frenzy requires the animated Swamp to attack" $ do
-    -- The requirement twin of the premise above, and the same anti-vacuity shape:
-    -- declining is illegal WITH the Frenzy and legal without it, so the
-    -- maximization really is counting an instance minted off the affected set.
-    (gs, _, _, _) <- frenzy [] False Subtype.Swamp Subtype.Forest
-    bell <- S.printingOf s registry "Kormus Bell"
-    swamp <- S.printingOf s registry "Swamp"
-    let (bare, _, _) = S.combatBoardOf [bell, swamp] []
-    Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] gs)) "under the Frenzy declining is illegal"
-    Spec.assertBool s (Combat.legalAttackDeclaration S.alice [] bare) "without it declining is legal"
-
--- CR 122.1b / 702.147a, through the card that puts the counter: Rot-Curse
--- Rakshasa {1}{B} Creature -- Demon 5/5, "Trample", "Decayed" and "Renew --
--- {X}{B}{B}, Exile this card from your graveyard: Put a decayed counter on each
--- of X target creatures. Activate only as a sorcery" (Tarkir: Dragonstorm,
--- checked against Scryfall 2026-08-29; data/cards/rot-curse-rakshasa.json).
---
--- alice has eight Swamps, one Goblin Piker to attack with and the Rakshasa in
--- her graveyard; bob has three Pikers. Eight Swamps and not four: the case below
--- announces X as five to watch the activation reverse for want of TARGETS, and on
--- a board that could not pay {5}{B}{B} it would reverse for want of MANA and prove
--- nothing. The X=2 and X=1 pair is
--- data/scenarios/combat/cr-122-1b-two-decayed-counters-announced-as-x-stop-both-creatures-blocking.json
--- and its cr-601-2c twin.
-renewBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, [ObjectId.ObjectId], GameState.GameState)
-renewBoard rakshasa swamp piker =
-  let (gyId, withCard) = S.addGraveyardCard rakshasa S.alice (S.landsInPlay swamp 8)
-      (attacker, withAttacker) = S.addPermanent piker S.alice withCard
-      (theirs, board) =
-        List.foldl'
-          (\(ids, g) _ -> let (oid, g1) = S.addPermanent piker S.bob g in (ids <> [oid], g1))
-          ([], withAttacker)
-          [1 .. (3 :: Int)]
-   in ( gyId,
-        attacker,
-        theirs,
-        board
-          { GameState.turn =
-              (GameState.turn board)
-                { TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- Announces X and answers CR 601.2c's targets out of `oids`, by FILTERING the
--- offered set: the pool decides which flavour of Recipient a candidate arrives
--- as, and a hand-built one of another flavour is dropped by CR 608.2b's re-read.
---
--- As many of them as the slot was OFFERED, rather than all of them: an offer of
--- the wrong size then lands counters on the wrong creatures instead of failing
--- Target.selectionLegal and reversing the activation whole, which is what leaves
--- the announced count itself observable on the board.
-renewing :: Natural.Natural -> [ObjectId.ObjectId] -> Prompt.Prompt r -> r
-renewing x oids p = case p of
-  Prompt.ChooseX {} -> XDecision.Announces x
-  Prompt.ChooseTargets _ _ _ sets -> fmap (\(count, legal) -> Set.take (Natural.toIntSaturating count) (Set.filter (maybe False (\y -> elem y oids) . Recipient.objectOf) legal)) sets
-  _ -> S.identityAnswer p
-
--- S.combatBoardOf's own board shape, taken over a board a test built for itself:
--- alice active in her declare-attackers step, with bob the defending player by CR
--- 506.2's second sentence. Stated rather than derived, for that fixture's reason
--- -- a direct-call test never runs the turn-based action that would fill it in.
-declaringAttackers :: GameState.GameState -> GameState.GameState
-declaringAttackers gs =
-  S.runPure
-    S.aggressiveAnswer
-    gs
-      { GameState.turn =
-          (GameState.turn gs)
-            { TurnRegisters.phase = Phase.Combat CombatStep.DeclareAttackers,
-              TurnRegisters.combat = Combat.emptyCombat {Combat.Type.defenders = [S.bob]}
-            }
-      }
-    (Combat.declareAttackers S.manaPerformer S.alice)
-
--- CR 122.1b: a keyword counter grants its keyword, so a creature carrying a
--- decayed counter has rule 702.147a's "This creature can't block" -- and the
--- short-circuit Parun.Engine.CombatRestriction.inForce takes before it looks for a
--- minting keyword has to see the counter, no permanent on the board printing or
--- granting one.
-keywordCounterRestrictionSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-keywordCounterRestrictionSpec s registry = Spec.describe s "KeywordCounterRestriction" $ do
-  -- CR 601.2c against CR 601.2b's freedom: X is announced without reference to the
-  -- board, so an X larger than the creatures available is announceable and then
-  -- unfillable -- whereupon CR 601.2e, which CR 602.2b routes an activation
-  -- through, returns the game to before the activation was proposed.
-  -- Reject-not-repair: the counters do not land on the four creatures there ARE.
-  Spec.it s "CR 601.2c announcing more X than there are creatures reverses the whole activation" $ do
-    rakshasa <- S.printingOf s registry "Rot-Curse Rakshasa"
-    swamp <- S.printingOf s registry "Swamp"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gyId, attacker, theirs, gs) = renewBoard rakshasa swamp piker
-    case (Activatable.abilitiesFor gyId gs, theirs) of
-      ([ability], [first_, _, _]) -> do
-        -- FIVE, against the four creatures the board holds -- bob's three and
-        -- alice's attacker, since "X target creatures" names no controller -- and
-        -- answered with every one of them, so the announcement fails on the number
-        -- alone rather than on an answer that left a legal creature out.
-        let resolved = S.runPure (renewing 5 (attacker : theirs)) gs (Activate.activateAbility S.alice gyId ability >> Stack.resolveTop)
-            board = declaringAttackers resolved
-            decayed = CounterKind.Keyword Keyword.Decayed
-        Spec.assertEqWith
-          s
-          "no creature carries a decayed counter"
-          (fmap (\oid -> S.counterOf decayed oid resolved) (attacker : theirs))
-          [0, 0, 0, 0]
-        Spec.assertBool s (Combat.legalBlockDeclaration S.bob (Map.singleton first_ (Set.singleton attacker)) board) "so the first Piker still blocks"
-        Spec.assertEqWith s "and all three are offered" (Combat.legalBlockers S.bob board) theirs
-        -- CR 601.2e's reversal is of the WHOLE activation, so the cost is unpaid
-        -- too: the Rakshasa is in the graveyard it would have exiled itself from.
-        Spec.assertEqWith s "the Rakshasa never left the graveyard" (Game.zoneMembers Zone.Graveyard S.alice resolved) [gyId]
-      (abilities, _) -> Spec.assertEqWith s "exactly one ability to activate, on three Pikers" (length abilities) 1
-
 -- Aim Netter en-Dal's one target slot at this permanent, PINNED by filtering
 -- the offered set rather than built from the id: CR 115.1's pool of creatures
 -- offers Recipient.ToCreature, and a hand-built Recipient.ToObject of the same permanent
@@ -2260,7 +1810,7 @@ namingTarget oid p = case p of
 -- whose attack the restriction has nothing to reach. A green control leg
 -- therefore cannot come from an unpaid cost, an empty hand, or a board on which
 -- nobody could have attacked.
-storedAttackRestrictionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+storedAttackRestrictionSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 storedAttackRestrictionSpec s registry = Spec.describe s "StoredAttackRestriction" $ do
   -- CR 514.2 / 611.2a: "this turn" arms Expiry.AtCleanup, so the cleanup sweep
   -- drops the row and the creature attacks again. Through the sweep directly,
@@ -2271,25 +1821,6 @@ storedAttackRestrictionSpec s registry = Spec.describe s "StoredAttackRestrictio
     Spec.assertBool s (not (Combat.canAttack S.alice victim resolved)) "restricted on the turn it resolved"
     Spec.assertBool s (Combat.canAttack S.alice victim swept) "and attacking again once the turn's cleanup has run"
     Spec.assertEqWith s "with nothing left stored" (StoredEffects.attackProhibitions (GameState.stored swept)) []
-  -- CR 508.1d counts requirements obeyed "without disobeying any restrictions",
-  -- so a stored restriction does not deadlock a Curse of the Nightly Hunt -- it
-  -- takes the creature off Parun.Engine.Combat.legalAttackers, which is the
-  -- candidate list Parun.Engine.AttackRequirement.instances mints against, and the
-  -- maximum drops to zero. The control is the SAME Curse and the SAME activation
-  -- aimed at bob's Piker, where declining stays illegal. CR 509.1c is this
-  -- sentence's mirror, not its opposite:
-  -- data/scenarios/combat/cr-509-1c-a-required-blocker-the-restriction-covers-may-decline-after-all.json
-  -- is the same shape one rule over.
-  Spec.it s "CR 508.1d a required creature the restriction covers may decline after all" $ do
-    -- CR 506.2's defending player has to be stated, because CR 508.1d mints an
-    -- instance per (creature, announcement) pair and a board with no defender
-    -- offers no announcement -- on which declining is trivially legal and the
-    -- control leg cannot fail.
-    (restrained, control, piker1) <- cursedNetterBoards s registry
-    Spec.assertBool s (Combat.legalAttackDeclaration S.alice [] restrained) "the required Piker may decline once it can't attack"
-    Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] control)) "while the control's required Piker may not"
-    Spec.assertEqWith s "nothing is offered on the restricted board" (Combat.legalAttackers S.alice restrained) []
-    Spec.assertEqWith s "and the Piker is offered on the control" (Combat.legalAttackers S.alice control) [piker1]
 
 -- Alice's Netter en-Dal, activated once and resolved, over a board of her two
 -- identical Pikers and one of bob's. `pick` chooses which of the three the one
@@ -2316,45 +1847,6 @@ netterResolved s registry pick = do
       resolved = activatingNetter netterId (pick victim twin elsewhere) board
   Spec.assertEqWith s "Netter en-Dal states exactly one activated ability" (length abilities) 1
   pure (victim, twin, elsewhere, resolved)
-
--- The CR 508.1d board: a Curse of the Nightly Hunt on alice over one Piker of
--- hers, with the same Netter en-Dal activation aimed at that Piker (the first
--- state) and at bob's (the second). Netter itself pays {T}, so it is tapped and
--- required of nothing.
-cursedNetterBoards ::
-  (Stack.HasCallStack, Monad m) =>
-  Spec.Spec m n ->
-  Registry.Registry m ->
-  m (GameState.GameState, GameState.GameState, ObjectId.ObjectId)
-cursedNetterBoards s registry = do
-  netter <- S.printingOf s registry "Netter en-Dal"
-  plains <- S.printingOf s registry "Plains"
-  piker <- S.printingOf s registry "Goblin Piker"
-  curse <- S.printingOf s registry "Curse of the Nightly Hunt"
-  let (netterId, withNetter) = S.addPermanent netter S.alice (S.landsInPlay plains 1)
-      (_, withCard) = S.addHandCard plains S.alice withNetter
-      (piker1, withPiker) = S.addPermanent piker S.alice withCard
-      (elsewhere, withBob) = S.addPermanent piker S.bob withPiker
-      (aura, withAura) = S.addPermanent curse S.alice withBob
-      board = mainPhaseFor (S.attachTo aura (Recipient.ToPlayer S.alice) withAura)
-      abilities = Activatable.abilitiesFor netterId board
-      run named = activatingNetter netterId named board
-  Spec.assertEqWith s "Netter en-Dal states exactly one activated ability" (length abilities) 1
-  pure (facingBob (run piker1), facingBob (run elsewhere), piker1)
-
--- CR 506.2: alice in her declare-attackers step with bob the defending player,
--- stated rather than derived for `declaringAttackers`' reason -- a direct call to
--- Parun.Engine.Combat.legalAttackDeclaration never runs the turn-based action that
--- would fill it in.
-facingBob :: GameState.GameState -> GameState.GameState
-facingBob gs =
-  gs
-    { GameState.turn =
-        (GameState.turn gs)
-          { TurnRegisters.phase = Phase.Combat CombatStep.DeclareAttackers,
-            TurnRegisters.combat = Combat.emptyCombat {Combat.Type.defenders = [S.bob]}
-          }
-    }
 
 mainPhaseFor :: GameState.GameState -> GameState.GameState
 mainPhaseFor gs =
@@ -2429,17 +1921,12 @@ spec s registry = Spec.describe s "Parun.Engine.Combat" $ do
   blockRequirementSpec s registry
   attackRequirementSpec s registry
   combatRestrictionSpec s registry
-  keywordCounterRestrictionSpec s registry
   storedAttackRestrictionSpec s registry
   conditionalCombatRestrictionSpec s registry
   defendingPlayerRestrictionSpec s registry
   aimedAttackRestrictionSpec s registry
-  perDefenderRestrictionSpec s registry
   perDefenderWholeRestrictionSpec s registry
-  defendingPlayerOfBlockGateSpec s registry
   crossingAttackBoundsSpec s registry
-  textChangedCombatRestrictionSpec s registry
-  textChangedCombatAffectedSpec s registry
   controlChangeSicknessSpec s registry
   camouflageDivisionOrderSpec s registry
   ragingRiverPromptSpec s registry
