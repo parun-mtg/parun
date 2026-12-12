@@ -30,6 +30,10 @@
 -- Lore), and CR 701.10's and CR 701.11's arithmetic on a creature's box, which
 -- rules 701.10b-c and 701.11b-c define as a layer-7c modification read off the
 -- fold (Unleash Fury, Synthetic Threefold Growth).
+-- Omnath, Knight of Grace/Malice, Phyrexian Ingester, Living Lore, Sutured Ghoul,
+-- Bruenor and the Aura/Equipment counters are scenarios under
+-- data/scenarios/power-toughness/; only the CDA seed cases of Serra Avatar and
+-- Malignus stay here, as unit calls on a seed's Quantity (no check kind reads it).
 -- Gameplay-level: each card is cast or resolved through the stack and the
 -- resulting game state is asserted on.
 module Parun.PowerToughnessSpec where
@@ -55,14 +59,11 @@ import qualified Parun.Scenario as Scenario
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Aggregation as Aggregation
-import qualified Parun.Types.AnyNumberOf as AnyNumberOf
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Choices as Choices
-import qualified Parun.Types.Combat as Combat.Type
-import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DistinctOf as DistinctOf
@@ -71,14 +72,9 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.InZone as InZone
-import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
-import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.OptionalDecision as OptionalDecision
-import qualified Parun.Types.PaymentDecision as PaymentDecision
-import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -94,9 +90,7 @@ import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Seat as Seat
 import qualified Parun.Types.Settle as Settle
-import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SlotName as SlotName
-import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
@@ -474,12 +468,9 @@ spec s registry = Spec.describe s "Parun.Engine.PowerToughness" $ do
         (leechId, gs) = S.addPermanent leech S.alice withBolt
     Spec.assertEqWith s "1 power" (Projection.powerOf leechId gs) (Just 1)
     Spec.assertEqWith s "1 toughness" (Projection.toughnessOf leechId gs) (Just 1)
-  omnathSpec s registry
   serraAvatarSpec s registry
   brightspearZealotSpec s registry
   kirdApeSpec s registry
-  knightOfGraceSpec s registry
-  knightOfMaliceSpec s registry
   woodElementalSpec s registry
   handOfThePraetorsSpec s registry
   ashayaBloodMoonSpec s registry
@@ -487,11 +478,7 @@ spec s registry = Spec.describe s "Parun.Engine.PowerToughness" $ do
   gloriousAnthemAshayaSpec s registry
   witheringAnthemSpec s registry
   malignusSpec s registry
-  ingesterSpec s registry
-  livingLoreSpec s registry
-  suturedGhoulSpec s registry
   unleashFurySpec s registry
-  attachedToEachSpec s registry
 
 -- CR 208.5: "If a creature somehow has no value for its power, its power is 0.
 -- The same is true for toughness."
@@ -922,69 +909,6 @@ kirdApeSpec s registry = Spec.describe s "Kird Ape" $ do
         bobsForest = snd (S.addPermanent forest S.bob board)
     Spec.assertEqWith s "bob's Forest does nothing" (S.powerToughnessOf apeId bobsForest) (Just (1, 1))
 
--- Knight of Grace ({1}{W} Creature -- Human Knight, printed 2/2), third line:
--- "This creature gets +1/+0 as long as any player controls a black permanent."
--- Oracle text verified against Scryfall. Its other two lines, first strike and CR
--- 702.11d's "hexproof from black", are Parun.TargetSpec's half.
---
--- The SAME shape as Kird Ape's clause above -- a CR 604.2 "as long as" gate on a
--- printed static ability, counting a population over the battlefield -- with one
--- difference that is the whole reason it earns a case of its own: "ANY player
--- controls" drops the HeldBy Controller conjunct. Kird Ape's clause is CR 109.5's
--- "you" and Knight of Grace's names no player at all, so the Count's filter is
--- bare and its InZone scope (CR 400.1's shared battlefield, with Relative AnyPlayer) does
--- all the sweeping.
-knightOfGraceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-knightOfGraceSpec s registry = Spec.describe s "Knight of Grace" $ do
-  -- Both halves of the clause on one board, with the black permanent ENTERING
-  -- between the two assertions (Kird Ape's first case's rationale): asserting only
-  -- the 3/2 passes for an engine that ignored the condition, and only the 2/2 for
-  -- one that dropped the ability.
-  --
-  -- BOB's Bog Wraith ({3}{B} Creature -- Wraith), not alice's, and the Knight is
-  -- alice's: that is what discriminates "any player controls" from a
-  -- HeldBy Controller You mis-authoring, which reads 2/2 here.
-  --
-  -- Toughness is asserted too, so a ModifyPowerToughness 1 1 mis-authoring of the
-  -- "+1/+0" fails rather than passing on the power alone.
-  Spec.it s "CR 604.2 a 2/2 with no black permanent, and a 3/2 once ANY player controls one" $ do
-    knight <- S.printingOf s registry "Knight of Grace"
-    bogWraith <- S.printingOf s registry "Bog Wraith"
-    let (knightId, alone) = S.addPermanent knight S.alice (Setup.emptyGame S.bothPlayers)
-        withBlack = snd (S.addPermanent bogWraith S.bob alone)
-    Spec.assertEqWith s "no black permanent anywhere" (S.powerToughnessOf knightId alone) (Just (2, 2))
-    Spec.assertEqWith s "bob's black creature entered, and it is any player's" (S.powerToughnessOf knightId withBlack) (Just (3, 2))
-  -- The other side of "any player": the Knight's OWN controller counts too. A
-  -- mis-authoring that narrowed the filter the other way -- to what an opponent
-  -- controls -- passes the case above and fails this one.
-  Spec.it s "CR 604.2 the Knight's own controller is one of the any players" $ do
-    knight <- S.printingOf s registry "Knight of Grace"
-    bogWraith <- S.printingOf s registry "Bog Wraith"
-    let (knightId, alone) = S.addPermanent knight S.alice (Setup.emptyGame S.bothPlayers)
-        withBlack = snd (S.addPermanent bogWraith S.alice alone)
-    Spec.assertEqWith s "alice's own black creature turns it on as readily" (S.powerToughnessOf knightId withBlack) (Just (3, 2))
-
--- Knight of Malice ({1}{B} Creature -- Human Knight, printed 2/2), third line:
--- "This creature gets +1/+0 as long as any player controls a white permanent."
--- Oracle text verified against Scryfall. Its other two lines, first strike and CR
--- 702.11d's "hexproof from white", are Parun.TargetSpec's half, where Celestial
--- Dawn is what makes the hexproof interesting.
---
--- Knight of Grace's clause with its colour swapped, so the case is the PAIR on
--- one board: each Knight is the other's condition, and a filter transcribed from
--- the mirror without the swap reads the Malice as a 3/2 on the board where it
--- stands alone.
-knightOfMaliceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-knightOfMaliceSpec s registry = Spec.describe s "Knight of Malice" $ do
-  Spec.it s "CR 604.2 a 2/2 with no white permanent, and a 3/2 once ANY player controls one" $ do
-    malice <- S.printingOf s registry "Knight of Malice"
-    grace <- S.printingOf s registry "Knight of Grace"
-    let (maliceId, alone) = S.addPermanent malice S.alice (Setup.emptyGame S.bothPlayers)
-        (graceId, both) = S.addPermanent grace S.bob alone
-    Spec.assertEqWith s "no white permanent anywhere" (S.powerToughnessOf maliceId alone) (Just (2, 2))
-    Spec.assertEqWith s "bob's white Knight entered, and it is any player's" (S.powerToughnessOf maliceId both) (Just (3, 2))
-    Spec.assertEqWith s "and the mirror reads alice's black Knight the same way" (S.powerToughnessOf graceId both) (Just (3, 2))
-
 -- Serra Avatar ({4}{W}{W}{W} Creature -- Avatar, printed */*), first line: "Serra
 -- Avatar's power and toughness are each equal to your life total." Oracle text
 -- verified against Scryfall.
@@ -997,7 +921,7 @@ knightOfMaliceSpec s registry = Spec.describe s "Knight of Malice" $ do
 --
 -- The card's second line, the CR 603.6 from-anywhere graveyard trigger, is
 -- Parun.TriggerSpec's half.
-serraAvatarSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+serraAvatarSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 serraAvatarSpec s registry = Spec.describe s "Serra Avatar" $ do
   -- CR 707.2a again, for the reason Tarmogoyf's seed test above states: what the
   -- seed holds must be the unevaluated quantity, not a number frozen at entry.
@@ -1006,110 +930,6 @@ serraAvatarSpec s registry = Spec.describe s "Serra Avatar" $ do
     let (avatarId, gs) = S.addPermanent avatar S.alice (Setup.emptyGame S.bothPlayers)
         yourLife = Quantity.Type.LifeTotal (PlayerRef.Relative PlayerRelation.You)
     Spec.assertEqWith s "both boxes are the same quantity" (PC.characteristicPT (Projection.baseCharacteristics (Game.faceOf avatarId gs) avatarId gs)) (Just (CharacteristicPT.MkCharacteristicPT yourLife yourLife))
-  Spec.it s "CR 119.1 a starting life total of 20 makes it a 20/20" $ do
-    avatar <- S.printingOf s registry "Serra Avatar"
-    let (avatarId, gs) = S.addPermanent avatar S.alice (Setup.emptyGame S.bothPlayers)
-    Spec.assertEqWith s "alice is at 20" (S.lifeOf S.alice gs) (Just 20)
-    Spec.assertEqWith s "power" (Projection.powerOf avatarId gs) (Just 20)
-    Spec.assertEqWith s "toughness" (Projection.toughnessOf avatarId gs) (Just 20)
-
--- Omnath, Locus of Mana ({2}{G} Legendary Creature -- Elemental), second line:
--- "Omnath gets +1/+1 for each unspent green mana you have." Oracle text verified
--- against Scryfall.
---
--- CR 613.4c layer 7c -- a MODIFICATION, not a characteristic-defining ability:
--- the printed box says 1/1, so there is no CR 208.2a star for a CDA to define and
--- the pump rides on the static ability instead. That is why these tests read
--- Projection.powerOf and never PC.characteristicPT, unlike Tarmogoyf's and
--- Nightmare's above.
---
--- The magnitude is a Quantity.ManaCount, which counts a MANA POOL rather than a
--- zone: CR 400.1 lists seven zones and the pool is none of them, and CR 106.4
--- gives it its own existence attached to a player.
-omnathSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-omnathSpec s registry = Spec.describe s "Omnath, Locus of Mana" $ do
-  Spec.it s "CR 613.4c an empty pool adds nothing, so Omnath is its printed 1/1" $ do
-    omnath <- S.printingOf s registry "Omnath, Locus of Mana"
-    let (omnathId, gs) = S.addPermanent omnath S.alice (Setup.emptyGame S.bothPlayers)
-    Spec.assertEqWith s "power" (Projection.powerOf omnathId gs) (Just 1)
-    Spec.assertEqWith s "toughness" (Projection.toughnessOf omnathId gs) (Just 1)
-  Spec.it s "CR 613.4c Omnath gets +1/+1 for each unspent green mana you have" $ do
-    forest <- S.printingOf s registry "Forest"
-    omnath <- S.printingOf s registry "Omnath, Locus of Mana"
-    let (omnathId, g1) = S.addPermanent omnath S.alice (Setup.emptyGame S.bothPlayers)
-        (first, g2) = S.addPermanent forest S.alice g1
-        (second, g3) = S.addPermanent forest S.alice g2
-        floated = tapAll [first, second] g3
-    Spec.assertEqWith s "two green floating: 1+2 power" (Projection.powerOf omnathId floated) (Just 3)
-    Spec.assertEqWith s "and 1+2 toughness" (Projection.toughnessOf omnathId floated) (Just 3)
-  -- THE LIVENESS FALSIFIER, and the reason the count belongs in the projection
-  -- rather than in a sampled or stored value. CR 106.4's pool changes whenever a
-  -- mana ability resolves, which CR 605.3a lets happen any time its controller
-  -- has priority and CR 605.3b has happen immediately, off the stack -- so there
-  -- is no state-based action (CR 704.3) and no priority pass between tapping the
-  -- Forest and Omnath being bigger. Nothing here calls
-  -- Engine.settleForPriority, and the assertions bracket a single tap.
-  --
-  -- The base characteristics are asserted unchanged alongside, which is what
-  -- rules out the pump having been baked into the seed: the printed 1/1 is still
-  -- 1/1 at layer 7a while the projection reads 4/4.
-  Spec.it s "CR 106.4 the count is live: tapping a Forest grows Omnath with nothing settled in between" $ do
-    forest <- S.printingOf s registry "Forest"
-    omnath <- S.printingOf s registry "Omnath, Locus of Mana"
-    let (omnathId, g1) = S.addPermanent omnath S.alice (Setup.emptyGame S.bothPlayers)
-        (first, g2) = S.addPermanent forest S.alice g1
-        (second, g3) = S.addPermanent forest S.alice g2
-        (third, board) = S.addPermanent forest S.alice g3
-        one = tapAll [first] board
-        two = tapAll [second] one
-        three = tapAll [third] two
-    Spec.assertEqWith s "nothing tapped yet" (Projection.powerOf omnathId board) (Just 1)
-    Spec.assertEqWith s "one Forest" (Projection.powerOf omnathId one) (Just 2)
-    Spec.assertEqWith s "two Forests" (Projection.powerOf omnathId two) (Just 3)
-    Spec.assertEqWith s "three Forests" (Projection.powerOf omnathId three) (Just 4)
-    Spec.assertEqWith s "the seed still says 1" (PC.power (Projection.baseCharacteristics (Game.faceOf omnathId three) omnathId three)) (Just 1)
-    Spec.assertBool s (null (StoredEffects.continuousEffects (GameState.stored three))) "no continuous effect was stored for the pump"
-  -- CR 106.1a: only GREEN mana counts. An Island's {U} floats in the same pool
-  -- and is invisible to the count -- the falsifier for a ManaCount that ignores
-  -- its filter and just measures the pool's size.
-  Spec.it s "CR 106.1a blue mana in the same pool does not pump Omnath" $ do
-    island <- S.printingOf s registry "Island"
-    forest <- S.printingOf s registry "Forest"
-    omnath <- S.printingOf s registry "Omnath, Locus of Mana"
-    let (omnathId, g1) = S.addPermanent omnath S.alice (Setup.emptyGame S.bothPlayers)
-        (islandId, g2) = S.addPermanent island S.alice g1
-        (forestId, g3) = S.addPermanent forest S.alice g2
-        blueOnly = tapAll [islandId] g3
-        both = tapAll [forestId] blueOnly
-    Spec.assertEqWith s "one blue floating, still 1/1" (Projection.powerOf omnathId blueOnly) (Just 1)
-    Spec.assertEqWith s "the green one is what moves it" (Projection.powerOf omnathId both) (Just 2)
-  -- CR 109.5: "you" in a static ability's text is the ability's SOURCE's
-  -- controller. THE FALSIFIER for reading the affected object's controller (or
-  -- no perspective at all): Omnath is the affected object here as well as the
-  -- source, so the two coincide -- what separates them is BOB's pool, which a
-  -- PlayerRef.Relative AnyPlayer fold would add in.
-  --
-  -- This is the first static ability in the pool whose modification carries a
-  -- player-scoped quantity, so it is also the first test of
-  -- Projection.applyModification's context. It cannot separate the SOURCE's
-  -- controller from the AFFECTED object's, though, because here they are the same
-  -- permanent -- the Empyrial Armor group below is what does that.
-  Spec.it s "CR 109.5 the count reads Omnath's controller: an opponent's green mana does not pump it" $ do
-    forest <- S.printingOf s registry "Forest"
-    omnath <- S.printingOf s registry "Omnath, Locus of Mana"
-    let (omnathId, g1) = S.addPermanent omnath S.alice (Setup.emptyGame S.bothPlayers)
-        (bobsForest, g2) = S.addPermanent forest S.bob g1
-        (alicesForest, g3) = S.addPermanent forest S.alice g2
-        bobFloats = tapAll [bobsForest] g3
-        bothFloat = tapAll [alicesForest] bobFloats
-    Spec.assertEqWith s "bob's green is not alice's" (Projection.powerOf omnathId bobFloats) (Just 1)
-    Spec.assertEqWith s "alice's own green is" (Projection.powerOf omnathId bothFloat) (Just 2)
-
--- Tap each permanent for mana in turn, threading the state. Every source here is
--- a basic land with one mana ability and one colour, so CR 605.3a's activation
--- asks nothing that S.identityAnswer has to choose between.
-tapAll :: [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
-tapAll oids gs = List.foldl' (\g oid -> S.runPure S.identityAnswer g (S.tapForMana oid)) gs oids
 
 -- Malignus ({3}{R}{R} Creature -- Elemental Spirit, printed */*), first line:
 -- "Malignus's power and toughness are each equal to half the highest life total
@@ -1134,7 +954,7 @@ tapAll oids gs = List.foldl' (\g oid -> S.runPure S.identityAnswer g (S.tapForMa
 -- -- all players rather than the opponents gives 20, the least rather than the
 -- greatest gives 7, a sum gives 17, and rounding down gives 10 where the card
 -- gives 11.
-malignusSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+malignusSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 malignusSpec s registry = Spec.describe s "Malignus" $ do
   -- CR 707.2a, the Tarmogoyf and Serra Avatar seed tests' reason: what the seed
   -- holds is the unevaluated quantity, so a copy acquires the ability rather
@@ -1158,23 +978,6 @@ malignusSpec s registry = Spec.describe s "Malignus" $ do
                 )
             )
     Spec.assertEqWith s "both boxes are the same quantity" (PC.characteristicPT (Projection.baseCharacteristics (Game.faceOf malignusId gs) malignusId gs)) (Just (CharacteristicPT.MkCharacteristicPT halfTheHighest halfTheHighest))
-  Spec.it s "CR 107.1a half of the opponents' highest life total, rounded UP" $ do
-    malignus <- S.printingOf s registry "Malignus"
-    let (malignusId, gs) = malignusBoard malignus
-    Spec.assertEqWith s "alice highest of all, and the two opponents apart" (fmap (\pid -> S.lifeOf pid gs) [S.alice, S.bob, S.carol]) [Just 39, Just 13, Just 21]
-    Spec.assertEqWith s "carol's 21 halved upward, not alice's 39 and not bob's 13" (S.powerToughnessOf malignusId gs) (Just (11, 11))
-  -- THE LIVENESS FALSIFIER, and the tie case in one: bob overtakes carol at 25,
-  -- so the maximum moves seats, and carol joining him there does not change it.
-  -- Nothing touches Malignus between the reads -- only the next projection's
-  -- fold.
-  Spec.it s "CR 119.3 the fold re-reads: bob at 25 makes it a 13/13, and a tie at 25 keeps it there" $ do
-    malignus <- S.printingOf s registry "Malignus"
-    let (malignusId, gs) = malignusBoard malignus
-        bobAhead = atLife S.bob 25 gs
-        tied = atLife S.carol 25 bobAhead
-    Spec.assertEqWith s "11/11 before" (S.powerToughnessOf malignusId gs) (Just (11, 11))
-    Spec.assertEqWith s "bob's 25 halved upward" (S.powerToughnessOf malignusId bobAhead) (Just (13, 13))
-    Spec.assertEqWith s "a second seat at 25 is still one maximum" (S.powerToughnessOf malignusId tied) (Just (13, 13))
 
 -- alice's Malignus on a three-seat board held at 39 / 13 / 21.
 malignusBoard :: Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
@@ -1187,221 +990,6 @@ malignusBoard malignus =
 -- READS, so no spell has to be cast to move one.
 atLife :: PlayerId.PlayerId -> Integer -> GameState.GameState -> GameState.GameState
 atLife pid n gs = gs {GameState.players = Map.adjust (\p -> p {Player.life = n}) pid (GameState.players gs)}
-
--- Phyrexian Ingester ({6}{U} Creature -- Phyrexian Beast 3/3, Oracle text fetched
--- from Scryfall 2026-09-05): "Imprint -- When this creature enters, you may exile
--- target nontoken creature. / This creature gets +X/+Y, where X is the exiled
--- creature card's power and Y is its toughness."
---
--- CR 607.2a is what makes the second ability find the first one's card, and
--- Quantity.AgainstExiledPile is the read: a STATIC ability (CR 604.1) has no
--- resolution and so no slot for Quantity.AgainstSlot to aim at, which is what
--- separates this card from Bioplasm above. The number is recomputed at every
--- projection rather than frozen (CR 613.4c layer 7c, applied by
--- Projection.applyModification), so it FALLS when CR 400.7 takes the card out of
--- exile.
---
--- The board is built so no two readings agree. bob's Nessian Asp is a 4/5, so
--- reading toughness where the card says power gives 8/7 rather than 7/8; bob's
--- Goblin Piker (2/1) is a second legal target the trigger is not aimed at, so the
--- prompt offers more candidates than it takes; and alice already has a Russet
--- Wolves (3/3) sitting in exile that NOTHING exiled, so a read that swept the
--- exile zone instead of following GameState.exiledWith would give 10/11.
-ingesterBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-ingesterBoard ingester asp piker wolves =
-  let gs0 = Setup.emptyGame S.bothPlayers
-      (aspId, gs1) = S.addPermanent asp S.bob gs0
-      (_, gs2) = S.addPermanent piker S.bob gs1
-      (_, gs3) = S.addExiledCard wolves S.alice gs2
-      (ingesterId, gs4) = S.entersWithTrigger ingester S.alice gs3
-   in (ingesterId, aspId, gs4)
-
--- Aims the imprint trigger at `victim` by FILTERING the offered set (never by
--- building a recipient of its own, which CR 608.2b would drop at resolution), and
--- answers the "you may" with `decision`. Rank-1 like S.attackTo, so partially
--- applying it gives the rank-2 answerer S.runPure wants.
-ingesterAnswer :: OptionalDecision.OptionalDecision -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-ingesterAnswer decision victim p = case p of
-  Prompt.ChooseTargets _ _ _ offered -> S.preferring (== Recipient.ToCreature victim) offered
-  Prompt.ChooseOptional {} -> decision
-  _ -> S.identityAnswer p
-
--- The trigger placed on the stack (CR 603.3d, where its target is chosen) and then
--- resolved, under one answerer.
-ingesterPlay :: OptionalDecision.OptionalDecision -> ObjectId.ObjectId -> GameState.GameState -> (GameState.GameState, GameState.GameState)
-ingesterPlay decision victim board =
-  let staged = S.runPure (ingesterAnswer decision victim) board Engine.settleForPriority
-   in (staged, S.runPure (ingesterAnswer decision victim) staged (Stack.resolveTop >> Engine.settleForPriority))
-
--- The card in exile whose printed name is `name`.
-exiledNamed :: String -> GameState.GameState -> [ObjectId.ObjectId]
-exiledNamed name gs =
-  let matches oid = maybe False (\f -> Face.name f == CardName.MkCardName (Text.pack name)) (Game.faceOf oid gs)
-   in filter matches (Set.toList (GameState.exile gs))
-
-ingesterSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-ingesterSpec s registry = Spec.describe s "Phyrexian Ingester" $ do
-  -- THE PROVING CASE. Power and toughness are asserted together and take
-  -- DIFFERENT amounts, and the assertion runs on the finished projection rather
-  -- than on any proxy.
-  Spec.it s "CR 607.2a/613.4c the static ability reads the card its own trigger exiled" $ do
-    ingester <- S.printingOf s registry "Phyrexian Ingester"
-    asp <- S.printingOf s registry "Nessian Asp"
-    piker <- S.printingOf s registry "Goblin Piker"
-    wolves <- S.printingOf s registry "Russet Wolves"
-    let (ingesterId, aspId, board) = ingesterBoard ingester asp piker wolves
-        (staged, after) = ingesterPlay OptionalDecision.Exercises aspId board
-    Spec.assertEqWith s "printed 3/3 while the trigger is still on the stack" (S.powerToughnessOf ingesterId staged) (Just (3, 3))
-    Spec.assertEqWith s "+4/+5 off the exiled 4/5" (S.powerToughnessOf ingesterId after) (Just (7, 8))
-    Spec.assertEqWith s "the Asp is the card in exile" (length (exiledNamed "Nessian Asp" after)) 1
-    -- The bonus is not frozen: CR 400.7 makes the card in the graveyard a new
-    -- object, GameState.exile no longer holds the one the link names, and the
-    -- static ability recomputes to nothing. A REGRESSION FENCE against a future
-    -- freeze rather than a proof of the zone read -- the evaluator's arm says
-    -- why neither reading of the pile can tell this board apart.
-    Spec.assertEqWith
-      s
-      "and it falls back to 3/3 once the exiled card leaves exile"
-      (S.powerToughnessOf ingesterId (foldr (\oid gs -> S.runPure S.identityAnswer gs (Event.changeZone Settle.none oid Zone.Graveyard)) after (exiledNamed "Nessian Asp" after)))
-      (Just (3, 3))
-  -- The paired control, differing in exactly one thing: the "you may" is
-  -- declined, so nothing is exiled and the link names nothing. The Russet Wolves
-  -- is still sitting in exile, which is what makes this a control on the RELATION
-  -- rather than on the zone being empty.
-  Spec.it s "CR 607.3 an empty linked pile leaves the printed 3/3" $ do
-    ingester <- S.printingOf s registry "Phyrexian Ingester"
-    asp <- S.printingOf s registry "Nessian Asp"
-    piker <- S.printingOf s registry "Goblin Piker"
-    wolves <- S.printingOf s registry "Russet Wolves"
-    let (ingesterId, aspId, board) = ingesterBoard ingester asp piker wolves
-        after = snd (ingesterPlay OptionalDecision.Declines aspId board)
-    Spec.assertEqWith s "still the printed 3/3" (S.powerToughnessOf ingesterId after) (Just (3, 3))
-    Spec.assertEqWith s "the Asp never left the battlefield" (S.onBattlefield aspId after) True
-    Spec.assertEqWith s "and the unlinked card is still in exile" (length (exiledNamed "Russet Wolves" after)) 1
-
--- The cards in alice's graveyard with this printed name. Graveyards are indexed
--- by OWNER (CR 108.3), which is who Parun.Support puts a card there for.
-graveyardNamed :: String -> GameState.GameState -> [ObjectId.ObjectId]
-graveyardNamed name gs =
-  let matches oid = maybe False (\f -> Face.name f == CardName.MkCardName (Text.pack name)) (Game.faceOf oid gs)
-   in filter matches (Game.zoneMembers Zone.Graveyard S.alice gs)
-
--- Answer the as-enters exile with the SECOND card offered, pinned by index so a
--- broken offer cannot be repaired by an answerer that searches for the card the
--- assertion wants. The offer ascends by ObjectId, which is the order the fixture
--- put the cards in the graveyard in.
-picksSecondCard :: Prompt.Prompt r -> r
-picksSecondCard p = case p of
-  Prompt.ChooseCardInGraveyard _ _ _ offered _ -> case offered of
-    _ :| (second : _) -> second
-    only :| [] -> only
-  _ -> S.identityAnswer p
-
--- Living Lore ({3}{U} Creature -- Avatar, printed */*), text: "As this creature
--- enters, exile an instant or sorcery card from your graveyard." / "Living
--- Lore's power and toughness are each equal to the exiled card's mana value."
--- Oracle text verified against Scryfall 2026-09-05.
---
--- The first card whose entry replacement SPENDS A CARD IN A GRAVEYARD
--- (EntryRewrite.ExileFromGraveyard), and the first whose CDA reads CR 614.14's
--- link -- Phyrexian Ingester's pile above is filled by a triggered ability
--- instead (CR 607.2a), so the two prove the two halves of rule 607.2.
---
--- Its third ability, "whenever this creature deals combat damage, you may
--- sacrifice it. If you do, you may cast the exiled card without paying its mana
--- cost", is TriggerCondition.DealsDamage over a CR 118.12 pay gate.
-livingLoreSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-livingLoreSpec s registry = Spec.describe s "Living Lore" $ do
-  -- CR 510.1c: a blocked Living Lore deals its combat damage to its blocker
-  -- alone, and that fires the third ability. Silent Arbiter (1/5) survives the
-  -- 4 damage, so only the exiled Day of Judgment, cast after the sacrifice, can
-  -- destroy it. The pair differs only in whether alice pays.
-  Spec.it s "CR 510.1c / 118.12 combat damage to its blocker lets it be sacrificed to cast the exiled card" $ do
-    paid <- livingLoreCombat s registry PaymentDecision.Pays
-    declined <- livingLoreCombat s registry PaymentDecision.Declines
-    Spec.assertEqWith s "CR 608.2g paid: the free Day of Judgment destroyed the blocker" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Silent Arbiter")) S.bob paid) 0
-    Spec.assertEqWith s "declined: the blocker stands" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Silent Arbiter")) S.bob declined) 1
-    Spec.assertEqWith s "paid: Living Lore was sacrificed and Day of Judgment resolved" (length (graveyardNamed "Living Lore" paid), length (graveyardNamed "Day of Judgment" paid)) (1, 1)
-    Spec.assertEqWith s "declined: Day of Judgment is still in exile" (length (exiledNamed "Day of Judgment" declined)) 1
-
--- Living Lore enters exiling a lone Day of Judgment (a 4/4), then attacks bob,
--- whose Silent Arbiter blocks it; `decision` answers the sacrifice.
-livingLoreCombat :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> PaymentDecision.PaymentDecision -> m GameState.GameState
-livingLoreCombat s registry decision = do
-  livingLore <- S.printingOf s registry "Living Lore"
-  island <- S.printingOf s registry "Island"
-  judgment <- S.printingOf s registry "Day of Judgment"
-  arbiter <- S.printingOf s registry "Silent Arbiter"
-  let withJudgment = snd (S.addGraveyardCard judgment S.alice (S.landsInPlay island 4))
-      (gs, held) = S.handOne livingLore (snd (S.addPermanent arbiter S.bob withJudgment))
-      entered = S.runPure picksSecondCard gs (S.cast S.alice held >> Stack.resolveTop >> Engine.settleForPriority)
-      settle o = o {Object.sickness = Sickness.Settled S.alice}
-      ready loreId =
-        entered
-          { GameState.objects = Map.adjust settle loreId (GameState.objects entered),
-            GameState.turn =
-              (GameState.turn entered)
-                { TurnRegisters.phase = Phase.Combat CombatStep.DeclareAttackers,
-                  TurnRegisters.combat = (TurnRegisters.combat (GameState.turn entered)) {Combat.Type.defenders = [S.bob]},
-                  TurnRegisters.remaining = S.phasesAfter (Phase.Combat CombatStep.DeclareAttackers)
-                }
-          }
-      answer :: Prompt.Prompt r -> r
-      answer p = case p of
-        Prompt.ChooseToPay {} -> decision
-        Prompt.OfferedCast {} -> OptionalDecision.Exercises
-        _ -> S.aggressiveAnswer p
-  case newestNamed "Living Lore" entered of
-    Nothing -> pure entered
-    Just loreId -> pure (S.runCombat answer (ready loreId))
-
--- Sutured Ghoul ({4}{B}{B}{B} Creature -- Zombie, printed */*), text: "Trample /
--- As this creature enters, exile any number of creature cards from your
--- graveyard. / Sutured Ghoul's power is equal to the total power of the exiled
--- cards and its toughness is equal to their total toughness." Oracle text
--- verified against Scryfall 2026-10-11.
---
--- CR 614.13a's own example: "If Sutured Ghoul and Runeclaw Bear enter the
--- battlefield from your graveyard at the same time, you can't choose to exile
--- either of them". Rise of the Dark Realms puts both onto the battlefield as one
--- CR 608.2f sweep, the Ghoul moved first, so the Bear is still in the graveyard
--- while the Ghoul's exile is offered. The answerer takes every card offered, so
--- an offer that wrongly held the Bear would exile it.
-suturedGhoulSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-suturedGhoulSpec s registry = Spec.describe s "Sutured Ghoul" $ do
-  Spec.it s "CR 614.13a a creature card entering beside it is no candidate for its exile" $ do
-    ghoul <- S.printingOf s registry "Sutured Ghoul"
-    bear <- S.printingOf s registry "Runeclaw Bear"
-    rise <- S.printingOf s registry "Rise of the Dark Realms"
-    swamp <- S.printingOf s registry "Swamp"
-    let withGhoul = snd (S.addGraveyardCard ghoul S.alice (S.landsInPlay swamp 9))
-        (gs, held) = S.handOne rise (snd (S.addGraveyardCard bear S.alice withGhoul))
-        after = S.runPure exilingEveryOffer gs (S.cast S.alice held >> Stack.resolveTop >> Engine.settleForPriority)
-    Spec.assertEqWith s "the Bear entered: it was never offered to the Ghoul's exile" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Runeclaw Bear")) S.alice after) 1
-    Spec.assertEqWith s "nothing was exiled" (length (exiledNamed "Runeclaw Bear" after)) 0
-    Spec.assertEqWith s "so the Ghoul entered a 0/0 and died (CR 704.5f)" (length (graveyardNamed "Sutured Ghoul" after)) 1
-  -- The paired control, differing in how the Ghoul arrives: cast alone, with the
-  -- Bear left behind in the graveyard, the same answerer exiles it.
-  Spec.it s "CR 614.1c a creature card that is not entering is offered, and the Ghoul is its size" $ do
-    ghoul <- S.printingOf s registry "Sutured Ghoul"
-    bear <- S.printingOf s registry "Runeclaw Bear"
-    swamp <- S.printingOf s registry "Swamp"
-    let (gs, held) = S.handOne ghoul (snd (S.addGraveyardCard bear S.alice (S.landsInPlay swamp 7)))
-        after = S.runPure exilingEveryOffer gs (S.cast S.alice held >> Stack.resolveTop >> Engine.settleForPriority)
-    Spec.assertEqWith s "the Ghoul is a 2/2 off the exiled Bear" (fmap (\x -> S.powerToughnessOf x after) (newestNamed "Sutured Ghoul" after)) (Just (Just (2, 2)))
-    Spec.assertEqWith s "and the Bear is in exile" (length (exiledNamed "Runeclaw Bear" after)) 1
-
--- Answer the as-enters exile with every card offered, so what was offered is
--- what is exiled.
-exilingEveryOffer :: Prompt.Prompt r -> r
-exilingEveryOffer p = case p of
-  Prompt.ChooseAnyNumber _ _ _ AnyNumberOf.ToExile offered _ _ -> Set.fromList offered
-  _ -> S.identityAnswer p
 
 -- The PROJECTED box -- the finished layer fold, never the printed values -- of
 -- every object whose card carries this name. A list rather than a Maybe so the
@@ -1464,72 +1052,3 @@ unleashFurySpec s registry = Spec.describe s "Unleash Fury" $ do
     Spec.assertEqWith s "and 4/1 on the board that differs only in the anthem, so the doubled value moved with layer 7c" (boxesOfNamed "Goblin Piker" control) [Just (4, 1)]
     Spec.assertEqWith s "two Mountains paid {1}{R}" (S.tappedCount S.alice after) 2
     Spec.assertEqWith s "Unleash Fury resolved out of hand" (S.handSize S.alice after) 0
-
--- Filter.IsAttachedTo Evaluated's producers: a CR 613.4c pump whose count is of
--- what is attached to EACH creature it affects, not to its own source. Oracle
--- text re-fetched from Scryfall 2026-09-29 for all four.
-attachedToEachSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-attachedToEachSpec s registry =
-  let isWard k = case k of
-        Keyword.Ward {} -> True
-        _ -> False
-   in Spec.describe s "attached to it" $ do
-        -- Bruenor Battlehammer {2}{R}{W} 5/3: "Each creature you control gets +2/+0
-        -- for each Equipment attached to it." Golem-Skin Gauntlets: "Equipped creature
-        -- gets +1/+0 for each Equipment attached to it." The Piker wears two Equipment
-        -- and Bruenor one, so the source's count (1) and the Piker's (2) differ, and a
-        -- read of the source's would leave the Gauntlets counting nothing at all.
-        Spec.it s "CR 613.4c Bruenor and Golem-Skin Gauntlets count what is attached to each creature they pump" $ do
-          bruenor <- S.printingOf s registry "Bruenor Battlehammer"
-          gauntlets <- S.printingOf s registry "Golem-Skin Gauntlets"
-          bonesplitter <- S.printingOf s registry "Bonesplitter"
-          piker <- S.printingOf s registry "Goblin Piker"
-          giant <- S.printingOf s registry "Hill Giant"
-          let (dwarf, g1) = S.addPermanent bruenor S.alice (Setup.emptyGame S.bothPlayers)
-              (carrier, g2) = S.addPermanent piker S.alice g1
-              (bare, g3) = S.addPermanent giant S.alice g2
-              (worn, g4) = S.addPermanent gauntlets S.alice g3
-              (split, g5) = S.addPermanent bonesplitter S.alice g4
-              (own, g6) = S.addPermanent bonesplitter S.alice g5
-              gs = S.attach own dwarf (S.attach split carrier (S.attach worn carrier g6))
-          Spec.assertEqWith s "the Piker is 2/1 + 2/+0 (Bonesplitter) + 2/+0 (Gauntlets) + 4/+0 (Bruenor)" (S.powerToughnessOf carrier gs) (Just (10, 1))
-          Spec.assertEqWith s "Bruenor is 5/3 + 2/+0 (Bonesplitter) + 2/+0 (itself)" (S.powerToughnessOf dwarf gs) (Just (9, 3))
-          Spec.assertEqWith s "and the unequipped Giant is a plain 3/3" (S.powerToughnessOf bare gs) (Just (3, 3))
-        -- CR 707.2: bob's Clone of alice's Bruenor has the static ability and pumps
-        -- bob's creatures by what each of THEM wears -- alice's Piker is untouched.
-        Spec.it s "CR 707.2 a Clone of Bruenor counts what is attached to each creature its controller controls" $ do
-          bruenor <- S.printingOf s registry "Bruenor Battlehammer"
-          clone <- S.printingOf s registry "Clone"
-          bonesplitter <- S.printingOf s registry "Bonesplitter"
-          piker <- S.printingOf s registry "Goblin Piker"
-          giant <- S.printingOf s registry "Hill Giant"
-          let (dwarf, g1) = S.addPermanent bruenor S.alice (Setup.emptyGame S.bothPlayers)
-              (carrier, g2) = S.addPermanent piker S.alice g1
-              (bobs, g3) = S.addPermanent giant S.bob g2
-              (split, g4) = S.addPermanent bonesplitter S.bob g3
-              (_, staged) = S.spellOnStack clone S.bob (S.attach split bobs g4)
-              copyBruenor :: Prompt.Prompt r -> r
-              copyBruenor p = case p of
-                Prompt.ChooseCopyTarget {} -> Just dwarf
-                _ -> S.identityAnswer p
-              after = snd (Engine.runGamePure copyBruenor staged (Stack.resolveTop >> Engine.settleForPriority))
-          Spec.assertEqWith s "bob's Giant is 3/3 + 2/+0 (Bonesplitter) + 2/+0 (the Clone)" (S.powerToughnessOf bobs after) (Just (7, 3))
-          Spec.assertEqWith s "and alice's unequipped Piker is a plain 2/1" (S.powerToughnessOf carrier after) (Just (2, 1))
-        -- Auramancer's Guise {2}{U}{U}: "Enchanted creature gets +2/+2 for each Aura
-        -- attached to it and has vigilance." Thran Power Suit {2}: "Equipped creature
-        -- gets +1/+1 for each Aura and Equipment attached to it and has ward {2}." The
-        -- Giant carries two Auras and one Equipment, so the Guise's count (2) and the
-        -- Suit's (3) differ.
-        Spec.it s "CR 613.4c Auramancer's Guise counts Auras and Thran Power Suit Auras and Equipment on the creature" $ do
-          guise <- S.printingOf s registry "Auramancer's Guise"
-          suit <- S.printingOf s registry "Thran Power Suit"
-          unholy <- S.printingOf s registry "Unholy Strength"
-          giant <- S.printingOf s registry "Hill Giant"
-          let (carrier, g1) = S.addPermanent giant S.alice (Setup.emptyGame S.bothPlayers)
-              (guised, g2) = S.addPermanent guise S.alice g1
-              (strength, g3) = S.addPermanent unholy S.alice g2
-              (suited, g4) = S.addPermanent suit S.alice g3
-              gs = S.attach suited carrier (S.attach strength carrier (S.attach guised carrier g4))
-          Spec.assertEqWith s "the Giant is 3/3 + 4/+4 (Guise) + 3/+3 (Suit) + 2/+1 (Unholy Strength)" (S.powerToughnessOf carrier gs) (Just (12, 11))
-          Spec.assertBool s (Projection.hasKeyword Keyword.Vigilance carrier gs) "the Guise grants vigilance"
-          Spec.assertBool s (any isWard (Map.keys (Projection.keywordsOf carrier gs))) "the Suit grants ward"
