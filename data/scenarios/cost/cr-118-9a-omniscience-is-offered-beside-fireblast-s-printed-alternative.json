@@ -1,0 +1,141 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Omniscience"
+          },
+          {
+            "card": "Mountain",
+            "label": "m1"
+          },
+          {
+            "card": "Mountain",
+            "label": "m2"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Fireblast",
+            "label": "blast"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.9a Omniscience's free cast is offered beside Fireblast's printed alternative cost, not instead of it: choosing the grant sacrifices no Mountain",
+  "note": "Two Mountains cannot pay the printed {4}{R}{R}, so the offer is the sacrifice alternative and the grant. The grant is picked, and both Mountains survive.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$blast",
+          "targets": [
+            "$bob"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "ChooseCost",
+            "offer": {
+              "costs": [
+                {
+                  "components": [
+                    {
+                      "type": "Sacrifice",
+                      "value": {
+                        "count": {
+                          "type": "Fixed",
+                          "value": 2
+                        },
+                        "whichPermanents": {
+                          "type": "HasSubtype",
+                          "value": "Mountain"
+                        }
+                      }
+                    }
+                  ],
+                  "mana": []
+                },
+                {
+                  "mana": []
+                }
+              ],
+              "earlier": [],
+              "keywords": [
+                null,
+                null
+              ],
+              "source": "Fireblast"
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCost",
+          "with": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 16,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Mountain",
+          "count": 2,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
