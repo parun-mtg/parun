@@ -1,0 +1,132 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Aura Barbs",
+      "oracleText": "Each enchantment deals 2 damage to its controller, then each Aura attached to a creature deals 2 damage to the creature it's attached to.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "ForEach",
+                    "value": {
+                      "body": [
+                        {
+                          "type": "DealDamage",
+                          "value": {
+                            "dealer": "enchantment",
+                            "parts": [
+                              {
+                                "quantity": {
+                                  "type": "Literal",
+                                  "value": 2
+                                },
+                                "ref": {
+                                  "type": "Players",
+                                  "value": {
+                                    "players": {
+                                      "type": "HolderOfBound",
+                                      "value": {
+                                        "holder": "Controller",
+                                        "hop": "Itself",
+                                        "slot": "enchantment"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "HasCardType",
+                          "value": "Enchantment"
+                        }
+                      },
+                      "slot": "enchantment"
+                    }
+                  }
+                ]
+              },
+              {
+                "effects": [
+                  {
+                    "type": "ForEach",
+                    "value": {
+                      "body": [
+                        {
+                          "type": "DealDamage",
+                          "value": {
+                            "dealer": "aura",
+                            "parts": [
+                              {
+                                "quantity": {
+                                  "type": "Literal",
+                                  "value": 2
+                                },
+                                "ref": {
+                                  "type": "HostOfBound",
+                                  "value": "aura"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasSubtype",
+                              "value": "Aura"
+                            },
+                            {
+                              "type": "AttachedTo",
+                              "value": {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "slot": "aura"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "subtypes": [
+          "Arcane"
+        ],
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}
