@@ -36,16 +36,13 @@ import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as View
 import qualified Parun.Engine.Replay as Replay
-import qualified Parun.Engine.Sba as Sba
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Target as Target
 import qualified Parun.EngineSpec as EngineSpec
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Registry as Registry
-import qualified Parun.Scenario as Scenario
 import qualified Parun.Spec as Spec
-import qualified Parun.SpecialActionSpec as SpecialActionSpec
 import qualified Parun.Support as S
 import qualified Parun.Types.Action as A
 import qualified Parun.Types.AppliedReduction as AppliedReduction
@@ -55,21 +52,15 @@ import qualified Parun.Types.BuybackDecision as BuybackDecision
 import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost.Type
-import qualified Parun.Types.CostAmount as CostAmount
-import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CounterKind as CounterKind
-import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntwineDecision as EntwineDecision
-import qualified Parun.Types.Existence as Existence
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
-import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Gift as Gift
@@ -87,7 +78,6 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
-import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.PaymentDecision as PaymentDecision
@@ -3132,101 +3122,6 @@ namesOwned zone pid gs = List.sort (concatMap (\o -> Set.toList (Projection.name
 cardNames :: [String] -> [CardName.CardName]
 cardNames = List.sort . fmap (CardName.MkCardName . Text.pack)
 
--- Every CR 601.2c target slot aimed at one PLAYER, FILTERED from what was
--- offered so a mutation cannot be repaired by another legal answer -- aimedAt's
--- shape over CR 120.3a's other recipient.
-boltAt :: PlayerId.PlayerId -> Prompt.Prompt r -> r
-boltAt pid p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> Map.map (Set.filter ((== Just pid) . Recipient.playerOf) . snd) sets
-  _ -> S.identityAnswer p
-
--- CR 702.76a on Morsel Theft {2}{B}{B} Kindred Sorcery -- Rogue, "Prowl {1}{B} /
--- Target player loses 3 life and you gain 3 life. If this spell's prowl cost was
--- paid, draw a card." (Oracle text checked on Scryfall, 2026-09-12).
---
--- ONE board per case, differing ONLY in which creature alice attacked with:
--- every case gives her the same two Swamps, so rule 702.76a's clause is the only
--- thing that can turn the offer on. Two Swamps is deliberately short of the
--- printed {2}{B}{B}, so a case that does not prowl cannot cast the Theft at all.
---
--- The Changeling case is why the source's creature types are read off the
--- PROJECTION: CR 702.73a makes Woodland Changeling every creature type while its
--- printed type line says Shapeshifter alone, so a read of the card would refuse
--- the prowl this one earned.
---
--- The Bolt case is why they are captured at DEAL TIME: the Faerie has been dead
--- since combat by the time the Theft is announced, and rule 702.76a asks what
--- the source was "at the time it dealt that damage" (CR 608.2h).
-prowlSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-prowlSpec s registry = Spec.describe s "Prowl" $ do
-  Spec.it s "CR 702.76a a Rogue's combat damage buys the Theft for {1}{B}; a Goblin Warrior's does not" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    mountain <- S.printingOf s registry "Mountain"
-    theft <- S.printingOf s registry "Morsel Theft"
-    macabre <- S.printingOf s registry "Faerie Macabre"
-    piker <- S.printingOf s registry "Goblin Piker"
-    changeling <- S.printingOf s registry "Woodland Changeling"
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    let stealing :: Prompt.Prompt r -> r
-        stealing p = case p of
-          Prompt.ChooseTargets {} -> boltAt S.bob p
-          _ -> payingFor prowlCost p
-        after attacker =
-          let (theftId, _, board) = prowlBoard swamp theft attacker
-           in castResolved stealing theftId (S.runCombat (S.attackTo S.bob) board)
-        rogue = after macabre
-        warrior = after piker
-        shifter = after changeling
-        (killTheft, faerie, killBolt, killBoard) = prowlBoardKilling swamp mountain theft macabre bolt
-        fought = S.runCombat (S.attackTo S.bob) killBoard
-        bolted = S.runPure (aimedAt faerie) (S.runPure (aimedAt faerie) fought (S.cast S.bob killBolt)) (Stack.resolveTop >> Engine.settleForPriority)
-        killed = castResolved stealing killTheft bolted
-    Spec.assertEqWith s "CR 702.76a the Rogue connected, so the prowled Theft took bob from 18 to 15" (S.lifeOf S.bob rogue, S.lifeOf S.alice rogue) (Just 15, Just 23)
-    Spec.assertEqWith s "CR 702.76a a Goblin Warrior shares no creature type with the Theft, so its {2}{B}{B} is unpayable and bob stays at 18" (S.lifeOf S.bob warrior, S.lifeOf S.alice warrior) (Just 18, Just 20)
-    Spec.assertEqWith s "CR 702.73a/613.1 the Changeling is a Rogue by its own ability rather than by its type line, so the Theft prowls" (S.lifeOf S.bob shifter) (Just 15)
-    Spec.assertEqWith s "CR 608.2h the Faerie died to bob's Bolt after connecting, and the Theft prowls anyway" (S.lifeOf S.bob killed, length (namedOnBattlefield "Faerie Macabre" bolted)) (Just 15, 0)
-
--- CR 113.6d / 601.2a: Hunting Velociraptor's "Dinosaur spells you cast have
--- prowl {2}{R}" (Oracle text checked on Scryfall, 2026-10-02) reaches the
--- Ridgetop Raptor only once it is a spell, so the offer reads the card as it
--- stands on the stack. The boards differ only in which Dinosaur connected: a
--- Giant Cindermaw meets rule 702.76a's clause just as well but grants nothing,
--- so three Mountains stay short of {3}{R}.
-grantedProwlSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-grantedProwlSpec s registry = Spec.describe s "Granted prowl" $ do
-  Spec.it s "CR 113.6d a Hunting Velociraptor's granted prowl buys a Ridgetop Raptor for {2}{R}; a Giant Cindermaw's damage does not" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    raptor <- S.printingOf s registry "Ridgetop Raptor"
-    velociraptor <- S.printingOf s registry "Hunting Velociraptor"
-    cindermaw <- S.printingOf s registry "Giant Cindermaw"
-    let after attacker =
-          let (raptorId, _, board) = prowlBoard mountain raptor attacker
-           in castResolved (payingFor [ManaSymbol.Generic 2, theRed]) raptorId (S.runCombat (S.attackTo S.bob) (S.landsFor mountain S.alice 1 board))
-    Spec.assertEqWith s "CR 113.6d the Velociraptor connected and grants prowl, so the Ridgetop Raptor resolved for {2}{R}" (length (namedOnBattlefield "Ridgetop Raptor" (after velociraptor))) 1
-    Spec.assertEqWith s "CR 702.76a the Cindermaw connected but grants nothing, so the Ridgetop Raptor's {3}{R} is unpayable" (length (namedOnBattlefield "Ridgetop Raptor" (after cindermaw))) 0
-
--- alice attacking bob with one creature, two Swamps up and Morsel Theft in hand
--- over a stocked library -- CR 104.3c, since the Theft's second clause draws.
-prowlBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-prowlBoard swamp theft attacker =
-  let (combat, ours, _) = S.combatBoardOf [attacker] []
-      (_, g1) = S.addLibraryCard swamp S.alice (S.landsFor swamp S.alice 2 combat)
-      (_, g2) = S.addLibraryCard swamp S.alice g1
-      (theftId, g3) = S.addHandCard theft S.alice g2
-   in (theftId, Maybe.fromMaybe theftId (Maybe.listToMaybe ours), g3)
-
--- prowlBoard with a Mountain and a Lightning Bolt for bob, so he can kill the
--- attacker once it has connected.
-prowlBoardKilling :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-prowlBoardKilling swamp mountain theft attacker bolt =
-  let (theftId, attackerId, board) = prowlBoard swamp theft attacker
-      (boltId, g1) = S.addHandCard bolt S.bob (S.landsFor mountain S.bob 1 board)
-   in (theftId, attackerId, boltId, g1)
-
--- Morsel Theft's prowl {1}{B}.
-prowlCost :: [ManaSymbol.ManaSymbol]
-prowlCost = [ManaSymbol.Generic 1, theBlack]
-
 theBlack :: ManaSymbol.ManaSymbol
 theBlack = ManaSymbol.OfType (ManaType.Colored Color.Black)
 
@@ -3308,38 +3203,10 @@ payingFor wanted p = case p of
 -- 702.133a's cost is ADDITIONAL where rule 702.34a's is alternative, so the
 -- printed {1}{R}{R} is still owed and a card leaves the hand on top of it.
 --
--- EVERY BOARD BELOW CARRIES THREE MOUNTAINS, positives and negatives alike, so
--- the only thing a negative can be turning on is the discard.
-jumpStartSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-jumpStartSpec s registry = Spec.describe s "JumpStart" $ do
-  -- The negative and its control, one card apart. Both boards afford the mana,
-  -- both hold the same sorcery in the same graveyard; only the hand differs.
-  Spec.it s "CR 702.133a an empty hand cannot pay the additional cost" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    directCurrent <- S.printingOf s registry "Direct Current"
-    let (inGraveyard, emptyHand) = inGraveyardWith mountain directCurrent 3
-        (_, oneInHand) = S.addHandCard piker S.alice emptyHand
-    Spec.assertBool s (not (S.castable S.alice inGraveyard emptyHand)) "not castable with an empty hand"
-    Spec.assertBool s (not (any (S.isCastOf inGraveyard) (Action.legalActions S.alice emptyHand))) "and not offered"
-    Spec.assertBool s (S.castable S.alice inGraveyard oneInHand) "castable once there is a card to discard"
-    Spec.assertBool s (any (S.isCastOf inGraveyard) (Action.legalActions S.alice oneInHand)) "and offered"
-  -- Crux: ADDITIONAL, not alternative. The mana part is the printed cost in both
-  -- zones -- unlike flashback, which replaces it -- and the discard rides only
-  -- the graveyard candidate.
-  Spec.it s "CR 702.133a the discard is an additional cost, and only from the graveyard" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    directCurrent <- S.printingOf s registry "Direct Current"
-    let (fromHand, handBoard) = inHandWith mountain directCurrent 3
-        (fromGraveyard, graveyardBoard) = inGraveyardWith mountain directCurrent 3
-        costsOf oid gs = fmap (\c -> (Cost.Type.mana c, Cost.Type.components c)) (Cost.costsFor S.alice (S.printingName directCurrent) oid gs)
-        printed = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1, theRed, theRed])
-    Spec.assertEqWith s "from hand, the printed {1}{R}{R} and no components" (costsOf fromHand handBoard) [(printed, [])]
-    Spec.assertEqWith
-      s
-      "from the graveyard, the same {1}{R}{R} plus one discard"
-      (costsOf fromGraveyard graveyardBoard)
-      [(printed, [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.And []) CardSelection.ByChoice Nothing)])]
+-- The cast-and-discard cases are scenarios under data/scenarios/cast (the
+-- cr-702-133a files); this keeps the one case a board cannot express.
+jumpStartSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+jumpStartSpec s _registry = Spec.describe s "JumpStart" $ do
   -- Rule 702.133a's "if the resulting spell is an instant or sorcery spell",
   -- flashback's clause word for word. No printing can reach the failing side --
   -- jump-start appears only on instants and sorceries -- so this is asserted at
@@ -3361,303 +3228,6 @@ jumpStartSpec s registry = Spec.describe s "JumpStart" $ do
       "a creature does not"
       (Keyword.Engine.permissionsFor (Set.singleton CardType.Creature) Keyword.JumpStart)
       []
-
--- CR 702.81a's one static ability, on Flame Jab {R} Sorcery, "Flame Jab deals 1
--- damage to any target." plus retrace.
---
--- Jump-start's twin one rule over: the discard is ADDITIONAL there too, so the
--- printed {R} is still owed. The two differ in the only two places rule 702.81a
--- differs from rule 702.133a -- the discard names a LAND card, and no exile
--- follows the cast, so the sorcery lands back in the graveyard and may be cast
--- again on a later turn.
---
--- EVERY BOARD BELOW CARRIES ONE MOUNTAIN, positives and negatives alike, so the
--- only thing a negative can be turning on is the card in hand.
-retraceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-retraceSpec s registry = Spec.describe s "Retrace" $ do
-  -- The negative and its control, one card apart. Both boards afford the {R},
-  -- both hold the same sorcery in the same graveyard and one card in hand; only
-  -- that card's type differs, which is the whole of what rule 702.81a's "a land
-  -- card" adds to rule 702.133a's "a card".
-  Spec.it s "CR 702.81a the discard names a LAND card" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    flameJab <- S.printingOf s registry "Flame Jab"
-    let (inGraveyard, board) = inGraveyardWith mountain flameJab 1
-        (_, nonlandInHand) = S.addHandCard piker S.alice board
-        (_, landInHand) = S.addHandCard mountain S.alice board
-    Spec.assertBool s (not (S.castable S.alice inGraveyard nonlandInHand)) "a hand holding no land cannot pay it"
-    Spec.assertBool s (not (any (S.isCastOf inGraveyard) (Action.legalActions S.alice nonlandInHand))) "and it is not offered"
-    Spec.assertBool s (S.castable S.alice inGraveyard landInHand) "castable once the hand holds a land"
-  -- Crux: ADDITIONAL, not alternative, jump-start's crux with a quality on the
-  -- discard. The mana part is the printed {R} in both zones.
-  Spec.it s "CR 702.81a the land discard is an additional cost, and only from the graveyard" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    flameJab <- S.printingOf s registry "Flame Jab"
-    let (fromHand, handBoard) = inHandWith mountain flameJab 1
-        (fromGraveyard, graveyardBoard) = inGraveyardWith mountain flameJab 1
-        costsOf oid gs = fmap (\c -> (Cost.Type.mana c, Cost.Type.components c)) (Cost.costsFor S.alice (S.printingName flameJab) oid gs)
-        printed = Just (ManaCost.MkManaCost [theRed])
-    Spec.assertEqWith s "from hand, the printed {R} and no components" (costsOf fromHand handBoard) [(printed, [])]
-    Spec.assertEqWith
-      s
-      "from the graveyard, the same {R} plus one land discard"
-      (costsOf fromGraveyard graveyardBoard)
-      [(printed, [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.HasCardType CardType.Land) CardSelection.ByChoice Nothing)])]
-
--- CR 702.187b's one static ability, on Electro's Bolt {2}{R} Sorcery, "Electro's
--- Bolt deals 4 damage to target creature." plus mayhem {1}{R}.
---
--- Flashback's shape -- the cost REPLACES the mana cost -- with rule 702.187b's
--- own clause in front of it: "as long as you discarded this card this turn". That
--- clause is what these cases are about, so the discard is performed by a card
--- rather than stamped onto the board: alice casts Cathartic Reunion {1}{R}
--- Sorcery, "As an additional cost to cast this spell, discard two cards. Draw
--- three cards", and the bolt is one of the two cards it takes.
---
--- EVERY BOARD BELOW CARRIES FOUR MOUNTAINS and the same Reunion cast, positives
--- and negatives alike, so the only thing a negative can be turning on is which
--- card the discard moved.
-mayhemSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-mayhemSpec s registry = Spec.describe s "Mayhem" $ do
-  Spec.it s "CR 702.187b a card discarded this turn is cast from the graveyard for its mayhem cost" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    bolt <- S.printingOf s registry "Electro's Bolt"
-    reunion <- S.printingOf s registry "Cathartic Reunion"
-    let (discarded, notDiscarded) = mayhemBoards mountain piker bolt reunion
-        boltIn gs = case Scenario.namedObjects Existence.Live (S.printingName bolt) gs of
-          oid : _ -> Just oid
-          [] -> Nothing
-        cast oid gs = S.runPure S.identityAnswer gs (S.cast S.alice oid)
-        resolved = S.settleSba (maybe discarded (\oid -> S.runPure S.identityAnswer (cast oid discarded) Stack.resolveTop) (boltIn discarded))
-    Spec.assertEqWith s "the 4 damage killed bob's Piker" (S.creaturesInPlay S.bob resolved) 0
-    Spec.assertBool s (maybe False (\oid -> S.castable S.alice oid discarded) (boltIn discarded)) "castable from the graveyard it was discarded into"
-    Spec.assertBool s (maybe True (\oid -> not (S.castable S.alice oid notDiscarded)) (boltIn notDiscarded)) "and not castable where the same card lay in the graveyard undiscarded"
-  -- Crux: ALTERNATIVE, not additional. The offer is the mayhem cost alone, and it
-  -- is offered only while rule 702.187b's clause holds -- the undiscarded board
-  -- is offered nothing at all.
-  Spec.it s "CR 702.187b the mayhem cost replaces the mana cost, and only for the card discarded this turn" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    bolt <- S.printingOf s registry "Electro's Bolt"
-    reunion <- S.printingOf s registry "Cathartic Reunion"
-    let (discarded, notDiscarded) = mayhemBoards mountain piker bolt reunion
-        costsOf gs = case Scenario.namedObjects Existence.Live (S.printingName bolt) gs of
-          oid : _ -> fmap (\c -> (Cost.Type.mana c, Cost.Type.components c)) (Cost.costsFor S.alice (S.printingName bolt) oid gs)
-          [] -> []
-    Spec.assertEqWith
-      s
-      "the discarded card is offered {1}{R} and nothing else"
-      (costsOf discarded)
-      [(Just (ManaCost.MkManaCost [ManaSymbol.Generic 1, theRed]), [])]
-    Spec.assertEqWith s "the undiscarded one is offered no cost at all" (costsOf notDiscarded) []
-  -- CR 702.187c on Oscorp Industries, a land printing "Mayhem" with no cost:
-  -- the permission is to PLAY it, which for a land is CR 305.1's special action
-  -- out of the graveyard. mayhemBoards' pair again, the Reunion discarding the
-  -- land on the left only; the Mountain it discards beside it is a land
-  -- discarded this turn WITHOUT mayhem, which is never offered.
-  Spec.it s "CR 702.187c a land discarded this turn is played from the graveyard, as the turn's land play" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    oscorp <- S.printingOf s registry "Oscorp Industries"
-    reunion <- S.printingOf s registry "Cathartic Reunion"
-    let (discarded, notDiscarded) = mayhemBoards mountain piker oscorp reunion
-        oscorpIn gs = case Scenario.namedObjects Existence.Live (S.printingName oscorp) gs of
-          oid : _ -> Just oid
-          [] -> Nothing
-        plays gs = do
-          A.Play oid _ <- Action.legalActions S.alice gs
-          Monad.guard (Game.zoneOf oid gs == Just Zone.Graveyard)
-          pure oid
-        played = case oscorpIn discarded of
-          Just oid ->
-            let entered = S.runPure S.identityAnswer discarded (Cast.playLand Settle.none False S.alice oid Nothing)
-             in S.runPure S.identityAnswer (S.runPure S.identityAnswer entered (Engine.placePendingTriggers [])) Stack.resolveTop
-          Nothing -> discarded
-    Spec.assertEqWith s "the discarded Oscorp is the one land play offered from the graveyard" (plays discarded) (Maybe.maybeToList (oscorpIn discarded))
-    Spec.assertEqWith s "and none where it lay in the graveyard undiscarded" (plays notDiscarded) []
-    Spec.assertEqWith s "nor once the turn's land play is spent" (plays discarded {GameState.landsPlayed = Map.singleton S.alice 1}) []
-    Spec.assertEqWith
-      s
-      "played, it is on the battlefield and its enters-from-a-graveyard trigger cost alice 2 life"
-      (S.countOnBattlefieldByName (S.printingName oscorp) S.alice played, S.lifeOf S.alice played)
-      (1, fmap (subtract 2) (S.lifeOf S.alice discarded))
-  -- CR 702.187c beside CR 601.3's once-each-turn permission: Serra Paragon also
-  -- lets alice play a land from her graveyard, but mayhem needs no permission of
-  -- its own, so playing Oscorp Industries under mayhem (the engine's default
-  -- answer, the head) leaves the Paragon's use unspent.
-  Spec.it s "CR 702.187c a mayhem land play does not spend Serra Paragon's use" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    oscorp <- S.printingOf s registry "Oscorp Industries"
-    reunion <- S.printingOf s registry "Cathartic Reunion"
-    paragon <- S.printingOf s registry "Serra Paragon"
-    let (discarded, _) = mayhemBoards mountain piker oscorp reunion
-        withParagon = snd (S.addPermanent paragon S.alice discarded)
-        played = case Scenario.namedObjects Existence.Live (S.printingName oscorp) withParagon of
-          oid : _ -> S.runPure S.identityAnswer withParagon (Cast.playLand Settle.none False S.alice oid Nothing)
-          [] -> withParagon
-    Spec.assertEqWith s "Oscorp arrived" (S.countOnBattlefieldByName (S.printingName oscorp) S.alice played) 1
-    Spec.assertEqWith s "and the Paragon's use is unspent" (TurnRegisters.castPermissionsUsedThisTurn (GameState.turn played)) Map.empty
-
--- The mayhem pair: the same four Mountains, the same Goblin Piker under bob, the
--- same Cathartic Reunion cast and resolved, and Electro's Bolt in alice's
--- graveyard on both. They differ in ONE thing -- on the left the Reunion's
--- discard is what put the bolt there, on the right the bolt was already there and
--- the Reunion took two Mountains instead.
-mayhemBoards :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (GameState.GameState, GameState.GameState)
-mayhemBoards mountain piker bolt reunion =
-  let base = aliceOnTurn (snd (S.addPermanent piker S.bob (S.landsInPlay mountain 4)))
-      -- Four library cards, three for the Reunion's draw and one to spare: CR
-      -- 104.3c takes a player who draws from an empty library out before any
-      -- assertion below runs.
-      stocked = List.foldl' (\g _ -> snd (S.addLibraryCard mountain S.alice g)) base [1 :: Int .. 4]
-      -- The Reunion's discard takes exactly the two cards left in hand, so which
-      -- two is settled by the board rather than by an answerer.
-      play :: (Stack.HasCallStack) => GameState.GameState -> GameState.GameState
-      play gs =
-        let (reunionId, gs1) = S.addHandCard reunion S.alice gs
-            castGs :: GameState.GameState
-            castGs = S.runPure S.identityAnswer gs1 (S.cast S.alice reunionId)
-         in S.runPure S.identityAnswer castGs Stack.resolveTop
-      discardedBoard :: GameState.GameState
-      discardedBoard = play (snd (S.addHandCard mountain S.alice (snd (S.addHandCard bolt S.alice stocked))))
-      undiscardedBoard :: GameState.GameState
-      undiscardedBoard = play (snd (S.addHandCard mountain S.alice (snd (S.addHandCard mountain S.alice (snd (S.addGraveyardCard bolt S.alice stocked))))))
-   in (discardedBoard, undiscardedBoard)
-
--- CR 702.35a's two abilities, where a card holds madness from more than its own
--- printing: Falkenrath Gorger's grant, and a printed madness beside it. The
--- Arrogant Wurm cases are scenarios under data/scenarios/cast.
-madnessSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-madnessSpec s registry = Spec.describe s "Madness" $ do
-  -- CR 613.1f / 702.35a: Falkenrath Gorger GRANTS madness to a Vampire card in
-  -- hand, "the madness cost is equal to its mana cost". Two boards differing only
-  -- in whether the Gorger is on the battlefield; the same script runs both.
-  Spec.it s "CR 702.35a Falkenrath Gorger gives a Vampire card in hand madness" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    swamp <- S.printingOf s registry "Swamp"
-    vampire <- S.printingOf s registry "Bloodrage Vampire"
-    reunion <- S.printingOf s registry "Cathartic Reunion"
-    gorger <- S.printingOf s registry "Falkenrath Gorger"
-    let run withGorger = gorgerRun (gorgerBoard withGorger mountain swamp vampire reunion gorger)
-    Spec.assertEqWith s "CR 702.35a with the Gorger the discarded Vampire is cast for its mana cost" (S.countOnBattlefieldByName (S.printingName vampire) S.alice (run True)) 1
-    Spec.assertEqWith s "CR 701.9a without it the same discard casts nothing" (S.countOnBattlefieldByName (S.printingName vampire) S.alice (run False)) 0
-    Spec.assertBool s (elem (S.printingName vampire) (namesIn Zone.Graveyard (run False))) "and the Vampire is in its owner's graveyard"
-  -- CR 603.2 / 702.35a: the trigger fires on the DISCARD, so a grantor gone by
-  -- the time triggers are gathered still leaves it (the Gorger's own ruling).
-  -- alice's Tweeze kills her Gorger and she discards the Vampire to it; CR
-  -- 117.5's state-based actions put the Gorger in the graveyard before the
-  -- trigger is placed.
-  Spec.it s "CR 702.35a the Gorger dying before the trigger is gathered still casts the Vampire" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    swamp <- S.printingOf s registry "Swamp"
-    vampire <- S.printingOf s registry "Bloodrage Vampire"
-    tweeze <- S.printingOf s registry "Tweeze"
-    gorger <- S.printingOf s registry "Falkenrath Gorger"
-    let base = aliceOnTurn (S.landsFor swamp S.alice 3 (S.landsInPlay mountain 3))
-        stocked = List.foldl' (\g _ -> snd (S.addLibraryCard mountain S.alice g)) base [1 :: Int .. 4]
-        (gorgerId, withGorger) = S.addPermanent gorger S.alice stocked
-        (vampireId, handed) = S.addHandCard vampire S.alice withGorger
-        (tweezeId, ready) = S.addHandCard tweeze S.alice handed
-        resolved = S.runPure (gorgerTweezeAnswer gorgerId vampireId) ready (S.cast S.alice tweezeId >> Stack.resolveTop >> Monad.void (Sba.performStateBasedActions S.insteadOfLoss []))
-        placed = S.runPure (gorgerTweezeAnswer gorgerId vampireId) resolved (Engine.placePendingTriggers [])
-        entered = S.runPure (gorgerTweezeAnswer gorgerId vampireId) (S.runPure (gorgerTweezeAnswer gorgerId vampireId) placed Stack.resolveTop) Stack.resolveTop
-    Spec.assertEqWith s "CR 702.35a the Vampire is cast for {2}{B} though the Gorger has died" (S.countOnBattlefieldByName (S.printingName vampire) S.alice entered) 1
-    Spec.assertBool s (elem (S.printingName gorger) (namesIn Zone.Graveyard resolved)) "setup: the Gorger was in the graveyard before triggers were placed"
-  -- Asylum Visitor prints madness {1}{B} and the Gorger grants one at its mana
-  -- cost {1}{B}: which of the two exiles it is a choice between indistinguishable
-  -- answers, so ONE trigger goes on the stack above the Reunion. Bloodmad
-  -- Vampire's case below is the one where the costs differ.
-  Spec.it s "CR 702.35a Asylum Visitor under the Gorger has one madness trigger" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    swamp <- S.printingOf s registry "Swamp"
-    visitor <- S.printingOf s registry "Asylum Visitor"
-    reunion <- S.printingOf s registry "Cathartic Reunion"
-    gorger <- S.printingOf s registry "Falkenrath Gorger"
-    let (reunionId, ready) = gorgerBoard True mountain swamp visitor reunion gorger
-        discarded = S.runPure madnessAnswer ready (S.cast S.alice reunionId)
-        placed = S.runPure madnessAnswer discarded (Engine.placePendingTriggers [])
-    Spec.assertEqWith s "CR 702.35a the Reunion and one madness trigger are on the stack" (length (TurnRegisters.stack (GameState.turn placed))) 2
-  -- CR 616.1 / 702.35a: Bloodmad Vampire prints madness {1}{R} and the Gorger
-  -- grants one at its mana cost {2}{R}; its owner chooses which exiles it, and
-  -- only that one triggers. Three Mountains are left after the Reunion, so the
-  -- {1}{R} cast leaves one untapped and the {2}{R} cast none.
-  Spec.it s "CR 616.1 Bloodmad Vampire under the Gorger casts for the madness cost chosen" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    vampire <- S.printingOf s registry "Bloodmad Vampire"
-    reunion <- S.printingOf s registry "Cathartic Reunion"
-    gorger <- S.printingOf s registry "Falkenrath Gorger"
-    let base = aliceOnTurn (S.landsInPlay mountain 5)
-        stocked = List.foldl' (\g _ -> snd (S.addLibraryCard mountain S.alice g)) base [1 :: Int .. 4]
-        handed = snd (S.addHandCard mountain S.alice (snd (S.addHandCard vampire S.alice stocked)))
-        (reunionId, ready) = S.addHandCard reunion S.alice (snd (S.addPermanent gorger S.alice handed))
-        red = ManaSymbol.OfType (ManaType.Colored Color.Red)
-        cheap = ManaCost.MkManaCost [ManaSymbol.Generic 1, red]
-        dear = ManaCost.MkManaCost [ManaSymbol.Generic 2, red]
-        placed = S.runPure (bloodmadAnswer cheap) (S.runPure (bloodmadAnswer cheap) ready (S.cast S.alice reunionId)) (Engine.placePendingTriggers [])
-        untapped gs = length (filter (\oid -> S.soleFaceName oid gs == S.printingName mountain && fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Untapped) (Game.zoneMembers Zone.Battlefield S.alice gs))
-        outcome want =
-          let after = gorgerRunWith (bloodmadAnswer want) (reunionId, ready)
-           in (S.countOnBattlefieldByName (S.printingName vampire) S.alice after, untapped after)
-    Spec.assertEqWith s "CR 616.1 choosing {1}{R} casts the Vampire with one Mountain to spare" (outcome cheap) (1, 1)
-    Spec.assertEqWith s "CR 616.1 choosing {2}{R} on the same board casts it with none to spare" (outcome dear) (1, 0)
-    Spec.assertEqWith s "CR 702.35a only the chosen madness ability triggers: the Reunion and one trigger" (length (TurnRegisters.stack (GameState.turn placed))) 2
-
--- alice on her turn with two Mountains and three Swamps untapped, Bloodrage
--- Vampire {2}{B} and a Mountain in hand beside Cathartic Reunion, and Falkenrath
--- Gorger on the battlefield when `withGorger`. The Reunion takes the two hand
--- cards; whichever two lands pay its {1}{R}, the three left pay {2}{B}.
-gorgerBoard :: Bool -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
-gorgerBoard withGorger mountain swamp vampire reunion gorger =
-  let base = aliceOnTurn (S.landsFor swamp S.alice 3 (S.landsInPlay mountain 2))
-      stocked = List.foldl' (\g _ -> snd (S.addLibraryCard mountain S.alice g)) base [1 :: Int .. 4]
-      handed = snd (S.addHandCard mountain S.alice (snd (S.addHandCard vampire S.alice stocked)))
-      withIt = if withGorger then snd (S.addPermanent gorger S.alice handed) else handed
-   in S.addHandCard reunion S.alice withIt
-
--- Tweeze aimed at alice's own Gorger by FILTERING the offer, its "may" taken,
--- and the Vampire pinned as the discard; rule 702.35a's cast taken too.
-gorgerTweezeAnswer :: ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-gorgerTweezeAnswer gorgerId vampireId p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> S.preferring (== Recipient.ToCreature gorgerId) sets
-  Prompt.ChooseOptional {} -> OptionalDecision.Exercises
-  Prompt.ChooseDiscard _ _ ids n _ -> List.genericTake n (filter (== vampireId) ids)
-  _ -> madnessAnswer p
-
--- Cast the Reunion, place whatever triggered, and resolve twice: rule 702.35a's
--- trigger and the Vampire it cast, or else the Reunion and then nothing.
-gorgerRun :: (Stack.HasCallStack) => (ObjectId.ObjectId, GameState.GameState) -> GameState.GameState
-gorgerRun = gorgerRunWith madnessAnswer
-
--- `gorgerRun` under another answerer.
-gorgerRunWith :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> (ObjectId.ObjectId, GameState.GameState) -> GameState.GameState
-gorgerRunWith answer (reunionId, ready) =
-  let discarded :: GameState.GameState
-      discarded = S.runPure answer ready (S.cast S.alice reunionId)
-      placed = S.runPure answer discarded (Engine.placePendingTriggers [])
-      first = S.runPure answer placed Stack.resolveTop
-   in S.runPure answer first Stack.resolveTop
-
--- `madnessAnswer`, choosing the madness ability that settles to `want` (CR
--- 616.1) by its value rather than by its place in the offer.
-bloodmadAnswer :: ManaCost.ManaCost -> Prompt.Prompt r -> r
-bloodmadAnswer want p = case p of
-  Prompt.ChooseCost _ _ _ candidates _ _ -> Maybe.fromMaybe (Cost.firstOffered candidates) (List.find ((== Just want) . Cost.Type.mana . CandidateCost.cost) candidates)
-  _ -> madnessAnswer p
-
--- Takes rule 702.35a's offered cast and answers everything else as S.identityAnswer
--- does.
-madnessAnswer :: Prompt.Prompt r -> r
-madnessAnswer p = case p of
-  Prompt.OfferedCast {} -> OptionalDecision.Exercises
-  _ -> S.identityAnswer p
-
--- The names of alice's cards in one zone, so an assertion says which CARD is
--- where rather than how many objects are.
-namesIn :: (Stack.HasCallStack) => Zone.Zone -> GameState.GameState -> [CardName.CardName]
-namesIn zone gs = fmap (\oid -> S.soleFaceName oid gs) (Game.zoneMembers zone S.alice gs)
 
 -- Run whole steps until the board reaches `stop`, or the game ends. Bounded so a
 -- bug cannot loop forever; Parun.TurnSpec's runTurn is the same shape.
@@ -3732,18 +3302,6 @@ epicSpec s registry =
           (gs, dominionId) <- dominionBoard
           let upkept = dominionUpkeep (dominating S.carol) (dominionCast gs dominionId)
           Spec.assertEqWith s "alice took carol's card at the upkeep" (dominionHaul upkept) (1, 1)
-        -- Undying Flames' own sentence, a second targeted epic printing: two Forests
-        -- over a Hill Giant, so the exile runs three deep and only the Giant's mana
-        -- value of 4 is dealt.
-        Spec.it s "Undying Flames deals damage equal to the mana value of the nonland card it exiled" $ do
-          mountain <- S.printingOf s registry "Mountain"
-          forest <- S.printingOf s registry "Forest"
-          giant <- S.printingOf s registry "Hill Giant"
-          flames <- S.printingOf s registry "Undying Flames"
-          let stacked = List.foldl' (\g p -> snd (S.addLibraryCard p S.alice g)) (S.landsInPlay mountain 6) [giant, forest, forest]
-              (flamesId, ready) = S.addHandCard flames S.alice stacked
-              resolved = S.runPure (dominating S.bob) (aliceOnTurn ready) (S.cast S.alice flamesId >> Stack.resolveTop)
-          Spec.assertEqWith s "bob took the Giant's 4" (S.lifeOf S.bob resolved) (Just 16)
 
 -- CR 205.4e: "A player can't cast a legendary instant or sorcery spell unless
 -- that player controls a legendary creature or a legendary planeswalker." The
@@ -3757,71 +3315,11 @@ epicSpec s registry =
 -- Legendary)] moved to exile -- the shape Evacuation already carries with a
 -- different destination and a simpler filter, so nothing new was built for it.
 --
--- EVERY BOARD BELOW CARRIES SIX PLAINS, the positives and the negatives alike.
--- That is what keeps the negatives from passing vacuously: a cast gate reads
--- False for a dozen reasons that are not CR 205.4e, and the DEAREST case here is
--- the one with a Thalia on it -- she taxes the sorcery {1} of her own
--- ("noncreature spells cost {1} more"), so {5}{W} is the ceiling and six Plains
--- pay it. Delete the Legendary supertype from the card and all three negatives
--- go green, which is how the set was shown to turn on the rule and not on mana.
---
--- The three permanents in play across these cases are what make the assertions
--- discriminating. Thalia, Guardian of Thraben is a legendary CREATURE, and
--- Mindslaver a legendary ARTIFACT -- the case that fails if the
--- check reads the supertype and forgets the card type. And Thalia under bob's
--- control is the case that fails if the check forgets "that player controls".
-legendarySpellSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+-- The cases over a board (the legendary creature, planeswalker, artifact and
+-- opponent's creature, and none at all) are scenarios, the cr-205-4e files under
+-- data/scenarios/cast; this keeps the one scope case below.
+legendarySpellSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 legendarySpellSpec s registry = Spec.describe s "LegendarySpell" $ do
-  -- The control for every negative below: same six Plains, plus a legendary
-  -- creature. Thalia's tax makes this the DEAREST board of the group, so every
-  -- other case is affordable a fortiori and only CR 205.4e can be stopping them.
-  Spec.it s "CR 205.4e castable while its caster controls a legendary creature" $ do
-    plains <- S.printingOf s registry "Plains"
-    thalia <- S.printingOf s registry "Thalia, Guardian of Thraben"
-    sorcery <- S.printingOf s registry "Urza's Ruinous Blast"
-    let (oid, gs) = inHandWith plains sorcery 6
-        board = snd (S.addPermanent thalia S.alice gs)
-    Spec.assertBool s (S.castable S.alice oid board) "castable"
-    Spec.assertBool s (elem (A.Cast oid (S.printingName sorcery) Facing.FaceUp) (Action.legalActions S.alice board)) "and offered as a legal action"
-  -- Rule 205.4e's SECOND disjunct, "or a legendary planeswalker". Jace
-  -- Beleren is one, and it is not a creature -- so this case fails for any
-  -- reading that collapsed the rule onto the creature limb.
-  Spec.it s "CR 205.4e castable while its caster controls a legendary planeswalker" $ do
-    plains <- S.printingOf s registry "Plains"
-    jace <- S.printingOf s registry "Jace Beleren"
-    sorcery <- S.printingOf s registry "Urza's Ruinous Blast"
-    let (oid, gs) = inHandWith plains sorcery 6
-        board = snd (S.addPermanent jace S.alice gs)
-    Spec.assertBool s (not (Card.isCreature (S.combinedFace jace))) "not a creature"
-    Spec.assertBool s (S.castable S.alice oid board) "castable"
-    Spec.assertBool s (elem (A.Cast oid (S.printingName sorcery) Facing.FaceUp) (Action.legalActions S.alice board)) "and offered as a legal action"
-  Spec.it s "CR 205.4e not castable with no legendary permanent at all" $ do
-    plains <- S.printingOf s registry "Plains"
-    sorcery <- S.printingOf s registry "Urza's Ruinous Blast"
-    let (oid, gs) = inHandWith plains sorcery 6
-    Spec.assertBool s (not (S.castable S.alice oid gs)) "not castable"
-    Spec.assertBool s (not (any (S.isCastOf oid) (Action.legalActions S.alice gs))) "and not offered"
-  -- The supertype alone is not the condition: rule 205.4e names a legendary
-  -- CREATURE (or planeswalker), and Mindslaver is a legendary artifact.
-  Spec.it s "CR 205.4e a legendary artifact does not satisfy it" $ do
-    plains <- S.printingOf s registry "Plains"
-    mindslaver <- S.printingOf s registry "Mindslaver"
-    sorcery <- S.printingOf s registry "Urza's Ruinous Blast"
-    let (oid, gs) = inHandWith plains sorcery 6
-        board = snd (S.addPermanent mindslaver S.alice gs)
-    Spec.assertBool s (not (S.castable S.alice oid board)) "not castable"
-    Spec.assertBool s (not (any (S.isCastOf oid) (Action.legalActions S.alice board))) "and not offered"
-  -- "unless THAT PLAYER controls": an opponent's legendary creature is no
-  -- help. Bob's Thalia still taxes alice (her ability is AnyPlayer-scoped), so
-  -- this board is the positive one's cost exactly -- {5}{W} against six Plains
-  -- -- and CR 205.4e is the only thing left to fail.
-  Spec.it s "CR 205.4e an opponent's legendary creature does not satisfy it" $ do
-    plains <- S.printingOf s registry "Plains"
-    thalia <- S.printingOf s registry "Thalia, Guardian of Thraben"
-    sorcery <- S.printingOf s registry "Urza's Ruinous Blast"
-    let (oid, gs) = inHandWith plains sorcery 6
-        board = snd (S.addPermanent thalia S.bob gs)
-    Spec.assertBool s (not (S.castable S.alice oid board)) "not castable"
   -- The scope of the restriction, from the other side: rule 205.4e is about
   -- a legendary INSTANT OR SORCERY, so a legendary creature spell is cast
   -- from an empty board exactly as before. A check that read only the
@@ -4047,54 +3545,6 @@ sharedEnumerationSpec s registry = Spec.describe s "SharedEnumeration" $ do
     Spec.assertEqWith s "and the enumeration offers what the plain one does" (Cast.castableSpells S.alice corrupted) (plain corrupted)
     Spec.assertBool s (any (\(oid, _, _) -> elem oid spawningIds) (plain corrupted)) "Viral Spawning's flashback is offered"
 
--- CR 613.1f / 113.6e: Patriar's Humiliation's perpetual "loses all abilities"
--- follows the card Unsummon returns to alice's hand
--- (Parun.SpecialActionSpec.humiliatedBoard), so the flash or morph printed on it
--- is gone there. Each pair differs only in whether the Humiliation took the
--- card's abilities or bob's Goblin Piker's; the Plains and Island paid for
--- both spells.
-humiliationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-humiliationSpec s registry =
-  Spec.describe s "CR 613.1f Patriar's Humiliation" $ do
-    let build base victim = do
-          plains <- S.printingOf s registry "Plains"
-          island <- S.printingOf s registry "Island"
-          piker <- S.printingOf s registry "Goblin Piker"
-          humiliation <- S.printingOf s registry "Patriar's Humiliation"
-          unsummon <- S.printingOf s registry "Unsummon"
-          pure (SpecialActionSpec.humiliatedBoard base victim plains island piker humiliation unsummon)
-    -- alice's end step, where only an instant-speed cast is open; three Forests
-    -- pay the Cheetah's {2}{G}.
-    Spec.it s "CR 702.8a a Pouncing Cheetah that perpetually lost all abilities has no flash" $ do
-      forest <- S.printingOf s registry "Forest"
-      cheetah <- S.printingOf s registry "Pouncing Cheetah"
-      board <- build (S.landsInPlay forest 3) cheetah
-      let castableIn (mId, gs) =
-            maybe
-              False
-              ( \oid ->
-                  S.castable
-                    S.alice
-                    oid
-                    gs
-                      { GameState.turn =
-                          (GameState.turn gs)
-                            { TurnRegisters.phase = Phase.Ending EndingStep.EndStep
-                            }
-                      }
-              )
-              mId
-      Spec.assertBool s (not (castableIn (board True))) "CR 613.1f the humiliated Cheetah cannot be cast in the end step"
-      Spec.assertBool s (castableIn (board False)) "the control: with the Piker humiliated instead, it can"
-    -- Three Forests pay the face-down {3}, not the face-up {5}{R}.
-    Spec.it s "CR 702.37a an Ainok Tracker that perpetually lost all abilities cannot be cast face down" $ do
-      forest <- S.printingOf s registry "Forest"
-      tracker <- S.printingOf s registry "Ainok Tracker"
-      board <- build (S.landsInPlay forest 3) tracker
-      let faceDownIn (mId, gs) = any (\(oid, _, facing) -> Just oid == mId && facing /= Facing.FaceUp) (Cast.castableSpells S.alice gs)
-      Spec.assertBool s (not (faceDownIn (board True))) "CR 613.1f the humiliated Tracker is offered no face-down cast"
-      Spec.assertBool s (faceDownIn (board False)) "the control: with the Piker humiliated instead, it may be cast face down"
-
 -- CR 121.8: a card drawn while a spell is being cast or an ability activated is
 -- kept face down until the spell becomes cast or the ability activated, and a
 -- reveal it is offered "as it's being drawn" waits until then. Synthetic
@@ -4298,7 +3748,6 @@ keptFaceDownSpec s registry = Spec.describe s "KeptFaceDown" $ do
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Cast" $ do
   castSpec s registry
-  humiliationSpec s registry
   sharedEnumerationSpec s registry
   castEngineSpec s registry
   stackSpec s registry
@@ -4326,8 +3775,6 @@ spec s registry = Spec.describe s "Parun.Engine.Cast" $ do
   graveyardBlitzSpec s registry
   henzieSpec s registry
   awakenSpec s registry
-  prowlSpec s registry
-  grantedProwlSpec s registry
   grantedFlashbackSpec s registry
   fugitiveDoctorSpec s registry
   lierSpec s registry
@@ -4336,9 +3783,6 @@ spec s registry = Spec.describe s "Parun.Engine.Cast" $ do
   arborTargetSpec s registry
   anyTypeSpec s registry
   jumpStartSpec s registry
-  retraceSpec s registry
-  mayhemSpec s registry
-  madnessSpec s registry
   epicSpec s registry
   legendarySpellSpec s registry
   keptFaceDownSpec s registry
