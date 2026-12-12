@@ -1,0 +1,153 @@
+{
+  "board": {
+    "active": "carol",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Space Beleren",
+            "counters": [
+              {
+                "key": {
+                  "type": "Loyalty"
+                },
+                "value": 3
+              }
+            ],
+            "label": "beleren"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "mine"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bobs"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "carols"
+          }
+        ],
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 704.5u, 101.4: with carol active, the Beleren's opponents choose in APNAP order, carol then bob, and its controller alice last",
+  "note": "The board of cr-704-5u-opponents-choose-sectors-before-the-sculptor-s-controller with carol active, so APNAP order among the opponents differs from seat order.",
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDesignation",
+          "with": "BetaSector"
+        }
+      },
+      "player": "bob",
+      "source": "$bobs",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDesignation",
+          "with": "AlphaSector"
+        }
+      },
+      "player": "carol",
+      "source": "$carols",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDesignation",
+          "with": "GammaSector"
+        }
+      },
+      "player": "alice",
+      "source": "$mine",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              "carol",
+              "ChooseDesignation"
+            ],
+            [
+              "bob",
+              "ChooseDesignation"
+            ],
+            [
+              "alice",
+              "ChooseDesignation"
+            ]
+          ],
+          "of": "Asked"
+        }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "GammaSector"
+          ],
+          "object": "$mine",
+          "of": "Designations"
+        }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "BetaSector"
+          ],
+          "object": "$bobs",
+          "of": "Designations"
+        }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "AlphaSector"
+          ],
+          "object": "$carols",
+          "of": "Designations"
+        }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
