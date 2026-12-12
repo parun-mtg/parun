@@ -1,0 +1,52 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "mountain1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain2",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Hearts on Fire",
+            "label": "hearts"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2c a minimum above zero gates castability: with no creature on the battlefield Hearts on Fire is not offered",
+  "note": "Hearts on Fire takes one or two target creatures, so a spell with no legal creature to name cannot be cast. The same two Mountains and hand as cr-601-2c-hearts-on-fire-pumps-the-two-creatures-it-named-and.json, which holds creatures and casts it; the creatures are the only difference.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $mountain1",
+            "ActivateManaAbility $mountain2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
