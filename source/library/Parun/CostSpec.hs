@@ -39,7 +39,6 @@ import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Children as Children
-import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Action as Event
@@ -64,7 +63,6 @@ import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Asked as Asked
-import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.BlightCost as BlightCost
 import qualified Parun.Types.Bookkeeping as Bookkeeping
@@ -77,8 +75,6 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.ChosenCounters as ChosenCounters
 import qualified Parun.Types.Color as Color
-import qualified Parun.Types.Combat as Combat.Type
-import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Copyability as Copyability
@@ -116,7 +112,6 @@ import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
-import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Move as Move
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.Object as Object
@@ -2784,11 +2779,6 @@ spec s registry = Spec.describe s "Parun.Engine.Cost" $ do
   morcantSpec s registry
   kopalaSpec s registry
   humOfTheRadixSpec s registry
-  locketOfYesterdaysSpec s registry
-  sealOfTheGuildpactSpec s registry
-  battlefieldThaumaturgeSpec s registry
-  animarSpec s registry
-  magnusSpec s registry
   melokuSpec s registry
   unattachSpec s registry
   sharedNameDiscardSpec s registry
@@ -5884,53 +5874,6 @@ partialReversalSpec s registry = Spec.describe s "Reversing some mana abilities"
     Spec.assertEqWith s "CR 106.4 and its {C} floats" (poolTypes S.alice after) [ManaType.Colorless]
     Spec.assertEqWith s "both activations are asked" asked [[horseId], [horseId]]
 
-  -- Two Aether Hubs each paid {E}: reversing the older gives back its {E}
-  -- alone.
-  Spec.it s "CR 734.1 reversing the older of two Aether Hubs gives back one energy" $ do
-    hub <- S.printingOf s registry "Aether Hub"
-    piker <- S.printingOf s registry "Goblin Piker"
-    mountain <- S.printingOf s registry "Mountain"
-    let (spell, olderId, newerId, gs0) = partialReversalBoard mountain hub hub piker
-        gs = S.addPlayerCounter PlayerCounterKind.Energy 2 S.alice gs0
-        green = ManaType.Colored Color.Green
-        ((_, after), (_, asked)) = State.runState (Engine.runGame (reversingSome [green] (const (\oid -> if oid == olderId then OptionalDecision.Exercises else OptionalDecision.Declines))) gs (S.cast S.alice spell)) ([olderId, newerId], [])
-    Spec.assertBool s (isTapped newerId after && not (isTapped olderId after)) "the newer Hub stays tapped and the older one untaps"
-    Spec.assertEqWith s "CR 122.1 alice has the older Hub's {E} back" (S.playerCounterOf PlayerCounterKind.Energy S.alice after) 1
-    Spec.assertEqWith s "CR 106.4 and the newer Hub's {G} floats" (poolTypes S.alice after) [green]
-    Spec.assertEqWith s "both Hubs are asked, newest first" asked [[newerId], [olderId]]
-
-  -- Mystic Gate's {W/U} paid with the Plains' {W}, and the Gate adds {W}{W}:
-  -- the pool still holds a {W} after it, but not the Plains'.
-  Spec.it s "CR 734.1 the Plains whose {W} paid a kept Mystic Gate is not offered back" $ do
-    plains <- S.printingOf s registry "Plains"
-    gate <- S.printingOf s registry "Mystic Gate"
-    piker <- S.printingOf s registry "Goblin Piker"
-    mountain <- S.printingOf s registry "Mountain"
-    let (spell, plainsId, gateId, gs) = partialReversalBoard mountain plains gate piker
-        white = ManaType.Colored Color.White
-        run decide = State.runState (Engine.runGame (reversingSome [white, white] decide) gs (S.cast S.alice spell)) ([plainsId, gateId], [])
-        ((_, kept), (_, keptAsked)) = run (\_ oid -> if oid == gateId then OptionalDecision.Declines else OptionalDecision.Exercises)
-        ((_, reversed), (_, reversedAsked)) = run (\_ _ -> OptionalDecision.Exercises)
-    Spec.assertBool s (isTapped plainsId kept && isTapped gateId kept) "the Plains stays tapped beside the kept Gate"
-    Spec.assertEqWith s "CR 106.4 the Gate's {W}{W} floats" (poolTypes S.alice kept) [white, white]
-    Spec.assertEqWith s "only the Gate is asked" keptAsked [[gateId]]
-    Spec.assertBool s (not (isTapped plainsId reversed || isTapped gateId reversed)) "reversing the Gate too: both untap"
-    Spec.assertEqWith s "both asked, newest first" reversedAsked [[gateId], [plainsId]]
-
-  -- The Island tapped inside Mystic Gate's own window is an activation of its
-  -- own: the Gate reversed, the Island's {U} kept.
-  Spec.it s "CR 734.1 the Island that paid a reversed Mystic Gate can be kept" $ do
-    island <- S.printingOf s registry "Island"
-    gate <- S.printingOf s registry "Mystic Gate"
-    piker <- S.printingOf s registry "Goblin Piker"
-    mountain <- S.printingOf s registry "Mountain"
-    let (spell, islandId, gateId, gs) = partialReversalBoard mountain island gate piker
-        blue = ManaType.Colored Color.Blue
-        ((_, after), (_, asked)) = State.runState (Engine.runGame (reversingSome [blue, blue] (\_ oid -> if oid == gateId then OptionalDecision.Exercises else OptionalDecision.Declines)) gs (S.cast S.alice spell)) ([gateId, islandId], [])
-    Spec.assertBool s (isTapped islandId after && not (isTapped gateId after)) "the Island stays tapped and the Gate untaps"
-    Spec.assertEqWith s "CR 106.4 the Island's {U} floats" (poolTypes S.alice after) [blue]
-    Spec.assertEqWith s "the Gate is asked first, then the Island" asked [[gateId], [islandId]]
-
 -- alice holds `card` with `first` and then `second` on her battlefield, and
 -- has priority in her precombat main phase. A Mountain beside them makes the
 -- cast payable, so it is offered; no window here taps it.
@@ -6034,36 +5977,6 @@ targetCostSpec s registry =
   Spec.describe s "a cost that reads the spell's targets" $ do
     let named = Just . CardName.MkCardName . Text.pack
         onBattlefield oid gs = Game.zoneOf oid gs == Just Zone.Battlefield
-        -- bob attacks alice with the first Giant when `attacking`; the second
-        -- stays home. Declare blockers, alice to act.
-        buryBoard lands attacking = do
-          island <- S.printingOf s registry "Island"
-          bury <- S.printingOf s registry "Bury in Books"
-          giant <- S.printingOf s registry "Hill Giant"
-          library <- traverse (S.printingOf s registry) ["Lightning Bolt", "Unsummon"]
-          let (buryId, giants, gs) = targetCostBoard island lands bury [giant, giant] library
-              attackers = if attacking then Map.fromList (fmap (\oid -> (oid, AttackTarget.OfPlayer S.alice)) (take 1 giants)) else Map.empty
-          pure
-            ( buryId,
-              giants,
-              gs
-                { GameState.turn =
-                    (GameState.turn gs)
-                      { TurnRegisters.activePlayer = S.bob,
-                        TurnRegisters.phase = Phase.Combat CombatStep.DeclareBlockers,
-                        TurnRegisters.combat = Combat.emptyCombat {Combat.Type.attackers = attackers, Combat.Type.defenders = [S.alice]}
-                      }
-                }
-            )
-    Spec.it s "CR 601.2 with no creature attacking, the same three Islands cannot cast it" $ do
-      (buryId, giants, gs) <- buryBoard 3 False
-      case giants of
-        [first, _] -> do
-          let attempted = S.runPure (aimAt first) gs (S.cast S.alice buryId)
-          Spec.assertBool s (onBattlefield first attempted) "the Giant is still on the battlefield"
-          Spec.assertEqWith s "the spell went back to alice's hand" (Game.zoneOf buryId attempted) (Just Zone.Hand)
-          Spec.assertBool s (not (S.castable S.alice buryId gs)) "it is not offered"
-        _ -> Spec.assertFailure s "two Giants"
     let vanishBoard lands victims = do
           plains <- S.printingOf s registry "Plains"
           vanish <- S.printingOf s registry "Vanish into Eternity"
@@ -6077,10 +5990,6 @@ targetCostSpec s registry =
           Spec.assertEqWith s "Plains tapped aiming at the Giant, then at Sol Ring" (S.tappedCount S.alice (run giant), S.tappedCount S.alice (run ring)) (6, 3)
           Spec.assertEqWith s "CR 406.2 the Giant was exiled" (fmap (\oid -> fmap S.nameOf (Game.cardOf oid (run giant))) (Game.zoneMembers Zone.Exile S.bob (run giant))) [named "Hill Giant"]
         _ -> Spec.assertFailure s "a Giant and a Sol Ring"
-    Spec.it s "CR 601.2 three Plains cast Vanish into Eternity at Sol Ring, and refuse it with only the Giant to aim at" $ do
-      (withRing, _, ringBoard) <- vanishBoard 3 ["Hill Giant", "Sol Ring"]
-      (withoutRing, _, giantBoard) <- vanishBoard 3 ["Hill Giant"]
-      Spec.assertEqWith s "offered beside Sol Ring, refused without it" (S.castable S.alice withRing ringBoard, S.castable S.alice withoutRing giantBoard) (True, False)
     let preyBoard lands victims = do
           swamp <- S.printingOf s registry "Swamp"
           prey <- S.printingOf s registry "Dragon's Prey"
@@ -6098,18 +6007,6 @@ targetCostSpec s registry =
       (withGiant, _, giantBoard) <- preyBoard 3 ["Shivan Dragon", "Hill Giant"]
       (onlyDragon, _, dragonBoard) <- preyBoard 3 ["Shivan Dragon"]
       Spec.assertEqWith s "offered beside the Giant, refused without it" (S.castable S.alice withGiant giantBoard, S.castable S.alice onlyDragon dragonBoard) (True, False)
-    Spec.it s "CR 601.2f Seized from Slumber is cast off two Plains at a tapped Giant, and refused at an untapped one" $ do
-      plains <- S.printingOf s registry "Plains"
-      seized <- S.printingOf s registry "Seized from Slumber"
-      giant <- S.printingOf s registry "Hill Giant"
-      let (seizedId, giants, gs) = targetCostBoard plains 2 seized [giant] []
-          tapAll g = g {GameState.objects = List.foldl' (flip (Map.adjust (\o -> o {Object.tapped = TapState.Tapped}))) (GameState.objects g) giants}
-      case giants of
-        [target] -> do
-          let run board = S.runPure (aimAt target) (S.runPure (aimAt target) board (S.cast S.alice seizedId)) Stack.resolveTop
-          Spec.assertEqWith s "the Giant is destroyed when tapped, and survives untapped" (onBattlefield target (run (tapAll gs)), onBattlefield target (run gs)) (False, True)
-          Spec.assertEqWith s "offered at the tapped Giant, refused at the untapped one" (S.castable S.alice seizedId (tapAll gs), S.castable S.alice seizedId gs) (True, False)
-        _ -> Spec.assertFailure s "one Giant"
 
 -- Hum of the Radix {2}{G}{G} Enchantment (Oracle text checked against Scryfall
 -- 2026-11-14): "Each artifact spell costs {1} more to cast for each artifact its
@@ -6145,71 +6042,6 @@ humOfTheRadixSpec s registry = Spec.describe s "Hum of the Radix" $ do
     Spec.assertEqWith s "alice's own one: {1}" (S.tappedCount S.alice alices) 1
     Spec.assertEqWith s "carol controls none: {0}" (S.tappedCount S.carol carols) 0
     Spec.assertEqWith s "and all three casts were made" (fmap (length . (TurnRegisters.stack . GameState.turn)) [bobs, alices, carols]) [1, 1, 1]
-
--- Locket of Yesterdays {1} Artifact (Oracle text checked against Scryfall
--- 2026-11-16): "Spells you cast cost {1} less to cast for each card with the
--- same name as that spell in your graveyard." CostModifier's PaidFor with
--- Shares Name at Evaluated: the count compares each card with the spell paid
--- for, not with the Locket.
---
--- alice controls the Locket and seven Mountains, two Hill Giants in her
--- graveyard, one in exile, and bob one in his graveyard; she casts a Hill
--- Giant ({3}{R}) and a Gray Ogre ({2}{R}). Every cost is read off her tapped
--- Mountains.
-locketOfYesterdaysSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-locketOfYesterdaysSpec s registry = Spec.describe s "Locket of Yesterdays" $ do
-  let board = do
-        locket <- S.printingOf s registry "Locket of Yesterdays"
-        giant <- S.printingOf s registry "Hill Giant"
-        ogre <- S.printingOf s registry "Gray Ogre"
-        mountain <- S.printingOf s registry "Mountain"
-        let (_, g1) = S.addPermanent locket S.alice (S.landsFor mountain S.alice 7 (Setup.emptyGame S.threePlayers))
-            (_, g2) = S.addGraveyardCard giant S.alice g1
-            (_, g3) = S.addGraveyardCard giant S.alice g2
-            (_, g4) = S.addExiledCard giant S.alice g3
-            (_, g5) = S.addGraveyardCard giant S.bob g4
-            (giantId, g6) = S.addHandCard giant S.alice g5
-            (ogreId, g7) = S.addHandCard ogre S.alice g6
-        pure (giantId, ogreId, g7)
-  Spec.it s "CR 601.2f a spell costs {1} less for each card in your graveyard with ITS name" $ do
-    (giantId, ogreId, gs) <- board
-    let castOf oid = S.runPure S.identityAnswer gs (S.cast S.alice oid)
-        giants = castOf giantId
-        ogres = castOf ogreId
-    Spec.assertEqWith s "her two Hill Giants, not the exiled one or bob's: {1}{R}" (S.tappedCount S.alice giants) 2
-    Spec.assertEqWith s "no Gray Ogre in her graveyard: {2}{R}" (S.tappedCount S.alice ogres) 3
-    Spec.assertEqWith s "and both casts were made" (fmap (length . (TurnRegisters.stack . GameState.turn)) [giants, ogres]) [1, 1]
-
--- Seal of the Guildpact {5} Artifact (Oracle text checked against Scryfall
--- 2026-11-16): "As this artifact enters, choose two colors. / Each spell you
--- cast costs {1} less to cast for each of the chosen colors it is."
--- CostModifier's PaidFor with ChosenColorsItIs: the spell paid for is
--- counted against the Seal's chosen colours (CR 607.2d), not the spell's.
---
--- alice controls the Seal, having chosen white and blue. She casts a Jedit
--- Ojanen ({4}{W}{W}{U}) from exactly three Plains and two Islands, a Serra
--- Angel ({3}{W}{W}) from seven Plains, and a Gray Ogre ({2}{R}) from seven
--- Mountains. Every cost is read off her tapped lands.
-sealOfTheGuildpactSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-sealOfTheGuildpactSpec s registry = Spec.describe s "Seal of the Guildpact" $ do
-  let castWith spell lands = do
-        seal <- S.printingOf s registry "Seal of the Guildpact"
-        card <- S.printingOf s registry spell
-        let (sealId, g1) = S.addPermanent seal S.alice (lands (Setup.emptyGame S.threePlayers))
-            g2 = g1 {GameState.objects = Map.adjust (\o -> o {Object.chosenColors = Map.singleton Acquisition.Own (Set.fromList [Color.White, Color.Blue])}) sealId (GameState.objects g1)}
-            (cardId, g3) = S.addHandCard card S.alice g2
-        pure (S.runPure S.identityAnswer g3 (S.cast S.alice cardId))
-      cast gs = (S.tappedCount S.alice gs, length (TurnRegisters.stack (GameState.turn gs)))
-  Spec.it s "CR 601.2f / 607.2d a spell costs {1} less for each of the Seal's chosen colours it is" $ do
-    plains <- S.printingOf s registry "Plains"
-    island <- S.printingOf s registry "Island"
-    mountain <- S.printingOf s registry "Mountain"
-    jedits <- castWith "Jedit Ojanen" (S.landsFor plains S.alice 3 . S.landsFor island S.alice 2)
-    angels <- castWith "Serra Angel" (S.landsFor plains S.alice 7)
-    ogres <- castWith "Gray Ogre" (S.landsFor mountain S.alice 7)
-    Spec.assertEqWith s "white and blue, both chosen: {2}{W}{W}{U}, cast from five lands" (cast jedits) (5, 1)
-    Spec.assertEqWith s "white alone: {2}{W}{W}" (cast angels) (4, 1)
-    Spec.assertEqWith s "red, not chosen: {2}{R}" (cast ogres) (3, 1)
 
 -- Kopala, Warden of Waves {1}{U}{U} Legendary Creature -- Merfolk Wizard 2/2
 -- (Oracle text checked against Scryfall 2026-10-10): "Spells your opponents cast
@@ -6264,138 +6096,3 @@ kopalaSpec s registry = Spec.describe s "Kopala, Warden of Waves" $ do
     Spec.assertEqWith s "CR 601.2f at alice's Merfolk: the Sorcerer and two Plains" (S.tappedCount S.bob atAlice) 3
     Spec.assertEqWith s "at carol's Merfolk: the Sorcerer alone" (S.tappedCount S.bob atCarol) 1
     Spec.assertEqWith s "and both activations are on the stack" (fmap (length . (TurnRegisters.stack . GameState.turn)) [atAlice, atCarol]) [1, 1]
-  -- Brittle Effigy's "{4}, {T}, Exile this artifact: Exile target creature",
-  -- where the only creatures are alice's two Merfolk: every legal aiming costs
-  -- {6}, so five Plains cannot pay it though the empty aiming would cost {4}. The
-  -- pair differs in one Plains, and a third board in one Goblin Piker of bob's,
-  -- a target Kopala does not tax.
-  Spec.it s "CR 601.2f / 602.2b a Brittle Effigy whose only targets are alice's Merfolk is not offered on five Plains" $ do
-    kopala <- S.printingOf s registry "Kopala, Warden of Waves"
-    merfolk <- S.printingOf s registry "Coral Merfolk"
-    piker <- S.printingOf s registry "Goblin Piker"
-    effigy <- S.printingOf s registry "Brittle Effigy"
-    plains <- S.printingOf s registry "Plains"
-    let boardWith lands =
-          let (_, g1) = S.addPermanent kopala S.alice (S.landsFor plains S.bob lands (Setup.emptyGame S.threePlayers))
-              (_, g2) = S.addPermanent merfolk S.alice g1
-           in S.addPermanent effigy S.bob g2
-        (fiveId, five) = boardWith 5
-        (sixId, six) = boardWith 6
-        (pikerEffigyId, withPiker) = let (eid, g) = boardWith 5 in (eid, snd (S.addPermanent piker S.bob g))
-    Spec.assertBool s (not (Activatable.activatable S.bob fiveId (theAbility effigy) five)) "CR 601.2f on five Plains every target costs {6}: not offered"
-    Spec.assertBool s (Activatable.activatable S.bob sixId (theAbility effigy) six) "on six Plains it is"
-    Spec.assertBool s (Activatable.activatable S.bob pikerEffigyId (theAbility effigy) withPiker) "and on five beside bob's own Piker, an untaxed target, it is"
-  -- The spell half of the gate above: Fulgent Distraction's two targets can
-  -- only be alice's two Merfolk, so four Plains cannot pay {4}{W} though the
-  -- untargeted cost is {2}{W}. The pair differs in one Plains.
-  Spec.it s "CR 601.2f a Fulgent Distraction whose only targets are alice's Merfolk is not castable on four Plains" $ do
-    kopala <- S.printingOf s registry "Kopala, Warden of Waves"
-    merfolk <- S.printingOf s registry "Coral Merfolk"
-    distraction <- S.printingOf s registry "Fulgent Distraction"
-    plains <- S.printingOf s registry "Plains"
-    let boardWith lands =
-          let (_, g1) = S.addPermanent kopala S.alice (S.landsFor plains S.bob lands (Setup.emptyGame S.threePlayers))
-              (_, g2) = S.addPermanent merfolk S.alice g1
-           in S.addHandCard distraction S.bob g2
-        (fourId, four) = boardWith 4
-        (fiveId, five) = boardWith 5
-    Spec.assertBool s (not (S.castable S.bob fourId four)) "CR 601.2f on four Plains both legal targets are taxed: not castable"
-    Spec.assertBool s (S.castable S.bob fiveId five) "on five Plains it is"
-  -- CR 109.2: "a Merfolk you control" names no zone, so it is a PERMANENT. A
-  -- Coral Merfolk spell alice is casting is a Merfolk she controls on the
-  -- stack, and bob's Essence Scatter ({1}{U}) at it is not taxed.
-  Spec.it s "CR 109.2 an opponent's spell targeting alice's Merfolk SPELL costs no more" $ do
-    kopala <- S.printingOf s registry "Kopala, Warden of Waves"
-    merfolk <- S.printingOf s registry "Coral Merfolk"
-    scatter <- S.printingOf s registry "Essence Scatter"
-    island <- S.printingOf s registry "Island"
-    let (_, g1) = S.addPermanent kopala S.alice (S.landsFor island S.bob 4 (Setup.emptyGame S.threePlayers))
-        (merfolkSpell, g2) = S.spellOnStack merfolk S.alice g1
-        (scatterId, g3) = S.addHandCard scatter S.bob g2
-        after = S.runPure (targeting merfolkSpell) g3 (S.cast S.bob scatterId)
-    Spec.assertEqWith s "CR 109.2 the Scatter at the Merfolk spell cost {1}{U}: two Islands" (S.tappedCount S.bob after) 2
-    Spec.assertEqWith s "and it is on the stack above the Merfolk" (length (TurnRegisters.stack (GameState.turn after))) 2
-
--- Battlefield Thaumaturge {1}{U} Creature -- Human Wizard 2/1 (Oracle text
--- checked against Scryfall 2026-10-10): "Each instant and sorcery spell you cast
--- costs {1} less to cast for each creature it targets." CR 109.2: a creature
--- is a permanent, so a creature CARD in a graveyard is not one. The pair differs
--- in what the instant targets: Doom Blade ({1}{B}) at bob's Goblin Piker, and
--- Unbury ({1}{B}) at a creature card in alice's graveyard.
-battlefieldThaumaturgeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-battlefieldThaumaturgeSpec s registry = Spec.describe s "Battlefield Thaumaturge" $ do
-  Spec.it s "CR 109.2 a creature card in a graveyard is not a creature it targets" $ do
-    thaumaturge <- S.printingOf s registry "Battlefield Thaumaturge"
-    swamp <- S.printingOf s registry "Swamp"
-    piker <- S.printingOf s registry "Goblin Piker"
-    blade <- S.printingOf s registry "Doom Blade"
-    unbury <- S.printingOf s registry "Unbury"
-    let (_, g1) = S.addPermanent thaumaturge S.alice (S.landsFor swamp S.alice 2 (Setup.emptyGame S.bothPlayers))
-        (pikerId, g2) = S.addPermanent piker S.bob g1
-        (deadPiker, g3) = S.addGraveyardCard piker S.alice g2
-        (bladeId, g4) = S.addHandCard blade S.alice g3
-        (unburyId, g5) = S.addHandCard unbury S.alice g4
-        firstMode :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-        firstMode victim p = case p of
-          Prompt.ChooseModes {} -> Seq.fromList [ModeIndex.MkModeIndex 0]
-          _ -> targeting victim p
-        bladed = S.runPure (targeting pikerId) g5 (S.cast S.alice bladeId)
-        unburied = S.runPure (firstMode deadPiker) g5 (S.cast S.alice unburyId)
-    Spec.assertEqWith s "CR 601.2f Doom Blade at bob's Piker cost {B}: one Swamp" (S.tappedCount S.alice bladed) 1
-    Spec.assertEqWith s "CR 109.2 Unbury at the Piker card cost {1}{B}: two Swamps" (S.tappedCount S.alice unburied) 2
-    Spec.assertEqWith s "and both were cast" (fmap (length . (TurnRegisters.stack . GameState.turn)) [bladed, unburied]) [1, 1]
-
--- Animar, Soul of Elements {G}{U}{R} (Oracle text checked against Scryfall
--- 2026-10-16): "Creature spells you cast cost {1} less to cast for each +1/+1
--- counter on Animar." CR 601.2f reads a `perEach` count against the row's
--- SOURCE, so three counters on Animar take {3} off a Hill Giant {3}{R}, which
--- carries none of its own: one Mountain of four.
-animarSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-animarSpec s registry = Spec.describe s "Animar, Soul of Elements" $ do
-  Spec.it s "CR 601.2f three +1/+1 counters on Animar take {3} off a Hill Giant" $ do
-    animar <- S.printingOf s registry "Animar, Soul of Elements"
-    mountain <- S.printingOf s registry "Mountain"
-    giant <- S.printingOf s registry "Hill Giant"
-    let (animarId, g1) = S.addPermanent animar S.alice (S.landsFor mountain S.alice 4 (Setup.emptyGame S.bothPlayers))
-        (giantId, g2) = S.addHandCard giant S.alice (S.addCounter CounterKind.PlusOnePlusOne 3 animarId g1)
-        board =
-          g2
-            { GameState.turn =
-                (GameState.turn g2)
-                  { TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.activePlayer = S.alice,
-                    TurnRegisters.priority = Just S.alice
-                  }
-            }
-        cast = S.runPure S.identityAnswer board (S.cast S.alice giantId)
-    Spec.assertEqWith s "CR 601.2f the Giant cost {R}: one Mountain" (S.tappedCount S.alice cast) 1
-    Spec.assertEqWith s "and it was cast" (length (TurnRegisters.stack (GameState.turn cast))) 1
-
--- Magnus the Red {3}{U}{R} (Oracle text checked against Scryfall 2026-10-16):
--- "Instant and sorcery spells you cast cost {1} less to cast for each creature
--- token you control." A `perEach` Count read with the source controller's
--- "you": alice's Goblin Piker token counts and bob's does not, so a Divination
--- {2}{U} costs {1}{U}, two Islands of four.
-magnusSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-magnusSpec s registry = Spec.describe s "Magnus the Red" $ do
-  Spec.it s "CR 601.2f Magnus takes {1} off per creature token alice controls, not bob's" $ do
-    magnus <- S.printingOf s registry "Magnus the Red"
-    island <- S.printingOf s registry "Island"
-    piker <- S.printingOf s registry "Goblin Piker"
-    divination <- S.printingOf s registry "Divination"
-    let (_, g1) = S.addPermanent magnus S.alice (S.landsFor island S.alice 4 (Setup.emptyGame S.bothPlayers))
-        (_, g2) = S.addToken (Printing.card piker) S.alice g1
-        (_, g3) = S.addToken (Printing.card piker) S.bob g2
-        (divinationId, g4) = S.addHandCard divination S.alice g3
-        board =
-          g4
-            { GameState.turn =
-                (GameState.turn g4)
-                  { TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.activePlayer = S.alice,
-                    TurnRegisters.priority = Just S.alice
-                  }
-            }
-        cast = S.runPure S.identityAnswer board (S.cast S.alice divinationId)
-    Spec.assertEqWith s "CR 601.2f Divination cost {1}{U}: two Islands" (S.tappedCount S.alice cast) 2
-    Spec.assertEqWith s "and it was cast" (length (TurnRegisters.stack (GameState.turn cast))) 1
