@@ -2559,11 +2559,11 @@ heldBy holder view = case holder of
   Holder.Caster -> castBy view
   Holder.Protector -> protector view
 
--- CR 105.2 / 205.3i / 205.3m / 709.4a: Filter.Shares' reading of each pair, as
+-- CR 105.2 / 202.3 / 205.3i / 205.3m / 709.4a: Filter.Shares' reading of each pair, as
 -- the test of a candidate against the anchored object's values, or against each member's
 -- of a group anchor. One comparison for every trait: a non-empty INTERSECTION.
 -- CR 105.2 and CR 709.4a make colours and names sets, CR 702.158e asks for a
--- shared sector designation, and an owner is a set of at most one. A side with no value -- a colourless object, a nameless one
+-- shared sector designation, and an owner or a mana value is a set of at most one. A side with no value -- a colourless object, a nameless one
 -- (CR 708.2a), a player, which has no owner, one in no sector, or an anchor the
 -- context did not fill -- leaves its set empty and answers False without a case
 -- of its own, but for one posture below.
@@ -2588,6 +2588,7 @@ sharesAnchored trait anchor =
           Trait.CreatureType -> Just (\context view -> meets (creatureTypes view) (sourceCreatureTypes context))
           Trait.CardType _ -> Nothing
           Trait.LandType -> Nothing
+          Trait.ManaValue -> Nothing
         -- The slot narrowed to the members the candidate's controller controls
         -- (Winnowing's "the chosen creature they control"), so a group's other
         -- members lend the candidate nothing. Bound's posture below for an unbound
@@ -2602,6 +2603,7 @@ sharesAnchored trait anchor =
           Trait.Sector -> Nothing
           Trait.CardType _ -> Nothing
           Trait.LandType -> Nothing
+          Trait.ManaValue -> Nothing
         Anchor.Bound (Just Holder.Owner) _ -> Nothing
         Anchor.Bound (Just Holder.Caster) _ -> Nothing
         Anchor.Bound (Just Holder.Protector) _ -> Nothing
@@ -2626,6 +2628,7 @@ sharesAnchored trait anchor =
           -- then has nothing to meet.
           Trait.CardType among -> Just (\context view -> maybe True (meets (cardTypesAmong among view)) (Map.lookup slot (slotCardTypes context)))
           Trait.LandType -> Nothing
+          Trait.ManaValue -> Nothing
         Anchor.Evaluated -> case trait of
           -- The object the surrounding quantity is aimed at (CR 613.4c), and vacuously
           -- FALSE where nothing aims one: no CR 601.2c offer stands behind a Count to
@@ -2638,6 +2641,7 @@ sharesAnchored trait anchor =
           Trait.Sector -> Nothing
           Trait.CardType _ -> Nothing
           Trait.LandType -> Nothing
+          Trait.ManaValue -> Nothing
         -- Some object of the pool the nest admits, matched in the OUTER context, so
         -- its "you" and "another" are the outer match's (Pattern Matcher's "another
         -- creature you control"), and an IsExiledWithSource names the outer source's
@@ -2673,6 +2677,9 @@ sharesAnchored trait anchor =
                 -- CR 205.2a, among the named types as at Bound. The scenarios named
                 -- for Cemetery Illuminator prove it.
                 Trait.CardType among -> peerShares (cardTypesAmong among)
+                -- CR 202.3, one number a side. The scenarios named for Thought Prison
+                -- prove it.
+                Trait.ManaValue -> peerShares (foldMap Set.singleton . manaValue)
                 Trait.Owner -> Nothing
                 Trait.Sector -> Nothing
         -- A commander with no creature type shares none, and neither does a player
@@ -2686,6 +2693,7 @@ sharesAnchored trait anchor =
           Trait.Sector -> Nothing
           Trait.CardType _ -> Nothing
           Trait.LandType -> Nothing
+          Trait.ManaValue -> Nothing
         -- The candidate's own host, off attachedToView, so an attacher reached through
         -- Filter.HasAttached compares against the permanent it sits on: CR 700.9's
         -- "an Aura that is controlled by that permanent's controller" (Lion Umbra).
@@ -2698,6 +2706,7 @@ sharesAnchored trait anchor =
           Trait.CreatureType -> Nothing
           Trait.CardType _ -> Nothing
           Trait.LandType -> Nothing
+          Trait.ManaValue -> Nothing
         -- A slot naming nothing, or a spell nothing was spliced onto, leaves the
         -- spliced side empty. The scenario named for Minamo's Meddling proves it.
         Anchor.Spliced slot -> case trait of
@@ -2709,6 +2718,7 @@ sharesAnchored trait anchor =
           Trait.CreatureType -> Nothing
           Trait.CardType _ -> Nothing
           Trait.LandType -> Nothing
+          Trait.ManaValue -> Nothing
 
 -- CR 701.3a / 301.5a: does a candidate attached to this object or player
 -- relate to the anchor -- the match's source, or under CR 613.4c the object the
@@ -4491,6 +4501,7 @@ readsSourceValues predicate = case predicate of
       Trait.CreatureType -> False
       Trait.CardType _ -> False
       Trait.LandType -> False
+      Trait.ManaValue -> False
     Anchor.Bound _ _ -> False
     Anchor.Evaluated -> False
     Anchor.AnyObject _ _ group -> readsSourceValues group
@@ -4832,6 +4843,7 @@ traitValues trait view = case trait of
   Trait.CreatureType -> Set.map DifferingValue.MkSubtype (Set.filter Subtype.Engine.isCreatureType (subtypes view))
   Trait.LandType -> Set.map DifferingValue.MkSubtype (Set.filter Subtype.Engine.isLandType (subtypes view))
   Trait.CardType among -> Set.map DifferingValue.MkCardType (cardTypesAmong among view)
+  Trait.ManaValue -> foldMap (Set.singleton . DifferingValue.MkNumber) (manaValue view)
 
 -- One card's values on a group's DifferentIn axes, keyed by axis so a power never
 -- meets a toughness, or Nothing for a card no group admits. CR 201.2b demands

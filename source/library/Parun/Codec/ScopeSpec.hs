@@ -71,13 +71,13 @@ spec s = Spec.describe s "Parun.Codec.Scope" $ do
       (Scope.codec Keyword.codec)
       (Scope.InPosition ZonePosition.AboveSource (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"AboveSource\",\"value\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
-  -- CR 500.12: the permanents as the turn began.
+  -- CR 500.12: a zone as the turn began.
   Spec.it s "AsTurnBegan" $
     Common.assertCodec
       s
       (Scope.codec Keyword.codec)
-      Scope.AsTurnBegan
-      " {\"type\":\"AsTurnBegan\"} "
+      (Scope.AsTurnBegan (InZone.MkInZone Zone.Hand (PlayerRef.Relative PlayerRelation.You)))
+      " {\"type\":\"AsTurnBegan\",\"value\":{\"zone\":\"Hand\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   -- CR 400.1: every zone at once.
   Spec.it s "Anywhere" $
     Common.assertCodec

@@ -313,7 +313,7 @@ untallied registers =
       -- CR 807.5b: groups of `events`, so dropped with them.
       TurnRegisters.stackCaused = Set.empty,
       -- One value for a whole turn, and the digest keeps turnNumber.
-      TurnRegisters.permanentsAsTurnBegan = Nothing,
+      TurnRegisters.asTurnBegan = Nothing,
       TurnRegisters.loopTrail = LoopTrail.empty
     }
 

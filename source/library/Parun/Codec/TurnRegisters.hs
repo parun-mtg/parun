@@ -58,7 +58,7 @@ codec = Fields.object $ do
   turnNumber <- Fields.required "turnNumber" Common.natural TurnRegisters.turnNumber
   turnAnchor <- Fields.defaulted "turnAnchor" Nothing (Common.maybe PlayerId.codec) TurnRegisters.turnAnchor
   extraTurnUnderWay <- Fields.defaulted "extraTurnUnderWay" Nothing (Common.maybe Timestamp.codec) TurnRegisters.extraTurnUnderWay
-  permanentsAsTurnBegan <- Fields.defaulted "permanentsAsTurnBegan" Nothing (Common.maybe (Common.naturalMap ObjectId.codec LastKnown.codec)) TurnRegisters.permanentsAsTurnBegan
+  asTurnBegan <- Fields.defaulted "asTurnBegan" Nothing (Common.maybe (Common.naturalMap ObjectId.codec LastKnown.codec)) TurnRegisters.asTurnBegan
   endTurnSignal <- Fields.defaulted "endTurnSignal" EndTurnSignal.Type.Running EndTurnSignal.codec TurnRegisters.endTurnSignal
   drawsThisTurn <- Fields.defaulted "drawsThisTurn" Map.empty (Common.naturalMap PlayerId.codec (Common.seq ObjectId.codec)) TurnRegisters.drawsThisTurn
   couldAttackThisTurn <- Fields.defaulted "couldAttackThisTurn" Set.empty (Common.set ObjectId.codec) TurnRegisters.couldAttackThisTurn
@@ -89,7 +89,7 @@ codec = Fields.object $ do
         TurnRegisters.turnNumber = turnNumber,
         TurnRegisters.turnAnchor = turnAnchor,
         TurnRegisters.extraTurnUnderWay = extraTurnUnderWay,
-        TurnRegisters.permanentsAsTurnBegan = permanentsAsTurnBegan,
+        TurnRegisters.asTurnBegan = asTurnBegan,
         TurnRegisters.endTurnSignal = endTurnSignal,
         TurnRegisters.drawsThisTurn = drawsThisTurn,
         TurnRegisters.couldAttackThisTurn = couldAttackThisTurn,

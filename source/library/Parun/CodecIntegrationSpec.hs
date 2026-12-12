@@ -474,7 +474,7 @@ gameStateRoundTripSpec s registry corpus = do
     let board = S.oneMountainState mountain Phase.PrecombatMain
     roundTrips "a board as cast" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.boardAsCast = Map.singleton (ObjectId.MkObjectId 8) (ObjectId.MkObjectId 7, board)}}
 
-  -- TurnRegisters.permanentsAsTurnBegan, CR 500.12's record.
+  -- TurnRegisters.asTurnBegan, CR 500.12's record.
   Spec.it s "the permanents as the turn began round trip" $ do
     mountain <- S.printingOf s registry "Mountain"
     let board = S.oneMountainState mountain Phase.PrecombatMain
@@ -483,7 +483,7 @@ gameStateRoundTripSpec s registry corpus = do
       board
         { GameState.turn =
             (GameState.turn board)
-              { TurnRegisters.permanentsAsTurnBegan = Just (Map.mapMaybeWithKey (\oid _ -> Event.lastKnownRecord board oid) (GameState.objects board))
+              { TurnRegisters.asTurnBegan = Just (Map.mapMaybeWithKey (\oid _ -> Event.lastKnownRecord board oid) (GameState.objects board))
               }
         }
 

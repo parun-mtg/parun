@@ -2635,7 +2635,7 @@ closeTurn gs =
           GameState.turn =
             (GameState.turn gs)
               { -- The outgoing turn's; runStep files the next one's.
-                TurnRegisters.permanentsAsTurnBegan = Nothing,
+                TurnRegisters.asTurnBegan = Nothing,
                 -- CR 608.2i is why a log exists at all. It does not say how far back;
                 -- the ONE-turn scope is this engine's choice, and a "this game"
                 -- question about casts or damage reads pastTurns below instead.
@@ -2835,7 +2835,7 @@ enterStep = do
   -- The turn's first step -- its untap step, or the end step of a turn whose
   -- phases are reversed -- is the one reached before fileTurnBegan files the
   -- turn below.
-  opening <- State.gets (\gs -> let registers = GameState.turn gs in TurnRegisters.phase registers == Turn.firstPhase (TurnRegisters.phasesReversed registers) && Maybe.isNothing (TurnRegisters.permanentsAsTurnBegan registers))
+  opening <- State.gets (\gs -> let registers = GameState.turn gs in TurnRegisters.phase registers == Turn.firstPhase (TurnRegisters.phasesReversed registers) && Maybe.isNothing (TurnRegisters.asTurnBegan registers))
   Monad.when opening openTurn
   -- CR 500.12: nothing happens between turns, so the board this turn's first
   -- step opens on is the board as the turn began, whatever skips that step (CR
@@ -2904,18 +2904,19 @@ enterStep = do
         then Nothing <$ skipStep phase
         else pure (Just phase)
 
--- TurnRegisters.permanentsAsTurnBegan, once a turn, after Expiry.dropAtTurnOf: an
+-- TurnRegisters.asTurnBegan, once a turn, after Expiry.dropAtTurnOf: an
 -- "until your next turn" effect is already gone (Crystalline Resonance's and
 -- Tezzeret, Cruel Machinist's rulings, "immediately before your next turn
--- begins"). The record is left unforced.
+-- begins"). The record is left unforced. A hand's tokens are no cards there
+-- (CR 108.2b), as Count.residents reads it.
 fileTurnBegan :: GameState.GameState -> GameState.GameState
-fileTurnBegan gs = case TurnRegisters.permanentsAsTurnBegan (GameState.turn gs) of
+fileTurnBegan gs = case TurnRegisters.asTurnBegan (GameState.turn gs) of
   Just _ -> gs
   Nothing ->
     gs
       { GameState.turn =
           (GameState.turn gs)
-            { TurnRegisters.permanentsAsTurnBegan = Just (Map.fromList (Maybe.mapMaybe (\oid -> fmap ((,) oid) (Event.lastKnownRecord gs oid)) (Set.toAscList (GameState.battlefield gs))))
+            { TurnRegisters.asTurnBegan = Just (Map.fromList (Maybe.mapMaybe (\oid -> fmap ((,) oid) (Event.lastKnownRecord gs oid)) (Set.toAscList (GameState.battlefield gs) <> filter (\oid -> Game.isCardObject oid gs) (Game.ownedMembers Zone.Hand Nothing gs))))
             }
       }
 
