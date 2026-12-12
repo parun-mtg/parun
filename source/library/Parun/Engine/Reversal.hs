@@ -31,6 +31,9 @@ import qualified Parun.Engine.Ledger as Ledger
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Combat as Combat
+import qualified Parun.Types.CounterChange as CounterChange
+import qualified Parun.Types.CountersPlaced as CountersPlaced
+import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.History as History
 import qualified Parun.Types.LoggedEvent as LoggedEvent
@@ -126,7 +129,9 @@ withoutAnnouncement before entry between closed =
       -- undone action", so the announcement's own segment of the log goes and the
       -- window's stands. The log only grows, so that segment is the one between
       -- the two lengths. A kept life gain or loss can become its player's first by
-      -- the cut, so `withoutAnnouncement` restamps what this keeps.
+      -- the cut, so `withoutAnnouncement` restamps what this keeps, and a kept
+      -- counter change saw the undone side's counts, so it rebases them
+      -- (`rebaseCounters`).
       --
       -- TurnRegisters.scannedThrough and TurnRegisters.damageScannedThrough are the two
       -- fields that index this log by position, and both sit at or before
@@ -156,7 +161,7 @@ withoutAnnouncement before entry between closed =
         departedCards <- mapOf GameState.departedCards
         manaPool <- pools (GameState.manaPool before) (GameState.manaPool entry) (GameState.manaPool closed)
         combat <- combatWith (TurnRegisters.combat (GameState.turn before)) (TurnRegisters.combat (GameState.turn entry)) (TurnRegisters.combat (GameState.turn closed))
-        events <- Event.restampLifeChanges . withoutIdleTaps <$> eventsOf (TurnRegisters.events . GameState.turn)
+        events <- rebaseCounters before entry . Event.restampLifeChanges . withoutIdleTaps =<< eventsOf (TurnRegisters.events . GameState.turn)
         nextEventGroup <- newest (Bookkeeping.nextEventGroup . GameState.bookkeeping)
         eventGroupDepth <- one (Bookkeeping.eventGroupDepth . GameState.bookkeeping)
         enteringTogether <- one (Scratch.enteringTogether . GameState.scratch)
@@ -785,6 +790,28 @@ combatWith before entry closed =
               Combat.pileBlocks = pileBlocks,
               Combat.blockedBy = blockedBy
             }
+
+-- CR 734.1: a counter change the window kept, its counts moved by what the
+-- undone side changed, so the log still accounts for `tally`'s board (CR 122.1,
+-- Parun.Engine.Ledger.counting): Workhorse's newer activation, kept beside an
+-- undone older one, went from 4 to 3, not from 3 to 2. The kept segment is the
+-- log past `before`'s length, every event of which the window wrote after
+-- `entry`. Nothing where a count would go below zero, `tally`'s posture.
+rebaseCounters :: GameState.GameState -> GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent -> Maybe (Seq.Seq LoggedEvent.LoggedEvent)
+rebaseCounters before entry logged =
+  let (earlier, kept) = Seq.splitAt (Seq.length (TurnRegisters.events (GameState.turn before))) logged
+      countOf gs oid kind = toInteger . Map.findWithDefault 0 kind . Object.counters <$> Map.lookup oid (GameState.objects gs)
+      shift oid kind = Maybe.fromMaybe 0 ((-) <$> countOf before oid kind <*> countOf entry oid kind)
+      moved oid kind from to = (,) <$> Integer.toNatural (toInteger from + shift oid kind) <*> Integer.toNatural (toInteger to + shift oid kind)
+      rebase row = case LoggedEvent.event row of
+        GameEvent.CountersPut placed -> do
+          (from, to) <- moved (CountersPlaced.object placed) (CountersPlaced.kind placed) (CountersPlaced.before placed) (CountersPlaced.after placed)
+          pure row {LoggedEvent.event = GameEvent.CountersPut placed {CountersPlaced.before = from, CountersPlaced.after = to}}
+        GameEvent.CountersRemoved change -> do
+          (from, to) <- moved (CounterChange.object change) (CounterChange.kind change) (CounterChange.before change) (CounterChange.after change)
+          pure row {LoggedEvent.event = GameEvent.CountersRemoved change {CounterChange.before = from, CounterChange.after = to}}
+        _ -> Just row
+   in (earlier <>) <$> traverse rebase kept
 
 -- `leaf` for a player, with a life total and a counter count both sides
 -- changed each taken as the sum of their two changes: Ancient Tomb's 2 damage

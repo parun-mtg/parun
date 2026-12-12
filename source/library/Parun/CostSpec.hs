@@ -3951,7 +3951,7 @@ reversingAssist alice bob forestId plainsIds p = case p of
 --
 -- alice casts the Piker and closes the window short of it, so CR 601.2h
 -- refuses it. Each case is one board answered two ways.
-partialReversalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+partialReversalSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 partialReversalSpec s registry = Spec.describe s "Reversing some mana abilities" $ do
   -- The Elves' {G} pays Skyshroud Elf's {1}. Keeping the Skyshroud's {R}
   -- leaves the Elves nothing to ask: CR 734.1's "unless mana from those
@@ -3971,20 +3971,6 @@ partialReversalSpec s registry = Spec.describe s "Reversing some mana abilities"
     Spec.assertBool s (not (isTapped elvesId reversed)) "reversing the Skyshroud Elf too: the Elves untap"
     Spec.assertEqWith s "and nothing floats" (poolTypes S.alice reversed) []
     Spec.assertEqWith s "both asked, newest first" reversedAsked [[skyshroudId], [elvesId]]
-
-  -- Workhorse's ability activated twice, each removing a +1/+1 counter:
-  -- reversing the older puts back its counter alone.
-  Spec.it s "CR 734.1 reversing the older of two Workhorse activations puts back one counter" $ do
-    horse <- S.printingOf s registry "Workhorse"
-    piker <- S.printingOf s registry "Goblin Piker"
-    mountain <- S.printingOf s registry "Mountain"
-    let (spell, horseId, _, gs0) = partialReversalBoard mountain horse mountain piker
-        gs = S.addCounter CounterKind.PlusOnePlusOne 4 horseId gs0
-        counters g = fmap (Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject horseId g)
-        ((_, after), (_, asked)) = State.runState (Engine.runGame (reversingSome [redType] (\i _ -> if i == 0 then OptionalDecision.Declines else OptionalDecision.Exercises)) gs (S.cast S.alice spell)) ([horseId, horseId], [])
-    Spec.assertEqWith s "CR 122.1 the Workhorse has three counters, the kept activation's removal standing" (counters after) (Just 3)
-    Spec.assertEqWith s "CR 106.4 and its {C} floats" (poolTypes S.alice after) [ManaType.Colorless]
-    Spec.assertEqWith s "both activations are asked" asked [[horseId], [horseId]]
 
 -- alice holds `card` with `first` and then `second` on her battlefield, and
 -- has priority in her precombat main phase. A Mountain beside them makes the
