@@ -88,10 +88,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseCard",
-          "with": [
-            "$bears"
-          ]
+          "prompt": "ChooseCardFromAmong",
+          "with": "$bears"
         }
       },
       "player": "bob",

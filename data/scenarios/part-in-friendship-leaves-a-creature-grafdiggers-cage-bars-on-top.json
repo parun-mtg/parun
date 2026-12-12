@@ -150,7 +150,7 @@
           "is": [
             "$bears",
             "$p",
-            "$i"
+            "Island#6"
           ],
           "of": "Zone",
           "player": "alice",

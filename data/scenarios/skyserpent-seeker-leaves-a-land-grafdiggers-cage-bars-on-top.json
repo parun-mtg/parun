@@ -78,7 +78,7 @@
     {
       "check": {
         "Tapped": {
-          "object": "$forest",
+          "object": "Forest",
           "tapped": true
         }
       },
@@ -105,7 +105,7 @@
           "is": [
             "$arbor",
             "$shock",
-            "$bears"
+            "Grizzly Bears"
           ],
           "of": "Zone",
           "player": "alice",

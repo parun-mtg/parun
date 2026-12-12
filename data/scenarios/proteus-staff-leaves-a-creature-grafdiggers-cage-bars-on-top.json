@@ -97,8 +97,8 @@
           "is": [
             "$bears",
             "$swamp",
-            "$giant",
-            "$forest"
+            "Hill Giant",
+            "Forest"
           ],
           "of": "Zone",
           "player": "bob",

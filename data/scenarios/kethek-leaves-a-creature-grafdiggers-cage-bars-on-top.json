@@ -111,7 +111,7 @@
           "is": [
             "$vanguard",
             "$gseeker",
-            "$mountain"
+            "Mountain"
           ],
           "of": "Zone",
           "player": "alice",
