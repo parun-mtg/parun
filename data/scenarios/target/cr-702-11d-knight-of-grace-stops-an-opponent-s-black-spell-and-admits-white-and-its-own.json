@@ -1,0 +1,181 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "a-swamp1"
+          },
+          {
+            "card": "Swamp",
+            "label": "a-swamp2"
+          },
+          {
+            "card": "Plains",
+            "label": "a-plains"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Doom Blade",
+            "label": "a-doom"
+          },
+          {
+            "card": "Swords to Plowshares",
+            "label": "a-swords"
+          }
+        ],
+        "library": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Knight of Grace",
+            "label": "knight"
+          },
+          {
+            "card": "Swamp",
+            "label": "b-swamp1"
+          },
+          {
+            "card": "Swamp",
+            "label": "b-swamp2"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Doom Blade",
+            "label": "b-doom"
+          }
+        ],
+        "library": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.11d Knight of Grace's hexproof from black stops an opponent's black Doom Blade and admits their white Swords to Plowshares, and admits its own controller's black Doom Blade",
+  "final": [
+    {
+      "Count": {
+        "card": "Knight of Grace",
+        "count": 0,
+        "player": "bob",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Knight of Grace",
+        "count": 1,
+        "player": "bob",
+        "zone": "Graveyard"
+      }
+    }
+  ],
+  "note": "Knight of Grace is the only creature, and white, so a Doom Blade cast needs the Knight as its target: CR 601.2c leaves a spell with no legal target out of the Offered view. alice's black Doom Blade is not offered (the quality matches the source, not the white candidate) while her white Swords to Plowshares is, which a plain-hexproof reading would also refuse. bob's own black Doom Blade is offered, CR 702.11d stopping only what his opponents control.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $a-swords",
+            "ActivateManaAbility $a-swamp1",
+            "ActivateManaAbility $a-swamp2",
+            "ActivateManaAbility $a-plains"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $b-doom",
+            "ActivateManaAbility $b-swamp1",
+            "ActivateManaAbility $b-swamp2"
+          ],
+          "of": "Offered",
+          "player": "bob"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$b-swamp1",
+            "$b-swamp2"
+          ],
+          "object": "$b-doom"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "a-swamp1"
+          },
+          {
+            "card": "Swamp",
+            "label": "a-swamp2"
+          },
+          {
+            "card": "Humility"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Doom Blade",
+            "label": "doom"
+          }
+        ],
+        "library": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Knight of Grace",
+            "label": "knight"
+          }
+        ],
+        "library": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.11e Humility takes Knight of Grace's hexproof from black away with the rest of its abilities (CR 613.1f), so alice's black Doom Blade can target it",
+  "final": [
+    {
+      "Count": {
+        "card": "Knight of Grace",
+        "count": 1,
+        "player": "bob",
+        "zone": "Graveyard"
+      }
+    }
+  ],
+  "note": "The Knight is bob's only creature and Humility is no creature, so alice's Doom Blade is castable exactly when the Knight is a legal target (CR 601.2c). Without Humility the Knight scenario of CR 702.11d shows Doom Blade not offered. The Keywords check shows the hexproof is gone.",
+  "timeline": [
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Hexproof",
+            "value": {
+              "type": "HasColor",
+              "value": "Black"
+            }
+          },
+          "object": "$knight"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$a-swamp1",
+            "$a-swamp2"
+          ],
+          "object": "$doom"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
