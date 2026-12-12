@@ -385,7 +385,20 @@ paymentChoice self named options =
             (Just _, Just rest) -> [(either' second rest, either' third rest)]
             _ -> []
             <> [(either' second second', either' third third')]
+            -- Two removals from one source share its "from" (Ion Storm: "remove
+            -- a +1/+1 counter or a charge counter from a permanent you control").
+            <> Maybe.maybeToList ((,) <$> shareFrom second second' <*> shareFrom third third')
         _ -> []
+
+-- | Two costs naming one " from ..." tail, said once: the second's verb dropped.
+shareFrom :: Text.Text -> Text.Text -> Maybe Text.Text
+shareFrom a b = do
+  let sep = Text.pack " from "
+      (headA, tailA) = Text.breakOn sep a
+      (headB, tailB) = Text.breakOn sep b
+  Monad.guard (not (Text.null tailA) && tailA == tailB)
+  (_, objectB) <- Just (Text.breakOn (Text.pack " ") headB)
+  Just (headA <> Text.pack " or" <> objectB <> tailA)
 
 -- | A cost following a keyword: "Echo {1}{G}" for a cost of mana alone, and
 -- otherwise the cost as a sentence after a dash, "Ward--Pay 3 life." (CR
