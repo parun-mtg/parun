@@ -2645,7 +2645,6 @@ library
     Parun.PreventionSpec
     Parun.ProjectionSpec
     Parun.ProtocolSpec
-    Parun.PrototypeSpec
     Parun.PutCounterSpec
     Parun.RadSpec
     Parun.RangeOfInfluenceSpec
@@ -2663,7 +2662,6 @@ library
     Parun.ReversalSpec
     Parun.RingSpec
     Parun.RoomSpec
-    Parun.SaddleSpec
     Parun.SagaSpec
     Parun.Scenario
     Parun.Scenario.Load
