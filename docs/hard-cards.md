@@ -25,7 +25,7 @@ issue; an expressible card not yet in the pool is a plain card add.
 | Teferi's Protection | Player protection from everything, a life lock and mass phasing, all until your next turn (CR 702.16j, 119.7, 119.8, 702.26) | Proven: `data/scenarios/teferis-protection-*` |
 | Karn Liberated | Restarting the game, sparing linked exiles (CR 728, 607.2a) | Proven: `GameSpec` "CR 728.5/728.4 gameplay" |
 | Shahrazad | A subgame inside a resolution (CR 730) | Proven: `GameSpec` "CR 730" gameplay cases |
-| Burning Wish | Cards from outside the game, including the main game from inside a subgame (CR 400.11, 730.4a) | Proven: `OutsideTheGameSpec`, with meld and merge via Living Wish |
+| Burning Wish | Cards from outside the game, including the main game from inside a subgame (CR 400.11, 730.4a) | Proven: `OutsideTheGameSpec` and `data/scenarios/outside-the-game/`, with meld and merge via Living Wish |
 | Word of Command | Controlling another player for one resolution, mid-spell (CR 724.2, 724.7) | Proven: `data/scenarios/game/cr-723-*` |
 | Time Stop | Ending the turn: exiling the stack, skipping to cleanup (CR 725.1) | Proven: `TurnSpec` `endTurnSpec`; a trigger during the process is untested (#4785) |
 | Sphinx of the Second Sun | An extra beginning phase: a second untap, upkeep and draw in one turn (CR 500.8, 302.6, 305.2) | Proven: `data/scenarios/sphinx-of-the-second-sun-*` |
