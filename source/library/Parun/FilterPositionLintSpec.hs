@@ -2942,6 +2942,11 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Legions to Ashes", 1), -- its exile's object
         ("Declaration in Stone", 1), -- its exile's object, against its target
         ("Bile Blight", 1), -- its pump's object, against its target
+        ("Echoing Calm", 1), -- its destroy's object, against its target
+        ("Echoing Courage", 1), -- its pump's object, against its target
+        ("Echoing Decay", 1), -- its pump's object, against its target
+        ("Echoing Ruin", 1), -- its destroy's object, against its target
+        ("Echoing Truth", 1), -- its return's object, against its target
         ("Sever the Bloodline", 1), -- its exile's object, against its target
         ("Homing Lightning", 1), -- its damage's object, against its target
         ("Cylian Sunsinger", 1), -- its pump's object, against its source
