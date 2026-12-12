@@ -68,13 +68,11 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.Label as Label
-import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
-import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
@@ -962,26 +960,6 @@ entwineSpec s registry = Spec.describe s "Entwine" $ do
         (_, gs) = S.addPermanent piker S.bob gs0
     Spec.assertEqWith s "no entwine cost to offer" (Cast.entwineOffer ManaSpending.AsProduced S.alice spellId (candidatePairs (Cost.candidateCostsFor S.alice (S.printingName chaosCharm) spellId gs)) (Cast.pricedBoard S.alice spellId gs)) Nothing
 
--- Burst Lightning's one mode is "Burst Lightning deals 2 damage to any target",
--- slot "target" (CR 702.33 / data/cards/burst-lightning.json), plus "Kicker {4}"
--- and the CR 702.33e ability that reads it -- "if this spell was kicked, it deals
--- 4 damage instead", written as two clauses conditioned on Quantity.TimesPaid.
---
--- The board: alice has `mountains` untapped Mountains, bob has a Hill Giant, and
--- Burst Lightning is in alice's hand. THREE toughness is what makes the kicked and
--- unkicked readings distinct: 2 damage marks the Giant and leaves it alive, 4
--- destroys it (CR 704.5g), so no single board state answers for both.
-kickerBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Int ->
-  (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
-kickerBoard mountain burstLightning hillGiant mountains =
-  let (giantId, gs1) = S.addPermanent hillGiant S.bob (S.landsInPlay mountain mountains)
-      (gs, spellId) = S.handOne burstLightning gs1
-   in (gs, spellId, giantId)
-
 -- Jilt (Scryfall, 2026-10-10): {1}{U} Instant, "Kicker {1}{R}. Return target
 -- creature to its owner's hand. If this spell was kicked, it deals 2 damage to
 -- another target creature." Alice has two Islands and two Mountains; bob has a
@@ -1054,31 +1032,10 @@ jilts times bounced damaged p = case p of
   Prompt.ChooseTargets _ _ _ sets -> Map.mapWithKey (\slot _ -> Set.singleton (Recipient.ToCreature (if slot == SlotName.MkSlotName (Text.pack "target") then bounced else damaged))) sets
   _ -> S.identityAnswer p
 
--- Answers CR 702.33a's kicker question with `decision` and aims the one target
--- slot at `victim` -- PINNED to that id rather than searched for, so a mutation
--- cannot be repaired by an answerer that finds another legal target. Everything
--- else defers to S.identityAnswer.
-bursts ::
-  KickerDecision.KickerDecision ->
-  ObjectId.ObjectId ->
-  Prompt.Prompt r ->
-  r
-bursts decision victim p = case p of
-  Prompt.ChooseKicker {} -> decision
-  Prompt.ChooseTargets _ _ _ sets -> Map.map (const (Set.singleton (Recipient.ToCreature victim))) sets
-  _ -> S.identityAnswer p
-
 -- Was CR 702.33a's question actually put to the player, and what did they say?
 -- ONE entry per kicker cost the spell offered, in the order they were asked.
 kickerAnnouncements :: [Response.Response] -> [KickerDecision.KickerDecision]
 kickerAnnouncements = Maybe.mapMaybe (\response -> case response of Response.AnnouncedKicker d -> Just d; _ -> Nothing)
-
--- CR 702.33c: answers every kicker question with the same count, CR 702.174a's
--- gift promise among them. Everything else defers to S.identityAnswer.
-kicksTimes :: Natural.Type.Natural -> Prompt.Prompt r -> r
-kicksTimes times p = case p of
-  Prompt.ChooseKicker {} -> KickerDecision.Pays times
-  _ -> S.identityAnswer p
 
 -- CR 702.33b's board: alice has three Plains, two Forests and three Islands --
 -- enough for {2}{W} plus BOTH of Sunscape Battlemage's kicker costs, so neither
@@ -1295,7 +1252,7 @@ derailments modes toBurn toDestroy p = case p of
 
 -- CR 702.172: spree, and with it CR 700.2h -- the first additional cost the CARD
 -- prints per mode rather than once for the spell.
-spreeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spreeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 spreeSpec s registry = Spec.describe s "Spree" $ do
   -- CR 700.2h's "if more than one such mode is chosen, all additional costs must
   -- be paid": {R} plus {2} plus {2}, which five Mountains pay exactly.
@@ -1310,142 +1267,11 @@ spreeSpec s registry = Spec.describe s "Spree" $ do
     Spec.assertEqWith s "{R} plus both modes' {2}: all five Mountains are tapped" (S.tappedCount S.alice settled) 5
     Spec.assertEqWith s "mode 0 dealt 4 to the Hill Giant, which is lethal" (S.countOnBattlefieldByName (S.printingName hillGiant) S.bob settled) 0
     Spec.assertEqWith s "mode 1 destroyed the Chromatic Sphere" (S.countOnBattlefieldByName (S.printingName sphere) S.bob settled) 0
-  -- The complement on the same board, differing only in the ANSWER: one mode owes
-  -- ONE {2}, so an engine charging for every mode the card prints rather than for
-  -- the modes chosen is caught here.
-  Spec.it s "CR 700.2h one mode costs {R} plus one {2}: three Mountains are tapped, and mode 0 never runs" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    derailment <- S.printingOf s registry "Explosive Derailment"
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    sphere <- S.printingOf s registry "Chromatic Sphere"
-    let (gs, spellId, giantId, sphereId) = derailmentBoard mountain derailment hillGiant sphere 5
-        (_, after) = castAndResolve (derailments [1] giantId sphereId) gs spellId
-        settled = S.settleSba after
-    Spec.assertEqWith s "{R} plus mode 1's {2}: three Mountains are tapped" (S.tappedCount S.alice settled) 3
-    Spec.assertEqWith s "mode 1 destroyed the Chromatic Sphere" (S.countOnBattlefieldByName (S.printingName sphere) S.bob settled) 0
-    Spec.assertEqWith s "mode 0 never ran, so the Hill Giant is unharmed" (S.damageOf giantId settled) (Just 0)
-
--- Fire Magic's three modes, in printed order (CR 700.2 /
--- data/cards/fire-magic.json), each dealing its own damage to each creature:
---   0. "{0} -- Fire Magic deals 1 damage to each creature."
---   1. "{2} -- Fire Magic deals 2 damage to each creature."
---   2. "{5} -- Fire Magic deals 3 damage to each creature."
--- under CR 702.183a's tiered, which is the printed "Choose one --" plus CR
--- 700.2h's per-mode costs. Three DIFFERENT costs, so a total that reads the wrong
--- mode's cost cannot pass.
---
--- The board: alice has `lands` untapped Mountains and bob a Wall of Stone (0/8),
--- whose eight toughness outlives every mode, so the damage each one marks is
--- readable rather than inferred from a death.
-fireMagicBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Int ->
-  (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
-fireMagicBoard mountain fireMagic wallOfStone lands =
-  let (wallId, gs1) = S.addPermanent wallOfStone S.bob (S.landsInPlay mountain lands)
-      (gs, spellId) = S.handOne fireMagic gs1
-   in (gs, spellId, wallId)
-
-fireMagics :: Natural.Type.Natural -> Prompt.Prompt r -> r
-fireMagics mode p = case p of
-  Prompt.ChooseModes {} -> Seq.singleton (ModeIndex.MkModeIndex mode)
-  _ -> S.identityAnswer p
-
--- CR 702.183: tiered, spree's twin at one mode -- CR 700.2h again, where the cost
--- differs per mode rather than being the same figure twice.
-tieredSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-tieredSpec s registry = Spec.describe s "Tiered" $ do
-  -- CR 118.5: mode 0's {0} is a real, payable cost and not the absence of one, so
-  -- the cast is the printed {R} and nothing more.
-  Spec.it s "CR 700.2h mode 0 costs {R} plus {0}: one Mountain is tapped, and the Wall takes 1" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    fireMagic <- S.printingOf s registry "Fire Magic"
-    wallOfStone <- S.printingOf s registry "Wall of Stone"
-    let (gs, spellId, wallId) = fireMagicBoard mountain fireMagic wallOfStone 6
-        (_, after) = castAndResolve (fireMagics 0) gs spellId
-    Spec.assertEqWith s "{R} plus mode 0's {0}: one Mountain is tapped" (S.tappedCount S.alice after) 1
-    Spec.assertEqWith s "mode 0 dealt 1 to the Wall of Stone" (S.damageOf wallId after) (Just 1)
-  -- The same board and the same spell for mode 2, whose cost is {5}: six Mountains
-  -- rather than one, which is what tells the CHOSEN mode's cost from any other's.
-  Spec.it s "CR 700.2h mode 2 costs {R} plus {5}: all six Mountains are tapped, and the Wall takes 3" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    fireMagic <- S.printingOf s registry "Fire Magic"
-    wallOfStone <- S.printingOf s registry "Wall of Stone"
-    let (gs, spellId, wallId) = fireMagicBoard mountain fireMagic wallOfStone 6
-        (_, after) = castAndResolve (fireMagics 2) gs spellId
-    Spec.assertEqWith s "{R} plus mode 2's {5}: all six Mountains are tapped" (S.tappedCount S.alice after) 6
-    Spec.assertEqWith s "mode 2 dealt 3 to the Wall of Stone" (S.damageOf wallId after) (Just 3)
 
 -- CR 702.33: kicker, the first OPTIONAL ADDITIONAL COST whose payoff is read back
 -- during resolution rather than settled while the spell is cast.
 kickerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 kickerSpec s registry = Spec.describe s "Kicker" $ do
-  -- CR 702.33a's "you MAY pay": declining is a real answer, and the spell then
-  -- deals its printed 2.
-  Spec.it s "CR 702.33a declining the kicker deals 2: the Hill Giant survives, and one Mountain is tapped" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    burstLightning <- S.printingOf s registry "Burst Lightning"
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    let (gs, spellId, giantId) = kickerBoard mountain burstLightning hillGiant 5
-        (asked, after) = castAndResolve (bursts (KickerDecision.Pays 0) giantId) gs spellId
-        settled = S.settleSba after
-    Spec.assertEqWith s "the player was asked, and declined" (kickerAnnouncements asked) [KickerDecision.Pays 0]
-    Spec.assertEqWith s "2 damage is marked on the Giant" (S.damageOf giantId settled) (Just 2)
-    Spec.assertEqWith s "which is not lethal, so it is still on the battlefield" (S.countOnBattlefieldByName (S.printingName hillGiant) S.bob settled) 1
-    Spec.assertEqWith s "only {R} was paid, so one Mountain is tapped" (S.tappedCount S.alice settled) 1
-  -- CR 702.33d's designation, read back by the card's own CR 702.33e ability: the
-  -- SAME board and the SAME answerer but for the one answer, and the spell deals 4.
-  Spec.it s "CR 702.33d paying the kicker deals 4 instead: the Hill Giant is destroyed, and five Mountains are tapped" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    burstLightning <- S.printingOf s registry "Burst Lightning"
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    let (gs, spellId, giantId) = kickerBoard mountain burstLightning hillGiant 5
-        (asked, after) = castAndResolve (bursts (KickerDecision.Pays 1) giantId) gs spellId
-        settled = S.settleSba after
-    Spec.assertEqWith s "the player was asked, and kicked" (kickerAnnouncements asked) [KickerDecision.Pays 1]
-    Spec.assertEqWith s "4 damage is lethal, so CR 704.5g destroyed the Giant" (S.countOnBattlefieldByName (S.printingName hillGiant) S.bob settled) 0
-    Spec.assertEqWith s "and it is gone, so nothing carries its damage" (S.damageOf giantId settled) Nothing
-    Spec.assertEqWith s "{R} plus the kicker {4}: all five Mountains are tapped" (S.tappedCount S.alice settled) 5
-  -- CR 601.2b/601.2f-h: the additional cost is a real cost. With four Mountains
-  -- there is {R} and three more, one short of the kicker, so kicking is not on
-  -- offer at all -- and the ordinary cast still is.
-  Spec.it s "CR 702.33a with four Mountains the kicker is not offered, and the ordinary cast still is" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    burstLightning <- S.printingOf s registry "Burst Lightning"
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    let (gs, spellId, giantId) = kickerBoard mountain burstLightning hillGiant 4
-        -- An interpreter that WOULD kick: it never gets the chance, which is what
-        -- makes this discriminating rather than a restatement of the answerer.
-        (asked, after) = castAndResolve (bursts (KickerDecision.Pays 1) giantId) gs spellId
-        settled = S.settleSba after
-    Spec.assertBool s (S.castable S.alice spellId gs) "the spell is still castable"
-    Spec.assertEqWith s "no kicker question was put" (kickerAnnouncements asked) []
-    Spec.assertEqWith s "so it dealt its printed 2" (S.damageOf giantId settled) (Just 2)
-    Spec.assertEqWith s "and only {R} was paid" (S.tappedCount S.alice settled) 1
-  -- What the CARD offers, asked directly, so the cost and CR 702.33a's limit of one
-  -- are pinned apart from the cast that consumes them.
-  Spec.it s "CR 702.33a Burst Lightning's one kicker cost is the {4}, payable once" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    burstLightning <- S.printingOf s registry "Burst Lightning"
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    let (gs, spellId, _) = kickerBoard mountain burstLightning hillGiant 5
-    Spec.assertEqWith
-      s
-      "one cost, {4}, and rule 702.33a's limit of one payment"
-      (fmap (fmap Keyword.Engine.optionalCost . Keyword.Engine.optionalCosts . Face.keywordSet) (Game.faceOf spellId gs))
-      (Just [Just (Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 4]), Cost.Type.components = []}, Just 1)])
-  -- A card with no kicker is never asked, which is the other half of "where the
-  -- rules leave nothing to ask, don't prompt".
-  Spec.it s "CR 702.33a a spell without kicker (Lightning Bolt) is never offered one" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    lightningBolt <- S.printingOf s registry "Lightning Bolt"
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    let (gs, spellId, giantId) = kickerBoard mountain lightningBolt hillGiant 5
-        (asked, _) = castAndResolve (bursts (KickerDecision.Pays 1) giantId) gs spellId
-    Spec.assertEqWith s "no kicker cost to offer" (fmap (Keyword.Engine.optionalCosts . Face.keywordSet) (Game.faceOf spellId gs)) (Just [])
-    Spec.assertEqWith s "so no kicker question was put, on a board that could pay one" (kickerAnnouncements asked) []
   -- CR 702.33g: Jilt's "another target creature" belongs to its kicked clause, so
   -- unkicked it is cast as if it had no such target. One creature on the board,
   -- which an unkicked Jilt can bounce and a two-target one could not be cast at.
@@ -1499,28 +1325,6 @@ kickerSpec s registry = Spec.describe s "Kicker" $ do
         settled = S.settleSba after
     Spec.assertEqWith s "CR 601.2f the Bears is in alice's hand" (namesOwned Zone.Hand S.alice settled) (cardNames ["Grizzly Bears"])
     Spec.assertEqWith s "and both Islands paid for it" (S.tappedCount S.alice settled) 2
-  -- CR 702.174m, CR 702.33g's twin for gift: Valley Rally ({2}{R} Instant, "Gift
-  -- a Food. Creatures you control get +2/+0 until end of turn. If the gift was
-  -- promised, target creature you control gains first strike until end of turn",
-  -- Scryfall 2026-10-10) needs its target only if promised, so alice, with no
-  -- creature, can still cast it unpromised.
-  Spec.it s "CR 702.174m unpromised Valley Rally needs no target: it resolves with no creature on alice's side" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    rally <- S.printingOf s registry "Valley Rally"
-    let (gs, spellId) = S.handOne rally (S.landsInPlay mountain 3)
-        (_, after) = castAndResolve (kicksTimes 0) gs spellId
-    Spec.assertEqWith s "Valley Rally resolved into alice's graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
-    Spec.assertEqWith s "{2}{R} was paid" (S.tappedCount S.alice after) 3
-  Spec.it s "CR 702.174m promised Valley Rally gives alice's Grizzly Bears first strike as well as +2/+0" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    rally <- S.printingOf s registry "Valley Rally"
-    grizzlyBears <- S.printingOf s registry "Grizzly Bears"
-    let (bearsId, withBears) = S.addPermanent grizzlyBears S.alice (S.landsInPlay mountain 3)
-        (gs, spellId) = S.handOne rally withBears
-        (_, after) = castAndResolve (kicksTimes 1) gs spellId
-    Spec.assertBool s (Projection.hasKeyword Keyword.FirstStrike bearsId after) "the Bears has first strike"
-    Spec.assertEqWith s "and is a 4/2" (S.powerToughnessOf bearsId after) (Just (4, 2))
-    Spec.assertEqWith s "CR 702.174d bob created a Food" (length (filter (\o -> Set.member Subtype.Food (Projection.subtypesOf o after)) (Game.zoneMembers Zone.Battlefield S.bob after))) 1
   -- CR 702.174a with two DIFFERENT gifts: Valley Rally's printed gift a Food
   -- and Synthetic Generous Host's granted gift a card. Prompt.ChooseOpponent's
   -- promise names the gift, so promisesByGift sends the Food to bob and the card to carol by
@@ -1579,62 +1383,6 @@ kickerSpec s registry = Spec.describe s "Kicker" $ do
     let (_, after) = castAndResolve (floodMaws 0 bearsId) gs spellId
     Spec.assertEqWith s "the Bears is in bob's hand" (handSize S.bob after) 1
     Spec.assertEqWith s "and the Sol Ring is still on the battlefield, with no Fish beside it" (length (Game.zoneMembers Zone.Battlefield S.bob after)) 1
-  -- CR 601.2f prices the promised reading on its own slot. bob's only creature is
-  -- Kopala, Warden of Waves ("Spells your opponents cast that target a Merfolk
-  -- you control cost {2} more to cast"), so the unpromised reading's target is
-  -- taxed beyond alice's one Island, while the promised one can name the Sol
-  -- Ring for {U}.
-  Spec.it s "CR 601.2f under Kopala, promised Into the Flood Maw returns bob's Sol Ring on one Island" $ do
-    island <- S.printingOf s registry "Island"
-    maw <- S.printingOf s registry "Into the Flood Maw"
-    solRing <- S.printingOf s registry "Sol Ring"
-    kopala <- S.printingOf s registry "Kopala, Warden of Waves"
-    let (ringId, withRing) = S.addPermanent solRing S.bob (S.landsInPlay island 1)
-        (_, withKopala) = S.addPermanent kopala S.bob withRing
-        (gs, spellId) = S.handOne maw withKopala
-        (_, after) = castAndResolve (floodMaws 1 ringId) gs spellId
-    Spec.assertEqWith s "CR 601.2f the Sol Ring is in bob's hand" (namesOwned Zone.Hand S.bob after) (cardNames ["Sol Ring"])
-    Spec.assertEqWith s "CR 601.2c and the cast is offered, the gift being still unannounced" (fmap (\(oid, _, _) -> oid) (filter (\(oid, name, facing) -> Cast.castable S.alice oid name facing gs) (Cast.castProposals (const True) S.alice gs))) [spellId]
-  -- CR 702.33a's "an additional cost", singular: kicker is payable once, so an
-  -- answer of two is text Burst Lightning does not have. Nine Mountains, which is
-  -- {R} plus the {4} twice over, so nothing but the LIMIT can reject this cast --
-  -- with five the second payment would be unaffordable and CR 601.2's payability
-  -- would answer instead.
-  Spec.it s "CR 702.33a paying the kicker TWICE is not an answer Burst Lightning offers: the cast is rejected" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    burstLightning <- S.printingOf s registry "Burst Lightning"
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    let (gs, spellId, giantId) = kickerBoard mountain burstLightning hillGiant 9
-        (_, after) = castAndResolve (bursts (KickerDecision.Pays 2) giantId) gs spellId
-        settled = S.settleSba after
-    Spec.assertEqWith s "no damage was dealt, so the spell never resolved" (S.damageOf giantId settled) (Just 0)
-    Spec.assertEqWith s "CR 601.2e rewound the cast, so no Mountain is tapped" (S.tappedCount S.alice settled) 0
-    Spec.assertEqWith s "and the card is back in alice's hand" (S.countByName (S.printingName burstLightning) S.alice settled) 1
-  -- CR 702.33c: multikicker, the same announcement asked as a COUNT. Gnarlid Pack
-  -- {1}{G} Creature -- Beast 2/2, whole text "Multikicker {1}{G}" plus "this
-  -- creature enters with a +1/+1 counter on it for each time it was kicked"
-  -- (Scryfall, 2026-08-31) -- so the count is visible as the permanent's P/T and
-  -- nowhere else, and a Bool would make the twice-kicked Pack a 3/3.
-  Spec.it s "CR 702.33c the multikicker paid TWICE: Gnarlid Pack enters a 4/4, and six Forests are tapped" $ do
-    forest <- S.printingOf s registry "Forest"
-    gnarlidPack <- S.printingOf s registry "Gnarlid Pack"
-    let (gs, spellId) = S.handOne gnarlidPack (S.landsInPlay forest 6)
-        (asked, after) = castAndResolve (kicksTimes 2) gs spellId
-        settled = S.settleSba after
-    Spec.assertEqWith s "two counters, so the 2/2 is a 4/4" (S.powerToughnessOf (S.creatureId settled) settled) (Just (4, 4))
-    Spec.assertEqWith s "the player was asked once and answered twice-kicked" (kickerAnnouncements asked) [KickerDecision.Pays 2]
-    Spec.assertEqWith s "{1}{G} plus the kicker twice: all six Forests are tapped" (S.tappedCount S.alice settled) 6
-  -- The same board and the same answerer but for the count, which is what makes
-  -- the case above about the NUMBER rather than about kicking at all.
-  Spec.it s "CR 702.33c declining the multikicker leaves Gnarlid Pack a 2/2, and taps two Forests" $ do
-    forest <- S.printingOf s registry "Forest"
-    gnarlidPack <- S.printingOf s registry "Gnarlid Pack"
-    let (gs, spellId) = S.handOne gnarlidPack (S.landsInPlay forest 6)
-        (asked, after) = castAndResolve (kicksTimes 0) gs spellId
-        settled = S.settleSba after
-    Spec.assertEqWith s "no counters, so it is the printed 2/2" (S.powerToughnessOf (S.creatureId settled) settled) (Just (2, 2))
-    Spec.assertEqWith s "the player was asked, and declined" (kickerAnnouncements asked) [KickerDecision.Pays 0]
-    Spec.assertEqWith s "only {1}{G} was paid" (S.tappedCount S.alice settled) 2
   -- CR 702.33b: two kicker costs on one spell, each with its own CR 702.33f payoff.
   -- Sunscape Battlemage {2}{W} Creature -- Human Wizard 2/2, "Kicker {1}{G} and/or
   -- {2}{U}", with an enters trigger per cost (Scryfall, 2026-08-31). The board pays
@@ -1652,171 +1400,6 @@ kickerSpec s registry = Spec.describe s "Kicker" $ do
     Spec.assertEqWith s "the {2}{U} trigger drew two cards" (handSize S.alice settled) 2
     Spec.assertEqWith s "and the {1}{G} trigger did not run, so bob's Bird Maiden lives" (S.countOnBattlefieldByName (birdMaidenName board) S.bob settled) 1
     Spec.assertEqWith s "both questions were put, and only the blue one kicked" (kickerAnnouncements asked) [KickerDecision.Pays 0, KickerDecision.Pays 1]
-
--- CR 702.47: splice. Desperate Ritual ({1}{R} Instant -- Arcane, "Add {R}{R}{R}.
--- / Splice onto Arcane {1}{R}") and Glacial Ray ({1}{R} Instant -- Arcane,
--- "Glacial Ray deals 2 damage to any target. / Splice onto Arcane {1}{R}") are
--- the producers, Lightning Bolt the non-Arcane control (Oracle text fetched from
--- Scryfall 2026-09-22).
---
--- The board: alice has `mountains` untapped Mountains, the spell she casts in
--- her hand, and the cards named in `rest` beside it; bob has a Goblin Piker. The
--- MANA the resolution leaves in her pool is what the cases assert: CR 106.4 keeps
--- it there until the step ends, and neither a card's own resolution nor a spliced
--- one's can be mistaken for the other when their counts differ.
-spliceBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  [Printing.Printing] ->
-  Int ->
-  (GameState.GameState, ObjectId.ObjectId, [ObjectId.ObjectId], ObjectId.ObjectId)
-spliceBoard mountain piker spell rest mountains =
-  let (pikerId, gs1) = S.addPermanent piker S.bob (S.landsInPlay mountain mountains)
-      (gs2, spellId) = S.handOne spell gs1
-      add (ids, board) printing = let (oid, board') = S.addHandCard printing S.alice board in (ids <> [oid], board')
-      (restIds, gs) = List.foldl' add ([], gs2) rest
-   in (gs, spellId, restIds, pikerId)
-
--- How many red units sit in one player's pool.
-redFloating :: PlayerId.PlayerId -> GameState.GameState -> Int
-redFloating pid gs = length (filter ((== ManaType.Colored Color.Red) . ManaUnit.manaType) (Mana.Type.unwrap (Game.poolOf pid gs)))
-
--- Splices exactly `wanted`, in that order, where every one of them was offered
--- -- FILTERED against the offer rather than answered blind, so a mutation that
--- drops an offer cannot be repaired by the answerer -- and aims each target slot
--- at the first offered recipient `aim` admits for that slot.
-splicing ::
-  [ObjectId.ObjectId] ->
-  (SlotName.SlotName -> Recipient.Recipient -> Bool) ->
-  Prompt.Prompt r ->
-  r
-splicing wanted aim p = case p of
-  Prompt.ChooseSplice _ _ _ offers -> filter (\x -> elem x (fmap fst offers)) wanted
-  Prompt.ChooseTargets _ _ _ sets -> Map.mapMaybeWithKey (\slot (_, offered) -> fmap Set.singleton (List.find (aim slot) (Set.toList offered))) sets
-  _ -> S.identityAnswer p
-
--- Is this the slot the spliced text declared? Modal.instanceSlot's suffix, read
--- off the name the prompt offers.
-isSplicedSlot :: SlotName.SlotName -> Bool
-isSplicedSlot = Text.isInfixOf (Text.pack "#splice") . SlotName.unwrap
-
-spliceAnnouncements :: [Response.Response] -> [[ObjectId.ObjectId]]
-spliceAnnouncements = Maybe.mapMaybe (\response -> case response of Response.AnnouncedSplice cards -> Just cards; _ -> Nothing)
-
-spliceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-spliceSpec s registry = Spec.describe s "Splice" $ do
-  -- CR 702.47c: the spell gains the spliced card's rules text, so one Desperate
-  -- Ritual resolves both texts and adds six; the spliced card stays in hand (CR
-  -- 702.47a's example).
-  Spec.it s "CR 702.47c a Desperate Ritual spliced onto another adds {R} six times" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    ritual <- S.printingOf s registry "Desperate Ritual"
-    let (gs, spellId, restIds, _) = spliceBoard mountain piker ritual [ritual] 4
-        (asked, after) = castAndResolve (splicing restIds (\_ _ -> False)) gs spellId
-    Spec.assertEqWith s "CR 702.47c: both texts resolved, six red float" (redFloating S.alice after) 6
-    Spec.assertEqWith s "CR 702.47a: the spliced card is still in alice's hand" (Game.zoneMembers Zone.Hand S.alice after) restIds
-    Spec.assertEqWith s "the player was asked, and spliced it" (spliceAnnouncements asked) [restIds]
-    Spec.assertEqWith s "{1}{R} plus the splice {1}{R}: four Mountains are tapped" (S.tappedCount S.alice after) 4
-  -- CR 702.47a's "you MAY reveal": declining is a real answer, on the SAME board.
-  Spec.it s "CR 702.47a declining to splice adds {R} three times" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    ritual <- S.printingOf s registry "Desperate Ritual"
-    let (gs, spellId, restIds, _) = spliceBoard mountain piker ritual [ritual] 4
-        (asked, after) = castAndResolve (splicing [] (\_ _ -> False)) gs spellId
-    Spec.assertEqWith s "only the spell's own text resolved: three red float" (redFloating S.alice after) 3
-    Spec.assertEqWith s "the player was asked, and spliced nothing" (spliceAnnouncements asked) [[]]
-    Spec.assertEqWith s "only {1}{R} was paid: two Mountains are tapped" (S.tappedCount S.alice after) 2
-    Spec.assertEqWith s "the other Ritual is still in hand" (Game.zoneMembers Zone.Hand S.alice after) restIds
-  -- CR 702.47b: "you can't splice any one card onto the same spell more than
-  -- once". Six Mountains could pay for the card twice, so only the rule stands
-  -- between the answer and nine red; the answer is rejected, not repaired, and
-  -- CR 601.2e takes the whole cast back.
-  Spec.it s "CR 702.47b splicing one card twice rejects the cast" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    ritual <- S.printingOf s registry "Desperate Ritual"
-    let (gs, spellId, restIds, _) = spliceBoard mountain piker ritual [ritual] 6
-        (_, after) = castAndResolve (splicing (restIds <> restIds) (\_ _ -> False)) gs spellId
-    Spec.assertEqWith s "nothing resolved: no red floats" (redFloating S.alice after) 0
-    Spec.assertEqWith s "both Rituals are back in alice's hand" (List.sort (Game.zoneMembers Zone.Hand S.alice after)) (List.sort (spellId : restIds))
-    Spec.assertEqWith s "and no Mountain was tapped" (S.tappedCount S.alice after) 0
-  -- CR 702.47a's [quality]: Lightning Bolt is no Arcane spell, so the Ritual is
-  -- not offered, though the answerer would splice it and the Mountains could pay.
-  Spec.it s "CR 702.47a a non-Arcane spell is offered no splice" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    ritual <- S.printingOf s registry "Desperate Ritual"
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    let (gs, spellId, restIds, _) = spliceBoard mountain piker bolt [ritual] 4
-        (asked, after) = castAndResolve (splicing restIds (const (== Recipient.ToPlayer S.bob))) gs spellId
-    Spec.assertEqWith s "no red floats, since no Ritual text joined it" (redFloating S.alice after) 0
-    Spec.assertEqWith s "Lightning Bolt's own text resolved" (S.lifeOf S.bob after) (Just 17)
-    Spec.assertEqWith s "only {R} was paid" (S.tappedCount S.alice after) 1
-    Spec.assertEqWith s "no splice was asked" (spliceAnnouncements asked) []
-  -- CR 702.47d: the added text's target is chosen with the spell's, and CR
-  -- 702.47c's damage is dealt by the spell. The main spell has no target of its
-  -- own, so a Glacial Ray target that was never announced would deal nothing.
-  Spec.it s "CR 702.47d Glacial Ray spliced onto Desperate Ritual deals its 2 to the target chosen" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    ritual <- S.printingOf s registry "Desperate Ritual"
-    ray <- S.printingOf s registry "Glacial Ray"
-    let (gs, spellId, restIds, _) = spliceBoard mountain piker ritual [ray] 4
-        (asked, after) = castAndResolve (splicing restIds (const (== Recipient.ToPlayer S.bob))) gs spellId
-    Spec.assertEqWith s "CR 702.47d: bob took Glacial Ray's 2" (S.lifeOf S.bob after) (Just 18)
-    Spec.assertEqWith s "and the Ritual's own text added three red" (redFloating S.alice after) 3
-    Spec.assertEqWith s "Glacial Ray is still in alice's hand" (Game.zoneMembers Zone.Hand S.alice after) restIds
-    Spec.assertEqWith s "the player was asked, and spliced it" (spliceAnnouncements asked) [restIds]
-  -- CR 702.47d's "choose targets for the added text normally", on a main spell
-  -- with a target of its own: a Glacial Ray spliced onto a Glacial Ray is two
-  -- instances of the word "target", so two different targets may be chosen (CR
-  -- 601.2c) and each takes 2.
-  Spec.it s "CR 702.47d the spliced text's target is chosen apart from the spell's own" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    ray <- S.printingOf s registry "Glacial Ray"
-    let (gs, spellId, restIds, pikerId) = spliceBoard mountain piker ray [ray] 4
-        aim slot = if isSplicedSlot slot then (== Recipient.ToCreature pikerId) else (== Recipient.ToPlayer S.bob)
-        (_, after) = castAndResolve (splicing restIds aim) gs spellId
-    Spec.assertEqWith s "the spell's own target, bob, took 2" (S.lifeOf S.bob after) (Just 18)
-    Spec.assertEqWith s "and the spliced text's, the Piker, has its 2 marked" (fmap Object.damage (Game.lookupObject pikerId after)) (Just 2)
-    Spec.assertEqWith s "the spliced Glacial Ray is still in alice's hand" (Game.zoneMembers Zone.Hand S.alice after) restIds
-  -- CR 702.47b: "you can't choose to use a splice ability if you can't make
-  -- the required choices (targets, etc.) for that card's rules text". Wear Away
-  -- ({G}{G} Instant -- Arcane, "Destroy target artifact or enchantment. / Splice
-  -- onto Arcane {3}{G}", Oracle text fetched 2026-09-22) on a board with no
-  -- artifact is not offered, so the Ritual is cast unspliced; had it been
-  -- spliced, CR 601.2e would take the whole cast back for want of a target.
-  Spec.it s "CR 702.47b a card whose text has no legal target is not offered" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    ritual <- S.printingOf s registry "Desperate Ritual"
-    wearAway <- S.printingOf s registry "Wear Away"
-    let (gs0, spellId, restIds, _) = spliceBoard mountain piker ritual [wearAway] 2
-        gs = S.landsFor forest S.alice 4 gs0
-        (asked, after) = castAndResolve (splicing restIds (\_ _ -> False)) gs spellId
-    Spec.assertEqWith s "the Ritual was cast and resolved unspliced: three red float" (redFloating S.alice after) 3
-    Spec.assertEqWith s "no splice was asked" (spliceAnnouncements asked) []
-  -- The pair's other board, differing in bob's Sol Ring alone: Wear Away's
-  -- target now exists, so it is offered, spliced, and destroys the Ring.
-  Spec.it s "CR 702.47b the same card is offered once its target exists" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    ritual <- S.printingOf s registry "Desperate Ritual"
-    wearAway <- S.printingOf s registry "Wear Away"
-    solRing <- S.printingOf s registry "Sol Ring"
-    let (gs0, spellId, restIds, _) = spliceBoard mountain piker ritual [wearAway] 2
-        (ringId, gs) = S.addPermanent solRing S.bob (S.landsFor forest S.alice 4 gs0)
-        aim _ recipient = Recipient.objectOf recipient == Just ringId
-        (asked, after) = castAndResolve (splicing restIds aim) gs spellId
-    Spec.assertEqWith s "Wear Away's text destroyed the Sol Ring" (List.elem ringId (Game.zoneMembers Zone.Battlefield S.bob after)) False
-    Spec.assertEqWith s "and the Ritual's own text added three red" (redFloating S.alice after) 3
-    Spec.assertEqWith s "the player was asked, and spliced it" (spliceAnnouncements asked) [restIds]
 
 -- CR 702.27a: buyback, the one keyword whose cast-time announcement changes where
 -- CR 608.2n sends the spell. Elvish Fury {G} Instant is the producer -- "Buyback
@@ -1861,53 +1444,8 @@ furies decision victim p = case p of
 buybackAnnouncements :: [Response.Response] -> [BuybackDecision.BuybackDecision]
 buybackAnnouncements = Maybe.mapMaybe (\response -> case response of Response.AnnouncedBuyback d -> Just d; _ -> Nothing)
 
-buybackSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+buybackSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 buybackSpec s registry = Spec.describe s "Buyback" $ do
-  -- CR 702.27a's "you MAY pay": declining is a real answer, and CR 608.2n's
-  -- ordinary destination stands.
-  Spec.it s "CR 608.2n declining buyback puts the spell into its owner's graveyard" $ do
-    forest <- S.printingOf s registry "Forest"
-    elvishFury <- S.printingOf s registry "Elvish Fury"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, spellId, pikerId) = buybackBoard forest elvishFury piker 5
-        (asked, after) = castAndResolve (furies BuybackDecision.Declines pikerId) gs spellId
-    Spec.assertEqWith s "CR 608.2n: the resolved spell is in alice's graveyard" (buybackNamesIn Zone.Graveyard S.alice after) [Just (S.printingName elvishFury)]
-    Spec.assertEqWith s "and her hand is empty" (buybackNamesIn Zone.Hand S.alice after) []
-    Spec.assertEqWith s "the Piker still got its +2/+2" (S.powerToughnessOf pikerId after) (Just (4, 3))
-    Spec.assertEqWith s "the player was asked, and declined" (buybackAnnouncements asked) [BuybackDecision.Declines]
-    Spec.assertEqWith s "only {G} was paid, so one Forest is tapped" (S.tappedCount S.alice after) 1
-  -- CR 702.27a's second static ability, on the SAME board and the SAME answerer
-  -- but for the one answer: the +2/+2 is identical and the destination is not.
-  Spec.it s "CR 702.27a paying buyback puts the spell into its owner's hand instead" $ do
-    forest <- S.printingOf s registry "Forest"
-    elvishFury <- S.printingOf s registry "Elvish Fury"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, spellId, pikerId) = buybackBoard forest elvishFury piker 5
-        (asked, after) = castAndResolve (furies BuybackDecision.BuysBack pikerId) gs spellId
-    Spec.assertEqWith s "CR 702.27a: the resolved spell is in alice's hand" (buybackNamesIn Zone.Hand S.alice after) [Just (S.printingName elvishFury)]
-    Spec.assertEqWith s "and the graveyard CR 608.2n would have sent it to is empty" (buybackNamesIn Zone.Graveyard S.alice after) []
-    Spec.assertEqWith s "the Piker got the same +2/+2 either way" (S.powerToughnessOf pikerId after) (Just (4, 3))
-    Spec.assertEqWith s "the player was asked, and bought it back" (buybackAnnouncements asked) [BuybackDecision.BuysBack]
-    Spec.assertEqWith s "{G} plus the buyback {4}: five Forests are tapped" (S.tappedCount S.alice after) 5
-  -- What the hand is FOR: the card that came back is castable again, buyback and
-  -- all. Ten Forests leave five untapped after the first cast, so the second cast
-  -- is offered the same {4} and declines it, which sends the card to the graveyard
-  -- -- the case above's destination reached by the card rather than by the fixture.
-  Spec.it s "CR 702.27a the bought-back card is cast again, and the second +2/+2 lands" $ do
-    forest <- S.printingOf s registry "Forest"
-    elvishFury <- S.printingOf s registry "Elvish Fury"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, spellId, pikerId) = buybackBoard forest elvishFury piker 10
-        (_, once) = castAndResolve (furies BuybackDecision.BuysBack pikerId) gs spellId
-        againId = case Game.zoneMembers Zone.Hand S.alice once of
-          oid : _ -> oid
-          [] -> spellId
-        (asked, twice) = castAndResolve (furies BuybackDecision.Declines pikerId) once againId
-    Spec.assertEqWith s "the Piker took both +2/+2s (CR 613.4c)" (S.powerToughnessOf pikerId twice) (Just (6, 5))
-    Spec.assertEqWith s "and the second cast, declining, left the card in the graveyard" (buybackNamesIn Zone.Graveyard S.alice twice) [Just (S.printingName elvishFury)]
-    Spec.assertEqWith s "so the hand is empty again" (buybackNamesIn Zone.Hand S.alice twice) []
-    Spec.assertEqWith s "the second question was put too" (buybackAnnouncements asked) [BuybackDecision.Declines]
-    Spec.assertEqWith s "five Forests for the bought-back cast plus one for the declined second" (S.tappedCount S.alice twice) 6
   -- CR 601.2b/601.2f-h: the additional cost is a real cost. With one Forest there
   -- is {G} and nothing more, so buyback is not on offer at all -- and the ordinary
   -- cast still is. The positive board above differs from this one in the Forest
@@ -3761,10 +3299,8 @@ spec s registry = Spec.describe s "Parun.Engine.Cast" $ do
   entwineSpec s registry
   escalateSpec s registry
   spreeSpec s registry
-  tieredSpec s registry
   kickerSpec s registry
   buybackSpec s registry
-  spliceSpec s registry
   auraTargetSpec s registry
   fireboltSpec s registry
   flashbackCardTypeSpec s registry

@@ -1,0 +1,139 @@
+{
+  "description": "CR 702.178a at max speed the Raceway gains its second mana ability",
+  "note": "Muraganda Raceway: {T}: Add {C}; Max speed -- {T}: Add {C}{C}. Alice starts at exactly 4, so tapping the Raceway offers both yields and the granted one makes {C}{C}. Past 4 is speed/cr-702-178a-past-4-the-raceway-keeps-its-max-speed-ability.json.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "speed": 4,
+        "battlefield": [
+          {
+            "card": "Muraganda Raceway",
+            "label": "raceway"
+          }
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseManaYield",
+            "offer": {
+              "source": "$raceway",
+              "yields": [
+                [
+                  {
+                    "type": "Colorless"
+                  }
+                ],
+                [
+                  {
+                    "type": "Colorless"
+                  },
+                  {
+                    "type": "Colorless"
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Take": {
+          "action": "ActivateManaAbility $raceway",
+          "yields": [
+            [
+              {
+                "manaType": {
+                  "type": "Colorless"
+                },
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ],
+                "retention": "Ordinary",
+                "restriction": null,
+                "rider": null,
+                "sourceChoices": null
+              },
+              {
+                "manaType": {
+                  "type": "Colorless"
+                },
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ],
+                "retention": "Ordinary",
+                "restriction": null,
+                "rider": null,
+                "sourceChoices": null
+              }
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "ManaPool",
+          "player": "alice",
+          "is": [
+            {
+              "manaType": {
+                "type": "Colorless"
+              },
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
+            },
+            {
+              "manaType": {
+                "type": "Colorless"
+              },
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

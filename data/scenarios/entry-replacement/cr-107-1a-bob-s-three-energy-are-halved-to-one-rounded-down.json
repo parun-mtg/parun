@@ -1,0 +1,89 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Vorinclex, Monstrous Raider",
+            "label": "vorinclex",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "l1",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "l2",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Sage of Shaila's Claim",
+            "label": "c",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 107.1a bob's three energy are halved to one, rounded down",
+  "final": [
+    {
+      "PlayerCounters": {
+        "count": 1,
+        "kind": "Energy",
+        "player": "bob"
+      }
+    },
+    {
+      "PlayerCounters": {
+        "count": 0,
+        "kind": "Energy",
+        "player": "alice"
+      }
+    }
+  ],
+  "note": "Three seats, so the praetor's controller can be a third party to the placement (CR 122.6a: the one putting the counters is the object's controller). bob casts the Sage under alice's Vorinclex: he is an opponent putting the counters, so half of three rounded down is one (CR 107.1a). Putter and recipient are both bob, so the putter axis is the Ichor Rats pair.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$l1",
+            "$l2"
+          ],
+          "object": "$c"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

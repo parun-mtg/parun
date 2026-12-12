@@ -115,21 +115,6 @@ wasAskedForEntryOption responses =
         _ -> False
    in any isEntryOption responses
 
--- alice controls one Forest plus `mine`; bob controls `theirs`; alice holds one
--- Battlegrowth ({G} instant: put a +1/+1 counter on target creature). Returns the
--- state, Battlegrowth's hand id, and the two id lists in the order given.
-counterBoard :: Printing.Printing -> Printing.Printing -> [Printing.Printing] -> [Printing.Printing] -> (GameState.GameState, ObjectId.ObjectId, [ObjectId.ObjectId], [ObjectId.ObjectId])
-counterBoard forest battlegrowth mine theirs =
-  let addAll pid ps gs =
-        List.foldl'
-          (\(ids, g) p -> let (oid, g1) = S.addPermanent p pid g in (ids <> [oid], g1))
-          ([], gs)
-          ps
-      (ours, gs1) = addAll S.alice mine (S.landsInPlay forest 1)
-      (yours, gs2) = addAll S.bob theirs gs1
-      (gs3, spellId) = S.handOne battlegrowth gs2
-   in (gs3, spellId, ours, yours)
-
 -- Aim every target slot at `victim`, and answer a CR 616.1 race by picking the
 -- candidate whose SOURCE is `preferred` -- by id, so the assertion does not
 -- depend on the engine's canonical candidate order.

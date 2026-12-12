@@ -68,6 +68,8 @@ decapitalise text = case Text.uncons text of
 -- | A sentence: capitalised, with a full stop, inside a closing quotation mark.
 sentence :: Text.Text -> Text.Text
 sentence text = case Text.unsnoc text of
+  -- A quotation that ends its own sentence (Surestrike Trident) takes no more.
+  Just (body, '"') | Text.isSuffixOf (Text.pack ".") body -> capitalise text
   Just (body, '"') -> capitalise body <> Text.pack ".\""
   _ -> capitalise text <> Text.pack "."
 

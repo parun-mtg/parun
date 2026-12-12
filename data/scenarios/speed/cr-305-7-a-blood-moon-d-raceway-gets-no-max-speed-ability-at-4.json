@@ -1,0 +1,68 @@
+{
+  "description": "CR 305.7 the strip beats the grant even at max speed",
+  "note": "The layer system is asked before CR 702.178a's gate: Blood Moon (bob's) makes the Raceway a Mountain, stripping its rules text, so at speed 4 it has nothing to grant to. Tapping it makes one {R} with no yield asked; a gate that added the ability would offer the {C}{C} yield.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "speed": 4,
+        "battlefield": [
+          {
+            "card": "Muraganda Raceway",
+            "label": "raceway"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Blood Moon"
+          }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Take": {
+          "action": "ActivateManaAbility $raceway"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "ManaPool",
+          "player": "alice",
+          "is": [
+            {
+              "manaType": {
+                "type": "Colored",
+                "value": "Red"
+              },
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

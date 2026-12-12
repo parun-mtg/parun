@@ -15,6 +15,7 @@ import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.BlightCost as BlightCost
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardsFromHand as CardsFromHand
@@ -157,6 +158,8 @@ component self named c =
    in case c of
         CostComponent.TapThis -> [braced (Text.pack "T")]
         CostComponent.UntapThis -> [braced (Text.pack "Q")]
+        -- The permanent granting the ability being paid for (Surestrike Trident).
+        CostComponent.Unattach (Filter.Type.IsBound s) | s == Target.grantingSlot -> [Text.pack "Unattach " <> self]
         CostComponent.ExertThis -> [Text.pack "Exert " <> self]
         CostComponent.SacrificeThis -> [Text.pack "Sacrifice " <> self]
         CostComponent.PayLife (CostAmount.Fixed n) -> [Text.pack ("Pay " <> show n <> " life")]

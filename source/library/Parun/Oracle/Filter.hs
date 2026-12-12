@@ -12,6 +12,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Types.AloneAmong as AloneAmong
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
@@ -122,6 +123,10 @@ phraseJoining joining f named = case f of
         let article = if Text.isInfixOf (Text.take 1 (Text.concat (take 1 (initNames <> [lastName])))) (Text.pack "aeiou") then "an " else "a "
             listed = Text.intercalate (Text.pack ", ") initNames <> Text.pack ", or " <> lastName
         pure (List.foldl' merge (noun (Text.pack "permanent") (Just (Text.pack "permanents"))) (parts <> [qualifier (Text.pack "that's " <> Text.pack article <> listed) (Text.pack "that are " <> listed)]))
+  -- The permanents of a name, on the battlefield alone: "permanents named
+  -- Wirefly" (Wirefly Hive). Qualifying any other filter by name is not
+  -- spelled out here.
+  Filter.And [Filter.HasName n, Filter.IsInZone Zone.Battlefield] -> [qualifier (Text.pack "named " <> CardName.unwrap n) (Text.pack "named " <> CardName.unwrap n)]
   Filter.And fs -> do
     parts <- traverse (\g -> phraseJoining joining g named) fs
     pure (List.foldl' merge empty parts)

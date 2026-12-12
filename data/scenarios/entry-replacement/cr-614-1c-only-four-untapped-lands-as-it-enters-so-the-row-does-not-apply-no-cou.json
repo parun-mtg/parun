@@ -1,0 +1,115 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "p1",
+            "tapped": true
+          },
+          {
+            "card": "Plains",
+            "label": "p2",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "p3",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "p4",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "p5",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "p6",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "p7",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Dust Animus",
+            "label": "da",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 614.1c only four untapped lands as it enters, so the row does not apply: no counters at all",
+  "final": [
+    {
+      "Count": {
+        "card": "Dust Animus",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Counters": {
+        "count": 0,
+        "kind": {
+          "type": "PlusOnePlusOne"
+        },
+        "object": "Dust Animus"
+      }
+    },
+    {
+      "Counters": {
+        "count": 0,
+        "kind": {
+          "type": "Keyword",
+          "value": {
+            "type": "Lifelink"
+          }
+        },
+        "object": "Dust Animus"
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "Dust Animus",
+        "power": 2,
+        "toughness": 3
+      }
+    }
+  ],
+  "note": "The same board with one Plains already tapped: after the cast four are untapped, so the Animus enters bare. It still enters (castable on this board), so the pair tells apart the row, not the arrival.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$p2",
+            "$p3",
+            null
+          ],
+          "object": "$da"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

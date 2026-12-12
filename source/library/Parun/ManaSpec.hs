@@ -41,7 +41,6 @@ import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Propose as Event
-import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.ManaAbility as ManaAbility
@@ -79,12 +78,10 @@ import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Effect as Effect
-import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
-import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
@@ -127,7 +124,6 @@ import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SlotArity as SlotArity
 import qualified Parun.Types.SlotName as SlotName
-import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapCause as TapCause
@@ -3808,7 +3804,6 @@ spec s registry = Spec.describe s "Parun.Engine.Mana" $ do
   omnathSpec s registry
   priorityWindowSpec s registry
   riderWindowSpec s registry
-  cabalCoffersSpec s registry
   laviniaTurnRiderSpec s registry
   nimbusMazeSpec s registry
   wellspringSpec s registry
@@ -3841,14 +3836,11 @@ spec s registry = Spec.describe s "Parun.Engine.Mana" $ do
   omnathLocusOfAllSpec s
   autumnWillowSpec s registry
   tyvarSpec s registry
-  yurlokSpec s registry
   almsEngineSpec s registry
   confluenceObeliskSpec s registry
-  hickoryWoodlotSpec s registry
   manaCacheSpec s registry
   recipientsSpec s registry
   valleymakerSpec s registry
-  spectralSearchlightSpec s registry
   genericBarSpec s
 
 -- CR 605.3b's road has no ability object, so a mana addition excluding a
@@ -3898,53 +3890,6 @@ valleymakerSpec s registry = Spec.describe s "Valleymaker" $ do
           _ -> S.identityAnswer p
         tapped = S.runPure choosesBob board (S.tapForMana valleymakerId)
     Spec.assertEqWith s "CR 608.2c bob, whom alice chose, adds {G}{G}{G}, and neither alice nor carol adds anything" (fmap (\x -> poolTypes x tapped) [S.alice, S.bob, S.carol]) [[], replicate 3 (ManaType.Colored Color.Green), []]
-
--- Spectral Searchlight ({3} Artifact, Commander Masters; Oracle text checked
--- against Scryfall 2026-10-01): "{T}: Choose a player. That player adds one mana
--- of any color they choose." Its ruling: "You may choose yourself."
-spectralSearchlightSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-spectralSearchlightSpec s registry = Spec.describe s "Spectral Searchlight" $ do
-  -- CR 106.3 / 608.2d: "they choose" is the CHOSEN player's colour. The answerer
-  -- picks blue when carol is asked and red when anybody else is, so a colour
-  -- asked of alice puts red in carol's pool. THREE seats for Valleymaker's
-  -- reason.
-  Spec.it s "CR 608.2d the chosen player picks the colour of the mana they add" $ do
-    searchlight <- S.printingOf s registry "Spectral Searchlight"
-    let (searchlightId, board) = S.addPermanent searchlight S.alice S.threePlayerGame
-        tapped = S.runPure (searchlightAnswer S.carol (\asked -> if asked == S.carol then Color.Blue else Color.Red) Nothing) board (S.tapForMana searchlightId)
-    Spec.assertEqWith s "CR 608.2d carol, whom alice chose, adds the blue she picked, and nobody else adds anything" (fmap (\x -> poolTypes x tapped) [S.alice, S.bob, S.carol]) [[], [], [ManaType.Colored Color.Blue]]
-
-  -- CR 601.2g / 605.3a: alice may choose herself, so the Searchlight is a source
-  -- of any colour for her own payment. The pair differs in exactly the
-  -- Searchlight: the same Llanowar Elves in hand, the same phase, no other mana.
-  Spec.it s "CR 605.3a its activator may choose themself, so it pays for their own spell" $ do
-    searchlight <- S.printingOf s registry "Spectral Searchlight"
-    elves <- S.printingOf s registry "Llanowar Elves"
-    let (elvesId, g1) = S.addHandCard elves S.alice S.threePlayerGame
-        bare =
-          g1
-            { GameState.turn =
-                (GameState.turn g1)
-                  { TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.remaining = Seq.empty
-                  }
-            }
-        (searchlightId, board) = S.addPermanent searchlight S.alice bare
-        offers g = length (filter (S.isCastOf elvesId) (Action.legalActions S.alice g))
-        cast = S.runPure (searchlightAnswer S.alice (const Color.Green) (Just searchlightId)) board (S.cast S.alice elvesId)
-    Spec.assertEqWith s "CR 605.3a the Elves are castable with the Searchlight and not without it" (fmap offers [board, bare]) [1, 0]
-    Spec.assertEqWith s "CR 601.2h and alice pays for them by choosing herself and green" (fmap (\x -> Projection.controllerOf x cast) (TurnRegisters.stack (GameState.turn cast))) [Just S.alice]
-
--- Chooses `chosen` when a player is asked for, answers a yield prompt with the
--- option adding the colour `colourFor` gives the seat ASKED, and taps `source`
--- for a payment. Each answer is pinned out of the offered set, never built.
-searchlightAnswer :: PlayerId.PlayerId -> (PlayerId.PlayerId -> Color.Color) -> Maybe ObjectId.ObjectId -> Prompt.Prompt r -> r
-searchlightAnswer chosen colourFor source p = case p of
-  Prompt.ChoosePlayer _ _ _ offered -> Maybe.fromMaybe (NonEmpty.head offered) (List.find (== chosen) (NonEmpty.toList offered))
-  Prompt.ChooseManaYield _ asked _ candidates -> Maybe.fromMaybe (NonEmpty.head candidates) (List.find (\option -> fmap ManaUnit.manaType (Mana.yieldUnits option) == [ManaType.Colored (colourFor asked)]) (NonEmpty.toList candidates))
-  Prompt.ChooseManaSource _ _ _ candidates _ -> List.find (\x -> elem x (NonEmpty.toList candidates)) source
-  Prompt.ChooseExtraManaSource {} -> Nothing
-  _ -> S.identityAnswer p
 
 -- CR 106.4's other half, which no printing reaches: a mana ability whose mana
 -- the ACTIVATOR can never get. "{T}: Each opponent adds {C}" -- one activated
@@ -4023,144 +3968,6 @@ confluenceObeliskSpec s registry = Spec.describe s "Synthetic Confluence Obelisk
       (fmap (List.sort . Mana.manaTypesOf obeliskId) [bare, withForest])
       [[ManaType.Colorless], List.sort [ManaType.Colorless, ManaType.Colored Color.Green]]
 
--- Hickory Woodlot (Land, Oracle text checked against Scryfall 2026-09-26):
--- "This land enters tapped with two depletion counters on it. {T}, Remove a
--- depletion counter from this land: Add {G}{G}. If there are no depletion
--- counters on this land, sacrifice it."
---
--- CR 608.2c / 602.2b: the "if" is read as the ability resolves, after its cost
--- removed a counter, so the activation that takes the LAST counter sacrifices
--- the land and the one before it does not. The pair differs only in how many
--- counters the land starts with.
-hickoryWoodlotSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-hickoryWoodlotSpec s registry = Spec.describe s "Hickory Woodlot" $ do
-  Spec.it s "CR 608.2c the sacrifice reads the counter its own cost removed" $ do
-    woodlot <- S.printingOf s registry "Hickory Woodlot"
-    let (woodlotId, base) = S.addPermanent woodlot S.alice (Setup.emptyGame S.bothPlayers)
-        depletion = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "depletion"))
-        tapWith n =
-          let after = S.runPure S.identityAnswer (S.addCounter depletion n woodlotId base) (S.tapForMana woodlotId)
-           in (poolTypes S.alice after, Set.member woodlotId (GameState.battlefield after))
-    Spec.assertEqWith
-      s
-      "CR 608.2c {G}{G} either way, and the land is sacrificed only when the cost took its last counter"
-      (fmap tapWith [2, 1])
-      [ ([ManaType.Colored Color.Green, ManaType.Colored Color.Green], True),
-        ([ManaType.Colored Color.Green, ManaType.Colored Color.Green], False)
-      ]
-
--- CR 106.4: "adds that mana" says nothing about whose pool, and CR 106.3's
--- "instructs a player to add" is the sentence a card fills in. Yurlok of Scorch
--- Thrash ({1}{B}{R}{G} Legendary Creature -- Lizard Shaman, Commander Legends)
--- is the pool's first printing whose ACTIVATED mana ability fills a pool that is
--- not its controller's: "{1}, {T}: Each player adds {B}{R}{G}."
---
--- All three lines are transcribed. The middle one -- "A player losing unspent
--- mana causes that player to lose that much life" -- is the player-axis static
--- PlayerEffect.LoseLifeForUnspentMana, scoped to each player as printed, and the
--- case below is what proves it charges for the mana CR 500.5's sweep actually
--- took.
-yurlokSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-yurlokSpec s registry = Spec.describe s "Yurlok of Scorch Thrash" $ do
-  -- THREE seats, and each of them casts or holds something different. Two would
-  -- collapse "each player" onto "your opponent", and a board where only the
-  -- payer's own pool is read cannot tell "each player" from "you" at all: alice
-  -- is one of "each player", so her share of the yield is the same under both
-  -- readings and her cast succeeds either way.
-  --
-  -- Bob SPENDS his share rather than merely holding it, which is what the title
-  -- of #1673 is about: mana added to somebody else's pool is that player's to
-  -- pay with. Trumpet Blast is {2}{R} and an instant, so it is payable exactly
-  -- once from {B}{R}{G} -- the {R} is the only red he has -- and legal to cast
-  -- with alice's creature spell still on the stack.
-  --
-  -- The mana is added DURING A COST PAYMENT (CR 605.3a's second window), not at
-  -- priority: alice announces Mayhem Devil and taps the Yurlok inside the
-  -- window, whose own {1} the Forest pays in a window nested inside that one.
-  Spec.it s "CR 106.4 a mana ability's named recipient may spend what it adds mid-payment" $ do
-    yurlok <- S.printingOf s registry "Yurlok of Scorch Thrash"
-    forest <- S.printingOf s registry "Forest"
-    devil <- S.printingOf s registry "Mayhem Devil"
-    blast <- S.printingOf s registry "Trumpet Blast"
-    let (yurlokId, g1) = S.addPermanent yurlok S.alice S.threePlayerGame
-        (forestId, g2) = S.addPermanent forest S.alice g1
-        (devilId, g3) = S.addHandCard devil S.alice g2
-        (blastId, g4) = S.addHandCard blast S.bob g3
-        board =
-          g4
-            { GameState.turn =
-                (GameState.turn g4)
-                  { TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.remaining = Seq.empty
-                  }
-            }
-        castByAlice = S.runPure (tapsYurlok yurlokId forestId) board (S.cast S.alice devilId)
-        after = S.runPure (tapsYurlok yurlokId forestId) castByAlice (S.cast S.bob blastId)
-    -- CR 112.2 off the stack objects rather than the two hand ids: CR 601.2a
-    -- moves the card and parun mints the spell its own object, so "the player who
-    -- put it on the stack" is the question, and paying for it is what put it
-    -- there.
-    Spec.assertEqWith s "CR 106.4 bob pays for his own instant out of the {B}{R}{G} the Yurlok put in HIS pool while alice was paying for hers" (fmap (\oid -> Projection.controllerOf oid after) (TurnRegisters.stack (GameState.turn after))) [Just S.bob, Just S.alice]
-    Spec.assertEqWith s "CR 106.4 and carol, who spent none of hers, is still holding the same three" (poolTypes S.carol after) [ManaType.Colored Color.Black, ManaType.Colored Color.Red, ManaType.Colored Color.Green]
-  -- CR 500.5 / 119.3, the middle line at GAMEPLAY level: Engine.runStep runs the
-  -- whole upkeep step -- its priority round and CR 703.4q's end-of-step pool
-  -- empty -- rather than the sweep being called, so the loss is charged where
-  -- the rule puts it. Rule 500.5's other road (Engine.endPhase, a step whose
-  -- phase ends with it) shares Mana.emptyManaPools and cannot answer differently.
-  --
-  -- A PAIR of boards differing in EXACTLY one thing, the Yurlok on the
-  -- battlefield: the same three seats, the same three pools, the same step. THREE
-  -- seats holding three DIFFERENT pools, so "that much life" cannot be read as a
-  -- flat charge and "a player" cannot collapse onto the controller.
-  --
-  -- carol's three are one ordinary green and two retained until end of turn (CR
-  -- 500.5a's unit-axis carrier), and she pays ONE: rule 106.4's "the player is
-  -- said to lose this mana" is what the sentence charges for, not the pool's
-  -- size. Retention on the UNIT rather than a player-axis Upwelling, which would
-  -- keep every seat's mana and leave nothing for the sweep to take anywhere.
-  Spec.it s "CR 500.5 each player loses life for the unspent mana the step's end takes, and for no more" $ do
-    yurlok <- S.printingOf s registry "Yurlok of Scorch Thrash"
-    let (_, withYurlok) = S.addPermanent yurlok S.alice S.threePlayerGame
-        retainedGreen = (unitOf (ManaType.Colored Color.Green)) {ManaUnit.retention = ManaRetention.UntilEndOfTurn}
-        floated gs =
-          Mana.addMana S.carol [unitOf (ManaType.Colored Color.Green), retainedGreen, retainedGreen] $
-            Mana.addMana S.alice [unitOf (ManaType.Colored Color.Black), unitOf (ManaType.Colored Color.Red), unitOf (ManaType.Colored Color.Green)] gs
-        upkeep gs =
-          (floated gs)
-            { GameState.turn =
-                (GameState.turn (floated gs))
-                  { TurnRegisters.phase = Phase.Beginning BeginningStep.Upkeep,
-                    TurnRegisters.priority = Just (TurnRegisters.activePlayer (GameState.turn gs))
-                  }
-            }
-        ran gs = S.runPure S.identityAnswer (upkeep gs) Engine.runStep
-        charged = ran withYurlok
-        uncharged = ran S.threePlayerGame
-        lives gs = fmap (\pid -> S.lifeOf pid gs) [S.alice, S.bob, S.carol]
-    Spec.assertEqWith s "CR 119.3 alice pays 3 life for the three the sweep took, carol 1 for the one of hers it took, and bob nothing" (lives charged) [Just 17, Just 20, Just 19]
-    Spec.assertEqWith s "CR 103.4 and with no Yurlok on the battlefield the same three pools cost nobody anything" (lives uncharged) [Just 20, Just 20, Just 20]
-    Spec.assertEqWith s "CR 500.5a the two retained green are what carol keeps, on either board" (fmap (poolTypes S.carol) [charged, uncharged]) [[ManaType.Colored Color.Green, ManaType.Colored Color.Green], [ManaType.Colored Color.Green, ManaType.Colored Color.Green]]
-    Spec.assertEqWith s "CR 703.4q and alice's three are gone" (poolTypes S.alice charged) []
-
--- Takes the Yurlok wherever it is offered and the Forest wherever it is not --
--- which is the two windows exactly: the Yurlok's only mana ability is
--- mid-activation inside its own (CR 605.3c), so the Forest is the only candidate
--- there.
---
--- PINNED, not searched. An answerer taking any legal source would spend the
--- Forest on alice's own cost at the outer window and never reach the Yurlok, and
--- an answerer that searched for a payable line would find one again after the
--- mutation. Declining where neither is offered, so a window that has nothing
--- left closes instead of looping.
-tapsYurlok :: ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-tapsYurlok yurlokId forestId p = case p of
-  Prompt.ChooseManaSource _ _ _ candidates _
-    | elem yurlokId (NonEmpty.toList candidates) -> Just yurlokId
-    | elem forestId (NonEmpty.toList candidates) -> Just forestId
-    | otherwise -> Nothing
-  Prompt.ChooseExtraManaSource {} -> Nothing
-  _ -> S.identityAnswer p
-
 -- The units of Alice's pool, so a test can look at a mana's TAGS and not only at
 -- its type -- which is the whole of what CR 107.4h reads.
 poolUnits :: GameState.GameState -> [ManaUnit.ManaUnit]
@@ -4194,22 +4001,6 @@ manaFlareSpec s registry = Spec.describe s "Mana Flare" $ do
       "the read"
       (Resolve.slotsOf (Effect.AddMana (ManaAddition.MkManaAddition (PlayerRef.Relative PlayerRelation.You) ManaProduction.ProducedByTapped (Quantity.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False)))
       (Map.singleton Binding.manaSource SlotArity.One)
-  -- The land produced two types across the turn, and the event read is the tap
-  -- that fired the ability: an earlier one would answer {W} both times.
-  Spec.it s "CR 605.4a a land tapped twice is read off the tap that fired the ability" $ do
-    flare <- S.printingOf s registry "Mana Flare"
-    tundra <- S.printingOf s registry "Tundra"
-    let (_, g1) = S.addPermanent flare S.alice (Setup.emptyGame S.bothPlayers)
-        (tundraId, board) = S.addPermanent tundra S.alice g1
-        making :: Color.Color -> Prompt.Prompt r -> r
-        making color p = case p of
-          Prompt.ChooseManaYield _ _ _ candidates -> Maybe.fromMaybe (NonEmpty.head candidates) (List.find (any ((== ManaType.Colored color) . ManaUnit.manaType) . Mana.yieldUnits) candidates)
-          _ -> S.identityAnswer p
-        first = S.runPure (making Color.White) board (S.tapForMana tundraId)
-        untapped = S.runPure S.identityAnswer first (Event.untap tundraId)
-        second = S.runPure (making Color.Blue) untapped (S.tapForMana tundraId)
-    Spec.assertEqWith s "the first tap's {W} and Mana Flare's" (poolTypes S.alice first) [ManaType.Colored Color.White, ManaType.Colored Color.White]
-    Spec.assertEqWith s "then the second's {U} and Mana Flare's" (poolTypes S.alice second) [ManaType.Colored Color.White, ManaType.Colored Color.White, ManaType.Colored Color.Blue, ManaType.Colored Color.Blue]
   -- What a source's measure scans: the Flare, and not Young
   -- Pyromancer, whose trigger is no mana ability, nor the Forest it measures.
   Spec.it s "CR 605.1b a supply's trigger scan watches the Flare alone" $ do
@@ -4241,63 +4032,6 @@ theAbility p = case Face.activatedAbilities (S.combinedFace p) of
   ab : _ -> ab
   [] -> ActivatedAbility.MkActivatedAbility (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) []) [] [] Nothing (Mint.oneMode Seq.empty) [] (Activator.Related PlayerRelation.You) Nothing Nothing Nothing Copyability.Copyable Nothing
 
--- CR 106.3's count read off the BOARD rather than off the card: Cabal Coffers
--- (Torment) prints "{2}, {T}: Add {B} for each Swamp you control." Oracle text
--- checked against Scryfall 2026-09-15.
---
--- The Swamps are TAPPED, so the Coffers' own yield is the only black mana
--- anywhere: with untapped Swamps a spell with three black pips would be paid for
--- whatever the count answered, and the test would prove the fixture. Three
--- Forests are the only untapped mana on the board -- two pay the Coffers' {2}
--- and the third pays Bloodletter of Aclazotz's {1}, which leaves its
--- {B}{B}{B} to the Coffers and to nothing else.
---
--- THE PAIR is the two boards this builds, alike in every permanent, every
--- tap state and the card in hand, and differing only in how many Swamps alice
--- controls: three against one.
-cabalCoffersBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Int -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-cabalCoffersBoard coffers swamp forest bloodletter swamps =
-  let (coffersId, gs1) = S.addPermanent coffers S.alice (S.landsInPlay forest 3)
-      tapNew gs =
-        let (oid, gsN) = S.addPermanent swamp S.alice gs
-         in S.tapObject oid gsN
-      gs2 = List.foldl' (\gs _ -> tapNew gs) gs1 (replicate swamps ())
-      (spell, gs3) = S.addHandCard bloodletter S.alice gs2
-   in ( coffersId,
-        spell,
-        gs3
-          { GameState.turn =
-              (GameState.turn gs3)
-                { TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.priority = Just S.alice,
-                  TurnRegisters.remaining = Seq.empty
-                }
-          }
-      )
-
-cabalCoffersSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-cabalCoffersSpec s registry = Spec.describe s "Cabal Coffers" $ do
-  Spec.it s "CR 106.3 an addition's count is read off the board, so three Swamps add three black mana and one adds one" $ do
-    coffers <- S.printingOf s registry "Cabal Coffers"
-    swamp <- S.printingOf s registry "Swamp"
-    forest <- S.printingOf s registry "Forest"
-    bloodletter <- S.printingOf s registry "Bloodletter of Aclazotz"
-    let (threeCoffers, threeSpell, three) = cabalCoffersBoard coffers swamp forest bloodletter 3
-        (oneCoffers, oneSpell, one) = cabalCoffersBoard coffers swamp forest bloodletter 1
-        castOf spell gs = snd (Engine.runGamePure S.identityAnswer gs (do S.cast S.alice spell; Stack.resolveTop))
-        arrived = S.countOnBattlefieldByName (CardName.MkCardName $ Text.pack "Bloodletter of Aclazotz") S.alice
-    -- The gameplay-level assertion: a real spell whose three black pips only the
-    -- Coffers can pay, cast end to end off the board CR 106.3 measured.
-    Spec.assertEqWith s "CR 106.3 the three-Swamp board pays {B}{B}{B} and the one-Swamp board cannot" (fmap arrived [castOf threeSpell three, castOf oneSpell one]) [1, 0]
-    -- The count itself, off CR 605.3b's inline road: what one activation put in
-    -- the pool once its own {2} was paid.
-    Spec.assertEqWith s "CR 106.3 one activation adds one unit per Swamp" (fmap (uncurry (tappedFor S.identityAnswer)) [(threeCoffers, three), (oneCoffers, one)]) [replicate 3 (ManaType.Colored Color.Black), [ManaType.Colored Color.Black]]
-    -- CR 118.3's offer, which reaches the same count through manaSuppliesGiven
-    -- rather than through a payment: the two cannot disagree about what the
-    -- board yields.
-    Spec.assertEqWith s "CR 118.3 the cast gate agrees with the payment at both counts" (fmap (uncurry (S.castable S.alice)) [(threeSpell, three), (oneSpell, one)]) [True, False]
-
 -- CR 602.1b on a MANA ability: Mana Cache ({1}{R}{R} Enchantment, Oracle text
 -- checked against Scryfall 2026-09-29): "At the beginning of each player's end
 -- step, put a charge counter on this enchantment for each untapped land that
@@ -4310,7 +4044,7 @@ cabalCoffersSpec s registry = Spec.describe s "Cabal Coffers" $ do
 -- Workhorse board is the control: alice's again, the same "Remove a counter:
 -- Add {C}" shape, and no "any player" clause -- so what bob cannot do there is
 -- CR 602.2's default rather than a want of mana.
-manaCacheSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+manaCacheSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 manaCacheSpec s registry = Spec.describe s "Mana Cache" $ do
   let charge = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "charge"))
       colorless n = replicate n ManaType.Colorless
@@ -4331,57 +4065,6 @@ manaCacheSpec s registry = Spec.describe s "Mana Cache" $ do
     Spec.assertEqWith s "CR 102.1 on carol's turn they are carol's, so this is not one opponent" (pools onCarol) [[], [], colorless 3]
     Spec.assertEqWith s "CR 602.2 and on alice's own turn hers" (pools onAlice) [colorless 3, [], []]
     Spec.assertEqWith s "CR 602.1a bob's activations spent the counters on alice's permanent" (S.counterOf charge cacheId onBob) 0
-
-  -- CR 605.3a's payment window, through Cast.castSpell rather than the menu.
-  -- Crucible of Worlds is {3}, all generic, and bob controls nothing, so the
-  -- Cache's three counters are the only way to pay it.
-  Spec.it s "CR 605.3a bob pays for his spell from alice's Cache, and not from her Workhorse" $ do
-    cache <- S.printingOf s registry "Mana Cache"
-    horse <- S.printingOf s registry "Workhorse"
-    crucible <- S.printingOf s registry "Crucible of Worlds"
-    let (cacheId, cacheBoard_) = cacheBoard cache charge S.bob Phase.PrecombatMain
-        (horseId, horseBoard_) = cacheBoard horse CounterKind.PlusOnePlusOne S.bob Phase.PrecombatMain
-        castBy gs =
-          let (spellId, withSpell) = S.addHandCard crucible S.bob gs
-              afterCast = S.runPure S.identityAnswer withSpell (S.cast S.bob spellId)
-           in (S.castable S.bob spellId withSpell, S.runPure S.identityAnswer afterCast Stack.resolveTop)
-        crucibles = S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Crucible of Worlds")) S.bob
-        (cacheCastable, viaCache) = castBy cacheBoard_
-        (horseCastable, viaHorse) = castBy horseBoard_
-    Spec.assertEqWith s "CR 602.1b the Crucible resolved under bob" (crucibles viaCache) 1
-    Spec.assertEqWith s "CR 602.2 alice's Workhorse, printing no such clause, pays bob nothing" (crucibles viaHorse) 0
-    Spec.assertEqWith s "CR 602.1a the Cache's three counters paid for it" (S.counterOf charge cacheId viaCache) 0
-    Spec.assertEqWith s "and the Workhorse kept its counters" (S.counterOf CounterKind.PlusOnePlusOne horseId viaHorse) 3
-    Spec.assertEqWith s "CR 118.3 the cast gate agrees on both boards" [cacheCastable, horseCastable] [True, False]
-
-  -- The printed trigger: "each player's end step" and "that player controls"
-  -- both name the ACTIVE player (CR 603.2), not the Cache's controller. Every
-  -- seat's untapped-land count differs, and bob's tapped Forest is the one land
-  -- the "untapped" word excludes.
-  Spec.it s "CR 122.1 at bob's end step the Cache gets a counter per untapped land bob controls" $ do
-    cache <- S.printingOf s registry "Mana Cache"
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (cacheId, base) = S.addPermanent cache S.alice S.threePlayerGame
-        lands = S.landsFor forest S.carol 1 (S.landsFor forest S.alice 4 (S.landsFor forest S.bob 2 base))
-        (tappedForest, withTapped) = S.addPermanent forest S.bob lands
-        stocked = List.foldl' (\g pid -> List.foldl' (\g2 _ -> snd (S.addLibraryCard piker pid g2)) g [1 .. (5 :: Int)]) (S.tapObject tappedForest withTapped) [S.alice, S.bob, S.carol]
-        endStep = Phase.Ending EndingStep.EndStep
-        began =
-          Event.recordEvent
-            (GameEvent.StepBegan (StepBegan.MkStepBegan endStep S.bob))
-            ( stocked
-                { GameState.turn =
-                    (GameState.turn stocked)
-                      { TurnRegisters.phase = endStep,
-                        TurnRegisters.activePlayer = S.bob,
-                        TurnRegisters.remaining = Seq.empty
-                      }
-                }
-            )
-        settled = S.runPure S.identityAnswer began Engine.settleForPriority
-        after = S.runPure S.identityAnswer settled Engine.priorityLoop
-    Spec.assertEqWith s "two: bob's untapped Forests, not alice's four or carol's one" (S.counterOf charge cacheId after) 2
 
 -- One `printing` under alice's control carrying three `kind` counters, at three
 -- seats, on `active`'s turn in `phase`; an empty `remaining` pins the phase.

@@ -97,6 +97,25 @@ modifications origin number each context ms =
         [Modification.GainAbility a] | Just blockers <- unblockable a -> do
           by <- blockedBy context blockers
           [(Text.pack "can't be blocked", MkTrailing by Text.empty)]
+        -- A landwalk over more than a land type is printed as its meaning (CR
+        -- 702.14c): "can't be blocked as long as defending player controls an
+        -- artifact land" (Tanglewalker).
+        [Modification.GainKeyword (Keyword.Landwalk f)]
+          | origin == Static,
+            f == Filter.Type.And [Filter.Type.HasCardType CardType.Artifact, Filter.Type.HasCardType CardType.Land] -> do
+              p <- Filter.phrase f (Target.keyword context)
+              one <- Filter.describe Filter.Singular Target.permanent p
+              [(Text.pack "can't be blocked", MkTrailing (Text.pack " as long as defending player controls " <> Prose.article one <> Text.pack " " <> one) Text.empty)]
+        -- A keyword and an ability granted with it, quoted, read as one list
+        -- (Surestrike Trident's "has first strike and \"{T}, Unattach ...\"").
+        _ : _
+          | any (Maybe.isJust . abilityOf) group,
+            all (\m -> Maybe.isJust (abilityOf m) || fmap fst (keywordOf m) == Just True) group -> do
+              items <- traverse (\m -> maybe (foldMap (either granted Keyword.Oracle.family . snd) (keywordOf m)) (fmap (\w -> Text.pack "\"" <> w <> Text.pack "\"") . Target.granted context context) (abilityOf m)) group
+              let change = case origin of
+                    Created -> verb "gains " "gain "
+                    Static -> verb "has " "have "
+              [(change <> Prose.listing "and" (protectionsJoined items), MkTrailing Text.empty Text.empty)]
         m : _ | Just (gained, _) <- keywordOf m -> do
           keywords <- fmap protectionsJoined (traverse (foldMap (either granted Keyword.Oracle.family . snd) . keywordOf) group)
           let change = case (gained, origin) of
@@ -124,7 +143,7 @@ modifications origin number each context ms =
         Keyword.BandsWithOther _ -> fmap (\w -> Text.pack "\"" <> w <> Text.pack "\"") (Target.keyword context k)
         _ -> Target.keyword context k
    in do
-        parts <- traverse part (List.groupBy (\a b -> (Maybe.isJust (keywordOf a) && fmap fst (keywordOf a) == fmap fst (keywordOf b)) || (Maybe.isJust (barredOf a) && Maybe.isJust (barredOf b))) ms)
+        parts <- traverse part (List.groupBy (\a b -> (Maybe.isJust (keywordOf a) && fmap fst (keywordOf a) == fmap fst (keywordOf b)) || (Maybe.isJust (barredOf a) && Maybe.isJust (barredOf b)) || grantedTogether a b) ms)
         case parts of
           -- Free: each of several targets "each gain"s a keyword alone
           -- (Phalanx Formation).
@@ -260,6 +279,20 @@ blockedBy context f =
         -- (Sacred Knight), left to 'creatures'.
         Filter.Type.Or gs@(_ : _ : _) | all isSubtype gs -> fmap (\parts -> Text.pack " by " <> Prose.listing "or" parts) (traverse creatures gs)
         _ -> fmap (Text.pack " by " <>) (creatures f)
+
+-- | The ability the modification grants, when it is not the rule that makes
+-- its object unblockable.
+abilityOf :: Modification.Modification Ability -> Maybe Ability
+abilityOf m = case m of
+  Modification.GainAbility a | Maybe.isNothing (unblockable a) -> Just a
+  _ -> Nothing
+
+-- | Whether two modifications grant what one list holds: a keyword and an
+-- ability, or two abilities.
+grantedTogether :: Modification.Modification Ability -> Modification.Modification Ability -> Bool
+grantedTogether a b =
+  let gains m = Maybe.isJust (abilityOf m) || fmap fst (keywordOf m) == Just True
+   in gains a && gains b && (Maybe.isJust (abilityOf a) || Maybe.isJust (abilityOf b))
 
 -- | The keyword the modification grants, or with False the one it takes away,
 -- or every keyword of a family it takes away (CR 613.1f).
@@ -602,6 +635,12 @@ affected context attached enchants a =
               -- "enchanted permanent").
               (one, _) <- Target.described context slot <> Target.described context slot {TargetSlot.filter = Nothing}
               [Target.MkReference (word <> Text.pack " " <> one) [] Filter.Singular []]
+        -- What an Equipment is attached to is a creature (CR 301.5).
+        Affected.Attached
+          | Just word <- attached,
+            null enchants,
+            word == Text.pack "equipped" ->
+              [Target.MkReference (word <> Text.pack " creature") [] Filter.Singular []]
         Affected.Matching Filter.Type.IsSource -> [Target.MkReference (Target.self context) [] Filter.Singular []]
         Affected.Matching f
           | elem attachedToSource (conjuncts f) -> do

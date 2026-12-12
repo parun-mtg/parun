@@ -9,7 +9,12 @@ import qualified Data.Text as Text
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CeilingSpan as CeilingSpan
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.DamageKind as DamageKind
+import qualified Parun.Types.DamagePattern as DamagePattern
+import qualified Parun.Types.DamageR as DamageR
+import qualified Parun.Types.DamageRewrite as DamageRewrite
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.Filter as Filter.Type
@@ -49,4 +54,13 @@ replacement context r = case r of
       elem (Filter.Type.HasCardType CardType.Creature) conjuncts -> do
         (one, _) <- Trigger.described context (Filter.Type.And (filter (/= Filter.Type.IsInZone Zone.Battlefield) conjuncts))
         [Text.pack ("If " <> one <> " would die, return it to its owner's hand instead.")]
+  -- CR 615.10: "As long as this artifact is untapped, if a creature would
+  -- deal combat damage to you, prevent 1 of that damage." (Thunderstaff)
+  PrintedReplacement.MkPrintedReplacement (Just c) (ReplacementEffect.DamageR (DamageR.MkDamageR (DamagePattern.MkDamagePattern (Just DamageKind.Combat) f Nothing (Just (ControllerRelation.Related PlayerRelation.You)) Nothing Nothing Nothing Nothing) (DamageRewrite.PreventUpTo CeilingSpan.EachRecipient amount) riders False)) zones Nothing
+    | Set.null zones,
+      Seq.null riders -> do
+        gate <- Trigger.condition context c
+        (one, _) <- Trigger.described context f
+        n <- Target.amount amount
+        [Text.pack ("As long as " <> Text.unpack gate <> ", if " <> one <> " would deal combat damage to you, prevent ") <> n <> Text.pack " of that damage."]
   _ -> []

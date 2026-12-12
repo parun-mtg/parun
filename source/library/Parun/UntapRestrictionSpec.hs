@@ -253,16 +253,6 @@ powerSpec s registry = Spec.describe s "Power" $ do
     Spec.assertBool s (not (Game.isTapped giantId untapped)) "the 3/3 untapped"
     Spec.assertBool s (not (Game.isTapped pikerId untapped)) "the 2/1 untapped"
     Spec.assertBool s (not (Game.isTapped ratsId untapped)) "the 1/1 untapped"
-  -- The same Meekstone board plus a Glorious Anthem, which is the pair that says
-  -- the affected set reads the PROJECTED power: the Goblin Piker flips from
-  -- untapping to staying tapped, and the Typhoid Rats -- pushed to 2 power by the
-  -- same anthem -- still untaps, so the anthem did not simply freeze the board.
-  Spec.it s "CR 613.4c layer 7c: a Glorious Anthem pushes the 2/1 over Meekstone's threshold" $ do
-    (giantId, pikerId, ratsId, gs) <- meekstoneBoard s registry True True
-    let untapped = untapStep gs
-    Spec.assertBool s (Game.isTapped pikerId untapped) "the 2/1 the anthem made a 3/2 is still tapped"
-    Spec.assertBool s (not (Game.isTapped ratsId untapped)) "the 1/1 the anthem made a 2/2 untapped"
-    Spec.assertBool s (Game.isTapped giantId untapped) "and the 3/3 the anthem made a 4/4 is still tapped"
 
 -- Alice's board for the CAP: an untapped Static Orb, two tapped Islands and a
 -- tapped Hill Giant, with `winter` deciding whether an untapped Winter Orb is

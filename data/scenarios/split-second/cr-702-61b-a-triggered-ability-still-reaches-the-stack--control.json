@@ -1,0 +1,128 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "a1"
+          },
+          {
+            "card": "Mountain",
+            "label": "a2"
+          },
+          {
+            "card": "Mountain",
+            "label": "a3"
+          },
+          {
+            "card": "Mountain",
+            "label": "a4"
+          },
+          {
+            "card": "Mountain",
+            "label": "a5"
+          },
+          {
+            "card": "Mountain",
+            "label": "a6"
+          },
+          {
+            "card": "Mountain",
+            "label": "a7"
+          },
+          {
+            "card": "Mountain",
+            "label": "a8"
+          },
+          {
+            "card": "Monastery Swiftspear",
+            "label": "swift",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Lightning Bolt",
+            "label": "spell"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "b1"
+          },
+          {
+            "card": "Mountain",
+            "label": "b2"
+          },
+          {
+            "card": "Mountain",
+            "label": "b3"
+          },
+          {
+            "card": "Mountain",
+            "label": "b4"
+          },
+          {
+            "card": "Mountain",
+            "label": "b5"
+          },
+          {
+            "card": "Mountain",
+            "label": "b6"
+          },
+          {
+            "card": "Mountain",
+            "label": "b7"
+          },
+          {
+            "card": "Mountain",
+            "label": "b8"
+          }
+        ],
+        "hand": [],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.61b control: prowess reaches the stack above an ordinary instant",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$a1",
+            null
+          ],
+          "object": "$spell",
+          "targets": [
+            "$bob"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "trigger of $swift",
+            "Lightning Bolt"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

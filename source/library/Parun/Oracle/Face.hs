@@ -4,6 +4,7 @@
 -- (CR 111.4), and the face that holds nothing a renderer has not read.
 module Parun.Oracle.Face where
 
+import qualified Control.Monad as Monad
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
@@ -33,8 +34,7 @@ import qualified Parun.Types.TypeLine as TypeLine
 -- in both numbers: ("1/1 white Spirit creature token with flying", "1/1 white
 -- Spirit creature tokens with flying"). Its subtypes stand in the order its
 -- name gives them, since a token's name is its subtypes plus "Token" (CR
--- 111.4). A token with abilities other than keywords, a supertype, a name of
--- its own, or a power or toughness that is not a number is not spelled out
+-- 111.4). A token with abilities other than keywords, a supertype, or a power or toughness that is not a number is not spelled out
 -- here.
 token :: (Keyword.Keyword -> [Text.Text]) -> Card.Card -> [(Text.Text, Text.Text)]
 token named card = case Card.faces card of
@@ -49,12 +49,17 @@ token named card = case Card.faces card of
       face == bare (Face.name face) Nothing Nothing (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) (Face.keywords face) -> do
         let line = Face.typeLine face
         names <- traverse Filter.subtype (TypeLine.subtypes line)
-        subtypes <- case Text.stripSuffix (Text.pack " Token") (CardName.unwrap (Face.name face)) of
-          Just prefix | List.sort (Text.words prefix) == List.sort names -> [Text.words prefix]
-          _ -> []
+        -- A name of its own follows the keywords: "token with flying named
+        -- Wirefly" (Wirefly Hive), its subtypes in any order.
+        (subtypes, called) <- case Text.stripSuffix (Text.pack " Token") (CardName.unwrap (Face.name face)) of
+          Just prefix | List.sort (Text.words prefix) == List.sort names -> [(Text.words prefix, Text.empty)]
+          Just _ -> []
+          Nothing -> fmap (\ordered -> (ordered, Text.pack " named " <> CardName.unwrap (Face.name face))) (if length names <= 2 then List.permutations names else [names])
         -- In any order: the face keeps none, and Oracle lists Hornet Queen's
         -- tokens' "flying and deathtouch" where the key order is the reverse.
         keywords <- traverse named (Map.keys (Face.keywords face)) >>= List.permutations
+        -- A keyword naming its own cards would be read as the token's name.
+        Monad.guard (Text.null called || not (any (Text.isInfixOf (Text.pack " named ")) keywords))
         colors <- case Set.toList (Face.colorIndicator face) of
           [] -> [[Text.pack "colorless"]]
           cs -> fmap (\ordered -> [Prose.listing "and" (fmap Filter.color ordered)]) (Maybe.maybeToList (Filter.colorOrder cs))
@@ -71,7 +76,7 @@ token named card = case Card.faces card of
               if null keywords && Set.size (Face.colorIndicator face) >= 3
                 then fmap (\hue -> (back <> Text.pack " token that's " <> hue, back <> Text.pack " tokens that are " <> hue)) (filter (/= Text.pack "colorless") colors)
                 else []
-        [(front <> Text.pack " token" <> with, front <> Text.pack " tokens" <> with)] <> thatIs
+        [(front <> Text.pack " token" <> with <> called, front <> Text.pack " tokens" <> with <> called)] <> thatIs
   _ -> []
 
 -- | A face with the given Oracle text, characteristics and keywords and nothing

@@ -481,14 +481,6 @@ blastShape src ts =
       ActiveReplacement.choices = SourceChoices.MkSourceChoices Map.empty Set.empty Nothing Nothing Nothing Acquisition.Own Nothing
     }
 
--- How many battlefield permanents `pid` CONTROLS are printed with this name. NOT
--- S.countOnBattlefieldByName, which counts by OWNER (Game.zoneMembers filters the
--- shared battlefield by Object.owner) -- the whole point of a CR 616.1b rewrite
--- is that the owner and the controller have come apart.
-controlledNamed :: CardName.CardName -> PlayerId.PlayerId -> GameState.GameState -> Int
-controlledNamed wanted pid gs =
-  length (filter (\oid -> fmap Face.name (Game.faceOf oid gs) == Just wanted) (Projection.controls pid gs))
-
 -- CR 614.1c's variable amount: "This creature enters with a number of +1/+1
 -- counters on it equal to the number of creature cards in all graveyards."
 undergrowthScavengerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -600,14 +592,6 @@ riotBoard mountain mountains forest forests hand =
         held
       )
 
--- Answer riot's "may" one way, and everything else the way S.aggressiveAnswer
--- does -- which declares every attacker it is offered, so one answerer carries
--- both halves of a case that casts a creature and then attacks with it.
-riotChoosing :: OptionalDecision.OptionalDecision -> Prompt.Prompt r -> r
-riotChoosing choice p = case p of
-  Prompt.ChooseRiot {} -> choice
-  _ -> S.aggressiveAnswer p
-
 wasAskedForRiot :: [Response.Response] -> Bool
 wasAskedForRiot responses = riotAsks responses > 0
 
@@ -619,22 +603,6 @@ riotAsks responses =
         Response.ChoseRiot _ -> True
         _ -> False
    in length (filter isRiot responses)
-
--- Turn the LAST riot answer in a transcript into a decline, leaving every other
--- answer alone.
---
--- A transcript rewrite because a `Prompt r -> r` answerer cannot do it: CR
--- 702.136b's two prompts name the same decider, the same player and the same
--- permanent, so nothing in the prompt tells them apart, while a positional
--- transcript does. Parun.Engine.Replay.replay is the same machinery MulliganSpec
--- replays an opening hand with.
-declineLastRiot :: [Response.Response] -> [Response.Response]
-declineLastRiot responses =
-  let flipFirst rs = case rs of
-        [] -> []
-        Response.ChoseRiot _ : rest -> Response.ChoseRiot OptionalDecision.Declines : rest
-        r : rest -> r : flipFirst rest
-   in reverse (flipFirst (reverse responses))
 
 -- CR 702.52a / 614.11: Darkblast ({B} Instant, "Target creature gets -1/-1 until
 -- end of turn. / Dredge 3" -- name, cost, type line and Oracle text checked

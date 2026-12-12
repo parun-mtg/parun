@@ -1,0 +1,149 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "a1"
+          },
+          {
+            "card": "Mountain",
+            "label": "a2"
+          },
+          {
+            "card": "Mountain",
+            "label": "a3"
+          },
+          {
+            "card": "Mountain",
+            "label": "a4"
+          },
+          {
+            "card": "Mountain",
+            "label": "a5"
+          },
+          {
+            "card": "Mountain",
+            "label": "a6"
+          },
+          {
+            "card": "Mountain",
+            "label": "a7"
+          },
+          {
+            "card": "Mountain",
+            "label": "a8"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Lightning Bolt",
+            "label": "spell"
+          },
+          {
+            "card": "Lightning Bolt",
+            "label": "spare"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "b1"
+          },
+          {
+            "card": "Mountain",
+            "label": "b2"
+          },
+          {
+            "card": "Mountain",
+            "label": "b3"
+          },
+          {
+            "card": "Mountain",
+            "label": "b4"
+          },
+          {
+            "card": "Mountain",
+            "label": "b5"
+          },
+          {
+            "card": "Mountain",
+            "label": "b6"
+          },
+          {
+            "card": "Mountain",
+            "label": "b7"
+          },
+          {
+            "card": "Mountain",
+            "label": "b8"
+          }
+        ],
+        "hand": [],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.61a a spell with split second stops its own controller too",
+  "note": "Control: with an ordinary instant on the stack her spare Bolt is offered.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$a1",
+            null
+          ],
+          "object": "$spell",
+          "targets": [
+            "$bob"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Lightning Bolt#2"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $spare",
+            "ActivateManaAbility $a2",
+            "ActivateManaAbility $a3",
+            "ActivateManaAbility $a4",
+            "ActivateManaAbility $a5",
+            "ActivateManaAbility $a6",
+            "ActivateManaAbility $a7",
+            "ActivateManaAbility $a8"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

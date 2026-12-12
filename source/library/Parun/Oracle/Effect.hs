@@ -29,13 +29,16 @@ import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AgainstSlot as AgainstSlot
+import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.BindAmount as BindAmount
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseInstead as ChooseInstead
+import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChoosePawprints as ChoosePawprints
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
@@ -50,7 +53,9 @@ import qualified Parun.Types.Create as Create
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Destroy as Destroy
+import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FlipCoin as FlipCoin
@@ -68,12 +73,14 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayerGrouping as PayerGrouping
+import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Pool as Pool
@@ -83,9 +90,13 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.TriggerCondition as TriggerCondition
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
+import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Zone as Zone
 
 -- | A modal payload's text: its one mode, or the modes as a bulleted list
@@ -283,6 +294,29 @@ steps context cs = case cs of
               [(word <> body' <> Text.pack " instead if " <> words' <> Text.pack ".", ns)]
         second <- led <> trailed
         fmap ([(first, ms), second] <>) (steps (noted context [c, d]) rest)
+  -- A number up to the amount the trigger names, paid for one unit at a time
+  -- and then drawn: "you may pay {X}, where X is less than or equal to the
+  -- amount of life you gained. If you do, draw X cards." (Well of Lost
+  -- Dreams). The amount is life only where a gain triggers it.
+  (_, c) : (_, d) : rest
+    | [Effect.ChooseNumber n] <- Foldable.toList (Clause.effects c),
+      ChooseNumber.upTo n == Just (Quantity.InSlot Target.thatMuchSlot),
+      ChooseNumber.least n == 0,
+      ChooseNumber.chooser n == PlayerRef.Relative PlayerRelation.You,
+      ChooseNumber.selection n == CardSelection.ByChoice,
+      c == unridden c,
+      Just g <- Clause.payGate d,
+      PayGate.perEach g == Just (Quantity.InSlot (ChooseNumber.slot n)),
+      PayGate.payer g == PlayerRef.InSlot Target.youSlot,
+      PayGate.branch g == PayBranch.IfPaid,
+      Optionality.Mandatory <- Clause.optionality d,
+      [Effect.Draw w] <- Foldable.toList (Clause.effects d),
+      Draw.quantity w == Quantity.InSlot (ChooseNumber.slot n),
+      Draw.player w == PlayerRef.Relative PlayerRelation.You,
+      d == (unridden d) {Clause.payGate = Clause.payGate d} -> do
+        (second, _) <- Cost.paymentChoice (Target.self context) (Target.keyword context) (CostChoice.unwrap (PayGate.cost g))
+        Monad.guard (second == Text.pack "pay {1}")
+        fmap ((Text.pack "You may pay {X}, where X is less than or equal to the amount of life you gained. If you do, draw X cards.", []) :) (steps (noted context [c, d]) rest)
   (i, c) : (j, d) : rest
     | Clause.ifTaken d == Just (IfTaken.AnyTaken (NonEmpty.singleton i)) -> do
         (first, ms) <- clause context c
@@ -463,7 +497,25 @@ clause context c
             | maybe True ((== Text.pack "you") . Target.wording) (Predicate.subject p),
               not (any (Maybe.isJust . modifyTarget) (Clause.effects c)) ->
                 [(Prose.sentence (Text.pack "you may " <> Predicate.verb p) <> trailing p, Predicate.mentions p)]
+          -- The "may" of another player, whose own instruction it is: "that
+          -- spell's controller may draw a card" (Vex).
+          (Nothing, Optionality.Optional chooser _, [p])
+            | Just who <- Predicate.subject p,
+              Just base <- baseForm (Predicate.verb p),
+              any (\(decider, person) -> person == Target.Third && Target.wording decider == Target.wording who) (Target.player context chooser) ->
+                [(Prose.sentence (Target.wording who <> Text.pack " may " <> base) <> trailing p, allMentions p)]
           _ -> []
+
+-- | The verb phrase of a third-person predicate with its verb in the base
+-- form, after "may": "draws a card" reads "draw a card".
+baseForm :: Text.Text -> Maybe Text.Text
+baseForm phrase =
+  let (verb, object) = Text.Extra.breakOn (Text.pack " ") phrase
+      stem = do
+        Just bare <- [Text.stripSuffix (Text.pack "s") verb]
+        Monad.guard (not (Text.isSuffixOf (Text.pack "s") bare) && Text.length bare > 1)
+        pure bare
+   in fmap (<> object) (Maybe.listToMaybe stem)
 
 -- | "For each color, [instruction]": one move per color (CR 105.1), each of
 -- its own slot, the slots alike but for the color their filters add (Rogues'
@@ -603,6 +655,13 @@ paid context mayYou g predicates
 instructions :: Target.Context -> [Effect.Effect Card.Card Continuous.Ability] -> [[Predicate.Predicate]]
 instructions context es = case es of
   [] -> [[]]
+  -- Restricted mana added three or more times over, each with its wordings,
+  -- multiplies past what the checks can read: not spelled out here (Castle
+  -- Garenbrig's "Add six {G}").
+  Effect.AddMana a : _
+    | Maybe.isJust (ManaAddition.restriction a),
+      length (filter isRestrictedMana es) > 2 ->
+        []
   e@(Effect.ModifyTarget m) : rest
     | Maybe.isNothing (ModifyTarget.each m) -> do
         let alike n = Maybe.isNothing (ModifyTarget.each n) && ModifyTarget.ref n == ModifyTarget.ref m && ModifyTarget.duration n == ModifyTarget.duration m
@@ -664,6 +723,26 @@ instructions context es = case es of
               pe <- effect context e
               fmap (pe :) (instructions (noting context [e]) (next : rest))
          in together <> apart
+  -- Objects an instruction binds for the ones after it to call "those": "Attacking
+  -- creatures you control get +X/+0 until end of turn, ... Sacrifice those
+  -- creatures at the beginning of the next end step." (Tears of Rage). Only a
+  -- change to them follows the binding.
+  Effect.BindObjects b : Effect.ModifyTarget m : rest
+    | ModifyTarget.ref m == ObjectRef.InSlot (BindObjects.slot b) ->
+        instructions context {Target.bound = Map.insert (BindObjects.slot b) (Text.pack "those creatures") (Target.bound context)} (Effect.ModifyTarget m {ModifyTarget.ref = BindObjects.objects b} : rest)
+  -- A delayed trigger the instruction arms (CR 603.7), worded by the ability
+  -- it names: "Sacrifice those creatures at the beginning of the next end step."
+  e@(Effect.ArmDelayedTrigger a) : rest
+    | ArmDelayedTrigger.onset a == Onset.Immediately,
+      Maybe.isNothing (ArmDelayedTrigger.duration a),
+      Maybe.isNothing (ArmDelayedTrigger.ability a),
+      Maybe.isNothing (ArmDelayedTrigger.boon a),
+      Just t <- Map.lookup (ArmDelayedTrigger.name a) (Target.delayed context),
+      TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))) <- TriggeredAbility.condition t -> do
+        stated <- modal context (TriggeredAbility.modal t)
+        body <- Foldable.toList (Text.stripSuffix (Text.pack ".") stated)
+        let p = Predicate.MkPredicate Nothing (Prose.decapitalise body <> Text.pack " at the beginning of the next end step") [] [] Nothing False
+        fmap (p :) (instructions (noting context [e]) rest)
   -- A number bound for the move that follows it: "put a creature card with
   -- mana value equal to the number of charge counters on this artifact from
   -- your hand onto the battlefield" (Aether Vial). Free: the move alone, below.
@@ -678,6 +757,12 @@ instructions context es = case es of
   e : rest -> do
     p <- effect context e
     fmap (p :) (instructions (noting context [e]) rest)
+
+-- | Whether the instruction adds mana restricted in how it is spent.
+isRestrictedMana :: Effect.Effect card ability -> Bool
+isRestrictedMana e = case e of
+  Effect.AddMana a -> Maybe.isJust (ManaAddition.restriction a)
+  _ -> False
 
 -- | The context once these instructions have named their objects.
 noting :: Target.Context -> [Effect.Effect Card.Card ability] -> Target.Context
@@ -836,7 +921,8 @@ modified context m more = do
   let distributed = case ModifyTarget.ref m of
         ObjectRef.InSlot _ -> Target.number who == Filter.Plural
         _ -> False
-  (change', defined) <- Continuous.modifications Continuous.Created (Target.number who) distributed context (ModifyTarget.modification m : more)
+  (change', defined) <-
+    Continuous.modifications Continuous.Created (Target.number who) distributed context (ModifyTarget.modification m : more)
   -- Objects a change to power and toughness reaches again get "an
   -- additional" one: "That creature gets an additional +4/+4" (Wild Might).
   -- Free for some of the objects an earlier change reached: "Creatures that
@@ -907,7 +993,22 @@ modified context m more = do
 followedBy :: Target.Context -> Text.Text -> Text.Text -> [Text.Text]
 followedBy context text next =
   let named = Text.isPrefixOf (Target.self context) next
-   in fmap (\separator -> text <> separator <> next) (Target.breaks context) <> [text <> Text.pack " Then " <> (if named then next else Prose.decapitalise next)]
+   in fmap (\separator -> text <> separator <> next) (Target.breaks context)
+        <> [text <> Text.pack " Then " <> (if named then next else Prose.decapitalise next)]
+        -- Free: an imperative after another player's instruction, joined by
+        -- "and you" (Sword of Feast and Famine's "that player discards a card
+        -- and you untap all lands you control").
+        <> do
+          Monad.guard (Text.isPrefixOf (Text.pack "That player ") text && not (any (\opening -> Text.isPrefixOf (Text.pack opening) next) ["You ", "That ", "It ", "Then "]))
+          Just body <- [Text.stripSuffix (Text.pack ".") text]
+          Monad.guard (not (Text.isInfixOf (Text.pack ". ") body))
+          [body <> Text.pack " and you " <> Prose.decapitalise next]
+        -- Free: a "may" of you after an instruction of you, one sentence
+        -- (Sword of Light and Shadow's "You gain 3 life and you may return").
+        <> do
+          Monad.guard (Text.isPrefixOf (Text.pack "You ") text && Text.isPrefixOf (Text.pack "You may ") next)
+          Just body <- [Text.stripSuffix (Text.pack ".") text]
+          [body <> Text.pack " and " <> Prose.decapitalise next]
 
 -- | Mana added by consecutive instructions, as Oracle text adds it in one:
 -- "Add {C}{C}." (Sol Ring).
@@ -1298,7 +1399,7 @@ effect context e = case e of
   Effect.Ante {} -> []
   Effect.PutSticker {} -> []
   Effect.Shuffle {} -> []
-  Effect.OfferCast {} -> []
+  Effect.OfferCast o -> Object.offeredCopy o
   Effect.OfferNamedCopy {} -> []
   Effect.OfferNotedCopy {} -> []
   Effect.GrantPlayFromExile {} -> []

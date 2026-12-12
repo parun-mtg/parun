@@ -50,7 +50,6 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.StoredEffects as StoredEffects
-import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
 -- CR 506.4d: "A permanent that's both a blocking creature and a planeswalker
@@ -1066,17 +1065,6 @@ runToTurnStep turn phase answer gs0 =
           then g
           else go (n - 1) (snd (Engine.runGamePure answer g Engine.runStep))
    in go 64 gs0
-
--- Are all of these permanents tapped? What a test asks of the Forests to see CR
--- 508.1j's payment: it spends exactly what tapping them produced, so the pool is
--- empty again afterwards and the tapped lands are the payment's only trace.
-allTapped :: [ObjectId.ObjectId] -> GameState.GameState -> Bool
-allTapped oids gs = all (\oid -> CombatEffectSpec.tapStateOf oid gs == Just TapState.Tapped) oids
-
--- The complement, and NOT `not . allTapped`: a payment that tapped one Forest of
--- two would satisfy that, and what these cases assert is that nothing was spent.
-allUntapped :: [ObjectId.ObjectId] -> GameState.GameState -> Bool
-allUntapped oids gs = all (\oid -> CombatEffectSpec.tapStateOf oid gs == Just TapState.Untapped) oids
 
 -- How many of these permanents are still on the battlefield. What a test asks of
 -- the lands to see a NON-MANA payment: a sacrificed land is gone (CR 701.21a),

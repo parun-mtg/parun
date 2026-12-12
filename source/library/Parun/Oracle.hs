@@ -14,6 +14,7 @@ module Parun.Oracle where
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
@@ -37,11 +38,14 @@ import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
+import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostChoice as CostChoice
@@ -51,11 +55,15 @@ import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.DeckLimit as DeckLimit
 import qualified Parun.Types.DuringPhase as DuringPhase
+import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.Modal as Modal
+import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
@@ -66,6 +74,7 @@ import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
@@ -167,6 +176,7 @@ data Kind
   | CombatRestriction
   | PlayerRule
   | Spell
+  | CastingRestriction
   | Activated
   | Triggered
   | DeckLimit
@@ -196,11 +206,20 @@ described face =
         (one, _) <- Target.described context slot' <> Target.described context slot' {TargetSlot.filter = Nothing}
         -- Free: a later reference may be "that creature" (Unstable Mutation).
         [word <> Text.pack " " <> one, Text.pack "that " <> one]
-      context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face))}
+      context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face)), Target.delayed = Face.delayedAbilities face}
       -- A printed loyalty (CR 306.5a) or vanguard modifier (CR 313.6, CR
       -- 313.7) is no Oracle text, as power is not.
-      rest = face {Face.loyalty = Nothing, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.costReductions = []}
+      rest = face {Face.loyalty = Nothing, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.costReductions = [], Face.castingRestrictions = [], Face.delayedAbilities = if Set.isSubsetOf (Map.keysSet (Face.delayedAbilities face)) armed then Map.empty else Face.delayedAbilities face}
       subtypes = Set.fromList (TypeLine.subtypes (Face.typeLine face))
+      -- The delayed abilities the spell's own instructions arm, which they word.
+      armed =
+        Set.fromList
+          ( do
+              mode <- Foldable.toList (Modal.modes (Face.spell face))
+              clause <- Foldable.toList (Mode.clauses mode)
+              Effect.ArmDelayedTrigger a <- Foldable.toList (Clause.effects clause)
+              [ArmDelayedTrigger.name a]
+          )
       unread = rest /= Face.Oracle.bare (Face.name face) (Face.oracleText face) (Face.manaCost face) (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) Map.empty
       -- Free for fathomless descent on a spell: printed (Terror Tide).
       spell = Monad.guard (Face.spell face /= Face.defaultSpell) *> [spellText]
@@ -225,7 +244,8 @@ described face =
         <> each CombatRestriction (Continuous.attackRequirement context attached (Face.enchant face)) (Face.attackRequirements face)
         <> each PlayerRule (Continuous.playerRule context) (Face.playerAbilities face)
         <> grouped Spell (Face.spell face) spell
-        <> each Activated (activated context) (Face.activatedAbilities face)
+        <> each Activated (activated context context) (Face.activatedAbilities face)
+        <> each CastingRestriction castingRestriction (Face.castingRestrictions face)
         <> each Triggered (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face)))) (Face.triggeredAbilities face)
         <> each DeckLimit (deckLimit self) (Maybe.maybeToList (Face.deckLimit face))
         <> (Monad.guard unread *> [MkDescribed Unread (show rest) []])
@@ -305,7 +325,35 @@ deckLimit self limit =
 -- | What an ability of the card named `self` renders in, `host` being what an
 -- aura's or equipment's ability calls the object it is attached to.
 contextOf :: Text.Text -> [Text.Text] -> Target.Context
-contextOf self host = Target.MkContext self Map.empty (Keyword.keywordWord self) [Text.pack " "] Map.empty [] [] [] [] [] host self []
+contextOf self host = Target.MkContext self Map.empty (Keyword.keywordWord self) [Text.pack " "] Map.empty [] [] [] [] [] host self [] grantedText Map.empty
+
+-- | "Cast this spell only during the declare attackers step." (CR 601.3,
+-- CR 507.1): any other restriction on casting is not spelled out here.
+castingRestriction :: CastingRestriction.CastingRestriction -> [Text.Text]
+castingRestriction r = case r of
+  CastingRestriction.DuringPhase (DuringPhase.MkDuringPhase (PhaseSelector.Step (Phase.Combat CombatStep.DeclareAttackers)) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))) ->
+    [Text.pack "Cast this spell only during the declare attackers step."]
+  _ -> []
+
+-- | An ability a permanent grants, as the quoted words give it: its own
+-- effect names the object granted it "this creature", where a cost names the
+-- granting permanent (CR 113.3d). A static, replacement or other granted
+-- ability is not spelled out here.
+grantedText :: Target.Context -> GrantedAbility.GrantedAbility Card.Card -> [Text.Text]
+grantedText context a =
+  let isDamage c = case c of
+        TriggerCondition.DealsDamage _ -> True
+        _ -> False
+      isUnattach c = case c of
+        CostComponent.Unattach _ -> True
+        _ -> False
+      this = context {Target.self = Text.pack "this creature", Target.earlier = [], Target.pumped = [], Target.flips = [], Target.made = [], Target.bound = Map.empty, Target.owned = []}
+   in case a of
+        -- Only the grants whose words are checked against a card are spelled
+        -- out: a creature's damage, and the cost of unattaching the granter.
+        GrantedAbility.Triggered t | isDamage (TriggeredAbility.condition t) -> filter (Text.isPrefixOf (Text.pack "Whenever this creature deals damage,")) (triggered this True t)
+        GrantedAbility.Activated ab | any isUnattach (Cost.Type.components (ActivatedAbility.cost ab)) -> activated context this ab
+        _ -> []
 
 -- | A triggered ability: "[When/Whenever/At] [trigger event], [effect]" (CR
 -- 603.1), the effect calling the source "it" once the event has named it
@@ -385,8 +433,8 @@ trailingWord effect =
 -- Triskelion), or by its name again (Inferno Fist's "This Aura deals"). Only an
 -- ability its controller activates renders yet: a condition, a named or
 -- keyword ability, or a bound on X is not spelled out here.
-activated :: Target.Context -> ActivatedAbility.ActivatedAbility Card.Card Continuous.Ability -> [Text.Text]
-activated context a
+activated :: Target.Context -> Target.Context -> ActivatedAbility.ActivatedAbility Card.Card Continuous.Ability -> [Text.Text]
+activated context effects a
   | null (ActivatedAbility.maximumX a),
     Maybe.isNothing (ActivatedAbility.definedX a),
     ActivatedAbility.activator a == Activator.Related PlayerRelation.You,
@@ -403,7 +451,7 @@ activated context a
             Monad.guard (null choices || not (null components) || maybe False (not . null . ManaCost.unwrap) (Cost.Type.mana (ActivatedAbility.cost a)))
             [printed]
           cost = Text.intercalate (Text.pack ", ") (shared <> choices)
-      after <- if any Cost.namesSelf components then [context {Target.self = Text.pack "it"}, context] else [context]
+      after <- if any Cost.namesSelf components then [effects {Target.self = Text.pack "it"}, effects] else [effects]
       effect <- Effect.modal after (ActivatedAbility.modal a)
       rider <- case ActivatedAbility.restrictions a of
         [] -> [Text.empty]
