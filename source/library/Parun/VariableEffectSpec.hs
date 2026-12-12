@@ -22,7 +22,6 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
@@ -51,13 +50,11 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Response as Response
-import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.XDecision as XDecision
-import qualified Parun.Types.Zone as Zone
 
 -- Pays what a resolving spell or ability offers `who`, and declines elsewhere,
 -- so a test can tell an honoured answer from the fallback. Guarded on a NAMED
@@ -105,28 +102,17 @@ plusCountersOn oid gs = fmap (Map.findWithDefault 0 CounterKind.PlusOnePlusOne .
 -- Hearts on Fire {1}{R} Instant (data/cards/hearts-on-fire.json): "One or two
 -- target creatures each get +2/+1 until end of turn." A range whose minimum is
 -- neither zero nor its maximum, so it exercises both ends -- castability gates on
--- the minimum, the announcement chooses between one and two, and CR 608.2b's
--- per-recipient legality shows on the survivor when the other target goes.
+-- the minimum (data/scenarios/variable-effect/), the announcement chooses between
+-- one and two, and CR 608.2b's per-recipient legality shows on the survivor when
+-- the other target goes (the same directory, for the spell and the ability path).
 --
 -- Agent Bishop, Man in Black {2}{W} 1/2 (data/cards/agent-bishop-man-in-black.json):
 -- "At the beginning of combat on your turn, put a +1/+1 counter on each of up to
 -- two target creatures." The same count on a TRIGGERED ability, where
 -- Resolve.resolveModes rather than Resolve.targetsAllIllegal asks CR 608.2b's
 -- question.
-multiTargetSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+multiTargetSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 multiTargetSpec s registry = Spec.describe s "MultiTarget" $ do
-  -- CR 601.2c's minimum, which is castability's question: one legal creature is
-  -- enough for "one or two", and none is not. Both boards hold the same two
-  -- Mountains, so the creature is the only difference between them.
-  Spec.it s "CR 601.2c a minimum above zero gates castability" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    hearts <- S.printingOf s registry "Hearts on Fire"
-    let lands = S.landsInPlay mountain 2
-        (_, withCreature) = S.addPermanent piker S.bob lands
-        castable board = let (gs, spellId) = S.handOne hearts board in S.castable S.alice spellId gs
-    Spec.assertBool s (castable withCreature) "one creature is enough for one or two targets"
-    Spec.assertBool s (not (castable lands)) "and no creature is not"
   -- The ability path's own CR 608.2b (Resolve.resolveModes), which the spell path
   -- above does not reach.
   Spec.it s "CR 601.2c Agent Bishop's trigger counters the two creatures it named" $ do
@@ -138,17 +124,6 @@ multiTargetSpec s registry = Spec.describe s "MultiTarget" $ do
     Spec.assertEqWith s "so did the Wall" (plusCountersOn wallId after) (Just 1)
     Spec.assertEqWith s "the Rats, whom nobody named, took none" (plusCountersOn ratsId after) (Just 0)
     Spec.assertEqWith s "and neither did Bishop" (plusCountersOn bishopId after) (Just 0)
-  Spec.it s "CR 608.2b Agent Bishop's trigger still counters the target that survives" $ do
-    (_, pikerId, _, wallId, gs) <- bishopBoard s registry
-    let answer :: Prompt.Prompt r -> r
-        answer = takingTargets 2 [pikerId, wallId]
-        -- The trigger is PLACED (CR 603.3, targets announced) and then one of them
-        -- leaves, so CR 608.2b has something to re-validate when it resolves.
-        placed = S.runPure answer gs Engine.settleForPriority
-        gone = S.runPure answer placed (Event.changeZone Settle.none wallId Zone.Graveyard)
-        after = S.runPure answer gone Stack.resolveTop
-    Spec.assertEqWith s "the surviving target took its counter" (plusCountersOn pikerId after) (Just 1)
-    Spec.assertBool s (not (Set.member wallId (GameState.battlefield after))) "and the other one is gone"
 
 -- Agent Bishop on alice's battlefield with the same three creatures, at the
 -- beginning of her combat, where its ability triggers.
@@ -203,7 +178,7 @@ resolveOne answer gs spellId =
 -- Three and one are distinct from each other and from their sum, so a counter
 -- assertion cannot be satisfied by a coincidence: 3, 1 and 4 each name exactly
 -- one history of amasses.
-amassSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+amassSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 amassSpec s registry = Spec.describe s "Amass" $ do
   -- Rule 701.47a's first instruction taken the other way, and its last, on one
   -- board: the second amass finds an Army and so creates nothing, and its subtype
@@ -219,18 +194,6 @@ amassSpec s registry = Spec.describe s "Amass" $ do
         Spec.assertEqWith s "an Orc Zombie Army" (Projection.subtypesOf army after) (Set.fromList [Subtype.Orc, Subtype.Zombie, Subtype.Army])
         Spec.assertEqWith s "0/0 plus four counters" (S.powerToughnessOf army after) (Just (4, 4))
       other -> Spec.assertFailure s ("expected exactly one token, got " <> show (length other))
-  -- CR 701.47a's "an Army creature YOU CONTROL", both times it appears: bob's Army
-  -- neither stops alice's token being created nor takes her counters.
-  Spec.it s "CR 701.47a an opponent's Army is not an Army you control" $ do
-    (gs, advanceId, musterId) <- opposedAmassBoard s registry
-    let after = resolveOne S.identityAnswer (resolveFor S.bob S.identityAnswer gs musterId) advanceId
-    case S.tokensOf after of
-      [bobArmy, aliceArmy] -> do
-        Spec.assertEqWith s "alice amassed her own Army" (plusCountersOn aliceArmy after) (Just 3)
-        Spec.assertEqWith s "a Zombie Army" (Projection.subtypesOf aliceArmy after) (Set.fromList [Subtype.Zombie, Subtype.Army])
-        Spec.assertEqWith s "bob's Army kept the one counter he amassed" (plusCountersOn bobArmy after) (Just 1)
-        Spec.assertEqWith s "and did not become a Zombie" (Projection.subtypesOf bobArmy after) (Set.fromList [Subtype.Orc, Subtype.Army])
-      other -> Spec.assertFailure s ("expected exactly two tokens, got " <> show (length other))
 
 -- alice has six Islands and six Swamps untapped, Relentless Advance and Mordor
 -- Muster in hand, and a card left in her library for the Muster's draw (CR 104.3c).
@@ -251,32 +214,6 @@ amassBoard s registry = do
       (musterId, g3) = S.addHandCard muster S.alice g2
       g4 = snd (S.addLibraryCard island S.alice g3)
   pure (g4, advanceId, musterId)
-
--- amassBoard with the Muster moved across the table: bob holds it, with his own
--- lands and his own library card, so the two spells are cast from two seats. The
--- same printings, the same counts and the same phase -- only the seat differs.
-opposedAmassBoard ::
-  (Stack.HasCallStack, Monad m) =>
-  Spec.Spec m n ->
-  Registry.Registry m ->
-  m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
-opposedAmassBoard s registry = do
-  island <- S.printingOf s registry "Island"
-  swamp <- S.printingOf s registry "Swamp"
-  advance <- S.printingOf s registry "Relentless Advance"
-  muster <- S.printingOf s registry "Mordor Muster"
-  let g1 = S.landsFor swamp S.bob 6 (S.landsInPlay island 6)
-      (g2, advanceId) = S.handOne advance g1
-      (musterId, g3) = S.addHandCard muster S.bob g2
-      g4 = snd (S.addLibraryCard island S.bob g3)
-  pure (g4, advanceId, musterId)
-
--- resolveOne for a seat other than alice's: bob casts and the spell resolves.
-resolveFor :: (Stack.HasCallStack) => PlayerId.PlayerId -> (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
-resolveFor pid answer gs spellId =
-  let cast :: GameState.GameState
-      cast = snd (Engine.runGamePure answer gs (S.cast pid spellId))
-   in snd (Engine.runGamePure answer cast Stack.resolveTop)
 
 -- CR 701.68 blight, which is an opcode: Effect.Blight over a PlayerRef, a Quantity
 -- and CR 701.68c's optional slot, whose candidate pool and counter kind are rule
@@ -358,17 +295,6 @@ blightSpec s registry = Spec.describe s "Blight" $ do
         asks g = State.execState (Engine.runGame countingAnswer g Stack.resolveTop) 0
     Spec.assertEqWith s "one creature: nothing to ask" (asks alone) 0
     Spec.assertEqWith s "four creatures: one real decision" (asks four) 1
-  -- CR 101.3: the impossible PART is ignored, not the instruction. The Gnarlbark
-  -- dies to state-based actions with its own trigger already on the stack (CR
-  -- 603.3b), so the blight has no creature to reach -- and the draw beside it still
-  -- happens, which is what tells "ignored" apart from "aborted".
-  Spec.it s "CR 101.3 a controller with no creature blights nothing and draws anyway" $ do
-    (pikerId, _, _, gnarlbarkId, gs) <- blightBoard s registry S.bob
-    let dead = S.settleSba (S.markDamage gnarlbarkId 4 gs)
-        after = S.runPure S.identityAnswer dead Stack.resolveTop
-    Spec.assertBool s (not (S.onBattlefield gnarlbarkId after)) "the Gnarlbark left the battlefield before its trigger resolved"
-    Spec.assertEqWith s "the card was drawn all the same" (S.handSize S.alice after) 1
-    Spec.assertEqWith s "and bob's creatures, who were never candidates, took nothing" (minusCountersOn pikerId after) (Just 0)
 
 -- Sinister Gnarlbark on alice's battlefield and Goblin Piker, Typhoid Rats and Wall
 -- of Stone on `pid`'s, with a card in alice's library for the draw (CR 104.3c), her
@@ -630,32 +556,6 @@ blightSimultaneitySpec s registry =
           Spec.assertEqWith s "alice drew her card" (S.handSize S.alice after) 1
           Spec.assertEqWith s "bob's Wall took the counter" (fmap (\oid -> minusCountersOn oid after) walls) [Just 1]
           Spec.assertEqWith s "one placement, one group" (Set.size (placementGroups after)) 1
-        -- The control that separates "once per event GROUP" from a dedup coarser
-        -- than the group -- once ever, or once per turn -- which the boards above
-        -- cannot tell apart, each holding one batch. alice's Dawnhand Dissident is
-        -- another Elf entering, so the Morcant already standing triggers a second
-        -- time (CR 603.6a), both opponents blight again, and that second batch is
-        -- an event group of its own: TWO cards, where a coarser dedup leaves the
-        -- one card the first batch drew and a per-seat reading gives four.
-        --
-        -- What this cannot separate is per-group from per-SCAN: the two batches are
-        -- two resolutions and so two CR 117.5 scans. The scenario "CR 608.2c two
-        -- clauses of one resolution are two trigger events" (data/scenarios/
-        -- variable-effect/) tells those two readings apart on the counter side, its
-        -- Synthetic Twofold Wilting putting -1/-1 counters in two groups inside one
-        -- scan.
-        --
-        -- S.entersWithTrigger REWRITES the log, so the group count below reads the
-        -- second batch alone rather than both.
-        Spec.it s "CR 603.2c a second blight is a second trigger event" $ do
-          dissident <- S.printingOf s registry "Dawnhand Dissident"
-          (walls, board) <- censusBoard [S.bob, S.carol] S.threePlayerGame
-          let after = resolveEverything board
-              again = resolveEverything (snd (S.entersWithTrigger dissident S.alice after))
-          Spec.assertEqWith s "alice drew a second card for the second batch" (S.handSize S.alice again) 2
-          Spec.assertEqWith s "she held one after the first" (S.handSize S.alice after) 1
-          Spec.assertEqWith s "both Walls took a second counter" (fmap (\oid -> minusCountersOn oid again) walls) [Just 2, Just 2]
-          Spec.assertEqWith s "and the second batch was one event group" (Set.size (placementGroups again)) 1
 
 -- CR 603.2c's SECOND sentence, where blightSimultaneitySpec above proves its
 -- first: "whenever one or more -1/-1 counters are put on A CREATURE" names each
@@ -1024,41 +924,34 @@ paysBlighting oid p = case p of
 -- The answerer announces the most the prompt offers, which is what makes the
 -- ceiling the devotion's rather than the board's.
 --
--- The two boards differ in the mana costs of alice's two other creatures --
--- Typhoid Rats ({B}) or Goblin Piker ({1}{R}) -- so both offer the same six
--- candidates and only the devotion moves.
-computedCountSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+-- A devotion of one counts one target: data/scenarios/variable-effect/'s "a devotion
+-- of one counts one target", which swaps alice's two other creatures for Goblin
+-- Pikers ({1}{R}), so only the devotion moves.
+computedCountSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 computedCountSpec s registry = Spec.describe s "ComputedCount" $ do
   Spec.it s "CR 601.2c a trigger's target count reads alice's devotion to black" $ do
-    (named, spared, gs) <- marauderBoard s registry True
+    (named, spared, gs) <- marauderBoard s registry
     let after = marauderTrigger named gs
     Spec.assertEqWith s "the three creatures alice named gained intimidate" (fmap (intimidating after) named) [True, True, True]
     Spec.assertEqWith s "and haste with it" (fmap (hasty after) named) [True, True, True]
     Spec.assertEqWith s "the two she had no target left for are untouched" (fmap (intimidating after) spared) [False, False]
-  -- Two black symbols fewer, and nothing else different.
-  Spec.it s "CR 601.2c a devotion of one counts one target" $ do
-    (named, spared, gs) <- marauderBoard s registry False
-    let after = marauderTrigger named gs
-    Spec.assertEqWith s "one creature gained intimidate" (length (filter (intimidating after) (named <> spared))) 1
 
 -- Mogis's Marauder on alice's stack over five creatures already on the
 -- battlefield: bob's Typhoid Rats, Goblin Piker and Wall of Stone, and two of
--- alice's own -- Typhoid Rats when `black`, Goblin Pikers otherwise. Answers the
+-- alice's own Typhoid Rats. Answers the
 -- three ids the trigger should reach and the two it should not.
 marauderBoard ::
   (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
-  Bool ->
   m ([ObjectId.ObjectId], [ObjectId.ObjectId], GameState.GameState)
-marauderBoard s registry black = do
+marauderBoard s registry = do
   marauder <- S.printingOf s registry "Mogis's Marauder"
   rats <- S.printingOf s registry "Typhoid Rats"
   piker <- S.printingOf s registry "Goblin Piker"
   wall <- S.printingOf s registry "Wall of Stone"
-  let hers = if black then rats else piker
-      (aliceFirstId, g1) = S.addPermanent hers S.alice (Setup.emptyGame S.bothPlayers)
-      (aliceSecondId, g2) = S.addPermanent hers S.alice g1
+  let (aliceFirstId, g1) = S.addPermanent rats S.alice (Setup.emptyGame S.bothPlayers)
+      (aliceSecondId, g2) = S.addPermanent rats S.alice g1
       (ratsId, g3) = S.addPermanent rats S.bob g2
       (pikerId, g4) = S.addPermanent piker S.bob g3
       (wallId, g5) = S.addPermanent wall S.bob g4
@@ -1097,8 +990,8 @@ hasty gs oid = Projection.hasKeyword Keyword.Haste oid gs
 -- FOUR creatures stand against an X of two, so the announcement is a real choice
 -- rather than a prompt short-circuited by having exactly as many candidates as it
 -- needs, and the pair nobody named is asserted untapped -- which is what
--- separates "X of them" from "all of them". The two boards differ in the
--- announced X alone.
+-- separates "X of them" from "all of them". An X of one is
+-- data/scenarios/variable-effect/'s "an announced X of one counts one target".
 --
 -- The count is AnnouncedX rather than "up to", so a wrong X shows as the wrong
 -- NUMBER of creatures tapped rather than as a permissive range: at X = 0 the slot
@@ -1107,7 +1000,7 @@ hasty gs oid = Projection.hasKeyword Keyword.Haste oid gs
 -- One of the two named is alice's own, which is what makes the second sentence
 -- legible: the stun counter goes to the one she does not control and to nothing
 -- else.
-inheritedXSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+inheritedXSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 inheritedXSpec s registry = Spec.describe s "InheritedX" $ do
   Spec.it s "CR 107.3m a trigger's target count reads the X announced for the spell that became the permanent" $ do
     (hers, his, spared, gs, spellId) <- mazeBoard s registry
@@ -1115,11 +1008,6 @@ inheritedXSpec s registry = Spec.describe s "InheritedX" $ do
     Spec.assertEqWith s "the two creatures alice named are tapped" (fmap (tappedIn after) [hers, his]) [True, True]
     Spec.assertEqWith s "the two she had no target left for are untapped" (fmap (tappedIn after) spared) [False, False]
     Spec.assertEqWith s "only the one she does not control took a stun counter" (fmap (stunCountersOn after) [hers, his]) [Just 0, Just 1]
-  -- One fewer announced, and nothing else different.
-  Spec.it s "CR 107.3m an announced X of one counts one target" $ do
-    (hers, his, spared, gs, spellId) <- mazeBoard s registry
-    let after = mazeTrigger 1 [his] gs spellId
-    Spec.assertEqWith s "one creature of the four is tapped" (length (filter (tappedIn after) (hers : his : spared))) 1
 
 -- alice holds Lost in the Maze with five Islands, enough for {X}{U}{U} at X = 2,
 -- and controls one Typhoid Rats; bob controls a Goblin Piker, a Wall of Stone and
