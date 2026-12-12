@@ -1417,8 +1417,8 @@ effectChildren c effect = case effect of
   Effect.RerollStoredResults named -> fmap Effect.RerollStoredResults (onSlot c named)
   Effect.FlipCoin (FlipCoin.MkFlipCoin count reading named misses flipper each) ->
     fmap Effect.FlipCoin (FlipCoin.MkFlipCoin <$> (case count of FlipCount.Coins coins -> FlipCount.Coins <$> onQuantity c coins; FlipCount.UntilLoss stop -> pure (FlipCount.UntilLoss stop)) <*> pure reading <*> onSlot c named <*> traverse (onSlot c) misses <*> onPlayer c flipper <*> traverse (onObjectRef c) each)
-  Effect.Guess (Guess.MkGuess subject named guesser proposition right) ->
-    fmap Effect.Guess (Guess.MkGuess <$> onObjectRef c subject <*> onSlot c named <*> onPlayer c guesser <*> onFilter c proposition <*> onSlot c right)
+  Effect.Guess (Guess.MkGuess subject over named guesser proposition right) ->
+    fmap Effect.Guess (Guess.MkGuess <$> onObjectRef c subject <*> pure over <*> onSlot c named <*> onPlayer c guesser <*> onFilter c proposition <*> onSlot c right)
   Effect.ExileHandThenDraw -> pure effect
   Effect.Note {} -> pure effect
   Effect.Proliferate targeted ->

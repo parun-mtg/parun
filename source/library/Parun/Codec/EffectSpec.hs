@@ -148,6 +148,7 @@ import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.Guess as Guess
+import qualified Parun.Types.GuessOver as GuessOver
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
@@ -806,7 +807,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.Fateseal (PlayerQuantity.MkPlayerQuantity (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 2)))
       " {\"type\":\"Fateseal\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":2}}} "
-  -- Master of Predicaments' guess, its payload Parun.Codec.GuessSpec's.
+  -- A guess over any card, its payload Parun.Codec.GuessSpec's.
   Spec.it s "Guess" $
     Common.assertJsonCodec
       s
@@ -815,13 +816,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       ( Effect.Guess
           Guess.MkGuess
             { Guess.subject = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "card")),
+              Guess.over = GuessOver.AnyCard,
               Guess.slot = SlotName.MkSlotName (Text.pack "chosen"),
               Guess.guesser = PlayerRef.Relative PlayerRelation.You,
               Guess.proposition = Filter.And [],
               Guess.right = SlotName.MkSlotName (Text.pack "right")
             }
       )
-      " {\"type\":\"Guess\",\"value\":{\"guesser\":{\"type\":\"Relative\",\"value\":\"You\"},\"proposition\":{\"type\":\"And\",\"value\":[]},\"right\":\"right\",\"slot\":\"chosen\",\"subject\":{\"type\":\"InSlot\",\"value\":\"card\"}}} "
+      " {\"type\":\"Guess\",\"value\":{\"guesser\":{\"type\":\"Relative\",\"value\":\"You\"},\"over\":\"AnyCard\",\"proposition\":{\"type\":\"And\",\"value\":[]},\"right\":\"right\",\"slot\":\"chosen\",\"subject\":{\"type\":\"InSlot\",\"value\":\"card\"}}} "
   -- Pulling Teeth's "Clash with an opponent". The payload is the slot the outcome
   -- is bound at and nothing else: rule 701.30b fixes who clashes, and which
   -- opponent is chosen as the effect applies.

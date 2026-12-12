@@ -69,6 +69,7 @@
                             "type": "InSlot",
                             "value": "thatPlayer"
                           },
+                          "over": "TheCard",
                           "proposition": {
                             "type": "Measures",
                             "value": {

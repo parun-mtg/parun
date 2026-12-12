@@ -358,7 +358,7 @@ sourceFramed framing = case framing of
   CardSpec.InTargetSlot -> True
   CardSpec.MintedTargetSlot -> True
   CardSpec.SearchFramed -> True
-  CardSpec.MillTallyFramed -> True
+  CardSpec.ResolvedMatchFramed -> True
   CardSpec.HandSweepFramed -> True
   CardSpec.ClauseGateFramed -> True
   CardSpec.RepeatGateFramed -> True
@@ -1335,7 +1335,8 @@ hasChosenNameTag = Text.pack "HasChosenName"
 
 -- How many CR 201.4 chosen-name atoms this card carries inside one of the
 -- ADMITTED positions -- a CR 701.23 search's filter, a CR 701.17 mill's tally,
--- an EFFECT's ObjectRef, a mode's target slot, a player effect's own Filter,
+-- a guess's proposition, an EFFECT's ObjectRef, a mode's target slot, a player
+-- effect's own Filter,
 -- printed or stored, a static ability's affected set (Projection.affectedContext),
 -- a mode clause's own "if", which Parun.Engine.Resolve.gateHolds reads through
 -- Resolve.Slots.effectContext, a trigger condition's own Filter, which
@@ -1361,7 +1362,7 @@ hasChosenNameTag = Text.pack "HasChosenName"
 -- fact answer. Widen it when a card wants one of them.
 hasChosenNameCounts :: CardSpec.Surveyed -> (Int, Int)
 hasChosenNameCounts card =
-  let total wanted = sum (fmap (\(_, f) -> filterAtoms hasChosenNameTag f) (filter (\(framing, _) -> elem framing [CardSpec.SearchFramed, CardSpec.MillTallyFramed, CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.PlayerEffectFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.AffectedSetFramed, CardSpec.ClauseGateFramed, CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed, CardSpec.ReplacementRowFramed] == wanted) (CardSpec.surveyedFilters card)))
+  let total wanted = sum (fmap (\(_, f) -> filterAtoms hasChosenNameTag f) (filter (\(framing, _) -> elem framing [CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.PlayerEffectFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.AffectedSetFramed, CardSpec.ClauseGateFramed, CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed, CardSpec.ReplacementRowFramed] == wanted) (CardSpec.surveyedFilters card)))
    in (total True, total False)
 
 -- CR 201.4's chosen name is answerable only where Filter.Context.sourceChosenNames
@@ -1954,7 +1955,7 @@ yourCommanderOffends card =
 -- is a silent True. The second number is the offence.
 boundCreatureTypeCounts :: CardSpec.Surveyed -> (Int, Int)
 boundCreatureTypeCounts card =
-  let total wanted = sum (fmap (\(_, f) -> boundCreatureTypeAtoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.MillTallyFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.InTargetSlot, CardSpec.SlotPoolFramed, CardSpec.ChosenEntryHostFramed] == wanted) (CardSpec.surveyedFilters card)))
+  let total wanted = sum (fmap (\(_, f) -> boundCreatureTypeAtoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.InTargetSlot, CardSpec.SlotPoolFramed, CardSpec.ChosenEntryHostFramed] == wanted) (CardSpec.surveyedFilters card)))
       granted = grantedBoundColor (CardSpec.surveyedFace card)
    in (total True + granted, total False - granted)
 
@@ -1993,7 +1994,7 @@ ofBoundTag = Text.pack "OfBound"
 -- second number is the offence.
 ofBoundCounts :: CardSpec.Surveyed -> (Int, Int)
 ofBoundCounts card =
-  let total wanted = sum (fmap (\(_, f) -> filterAtoms ofBoundTag f) (filter (\(framing, _) -> elem framing [CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.MillTallyFramed, CardSpec.HandSweepFramed, CardSpec.AttachingHostFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.InTargetSlot] == wanted) (CardSpec.surveyedFilters card)))
+  let total wanted = sum (fmap (\(_, f) -> filterAtoms ofBoundTag f) (filter (\(framing, _) -> elem framing [CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.HandSweepFramed, CardSpec.AttachingHostFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.InTargetSlot] == wanted) (CardSpec.surveyedFilters card)))
    in (total True, total False)
 
 -- The atom outside those positions, or the traversal and the codec disagreeing
@@ -2018,7 +2019,7 @@ relatesToBoundAtoms hop = decodedAtoms "ControllerRelatesToBound" (\atom -> case
 -- this atom in (Simic Guildmage). The second number is the offence.
 hostRelatesToBoundCounts :: CardSpec.Surveyed -> (Int, Int)
 hostRelatesToBoundCounts card =
-  let total wanted = sum (fmap (\(_, f) -> relatesToBoundAtoms Hop.Host (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.AttachDestination, CardSpec.EntryAttachDestination, CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.MillTallyFramed, CardSpec.HandSweepFramed] == wanted) (CardSpec.surveyedFilters card)))
+  let total wanted = sum (fmap (\(_, f) -> relatesToBoundAtoms Hop.Host (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.AttachDestination, CardSpec.EntryAttachDestination, CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.HandSweepFramed] == wanted) (CardSpec.surveyedFilters card)))
    in (total True, total False)
 
 -- The atom outside those positions, or the traversal and the codec disagreeing
@@ -2764,6 +2765,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Cranial Extraction", 1), -- Lost Legacy's search
         ("The Rise of Sozin", 1), -- its chapter II's search
         ("Predict", 1), -- its own mill tally
+        ("Liar's Pendulum", 1), -- its guess's proposition
         ("Lammastide Weave", 1), -- its own mill tally
         ("Petra Sphinx", 1), -- the ObjectRef its move names
         ("Conundrum Sphinx", 1), -- the ObjectRef its move names
@@ -4575,7 +4577,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         (CardSpec.KeywordFramed, []),
         (CardSpec.SlotlessCostFramed, [bound]),
         (CardSpec.MintedTargetSlot, [bound]),
-        (CardSpec.MillTallyFramed, [bound]),
+        (CardSpec.ResolvedMatchFramed, [bound]),
         (CardSpec.HandSweepFramed, [bound]),
         (CardSpec.ClauseGateFramed, [bound]),
         (CardSpec.SlotPoolFramed, [bound]),

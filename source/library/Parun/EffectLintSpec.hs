@@ -1856,8 +1856,9 @@ effectObjectRefs effect =
         -- Urza's Bauble's "a card at random in target player's hand" and
         -- Deadbridge Chant's "a card at random in your graveyard" ask here.
         Effect.LookAt (LookAt.MkLookAt ref _ _) -> [([RandomInHand, RandomInGraveyard], ref)]
-        -- Master of Predicaments' "choose a card in your hand" asks here.
-        Effect.Guess (Guess.MkGuess subject _ _ _ _) -> [([CardInHand], subject)]
+        -- Master of Predicaments' "choose a card in your hand" asks here;
+        -- Liar's Pendulum's whole hand asks nothing.
+        Effect.Guess (Guess.MkGuess subject _ _ _ _ _) -> [([CardInHand], subject)]
         Effect.Scry {} -> []
         Effect.Surveil {} -> []
         Effect.Fateseal {} -> []

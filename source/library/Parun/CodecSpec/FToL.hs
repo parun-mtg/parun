@@ -43,6 +43,7 @@ import qualified Parun.Codec.GrantPlayFromExileSpec
 import qualified Parun.Codec.GrantZoneSpec
 import qualified Parun.Codec.GrantedAbilitySpec
 import qualified Parun.Codec.GraveyardOrderSpec
+import qualified Parun.Codec.GuessOverSpec
 import qualified Parun.Codec.GuessSpec
 import qualified Parun.Codec.HalfUnlockedSpec
 import qualified Parun.Codec.HandActionSpec
@@ -224,6 +225,7 @@ spec s = do
   Parun.Codec.LoggedEventSpec.spec s
   Parun.Codec.LookAtSpec.spec s
   Parun.Codec.GuessSpec.spec s
+  Parun.Codec.GuessOverSpec.spec s
   Parun.Codec.LookbackSpec.spec s
   Parun.Codec.LookedSpec.spec s
   Parun.Codec.LoopMembersSpec.spec s
