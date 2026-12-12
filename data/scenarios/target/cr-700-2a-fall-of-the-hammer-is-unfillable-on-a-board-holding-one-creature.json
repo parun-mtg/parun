@@ -1,0 +1,55 @@
+{
+  "description": "CR 700.2a Fall of the Hammer is unfillable on a board holding one creature",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "m1"
+          },
+          {
+            "card": "Mountain",
+            "label": "m2"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Fall of the Hammer",
+            "label": "hammer"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": []
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "alice",
+          "is": [
+            "Pass",
+            "ActivateManaAbility $m1",
+            "ActivateManaAbility $m2"
+          ]
+        }
+      }
+    }
+  ],
+  "note": "Each slot has the Piker as a candidate alone, but no announcement fills both (the victim must be another creature), so the cast is not offered; the --control twin adds bob's Typhoid Rats and the same spell off the same mana is offered."
+}

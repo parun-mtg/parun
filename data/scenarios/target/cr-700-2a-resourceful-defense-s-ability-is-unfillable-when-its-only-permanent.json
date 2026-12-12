@@ -1,0 +1,39 @@
+{
+  "description": "CR 700.2a Resourceful Defense's ability is unfillable when it is its controller's only permanent",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "WWWWW",
+        "battlefield": [
+          {
+            "card": "Resourceful Defense",
+            "label": "defense"
+          }
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "alice",
+          "is": [
+            "Pass"
+          ]
+        }
+      }
+    }
+  ],
+  "note": "The mana floats rather than coming from lands, since a land would be a second permanent its controller controls; the --control twin adds a Piker and the same ability off the same five mana is offered."
+}
