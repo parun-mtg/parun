@@ -211,7 +211,7 @@ counterOne settle before destination counterer source controller oid = do
           then pure Nothing
           else do
             (zone, position) <- destination
-            moved <- Core.changeZoneAttaching settle Nothing Set.empty oid zone position Nothing TapState.Untapped Map.empty (Just controller) Nothing Facing.FaceUp False CarryOver.NotCarried False Seq.empty
+            moved <- Core.changeZoneAttaching settle Nothing Set.empty oid zone position Nothing TapState.Untapped Map.empty (Just controller) Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
             if Seq.null moved
               then pure Nothing
               else do

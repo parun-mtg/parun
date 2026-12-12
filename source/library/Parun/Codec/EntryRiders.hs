@@ -36,6 +36,7 @@ codec abilityCodec = Fields.object $ do
   exiledFaceDown <- Fields.defaulted "exiledFaceDown" (EntryRiders.exiledFaceDown EntryRiders.defaultValue) Common.boolean EntryRiders.exiledFaceDown
   attachedTo <- Fields.defaulted "attachedTo" (EntryRiders.attachedTo EntryRiders.defaultValue) (Common.maybe EntryHost.codec) EntryRiders.attachedTo
   faceDown <- Fields.defaulted "faceDown" (EntryRiders.faceDown EntryRiders.defaultValue) (Common.maybe (FaceDownState.codec abilityCodec)) EntryRiders.faceDown
+  flipped <- Fields.defaulted "flipped" (EntryRiders.flipped EntryRiders.defaultValue) Common.boolean EntryRiders.flipped
   noted <- Fields.defaulted "noted" (EntryRiders.noted EntryRiders.defaultValue) Common.boolean EntryRiders.noted
   characteristics <- Fields.defaulted "characteristics" (EntryRiders.characteristics EntryRiders.defaultValue) (Common.seq (Modification.codec abilityCodec)) EntryRiders.characteristics
   pure
@@ -49,6 +50,7 @@ codec abilityCodec = Fields.object $ do
         EntryRiders.exiledFaceDown = exiledFaceDown,
         EntryRiders.attachedTo = attachedTo,
         EntryRiders.faceDown = faceDown,
+        EntryRiders.flipped = flipped,
         EntryRiders.noted = noted,
         EntryRiders.characteristics = characteristics
       }

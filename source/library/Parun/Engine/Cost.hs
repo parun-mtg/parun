@@ -9174,7 +9174,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
             linkPaidExiles pid paidFor oid component (foldMap Foldable.toList arrived)
             State.gets (\after -> bindFindable Binding.exiledCard after (foldMap Foldable.toList arrived))
           CostDestination.LibraryTop -> do
-            Foldable.for_ chosen (\c -> Event.changeZoneAttaching (ManaAbilityPerformer.settle perform) Nothing Set.empty c Zone.Library LibraryPosition.Top Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False CarryOver.NotCarried False Seq.empty)
+            Foldable.for_ chosen (\c -> Event.changeZoneAttaching (ManaAbilityPerformer.settle perform) Nothing Set.empty c Zone.Library LibraryPosition.Top Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty)
             pure bindsNothing
           CostDestination.LibraryBottom -> do
             Monad.void (Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\c -> (c, Zone.Library)) (Set.toAscList chosen)))
@@ -9632,7 +9632,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
       _ <- Event.changeZoneReturning (ManaAbilityPerformer.settle perform) oid Zone.Library
       pure bindsNothing
     CostDestination.LibraryTop -> do
-      _ <- Event.changeZoneAttaching (ManaAbilityPerformer.settle perform) Nothing Set.empty oid Zone.Library LibraryPosition.Top Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False CarryOver.NotCarried False Seq.empty
+      _ <- Event.changeZoneAttaching (ManaAbilityPerformer.settle perform) Nothing Set.empty oid Zone.Library LibraryPosition.Top Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
       pure bindsNothing
   -- CR 406.2's move again, for CHOSEN cards: the payer picks which, so this is a
   -- prompt. Elided only when forced, Sacrifice's elision.

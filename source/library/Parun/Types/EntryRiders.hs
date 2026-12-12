@@ -27,9 +27,9 @@ import qualified Parun.Types.TapState as TapState
 -- card can be returned tapped by one effect and untapped by another.
 --
 -- Each rider is meaningful only in the zone its own rule scopes it to, and every
--- other destination carries the default: `tapped`, `attacking`, `counters`,
--- `transformed` and `under` are battlefield-only (CR 110.5d, CR 508.4, CR
--- 122.6, CR 712.11a, CR 110.2a), `exiledFaceDown` is exile-only (CR 406.3),
+-- other destination carries the default: `tapped`, `flipped`, `attacking`,
+-- `counters`, `transformed` and `under` are battlefield-only (CR 110.5d, CR
+-- 508.4, CR 122.6, CR 712.11a, CR 110.2a), `exiledFaceDown` is exile-only (CR 406.3),
 -- and `faceDown` is battlefield-only (CR 708.3).
 -- A card stating one on the wrong zone states something nothing reads, which
 -- Parun.CardSpec lints.
@@ -246,6 +246,10 @@ data EntryRiders count ability = MkEntryRiders
     exiledFaceDown :: Bool,
     attachedTo :: Maybe EntryHost.EntryHost,
     faceDown :: Maybe (FaceDownState.FaceDownState ability),
+    -- | CR 110.5b: the permanent enters flipped (Homura, Human Ascendant's
+    -- "return it to the battlefield flipped"). Battlefield-only, read by
+    -- MoveToZone alone; Parun.EffectLintSpec fences both.
+    flipped :: Bool,
     -- | CR 707.14: note the card being moved, for a later "copy of the card
     -- with the noted name" (GameState.notedCards).
     noted :: Bool,
@@ -264,8 +268,8 @@ data EntryRiders count ability = MkEntryRiders
 -- 712.11 for the front face a
 -- double-faced card enters showing by default, CR 122.6 for the counters an
 -- object enters with, CR 110.2a for who it enters under, CR 406.3 for an exiled
--- card being kept face up, CR 110.5b for a permanent entering face up, CR
--- 611.2e for a permanent entering under no effect of the instruction's).
+-- card being kept face up, CR 110.5b for a permanent entering face up and
+-- unflipped, CR 611.2e for a permanent entering under no effect of the instruction's).
 defaultValue :: EntryRiders count ability
 defaultValue =
   MkEntryRiders
@@ -278,6 +282,7 @@ defaultValue =
       exiledFaceDown = False,
       attachedTo = Nothing,
       faceDown = Nothing,
+      flipped = False,
       noted = False,
       characteristics = Seq.empty
     }
