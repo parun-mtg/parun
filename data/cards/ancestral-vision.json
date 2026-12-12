@@ -1,6 +1,9 @@
 {
   "faces": [
     {
+      "colorIndicator": [
+        "Blue"
+      ],
       "keywords": [
         {
           "type": "Suspend",
