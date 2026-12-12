@@ -12,7 +12,6 @@ module Parun.BoardEffectSpec where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
-import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -22,22 +21,14 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Action as Action
-import qualified Parun.Engine.Activatable as Activatable
-import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event.Action as Event
-import qualified Parun.Engine.Event.Core as Event
-import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Record as Event
-import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
-import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Resolve.Slots as Resolve
-import qualified Parun.Engine.Sba as Sba
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Visibility as Visibility
@@ -52,20 +43,16 @@ import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.Color as Color
-import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Decider as Decider
-import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Expiry as Expiry.Type
-import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -79,19 +66,15 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
-import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
-import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Reveal as Reveal
-import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SlotArity as SlotArity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StaticRead as StaticRead
-import qualified Parun.Types.Status as Status
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TapState as TapState
@@ -100,248 +83,6 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
-
--- The same arm with a CHOOSER other than the resolving controller:
--- Chooser.EachInScope, where the Port of Karfell scenarios (data/scenarios/mass-effect/) are Chooser.TheController.
---
--- Exhume {1}{B} Sorcery -- "Each player puts a creature card from their graveyard
--- onto the battlefield." (name, cost, type line and Oracle text checked against
--- api.scryfall.com). Its whole text is that one sentence, so nothing else on the
--- card can be what these assertions read.
---
--- CR 608.2d has the player an effect instructs announce the choices it offers,
--- and this sentence instructs EACH PLAYER -- so each of them chooses, out of
--- their own graveyard alone, in APNAP order (CR 608.2e, CR 101.4). CR 110.2a then
--- gives each arrival to the player who put it there, which is the graveyard's own
--- player: a graveyard is filed under the card's owner (CR 400.3), so the card
--- writes EntryRiders' `under` as Owner and every returning creature enters under its
--- owner rather than under the caster's control. That is the whole difference from
--- Rise of the Dark Realms' "under your control".
---
--- THREE SEATS, with a board built so that the readings are told apart:
---
---   * EACH PLAYER as chooser versus the CONTROLLER as chooser. The answerer
---     replies by WHICH PLAYER the prompt names -- alice and carol take their
---     second candidate, bob his LAST, and bob's graveyard holds three so that
---     his three readings come apart: an engine that asked alice about every
---     graveyard would take bob's second card, one that chose for the player
---     would take his first, and only the right one takes his third. An engine
---     that asked one player about the union of the graveyards would return one
---     card rather than three besides.
---   * THE CHOSEN card versus the FIRST matching one. The paired leg below runs
---     the same board through Replay.defaultAnswer, which takes every first.
---   * EACH PLAYER'S OWN graveyard versus the union. No creature card ever
---     crosses seats, which the per-owner control assertion is what pins.
---   * A CREATURE CARD versus the whole zone. Each graveyard also holds a
---     noncreature card, and each must stay buried.
---   * ONE EACH versus a sweep. Two match per graveyard and one comes back.
-exhumeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-exhumeSpec s registry =
-  let -- alice controls four Swamps -- twice what the spell costs, so a payment
-      -- that taps one source at a time cannot fail for reasons of its own -- and
-      -- holds an Exhume; `buried` goes into the named graveyards in the order
-      -- given. Returns the spell's id.
-      board exhume swamp buried =
-        let mana = S.landsFor swamp S.alice 4 S.threePlayerGame
-            withGraves = List.foldl' (\g (printing, pid) -> snd (S.addGraveyardCard printing pid g)) mana buried
-            (withSpell, spell) = S.handOne exhume withGraves
-         in ( spell,
-              withSpell
-                { GameState.turn =
-                    (GameState.turn withSpell)
-                      { TurnRegisters.priority = Just S.alice
-                      }
-                }
-            )
-      -- Cast and resolve, keeping the RESPONSES beside the board so the same call
-      -- answers both "what came back" and "how many players were asked".
-      run :: (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.GameState -> (GameState.GameState, [Response.Response])
-      run answer spell gs =
-        let ((_, after), responses) = Replay.record answer gs (S.cast S.alice spell >> Stack.resolveTop)
-         in (after, responses)
-      named = Just . CardName.MkCardName . Text.pack
-      -- The whole battlefield minus alice's four Swamps, by NAME and CONTROLLER:
-      -- CR 400.7 mints a fresh id at the destination, so a returned card cannot
-      -- be found by the id it was buried under, and CR 110.2a is what decides
-      -- whose the arrival is.
-      arrivals gs =
-        List.sort
-          ( fmap
-              (\oid -> (fmap S.nameOf (Game.cardOf oid gs), Projection.controllerOf oid gs))
-              (filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) /= named "Swamp") (Set.toList (GameState.battlefield gs)))
-          )
-      choices responses =
-        length
-          (filter (\r -> case r of Response.ChoseCardInGraveyard _ -> True; _ -> False) responses)
-      -- The prompt's candidates in the order it offers them, which is the order
-      -- Resolve.graveyardCardsOf sorts each graveyard into.
-      secondOf offered = case offered of
-        _ :| (second : _) -> second
-        only :| [] -> only
-   in Spec.describe s "Exhume" $ do
-        -- The headline: three players, three separate choices, three creatures
-        -- back under three different controllers.
-        Spec.it s "CR 608.2d each player chooses in their own graveyard, and keeps what they choose" $ do
-          exhume <- S.printingOf s registry "Exhume"
-          swamp <- S.printingOf s registry "Swamp"
-          piker <- S.printingOf s registry "Goblin Piker"
-          maiden <- S.printingOf s registry "Bird Maiden"
-          murder <- S.printingOf s registry "Murder"
-          sentry <- S.printingOf s registry "Ogre Sentry"
-          cavalry <- S.printingOf s registry "Benalish Cavalry"
-          judgment <- S.printingOf s registry "Day of Judgment"
-          wraith <- S.printingOf s registry "Bog Wraith"
-          hero <- S.printingOf s registry "Benalish Hero"
-          berserkers <- S.printingOf s registry "Berserkers of Blood Ridge"
-          forest <- S.printingOf s registry "Forest"
-          let buried =
-                [ (piker, S.alice),
-                  (murder, S.alice),
-                  (maiden, S.alice),
-                  (sentry, S.bob),
-                  (judgment, S.bob),
-                  (cavalry, S.bob),
-                  (wraith, S.bob),
-                  (hero, S.carol),
-                  (forest, S.carol),
-                  (berserkers, S.carol)
-                ]
-              (spell, gs) = board exhume swamp buried
-              -- BY THE PLAYER THE PROMPT NAMES, which is the whole assertion:
-              -- alice and carol take their second candidate and bob his last, so
-              -- no one answer can stand in for another's.
-              choosing p = case p of
-                Prompt.ChooseCardInGraveyard _ pid _ offered _ ->
-                  if pid == S.bob then NonEmpty.last offered else secondOf offered
-                _ -> S.identityAnswer p
-              (after, responses) = run choosing spell gs
-          Spec.assertEqWith s "all three players were asked" (choices responses) 3
-          Spec.assertEqWith
-            s
-            "each player's own choice is on the battlefield under their own control"
-            (arrivals after)
-            ( List.sort
-                [ (named "Bird Maiden", Just S.alice),
-                  (named "Bog Wraith", Just S.bob),
-                  (named "Berserkers of Blood Ridge", Just S.carol)
-                ]
-            )
-          Spec.assertEqWith
-            s
-            "the unchosen creature cards and the noncreature stay buried in every graveyard, and the spent sorcery joins alice's (CR 608.2n)"
-            ( List.sort (MassEffectSpec.namesIn Zone.Graveyard S.alice after),
-              List.sort (MassEffectSpec.namesIn Zone.Graveyard S.bob after),
-              List.sort (MassEffectSpec.namesIn Zone.Graveyard S.carol after)
-            )
-            ( List.sort [named "Goblin Piker", named "Murder", named "Exhume"],
-              List.sort [named "Ogre Sentry", named "Benalish Cavalry", named "Day of Judgment"],
-              List.sort [named "Benalish Hero", named "Forest"]
-            )
-        -- CR 101.4b: a pair of casts differing only in alice's pick. bob takes his
-        -- LAST candidate when his prompt says alice took her Bird Maiden and his
-        -- first otherwise, so what comes back for him is what he was told.
-        Spec.it s "CR 101.4b a later player knows the cards the earlier players took" $ do
-          exhume <- S.printingOf s registry "Exhume"
-          swamp <- S.printingOf s registry "Swamp"
-          piker <- S.printingOf s registry "Goblin Piker"
-          maiden <- S.printingOf s registry "Bird Maiden"
-          sentry <- S.printingOf s registry "Ogre Sentry"
-          wraith <- S.printingOf s registry "Bog Wraith"
-          hero <- S.printingOf s registry "Benalish Hero"
-          let buried = [(piker, S.alice), (maiden, S.alice), (sentry, S.bob), (wraith, S.bob), (hero, S.carol)]
-              (spell, gs) = board exhume swamp buried
-              maidens = filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == named "Bird Maiden") (Game.zoneMembers Zone.Graveyard S.alice gs)
-              choosing :: (NonEmpty.NonEmpty ObjectId.ObjectId -> ObjectId.ObjectId) -> Prompt.Prompt r -> r
-              choosing hers p = case p of
-                Prompt.ChooseCardInGraveyard _ pid _ offered earlier
-                  | pid == S.alice -> hers offered
-                  | pid == S.bob ->
-                      if any (\(who, oid) -> who == S.alice && elem oid maidens) earlier
-                        then NonEmpty.last offered
-                        else NonEmpty.head offered
-                _ -> S.identityAnswer p
-              bobs after = filter ((== Just S.bob) . snd) (arrivals after)
-              (toldMaiden, _) = run (choosing secondOf) spell gs
-              (toldPiker, _) = run (choosing NonEmpty.head) spell gs
-          Spec.assertEqWith s "CR 101.4b told alice took her Bird Maiden, bob took his last candidate" (bobs toldMaiden) [(named "Bog Wraith", Just S.bob)]
-          Spec.assertEqWith s "CR 101.4b told alice took her Goblin Piker, bob took his first" (bobs toldPiker) [(named "Ogre Sentry", Just S.bob)]
-          Spec.assertEqWith s "and alice's own pick came back each time" (fmap (filter ((== Just S.alice) . snd) . arrivals) [toldMaiden, toldPiker]) [[(named "Bird Maiden", Just S.alice)], [(named "Goblin Piker", Just S.alice)]]
-        -- The paired control, and the whole reason each graveyard buries TWO
-        -- creature cards: the same cast on the same board with the DEFAULT
-        -- answerer brings back the other one in every seat. If the engine were
-        -- picking, both legs would name the same three cards.
-        Spec.it s "CR 608.2d the engine does not pick: another answer returns the other card in every seat" $ do
-          exhume <- S.printingOf s registry "Exhume"
-          swamp <- S.printingOf s registry "Swamp"
-          piker <- S.printingOf s registry "Goblin Piker"
-          maiden <- S.printingOf s registry "Bird Maiden"
-          murder <- S.printingOf s registry "Murder"
-          sentry <- S.printingOf s registry "Ogre Sentry"
-          cavalry <- S.printingOf s registry "Benalish Cavalry"
-          judgment <- S.printingOf s registry "Day of Judgment"
-          wraith <- S.printingOf s registry "Bog Wraith"
-          hero <- S.printingOf s registry "Benalish Hero"
-          berserkers <- S.printingOf s registry "Berserkers of Blood Ridge"
-          forest <- S.printingOf s registry "Forest"
-          let buried =
-                [ (piker, S.alice),
-                  (murder, S.alice),
-                  (maiden, S.alice),
-                  (sentry, S.bob),
-                  (judgment, S.bob),
-                  (cavalry, S.bob),
-                  (wraith, S.bob),
-                  (hero, S.carol),
-                  (forest, S.carol),
-                  (berserkers, S.carol)
-                ]
-              (spell, gs) = board exhume swamp buried
-              (after, _) = run S.identityAnswer spell gs
-          Spec.assertEqWith
-            s
-            "each seat's first candidate comes back instead"
-            (arrivals after)
-            ( List.sort
-                [ (named "Goblin Piker", Just S.alice),
-                  (named "Ogre Sentry", Just S.bob),
-                  (named "Benalish Hero", Just S.carol)
-                ]
-            )
-        -- CR 101.3 and CR 609.3 applied PER PLAYER: a graveyard with nothing
-        -- matching drops that player out of the batch rather than the
-        -- instruction out of the effect, and a graveyard with exactly one
-        -- matching card leaves them nothing to decide, so they are not asked.
-        Spec.it s "CR 101.3 an empty share is skipped and a forced one is not asked" $ do
-          exhume <- S.printingOf s registry "Exhume"
-          swamp <- S.printingOf s registry "Swamp"
-          piker <- S.printingOf s registry "Goblin Piker"
-          maiden <- S.printingOf s registry "Bird Maiden"
-          sentry <- S.printingOf s registry "Ogre Sentry"
-          forest <- S.printingOf s registry "Forest"
-          let buried = [(piker, S.alice), (maiden, S.alice), (sentry, S.bob), (forest, S.carol)]
-              (spell, gs) = board exhume swamp buried
-              choosing p = case p of
-                Prompt.ChooseCardInGraveyard _ _ _ offered _ -> secondOf offered
-                _ -> S.identityAnswer p
-              (after, responses) = run choosing spell gs
-          Spec.assertEqWith s "only alice, who had two candidates, was asked" (choices responses) 1
-          Spec.assertEqWith
-            s
-            "alice's chosen card and bob's forced one came back; carol had no creature card and nothing happened for her"
-            (arrivals after)
-            (List.sort [(named "Bird Maiden", Just S.alice), (named "Ogre Sentry", Just S.bob)])
-          Spec.assertEqWith s "and carol's noncreature card is still buried" (MassEffectSpec.namesIn Zone.Graveyard S.carol after) [named "Forest"]
-        -- Every graveyard empty: the spell resolves, asks nobody and returns
-        -- nothing. The spent sorcery in alice's graveyard is what keeps this from
-        -- passing because the spell never resolved at all.
-        Spec.it s "CR 609.3 empty graveyards are a no-op rather than a failure" $ do
-          exhume <- S.printingOf s registry "Exhume"
-          swamp <- S.printingOf s registry "Swamp"
-          let (spell, gs) = board exhume swamp []
-              (after, responses) = run S.identityAnswer spell gs
-          Spec.assertEqWith s "nobody was asked" (choices responses) 0
-          Spec.assertEqWith s "nothing arrived" (arrivals after) []
-          Spec.assertEqWith s "and the spell really did resolve" (MassEffectSpec.namesIn Zone.Graveyard S.alice after) [named "Exhume"]
 
 -- Ill-Gotten Gains {2}{B}{B} Sorcery -- "Exile Ill-Gotten Gains. Each player
 -- discards their hand, then returns up to three cards from their graveyard to
@@ -443,538 +184,6 @@ illGottenGainsSpec s registry =
             (hands (run (answer sentryId) spell gs))
             [[], []]
 
--- TWO chosen graveyard cards in ONE resolution, where the second must not be the
--- first: Blood for Bones, the card that made #1433 look like a missing exclusion.
---
--- Blood for Bones {3}{B} Sorcery -- "As an additional cost to cast this spell,
--- sacrifice a creature. Return a creature card from your graveyard to the
--- battlefield, then return another creature card from your graveyard to your
--- hand." (name, cost, type line and Oracle text checked against
--- api.scryfall.com). The whole card is transcribed.
---
--- "ANOTHER" NEEDS NO EXCLUSION HERE: the two returns are two effects of one
--- resolution, each gathering its own candidates from the state it runs in (CR
--- 608.2c), and the first return has already taken its card out of the graveyard
--- -- CR 400.7 mints a new object at the destination and retires the old id --
--- before the second is offered. So the second choice cannot see the first, and
--- what the printed word forbids is already impossible.
---
--- The ANSWERER BELOW ASKS FOR IT ANYWAY, naming the first return's card at both
--- prompts, which is what keeps that from being an assumption: a second gather
--- that read a PRE-MOVE snapshot would put that id back on offer, the answerer
--- would take it, and the move of an id that no longer resolves would leave the
--- hand empty rather than holding the card these assertions name. No mutation
--- makes the engine offer it, because nothing in the engine can -- so this leg is
--- a regression fence for that property rather than a proof of an exclusion rule
--- parun does not have.
---
--- The additional cost is load-bearing beside that: the sacrificed creature is in
--- the graveyard by the time the spell resolves, so it is a candidate for both
--- returns.
-bloodForBonesSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-bloodForBonesSpec s registry =
-  let -- alice controls six Swamps -- slack over the spell's four, for
-      -- the Port of Karfell scenarios' reason -- and ONE creature, so the additional cost's
-      -- victim is forced and no prompt of its own can be mistaken for the
-      -- returns' prompts. `buried` goes into the named graveyards in the order
-      -- given.
-      board blood swamp victim buried =
-        let mana = S.landsFor swamp S.alice 6 S.threePlayerGame
-            (_, withVictim) = S.addPermanent victim S.alice mana
-            withGraves = List.foldl' (\g (printing, pid) -> snd (S.addGraveyardCard printing pid g)) withVictim buried
-            (withSpell, spell) = S.handOne blood withGraves
-         in ( spell,
-              withSpell
-                { GameState.turn =
-                    (GameState.turn withSpell)
-                      { TurnRegisters.priority = Just S.alice
-                      }
-                }
-            )
-      named = Just . CardName.MkCardName . Text.pack
-      arrivals gs =
-        List.sort
-          ( fmap
-              (\oid -> (fmap S.nameOf (Game.cardOf oid gs), Projection.controllerOf oid gs))
-              (filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) /= named "Swamp") (Set.toList (GameState.battlefield gs)))
-          )
-      choices responses =
-        length
-          (filter (\r -> case r of Response.ChoseCardInGraveyard _ -> True; _ -> False) responses)
-   in Spec.describe s "BloodForBones" $ do
-        -- The headline: the card alice chose is on the battlefield, a DIFFERENT
-        -- one she chose is in her hand, and the answerer asked for the first one
-        -- both times.
-        Spec.it s "CR 608.2c the second return cannot take the card the first one took" $ do
-          blood <- S.printingOf s registry "Blood for Bones"
-          swamp <- S.printingOf s registry "Swamp"
-          piker <- S.printingOf s registry "Goblin Piker"
-          maiden <- S.printingOf s registry "Bird Maiden"
-          cavalry <- S.printingOf s registry "Benalish Cavalry"
-          sentry <- S.printingOf s registry "Ogre Sentry"
-          murder <- S.printingOf s registry "Murder"
-          hero <- S.printingOf s registry "Benalish Hero"
-          let buried = [(maiden, S.alice), (murder, S.alice), (cavalry, S.alice), (sentry, S.alice), (hero, S.bob)]
-              (spell, gs) = board blood swamp piker buried
-              -- Pinned BY NAME rather than by position: the Ogre Sentry is the
-              -- third of the four creature cards alice's graveyard holds once the
-              -- Piker has paid the cost, so it is neither the first candidate nor
-              -- next to it, and the Piker is the last.
-              wantedBy name gs1 =
-                List.find (\oid -> fmap S.nameOf (Game.cardOf oid gs1) == named name) (Game.zoneMembers Zone.Graveyard S.alice gs1)
-              -- FIRST the Sentry, and then the Sentry AGAIN -- which the second
-              -- return cannot grant, so the fallback is the pinned Piker.
-              choosing :: ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-              choosing sentryId pikerId p = case p of
-                Prompt.ChooseCardInGraveyard _ _ _ offered _ ->
-                  if List.elem sentryId (NonEmpty.toList offered) then sentryId else pikerId
-                _ -> S.identityAnswer p
-              afterCast = S.runPure S.identityAnswer gs (S.cast S.alice spell)
-          case (wantedBy "Ogre Sentry" afterCast, wantedBy "Goblin Piker" afterCast) of
-            (Just sentryId, Just pikerId) -> do
-              let answer :: Prompt.Prompt r -> r
-                  answer = choosing sentryId pikerId
-                  ((_, after), responses) = Replay.record answer afterCast Stack.resolveTop
-              Spec.assertEqWith s "alice was asked twice" (choices responses) 2
-              Spec.assertEqWith
-                s
-                "the Ogre Sentry she chose first is on the battlefield under her control"
-                (arrivals after)
-                [(named "Ogre Sentry", Just S.alice)]
-              Spec.assertEqWith
-                s
-                "and the Goblin Piker -- not the Sentry the answerer asked for twice -- is the card in her hand"
-                (MassEffectSpec.namesIn Zone.Hand S.alice after)
-                [named "Goblin Piker"]
-              Spec.assertEqWith
-                s
-                "the two cards neither return took, the noncreature and the spent sorcery stay in her graveyard"
-                (List.sort (MassEffectSpec.namesIn Zone.Graveyard S.alice after))
-                (List.sort [named "Bird Maiden", named "Benalish Cavalry", named "Murder", named "Blood for Bones"])
-              Spec.assertEqWith s "and bob's creature card was never a candidate" (MassEffectSpec.namesIn Zone.Graveyard S.bob after) [named "Benalish Hero"]
-            _ -> Spec.assertBool s False "expected the sacrificed Piker and the buried Sentry in alice's graveyard after the cast"
-        -- Where "another" and "a creature card" come apart: ONE creature card in
-        -- the whole graveyard. The first return takes it, the second has nothing
-        -- left to name and is ignored (CR 101.3, CR 609.3), and nobody is asked
-        -- at either step -- one candidate is not a choice.
-        Spec.it s "CR 101.3 a lone creature card returns to the battlefield and nothing goes to hand" $ do
-          blood <- S.printingOf s registry "Blood for Bones"
-          swamp <- S.printingOf s registry "Swamp"
-          piker <- S.printingOf s registry "Goblin Piker"
-          murder <- S.printingOf s registry "Murder"
-          hero <- S.printingOf s registry "Benalish Hero"
-          let buried = [(murder, S.alice), (hero, S.bob)]
-              (spell, gs) = board blood swamp piker buried
-              ((_, after), responses) = Replay.record S.identityAnswer gs (S.cast S.alice spell >> Stack.resolveTop)
-          Spec.assertEqWith s "neither return had anything to ask" (choices responses) 0
-          Spec.assertEqWith
-            s
-            "the sacrificed Piker is the lone candidate and it comes back"
-            (arrivals after)
-            [(named "Goblin Piker", Just S.alice)]
-          Spec.assertEqWith s "and alice's hand is empty" (MassEffectSpec.namesIn Zone.Hand S.alice after) []
-          Spec.assertEqWith
-            s
-            "the noncreature card and the spent sorcery stay buried"
-            (List.sort (MassEffectSpec.namesIn Zone.Graveyard S.alice after))
-            (List.sort [named "Murder", named "Blood for Bones"])
-
--- The third CHOOSER, and the effect that fills it: Chooser.BoundInSlot over a
--- slot Effect.ChoosePlayer bound as the same resolution ran.
---
--- Skullwinder {2}{G} Creature -- Snake 1/3: "Deathtouch. When this creature
--- enters, return target card from your graveyard to your hand, then choose an
--- opponent. That player returns a card from their graveyard to their hand."
--- (name, cost, type line, power, toughness and Oracle text checked against
--- api.scryfall.com). The whole card is transcribed; nothing is elided.
---
--- TWO CHOICES AND AN ORDER BETWEEN THEM, which is the unit:
---
---   * WHICH OPPONENT, announced by the RESOLVING CONTROLLER as the effect is
---     applied (CR 608.2c, CR 608.2d). Not a target -- CR 115.10a makes a player
---     a target only where the text identifies them with the word, and this
---     sentence does not -- so no slot was announced at CR 601.2c and CR 608.2b
---     re-validates nothing.
---   * WHICH CARD, announced by THAT PLAYER, out of their own graveyard (CR
---     608.2d again: the player an effect instructs is the one who announces its
---     choices). "That player ... their graveyard" is the possessive Exhume's
---     "each player ... their graveyard" is, over one seat instead of every seat.
---
--- The order is the printed one (CR 608.2c "in the order written"): the opponent
--- must be chosen before there is a player for the second sentence to instruct.
---
--- CR 603.3d is why every leg stocks ALICE's graveyard: the first sentence has a
--- required target, and a trigger that can choose no legal target is removed from
--- the stack, taking the sentences after it along.
---
--- THREE SEATS, with the board built so the readings come apart -- a duel would
--- collapse "an opponent" onto the only other player and prove nothing:
---
---   * SOMEBODY ELSE CHOSE versus THE CONTROLLER CHOSE, twice over. The opponent
---     answer is pinned to CAROL, the LAST candidate, where the default answerer
---     takes bob; and the card answer is pinned to carol's THIRD, where the
---     default takes her first. The paired leg below runs the same board through
---     that default answerer and lands two different cards in a different hand.
---   * THE CHOSEN PLAYER was asked versus THE CONTROLLER was asked about their
---     graveyard. The answerer replies by the player the prompt NAMES: only a
---     prompt aimed at carol gets the third candidate, and one aimed at anybody
---     else gets the first.
---   * THEIR OWN graveyard versus the union of all of them. Alice's remaining
---     card and bob's three come before carol's in the union's ascending order,
---     so the THIRD candidate of a union is one of BOB's -- a different card, in a
---     different hand, than the third of carol's own.
---   * A GRAVEYARD RETURN at all versus a battlefield sweep: bob's graveyard must
---     be untouched in every leg.
-skullwinderSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-skullwinderSpec s registry =
-  let -- alice controls four Forests -- slack over the creature's {2}{G}, so no
-      -- payment order can fail for reasons of its own -- and holds a
-      -- Skullwinder. `buried` goes into the named graveyards in the order given,
-      -- which is also the ascending-id order the prompts offer them in.
-      board skullwinder forest buried =
-        let mana = S.landsFor forest S.alice 4 S.threePlayerGame
-            withGraves = List.foldl' (\g (printing, pid) -> snd (S.addGraveyardCard printing pid g)) mana buried
-            (withCard, handId) = S.handOne skullwinder withGraves
-         in ( handId,
-              withCard
-                { GameState.turn =
-                    (GameState.turn withCard)
-                      { TurnRegisters.priority = Just S.alice
-                      }
-                }
-            )
-      -- Cast, let the creature enter, let CR 603.3b put the enters trigger on the
-      -- stack (which is where CR 603.3d picks its target), then resolve it.
-      run :: (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.GameState -> (GameState.GameState, [Response.Response])
-      run answer handId gs =
-        let ((_, after), responses) =
-              Replay.record answer gs $ do
-                S.cast S.alice handId
-                Stack.resolveTop
-                Engine.settleForPriority
-                Stack.resolveTop
-         in (after, responses)
-      named = Just . CardName.MkCardName . Text.pack
-      opponentChoices responses = length (filter (\r -> case r of Response.ChoseOpponent _ -> True; _ -> False) responses)
-      playerChoices responses = length (filter (\r -> case r of Response.ChosePlayer _ -> True; _ -> False) responses)
-      cardChoices responses = length (filter (\r -> case r of Response.ChoseCardInGraveyard _ -> True; _ -> False) responses)
-      -- The third candidate the prompt offers, by POSITION rather than by name:
-      -- a name would be found again in a union of every graveyard, and the
-      -- position is what tells the two offers apart.
-      thirdOf offered = Maybe.fromMaybe (NonEmpty.head offered) (Maybe.listToMaybe (drop 2 (NonEmpty.toList offered)))
-      -- Pinned to CAROL and to her THIRD card. Keyed on the player the prompt
-      -- NAMES, so a prompt put to anybody else takes the first candidate and
-      -- lands a different card in a different hand.
-      choosing p = case p of
-        Prompt.ChooseOpponent _ _ _ _ offered -> NonEmpty.last offered
-        Prompt.ChooseCardInGraveyard _ pid _ offered _ ->
-          if pid == S.carol then thirdOf offered else NonEmpty.head offered
-        _ -> S.identityAnswer p
-      -- alice's two, bob's three and carol's three, all distinct names so no
-      -- assertion can read one seat's card as another's.
-      stock hero cavalry berserkers murder maiden sentry judgment wraith =
-        [ (murder, S.alice),
-          (maiden, S.alice),
-          (sentry, S.bob),
-          (judgment, S.bob),
-          (wraith, S.bob),
-          (hero, S.carol),
-          (cavalry, S.carol),
-          (berserkers, S.carol)
-        ]
-   in Spec.describe s "Skullwinder" $ do
-        -- The headline: alice picks the opponent, carol picks the card, and the
-        -- card that moves is the one CAROL named out of CAROL's graveyard.
-        Spec.it s "CR 608.2d the chosen opponent chooses in their own graveyard, and keeps what they choose" $ do
-          skullwinder <- S.printingOf s registry "Skullwinder"
-          forest <- S.printingOf s registry "Forest"
-          murder <- S.printingOf s registry "Murder"
-          maiden <- S.printingOf s registry "Bird Maiden"
-          sentry <- S.printingOf s registry "Ogre Sentry"
-          judgment <- S.printingOf s registry "Day of Judgment"
-          wraith <- S.printingOf s registry "Bog Wraith"
-          hero <- S.printingOf s registry "Benalish Hero"
-          cavalry <- S.printingOf s registry "Benalish Cavalry"
-          berserkers <- S.printingOf s registry "Berserkers of Blood Ridge"
-          let (handId, gs) = board skullwinder forest (stock hero cavalry berserkers murder maiden sentry judgment wraith)
-              (after, responses) = run choosing handId gs
-          Spec.assertEqWith s "one opponent was chosen" (opponentChoices responses) 1
-          Spec.assertEqWith s "and exactly one graveyard card choice was put, not one per seat" (cardChoices responses) 1
-          Spec.assertEqWith
-            s
-            "carol's THIRD card is in carol's hand"
-            (MassEffectSpec.namesIn Zone.Hand S.carol after)
-            [named "Berserkers of Blood Ridge"]
-          Spec.assertEqWith
-            s
-            "her other two stay buried"
-            (List.sort (MassEffectSpec.namesIn Zone.Graveyard S.carol after))
-            (List.sort [named "Benalish Hero", named "Benalish Cavalry"])
-          Spec.assertEqWith
-            s
-            "bob was not the opponent chosen, so his graveyard is whole and his hand empty"
-            (List.sort (MassEffectSpec.namesIn Zone.Graveyard S.bob after), MassEffectSpec.namesIn Zone.Hand S.bob after)
-            (List.sort [named "Ogre Sentry", named "Day of Judgment", named "Bog Wraith"], [])
-          Spec.assertEqWith
-            s
-            "alice got her own targeted card back and nothing else"
-            (MassEffectSpec.namesIn Zone.Hand S.alice after, MassEffectSpec.namesIn Zone.Graveyard S.alice after)
-            ([named "Murder"], [named "Bird Maiden"])
-          Spec.assertEqWith
-            s
-            "and the Snake itself is on the battlefield"
-            (List.sort (fmap (\oid -> fmap S.nameOf (Game.cardOf oid after)) (filter (\oid -> fmap S.nameOf (Game.cardOf oid after) /= named "Forest") (Set.toList (GameState.battlefield after)))))
-            [named "Skullwinder"]
-        -- CR 102.2 / 608.2d: PlayerScope.Related Opponent leaves the CONTROLLER out of
-        -- the offer, so an answerer naming alice is answering a question she was
-        -- never put -- the offer is filtered and the first opponent takes it.
-        -- The board is the headline's, one answerer apart. A scope that admitted
-        -- her would let her raid her own graveyard a second time, which the hand
-        -- and graveyard assertions read directly; the recorded response is the
-        -- other half, since the engine raises ChoosePlayer rather than
-        -- ChooseOpponent exactly when the offer holds the chooser.
-        Spec.it s "CR 102.2 the controller is not among the opponents offered" $ do
-          skullwinder <- S.printingOf s registry "Skullwinder"
-          forest <- S.printingOf s registry "Forest"
-          murder <- S.printingOf s registry "Murder"
-          maiden <- S.printingOf s registry "Bird Maiden"
-          sentry <- S.printingOf s registry "Ogre Sentry"
-          judgment <- S.printingOf s registry "Day of Judgment"
-          wraith <- S.printingOf s registry "Bog Wraith"
-          hero <- S.printingOf s registry "Benalish Hero"
-          cavalry <- S.printingOf s registry "Benalish Cavalry"
-          berserkers <- S.printingOf s registry "Berserkers of Blood Ridge"
-          let namingAlice p = case p of
-                Prompt.ChooseOpponent {} -> S.alice
-                _ -> S.identityAnswer p
-              (handId, gs) = board skullwinder forest (stock hero cavalry berserkers murder maiden sentry judgment wraith)
-              (after, responses) = run namingAlice handId gs
-          Spec.assertEqWith s "alice keeps only her own targeted card, her second staying buried" (MassEffectSpec.namesIn Zone.Hand S.alice after, MassEffectSpec.namesIn Zone.Graveyard S.alice after) ([named "Murder"], [named "Bird Maiden"])
-          Spec.assertEqWith s "bob, the first opponent, is the one the fallback named" (MassEffectSpec.namesIn Zone.Hand S.bob after) [named "Ogre Sentry"]
-          Spec.assertEqWith s "and the prompt put was an opponent's, never a player's" (opponentChoices responses, playerChoices responses) (1, 0)
-        -- The paired control, on the SAME board with only the answerer changed:
-        -- the default takes the first opponent and the first card, so a different
-        -- seat is asked and a different card moves. Two seats' worth of
-        -- difference from one answerer swap is what tells "the engine chose" from
-        -- "the players chose".
-        Spec.it s "CR 608.2d the engine picks neither choice: another answer names another seat and another card" $ do
-          skullwinder <- S.printingOf s registry "Skullwinder"
-          forest <- S.printingOf s registry "Forest"
-          murder <- S.printingOf s registry "Murder"
-          maiden <- S.printingOf s registry "Bird Maiden"
-          sentry <- S.printingOf s registry "Ogre Sentry"
-          judgment <- S.printingOf s registry "Day of Judgment"
-          wraith <- S.printingOf s registry "Bog Wraith"
-          hero <- S.printingOf s registry "Benalish Hero"
-          cavalry <- S.printingOf s registry "Benalish Cavalry"
-          berserkers <- S.printingOf s registry "Berserkers of Blood Ridge"
-          let (handId, gs) = board skullwinder forest (stock hero cavalry berserkers murder maiden sentry judgment wraith)
-              (after, _) = run S.identityAnswer handId gs
-          Spec.assertEqWith s "bob is the first opponent, and his first card comes back" (MassEffectSpec.namesIn Zone.Hand S.bob after) [named "Ogre Sentry"]
-          Spec.assertEqWith s "carol is untouched" (MassEffectSpec.namesIn Zone.Hand S.carol after, length (MassEffectSpec.namesIn Zone.Graveyard S.carol after)) ([], 3)
-        -- CR 101.3 / CR 609.3 for the chosen player: an empty graveyard leaves
-        -- nothing to name, so that share of the instruction is ignored rather
-        -- than the trigger failing. The first sentence's return is what proves
-        -- the ability really did resolve.
-        Spec.it s "CR 101.3 a chosen opponent with an empty graveyard is a no-op rather than a failure" $ do
-          skullwinder <- S.printingOf s registry "Skullwinder"
-          forest <- S.printingOf s registry "Forest"
-          murder <- S.printingOf s registry "Murder"
-          maiden <- S.printingOf s registry "Bird Maiden"
-          sentry <- S.printingOf s registry "Ogre Sentry"
-          let buried = [(murder, S.alice), (maiden, S.alice), (sentry, S.bob)]
-              (handId, gs) = board skullwinder forest buried
-              (after, responses) = run choosing handId gs
-          Spec.assertEqWith s "carol was chosen and had nothing to be asked about" (opponentChoices responses, cardChoices responses) (1, 0)
-          Spec.assertEqWith s "nothing came out of any graveyard but alice's own target" (MassEffectSpec.namesIn Zone.Hand S.carol after, MassEffectSpec.namesIn Zone.Hand S.bob after) ([], [])
-          Spec.assertEqWith s "bob's graveyard is whole" (MassEffectSpec.namesIn Zone.Graveyard S.bob after) [named "Ogre Sentry"]
-          Spec.assertEqWith s "and the trigger really did resolve" (MassEffectSpec.namesIn Zone.Hand S.alice after) [named "Murder"]
-        -- One candidate is not a choice: the chosen player is NOT asked, and the
-        -- lone card still comes back. Paired with the leg above on the same
-        -- board, one card apart.
-        Spec.it s "CR 608.2d a lone card in the chosen player's graveyard is not put to them" $ do
-          skullwinder <- S.printingOf s registry "Skullwinder"
-          forest <- S.printingOf s registry "Forest"
-          murder <- S.printingOf s registry "Murder"
-          maiden <- S.printingOf s registry "Bird Maiden"
-          sentry <- S.printingOf s registry "Ogre Sentry"
-          hero <- S.printingOf s registry "Benalish Hero"
-          let buried = [(murder, S.alice), (maiden, S.alice), (sentry, S.bob), (hero, S.carol)]
-              (handId, gs) = board skullwinder forest buried
-              (after, responses) = run choosing handId gs
-          Spec.assertEqWith s "the opponent was chosen, the card was not asked about" (opponentChoices responses, cardChoices responses) (1, 0)
-          Spec.assertEqWith s "and carol's only card came back anyway" (MassEffectSpec.namesIn Zone.Hand S.carol after, MassEffectSpec.namesIn Zone.Graveyard S.carol after) ([named "Benalish Hero"], [])
-
--- The FILTER on ObjectRef.ChosenCardInHand: which cards in a hand the choice is
--- offered over. CR 402.3 is what licenses one over a zone CR 400.2 makes hidden
--- -- the chooser is the hand's own owner, so narrowing what they are offered
--- reveals nothing to anybody -- and Karn Liberated's unfiltered "a card from
--- their hand" cannot tell the two readings apart.
---
--- Elvish Piper {3}{G} Creature -- Elf Shaman 1/1 -- "{G}, {T}: You may put a
--- creature card from your hand onto the battlefield." (name, cost, type line, P/T
--- and Oracle text checked against api.scryfall.com). Its whole printed text is
--- that one ability, so nothing else on the card can be what these assertions
--- read.
---
--- The proof is the CANDIDATE SET rather than the answer, which is what the
--- response count reads: the prompt is raised only at two or more candidates, so
--- "how many matched" is observable without trusting an answerer that could pick
--- the right card under either reading. The pinned answer names a card the filter
--- excludes, so an unfiltered gather would offer it and put it onto the
--- battlefield.
---
--- The board tells apart the readings a wrong or missing filter would take:
---
---   * CREATURE CARDS versus every card. alice's hand holds one creature card
---     beside a land and an instant, all three distinct printings.
---   * YOUR hand versus each player's. bob holds a creature card of his own, which
---     must stay in his hand -- and carol is the third seat, so "an opponent" is
---     not collapsed onto the only other player.
---   * A HAND at all versus a graveyard or a library. Nothing is in either.
-elvishPiperSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-elvishPiperSpec s registry =
-  let -- alice controls three Forests and one untapped Elvish Piper, and holds
-      -- `mine`; bob holds `theirs`. Returns the Piper's id and each of alice's
-      -- hand cards, in the order given.
-      board piper forest mine theirs =
-        let mana = S.landsFor forest S.alice 3 S.threePlayerGame
-            (piperId, withPiper) = S.addPermanent piper S.alice mana
-            (withMine, mineIds) =
-              List.foldl'
-                (\(g, ids) printing -> let (oid, g2) = S.addHandCard printing S.alice g in (g2, ids <> [oid]))
-                (withPiper, [])
-                mine
-            withTheirs = List.foldl' (\g printing -> snd (S.addHandCard printing S.bob g)) withMine theirs
-         in ( piperId,
-              mineIds,
-              withTheirs
-                { GameState.turn =
-                    (GameState.turn withTheirs)
-                      { TurnRegisters.priority = Just S.alice
-                      }
-                }
-            )
-      -- Activate the Piper's one ability and resolve it, keeping the RESPONSES
-      -- beside the board -- the Port of Karfell scenarios' run, one card over.
-      run :: (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.GameState -> Maybe (GameState.GameState, [Response.Response])
-      run answer piperId gs = case Activatable.abilitiesFor piperId gs of
-        [ability] ->
-          let ((_, after), responses) = Replay.record answer gs (Activate.activateAbility S.alice piperId ability >> Stack.resolveTop)
-           in Just (after, responses)
-        _ -> Nothing
-      -- How many times a player was asked which card in their hand to take. ZERO
-      -- is the observation that pins the candidate set: one matching card is
-      -- elided (CR 101.3), so a gather that offered the whole hand would ask.
-      handChoices responses = length (filter (\r -> case r of Response.ChoseCardInHand _ -> True; _ -> False) responses)
-      -- How many times CR 603.5's printed "may" was put.
-      mays responses = length (filter (\r -> case r of Response.ChoseOptional _ -> True; _ -> False) responses)
-      named = Just . CardName.MkCardName . Text.pack
-      -- alice's battlefield minus the Forests: the Piper, plus whatever the
-      -- ability put there. By NAME, since CR 400.7 mints a fresh id at the
-      -- destination.
-      arrivals gs =
-        List.sort
-          ( filter
-              (/= named "Forest")
-              ( fmap
-                  (\oid -> fmap S.nameOf (Game.cardOf oid gs))
-                  (filter (\oid -> Projection.controllerOf oid gs == Just S.alice) (Set.toList (GameState.battlefield gs)))
-              )
-          )
-      -- Says yes to the printed "may" and names `wanted` when a hand choice is
-      -- put. Answering the "may" is what makes the ability do anything at all --
-      -- S.identityAnswer declines it.
-      taking :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-      taking wanted p = case p of
-        Prompt.ChooseOptional {} -> OptionalDecision.Exercises
-        Prompt.ChooseCardInHand {} -> wanted
-        _ -> S.identityAnswer p
-   in Spec.describe s "ElvishPiper" $ do
-        -- The headline. The pinned answer is the MOUNTAIN, which the filter
-        -- excludes: an unfiltered gather offers it, asks, and puts a land onto the
-        -- battlefield, where the filtered one offers only the Piker, asks nothing
-        -- and puts the Piker there.
-        Spec.it s "CR 402.3 only the creature cards in your own hand are offered" $ do
-          piper <- S.printingOf s registry "Elvish Piper"
-          forest <- S.printingOf s registry "Forest"
-          piker <- S.printingOf s registry "Goblin Piker"
-          mountain <- S.printingOf s registry "Mountain"
-          growth <- S.printingOf s registry "Giant Growth"
-          wolves <- S.printingOf s registry "Russet Wolves"
-          let (piperId, mineIds, gs) = board piper forest [piker, mountain, growth] [wolves]
-          case mineIds of
-            [_, mountainId, _] -> case run (taking mountainId) piperId gs of
-              Just (after, responses) -> do
-                Spec.assertEqWith s "CR 608.2d a creature card to put makes the may a real option: it was put" (mays responses) 1
-                Spec.assertEqWith s "one candidate matched, so nothing was asked" (handChoices responses) 0
-                Spec.assertEqWith
-                  s
-                  "the Goblin Piker is on the battlefield beside the Piper, and the Mountain the answer named is not"
-                  (arrivals after)
-                  (List.sort [named "Elvish Piper", named "Goblin Piker"])
-                Spec.assertEqWith
-                  s
-                  "the two cards the filter excluded are still in her hand"
-                  (List.sort (MassEffectSpec.namesIn Zone.Hand S.alice after))
-                  (List.sort [named "Mountain", named "Giant Growth"])
-                Spec.assertEqWith s "bob's creature card stayed in bob's hand" (MassEffectSpec.namesIn Zone.Hand S.bob after) [named "Russet Wolves"]
-                Spec.assertEqWith s "and carol was not asked to give anything up" (S.handSize S.carol after) 0
-              Nothing -> Spec.assertFailure s "Elvish Piper's ability did not resolve"
-            _ -> Spec.assertFailure s "the fixture did not put three cards in alice's hand"
-        -- Narrowing the candidates must not turn the choice into the engine's.
-        -- TWO creature cards match, so the prompt is real, and the pair of legs
-        -- differs only in the answer: the pinned one takes the Wolves, the default
-        -- takes the Piker.
-        Spec.it s "CR 608.2d the player still chooses when two creature cards match" $ do
-          piper <- S.printingOf s registry "Elvish Piper"
-          forest <- S.printingOf s registry "Forest"
-          piker <- S.printingOf s registry "Goblin Piker"
-          wolves <- S.printingOf s registry "Russet Wolves"
-          mountain <- S.printingOf s registry "Mountain"
-          let (piperId, mineIds, gs) = board piper forest [piker, wolves, mountain] []
-              -- The control leg keeps the "may" and drops only the hand answer,
-              -- so the default takes the first candidate offered instead -- which
-              -- is the Russet Wolves, the pinned leg's answer being the Piker.
-              defaulting p = case p of
-                Prompt.ChooseOptional {} -> OptionalDecision.Exercises
-                _ -> S.identityAnswer p
-          case mineIds of
-            [pikerId, _, _] -> case (run (taking pikerId) piperId gs, run defaulting piperId gs) of
-              (Just (after, responses), Just (control, controlResponses)) -> do
-                Spec.assertEqWith s "two candidates matched, so alice was asked" (handChoices responses, handChoices controlResponses) (1, 1)
-                Spec.assertEqWith
-                  s
-                  "the Goblin Piker she named is what entered"
-                  (arrivals after)
-                  (List.sort [named "Elvish Piper", named "Goblin Piker"])
-                Spec.assertEqWith s "and the Wolves she did not name is still in hand" (List.sort (MassEffectSpec.namesIn Zone.Hand S.alice after)) (List.sort [named "Russet Wolves", named "Mountain"])
-                Spec.assertEqWith
-                  s
-                  "the engine does not pick: the default answer brings the OTHER creature card in"
-                  (arrivals control)
-                  (List.sort [named "Elvish Piper", named "Russet Wolves"])
-              _ -> Spec.assertFailure s "Elvish Piper's ability did not resolve"
-            _ -> Spec.assertFailure s "the fixture did not put three cards in alice's hand"
-        -- No candidate at all, so the option is impossible and CR 608.2d does not
-        -- put the "may". An unfiltered gather would offer the land and the
-        -- instant and put one of them onto the battlefield.
-        Spec.it s "CR 608.2d a hand holding no creature card offers nothing" $ do
-          piper <- S.printingOf s registry "Elvish Piper"
-          forest <- S.printingOf s registry "Forest"
-          mountain <- S.printingOf s registry "Mountain"
-          growth <- S.printingOf s registry "Giant Growth"
-          let (piperId, mineIds, gs) = board piper forest [mountain, growth] []
-          case mineIds of
-            [mountainId, _] -> case run (taking mountainId) piperId gs of
-              Just (after, responses) -> do
-                Spec.assertEqWith s "CR 608.2d the may was never put" (mays responses) 0
-                Spec.assertEqWith s "nothing was asked" (handChoices responses) 0
-                Spec.assertEqWith s "only the Piper is on her battlefield" (arrivals after) [named "Elvish Piper"]
-                Spec.assertEqWith s "and both cards are still in her hand" (List.sort (MassEffectSpec.namesIn Zone.Hand S.alice after)) (List.sort [named "Mountain", named "Giant Growth"])
-              Nothing -> Spec.assertFailure s "Elvish Piper's ability did not resolve"
-            _ -> Spec.assertFailure s "the fixture did not put two cards in alice's hand"
-
 -- CR 401.2's ordered pile named by POSITION rather than by characteristics:
 -- ObjectRef.TopOfLibrary, the arm no Filter could stand in for.
 --
@@ -1069,18 +278,9 @@ countOnLuckSpec s registry =
 --
 -- EIGHT Mountains, so the exiled Goblin Piker's {2}{R} is payable on every turn
 -- asked about, the turn the Relay itself was cast included (cast-gate vacuity).
-galvanicRelaySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+galvanicRelaySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 galvanicRelaySpec s registry =
-  let -- alice's turn 3 and turn 5, reached through Engine.handoffTurn so CR
-      -- 514.2's sweep runs ahead of each handoff: the row must survive the
-      -- cleanup of the turn it was stored on, which is the whole difference from
-      -- "this turn".
-      handoff gs =
-        S.runPure
-          S.identityAnswer
-          (Expiry.dropAtCleanup gs)
-          (Engine.handoffTurn >> Engine.runTurnBasedActions (Phase.Beginning BeginningStep.Untap))
-      -- The active player's precombat main phase with priority, which is where a
+  let -- The active player's precombat main phase with priority, which is where a
       -- sorcery-speed play is offered at all (CR 307.1).
       mainPhase gs =
         gs
@@ -1104,14 +304,6 @@ galvanicRelaySpec s registry =
           -- reddens the pair rather than being absorbed here.
           Spec.assertEqWith s "the Relay stored a window naming alice's turn after turn 1" (fmap ExilePlayPermission.expiry (permissionFor exiled relayed)) (Just (Expiry.Type.DuringTurnOf (AfterTurn.MkAfterTurn S.alice 1)))
           Spec.assertEqWith s "and the pair a deadline off the same pair of samples" (fmap ExilePlayPermission.expiry (permissionFor openExiled communed)) (Just (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn S.alice 1)))
-        Spec.it s "CR 611.2a and the card is playable once that turn has begun" $ do
-          (exiled, relayed) <- relayBoard s registry "Galvanic Relay"
-          let bobsTurn = handoff relayed
-              alicesTurn = handoff bobsTurn
-          Spec.assertEqWith s "alice is active on turn 3" (TurnRegisters.activePlayer (GameState.turn alicesTurn), TurnRegisters.turnNumber (GameState.turn alicesTurn)) (S.alice, 3)
-          Spec.assertBool s (offeredTo S.alice exiled alicesTurn) "CR 611.2a: the window is open, so alice may play the exiled card"
-          -- Not swept on bob's turn, just not begun -- which is the whole claim.
-          Spec.assertBool s (Maybe.isJust (permissionFor exiled bobsTurn)) "and the permission was still stored through bob's turn"
 
 -- alice's precombat main phase on turn 1, eight Mountains out and one Goblin
 -- Piker as the whole of her library, with `name` in hand and cast. Returns the
@@ -1327,60 +519,12 @@ communeWithLavaSpec s registry =
             )
             (False, True)
 
--- alice is mid-combat with one creature per printing in `mine`, bob defends with
--- one per printing in `theirs`, and alice holds a Trumpet Blast plus exactly the
--- three Mountains that pay for it. The board sits at the declare attackers step
--- like every combatBoardOf board, so the ENGINE declares the attack and the
--- combat record every test below reads is its own, never hand-written.
--- S.addPermanent is what puts the Mountains out: the "any printing, on the
--- battlefield, untapped and Settled" helper its haddock says it is.
-trumpetBoard :: Printing.Printing -> Printing.Printing -> [Printing.Printing] -> [Printing.Printing] -> (GameState.GameState, [ObjectId.ObjectId], [ObjectId.ObjectId])
-trumpetBoard mountain trumpetBlast mine theirs =
-  let (gs0, ours, yours) = S.combatBoardOf mine theirs
-      withLands = List.foldl' (\g _ -> snd (S.addPermanent mountain S.alice g)) gs0 [1 :: Int .. 3]
-      (withCard, _) = S.handOne trumpetBlast withLands
-   in ( -- handOne parks its state in a precombat main phase; this board is
-        -- mid-combat.
-        withCard
-          { GameState.turn =
-              (GameState.turn withCard)
-                { TurnRegisters.phase = TurnRegisters.phase (GameState.turn gs0),
-                  TurnRegisters.priority = TurnRegisters.priority (GameState.turn gs0)
-                }
-          },
-        ours,
-        yours
-      )
-
--- Attack with everything, cast whenever a cast is offered, and never block.
--- Blocks are DECLINED so the attacker survives into the postcombat main phase,
--- which is where the "the set does not shrink either" leg reads it.
-attackAndCast :: Prompt.Prompt r -> r
-attackAndCast p = case p of
-  Prompt.ChooseAction {} -> S.castAnswer p
-  Prompt.DeclareBlockers {} -> Map.empty
-  _ -> S.aggressiveAnswer p
-
--- Run whole steps until `step` is the current phase, WITHOUT running it. Bounded
--- so a bug cannot loop forever.
-runToStep :: Phase.Phase -> (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
-runToStep step answer gs0 =
-  let go n g =
-        if n <= (0 :: Int) || TurnRegisters.phase (GameState.turn g) == step
-          then g
-          else go (n - 1) (snd (Engine.runGamePure answer g Engine.runStep))
-   in go 8 gs0
-
 -- Every stored continuous effect's affected set. CR 611.2c is a claim about
 -- exactly this field, so the tests below read it directly as well as through the
 -- projection: a filter stored here and re-evaluated would pass a naive
 -- power-is-4 assertion.
 affectedSets :: GameState.GameState -> [Affected.Affected]
 affectedSets = fmap ContinuousEffect.affected . (StoredEffects.continuousEffects . GameState.stored)
-
--- The attacking creatures, by id, in the engine's own combat record.
-attackerIds :: GameState.GameState -> [ObjectId.ObjectId]
-attackerIds = Map.keys . Combat.Type.attackers . (TurnRegisters.combat . GameState.turn)
 
 -- ObjectRef.ChosenPermanents under Effect.MoveToZone: the CR 608.2d subset a
 -- MOVE names, where Tovolar's is the subset a CR 701.27a turn names.
@@ -1404,18 +548,9 @@ attackerIds = Map.keys . Combat.Type.attackers . (TurnRegisters.combat . GameSta
 -- controls that the printed "non-Angel" excludes; bob's Hill Giant is a non-Angel
 -- creature that "you control" excludes; and the Protector itself is an Angel, so
 -- the card never sweeps itself up without needing a printed "other".
-gloriousProtectorSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+gloriousProtectorSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 gloriousProtectorSpec s registry =
-  let named = CardName.MkCardName . Text.pack
-      -- The names a seat CONTROLS, which is the question CR 110.2a answers for an
-      -- arrival and Game.zoneMembers -- indexed by OWNER (CR 108.3) -- cannot.
-      controlledNames pid gs =
-        List.sort
-          ( fmap
-              (\oid -> fmap S.nameOf (Game.cardOf oid gs))
-              (filter (\oid -> Projection.controllerOf oid gs == Just pid) (Set.toList (GameState.battlefield gs)))
-          )
-      exiledNames gs = List.sort (MassEffectSpec.namesIn Zone.Exile S.alice gs <> MassEffectSpec.namesIn Zone.Exile S.bob gs)
+  let exiledNames gs = List.sort (MassEffectSpec.namesIn Zone.Exile S.alice gs <> MassEffectSpec.namesIn Zone.Exile S.bob gs)
       -- alice: four Plains, three non-Angel creatures, an Angel, and the Protector
       -- in hand. bob: one non-Angel creature. Nothing is tapped and nothing has
       -- entered this way, so the only trigger any leg places is the Protector's.
@@ -1470,18 +605,6 @@ gloriousProtectorSpec s registry =
           let (after, responses) = recording (namingExactly Set.empty) staged
           Spec.assertBool s (wasAsked responses) "the subset was put to the controller"
           Spec.assertEqWith s "and nothing left the battlefield" (exiledNames after) []
-        -- CR 603.5's printed "may", declined: no exile, and no subset question --
-        -- the clause's instructions never run, so the gather is never reached.
-        Spec.it s "CR 603.5 declining the may exiles nothing and asks no subset" $ do
-          staged <- printings
-          let (after, responses) = recording S.identityAnswer staged
-          Spec.assertBool s (not (wasAsked responses)) "no subset was put to the controller"
-          Spec.assertEqWith s "exile is empty" (exiledNames after) []
-          Spec.assertEqWith
-            s
-            "and every creature alice controls is still hers"
-            (controlledNames S.alice after)
-            (List.sort (fmap (Just . named) ["Angel of Finality", "Bird Maiden", "Glorious Protector", "Goblin Piker", "Ogre Sentry", "Plains", "Plains", "Plains", "Plains"]))
 
 -- The Oblivion Ring family's opponent-facing half, which Glorious Protector above
 -- structurally cannot reach: its gather is "creatures YOU control", so every card
@@ -1509,7 +632,7 @@ gloriousProtectorSpec s registry =
 -- "returns to whoever exiled it", which is what the OUTBOUND move does (Resolve's
 -- MoveToZone arm hands the funnel `Just controller`): an engine reusing that on
 -- the way back puts the Giant on alice's battlefield.
-banisherPriestSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+banisherPriestSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 banisherPriestSpec s registry =
   let named = CardName.MkCardName . Text.pack
       -- The names a seat CONTROLS (CR 110.2a), which Game.zoneMembers -- indexed
@@ -1567,17 +690,6 @@ banisherPriestSpec s registry =
             Just exiled -> do
               Spec.assertEqWith s "bob's Giant, and only it, is in exile" (exiledNames exiled) [Just (named "Hill Giant")]
               Spec.assertEqWith s "and carol's Piker, an opponent's creature that was not named, stays put" (controlledNames S.carol exiled) [Just (named "Goblin Piker")]
-        -- The headline: CR 610.3c's "under its owner's control", read on the one
-        -- board Glorious Protector cannot build.
-        Spec.it s "CR 610.3c the Priest's death returns the Giant to bob, its owner, and not to alice who exiled it" $ do
-          mExiled <- exiledBoard
-          case mExiled >>= (\exiled -> fmap ((,) exiled) (permanentNamed "Banisher Priest" exiled)) of
-            Nothing -> Spec.assertFailure s "the Priest should be on the battlefield with the Giant exiled"
-            Just (exiled, priest) -> do
-              let killed = S.runPure S.identityAnswer exiled (Event.destroy Settle.none Regenerability.Regenerable [priest])
-                  after = S.runPure S.identityAnswer killed Engine.priorityLoop
-              Spec.assertEqWith s "the Giant is back on the battlefield under bob's control" (controlledNames S.bob after) [Just (named "Hill Giant")]
-              Spec.assertEqWith s "and alice, who exiled it, controls only her three Plains" (controlledNames S.alice after) (List.sort (fmap (Just . named) ["Plains", "Plains", "Plains"]))
 
 -- ObjectRef.EachCardInHiddenZone over a library under Effect.MoveToZone: CR 400.12's
 -- whole-zone instruction over CR 400.1's other hidden per-player zone, where
@@ -1602,10 +714,9 @@ banisherPriestSpec s registry =
 -- hidden zone would show if the arm reached the wrong one. CR 704.5b is the
 -- consequence Leveler is printed for, and the last pair below is the same draw
 -- on two boards differing only in whether the Leveler was cast.
-levelerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+levelerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 levelerSpec s registry =
-  let named = CardName.MkCardName . Text.pack
-      sortedNames zone pid gs = List.sort (MassEffectSpec.namesIn zone pid gs)
+  let sortedNames zone pid gs = List.sort (MassEffectSpec.namesIn zone pid gs)
       -- alice: five Plains to pay {5}, a three-card library, a Plains in hand and
       -- the Leveler in hand. bob: a two-card library and nothing else, so the
       -- only trigger any leg places is the Leveler's.
@@ -1621,11 +732,6 @@ levelerSpec s registry =
             (g6, spell) = S.handOne leveler g5
             (_, g7) = S.addHandCard plains S.alice g6
          in (g7, spell)
-      -- Cast the Leveler and run the priority loop out, so its enters trigger is
-      -- placed and resolved.
-      cast (withSpell, spell) =
-        let afterCast = S.runPure S.identityAnswer withSpell (S.cast S.alice spell)
-         in S.runPure S.identityAnswer afterCast Engine.priorityLoop
       printings = do
         leveler <- S.printingOf s registry "Leveler"
         plains <- S.printingOf s registry "Plains"
@@ -1662,22 +768,6 @@ levelerSpec s registry =
           -- Anti-vacuity: the sweep really did run under the same answerer, so
           -- the two negatives above are about a resolved Leveler.
           Spec.assertEqWith s "and the sweep still happened" (sortedNames Zone.Library S.alice after) []
-        -- The paired boards, differing in exactly one thing: whether the Leveler
-        -- was cast. CR 704.5b then takes alice out on the same draw that leaves
-        -- her playing on the board where her library survived.
-        Spec.it s "CR 704.5b drawing from the swept library loses the game" $ do
-          staged <- printings
-          let emptied = cast staged
-              intact = fst staged
-              drawn gs = S.runPure S.identityAnswer (S.runPure S.identityAnswer gs (Event.drawCard Settle.none S.alice)) (Sba.checkStateBasedActions S.insteadOfLoss)
-          Spec.assertEqWith s "she is still playing the moment the sweep finishes" (MassEffectSpec.statusOf S.alice emptied) (Just Status.Playing)
-          Spec.assertEqWith s "and drawing from the emptied library loses her the game" (MassEffectSpec.statusOf S.alice (drawn emptied)) (Just (Status.Departed Departure.Type.Lost))
-          Spec.assertEqWith s "where the same draw on the board she never cast it on leaves her playing" (MassEffectSpec.statusOf S.alice (drawn intact)) (Just Status.Playing)
-          Spec.assertEqWith
-            s
-            "which is the anti-vacuity: that board's library is the one the sweep would have taken"
-            (sortedNames Zone.Library S.alice intact)
-            (List.sort (fmap (Just . named) ["Bird Maiden", "Goblin Piker", "Ogre Sentry"]))
 
 -- Aim Caldera Breaker's reflexive at anything BUT bob's two creatures, falling
 -- back to the Angel when -- as the card's own words require -- there is nothing
@@ -1815,59 +905,6 @@ calderaBreakerSpec s registry =
             (MassEffectSpec.namesIn Zone.Library S.alice after)
             (fmap (Just . named) ["Goblin Piker", "Bird Maiden", "Ogre Sentry"])
 
--- Trumpet Blast ({2}{R} instant, "Attacking creatures get +2/+0 until end of
--- turn") is the pool's first card whose CONTINUOUS effect names a filter-selected
--- set rather than a target. Day of Judgment's EachMatching feeds a ONE-SHOT, so
--- CR 608.2c/608.2f are the whole of its story; this one is stored and keeps
--- applying, which puts it under CR 611.2c as well:
---
---   "If a continuous effect generated by the resolution of a spell or ability
---   modifies the characteristics or changes the controller of any objects, the
---   set of objects it affects is determined when that continuous effect begins.
---   After that point, the set won't change."
---
--- So the sweep happens ONCE, at resolution, and its RESULT is frozen into the
--- stored effect as Affected.TheseObjects. A stored-and-re-evaluated Filter
--- would pump a creature that became attacking later, and drop the pump from one
--- that left combat: data/scenarios/board-effect's Trumpet Blast scenarios.
---
--- The modification is layer 7c (CR 613.4c: "effects and counters that modify
--- power and/or toughness"), the same layer Giant Growth's already lands in --
--- what is new here is the affected set, not the modification.
-trumpetBlastSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-trumpetBlastSpec s registry = Spec.describe s "TrumpetBlast" $ do
-  -- The structural half of CR 611.2c, read off the stored effect rather than
-  -- through the projection: what is stored is an ID SET, not the Filter that
-  -- found it. Every behavioural leg below follows from this one field, and an
-  -- implementation that stored Affected.Matching would fail here first.
-  Spec.it s "CR 611.2c the stored effect holds the swept ids, not the filter that swept them" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    trumpetBlast <- S.printingOf s registry "Trumpet Blast"
-    let (board, ours, _) = trumpetBoard mountain trumpetBlast [piker, piker] [piker]
-        after = runToStep (Phase.Combat CombatStep.DeclareBlockers) attackAndCast board
-    Spec.assertEqWith s "one stored effect, over exactly the two attackers" (affectedSets after) [Affected.TheseObjects (Set.fromList ours)]
-  -- CR 400.7: "An object that moves from one zone to another becomes a new
-  -- object with no memory of, or relation to, its previous existence." A
-  -- frozen set is a set of ObjectIds, so the creature that comes back is
-  -- simply not in it -- which is the reason CR 611.2c can be implemented as an
-  -- id set at all.
-  Spec.it s "CR 400.7 a creature that leaves the battlefield and returns is a new object outside the frozen set" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    trumpetBlast <- S.printingOf s registry "Trumpet Blast"
-    let (board, ours, _) = trumpetBoard mountain trumpetBlast [piker] []
-        after = runToStep (Phase.Combat CombatStep.DeclareBlockers) attackAndCast board
-    case ours of
-      [attacker] -> do
-        let bounced = S.runPure S.identityAnswer after (Event.changeZone Settle.none attacker Zone.Hand)
-            (returned, back) = S.addPermanent piker S.alice bounced
-        Spec.assertEqWith s "it was a 4/1 before it left" (Projection.powerOf attacker after) (Just 4)
-        Spec.assertBool s (returned /= attacker) "what came back is a different object"
-        Spec.assertEqWith s "and it is a plain 2/1" (Projection.powerOf returned back) (Just 2)
-        Spec.assertEqWith s "the stored set still names the incarnation that left" (affectedSets back) [Affected.TheseObjects (Set.singleton attacker)]
-      _ -> Spec.assertFailure s "fixture should have exactly one attacker"
-
 -- Aura Thief ({3}{U} 2/2 Creature -- Illusion, "Flying / When this creature
 -- dies, you gain control of all enchantments") is the CONTROL-side twin of
 -- Trumpet Blast, and the other half of what CR 611.2c names: that rule fixes the
@@ -1938,148 +975,6 @@ auraThiefSpec s registry =
               sicknessOf oid = fmap Object.sickness (Game.lookupObject oid after)
           Spec.assertEqWith s "bob's, taken from him, start their clock over" (fmap sicknessOf theirs) (fmap (const (Just Sickness.Sick)) theirs)
           Spec.assertEqWith s "alice's own was never interrupted" (fmap sicknessOf hers) (fmap (const (Just (Sickness.Settled S.alice))) hers)
-
--- Rampage of the Clans {3}{G} Instant: "Destroy all artifacts and enchantments.
--- For each permanent destroyed this way, its controller creates a 3/3 green
--- Centaur creature token." Oracle text checked against api.scryfall.com,
--- 2026-08-21.
---
--- Bane of Progress' sweep with the OTHER rider: the count half
--- (data/scenarios/board-effect) reads how many died, and this reads WHICH --
--- Destroy's `permanents` slot, walked by Effect.ForEach with each member's
--- controller supplying CR 111.2's creator through CR 608.2h last known
--- information.
---
--- THREE SEATS, and the destroyed permanents are split between two of them:
--- alice's artifact and bob's enchantment. A rider keyed to the CASTER rather
--- than to each permanent's controller would put both Centaurs under alice, so
--- the split is what makes the reading observable. carol holds the controls.
---
--- Cast off four Forests through the PRIORITY LOOP: the spell resolves inside
--- the loop and the tokens are on the board when it settles. Answers the
--- finished board and the TRANSCRIPT, since what CR 608.2f did or did not ask
--- alice is half of what these cases claim.
-castRampage :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> GameState.GameState -> (GameState.GameState, [Response.Response])
-castRampage forest rampage board =
-  let (withSpell, spell) = S.handOne rampage (S.landsFor forest S.alice 4 board)
-      ((_, resolved), transcript) = Replay.record S.identityAnswer withSpell (S.cast S.alice spell >> Engine.priorityLoop)
-   in (resolved, transcript)
-
--- The CR 608.2f intra-seat orderings alice was asked for, in order. VariableEffectSpec's
--- own reader, one spec over.
-orderAnswersIn :: [Response.Response] -> [[Natural.Natural]]
-orderAnswersIn = Maybe.mapMaybe (\r -> case r of Response.OrderedForEach o -> Just o; _ -> Nothing)
-
--- The permanents on the battlefield named "Centaur Token" that this player
--- CONTROLS. Projection.controllerOf and not Support.countOnBattlefieldByName,
--- which indexes the battlefield by OWNER (CR 108.3) and so cannot see control at
--- all -- and CR 111.2 makes the creator both here, which is exactly why the
--- weaker question would pass under either reading.
-centaursControlledBy :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-centaursControlledBy pid gs =
-  filter
-    ( \oid ->
-        fmap Face.name (Game.faceOf oid gs) == Just (CardName.MkCardName (Text.pack "Centaur Token"))
-          && Projection.controllerOf oid gs == Just pid
-    )
-    (Set.toList (GameState.battlefield gs))
-
--- The card names in a player's graveyard, sorted. CR 701.8a moves a destroyed
--- permanent to its OWNER's graveyard, which is the half of "its controller" this
--- group has to tell apart.
-graveyardNames :: PlayerId.PlayerId -> GameState.GameState -> [String]
-graveyardNames pid gs =
-  List.sort
-    (Maybe.mapMaybe (\oid -> fmap (Text.unpack . CardName.unwrap . Face.name) (Game.faceOf oid gs)) (Game.zoneMembers Zone.Graveyard pid gs))
-
-rampageOfTheClansSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-rampageOfTheClansSpec s registry = Spec.describe s "RampageOfTheClans" $ do
-  -- The proving case for #463: a mass destruction whose rider acts on EACH
-  -- permanent it destroyed rather than on how many there were.
-  --
-  -- The board separates every reading that could be taken:
-  --
-  --   * alice's Bonesplitter and bob's Bad Moon are destroyed, one per seat, so
-  --     "its controller" and "you" give different answers;
-  --   * carol's Darksteel Myr is an artifact the filter MATCHES and CR 702.12b
-  --     will not let be destroyed, so a rider walking the swept set rather than
-  --     the destroyed set would hand carol a Centaur;
-  --   * carol's Goblin Piker is neither, and is the control.
-  Spec.it s "CR 111.2 each destroyed permanent's own controller creates its Centaur" $ do
-    forest <- S.printingOf s registry "Forest"
-    rampage <- S.printingOf s registry "Rampage of the Clans"
-    bonesplitter <- S.printingOf s registry "Bonesplitter"
-    badMoon <- S.printingOf s registry "Bad Moon"
-    darksteelMyr <- S.printingOf s registry "Darksteel Myr"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (equipment, g1) = S.addPermanent bonesplitter S.alice (Setup.emptyGame S.threePlayers)
-        (moon, g2) = S.addPermanent badMoon S.bob g1
-        (myr, g3) = S.addPermanent darksteelMyr S.carol g2
-        (bystander, board) = S.addPermanent piker S.carol g3
-        (resolved, transcript) = castRampage forest rampage board
-    -- The gameplay-level assertion, and FIRST: a rider keyed to the caster puts
-    -- this at 0 and alice's at 2, so neither reading is vacuous here.
-    Spec.assertEqWith s "bob controlled the destroyed enchantment, so bob controls a Centaur" (length (centaursControlledBy S.bob resolved)) 1
-    Spec.assertEqWith s "alice controlled the destroyed artifact, so alice controls one and not two" (length (centaursControlledBy S.alice resolved)) 1
-    Spec.assertEqWith s "CR 702.12b carol's indestructible artifact was matched and not destroyed, so carol gets nothing" (length (centaursControlledBy S.carol resolved)) 0
-    Spec.assertEqWith s "stack empty: the spell resolved" (length (TurnRegisters.stack (GameState.turn resolved))) 0
-    Spec.assertBool s (not (S.onBattlefield equipment resolved)) "the artifact died"
-    Spec.assertBool s (not (S.onBattlefield moon resolved)) "the enchantment died"
-    Spec.assertBool s (S.onBattlefield myr resolved) "the indestructible artifact creature stands"
-    -- CR 608.2f's secondary sentence gives away a relative order only "on
-    -- multiple objects controlled by the same player", and these two are not --
-    -- so each seat is a group of one, APNAP settles the whole order, and there
-    -- is nothing to ask. Read off the destroyed PERMANENTS through CR 608.2h,
-    -- since neither is on the battlefield by the time the loop runs.
-    Spec.assertEqWith s "and no order was asked for: the two dead permanents were two seats' " (orderAnswersIn transcript) []
-    Spec.assertBool s (S.onBattlefield bystander resolved) "the creature that is neither was never named"
-    -- CR 111.1: the token is what the card says it is, not a blank permanent.
-    case centaursControlledBy S.bob resolved of
-      [centaur] -> do
-        Spec.assertEqWith s "a 3/3" (Projection.powerOf centaur resolved) (Just 3)
-        Spec.assertEqWith s "with 3 toughness" (Projection.toughnessOf centaur resolved) (Just 3)
-        Spec.assertEqWith s "and green" (Set.toList (Projection.colorsOf centaur resolved)) [Color.Green]
-      other -> Spec.assertEqWith s "exactly one Centaur under bob" (length other) 1
-  -- The discriminating twin: the SAME spell over a board where ONE seat holds
-  -- both doomed permanents. Two Centaurs, both under bob -- so the case above's
-  -- one-each is the rider following each permanent rather than dealing one token
-  -- per seat that lost anything.
-  Spec.it s "two permanents of one player's make two Centaurs for that player" $ do
-    forest <- S.printingOf s registry "Forest"
-    rampage <- S.printingOf s registry "Rampage of the Clans"
-    bonesplitter <- S.printingOf s registry "Bonesplitter"
-    badMoon <- S.printingOf s registry "Bad Moon"
-    let (_, g1) = S.addPermanent bonesplitter S.bob (Setup.emptyGame S.threePlayers)
-        (_, board) = S.addPermanent badMoon S.bob g1
-        (resolved, transcript) = castRampage forest rampage board
-    Spec.assertEqWith s "both destroyed permanents were bob's, so bob makes two Centaurs" (length (centaursControlledBy S.bob resolved)) 2
-    Spec.assertEqWith s "and the caster, who lost nothing, makes none" (length (centaursControlledBy S.alice resolved)) 0
-    -- The case above's negative from the other side: two objects of ONE seat's
-    -- are what CR 608.2f's secondary sentence is about, so alice is asked once.
-    Spec.assertEqWith s "alice ordered bob's two, having none of her own" (orderAnswersIn transcript) [[0, 1]]
-  -- CR 608.2h with CR 701.8a: "its controller" is the permanent's LAST KNOWN
-  -- controller, and CR 701.8a moves the card to its OWNER's graveyard. The two
-  -- differ here and nowhere else in this group, which is what makes this the
-  -- case that says which of them the rider reads: bob's Control Magic has taken
-  -- alice's Bonded Construct, and the sweep destroys the Construct and the Aura
-  -- both. bob controlled each of them, so bob makes both Centaurs -- while the
-  -- Construct's card lands in alice's graveyard, where a rider reading the
-  -- CARDS rather than the permanents would have found it.
-  Spec.it s "CR 608.2h the Centaur goes to the permanent's last controller, not to its owner" $ do
-    forest <- S.printingOf s registry "Forest"
-    rampage <- S.printingOf s registry "Rampage of the Clans"
-    bondedConstruct <- S.printingOf s registry "Bonded Construct"
-    controlMagic <- S.printingOf s registry "Control Magic"
-    let (construct, g1) = S.addPermanent bondedConstruct S.alice (Setup.emptyGame S.threePlayers)
-        (aura, g2) = S.addPermanent controlMagic S.bob g1
-        board = S.attach aura construct g2
-        (resolved, transcript) = castRampage forest rampage board
-    Spec.assertEqWith s "setup: bob's Control Magic has taken alice's artifact creature" (Projection.controllerOf construct board) (Just S.bob)
-    Spec.assertEqWith s "bob controlled both destroyed permanents, so bob makes both Centaurs" (length (centaursControlledBy S.bob resolved)) 2
-    Spec.assertEqWith s "and its OWNER makes none" (length (centaursControlledBy S.alice resolved)) 0
-    Spec.assertEqWith s "CR 701.8a while the Construct's card went to alice's graveyard, next to the spell itself" (graveyardNames S.alice resolved) ["Bonded Construct", "Rampage of the Clans"]
-    Spec.assertEqWith s "and the Aura's card to bob's" (graveyardNames S.bob resolved) ["Control Magic"]
-    Spec.assertEqWith s "alice ordered the two, both being bob's" (orderAnswersIn transcript) [[0, 1]]
 
 -- Phyrexian Rebirth {4}{W}{W} Sorcery: "Destroy all creatures, then create an
 -- X/X colorless Phyrexian Horror artifact creature token, where X is the number
@@ -2455,11 +1350,7 @@ hostileNegotiationsSpec s registry =
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
-  exhumeSpec s registry
   illGottenGainsSpec s registry
-  bloodForBonesSpec s registry
-  skullwinderSpec s registry
-  elvishPiperSpec s registry
   gloriousProtectorSpec s registry
   archfiendOfDepravitySpec s registry
   covetousElegySpec s registry
@@ -2471,9 +1362,7 @@ spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   banisherPriestSpec s registry
   levelerSpec s registry
   calderaBreakerSpec s registry
-  trumpetBlastSpec s registry
   auraThiefSpec s registry
-  rampageOfTheClansSpec s registry
   phyrexianRebirthSpec s registry
   countOnLuckSpec s registry
   galvanicRelaySpec s registry

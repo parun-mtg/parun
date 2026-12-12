@@ -199,7 +199,7 @@ dueIn ending gs = case ending of
 --
 -- CR 610.3c -- "returns under its owner's control" -- is the door's own answer
 -- rather than a decision made here: the move names no controller, so the arrival
--- takes the rules' default and the object comes back to its owner. Parun.BoardEffectSpec's Banisher Priest case fences that (a creature
+-- takes the rules' default and the object comes back to its owner. The board-effect scenario "CR 610.3c Banisher Priest: the Priest's death returns the Giant to bob" fences that (a creature
 -- exiled by another seat's ability comes back to its owner, not to the exiler),
 -- but it is a fence and not a proof: a ReturnWatch records no controller, so the
 -- other reading cannot be spelled here to mutate against.
