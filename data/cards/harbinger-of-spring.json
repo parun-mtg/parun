@@ -26,7 +26,10 @@
         },
         {
           "type": "Soulshift",
-          "value": 4
+          "value": {
+            "type": "Fixed",
+            "value": 4
+          }
         }
       ],
       "manaCost": [
