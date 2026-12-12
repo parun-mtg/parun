@@ -1,0 +1,165 @@
+1 Aether Snap
+1 Aether Vial
+1 Ageless Entity
+1 Angel's Feather
+1 Arcane Spyglass
+1 Arcbound Bruiser
+1 Arcbound Crusher
+1 Arcbound Fiend
+1 Arcbound Hybrid
+1 Arcbound Lancer
+1 Arcbound Overseer
+1 Arcbound Ravager
+1 Arcbound Reclaimer
+1 Arcbound Slith
+1 Arcbound Stinger
+1 Arcbound Worker
+1 Auriok Glaivemaster
+1 Auriok Siege Sled
+1 Barbed Lightning
+1 Blinkmoth Nexus
+1 Burden of Greed
+1 Carry Away
+1 Chimeric Egg
+1 Chittering Rats
+1 Chromescale Drake
+1 Coretapper
+1 Crazed Goblin
+1 Darksteel Brute
+1 Darksteel Citadel
+1 Darksteel Colossus
+1 Darksteel Forge
+1 Darksteel Gargoyle
+1 Darksteel Ingot
+1 Darksteel Pendant
+1 Darksteel Reactor
+1 Death Cloud
+1 Death-Mask Duplicant
+1 Demon's Horn
+1 Dismantle
+1 Dragon's Claw
+1 Drill-Skimmer
+1 Drooling Ogre
+1 Dross Golem
+1 Eater of Days
+1 Echoing Calm
+1 Echoing Courage
+1 Echoing Decay
+1 Echoing Ruin
+1 Echoing Truth
+1 Emissary of Despair
+1 Emissary of Hope
+1 Essence Drain
+1 Fangren Firstborn
+1 Fireball
+1 Flamebreak
+1 Furnace Dragon
+1 Gemini Engine
+1 Genesis Chamber
+1 Geth's Grimoire
+1 Goblin Archaeologist
+1 Greater Harvester
+1 Grimclaw Bats
+1 Hallow
+1 Heartseeker
+1 Hoverguard Observer
+1 Hunger of the Nim
+1 Infested Roothold
+1 Inflame
+1 Juggernaut
+1 Karstoderm
+1 Kraken's Eye
+1 Krark-Clan Stoker
+1 Last Word
+1 Leonin Battlemage
+1 Leonin Bola
+1 Leonin Shikari
+1 Lich's Tomb
+1 Loxodon Mystic
+1 Machinate
+1 Magnetic Flux
+1 Memnarch
+1 Mephitic Ooze
+1 Metal Fatigue
+1 Mirrodin's Core
+1 Murderous Spoils
+1 Mycosynth Lattice
+1 Myr Landshaper
+1 Myr Matrix
+1 Myr Moonvessel
+1 Nemesis Mask
+1 Neurok Prodigy
+1 Neurok Transmuter
+1 Nim Abomination
+1 Nourish
+1 Oxidda Golem
+1 Oxidize
+1 Panoptic Mirror
+1 Pristine Angel
+1 Psychic Overload
+1 Pteron Ghost
+1 Pulse of the Dross
+1 Pulse of the Fields
+1 Pulse of the Forge
+1 Pulse of the Grid
+1 Pulse of the Tangle
+1 Purge
+1 Quicksilver Behemoth
+1 Razor Golem
+1 Reap and Sow
+1 Rebuking Ceremony
+1 Reshape
+1 Retract
+1 Ritual of Restoration
+1 Roaring Slagwurm
+1 Savage Beating
+1 Scavenging Scarab
+1 Screams from Within
+1 Scrounge
+1 Second Sight
+1 Serum Powder
+1 Shield of Kaldra
+1 Shriveling Rot
+1 Shunt
+1 Skullclamp
+1 Slobad, Goblin Tinkerer
+1 Soulscour
+1 Spawning Pit
+1 Specter's Shroud
+1 Spellbinder
+1 Spincrusher
+1 Spire Golem
+1 Stand Together
+1 Steelshaper Apprentice
+1 Stir the Pride
+1 Sundering Titan
+1 Surestrike Trident
+1 Sword of Fire and Ice
+1 Sword of Light and Shadow
+1 Synod Artificer
+1 Talon of Pain
+1 Tangle Golem
+1 Tangle Spider
+1 Tanglewalker
+1 Tears of Rage
+1 Tel-Jilad Outrider
+1 Tel-Jilad Wolf
+1 Test of Faith
+1 Thought Dissector
+1 Thunderstaff
+1 Trinisphere
+1 Turn the Tables
+1 Unforge
+1 Ur-Golem's Eye
+1 Vedalken Engineer
+1 Vex
+1 Viridian Acolyte
+1 Viridian Zealot
+1 Voltaic Construct
+1 Vulshok Morningstar
+1 Vulshok War Boar
+1 Wand of the Elements
+1 Well of Lost Dreams
+1 Whispersilk Cloak
+1 Wirefly Hive
+1 Wurm's Tooth
