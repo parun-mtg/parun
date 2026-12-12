@@ -3,6 +3,7 @@
 module Parun.Web.CardSpec where
 
 import qualified Data.Map.Strict as Map
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -49,16 +50,26 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
   Spec.describe s "movedFrom" $ do
     Spec.it s "names the object a witnessed move left behind" $ do
       let seen = view {PlayerView.witnessed = [move cast spell Zone.Hand Zone.Stack, move spell permanent Zone.Stack Zone.Battlefield]}
-      Spec.assertEqWith s "spell" (Web.Card.movedFrom seen spell) (Just cast)
-      Spec.assertEqWith s "permanent" (Web.Card.movedFrom seen permanent) (Just spell)
-      Spec.assertEqWith s "first" (Web.Card.movedFrom seen cast) Nothing
+      Spec.assertEqWith s "spell" (Web.Card.movedFrom seen spell) [cast]
+      Spec.assertEqWith s "permanent" (Web.Card.movedFrom seen permanent) [spell]
+      Spec.assertEqWith s "first" (Web.Card.movedFrom seen cast) []
 
     Spec.it s "reads last turn's log too" $ do
       let seen = view {PlayerView.witnessed = [], PlayerView.witnessedLastTurn = [move cast spell Zone.Hand Zone.Stack]}
-      Spec.assertEq s (Web.Card.movedFrom seen spell) (Just cast)
+      Spec.assertEq s (Web.Card.movedFrom seen spell) [cast]
 
     Spec.it s "names nothing for a move the seat did not witness" $ do
-      Spec.assertEq s (Web.Card.movedFrom view {PlayerView.witnessed = [], PlayerView.witnessedLastTurn = []} spell) Nothing
+      Spec.assertEq s (Web.Card.movedFrom view {PlayerView.witnessed = [], PlayerView.witnessedLastTurn = []} spell) []
+
+    Spec.it s "CR 701.42a names every card a meld put onto the battlefield as one permanent" $ do
+      let melding = LoggedEvent.MkLoggedEvent EventGroup.first (GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange cast permanent Zone.Battlefield Zone.Battlefield) ProjectedCharacteristicsSpec.testCharacteristics) {Moved.otherDepartures = Seq.fromList [spell]})
+      Spec.assertEq s (Web.Card.movedFrom view {PlayerView.witnessed = [melding], PlayerView.witnessedLastTurn = []} permanent) [cast, spell]
+
+    Spec.it s "CR 713.8 names the melded permanent behind each card it splits into" $ do
+      let split = LoggedEvent.MkLoggedEvent EventGroup.first (GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange permanent cast Zone.Battlefield Zone.Graveyard) ProjectedCharacteristicsSpec.testCharacteristics) {Moved.otherArrivals = Seq.fromList [spell]})
+          seen = view {PlayerView.witnessed = [split], PlayerView.witnessedLastTurn = []}
+      Spec.assertEqWith s "first" (Web.Card.movedFrom seen cast) [permanent]
+      Spec.assertEqWith s "other" (Web.Card.movedFrom seen spell) [permanent]
 
   Spec.describe s "zoneTraffic" $ do
     let drawn = ObjectId.MkObjectId 6
