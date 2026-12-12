@@ -3425,6 +3425,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Faeries: Spellstutter Sprite. At
     -- most, against power, in an attack trigger's slot counting your
     -- Warriors: Goma Fada Vanguard.
+    -- At most, against power, in an activated ability's slot counting your
+    -- Islands: Vedalken Shackles.
     --
     -- Less than, against a count of +1/+1 counters (Filter.HasCounters), on an
     -- ACTIVATED ability whose X CR 602.2b announces: Figure of Destiny Avatar.
@@ -3459,6 +3461,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Dominating Vampire", 1),
         ("Spellstutter Sprite", 1),
         ("Goma Fada Vanguard", 1),
+        ("Vedalken Shackles", 1),
         ("Tameshi, Reality Architect", 1),
         ("Figure of Destiny Avatar", 1),
         ("Chthonian Nightmare", 1),
