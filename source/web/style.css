@@ -3341,7 +3341,8 @@ details.pile[open] {
 
 .card,
 .stack-item,
-.sheet {
+.sheet,
+.face {
   --c: var(--band-none);
   --cbg: var(--card-none);
   --cline: var(--card-none-line);
@@ -4484,6 +4485,69 @@ details.log[open] + .log-recent {
 
 #app .sheet button.close {
   text-align: center;
+}
+
+/* A card of several faces (Parun.Web.Card's sheet): each face a card of its
+   own, side by side where they fit and stacked otherwise, the one it has now
+   marked; its actions and Close once, after the last. */
+.sheet.faced {
+  max-width: min(100%, 1000px);
+}
+
+.faces {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.8em;
+}
+
+.face {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+  padding: 0.8em 0.9em;
+  border: 1px solid var(--cline);
+  border-top: 5px solid var(--c);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.face.current {
+  box-shadow: 0 0 0 2px var(--c);
+}
+
+.face-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.face.current .face-label {
+  color: var(--text);
+}
+
+/* A preview keeps its faces in a row, which page.js's placePeek stacks
+   where the row is wider than the window. */
+.sheet-backdrop.peek .sheet.faced {
+  width: max-content;
+  max-width: calc(100vw - 2em);
+}
+
+.sheet-backdrop.peek .faces {
+  flex-wrap: nowrap;
+}
+
+.sheet-backdrop.peek .face {
+  flex: 0 0 auto;
+  width: 300px;
+}
+
+.sheet-backdrop.peek .sheet.stacked .faces {
+  flex-direction: column;
 }
 
 /* ---------- Hand-off and ending ---------- */

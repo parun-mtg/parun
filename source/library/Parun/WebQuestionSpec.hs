@@ -156,8 +156,10 @@ import qualified Parun.Web.Card as Card
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Log as Log
+import qualified Parun.Web.Mana as Web.Mana
 import qualified Parun.Web.Question as Question.Web
 import qualified Parun.Web.Replay as Replay
+import qualified Parun.Web.Side as Side
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "WebQuestion" $ do
@@ -180,7 +182,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"type\">Land</span><span class=\"keywords\"></span>") page) "a land's tile has a spell's lines"
     Spec.assertEqWith s "a card in hand is tapped to read it" (Html.search isCard view >>= \path -> Html.handler (Text.pack "click") path view) (Just (Question.Web.MkRead land))
     -- Reading it opens its sheet, whose button plays it.
-    let reading = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.reading = Just (Card.MkReading land [Text.pack "({T}: Add {R}.)"] True)}
+    let reading = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.reading = Just (Card.MkReading land (Card.unprinted [Text.pack "({T}: Add {R}.)"]) True)}
         sheet = Html.search (Text.isPrefixOf (Text.pack "<section class=\"sheet") . Html.toText) reading
     Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"ms\" title=\"{R}\" role=\"img\" aria-label=\"red\"><svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><circle class=\"bg-r\" cx=\"16\" cy=\"16\" r=\"16\"></circle><use class=\"fg-r\" href=\"#ms-r\"") (Html.toText reading)) "oracle"
     let action = do
@@ -510,6 +512,40 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (either (const False) (elem (Text.pack "Jace, Telepath Unbound (other face):")) text) ("the back face: " <> show text)
     Spec.assertEqWith s "the face up first" (fmap (take 1) text) (Right [Text.pack "Jace, Vryn's Prodigy:"])
 
+  Spec.it s "a multi-face card's sheet draws each face as a card, with its own cost and type line, the current one marked" $ do
+    let -- The sheet of `name` put in `zone`, its object adjusted, opened by a
+        -- tap; with its sides (Card.sidesOf).
+        sheetOf name zone adjust = do
+          printing <- S.printingOf s registry name
+          let card = Printing.card printing
+              (oid, gs0) = S.addObjectIn zone printing S.alice (Setup.emptyGame S.bothPlayers)
+              gs = gs0 {GameState.objects = Map.adjust adjust oid (GameState.objects gs0)}
+              view = PlayerView.viewFor S.alice gs
+              lookUp n = Right (if any ((== n) . Face.name) (Card.Type.faces card) then Just card else Nothing) :: Either () (Maybe Card.Type.Card)
+          o <- maybe (Spec.assertFailure s (name <> ": not in view")) pure (Wording.recalled view oid)
+          sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf lookUp o)
+          pure (sides, Html.toText (Card.sheet Wording.unnamed Map.empty view o (Card.MkReading oid sides True) [] ()))
+        count needle haystack = length (Text.breakOnAll (Text.pack needle) haystack)
+        drawn name zone adjust faces currents typeLines = do
+          (sides, sheet) <- sheetOf name zone adjust
+          Spec.assertEqWith s (name <> ": a side per face") (length sides) faces
+          Spec.assertEqWith s (name <> ": a card per face") (count "<article class=\"face " sheet) faces
+          Spec.assertEqWith s (name <> ": the current faces marked") (count " current\"><p class=\"face-label\">Current face</p>" sheet) currents
+          Spec.assertEqWith s (name <> ": one Close, after the faces") (count ">Close</button></section>" sheet) 1
+          Spec.assertEqWith s (name <> ": each face's type line") (count "<div class=\"type-line\">" sheet) faces
+          Monad.forM_ typeLines $ \line -> Spec.assertBool s (Text.isInfixOf (Text.pack ("<div class=\"type-line\">" <> line <> "</div>")) sheet) (name <> ": the type line " <> line)
+          Monad.forM_ sides $ \side -> Monad.forM_ (Side.face side) $ \f ->
+            Monad.forM_ (Face.manaCost f) $ \c -> Spec.assertBool s (Text.isInfixOf (Html.toText (Web.Mana.cost c)) sheet) (name <> ": " <> Text.unpack (CardName.unwrap (Face.name f)) <> "'s mana cost")
+    drawn "Garenbrig Carver" Zone.Hand id 2 1 ["Creature \8212 Human Warrior", "Instant \8212 Adventure"]
+    drawn "Wear" Zone.Hand id 2 2 ["Instant"]
+    drawn "Akki Lavarunner" Zone.Battlefield id 2 1 ["Creature \8212 Goblin Warrior", "Legendary Creature \8212 Goblin Shaman"]
+    drawn "Agadeem's Awakening" Zone.Hand id 2 1 ["Sorcery", "Land"]
+    drawn "Jace, Vryn's Prodigy" Zone.Battlefield id 2 1 ["Legendary Creature \8212 Human Wizard", "Legendary Planeswalker \8212 Jace"]
+    drawn "Bottomless Pool" Zone.Battlefield (\o -> o {Object.unlockedHalves = Set.singleton RoomHalf.LeftHalf}) 2 1 ["Enchantment \8212 Room"]
+    (bears, sheet) <- sheetOf "Grizzly Bears" Zone.Battlefield id
+    Spec.assertEqWith s "a one-face card: one side" (fmap Side.standing bears) [Side.MkCurrent]
+    Spec.assertEqWith s "a one-face card: one card, unlabelled" (count "faced" sheet + count "<article" sheet + count "face-label" sheet) 0
+
   Spec.it s "CR 604.1 an ability a permanent's own static ability grants it reads as printed: a Sliver and Karlov Watchdog alone"
     . Monad.forM_ ["Karlov Watchdog", "Sentinel Sliver"]
     $ \name -> do
@@ -579,7 +615,8 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         both = [RoomHalf.LeftHalf, RoomHalf.RightHalf]
     Spec.assertEqWith s "both doors, as printed" (sheetOf both (Setup.emptyGame S.bothPlayers)) (Just (Right printedText))
     Spec.assertEqWith s "one door, as printed, the other locked" (sheetOf [RoomHalf.LeftHalf] (Setup.emptyGame S.bothPlayers)) (Just (Right (pool <> locker)))
-    Spec.assertEqWith s "both doors, stripped" (sheetOf both stripped) (Just (Right [Text.pack "Bottomless Pool // Locker Room:", Text.pack "It has no abilities."]))
+    -- One side for both, which the sheet heads with the object's names.
+    Spec.assertEqWith s "both doors, stripped" (sheetOf both stripped) (Just (Right [Text.pack "It has no abilities."]))
     Spec.assertEqWith s "the open door stripped, the locked one printed" (sheetOf [RoomHalf.LeftHalf] stripped) (Just (Right ([Text.pack "Bottomless Pool:", Text.pack "It has no abilities."] <> locker)))
     Spec.assertEqWith s "no door, both locked" (sheetOf [] (Setup.emptyGame S.bothPlayers)) (Just (Right shut))
     Spec.assertEqWith s "no door, given flying" (sheetOf [] flying) (Just (Right (Text.pack "Flying" : shut)))
@@ -597,7 +634,8 @@ spec s registry = Spec.describe s "WebQuestion" $ do
            in fmap (Card.oracle lookUp) (seat >>= List.find ((== oid) . ObjectView.object) . (\v -> SeatView.hand v <> SeatView.graveyard v))
         withLier = snd (S.addPermanent lier S.alice (Setup.emptyGame S.bothPlayers))
     Spec.assertEqWith s "in hand" (sheetIn Zone.Hand withLier) (Just (Right printedText))
-    Spec.assertEqWith s "given flashback" (sheetIn Zone.Graveyard withLier) (Just (Right (Text.pack "Its abilities have changed; this text may be out of date." : printedText)))
+    -- The note on the first half's side.
+    Spec.assertEqWith s "given flashback" (sheetIn Zone.Graveyard withLier) (Just (Right (take 1 printedText <> [Text.pack "Its abilities have changed; this text may be out of date."] <> drop 1 printedText)))
 
   Spec.it s "CR 104.3a the turn bar carries the auto-pass level and the settings button, whose concession leaves at the seat's priority" $ do
     let request = requestFor S.threePlayerGame (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
@@ -1954,7 +1992,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     case filter (\o -> Wording.nameOf board o == Text.pack "Llanowar Elves") (PlayerView.Type.battlefield board) of
       o : _ -> do
         Spec.assertEqWith s "the tile" (Card.typeLine o) (Text.pack "Elf Druid")
-        Spec.assertEqWith s "the sheet" (Card.fullType o) (Text.pack "Creature \8212 Elf Druid")
+        Spec.assertEqWith s "the sheet" (Card.fullType (Card.MkLive o)) (Text.pack "Creature \8212 Elf Druid")
         let gained = o {ObjectView.characteristics = fmap (\c -> c {ProjectedCharacteristics.subtypes = Set.insert Subtype.Ally (ProjectedCharacteristics.subtypes c)}) (ObjectView.characteristics o)}
         Spec.assertEqWith s "a gained subtype" (Card.typeLine gained) (Text.pack "Elf Druid Ally")
       [] -> Spec.assertFailure s "expected Llanowar Elves on the battlefield"
@@ -1969,7 +2007,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     case filter (\o -> ObjectView.object o /= elvesId) (PlayerView.Type.battlefield view) of
       [o] -> do
         Spec.assertEqWith s "the tile" (Card.typeLine o) (Text.pack "Elf Druid")
-        Spec.assertEqWith s "the sheet" (Card.fullType o) (Text.pack "Creature \8212 Elf Druid")
+        Spec.assertEqWith s "the sheet" (Card.fullType (Card.MkLive o)) (Text.pack "Creature \8212 Elf Druid")
       other -> Spec.assertFailure s ("expected the Clone beside the Elves, got " <> show (length other))
 
   Spec.it s "CR 702.73a a changeling's type line spells out five subtypes at most, the rest behind a count" $ do
@@ -1984,7 +2022,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
       [o] -> do
         Spec.assertEqWith s "the tile leads with the printed subtype" (take 1 (Text.words (Card.typeLine o))) [Text.pack "Shapeshifter"]
         Spec.assertEqWith s "the tile counts the rest" (drop 4 (Text.words (Card.typeLine o))) [Text.pack ("+" <> show (every - 4)), Text.pack "more"]
-        Spec.assertEqWith s "the sheet spells out four" (Text.words (Card.fullType o)) (Text.words (Text.pack "Creature \8212") <> take 4 (Text.words (Card.typeLine o)))
+        Spec.assertEqWith s "the sheet spells out four" (Text.words (Card.fullType (Card.MkLive o))) (Text.words (Text.pack "Creature \8212") <> take 4 (Text.words (Card.typeLine o)))
         Spec.assertBool s (Text.isInfixOf (held (every - 4)) (sheetOf o)) ("the sheet discloses the rest: " <> Text.unpack (sheetOf o))
         let lost = withSubtypes (Set.delete Subtype.Advisor) o
         Spec.assertEqWith s "one lost type still counts the rest" (drop 4 (Text.words (Card.typeLine lost))) [Text.pack ("+" <> show (every - 5)), Text.pack "more"]

@@ -1006,10 +1006,19 @@ function placePeek() {
   const sheet = root.querySelector(".sheet-backdrop.peek .sheet");
   if (!sheet || !peeking?.isConnected) return;
   const at = pointer === null ? peeking.getBoundingClientRect() : { left: pointer.x, right: pointer.x, top: pointer.y, width: 0, height: 0 };
-  const box = sheet.getBoundingClientRect();
   const width = document.documentElement.clientWidth;
   const height = document.documentElement.clientHeight;
   const gap = 12;
+  // A card's faces side by side (style.css's .faced), stacked where the
+  // row is wider than the window.
+  const faces = sheet.querySelector(".faces");
+  if (faces !== null) {
+    sheet.classList.remove("stacked");
+    const style = getComputedStyle(sheet);
+    const row = faces.scrollWidth + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    if (row > width - 2 * gap) sheet.classList.add("stacked");
+  }
+  const box = sheet.getBoundingClientRect();
   const off = pointer === null ? gap : 2 * gap;
   let left = at.right + off;
   if (left + box.width > width - gap) left = at.left - off - box.width;
