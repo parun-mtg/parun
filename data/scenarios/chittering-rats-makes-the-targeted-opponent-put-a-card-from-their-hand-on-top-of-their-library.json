@@ -1,5 +1,5 @@
 {
-  "description": "CR 701.24 / 115.1: Chittering Rats' enter trigger targets one opponent, who puts a card of their choice from hand on top of their library",
+  "description": "CR 603.6a / 115.1: Chittering Rats' enter trigger targets one opponent, who puts a card of their choice from hand on top of their library",
   "note": "Three seats: carol is an opponent too and keeps her hand, so the target matters.",
   "board": {
     "active": "alice",

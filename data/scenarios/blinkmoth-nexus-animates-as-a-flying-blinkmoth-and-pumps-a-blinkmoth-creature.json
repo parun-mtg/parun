@@ -1,5 +1,5 @@
 {
-  "description": "CR 613.1d / 305.7: Blinkmoth Nexus becomes a 1/1 Blinkmoth artifact creature with flying until end of turn, still a land, and {1},{T} gives a Blinkmoth +1/+1",
+  "description": "CR 613.1d / 613.4b: Blinkmoth Nexus becomes a 1/1 Blinkmoth artifact creature with flying until end of turn, still a land, and {1},{T} gives a Blinkmoth +1/+1",
   "note": "Pool holds {1} to animate and {1} to pump; the Nexus pumps itself, which taps it.",
   "board": {
     "active": "alice",
