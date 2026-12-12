@@ -50,8 +50,9 @@ data ForEach effect = MkForEach
     -- Parun.Engine.Resolve.Arms.Zones's arm states; once the loop is over those names
     -- hold the UNION across every member, so an instruction after it names the
     -- whole batch -- Mirror Match's "exile those tokens", ONE delayed ability
-    -- rather than one per member. Parun.CombatCostSpec's
-    -- PutOntoBattlefieldBlocking group proves it. An amount is also kept member
+    -- rather than one per member.
+    -- data/scenarios/combat-cost/cr-509-4-608-2f-whole-card-mirror-match-blocks-every-attacker-with-its-own-copy.json
+    -- proves it. An amount is also kept member
     -- by member (Parun.Types.Binding's perMember) and is back in scope
     -- wherever a later loop considers that member, proved by Parun.CoinSpec's
     -- "CR 705.2 a lost flip reaches its loser and a won one does not".
@@ -71,8 +72,8 @@ data ForEach effect = MkForEach
     -- drawn one at a time -- and Thieves' Auction a third, each player
     -- choosing from what the player before left.
     --
-    -- The False is proved by Parun.CombatCostSpec's "CR 603.6a / 608.2f: every
-    -- Mirror Match token sees every other one enter" and by the scenario
+    -- The False is proved by the scenario cr-603-6a-608-2f-every-mirror-match-token-sees-every-other-one-enter
+    -- (data/scenarios/combat-cost) and by the scenario
     -- mutalith-vortex-beast-damages-every-losing-opponent-at-once, one
     -- action's events each. The True has no gameplay observer of its
     -- events -- no printing in the pool watches a batch of library exiles or

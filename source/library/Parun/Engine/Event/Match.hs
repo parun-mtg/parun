@@ -469,8 +469,8 @@ blocks context board gs (BlockTrigger.MkBlockTrigger role creature count _ _) ev
         -- CR 509.3e on the blocking side, off the same grouped event, so the
         -- printed "one or more" fires once for the whole declaration. Rule
         -- 509.3e's "effects that add or remove blockers" record it too:
-        -- Combat.exchangeBlocks (Sorrow's Path), and Parun.CombatCostSpec's
-        -- ExchangeBlocks group is the proof.
+        -- Combat.exchangeBlocks (Sorrow's Path), and the Jarkeld scenarios in
+        -- data/scenarios/combat-cost are the proof.
         (BlockRole.Blocker, BlockCount.AtLeast n others, GameEvent.BlocksDeclared d) ->
           admits (BlocksDeclared.blocker d) creature && tally others (BlocksDeclared.blocked d) >= n
         -- CR 509.3b: the PAIRWISE event, "once for each attacking creature the
@@ -492,8 +492,9 @@ blocks context board gs (BlockTrigger.MkBlockTrigger role creature count _ _) ev
         -- CR 509.3d: the pair read from the ATTACKING side, once per blocker.
         -- The producer is deliberately not read: rule 509.3d's fourth sentence is
         -- a form of CR 509.3 that CR 509.4's "never blocked" does not silence (CR
-        -- 509.3c's arrival clause is the other), and Parun.CombatCostSpec's
-        -- PutOntoBattlefieldBlocking group is the proof.
+        -- 509.3c's arrival clause is the other), and
+        -- data/scenarios/combat-cost/cr-509-3d-a-creature-put-onto-the-battlefield-blocking-it-triggers-flanking.json
+        -- is the proof.
         (BlockRole.Attacker, BlockCount.EachCreature others, GameEvent.BecameBlocking b) ->
           admits (BecameBlocking.attacker b) creature && admits (BecameBlocking.blocker b) others
         -- CR 509.3e from the attacking side: the BECOMING, which the whole
