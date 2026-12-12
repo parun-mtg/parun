@@ -1064,8 +1064,7 @@ jaredBoard jared jailer piker =
    in (jaredId, jailerId, pikerId, gs3)
 
 -- One permanent's CR 603.6a entry, gathered and resolved. The permanent is already
--- on the battlefield, so this feeds the event alone -- the same staging
--- ExpirySpec's monarch group uses.
+-- on the battlefield, so this feeds the event alone.
 etbResolved :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 etbResolved oid gs =
   let entered = ZoneChange.MkZoneChange oid oid Zone.Stack Zone.Battlefield

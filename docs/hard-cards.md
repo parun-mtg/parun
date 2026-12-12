@@ -32,7 +32,7 @@ issue; an expressible card not yet in the pool is a plain card add.
 | Gemstone Caverns | A pregame action from the opening hand, gated on the starting player (CR 103.6) | Proven: `data/scenarios/mulligan/`, `ManaSpec` |
 | Serum Powder | An action taken inside the mulligan procedure, any time a player could mulligan (CR 103.5b) | Proven: `data/scenarios/mulligan/` |
 | Tovolar, Dire Overlord | Day and night: a game designation switched at untap, forced by a card, transforming daybound permanents (CR 732, 702.145) | Proven: `DaytimeSpec`, `data/scenarios/daytime/` |
-| Palace Jailer | The monarch, and a duration that waits for an opponent to be crowned, outliving its source (CR 726, 610.3d) | Proven: `LibraryOrderSpec` "CR 726" cases, `GameSpec` M5.6d gate |
+| Palace Jailer | The monarch, and a duration that waits for an opponent to be crowned, outliving its source (CR 726, 610.3d) | Proven: `LibraryOrderSpec` "CR 726" cases, `GameSpec` M5.6d gate, `data/scenarios/expiry/` (CR 726.4 departure) |
 | Acererak the Archlich | Dungeons: command-zone cards, completion read by name behind an intervening "if" (CR 309.7, 701.49, 603.4) | Proven: `data/scenarios/dungeon/cr-309-7-acererak-*`; its attack trigger is untested (#4788) |
 | Melira, Sylvok Outcast | Poison: a "can't" overriding infect's results while the damage is still dealt (CR 101.2, 702.90, 702.15b) | Partial: `CounterRestrictionSpec` with spell-placed counters; infect damage untested (#4789) |
 | Worldgorger Dragon + Animate Dead | A mandatory loop making new objects each pass; a draw only with no optional action (CR 104.4b, 733.4, 303.4f) | Proven: the axis by `GameSpec` `mandatoryLoopBoardSpec` with Sporemound; the Dragon's exile and return by `data/scenarios/worldgorger-dragon-*` |
