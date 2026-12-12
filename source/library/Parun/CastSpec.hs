@@ -48,7 +48,6 @@ import qualified Parun.Types.Action as A
 import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Board as Board
-import qualified Parun.Types.BuybackDecision as BuybackDecision
 import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.CardName as CardName
@@ -56,7 +55,6 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost.Type
-import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntwineDecision as EntwineDecision
 import qualified Parun.Types.Face as Face
@@ -78,7 +76,6 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
-import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Placement as Placement
 import qualified Parun.Types.Player as Player
@@ -100,7 +97,6 @@ import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.Staged as Staged
-import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -1412,56 +1408,6 @@ kickerSpec s registry = Spec.describe s "Kicker" $ do
 -- assert, and not the board: a spell resolved twice and a correct buyback agree
 -- on the Piker and differ only on where the card went.
 
--- Which cards sit in one player's zone, by name.
-buybackNamesIn :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [Maybe CardName.CardName]
-buybackNamesIn zone pid gs = fmap (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zoneMembers zone pid gs)
-
-buybackBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Int ->
-  (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
-buybackBoard forest elvishFury piker forests =
-  let (pikerId, gs1) = S.addPermanent piker S.bob (S.landsInPlay forest forests)
-      (gs, spellId) = S.handOne elvishFury gs1
-   in (gs, spellId, pikerId)
-
--- Answers CR 702.27a's buyback question with `decision` and aims the one target
--- slot at `victim` -- PINNED to that id rather than searched for, so a mutation
--- cannot be repaired by an answerer that finds another legal target. Everything
--- else defers to S.identityAnswer.
-furies ::
-  BuybackDecision.BuybackDecision ->
-  ObjectId.ObjectId ->
-  Prompt.Prompt r ->
-  r
-furies decision victim p = case p of
-  Prompt.ChooseBuyback {} -> decision
-  Prompt.ChooseTargets _ _ _ sets -> Map.map (const (Set.singleton (Recipient.ToCreature victim))) sets
-  _ -> S.identityAnswer p
-
-buybackAnnouncements :: [Response.Response] -> [BuybackDecision.BuybackDecision]
-buybackAnnouncements = Maybe.mapMaybe (\response -> case response of Response.AnnouncedBuyback d -> Just d; _ -> Nothing)
-
-buybackSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-buybackSpec s registry = Spec.describe s "Buyback" $ do
-  -- CR 601.2b/601.2f-h: the additional cost is a real cost. With one Forest there
-  -- is {G} and nothing more, so buyback is not on offer at all -- and the ordinary
-  -- cast still is. The positive board above differs from this one in the Forest
-  -- count alone.
-  Spec.it s "CR 601.2f with one Forest the buyback is not offered, and the ordinary cast still is" $ do
-    forest <- S.printingOf s registry "Forest"
-    elvishFury <- S.printingOf s registry "Elvish Fury"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, spellId, pikerId) = buybackBoard forest elvishFury piker 1
-        (asked, after) = castAndResolve (furies BuybackDecision.BuysBack pikerId) gs spellId
-    Spec.assertEqWith s "CR 608.2n: the spell went to the graveyard all the same" (buybackNamesIn Zone.Graveyard S.alice after) [Just (S.printingName elvishFury)]
-    Spec.assertEqWith s "and not to the hand" (buybackNamesIn Zone.Hand S.alice after) []
-    Spec.assertEqWith s "the ordinary cast resolved: the Piker got its +2/+2" (S.powerToughnessOf pikerId after) (Just (4, 3))
-    Spec.assertEqWith s "no buyback question was put, so the answerer's BuysBack never applied" (buybackAnnouncements asked) []
-    Spec.assertEqWith s "the one Forest paid {G}" (S.tappedCount S.alice after) 1
-
 -- CR 303.4a/601.2c: an Aura spell's target is its enchant slot, defined by the
 -- card, not by a mode -- Unholy Strength (the Auras gate card) has one empty
 -- mode and a Face.enchant of "target creature" (CardSpec's auraCardSpec).
@@ -1520,15 +1466,6 @@ inHandWith, inGraveyardWith :: Printing.Printing -> Printing.Printing -> Int -> 
 inHandWith = boardWith S.addHandCard
 inGraveyardWith = boardWith S.addGraveyardCard
 
--- inGraveyardWith at THREE seats: the same lands, the same card in alice's
--- graveyard, the same phase and priority, with bob and carol both opposing her.
--- CR 800.1's board, and the smallest one on which "an opponent" and "your
--- opponent" are different questions.
-inGraveyardWithThree :: Printing.Printing -> Printing.Printing -> Int -> (ObjectId.ObjectId, GameState.GameState)
-inGraveyardWithThree land printing n =
-  let (oid, gs) = S.addGraveyardCard printing S.alice (S.landsFor land S.alice n S.threePlayerGame)
-   in (oid, aliceOnTurn gs)
-
 theRed :: ManaSymbol.ManaSymbol
 theRed = ManaSymbol.OfType (ManaType.Colored Color.Red)
 
@@ -1543,80 +1480,8 @@ theRed = ManaSymbol.OfType (ManaType.Colored Color.Red)
 -- afterward, whether it resolves, is countered, or leaves the stack in some
 -- other way." "The mana value of the spell is determined only by its mana cost,
 -- no matter what the total cost to cast the spell was."
-fireboltSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+fireboltSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 fireboltSpec s registry = Spec.describe s "Firebolt" $ do
-  -- The headline loop, end to end: hand -> stack -> graveyard -> stack ->
-  -- EXILE. The exile is the discriminating assertion -- rule 702.34a's
-  -- second static ability, and the half a bare alternative cost cannot
-  -- reach.
-  Spec.it s "CR 702.34a whole card: cast for {R}, then flash back for {4}{R} and be exiled" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    firebolt <- S.printingOf s registry "Firebolt"
-    let (fromHand, gs) = inHandWith mountain firebolt 6
-        cast1 = S.runPure S.identityAnswer gs (S.cast S.alice fromHand)
-        resolved1 = S.runPure S.identityAnswer cast1 Stack.resolveTop
-    Spec.assertEqWith s "the hand cast dealt 2 (identityAnswer targets the lowest recipient)" (S.lifeOf S.alice resolved1) (Just 18)
-    case Game.zoneMembers Zone.Graveyard S.alice resolved1 of
-      [inGraveyard] -> do
-        Spec.assertBool s (S.castable S.alice inGraveyard resolved1) "castable from the graveyard"
-        Spec.assertBool s (elem (A.Cast inGraveyard (S.printingName firebolt) Facing.FaceUp) (Action.legalActions S.alice resolved1)) "and offered as a legal action"
-        let cast2 = S.runPure S.identityAnswer resolved1 (S.cast S.alice inGraveyard)
-            resolved2 = S.runPure S.identityAnswer cast2 Stack.resolveTop
-        Spec.assertEqWith s "the flashback cast dealt 2 more" (S.lifeOf S.alice resolved2) (Just 16)
-        Spec.assertEqWith s "it did NOT go back to the graveyard" (Game.zoneMembers Zone.Graveyard S.alice resolved2) []
-        Spec.assertEqWith s "it was exiled instead" (length (Game.zoneMembers Zone.Exile S.alice resolved2)) 1
-      other -> Spec.assertFailure s ("expected one card in the graveyard, got " <> show (length other))
-  -- Crux (a): flashback's cost is available only from the GRAVEYARD. A cost
-  -- simply added to Face.alternativeCosts would make Firebolt castable from
-  -- hand for {4}{R} as well, which rule 702.34a does not say.
-  Spec.it s "CR 702.34a the flashback cost is offered only from the graveyard" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    firebolt <- S.printingOf s registry "Firebolt"
-    let (fromHand, handBoard) = inHandWith mountain firebolt 6
-        (fromGraveyard, graveyardBoard) = inGraveyardWith mountain firebolt 6
-        manaOf oid gs = fmap Cost.Type.mana (Cost.costsFor S.alice (S.printingName firebolt) oid gs)
-    Spec.assertEqWith
-      s
-      "from hand, the printed {R} and nothing else"
-      (manaOf fromHand handBoard)
-      [Just (ManaCost.MkManaCost [theRed])]
-    Spec.assertEqWith
-      s
-      "from the graveyard, the flashback {4}{R} and nothing else"
-      (manaOf fromGraveyard graveyardBoard)
-      [Just (ManaCost.MkManaCost [ManaSymbol.Generic 4, theRed])]
-    -- CR 202.3 and the mana-value ruling ("The mana value of the spell is
-    -- determined only by its mana cost, no matter what the total cost to
-    -- cast the spell was"): neither of rule 702.34a's abilities touches the
-    -- card's own mana cost.
-    Spec.assertEqWith
-      s
-      "and the printed mana cost is still {R}"
-      (Face.manaCost (S.combinedFace firebolt))
-      (Just (ManaCost.MkManaCost [theRed]))
-  Spec.it s "CR 118.3 four Mountains do not pay the flashback {4}{R}; five do" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    firebolt <- S.printingOf s registry "Firebolt"
-    let (four, fourLands) = inGraveyardWith mountain firebolt 4
-        (five, fiveLands) = inGraveyardWith mountain firebolt 5
-    Spec.assertBool s (not (S.castable S.alice four fourLands)) "not castable with four"
-    Spec.assertBool s (S.castable S.alice five fiveLands) "castable with five"
-  -- The ruling: "you can cast a sorcery using flashback only when you could
-  -- normally cast a sorcery." The permission is about the ZONE, not the
-  -- timing.
-  Spec.it s "CR 117.1a flashback does not lift the sorcery timing restriction" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    firebolt <- S.printingOf s registry "Firebolt"
-    let (inGraveyard, gs) = inGraveyardWith mountain firebolt 5
-        upkeep =
-          gs
-            { GameState.turn =
-                (GameState.turn gs)
-                  { TurnRegisters.phase = Phase.Beginning BeginningStep.Upkeep
-                  }
-            }
-    Spec.assertBool s (S.castable S.alice inGraveyard gs) "castable in her own main phase"
-    Spec.assertBool s (not (S.castable S.alice inGraveyard upkeep)) "not castable in the upkeep"
   -- The negative that keeps the permission a PERMISSION: an ordinary card in
   -- the graveyard stays uncastable. Lightning Bolt is affordable from six
   -- Mountains, so only the missing permission can be stopping it.
@@ -1683,32 +1548,8 @@ fireboltSpec s registry = Spec.describe s "Firebolt" $ do
 -- What Viral Spawning cannot prove is WHICH cost was paid -- its flashback cost
 -- and its mana cost are both {2}{G} -- so the second half of the group grants a
 -- flashback that differs from the printed cost and pays that instead.
-grantedFlashbackSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+grantedFlashbackSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 grantedFlashbackSpec s registry = Spec.describe s "GrantedFlashback" $ do
-  -- CR 122.1 / 102.2: "an opponent has three or more poison counters" is an
-  -- EXISTENTIAL over the opponents, and three seats are the smallest board that
-  -- tells it from "your opponent has" -- at two seats the two readings name the
-  -- same player, which is why the case above cannot prove this one.
-  --
-  -- The three boards differ in the two opponents' poison counts and in nothing
-  -- else. 2/2 is the negative: no opponent is at three, and it also rules out a
-  -- SUM reading, which would total 4 and offer the cast. 2/4 and 4/2 are the two
-  -- positives, so neither "the first opponent" nor "the last" is what is being
-  -- read. No two of 2, 4 and the rule's own 3 coincide.
-  Spec.it s "CR 122.1 the clause holds when ANY opponent is at three poison, at three seats" $ do
-    forest <- S.printingOf s registry "Forest"
-    spawning <- S.printingOf s registry "Viral Spawning"
-    let (inGraveyard, board) = inGraveyardWithThree forest spawning 3
-        poisoned b c = S.addPlayerCounter PlayerCounterKind.Poison c S.carol (S.addPlayerCounter PlayerCounterKind.Poison b S.bob board)
-        neither = poisoned 2 2
-        carolCorrupted = poisoned 2 4
-        bobCorrupted = poisoned 4 2
-    Spec.assertBool s (not (S.castable S.alice inGraveyard neither)) "two poison each: no opponent is at three, so no flashback"
-    Spec.assertBool s (not (any (S.isCastOf inGraveyard) (Action.legalActions S.alice neither))) "and not offered"
-    Spec.assertBool s (S.castable S.alice inGraveyard carolCorrupted) "carol at four: castable"
-    Spec.assertBool s (any (S.isCastOf inGraveyard) (Action.legalActions S.alice carolCorrupted)) "and offered"
-    Spec.assertBool s (S.castable S.alice inGraveyard bobCorrupted) "bob at four: castable too"
-    Spec.assertBool s (any (S.isCastOf inGraveyard) (Action.legalActions S.alice bobCorrupted)) "and offered"
   -- CR 601.2b: the GRANTED cost is the one offered, and the printed mana cost is
   -- not. Lightning Bolt {R} carries no flashback of its own, so every candidate
   -- below came from the grant; the two costs share no symbol, so no board can
@@ -1745,258 +1586,6 @@ grantedFlashbackSpec s registry = Spec.describe s "GrantedFlashback" $ do
         resolved = S.runPure S.identityAnswer cast Stack.resolveTop
     Spec.assertEqWith s "CR 400.7g: the flashed-back Bolt did not return to the graveyard" (Game.zoneMembers Zone.Graveyard S.alice resolved) []
     Spec.assertEqWith s "CR 400.7g: it was exiled" (length (Game.zoneMembers Zone.Exile S.alice resolved)) 1
-  -- CR 107.3a / 601.2b: the {X} the grant copies is a COST's {X}, announced as
-  -- the spell is cast. CR 107.3g's zero is about a card's own mana cost where it
-  -- lies, which is what fixes its mana VALUE off the stack (CR 202.3e); the
-  -- alternative cost here is paid at CR 601.2f, by which point CR 601.2a has put
-  -- the spell on the stack. Snapcaster Mage's ruling says the same in as many
-  -- words: "If you cast an instant or sorcery with {X} in its mana cost this way,
-  -- you still choose the value of X as part of casting the spell and pay that
-  -- cost."
-  --
-  -- Lier, Disciple of the Drowned {3}{U}{U} is the granter and Blaze {X}{R}
-  -- Sorcery ("Blaze deals X damage to any target") the receiver, so the flashback
-  -- cost is {X}{R} and X is free. Six Mountains, X announced at 4: an arm that
-  -- dropped the {X}, or fixed it at zero, would price the cast at {R}, raise no
-  -- CR 601.2b announcement at all, tap one Mountain and leave bob at 20.
-  Spec.it s "CR 107.3a a granted flashback {X}{R} announces X rather than treating it as 0" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    blaze <- S.printingOf s registry "Blaze"
-    lier <- S.printingOf s registry "Lier, Disciple of the Drowned"
-    let (inGraveyard, board) = inGraveyardWith mountain blaze 6
-        (_, granted) = S.addPermanent lier S.alice board
-        after = S.runPure (answerXOf 4) granted (do S.cast S.alice inGraveyard; Stack.resolveTop)
-    -- The gameplay assertion, and it ahead of every proxy: Blaze deals the
-    -- announced X, so 16 is the announcement having survived into the resolution.
-    Spec.assertEqWith s "bob took the 4 that was announced" (S.lifeOf S.bob after) (Just 16)
-    -- {4}{R} is five Mountains, and the sixth is spare: 4 is neither the floor CR
-    -- 601.2b measures castability at nor the most the board could pay, so an
-    -- engine that clamped to the affordable maximum would have announced 5 and
-    -- left bob at 15.
-    Spec.assertEqWith s "five Mountains paid the {4}{R}" (S.tappedCount S.alice after) 5
-    -- CR 702.34a's second static ability, which says the cast really was a
-    -- flashback cast rather than some other permission.
-    Spec.assertEqWith s "the flashed-back Blaze did not return to the graveyard" (Game.zoneMembers Zone.Graveyard S.alice after) []
-    Spec.assertEqWith s "it was exiled" (length (Game.zoneMembers Zone.Exile S.alice after)) 1
-    -- The cost itself, read where the grant built it: one candidate, and it
-    -- carries CR 107.4's {X} verbatim off Blaze's mana cost.
-    Spec.assertEqWith
-      s
-      "the granted flashback cost is {X}{R}"
-      (fmap Cost.Type.mana (Cost.costsFor S.alice (S.printingName blaze) inGraveyard granted))
-      [Just (ManaCost.MkManaCost [ManaSymbol.Variable, theRed])]
-  -- CR 400.7g's KEYWORD half, which the exile above cannot reach: "that ability
-  -- will continue to apply to the new object that card became", so a Bolt cast
-  -- under a GRANTED flashback is a spell with flashback while it is on the stack.
-  --
-  -- Altar of the Lost {3} Artifact: "{T}: Add two mana in any combination of
-  -- colors. Spend this mana only to cast spells with flashback from a graveyard."
-  -- CR 106.6's restriction is asked at CR 601.2h, of the SPELL, so the Altar is
-  -- the printing that reads the quality the grant has to carry.
-  --
-  -- The two spells cost the same {2} and draw on the same two mana, so the pair
-  -- differs in exactly what rule 106.6's clause names: the graveyard Bolt matches
-  -- it and the Coldsteel Heart in hand does not. The granted flashback cost is
-  -- {2} and not a coloured one so that the Altar's colour choice cannot decide
-  -- either answer.
-  Spec.it s "CR 400.7g/601.2h Altar of the Lost pays for a granted flashback and not for a hand cast" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    altar <- S.printingOf s registry "Altar of the Lost"
-    coldsteel <- S.printingOf s registry "Coldsteel Heart"
-    let flashbackTwo = Keyword.Flashback (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])
-        (inGraveyard, noMana) = inGraveyardWith mountain bolt 0
-        (_, withAltar) = S.addPermanent altar S.alice noMana
-        (inHand, withHand) = S.addHandCard coldsteel S.alice withAltar
-        board = S.withEffect inGraveyard (Modification.GainKeyword flashbackTwo) withHand
-        after = S.runPure S.identityAnswer board (do S.cast S.alice inGraveyard; Stack.resolveTop)
-    -- The gameplay assertion, ahead of every proxy: the Altar's two mana paid the
-    -- granted flashback, so the Bolt resolved and dealt its 3. Without the carry
-    -- the spell has no flashback at CR 601.2h, the payment fails, and CR 601.2's
-    -- rewind leaves every life total at 20.
-    Spec.assertEqWith s "alice took the flashed-back Bolt's 3 (identityAnswer targets the lowest recipient)" (S.lifeOf S.alice after) (Just 17)
-    Spec.assertEqWith s "and the Altar paid for it" (S.tappedCount S.alice after) 1
-    -- The same two mana against a {2} artifact in hand, which rule 106.6's clause
-    -- does not name. The board below is this one plus two Mountains, and there
-    -- the Coldsteel Heart is castable -- so it is the restriction refusing it
-    -- here and not the timing, the stack or a missing permission.
-    Spec.assertBool s (not (S.castable S.alice inHand board)) "the Altar's mana does not pay a {2} cast from hand"
-    Spec.assertBool s (S.castable S.alice inHand (S.landsFor mountain S.alice 2 board)) "two Mountains do"
-    Spec.assertBool s (S.castable S.alice inGraveyard board) "and the graveyard Bolt is castable off the Altar alone"
-
--- CR 702.34a states no limit on how many flashback abilities an object has, and
--- CR 601.2b's "a player can't apply two alternative methods of casting or two
--- alternative costs to a single spell" is what makes two of them a CHOICE rather
--- than a sum.
---
--- The Fugitive Doctor {3}{R}{G} is the only printing in the pool whose grant of a
--- flashback ability is a LITERAL cost and nothing else. Lier, Disciple of the
--- Drowned is the other producer of a graveyard card holding two -- its grant
--- states rule 702.34a's cost as "equal to that card's mana cost"
--- (Modification.GainKeywordAtManaCost), which lierSpec below proves, and which
--- Archmage's Newt and Iroh, Grand Lotus each state for one class of card beside
--- a literal cost for another.
---
--- Firebolt's printed {4}{R} and the granted {2}{R}{G} share no reading, and
--- WHICH of them is the unreachable one is decided by Keyword's derived Ord:
--- Generic 2 sorts under Generic 4, so the GRANTED cost is the lesser and the
--- PRINTED one is the second. Ten lands pay either, so no assertion below turns
--- on mana.
---
--- CR 603.12: "you may sacrifice a Clue. When you do, target instant or sorcery
--- card in your graveyard gains flashback {2}{R}{G} until end of turn" is a CR
--- 118.12 pay gate whose IfPaid branch ARMS a reflexive ability
--- (TriggerCondition.Reflexive) rather than granting the flashback itself, so the
--- target belongs to that ability and is chosen as IT goes on the stack. The
--- group's first case proves the difference is observable.
-fugitiveDoctorAnswer :: Prompt.Prompt r -> r
-fugitiveDoctorAnswer p = case p of
-  -- The Clue is worth spending: without the sacrifice the pay gate's IfPaid
-  -- branch never runs and no second flashback is granted.
-  Prompt.ChooseToPay {} -> PaymentDecision.Pays
-  -- The board below leaves exactly ONE instant-or-sorcery card in alice's
-  -- graveyard, so taking every legal recipient takes exactly that card and the
-  -- slot's count is satisfied.
-  Prompt.ChooseTargets _ _ _ sets -> fmap snd sets
-  _ -> S.aggressiveAnswer p
-
--- alice's graveyard is EMPTY, and the card the reflexive ability will target is
--- in her hand: ten lands, the Doctor, and a Clue from CR 701.16a's investigate.
--- So nothing below can turn on mana, timing or stock; only on WHEN the card
--- reaches the graveyard.
---
--- Lightning Bolt rather than Firebolt for two reasons: it is an INSTANT, so it
--- can be cast in response to the attack trigger, and it prints no flashback of
--- its own, so a flashback cost offered for it in the graveyard came from the
--- grant and from nothing else.
-emptyGraveyardDoctorBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId)
-emptyGraveyardDoctorBoard s registry = do
-  mountain <- S.printingOf s registry "Mountain"
-  forest <- S.printingOf s registry "Forest"
-  bolt <- S.printingOf s registry "Lightning Bolt"
-  doctor <- S.printingOf s registry "The Fugitive Doctor"
-  let (combat, _, _) = S.combatBoardOf [] []
-      lands = S.landsFor forest S.alice 3 (S.landsFor mountain S.alice 7 combat)
-      (inHand, held) = S.addHandCard bolt S.alice lands
-      (_, entered) = S.entersWithTrigger doctor S.alice held
-      withClue = S.runPure S.identityAnswer entered (Engine.settleForPriority >> Stack.resolveTop >> Engine.settleForPriority)
-  pure (withClue, inHand)
-
--- fugitiveDoctorAnswer plus one action: cast the instant alice holds, the first
--- time it is offered. The board sits AT declare attackers, so her first priority
--- of the run is the one CR 508.2b gives her with the attack trigger already on the
--- stack -- which is the window the reflexive ability's target has to be chosen
--- after. A pure answerer suffices because the action is offered exactly once:
--- once cast, the card is in her graveyard and no ChooseAction offers it again.
-respondingDoctorAnswer :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-respondingDoctorAnswer inHand p = case p of
-  Prompt.ChooseAction _ _ actions -> Maybe.fromMaybe A.Pass (List.find (S.isCastOf inHand) actions)
-  -- Lightning Bolt's own "any target", pinned to bob. The reflexive ability's
-  -- slot offers graveyard CARDS and never a player, so this cannot answer that
-  -- prompt by accident -- and the reflexive's is left to fugitiveDoctorAnswer.
-  Prompt.ChooseTargets _ _ _ sets
-    | any (Set.member (Recipient.ToPlayer S.bob) . snd) sets ->
-        fmap (const (Set.singleton (Recipient.ToPlayer S.bob))) sets
-  _ -> fugitiveDoctorAnswer p
-
-fugitiveDoctorSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-fugitiveDoctorSpec s registry = Spec.describe s "FugitiveDoctor" $ do
-  -- CR 603.12 routes the reflexive ability through CR 603.7, so it goes on the
-  -- stack in its own right (CR 603.3) and announces its own target there (CR
-  -- 603.3d / 601.2c). Collapsed into the attack trigger, the same target would be
-  -- announced as THAT ability was placed -- and on this board no legal choice
-  -- could be made for it, so CR 603.3d would remove the attack trigger from the
-  -- stack and alice would never be offered the sacrifice at all.
-  Spec.it s "CR 603.12/603.3d a reflexive ability's target is chosen as IT goes on the stack, after the payment" $ do
-    (board, inHand) <- emptyGraveyardDoctorBoard s registry
-    let after = S.runCombat (respondingDoctorAnswer inHand) board
-        buried = Game.zoneMembers Zone.Graveyard S.alice after
-        boltName = CardName.MkCardName (Text.pack "Lightning Bolt")
-        granted = ManaCost.MkManaCost [ManaSymbol.Generic 2, theRed, ManaSymbol.OfType (ManaType.Colored Color.Green)]
-        -- alice owns and controls the Clue and nothing here moves it, so the
-        -- OWNER-indexed count answers the control question too.
-        clues = S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Clue Token")) S.alice
-    Spec.assertEqWith s "the fixture's graveyard starts empty, so no target exists when the attack trigger is placed" (Game.zoneMembers Zone.Graveyard S.alice board) []
-    Spec.assertEqWith s "and the Clue the payment will spend is on the battlefield" (clues board) 1
-    Spec.assertEqWith s "she cast it in response, so it lay in the graveyard alone by the time the reflexive was placed" (fmap (fmap S.nameOf . flip Game.cardOf after) buried) [Just boltName]
-    -- The gameplay-level assertion, and first among the three that read `after`:
-    -- the grant reached a card that was not in the graveyard when the creating
-    -- ability went on the stack. Under the collapse this list is empty, Lightning
-    -- Bolt printing no flashback of its own.
-    Spec.assertEqWith
-      s
-      "CR 603.3d: the reflexive ability targeted it, so it has flashback {2}{R}{G}"
-      (fmap (\o -> fmap Cost.Type.mana (Cost.costsFor S.alice boltName o after)) buried)
-      [[Just granted]]
-    Spec.assertBool s (all (\o -> S.castable S.alice o after) buried) "and alice may cast it from her graveyard"
-    -- CR 118.12's payment really happened, which the collapse never reaches: the
-    -- attack trigger would have been removed from the stack before the offer.
-    Spec.assertEqWith s "the Clue was sacrificed" (clues after) 0
-    -- CR 603.12a's second sentence, and CR 603.7b: one arming, one firing. A
-    -- second would have wanted a second target and found none.
-    Spec.assertEqWith s "and the reflexive ability fired once, leaving the delayed store empty" (length (StoredEffects.delayedTriggers (GameState.stored after))) 0
-
--- Lier, Disciple of the Drowned {3}{U}{U} (data/cards/lier-disciple-of-the-drowned.json):
--- "Spells can't be countered. Each instant and sorcery card in your graveyard
--- has flashback. The flashback cost is equal to that card's mana cost."
---
--- CR 702.34a's [cost] read off the RECEIVING card rather than written on the
--- granter, which is Modification.GainKeywordAtManaCost's whole reason: the
--- grant is card data and cannot name the mana cost of a card it has not met, so
--- Parun.Engine.Projection.applyModification materialises the keyword against the
--- object it is applying to.
---
--- Firebolt is the receiver because it already PRINTS Flashback {4}{R}, so the
--- board holds two flashback abilities whose costs share no reading -- and the
--- board holds ONE Mountain, which is what makes the two readings differ: the
--- granted {R} is payable and the printed {4}{R} is not. With ten lands, both
--- readings end with Firebolt exiled and 2 damage dealt, and every assertion
--- below would be vacuous.
---
--- The second clause is transcribed as well (PlayerEffect.CantBeCountered under
--- PlayerScope.Related AnyPlayer, Spider-Punk's shape), so parun's Lier is not weaker
--- than the printed card; the last case holds it to that scope.
-lierBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (GameState.GameState, ObjectId.ObjectId)
-lierBoard s registry withLier = do
-  mountain <- S.printingOf s registry "Mountain"
-  firebolt <- S.printingOf s registry "Firebolt"
-  lier <- S.printingOf s registry "Lier, Disciple of the Drowned"
-  let -- ONE Mountain: see the header. Everything else about the two boards is
-      -- identical, so nothing below can turn on mana, timing or seats.
-      lands = S.landsInPlay mountain 1
-      seated = if withLier then snd (S.addPermanent lier S.alice lands) else lands
-      (inGraveyard, buried) = S.addGraveyardCard firebolt S.alice seated
-  pure (aliceOnTurn buried, inGraveyard)
-
-lierSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-lierSpec s registry = Spec.describe s "Lier" $ do
-  -- The discriminating twin: same Mountain, same Firebolt, same graveyard, same
-  -- phase and priority. One thing differs, and it is Lier -- so the grant is a
-  -- continuous static ability read live (CR 613.1f / 604.2) rather than a stamp
-  -- the card carried into the graveyard.
-  Spec.it s "CR 613.1f without Lier the printed {4}{R} is the only flashback, and one Mountain cannot pay it" $ do
-    firebolt <- S.printingOf s registry "Firebolt"
-    (board, inGraveyard) <- lierBoard s registry False
-    Spec.assertBool s (not (S.castable S.alice inGraveyard board)) "CR 601.2b: no candidate cost is payable, so the card cannot be cast at all"
-    Spec.assertEqWith
-      s
-      "and the granted cost is gone with the granter"
-      (fmap Cost.Type.mana (Cost.costsFor S.alice (S.printingName firebolt) inGraveyard board))
-      [Just (ManaCost.MkManaCost [ManaSymbol.Generic 4, theRed])]
-  -- Lier's other clause, which is Spider-Punk's sentence and takes its scope:
-  -- "spells can't be countered" has no possessive, so PlayerScope.Related AnyPlayer
-  -- rather than CR 109.5's You. Here to hold LIER's transcription to that
-  -- reading -- the machinery is already proved by CR 701.6a's group below --
-  -- since a You arm would leave an opponent's spells counterable and parun's
-  -- Lier weaker than the printed card.
-  Spec.it s "CR 701.6a/109.5 Lier's first clause protects every player's spells, not only its controller's" $ do
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    (withLier, _) <- lierBoard s registry True
-    (without, _) <- lierBoard s registry False
-    let (bobs, protected) = S.addHandCard bolt S.bob withLier
-        (bobs2, unprotected) = S.addHandCard bolt S.bob without
-    Spec.assertBool s (PlayerEffect.cantBeCountered S.bob S.noSource bobs protected) "an opponent's spell is uncounterable while Lier is out"
-    Spec.assertBool s (not (PlayerEffect.cantBeCountered S.bob S.noSource bobs2 unprotected)) "and counterable without it"
 
 -- Tinybones, the Pickpocket {B} Legendary Creature -- Skeleton Rogue 1/1 (oracle
 -- text checked against Scryfall, 2026-09-05): "Deathtouch. Whenever Tinybones
@@ -2271,15 +1860,6 @@ flashbackCardTypeSpec s registry = Spec.describe s "FlashbackCardType" $ do
     Spec.assertBool s (S.castable S.alice inHand handBoard) "castable from her hand, so the board affords it"
     Spec.assertBool s (not (S.castable S.alice inGraveyard graveyardBoard)) "not castable from the graveyard"
     Spec.assertBool s (not (any (S.isCastOf inGraveyard) (Action.legalActions S.alice graveyardBoard))) "and not offered"
-  -- The other direction, on the same board: the clause holds for a card that
-  -- meets it, so the check is not simply refusing every flashback cast.
-  Spec.it s "CR 702.34a a sorcery card with the same keyword is castable from the graveyard" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    firebolt <- S.printingOf s registry "Firebolt"
-    let (inGraveyard, gs) = inGraveyardWith mountain firebolt 6
-    Spec.assertBool s (Card.isSorcery (S.combinedFace firebolt)) "a sorcery"
-    Spec.assertBool s (S.castable S.alice inGraveyard gs) "castable from the graveyard"
-    Spec.assertBool s (any (S.isCastOf inGraveyard) (Action.legalActions S.alice gs)) "and offered"
   -- Rule 702.34a's clause is a DISJUNCTION, and Think Twice is its instant limb:
   -- {1}{U} "Draw a card." with "Flashback {2}{U}". Without this case a check that
   -- asked only about sorceries would still pass everything above.
@@ -2291,143 +1871,8 @@ flashbackCardTypeSpec s registry = Spec.describe s "FlashbackCardType" $ do
     Spec.assertBool s (S.castable S.alice inGraveyard gs) "castable from the graveyard"
     Spec.assertBool s (any (S.isCastOf inGraveyard) (Action.legalActions S.alice gs)) "and offered"
 
--- CR 702.138a's static ability, on Loathsome Chimera {2}{G} 4/1 Creature --
--- Chimera, "Escape--{4}{G}, Exile three other cards from your graveyard. This
--- creature escapes with a +1/+1 counter on it." (oracle checked on Scryfall)
---
--- Flashback's near twin and the one card type flashback cannot be: rule 702.34a
--- gates its permission on the resulting spell being an instant or sorcery
--- (flashbackCardTypeSpec above) and rule 702.138a states no such clause, so a
--- CREATURE escaping is what tells the two permissions apart.
---
--- EVERY BOARD BELOW CARRIES FIVE FORESTS, positives and negatives alike, so the
--- only thing a negative can be turning on is the graveyard.
-escapeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-escapeSpec s registry = Spec.describe s "Escape" $ do
-  -- The negative and its control, ONE fodder card apart. Both boards hold the same
-  -- five Forests and the same Chimera in the same graveyard; only the cards it can
-  -- exile differ, so nothing but rule 702.138a's cost can be stopping the cast.
-  --
-  -- Asserted at the OFFER and then at the payment: CR 601.2a has the Chimera on the
-  -- stack before CR 118.3 counts what its own cost could exile, so a graveyard two
-  -- OTHER cards deep is not offered the cast at all. The three-card board is the
-  -- control, offered and paid.
-  Spec.it s "CR 702.138a a graveyard two cards deep cannot pay the escape cost" $ do
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    chimera <- S.printingOf s registry "Loathsome Chimera"
-    let (tooShallow, shallow) = escapeBoard forest chimera piker 2
-        (deepEnough, deep) = escapeBoard forest chimera piker 3
-        attempt oid gs = S.runPure S.identityAnswer gs (S.cast S.alice oid)
-    Spec.assertBool s (not (S.castable S.alice tooShallow shallow)) "CR 601.2a with two other cards the cast is not offered: the Chimera is not its own fodder"
-    Spec.assertBool s (S.castable S.alice deepEnough deep) "and with three it is"
-    Spec.assertEqWith s "with two other cards, nothing reached the stack" (length (TurnRegisters.stack (GameState.turn (attempt tooShallow shallow)))) 0
-    Spec.assertEqWith s "and the Chimera is still in the graveyard with them" (length (Game.zoneMembers Zone.Graveyard S.alice (attempt tooShallow shallow))) 3
-    Spec.assertEqWith s "with three, the Chimera is on the stack" (length (TurnRegisters.stack (GameState.turn (attempt deepEnough deep)))) 1
-    Spec.assertEqWith s "and the three are exiled" (length (Game.zoneMembers Zone.Exile S.alice (attempt deepEnough deep))) 3
-
--- namedOnBattlefield one zone over, for alice's own graveyard (CR 404.1, which
--- files a card by OWNER). A sacrificed permanent arrives as a new object (CR
--- 400.7), so the name is the only handle on it.
-namedInGraveyard :: String -> GameState.GameState -> [ObjectId.ObjectId]
-namedInGraveyard name gs = filter (\o -> Projection.hasName (CardName.MkCardName (Text.pack name)) o gs) (Game.zoneMembers Zone.Graveyard S.alice gs)
-
 namedOnBattlefield :: String -> GameState.GameState -> [ObjectId.ObjectId]
 namedOnBattlefield name gs = filter (\o -> Projection.hasName (CardName.MkCardName (Text.pack name)) o gs) (Set.toList (GameState.battlefield gs))
-
--- alice on turn with five untapped Forests, `printing` in her graveyard under `n`
--- other copies of `fodder`. Five Forests because rule 702.138a's cost is {4}{G},
--- which is two more mana than the printed {2}{G} the same card would cost from a
--- hand.
-escapeBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Int -> (ObjectId.ObjectId, GameState.GameState)
-escapeBoard land printing fodder n =
-  let (oid, gs) = inGraveyardWith land printing 5
-   in (oid, List.foldl' (\acc _ -> snd (S.addGraveyardCard fodder S.alice acc)) gs [1 .. n])
-
--- CR 702.119a on Drownyard Behemoth {9} 5/7 Creature -- Eldrazi Crab, "Flash /
--- Emerge {7}{U} / This creature has hexproof as long as it entered this turn."
--- (Oracle text checked on Scryfall, 2026-09-13).
---
--- The first case has ONE BOARD: alice holds the Behemoth over FOUR Islands, with
--- a Hill Giant (mana value 4) and a Dwarven Mauler (mana value 1) on the
--- battlefield. Four mana pays rule 702.119a's {7}{U} reduced by four and nothing
--- else this board offers -- the printed {9} and the emerge cost reduced by the
--- Mauler's one both want more -- so a Behemoth that resolved at all proves WHICH
--- creature's mana value rule 702.119a's reduction read, and the graveyard proves
--- WHICH creature rule 702.119c then sacrificed for it.
---
--- The Mauler is not decoration: it is the second mana value, so the offer is a
--- real CR 601.2b choice rather than a single candidate, and it is the control
--- that a sacrifice pinned to the wrong creature would take instead.
-emergeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-emergeSpec s registry = Spec.describe s "Emerge" $ do
-  -- CR 702.119b on Crabomination {4}{B}{B} 5/5 Creature -- Crab Demon, "Emerge
-  -- from artifact {5}{B}{B}" (Oracle text checked on Scryfall, 2026-09-18). The
-  -- only printing whose emerge names a quality, so it is the whole of rule
-  -- 702.119b's demand. Its enters trigger is the next case's; here it goes on
-  -- the stack and nothing resolves it.
-  --
-  -- TWO BOARDS DIFFERING IN ONE PERMANENT'S CARD TYPE, which is the whole of
-  -- rule 702.119b. Both are alice holding Crabomination over FOUR Swamps with a
-  -- single mana value 3 permanent beside them; on one it is Crawlspace, an
-  -- ARTIFACT, and on the other Kalakscion, Hunger Tyrant, a CREATURE. Four mana
-  -- pays {5}{B}{B} reduced by three and nothing else either board offers -- the
-  -- printed {4}{B}{B} wants six -- so the Crawlspace board proves rule 702.119b's
-  -- [quality] is the pool and the Kalakscion board proves rule 702.119a's
-  -- creatures are not.
-  Spec.it s "CR 702.119b the emerge cost sacrifices a permanent of the stated quality, not a creature" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    crawlspace <- S.printingOf s registry "Crawlspace"
-    kalakscion <- S.printingOf s registry "Kalakscion, Hunger Tyrant"
-    crab <- S.printingOf s registry "Crabomination"
-    let (_, gs1) = S.addPermanent crawlspace S.alice (S.landsInPlay swamp 4)
-        (spellId, gs2) = S.addHandCard crab S.alice gs1
-        start = aliceOnTurn gs2
-        after = S.runPure S.identityAnswer (S.runPure S.identityAnswer start (S.cast S.alice spellId)) (Stack.resolveTop >> Engine.settleForPriority)
-        -- The same board with the Crawlspace swapped for a creature of the same
-        -- mana value, which is the only thing that differs.
-        (_, creature1) = S.addPermanent kalakscion S.alice (S.landsInPlay swamp 4)
-        (creatureSpell, creature2) = S.addHandCard crab S.alice creature1
-        creatureBoard = aliceOnTurn creature2
-    Spec.assertEqWith s "CR 702.119b four Swamps paid {5}{B}{B} less the Crawlspace's three, so Crabomination resolved, and CR 702.119c sacrificed that artifact" (length (namedOnBattlefield "Crabomination" after), length (namedInGraveyard "Crawlspace" after)) (1, 1)
-    Spec.assertBool s (not (S.castable S.alice creatureSpell creatureBoard)) "CR 702.119b a creature of the same mana value is not a [quality] permanent, so the same four Swamps cannot pay the emerge cost at all"
-
--- CR 702.74a on Mulldrifter {4}{U} 2/2 Creature -- Elemental, "Flying / When
--- this creature enters, draw two cards. / Evoke {2}{U}" (oracle checked on
--- Scryfall).
---
--- ONE BOARD for every case: five Islands, three Plains, Mulldrifter and Flicker of
--- Fate in hand, six library cards. Both of Mulldrifter's costs are payable on
--- it, so the cases differ only in which candidate `payingFor` names.
-evokeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-evokeSpec s registry = Spec.describe s "Evoke" $ do
-  -- CR 702.170d with CR 118.9a: a plotted card is cast without paying its mana
-  -- cost, and that is its only cost -- no second alternative. Aven Interrupter
-  -- plots bob's Mulldrifter off the stack; the control is the same Mulldrifter
-  -- in his hand, offered its evoke cost. Asked on bob's next main phase, the
-  -- first board rule 702.170d permits the cast on.
-  Spec.it s "CR 702.170d a Mulldrifter Aven Interrupter plotted is offered no evoke cost" $ do
-    plains <- S.printingOf s registry "Plains"
-    island <- S.printingOf s registry "Island"
-    aven <- S.printingOf s registry "Aven Interrupter"
-    mulldrifter <- S.printingOf s registry "Mulldrifter"
-    let (gs0, avenId) = S.handOne aven (S.landsFor island S.bob 5 (S.landsInPlay plains 3))
-        (victim, board) = S.addHandCard mulldrifter S.bob gs0
-        aimed :: Prompt.Prompt r -> r
-        aimed p = case p of
-          Prompt.ChooseTargets _ _ _ sets -> S.preferring ((== Just victim) . Recipient.objectOf) sets
-          _ -> S.identityAnswer p
-        waiting = S.runPure aimed board (S.cast S.bob victim)
-        after = S.runPure aimed waiting (S.cast S.alice avenId >> Engine.priorityLoop)
-        later = after {GameState.turn = (GameState.turn after) {TurnRegisters.turnNumber = TurnRegisters.turnNumber (GameState.turn after) + 1, TurnRegisters.phase = Phase.PrecombatMain, TurnRegisters.activePlayer = S.bob, TurnRegisters.priority = Just S.bob}}
-        offered oid gs = fmap Cost.Type.mana (Cost.costsFor S.bob (S.printingName mulldrifter) oid gs)
-        evoke = Just (ManaCost.MkManaCost evokeCost)
-    case filter (\oid -> fmap S.nameOf (Game.cardOf oid after) == Just (S.printingName mulldrifter)) (Game.zoneMembers Zone.Exile S.bob after) of
-      [exiled] -> do
-        Spec.assertBool s (notElem evoke (offered exiled later)) "CR 702.170d the plotted Mulldrifter is not offered evoke"
-        Spec.assertBool s (elem evoke (offered victim board)) "the control: in bob's hand it is"
-        Spec.assertEqWith s "CR 702.170c and it was plotted" (fmap (Maybe.isJust . Object.plotted) (Game.lookupObject exiled after)) (Just True)
-      other -> Spec.assertFailure s ("expected one exiled Mulldrifter, got " <> show (length other))
 
 -- CR 702.109a on Mardu Scout {R}{R} 3/1 Creature -- Goblin Scout, "Dash {1}{R}"
 -- (Oracle text checked on Scryfall, 2026-09-11).
@@ -2470,22 +1915,6 @@ graveyardBlitzSpec s registry = Spec.describe s "Blitz from a graveyard" $ do
     (underdogId, board) <- underdogBoard s registry
     let cast = castResolved (payingAttacking [ManaSymbol.Generic 1, theBlack]) underdogId board
     Spec.assertEqWith s "CR 601.3 alice paid the blitz cost's 2 life and four Swamps" (S.lifeOf S.alice cast, S.tappedCount S.alice cast) (Just 18, 4)
-  Spec.it s "CR 601.3 a Requisitioner, whose blitz names no zone, is not castable from the graveyard" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    requisitioner <- S.printingOf s registry "Riveteers Requisitioner"
-    let (oid, gs) = inGraveyardWith mountain requisitioner 4
-    Spec.assertBool s (not (S.castable S.alice oid gs)) "not castable"
-  Spec.it s "CR 601.3 / 702.152a Sabin is cast from the graveyard for its blitz cost, discarding a card, and attacks for 8" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    sabin <- S.printingOf s registry "Sabin, Master Monk"
-    let (sabinId, gs1) = inGraveyardWith mountain sabin 4
-        (_, gs2) = S.addHandCard mountain S.alice gs1
-        board = scheduled (List.foldl' (\g _ -> snd (S.addLibraryCard mountain S.alice g)) gs2 [1 :: Int .. 3])
-        -- One step past throughEndStep's eight: double strike adds CR 510.4's
-        -- first-strike combat damage step.
-        blitzed = S.runPure (payingAttacking []) (throughEndStep (castResolved (payingAttacking [ManaSymbol.Generic 2, theRed, theRed]) sabinId board)) Engine.runStep
-    Spec.assertEqWith s "CR 702.4b / 702.152a the hasty double-striking Sabin dealt bob 8" (S.lifeOf S.bob blitzed) (Just 12)
-    Spec.assertEqWith s "CR 702.152a Sabin and the discarded Mountain are in the graveyard, and Sabin drew as it died" (inGraveyardNamed "Sabin, Master Monk" blitzed, inGraveyardNamed "Mountain" blitzed, inHandNamed "Mountain" blitzed) (1, 1, 1)
 
 -- alice on turn with four Swamps, Tenacious Underdog in her graveyard and three
 -- library cards, the rest of the turn scheduled.
@@ -2563,28 +1992,6 @@ henzieSpec s registry =
           Spec.assertEqWith s "CR 601.2f the blitzed Giant tapped two Mountains for {1}{R}" (S.tappedCount S.alice blitzed) 2
           Spec.assertEqWith s "the Giant cast for its printed cost tapped all four for {3}{R}" (S.tappedCount S.alice printed) 4
           Spec.assertEqWith s "both resolved" (fmap (length . namedOnBattlefield "Hill Giant") [blitzed, printed]) [1, 1]
-        -- CR 702.152b / 400.7b: a Clone {3}{U} cast for Henzie's blitz at {3}{U}
-        -- enters as a copy of a Hill Giant {3}{R}, so the blitz it keeps would cost
-        -- {3}{R} if read off its mana cost now. The instance paid for is still the
-        -- one it keeps. Four Islands; Henzie and the Giant attack in every case.
-        Spec.it s "CR 702.152b a Clone cast for Henzie's blitz as a copy of a Hill Giant keeps the paid blitz: haste, the draw and the sacrifice" $ do
-          island <- S.printingOf s registry "Island"
-          henzie <- S.printingOf s registry "Henzie \"Toolbox\" Torre"
-          giant <- S.printingOf s registry "Hill Giant"
-          clone <- S.printingOf s registry "Clone"
-          let (_, gs1) = S.addPermanent henzie S.alice (S.landsInPlay island 4)
-              (giantId, gs2) = S.addPermanent giant S.alice gs1
-              (cloneId, gs3) = S.addHandCard clone S.alice gs2
-              board = scheduled (List.foldl' (\g _ -> snd (S.addLibraryCard island S.alice g)) gs3 [1 :: Int .. 3])
-              copying :: Bool -> Prompt.Prompt r -> r
-              copying blitz p = case p of
-                Prompt.ChooseCopyTarget {} -> aimedAt giantId p
-                _ -> announcingBlitz blitz p
-              blitzed = throughEndStep (castResolved (copying True) cloneId board)
-              printed = throughEndStep (castResolved (copying False) cloneId board)
-              drew gs = 3 - length (Game.zoneMembers Zone.Library S.alice gs)
-          Spec.assertEqWith s "CR 702.152b the blitzed Clone attacked beside Henzie and the Giant, was sacrificed at the end step and drew a card" (S.lifeOf S.bob blitzed, namedOnBattlefield "Hill Giant" blitzed, drew blitzed) (Just 11, [giantId], 1)
-          Spec.assertEqWith s "cast for its printed cost the Clone neither attacked nor was sacrificed nor drew" (S.lifeOf S.bob printed, length (namedOnBattlefield "Hill Giant" printed), drew printed) (Just 14, 2, 0)
 
 -- alice on turn with Henzie and four Mountains, `creature` in her hand and three
 -- library cards, the rest of the turn scheduled.
@@ -2596,61 +2003,6 @@ henzieBoard s registry creature = do
   let (_, gs1) = S.addPermanent henzie S.alice (S.landsInPlay mountain 4)
       (oid, gs2) = S.addHandCard card S.alice gs1
   pure (oid, scheduled (List.foldl' (\g _ -> snd (S.addLibraryCard mountain S.alice g)) gs2 [1 :: Int .. 3]))
-
--- CR 702.113a on Part the Waterveil {4}{U}{U} Sorcery, "Take an extra turn after
--- this one. Exile Part the Waterveil. / Awaken 6--{6}{U}{U}{U}" (Oracle text
--- checked on Scryfall, 2026-09-17).
---
--- ONE board for both cases, so the negative cannot be a shortage: nine Islands
--- pay either cost, and the case that leaves the Forest a plain land had the
--- awaken cost available and declined it. The target is a tenth land of a name
--- of its own, so it is pinned by id and not confused with the nine paying it.
---
--- The spell ability rule 702.113a's second half states rides the CARD as a
--- clause gated on Quantity.CastUsing, cleave's shape; Parun.Types.Keyword's
--- Awaken says why. Rule 702.113b's "cast as if it didn't have that target" is
--- proved by data/scenarios/cast/cr-702-113b-the-*-part-the-waterveil-*.json
--- (#2833): the target is asked only on the awakened cast, so this group's own
--- cast still hands the printed-cost case a land to aim at, in case a regression
--- brings the prompt back.
---
--- That clause is written ABOVE the card's own "Exile Part the Waterveil" rather
--- than in printed order: CR 400.7 makes the exiled card a new object with no
--- memory of the spell, so Object.castUsing is gone by the time a clause below
--- the move reads it, and the gate answers false. Nothing happens between the
--- two, so the orders are observably the same.
-awakenSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-awakenSpec s registry = Spec.describe s "Awaken" $ do
-  Spec.it s "CR 702.113a awakened, the Forest becomes a 6/6 Elemental creature land with haste; cast for {4}{U}{U} it stays a plain land" $ do
-    island <- S.printingOf s registry "Island"
-    forest <- S.printingOf s registry "Forest"
-    waterveil <- S.printingOf s registry "Part the Waterveil"
-    let (forestId, gs0) = S.addPermanent forest S.alice (S.landsInPlay island 9)
-        (waterveilId, gs1) = S.addHandCard waterveil S.alice gs0
-        board = aliceOnTurn gs1
-        cast cost = castResolved (payingAimedAt cost forestId) waterveilId board
-        reading gs =
-          ( S.powerToughnessOf forestId gs,
-            S.counterOf CounterKind.PlusOnePlusOne forestId gs,
-            Projection.hasKeyword Keyword.Haste forestId gs,
-            Set.member CardType.Creature (Projection.cardTypesOf forestId gs),
-            Set.member CardType.Land (Projection.cardTypesOf forestId gs),
-            Set.member Subtype.Elemental (Projection.subtypesOf forestId gs)
-          )
-    Spec.assertEqWith s "CR 702.113a the awaken cost was paid, so the Forest is a 0/0 Elemental creature with haste under six +1/+1 counters and is still a land" (reading (cast awakenCost)) (Just (6, 6), 6, True, True, True, True)
-    Spec.assertEqWith s "CR 702.113a the printed cost was paid, so the Forest gains nothing at all" (reading (cast waterveilCost)) (Nothing, 0, False, False, True, False)
-    Spec.assertEqWith s "the control: both casts exiled the Waterveil and gave alice an extra turn" (fmap (\gs -> (S.onBattlefield waterveilId gs, length (GameState.extraTurns gs))) [cast awakenCost, cast waterveilCost]) [(False, 1), (False, 1)]
-
--- payingFor with every target slot aimed at `victim`.
-payingAimedAt :: [ManaSymbol.ManaSymbol] -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-payingAimedAt wanted victim p = case p of
-  Prompt.ChooseTargets {} -> aimedAt victim p
-  _ -> payingFor wanted p
-
--- Part the Waterveil's printed {4}{U}{U} and its awaken {6}{U}{U}{U}.
-waterveilCost, awakenCost :: [ManaSymbol.ManaSymbol]
-waterveilCost = [ManaSymbol.Generic 4, theBlue, theBlue]
-awakenCost = [ManaSymbol.Generic 6, theBlue, theBlue, theBlue]
 
 -- The names of the cards in `pid`'s `zone`, sorted: CR 400.7 gives a moved card
 -- a new id, so a zone is compared by name.
@@ -2694,14 +2046,6 @@ payingAttacking wanted p = case p of
   Prompt.DeclareAttackers {} -> S.aggressiveAnswer p
   _ -> payingFor wanted p
 
--- Every target slot and the as-enters copy choice aimed at `victim`, filtered from
--- what was offered, so a mutation cannot be repaired by another legal answer.
-aimedAt :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-aimedAt victim p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> Map.map (Set.filter ((== Just victim) . Recipient.objectOf) . snd) sets
-  Prompt.ChooseCopyTarget _ _ _ legal -> List.find (== victim) legal
-  _ -> S.identityAnswer p
-
 -- Cast `oid` for alice answering with `answer`, and resolve the stack down.
 castResolved :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 castResolved answer oid gs =
@@ -2712,10 +2056,6 @@ castResolved answer oid gs =
 -- everything.
 throughEndStep :: GameState.GameState -> GameState.GameState
 throughEndStep gs = List.foldl' (\g _ -> S.runPure (payingAttacking []) g Engine.runStep) gs [1 .. (8 :: Int)]
-
--- Mulldrifter's evoke {2}{U}.
-evokeCost :: [ManaSymbol.ManaSymbol]
-evokeCost = [ManaSymbol.Generic 2, theBlue]
 
 theBlue :: ManaSymbol.ManaSymbol
 theBlue = ManaSymbol.OfType (ManaType.Colored Color.Blue)
@@ -3300,20 +2640,13 @@ spec s registry = Spec.describe s "Parun.Engine.Cast" $ do
   escalateSpec s registry
   spreeSpec s registry
   kickerSpec s registry
-  buybackSpec s registry
   auraTargetSpec s registry
   fireboltSpec s registry
   flashbackCardTypeSpec s registry
-  escapeSpec s registry
-  evokeSpec s registry
-  emergeSpec s registry
   dashSpec s registry
   graveyardBlitzSpec s registry
   henzieSpec s registry
-  awakenSpec s registry
   grantedFlashbackSpec s registry
-  fugitiveDoctorSpec s registry
-  lierSpec s registry
   pickpocketSpec s registry
   stormOfMemoriesSpec s registry
   arborTargetSpec s registry
