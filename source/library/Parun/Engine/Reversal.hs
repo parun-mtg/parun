@@ -219,7 +219,7 @@ withoutAnnouncement before entry between closed =
         passed <- one (TurnRegisters.passed . GameState.turn)
         turnNumber <- one (TurnRegisters.turnNumber . GameState.turn)
         turnsBegun <- mapOfMaps GameState.turnsBegun
-        permanentsAsTurnBegan <- one (TurnRegisters.permanentsAsTurnBegan . GameState.turn)
+        asTurnBegan <- one (TurnRegisters.asTurnBegan . GameState.turn)
         result <- one GameState.result
         restartSignal <- one GameState.restartSignal
         endTurnSignal <- one (TurnRegisters.endTurnSignal . GameState.turn)
@@ -352,7 +352,7 @@ withoutAnnouncement before entry between closed =
                     TurnRegisters.priority = priority,
                     TurnRegisters.passed = passed,
                     TurnRegisters.turnNumber = turnNumber,
-                    TurnRegisters.permanentsAsTurnBegan = permanentsAsTurnBegan,
+                    TurnRegisters.asTurnBegan = asTurnBegan,
                     TurnRegisters.endTurnSignal = endTurnSignal,
                     TurnRegisters.drawsThisTurn = drawsThisTurn,
                     TurnRegisters.couldAttackThisTurn = couldAttackThisTurn,

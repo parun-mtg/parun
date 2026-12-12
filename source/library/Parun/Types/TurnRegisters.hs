@@ -77,13 +77,13 @@ data TurnRegisters = MkTurnRegisters
     -- | CR 500.7: the ExtraTurn.createdAt of the extra turn under way; Nothing
     -- on an ordinary turn.
     extraTurnUnderWay :: Maybe Timestamp.Timestamp,
-    -- | CR 500.12 / 502.1: every permanent as this turn began, phased-out ones
-    -- being none (CR 702.26b); Nothing until Parun.Engine.Engine.runStep files
-    -- it at the turn's first step, Engine.beginTurn having cleared the last
-    -- turn's. An unforced thunk over that board, whose own copy of this field is
-    -- Nothing, so only a reader projects it, Reversal.withoutAnnouncement's
-    -- comparison among them.
-    permanentsAsTurnBegan :: Maybe (Map.Map ObjectId.ObjectId LastKnown.LastKnown),
+    -- | CR 500.12 / 502.1: every permanent and every card in a hand as this turn
+    -- began, phased-out permanents being none (CR 702.26b); Nothing until
+    -- Parun.Engine.Engine.runStep files it at the turn's first step,
+    -- Engine.beginTurn having cleared the last turn's. An unforced thunk over
+    -- that board, whose own copy of this field is Nothing, so only a reader
+    -- projects it, Reversal.withoutAnnouncement's comparison among them.
+    asTurnBegan :: Maybe (Map.Map ObjectId.ObjectId LastKnown.LastKnown),
     -- | CR 725.1: raised while an effect that ends the turn unwinds through the
     -- frames running the ended step; Engine.runStep lowers it as CR 725.1d's
     -- cleanup step begins.

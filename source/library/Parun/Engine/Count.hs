@@ -293,12 +293,15 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
           let ids = boundRead gs reading (Set.toList (Map.findWithDefault Set.empty slot (Filter.slotObjects context)))
               kept = Maybe.mapMaybe (\oid -> if boundMember gs aggregation predicate oid then fmap ((,) (Just oid)) (keep predicate context (orLastKnown viewOf gs oid)) else Nothing) ids
            in pure (aggregate quantityOf (Filter.evaluatedView context) aggregation kept)
-        -- CR 500.12: the record of the board before this turn's untap step. Its
+        -- CR 500.12: the record of the board and hands before this turn's untap
+        -- step, narrowed by zone and owner as the zone arm narrows residents. Its
         -- members are objectless, as InHistory's are: some have since left.
-        Scope.AsTurnBegan ->
-          let views = Map.elems (Map.mapWithKey (\oid record -> lastKnownView viewOf oid gs record) (Maybe.fromMaybe Map.empty (TurnRegisters.permanentsAsTurnBegan (GameState.turn gs))))
+        Scope.AsTurnBegan (InZone.MkInZone zone ref) -> do
+          pids <- playersFor viewOf context gs (zoneHolder context ref)
+          let began record = LastKnown.zone record == zone && List.elem (LastKnown.owner record) pids
+              views = Map.elems (Map.mapWithKey (\oid record -> lastKnownView viewOf oid gs record) (Map.filter began (Maybe.fromMaybe Map.empty (TurnRegisters.asTurnBegan (GameState.turn gs)))))
               kept = fmap ((,) Nothing) (Maybe.mapMaybe (keep predicate context . Just) views)
-           in pure (aggregate quantityOf (Filter.evaluatedView context) aggregation kept)
+          pure (aggregate quantityOf (Filter.evaluatedView context) aggregation kept)
         -- CR 400.1: every zone, each player's copy of the per-player ones, each
         -- read as the zone arm reads it; the Filter says whose. Tangleweave
         -- Armor's "your commanders" wherever each is (CR 903.3e):

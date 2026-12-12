@@ -203,7 +203,14 @@
                     ]
                   },
                   "scope": {
-                    "type": "AsTurnBegan"
+                    "type": "AsTurnBegan",
+                    "value": {
+                      "player": {
+                        "type": "Relative",
+                        "value": "AnyPlayer"
+                      },
+                      "zone": "Battlefield"
+                    }
                   }
                 }
               },
