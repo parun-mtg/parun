@@ -378,10 +378,10 @@ topConjuncts g = case g of
 -- names the objects and players it binds with. A creature "dies"; any other
 -- permanent "is put into a graveyard from the battlefield", the same event
 -- (CR 700.4) in the words Oracle text keeps for it (Chromatic Star). A plural
--- name takes "die" (The Duras Sisters).
+-- name takes "die" (The Duras Sisters) and "enter" (Culber and Stamets).
 selfEvent :: Target.Context -> Bool -> TriggerCondition.TriggerCondition -> [([String], String, [(SlotName.SlotName, String)])]
 selfEvent context creature c = case c of
-  TriggerCondition.Enters t | t == EntersTrigger.defaultValue -> [(["When"], "enters", [])]
+  TriggerCondition.Enters t | t == EntersTrigger.defaultValue -> fmap (\verb -> (["When"], verb, [])) ("enters" : (if Text.isInfixOf (Text.pack " and ") (Target.self context) then ["enter"] else []))
   TriggerCondition.Leaves t
     | t == LeavesTrigger.dies LeavingPermanent.Self, creature -> fmap (\verb -> (["When"], verb, [(becameSlot, "it")])) ["dies", "die"]
     | t == LeavesTrigger.dies LeavingPermanent.Self -> [(["When"], "is put into a graveyard from the battlefield", [(becameSlot, "it")])]

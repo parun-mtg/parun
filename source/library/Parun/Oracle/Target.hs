@@ -526,7 +526,16 @@ object context determiner ref = case ref of
               rest <- Filter.describe Filter.Plural permanent q
               [MkReference (Text.pack "all " <> rest <> Text.pack " except for lands and tokens") [] Filter.Plural []]
             _ -> []
-      excepting <> [MkReference (Text.pack "all " <> text) [] Filter.Plural []]
+          -- "all permanents other than this artifact" (Worldslayer) for "all
+          -- other permanents".
+          otherThan = case f of
+            Filter.Type.And fs | elem (Filter.Type.Not Filter.Type.IsSource) fs -> do
+              q <- Filter.phrase (Filter.Type.And (filter (/= Filter.Type.Not Filter.Type.IsSource) fs)) (keyword context)
+              rest <- Filter.describe Filter.Plural permanent q
+              [MkReference (Text.pack "all " <> rest <> Text.pack " other than ~") [] Filter.Plural []]
+            Filter.Type.Not Filter.Type.IsSource -> [MkReference (Text.pack "all permanents other than ~") [] Filter.Plural []]
+            _ -> []
+      excepting <> [MkReference (Text.pack "all " <> text) [] Filter.Plural []] <> otherThan
     Affected -> do
       p <- Filter.phrase f (keyword context)
       text <- Filter.describe Filter.Plural permanent p
@@ -730,12 +739,26 @@ described context slot =
         Nothing -> [Filter.empty]
         Just f -> Filter.phrase f (keyword context)
       noun s = Filter.MkNoun (Text.pack s) (Just (Text.pack (s <> "s")))
+      -- Free: each kind of a disjunction a card of its own, "target Dragon
+      -- creature card or Ugin planeswalker card from your graveyard"
+      -- (Haven of the Spirit Dragon).
+      perKind scope = case TargetSlot.filter slot of
+        Just (Filter.Type.Or gs@(_ : _ : _)) -> do
+          ps <- traverse (\g -> Filter.phrase g (keyword context)) gs
+          from <- graveyard scope (TargetSlot.together slot)
+          apart <- differing (TargetSlot.together slot)
+          ones <- traverse (Filter.describe Filter.Singular card . (\p -> Filter.merge p (Filter.MkPhrase [] [card] []))) ps
+          manys <- traverse (Filter.describe Filter.Plural card . (\p -> Filter.merge p (Filter.MkPhrase [] [card] []))) ps
+          let closing f = Text.concat (fmap ((Text.pack " " <>) . f) (apart <> [from]))
+          [(Prose.listing "or" ones <> closing Filter.one, Prose.listing "and/or" manys <> closing Filter.many)]
+        _ -> []
    in case (TargetSlot.pool slot, TargetSlot.filter slot) of
         (Pool.CardsInGraveyard scope, _) -> do
           p <- filtered
           from <- graveyard scope (TargetSlot.together slot)
           apart <- differing (TargetSlot.together slot)
           both card (Filter.merge p (Filter.MkPhrase [] [card] (apart <> [from])))
+            <> perKind scope
         (Pool.Creatures, _)
           | Just together <- TargetSlot.together slot,
             together /= Together.InOneZone -> do

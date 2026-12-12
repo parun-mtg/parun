@@ -162,6 +162,9 @@ addedMana context a
           | ManaAddition.production a == ManaProduction.AnyColor ColorSpread.AnyCombination ->
               [(Predicate.Described, Text.pack "X mana in any combination of colors, where X is " <> equal)]
           | otherwise -> []
+      -- Three or more symbols of mana restricted, whose wordings multiply
+      -- past what the checks can read, are not spelled out here.
+      Monad.guard (null spent || not (Text.isPrefixOf (Text.pack "{") phrase && Text.length phrase > 6))
       [Predicate.MkPredicate Nothing (Text.pack "add " <> phrase) spent (Target.names amount') (Just symbols) False]
   | otherwise = []
 
@@ -180,36 +183,47 @@ restricted context r
             Filter.Type.And gs -> all plain gs
             _ -> True
           spell = Filter.noun (Text.pack "spell") (Just (Text.pack "spells"))
+          battlefield = Filter.Type.IsInZone Zone.Battlefield
+          conjuncts g = case g of
+            Filter.Type.And gs -> gs
+            _ -> [g]
+          -- The wordings of one restriction, paired so that they add rather
+          -- than multiply: each is (cast, activate).
           casts f = do
             Monad.guard (plain f)
             p <- Filter.phrase f (Target.keyword context)
             one <- Filter.describe Filter.Singular Target.permanent (Filter.merge p spell)
             many <- Filter.describe Filter.Plural Target.permanent (Filter.merge p spell)
-            [many, Prose.article one <> Text.pack " " <> one]
+            pure (many, Prose.article one <> Text.pack " " <> one)
           activates f = do
-            let battlefield = Filter.Type.IsInZone Zone.Battlefield
-                conjuncts g = case g of
-                  Filter.Type.And gs -> gs
-                  _ -> [g]
             Monad.guard (plain f)
             case filter (/= battlefield) (conjuncts f) of
-              [] -> [Text.pack "activate abilities", Text.pack "activate an ability"]
+              [] -> pure (Text.pack "activate abilities", Text.pack "activate an ability", Text.pack "activate abilities")
               more -> do
                 p <- Filter.phrase (Filter.Type.And more) (Target.keyword context)
                 one <- Filter.describe Filter.Singular Target.permanent p
                 many <- Filter.describe Filter.Plural Target.permanent p
-                [ Text.pack "activate abilities of " <> many,
-                  Text.pack "activate an ability of " <> Prose.article one <> Text.pack " " <> one <> Text.pack " source",
-                  Text.pack "activate abilities of " <> one <> Text.pack " sources"
-                  ]
-      casting <- maybe [Nothing] (fmap Just . casts) (ManaRestriction.casts r)
-      activating <- maybe [Nothing] (fmap Just . activates) (ManaRestriction.activations r)
-      purposes <- case (casting, activating) of
+                pure (Text.pack "activate abilities of " <> many, Text.pack "activate an ability of " <> Prose.article one <> Text.pack " " <> one <> Text.pack " source", Text.pack "activate abilities of " <> one <> Text.pack " sources")
+          only = fmap (\purpose -> [Text.pack "Spend this mana only to " <> purpose <> Text.pack "."])
+      case (ManaRestriction.casts r, ManaRestriction.activations r) of
+        (Just c, Nothing) -> do
+          (many, single) <- casts c
+          only (fmap (Text.pack "cast " <>) [many, single])
+        (Nothing, Just a) -> do
+          (many, single, sources) <- activates a
+          only [many, single, sources]
+        (Just c, Just a) -> do
+          (many, single) <- casts c
+          (activateMany, activateSingle, activateSources) <- activates a
+          only
+            [ Text.pack "cast " <> many <> Text.pack " or " <> activateMany,
+              Text.pack "cast " <> single <> Text.pack " or " <> activateSingle,
+              Text.pack "cast " <> single <> Text.pack " or to " <> activateSingle,
+              Text.pack "cast " <> many <> Text.pack " or " <> activateSources,
+              Text.pack "cast " <> many <> Text.pack " and " <> activateSources,
+              activateSingle <> Text.pack " or cast " <> single
+            ]
         (Nothing, Nothing) -> []
-        (Just c, Nothing) -> [Text.pack "cast " <> c]
-        (Nothing, Just a) -> [a]
-        (Just c, Just a) -> fmap (\joiner -> Text.pack "cast " <> c <> Text.pack joiner <> a) [" or ", " or to ", " and "]
-      [[Text.pack "Spend this mana only to " <> purposes <> Text.pack "."]]
 
 -- | "That player sacrifices a creature of their choice" (CR 701.21a): a
 -- stated number of permanents a player a slot names chooses. Free: "of their

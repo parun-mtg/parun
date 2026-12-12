@@ -646,6 +646,13 @@ paid context mayYou g predicates
 instructions :: Target.Context -> [Effect.Effect Card.Card Continuous.Ability] -> [[Predicate.Predicate]]
 instructions context es = case es of
   [] -> [[]]
+  -- Restricted mana added three or more times over, each with its wordings,
+  -- multiplies past what the checks can read: not spelled out here (Castle
+  -- Garenbrig's "Add six {G}").
+  Effect.AddMana a : _
+    | Maybe.isJust (ManaAddition.restriction a),
+      length (filter isRestrictedMana es) > 2 ->
+        []
   e@(Effect.ModifyTarget m) : rest
     | Maybe.isNothing (ModifyTarget.each m) -> do
         let alike n = Maybe.isNothing (ModifyTarget.each n) && ModifyTarget.ref n == ModifyTarget.ref m && ModifyTarget.duration n == ModifyTarget.duration m
@@ -721,6 +728,12 @@ instructions context es = case es of
   e : rest -> do
     p <- effect context e
     fmap (p :) (instructions (noting context [e]) rest)
+
+-- | Whether the instruction adds mana restricted in how it is spent.
+isRestrictedMana :: Effect.Effect card ability -> Bool
+isRestrictedMana e = case e of
+  Effect.AddMana a -> Maybe.isJust (ManaAddition.restriction a)
+  _ -> False
 
 -- | The context once these instructions have named their objects.
 noting :: Target.Context -> [Effect.Effect Card.Card ability] -> Target.Context
@@ -950,7 +963,22 @@ modified context m more = do
 followedBy :: Target.Context -> Text.Text -> Text.Text -> [Text.Text]
 followedBy context text next =
   let named = Text.isPrefixOf (Target.self context) next
-   in fmap (\separator -> text <> separator <> next) (Target.breaks context) <> [text <> Text.pack " Then " <> (if named then next else Prose.decapitalise next)]
+   in fmap (\separator -> text <> separator <> next) (Target.breaks context)
+        <> [text <> Text.pack " Then " <> (if named then next else Prose.decapitalise next)]
+        -- Free: an imperative after another player's instruction, joined by
+        -- "and you" (Sword of Feast and Famine's "that player discards a card
+        -- and you untap all lands you control").
+        <> do
+          Monad.guard (Text.isPrefixOf (Text.pack "That player ") text && not (any (\opening -> Text.isPrefixOf (Text.pack opening) next) ["You ", "That ", "It ", "Then "]))
+          Just body <- [Text.stripSuffix (Text.pack ".") text]
+          Monad.guard (not (Text.isInfixOf (Text.pack ". ") body))
+          [body <> Text.pack " and you " <> Prose.decapitalise next]
+        -- Free: a "may" of you after an instruction of you, one sentence
+        -- (Sword of Light and Shadow's "You gain 3 life and you may return").
+        <> do
+          Monad.guard (Text.isPrefixOf (Text.pack "You ") text && Text.isPrefixOf (Text.pack "You may ") next)
+          Just body <- [Text.stripSuffix (Text.pack ".") text]
+          [body <> Text.pack " and " <> Prose.decapitalise next]
 
 -- | Mana added by consecutive instructions, as Oracle text adds it in one:
 -- "Add {C}{C}." (Sol Ring).
