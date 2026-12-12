@@ -42,7 +42,9 @@ import qualified Parun.Types.TurnOrdinal as TurnOrdinal.Type
 -- optional addition other than to a spell or beside a target criterion or a
 -- `perEach`, which Parun.Engine.Cost.withOptionalAdditions offers at CR 601.2b
 -- unrepeated -- none of its printings (the five Defilers, Chorus of the
--- Conclave; MTGJSON 2026-11-19) names a target, a count or an activation.
+-- Conclave; MTGJSON 2026-11-19) names a target, a count or an activation;
+-- and a floor per target or per each, which repeated is the same floor --
+-- Trinisphere is the one printing (MTGJSON text "costs? less than", 2026-12-12).
 codec :: Codec.Codec CostModifier.CostModifier
 codec =
   let check modifier = case (CostModifier.perEach modifier, CostModifier.countedAgainst modifier) of
@@ -66,6 +68,9 @@ codec =
           | Maybe.isJust (CostAddition.optional addition),
             subject /= CostSubject.Type.Spells || Maybe.isJust (CostModifier.whichTargets modifier) || Maybe.isJust (CostModifier.perTarget modifier) || Maybe.isJust (CostModifier.perEach modifier) ->
               Left (Text.pack "CostModifier: an optional addition is offered to a spell at CR 601.2b, counting nothing")
+        (_, CostChange.Type.AtLeast _)
+          | Maybe.isJust (CostModifier.perTarget modifier) || Maybe.isJust (CostModifier.perEach modifier) ->
+              Left (Text.pack "CostModifier: a floor is not repeated")
         _ -> Right modifier
    in Fields.objectWith check $ do
         subject <- Fields.required "subject" CostSubject.codec CostModifier.subject

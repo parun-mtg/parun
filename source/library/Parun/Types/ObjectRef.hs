@@ -87,7 +87,8 @@ data ObjectRef
     -- named last.
     TopOfLibrary TopOfLibrary.TopOfLibrary
   | -- | CR 401.2 / Treasure Hunt, Open the Way: the cards on top of a library down
-    -- to and INCLUDING the one whose match completes the payload's count.
+    -- to and INCLUDING the one whose match completes the payload's count, or
+    -- its cap in cards if that comes first (Thought Dissector).
     TopOfLibraryUntil TopOfLibraryUntil.TopOfLibraryUntil
   | -- | CR 404.1 / Soldevi Digger: the top card of each graveyard the PlayerRef
     -- names -- the NEWEST arrival, which is the LAST member of the pile and the

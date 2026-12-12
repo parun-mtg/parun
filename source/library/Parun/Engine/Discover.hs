@@ -58,7 +58,7 @@ import qualified Parun.Types.Zone as Zone
 -- cast (CR 701.57a); the Zoyowa's Justice scenarios prove both.
 walk :: PlayerRef.PlayerRef -> Integer -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 walk discoverer n =
-  let exiling = TopOfLibraryUntil.MkTopOfLibraryUntil {TopOfLibraryUntil.player = discoverer, TopOfLibraryUntil.filter = stopsOn n, TopOfLibraryUntil.weight = Quantity.Literal 1, TopOfLibraryUntil.count = Quantity.Literal 1, TopOfLibraryUntil.deck = Nothing}
+  let exiling = TopOfLibraryUntil.MkTopOfLibraryUntil {TopOfLibraryUntil.player = discoverer, TopOfLibraryUntil.filter = stopsOn n, TopOfLibraryUntil.weight = Quantity.Literal 1, TopOfLibraryUntil.count = Quantity.Literal 1, TopOfLibraryUntil.cap = Nothing, TopOfLibraryUntil.deck = Nothing}
    in Effect.MoveToZone (move (ObjectRef.TopOfLibraryUntil exiling) Zone.Exile LibraryPlacement.defaultValue (Just Binding.discoveredCards))
 
 -- | CR 701.57a / 701.57c: what the walk stops on, a nonland card with mana
