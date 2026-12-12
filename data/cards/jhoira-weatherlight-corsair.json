@@ -234,8 +234,64 @@
                             "value": "Bottom"
                           },
                           "ref": {
-                            "type": "InSlot",
-                            "value": "revealed"
+                            "type": "EachCardFromAmong",
+                            "value": {
+                              "filter": {
+                                "type": "Not",
+                                "value": {
+                                  "type": "And",
+                                  "value": [
+                                    {
+                                      "type": "Or",
+                                      "value": [
+                                        {
+                                          "type": "HasCardType",
+                                          "value": "Artifact"
+                                        },
+                                        {
+                                          "type": "HasSupertype",
+                                          "value": "Legendary"
+                                        },
+                                        {
+                                          "type": "HasSubtype",
+                                          "value": "Saga"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "Or",
+                                      "value": [
+                                        {
+                                          "type": "HasCardType",
+                                          "value": "Artifact"
+                                        },
+                                        {
+                                          "type": "HasCardType",
+                                          "value": "Battle"
+                                        },
+                                        {
+                                          "type": "HasCardType",
+                                          "value": "Creature"
+                                        },
+                                        {
+                                          "type": "HasCardType",
+                                          "value": "Enchantment"
+                                        },
+                                        {
+                                          "type": "HasCardType",
+                                          "value": "Land"
+                                        },
+                                        {
+                                          "type": "HasCardType",
+                                          "value": "Planeswalker"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              },
+                              "slot": "revealed"
+                            }
                           },
                           "zone": "Library"
                         }
