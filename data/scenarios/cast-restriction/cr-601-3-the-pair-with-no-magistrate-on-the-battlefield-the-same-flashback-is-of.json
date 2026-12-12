@@ -1,0 +1,184 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "ai1"
+          },
+          {
+            "card": "Island",
+            "label": "ai2"
+          },
+          {
+            "card": "Island",
+            "label": "ai3"
+          },
+          {
+            "card": "Island",
+            "label": "ai4"
+          },
+          {
+            "card": "Island",
+            "label": "ai5"
+          },
+          {
+            "card": "Island",
+            "label": "ai6"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Think Twice",
+            "label": "ag"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "bi1"
+          },
+          {
+            "card": "Island",
+            "label": "bi2"
+          },
+          {
+            "card": "Island",
+            "label": "bi3"
+          },
+          {
+            "card": "Island",
+            "label": "bi4"
+          },
+          {
+            "card": "Island",
+            "label": "bi5"
+          },
+          {
+            "card": "Island",
+            "label": "bi6"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Think Twice",
+            "label": "bg"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Think Twice",
+            "label": "bh"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "ci1"
+          },
+          {
+            "card": "Island",
+            "label": "ci2"
+          },
+          {
+            "card": "Island",
+            "label": "ci3"
+          },
+          {
+            "card": "Island",
+            "label": "ci4"
+          },
+          {
+            "card": "Island",
+            "label": "ci5"
+          },
+          {
+            "card": "Island",
+            "label": "ci6"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Think Twice",
+            "label": "cg"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.3 the pair: with no Magistrate on the battlefield the same flashback is offered",
+  "note": "The same board without Drannith Magistrate: bob's graveyard Think Twice is offered off the same Islands at the same moment, so the one permanent is the whole difference.",
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $bh",
+            "Cast $bg",
+            "ActivateManaAbility $bi1",
+            "ActivateManaAbility $bi2",
+            "ActivateManaAbility $bi3",
+            "ActivateManaAbility $bi4",
+            "ActivateManaAbility $bi5",
+            "ActivateManaAbility $bi6"
+          ],
+          "of": "Offered",
+          "player": "bob"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

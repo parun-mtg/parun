@@ -1,0 +1,141 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "p1"
+          },
+          {
+            "card": "Mountain",
+            "label": "p2"
+          },
+          {
+            "card": "Mountain",
+            "label": "p3"
+          },
+          {
+            "card": "Mountain",
+            "label": "p4"
+          },
+          {
+            "card": "Mountain",
+            "label": "p5"
+          },
+          {
+            "card": "Mountain",
+            "label": "p6"
+          },
+          {
+            "card": "Mountain",
+            "label": "p7"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Embereth Shieldbreaker"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Victor Mancha, Runaway",
+            "label": "victor"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 716.3d another effect's permission to play the exiled card allows its Adventure half too",
+  "note": "Victor exiles Embereth Shieldbreaker and permits alice to play it. CR 716.3d only bars casting it as an Adventure by the Adventure's own exile permission; Victor's is another effect. Seven Mountains: five for Victor and two left, so both halves are payable, and Victor is the artifact Battle Display targets.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$p1",
+            "$p2",
+            "$p3",
+            "$p4",
+            "$p5",
+            null
+          ],
+          "object": "$victor"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast Embereth Shieldbreaker Embereth Shieldbreaker",
+            "Cast Embereth Shieldbreaker Battle Display",
+            "ActivateManaAbility $p6",
+            "ActivateManaAbility $p7"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -1,0 +1,198 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "ai1"
+          },
+          {
+            "card": "Island",
+            "label": "ai2"
+          },
+          {
+            "card": "Island",
+            "label": "ai3"
+          },
+          {
+            "card": "Island",
+            "label": "ai4"
+          },
+          {
+            "card": "Island",
+            "label": "ai5"
+          },
+          {
+            "card": "Island",
+            "label": "ai6"
+          },
+          {
+            "card": "Drannith Magistrate"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Think Twice",
+            "label": "ag"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "bi1"
+          },
+          {
+            "card": "Island",
+            "label": "bi2"
+          },
+          {
+            "card": "Island",
+            "label": "bi3"
+          },
+          {
+            "card": "Island",
+            "label": "bi4"
+          },
+          {
+            "card": "Island",
+            "label": "bi5"
+          },
+          {
+            "card": "Island",
+            "label": "bi6"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Think Twice",
+            "label": "bg"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Think Twice",
+            "label": "bh"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "ci1"
+          },
+          {
+            "card": "Island",
+            "label": "ci2"
+          },
+          {
+            "card": "Island",
+            "label": "ci3"
+          },
+          {
+            "card": "Island",
+            "label": "ci4"
+          },
+          {
+            "card": "Island",
+            "label": "ci5"
+          },
+          {
+            "card": "Island",
+            "label": "ci6"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Think Twice",
+            "label": "cg"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.3 the prohibition still stands while the opponent's own hand cast is on the stack",
+  "note": "Bob casts the Think Twice from his hand under the Magistrate; with it on the stack his graveyard copy is still refused, so the prohibition is a live read.",
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$bi1",
+            "$bi2",
+            null
+          ],
+          "object": "$bh"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $bi3",
+            "ActivateManaAbility $bi4",
+            "ActivateManaAbility $bi5",
+            "ActivateManaAbility $bi6"
+          ],
+          "of": "Offered",
+          "player": "bob"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
