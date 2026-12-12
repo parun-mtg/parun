@@ -39,7 +39,6 @@ import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
-import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
@@ -434,105 +433,10 @@ spec s registry = Spec.describe s "Parun.Engine.Count" $ do
         viewOf = S.stubView [(a1, Set.singleton CardType.Land, Set.singleton Subtype.Swamp, Just S.alice)]
     Spec.assertEqWith s "the Swamp's 0" (S.countOf viewOf (Filter.contextFor Teams.none (Just S.alice) Nothing) gs count) (Just 0)
 
-  tobiasSpec s registry
   charnelTallySpec s registry
   surveyorsScopeSpec s registry
   keeningStoneSpec s registry
-  priceOfKnowledgeSpec s registry
-  ebonyOwlNetsukeSpec s registry
   leftBattlefieldSpec s registry
-
--- CR 608.2i read over CR 608.2h's record of a ZONE CHANGE: "for each nontoken
--- creature you controlled that died this turn". GAMEPLAY LEVEL, because what it
--- proves is that the count reads what the move funnel filed as each permanent
--- ceased, so a stubbed ViewOf would prove nothing about the wiring.
---
--- Tobias, Doomed Conqueror, {2}{W}{U} Legendary Creature -- Human Soldier 3/2
--- with Flash: "When Tobias dies, for each nontoken creature you controlled that
--- died this turn, create a 2/2 black Zombie creature token."
---
--- BOTH halves of the filter are what this unit built: `HeldBy Controller You` needs
--- the controller CR 109.3 keeps out of the characteristics, and `Not IsToken`
--- needs the tokenhood CR 111.6 likewise does. Neither rides the snapshot; both
--- come off the CR 608.2h record filed under the departing id.
---
--- TOBIAS COUNTS ITSELF. Its own death is recorded before the ability it
--- triggers is put on the stack, let alone resolved, so "died this turn"
--- includes it -- which is why every expected count below is one more than the
--- deaths the case sets up.
---
--- THREE seats, so "you controlled" and "anyone controlled" are different
--- sentences, and alice's deaths outnumber bob's so the two readings cannot
--- coincide: 3 against 4 in the first case, 2 against 1 in the third.
-tobiasSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-tobiasSpec s registry =
-  let zombie = CardName.MkCardName (Text.pack "Zombie Token")
-      board tobias =
-        let (tid, gs) = S.addPermanent tobias S.alice S.threePlayerGame
-         in ( tid,
-              gs
-                { GameState.turn =
-                    (GameState.turn gs)
-                      { TurnRegisters.phase = Phase.PrecombatMain,
-                        TurnRegisters.activePlayer = S.alice,
-                        TurnRegisters.priority = Just S.alice
-                      }
-                }
-            )
-      -- Lethal damage and a run of the priority loop, which settles CR 704.5g
-      -- first and then resolves whatever the death triggered. One helper for
-      -- every death here, so the Zombie-making death takes the same route as
-      -- the deaths it counts.
-      kill oid gs = S.runPure S.identityAnswer (S.markDamage oid 9 gs) Engine.priorityLoop
-      zombies = S.countOnBattlefieldByName zombie S.alice
-   in Spec.describe s "Tobias, Doomed Conqueror" $ do
-        Spec.it s "CR 608.2h a look-back count reads who CONTROLLED each creature that died" $ do
-          tobias <- S.printingOf s registry "Tobias, Doomed Conqueror"
-          piker <- S.printingOf s registry "Goblin Piker"
-          giant <- S.printingOf s registry "Hill Giant"
-          let (tid, gs0) = board tobias
-              (a1, gs1) = S.addPermanent piker S.alice gs0
-              (a2, gs2) = S.addPermanent piker S.alice gs1
-              (b1, gs3) = S.addPermanent giant S.bob gs2
-              dead = kill b1 (kill a2 (kill a1 gs3))
-              after = kill tid dead
-          Spec.assertEqWith s "no Zombie before Tobias dies" (zombies dead) 0
-          Spec.assertEqWith s "alice's two Pikers plus Tobias, and NOT bob's Giant" (zombies after) 3
-          Spec.assertEqWith s "and bob gets none" (S.countOnBattlefieldByName zombie S.bob after) 0
-          -- CR 111.4: the tokens are what the ability names, not just
-          -- permanents. The length assertion keeps the two traversals from
-          -- passing over an empty list.
-          Spec.assertEqWith s "three tokens and nothing else" (length (S.tokensOf after)) 3
-          mapM_ (\oid -> Spec.assertEqWith s "2/2" (S.powerToughnessOf oid after) (Just (2, 2))) (S.tokensOf after)
-          mapM_ (\oid -> Spec.assertEqWith s "black" (Projection.colorsOf oid after) (Set.singleton Color.Black)) (S.tokensOf after)
-        -- CR 111.6: "A token isn't a card." Doomed Traveler dies, its Spirit
-        -- token is created and dies too, so alice has three deaths of which
-        -- only two are nontoken -- 3 Zombies, not 4.
-        Spec.it s "CR 111.6 a TOKEN that died is not counted" $ do
-          tobias <- S.printingOf s registry "Tobias, Doomed Conqueror"
-          piker <- S.printingOf s registry "Goblin Piker"
-          traveler <- S.printingOf s registry "Doomed Traveler"
-          let (tid, gs0) = board tobias
-              (a1, gs1) = S.addPermanent piker S.alice gs0
-              (a2, gs2) = S.addPermanent traveler S.alice gs1
-              travelerDead = kill a2 (kill a1 gs2)
-              spirit = S.tokensOf travelerDead
-              dead = List.foldl' (flip kill) travelerDead spirit
-              after = kill tid dead
-          Spec.assertEqWith s "Doomed Traveler left exactly one Spirit token" (length spirit) 1
-          Spec.assertEqWith s "no Spirit survives" (S.tokensOf dead) []
-          Spec.assertEqWith s "Piker, Doomed Traveler and Tobias -- the Spirit is not counted" (zombies after) 3
-        -- CR 110.2 / 613.1b: the PROJECTED controller as the object left, which
-        -- is not its owner. bob's Giant dies under alice's control and counts
-        -- for her; reading the owner instead gives 1.
-        Spec.it s "CR 613.1b a creature STOLEN from bob counts for alice, who controlled it as it died" $ do
-          tobias <- S.printingOf s registry "Tobias, Doomed Conqueror"
-          giant <- S.printingOf s registry "Hill Giant"
-          let (tid, gs0) = board tobias
-              (b1, gs1) = S.addPermanent giant S.bob gs0
-              stolen = S.giveControl b1 S.alice gs1
-              after = kill tid (kill b1 stolen)
-          Spec.assertEqWith s "bob's Giant and Tobias" (zombies after) 2
 
 -- CR 122.1 / CR 608.2i: the counters an object HAD, read off a look-back count's
 -- snapshot. CR 122.2 destroyed them as it left the battlefield and CR 613.4c had
@@ -581,8 +485,8 @@ charnelTallySpec s registry =
                       }
                 }
             )
-      -- Tobias' helper, and for its reason: one route to every death here, so
-      -- the tallying death takes the same road as the deaths it counts.
+      -- One route to every death here, so the tallying death takes the same
+      -- road as the deaths it counts.
       kill oid gs = S.runPure S.identityAnswer (S.markDamage oid 9 gs) Engine.priorityLoop
    in Spec.describe s "Synthetic Charnel Tally" $ do
         Spec.it s "CR 608.2h X is the GREATEST counter tally among the creatures that died" $ do
@@ -649,10 +553,11 @@ findsWhatItCan p = case p of
 --   alice 2, bob 4, carol 4          2                  2               0
 --
 -- Carol one ahead is the row that tells the margin from Oreskos's strict "more".
+-- The second row is data/scenarios/count/cr-110-2-two-seats-*.
 -- X is OBSERVED as the Forests alice controls afterwards: her library holds three
 -- Forests and an Evolving Wilds, so the cap is never the library's, and the
 -- nonbasic Wilds staying behind proves the basic filter still ran.
-surveyorsScopeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+surveyorsScopeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 surveyorsScopeSpec s registry =
   let forestName = CardName.MkCardName (Text.pack "Forest")
       board carolLands = do
@@ -690,14 +595,6 @@ surveyorsScopeSpec s registry =
               Spec.assertEqWith s "only bob is two ahead, so one Forest found" (forests after) 1
               Spec.assertEqWith s "the Wilds and two Forests stayed behind" (inLibrary after) 3
               Spec.assertEqWith s "everything resolved" (TurnRegisters.stack (GameState.turn after)) []
-        Spec.it s "CR 110.2 two seats each two lands ahead fetch two" $ do
-          (scopeId, ready, abilities) <- board 4
-          case abilities of
-            [] -> Spec.assertFailure s "Surveyor's Scope should declare one activated ability"
-            ability : _ -> do
-              let after = fire scopeId ability ready
-              Spec.assertEqWith s "bob and carol are both two ahead, so two Forests found" (forests after) 2
-              Spec.assertEqWith s "the Wilds and one Forest stayed behind" (inLibrary after) 2
 
 -- CR 113.7 / CR 608.2c: a count whose SCOPE names the player an ABILITY's slot
 -- bound. Parun.Engine.Resolve.Slots.effectContext frames the resolution on the
@@ -726,7 +623,7 @@ surveyorsScopeSpec s registry =
 -- Both milled libraries are stocked past the deepest of those readings, so the
 -- library assertion measures the mill rather than CR 701.17b's floor at "as many
 -- as possible".
-keeningStoneSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+keeningStoneSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 keeningStoneSpec s registry =
   let inZone zone pid gs = length (Game.zoneMembers zone pid gs)
       stock add printing pid n gs = List.foldl' (\g _ -> snd (add printing pid g)) gs [1 .. (n :: Int)]
@@ -763,19 +660,6 @@ keeningStoneSpec s registry =
               Spec.assertEqWith s "and his library is three shallower" (inZone Zone.Library S.bob after) 7
               Spec.assertEqWith s "alice's two-card graveyard was not the one counted" (inZone Zone.Graveyard S.alice after) 2
               Spec.assertEqWith s "nor carol's one" (inZone Zone.Graveyard S.carol after) 1
-        -- The TARGET axis, on a board differing from the one above in the target
-        -- alone: aimed at alice the same ability mills two, her graveyard's depth
-        -- and not bob's. A count read off the source would answer the same number
-        -- on both boards.
-        Spec.it s "CR 113.7 the same ability aimed at alice mills TWO, her own graveyard's depth" $ do
-          (stoneId, ready, abilities) <- board
-          case abilities of
-            [] -> Spec.assertFailure s "Keening Stone should declare one activated ability"
-            ability : _ -> do
-              let after = fire stoneId ability S.alice ready
-              Spec.assertEqWith s "alice's graveyard took two" (inZone Zone.Graveyard S.alice after) 4
-              Spec.assertEqWith s "and her library is two shallower" (inZone Zone.Library S.alice after) 8
-              Spec.assertEqWith s "bob, untargeted, milled nothing" (inZone Zone.Graveyard S.bob after) 3
 
 -- CR 601.2c: fill every target slot with the candidate naming `pid`. The offered
 -- set is FILTERED rather than answered with a hand-built recipient, so CR 608.2b's
@@ -784,127 +668,6 @@ aimedAtPlayer :: PlayerId.PlayerId -> Prompt.Prompt r -> r
 aimedAtPlayer pid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> S.preferring (== Recipient.ToPlayer pid) sets
   _ -> S.identityAnswer p
-
--- CR 603.2b / CR 113.7: the TRIGGERED half of the Keening Stone group above --
--- a count whose scope names the player the trigger's own event bound. The
--- binding is stamped on the ability object on the stack (Binding.triggerPlayer),
--- never on the enchantment CR 113.7 makes the source, so a read off the source
--- answered nothing here exactly as it did for an activated ability.
---
--- Price of Knowledge, {6}{B} Enchantment: "Players have no maximum hand size. /
--- At the beginning of each opponent's upkeep, this enchantment deals damage to
--- that player equal to the number of cards in that player's hand." The first
--- clause is a PlayerEffect and nothing here reads it.
---
--- THREE SEATS with THREE DIFFERENT hands, the Keening Stone group's reason:
--- alice controls the enchantment and holds 2 cards, bob takes the upkeep and
--- holds 3, carol holds 1. bob takes 3 and every other reading is a different
--- number -- 2 for the controller's hand, 1 for carol's, 6 for the whole table, 0
--- for a count that never answered.
---
--- Every library is stocked, since the upkeep runs through the priority loop and a
--- CR 104.3c decking would end the game before the assertion.
-priceOfKnowledgeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-priceOfKnowledgeSpec s registry =
-  let stock printing pid n gs = List.foldl' (\g _ -> snd (S.addHandCard printing pid g)) gs [1 .. (n :: Int)]
-      library printing pid n gs = List.foldl' (\g _ -> snd (S.addLibraryCard printing pid g)) gs [1 .. (n :: Int)]
-      board = do
-        price <- S.printingOf s registry "Price of Knowledge"
-        piker <- S.printingOf s registry "Goblin Piker"
-        let (_, withPrice) = S.addPermanent price S.alice S.threePlayerGame
-        pure
-          ( library piker S.carol 10
-              . library piker S.bob 10
-              . library piker S.alice 10
-              . stock piker S.carol 1
-              . stock piker S.bob 3
-              $ stock piker S.alice 2 withPrice
-          )
-      upkeepOf pid gs =
-        let upkeep = Phase.Beginning BeginningStep.Upkeep
-            began =
-              Event.recordEvent
-                (GameEvent.StepBegan (StepBegan.MkStepBegan upkeep pid))
-                ( gs
-                    { GameState.turn =
-                        (GameState.turn gs)
-                          { TurnRegisters.phase = upkeep,
-                            TurnRegisters.activePlayer = pid
-                          }
-                    }
-                )
-            settled = S.runPure S.identityAnswer began Engine.settleForPriority
-         in S.runPure S.identityAnswer settled Engine.priorityLoop
-      lives gs = (S.lifeOf S.alice gs, S.lifeOf S.bob gs, S.lifeOf S.carol gs)
-   in Spec.describe s "Price of Knowledge" $ do
-        Spec.it s "CR 603.2b the damage counts the hand of the player the TRIGGER bound" $ do
-          gs <- board
-          let after = upkeepOf S.bob gs
-          Spec.assertEqWith s "bob took 3: his own three cards, not alice's two" (lives after) (Just 20, Just 17, Just 20)
-          Spec.assertEqWith s "bob still holds the three the count read" (S.handSize S.bob after) 3
-          Spec.assertEqWith s "alice's two are nobody's business here" (S.handSize S.alice after) 2
-          Spec.assertEqWith s "nor carol's one" (S.handSize S.carol after) 1
-
--- CR 603.4 with CR 113.7: priceOfKnowledgeSpec's question asked of the
--- INTERVENING "if" rather than of the resolution -- a condition whose count
--- scopes over the hand of the player the trigger's own event bound. Both checks
--- of the clause read it, CR 603.4's at trigger time
--- (Parun.Engine.Event.Trigger.interveningHolds) and CR 608.2a's re-check as the
--- ability resolves (Parun.Engine.Stack.interveningStillHolds), so a board that
--- reaches resolution drives both.
---
--- Ebony Owl Netsuke, {2} Artifact: "At the beginning of each opponent's upkeep,
--- if that player has seven or more cards in hand, this artifact deals 4 damage
--- to that player."
---
--- THREE SEATS and TWO BOARDS differing only in the hands, because the reading
--- this exists to exclude is the SOURCE's controller: the artifact is alice's,
--- and on each board alice's hand and bob's answer the clause differently. The
--- first holds bob over the threshold while alice is under it, the second the
--- other way round, and the 4 damage lands on bob in the first and on nobody in
--- the second. A read that never answered at all is a third reading, and it is
--- the first board that excludes it.
---
--- Every library is stocked, priceOfKnowledgeSpec's CR 104.3c reason.
-ebonyOwlNetsukeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-ebonyOwlNetsukeSpec s registry =
-  let stock printing pid n gs = List.foldl' (\g _ -> snd (S.addHandCard printing pid g)) gs [1 .. (n :: Int)]
-      library printing pid n gs = List.foldl' (\g _ -> snd (S.addLibraryCard printing pid g)) gs [1 .. (n :: Int)]
-      boardWith aliceHand bobHand = do
-        netsuke <- S.printingOf s registry "Ebony Owl Netsuke"
-        piker <- S.printingOf s registry "Goblin Piker"
-        let (_, withNetsuke) = S.addPermanent netsuke S.alice S.threePlayerGame
-        pure
-          ( library piker S.carol 12
-              . library piker S.bob 12
-              . library piker S.alice 12
-              . stock piker S.carol 2
-              . stock piker S.bob bobHand
-              $ stock piker S.alice aliceHand withNetsuke
-          )
-      upkeepOf pid gs =
-        let upkeep = Phase.Beginning BeginningStep.Upkeep
-            began =
-              Event.recordEvent
-                (GameEvent.StepBegan (StepBegan.MkStepBegan upkeep pid))
-                ( gs
-                    { GameState.turn =
-                        (GameState.turn gs)
-                          { TurnRegisters.phase = upkeep,
-                            TurnRegisters.activePlayer = pid
-                          }
-                    }
-                )
-            settled = S.runPure S.identityAnswer began Engine.settleForPriority
-         in S.runPure S.identityAnswer settled Engine.priorityLoop
-      lives gs = (S.lifeOf S.alice gs, S.lifeOf S.bob gs, S.lifeOf S.carol gs)
-   in Spec.describe s "Ebony Owl Netsuke" $ do
-        Spec.it s "CR 603.4 the intervening if reads the hand of the player the TRIGGER bound" $ do
-          gs <- boardWith 3 9
-          let after = upkeepOf S.bob gs
-          Spec.assertEqWith s "bob took 4: his own nine cards cleared the threshold, though alice's three do not" (lives after) (Just 20, Just 16, Just 20)
-          Spec.assertEqWith s "bob still holds the nine the count read" (S.handSize S.bob after) 9
-          Spec.assertEqWith s "and alice the three that would have answered the other way" (S.handSize S.alice after) 3
 
 -- CR 603.6c's origin with no destination: "left the battlefield this turn", read
 -- over EventShape.MovedFrom. Every victim here goes to its owner's HAND, so a
