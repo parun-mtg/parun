@@ -10,6 +10,7 @@ import qualified Parun.Codec.ExileLink as ExileLink
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.KeywordInstance as KeywordInstance
 import qualified Parun.Codec.ObjectId as ObjectId
+import qualified Parun.Codec.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Codec.Zone as Zone
@@ -31,6 +32,7 @@ codec = Fields.object $ do
   paidCosts <- Fields.defaulted "paidCosts" Map.empty (Common.keyedList (Common.keyValue Keyword.codec (Common.keyedList (Common.keyValue KeywordInstance.codec Common.natural)))) SpellWasCast.paidCosts
   lapsedGrants <- Fields.defaulted "lapsedGrants" Set.empty (Common.set Condition.codec) SpellWasCast.lapsedGrants
   exiledWith <- Fields.defaulted "exiledWith" Nothing (Common.maybe ExileLink.codec) SpellWasCast.exiledWith
+  targets <- Fields.defaulted "targets" [] (Common.list ObjectSnapshot.codec) SpellWasCast.targets
   pure
     SpellWasCast.MkSpellWasCast
       { SpellWasCast.player = player,
@@ -40,5 +42,6 @@ codec = Fields.object $ do
         SpellWasCast.castUsing = castUsing,
         SpellWasCast.paidCosts = paidCosts,
         SpellWasCast.lapsedGrants = lapsedGrants,
-        SpellWasCast.exiledWith = exiledWith
+        SpellWasCast.exiledWith = exiledWith,
+        SpellWasCast.targets = targets
       }

@@ -529,7 +529,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                   -- the ones charged below.
                   let aimedAt = Set.unions (fmap Activatable.recipientObjects (Map.elems chosen))
                       targeted = Cost.activationAdjustments aimedAt stamp (ActivatedAbility.name ability) AbilityKind.NonManaAbility (Loyalty.loyaltyKindOf (ActivatedAbility.cost ability)) pid srcId gs
-                  adjustments <- Cost.announceReductions pid srcId gs announcedCost targeted
+                  adjustments <- Cost.announceReductions Nothing 0 pid srcId gs announcedCost targeted
                   -- Cast.castProposed's lock of a computed amount, one road over.
                   boundGs <- State.get
                   let paidCost = Cost.fixComputedIn chosen boundGs (Cost.totalWith adjustments announcedCost)

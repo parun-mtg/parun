@@ -1965,7 +1965,7 @@ representativeEvents cond =
         -- `thatPlayer` -- so the two sides agree on the pair. A Self subject binds
         -- nothing whichever ids the event names, since the spell IS the bearer.
         TriggerCondition.SpellCast (SpellCast.MkSpellCast _ _ _ _ _ copies _) ->
-          let cast = noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics (Just Zone.Hand) Nothing Map.empty Set.empty Nothing))
+          let cast = noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics (Just Zone.Hand) Nothing Map.empty Set.empty Nothing []))
               copied = noTable (GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied S.alice arrived))
            in case copies of
                 Copies.NoCopies -> cast :| []

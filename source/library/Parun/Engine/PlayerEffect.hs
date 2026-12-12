@@ -2272,7 +2272,7 @@ spellCostRows pid oid gs =
         -- asked with the same criterion.
         CostSubject.Spells ->
           matchesObjectFrom source (CostModifier.matching modifier) oid gs
-            && maybe True (nthCast pid source (CostModifier.matching modifier) oid gs) (CostModifier.onlyNth modifier)
+            && maybe True (nthCast pid source (CostModifier.matching modifier) (CostModifier.whichTargets modifier) oid gs) (CostModifier.onlyNth modifier)
         -- Oppressive Rays, turned away by the SUBJECT and not by its Filter
         -- -- the mirror of what keeps Thalia off an activation cost in
         -- activationCostAdjustmentsGiven below (#90).
@@ -2344,7 +2344,7 @@ perTargetTimes pid source gs perTarget target = case PerTarget.each perTarget of
 freeCastAdmits :: PlayerId.PlayerId -> RowSource.RowSource -> FreeCast.FreeCast -> ObjectId.ObjectId -> GameState.GameState -> Bool
 freeCastAdmits pid source grant oid gs =
   Filter.matches (amountFramed (targetPerspective pid source gs) source (FreeCast.amount grant) oid gs (contextFrom source oid gs)) (Projection.viewOfObject oid gs) (FreeCast.spells grant)
-    && maybe True (nthCast pid source (FreeCast.spells grant) oid gs) (FreeCast.onlyNth grant)
+    && maybe True (nthCast pid source (FreeCast.spells grant) Nothing oid gs) (FreeCast.onlyNth grant)
 
 -- CR 118.9: the budget a cast paying `grant`'s cost spends -- Just Nothing for
 -- an unlimited grant, Just its key while a use is left, and Nothing once it is
@@ -2481,9 +2481,17 @@ nthActivation pid source criterion criteria aimedAt gs (TurnOrdinal.MkTurnOrdina
         PastActivation.activator past == pid
           && matchesSnapshot (ObjectSnapshot.controller (PastActivation.source past)) criterion (PastActivation.source past)
           && Count.activationMeets criteria past
-          && maybe True (\f -> any (matchesSnapshot (Just (targetPerspective pid source gs)) f) (PastActivation.targets past)) aimedAt
+          && aimedAtSome pid source gs aimedAt (PastActivation.targets past)
    in Turn.turnScopeAdmits (Count.scopePlayers (Projection.viewWithLastKnownAnywhere gs) (contextFor (Just pid) source gs) gs) gs scope (TurnRegisters.activePlayer (GameState.turn gs)) pid
         && countIs n admits (Foldable.toList (Turn.activationsThisTurn gs))
+
+-- CR 601.2c, asked of an earlier activation's or cast's recorded targets: does
+-- one match `aimedAt` (CostModifier.whichTargets), read from the perspective a
+-- current target is (`targetPerspective`)? True where nothing is asked.
+aimedAtSome :: PlayerId.PlayerId -> RowSource.RowSource -> GameState.GameState -> Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> [ObjectSnapshot.ObjectSnapshot] -> Bool
+aimedAtSome pid source gs aimedAt targets =
+  let context = contextFor (Just (targetPerspective pid source gs)) source gs
+   in maybe True (\f -> any (\snapshot -> Filter.matches context (Count.pastView snapshot) f) targets) aimedAt
 
 -- Whether the matching ones earlier this turn, plus the one being begun, are
 -- the ordinal: one for "first", so none earlier. Zero matches nothing.
@@ -2493,19 +2501,20 @@ countIs n admits earlier = Natural.length (filter admits earlier) + 1 == n
 -- Shadow in the Warp's "the FIRST creature spell you cast each turn" and Uthros
 -- Psionicist's "the SECOND spell", nthActivation's twin over CR 601.2i's casts:
 -- in a turn the scope admits, did `pid` cast exactly one fewer than the ordinal
--- spells matching `criterion` earlier this turn? Reduced or not, and whether or
--- not the effect asking existed yet (Shadow in the Warp's and Uthros
--- Psionicist's rulings).
+-- spells matching `criterion`, and aimed at something `aimedAt` matches (Head of
+-- the Class's "that targets a creature"), earlier this turn? Reduced or not,
+-- and whether or not the effect asking existed yet (Shadow in the Warp's and
+-- Uthros Psionicist's rulings).
 -- Asked of the casts the log holds before `oid`'s own (Game.castsBefore), or of
 -- all of them while `oid` is still being cast, since CR 601.2f runs before CR
 -- 601.2i files it. Each past cast is matched as cast (Count.snapshotView), with
 -- its caster as CR 109.5's "you".
-nthCast :: PlayerId.PlayerId -> RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> TurnOrdinal.TurnOrdinal -> Bool
-nthCast pid source criterion oid gs (TurnOrdinal.MkTurnOrdinal scope n) =
+nthCast :: PlayerId.PlayerId -> RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> ObjectId.ObjectId -> GameState.GameState -> TurnOrdinal.TurnOrdinal -> Bool
+nthCast pid source criterion aimedAt oid gs (TurnOrdinal.MkTurnOrdinal scope n) =
   let context = contextFor (Just pid) source gs
       earlier = Maybe.fromMaybe (Foldable.toList (Game.castsInLog (Turn.eventsThisTurn gs))) (Game.castsBefore oid gs)
    in Turn.turnScopeAdmits (Count.scopePlayers (Projection.viewWithLastKnownAnywhere gs) context gs) gs scope (TurnRegisters.activePlayer (GameState.turn gs)) pid
-        && countIs n (castMatching pid source criterion gs) earlier
+        && countIs n (\cast -> castMatching pid source criterion gs cast && aimedAtSome pid source gs aimedAt (SpellWasCast.targets cast)) earlier
 
 -- CR 118.9 through CR 602.2b: the costs `pid` may pay RATHER THAN the stated
 -- cost of an ability of `srcId` stamped `stamp` -- Kíli the Resourceful's {0}
@@ -2788,7 +2797,7 @@ type FlashGrant = (Filter.Type.Filter Keyword.Type.Keyword, Maybe TurnScope.Turn
 -- Warp's, so the two halves of Radagast's sentence read one tally. True without a
 -- scope.
 flashFirst :: PlayerId.PlayerId -> RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Maybe TurnScope.TurnScope -> Bool
-flashFirst pid source criterion oid gs = maybe True (nthCast pid source criterion oid gs . firstOf)
+flashFirst pid source criterion oid gs = maybe True (nthCast pid source criterion Nothing oid gs . firstOf)
 
 -- A scope's "first" as an ordinal, for the limits that print no other.
 firstOf :: TurnScope.TurnScope -> TurnOrdinal.TurnOrdinal

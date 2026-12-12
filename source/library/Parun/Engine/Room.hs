@@ -192,7 +192,7 @@ unlock perform pid oid half = do
       [] -> pure ()
       face : _ -> do
         let (adjustments, cost) = unlockCost pid oid face before
-        announced <- Cost.announceReductions pid oid before cost adjustments
+        announced <- Cost.announceReductions Nothing 0 pid oid before cost adjustments
         paid <- Cost.payAction perform before (PaymentSubject.Unlocking oid) 0 pid oid (Cost.totalWith announced cost)
         -- CR 709.5e names the actor itself: the player who paid the unlock cost
         -- is the one who unlocked the door.

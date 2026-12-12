@@ -2273,7 +2273,7 @@ eventTriggersGiven scope standing events gs =
       -- proves it. The delayed declarations are the projection's too
       -- (CR 707.2); the face only gates a spell with a card behind it.
       spellCast event = case event of
-        GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _) -> case Game.faceOf spell gs of
+        GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _ _) -> case Game.faceOf spell gs of
           Nothing -> Map.empty
           Just _ ->
             let pc = Projection.project spell gs
@@ -4325,7 +4325,10 @@ resnapshot gs without event =
           pc <- reread (ZoneChange.departed (Moved.change m)) (Moved.characteristics m)
           arrived <- traverse resampleObject (Moved.arrived m)
           Just (GameEvent.Moved m {Moved.characteristics = pc, Moved.arrived = arrived})
-        GameEvent.SpellCast c -> fmap (\(pc, lapsed) -> GameEvent.SpellCast c {SpellWasCast.characteristics = pc, SpellWasCast.lapsedGrants = lapsed}) (resample (SpellWasCast.spell c) (SpellWasCast.characteristics c) (SpellWasCast.lapsedGrants c))
+        GameEvent.SpellCast c -> do
+          (pc, lapsed) <- resample (SpellWasCast.spell c) (SpellWasCast.characteristics c) (SpellWasCast.lapsedGrants c)
+          targets <- traverse resampleObject (SpellWasCast.targets c)
+          Just (GameEvent.SpellCast c {SpellWasCast.characteristics = pc, SpellWasCast.lapsedGrants = lapsed, SpellWasCast.targets = targets})
         GameEvent.Revealed r -> fmap (\pc -> GameEvent.Revealed r {Revealed.characteristics = pc}) (rereadBy Projection.projectShown (Revealed.card r) (Revealed.characteristics r))
         GameEvent.Looked l -> fmap (\pc -> GameEvent.Looked l {Looked.characteristics = pc}) (rereadBy Projection.projectShown (Looked.card l) (Looked.characteristics l))
         GameEvent.Voted v -> fmap (\b -> GameEvent.Voted v {Voted.ballot = b}) (rereadBallot (Voted.ballot v))
