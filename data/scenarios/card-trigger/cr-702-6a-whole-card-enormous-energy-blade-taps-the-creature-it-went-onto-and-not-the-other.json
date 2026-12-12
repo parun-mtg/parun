@@ -1,0 +1,90 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "swamp",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp-2",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          },
+          {
+            "card": "Bird Maiden",
+            "label": "maiden",
+            "ready": true
+          },
+          {
+            "card": "Enormous Energy Blade",
+            "label": "blade",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 701.3a whole card: Enormous Energy Blade's equip taps the creature it became attached to and not the other (CR 702.6a equips it)",
+  "final": [
+    {
+      "Tapped": {
+        "object": "$piker",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$maiden",
+        "tapped": false
+      }
+    },
+    {
+      "View": {
+        "is": "$piker",
+        "object": "$blade",
+        "of": "AttachedTo"
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "$piker",
+        "power": 6,
+        "toughness": 1
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "mana": [
+            "$swamp",
+            "$swamp-2"
+          ],
+          "object": "$blade",
+          "targets": [
+            "$piker"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
