@@ -1,0 +1,60 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "piker"
+          },
+          {
+            "card": "Island",
+            "label": "island-1"
+          },
+          {
+            "card": "Island",
+            "label": "island-2"
+          },
+          {
+            "card": "Island",
+            "label": "island-3"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Encouraging Aviator",
+            "label": "aviator"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 723.3 a preparation card in a hand offers only its creature half: Jump is never castable from there",
+  "note": "Three Islands pay both {2}{U} and {U}, and the Piker gives Jump a legal target, so an absent Jump offer is the layout and not the mana or the board.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $aviator",
+            "ActivateManaAbility $island-1",
+            "ActivateManaAbility $island-2",
+            "ActivateManaAbility $island-3"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

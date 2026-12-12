@@ -88,7 +88,7 @@ namesIn zone pid gs = fmap (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zo
 -- creature card is the filter's witness in the very graveyard the choice reads.
 --
 -- Driven through the turn-based action rather than a cast, which is what
--- advanceSpec in Parun.SagaSpec does: the Saga enters with one lore counter
+-- data/scenarios/saga/cr-715-3c-the-active-player-puts-a-lore-counter-on-each.json does: the Saga enters with one lore counter
 -- already on it, CR 715.3c adds the second, and the chapter II trigger that
 -- crossing fires is what resolves. The asks are pinned by INDEX through a
 -- State-threaded answerer, since a pure one cannot tell a seat's second ask from

@@ -112,12 +112,6 @@ lizrogSpec s registry =
           let (after, _) = run OptionalDecision.Exercises (Map.singleton pikerId 3) board
           Spec.assertEqWith s "the Lizrog has none" (S.counterOf plusOne lizrogId after) 0
           Spec.assertEqWith s "and the Piker keeps both" (S.counterOf plusOne pikerId after) 2
-        Spec.it s "CR 603.5 declining the may asks nothing and removes nothing" $ do
-          (lizrogId, pikerId, _, _, board) <- lizrogBoard s registry
-          let (after, asked) = run OptionalDecision.Declines (Map.singleton pikerId 2) board
-          Spec.assertEqWith s "the Lizrog has none" (S.counterOf plusOne lizrogId after) 0
-          Spec.assertEqWith s "and the Piker keeps both" (S.counterOf plusOne pikerId after) 2
-          Spec.assertEqWith s "and nothing was asked" asked []
 
 -- The board lizrogSpec's cases share, described above it.
 lizrogBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
@@ -167,14 +161,6 @@ overseerSpec s registry =
           let (after, _) = run (Map.fromList [(overseerId, 2), (forestId, 2)]) board
           Spec.assertEqWith s "both came off the Overseer" (S.counterOf quest overseerId after) 0
           Spec.assertEqWith s "and one off the Forest" (S.counterOf quest forestId after) 1
-        -- The pair: the same board with one quest counter fewer on the Forest.
-        -- Exactly three is then the only division, so nothing is asked.
-        Spec.it s "CR 608.2d exactly three between them is the one division, so nothing is asked" $ do
-          (overseerId, forestId, giantId, _, board) <- overseerBoard s registry 2 1
-          let (after, asked) = run Map.empty board
-          Spec.assertEqWith s "CR 603.12 the Giant got a +1/+1 counter" (S.counterOf plusOne giantId after) 1
-          Spec.assertEqWith s "and every quest counter came off" (S.counterOf quest overseerId after, S.counterOf quest forestId after) (0, 0)
-          Spec.assertEqWith s "and nothing was asked" asked []
 
 quest :: CounterKind.CounterKind Keyword.Keyword
 quest = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "quest"))

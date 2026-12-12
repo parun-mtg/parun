@@ -1,0 +1,82 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "History of Benalia",
+            "label": "saga",
+            "ready": true
+          },
+          {
+            "card": "Vorinclex, Monstrous Raider",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 715.3c Vorinclex, Monstrous Raider doubles the turn-based lore counter: a Saga with none gets two, not one",
+  "note": "Vorinclex says 'if you would put one or more counters', and CR 715.3c has the active player put the turn-based lore counter, so this clause reaches it where Doubling Season's 'if an effect would' does not (cr-614-16-doubling-season-doubles-the-entering-lore-counter-but-not-the-turn-based-one).",
+  "timeline": [
+    {
+      "do": {
+        "OrderTriggers": [
+          "$saga",
+          "$saga"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 2,
+          "kind": {
+            "type": "Lore"
+          },
+          "object": "$saga"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
