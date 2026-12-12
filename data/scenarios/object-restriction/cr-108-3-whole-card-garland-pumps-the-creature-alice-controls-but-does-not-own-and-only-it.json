@@ -1,0 +1,74 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Garland, Royal Kidnapper"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "hers"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "controller": "alice",
+            "label": "stolen"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "his"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 108.3 whole card: Garland pumps the creature alice controls but does not own, and only it",
+  "note": "Two Pikers agree on controller and disagree on owner, so reading the controller where CR 108.3 asks for the owner flips the second check. Bob's own Piker excludes 'every Piker bob owns'.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$stolen",
+          "power": 4,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$hers",
+          "power": 2,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$his",
+          "power": 2,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -1275,7 +1275,8 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
   -- replaces "one or more counters" per placement, so Hardened Scales grows one
   -- batch of nine by one and three batches of four, three and two by three; and
   -- CR 122.7's "when the Nth counter is put on" sees one arrival rather than
-  -- three. Parun.MoveCounterSpec's Hardened Scales case is that board.
+  -- three. data/scenarios/move-counter/cr-608-2f-the-whole-sweep-arrives-as-one-placement-per-kind-not-one-per-giver.json
+  -- is that board.
   --
   -- ANSWERS how many counters made the whole journey, which is neither half on
   -- its own: Event.putCounters reports what landed after CR 614.16, and a row

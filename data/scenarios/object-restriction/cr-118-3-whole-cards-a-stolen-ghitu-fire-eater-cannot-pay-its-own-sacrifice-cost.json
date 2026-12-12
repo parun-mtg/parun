@@ -1,0 +1,51 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Garland, Royal Kidnapper"
+          },
+          {
+            "card": "Ghitu Fire-Eater",
+            "label": "hers",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Ghitu Fire-Eater",
+            "controller": "alice",
+            "label": "stolen",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 whole cards: a stolen Ghitu Fire-Eater cannot pay its own sacrifice cost",
+  "note": "{T}, Sacrifice this creature costs no mana, so a refused activation is not for want of mana; alice's own copy on the same board is activatable.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Activate $hers"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
