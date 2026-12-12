@@ -1,0 +1,36 @@
+{
+  "description": "Sasaya, Orochi Ascendant: revealing a hand holding six land cards leaves it unflipped",
+  "note": "The hand's seventh card, a Goblin Piker, is not a land: the cost reveals it too, and the count reads land cards only. The twin with seven lands flips.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Sasaya, Orochi Ascendant", "label": "sasaya"}
+        ],
+        "hand": [
+          {"card": "Forest", "label": "h1"},
+          {"card": "Forest"},
+          {"card": "Forest"},
+          {"card": "Island"},
+          {"card": "Island"},
+          {"card": "Mountain"},
+          {"card": "Goblin Piker", "label": "piker"}
+        ]
+      },
+      {"name": "bob"}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Seers", "object": "$piker", "is": ["alice"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$sasaya"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Seers", "object": "$piker", "is": ["alice", "bob"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Seers", "object": "$h1", "is": ["alice", "bob"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "$sasaya", "names": ["Sasaya, Orochi Ascendant"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "$sasaya", "names": ["Sasaya, Orochi Ascendant"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Seers", "object": "$piker", "is": ["alice"]}}}
+  ]
+}

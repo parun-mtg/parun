@@ -42,8 +42,8 @@ import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
 -- changeZoneReturning for a move whose effect says how the object ENTERS -- CR
--- 110.5b's tap state, CR 712.11a's transformed face, CR 708.3's face-down entry
--- and CR 110.2a's controller -- rather than taking the rules' defaults.
+-- 110.5b's tap and flip states, CR 712.11a's transformed face, CR 708.3's
+-- face-down entry and CR 110.2a's controller -- rather than taking the rules' defaults.
 --
 -- A separate door rather than a fifth parameter on changeZone, as changeZoneInBatch
 -- is: the ~30 callers moving under the default have no tap state to name. Handed
@@ -160,13 +160,19 @@ changeZoneEnteringIn settle asOf batch seed source oid requestedDest position ri
       -- procedure (Parun.Engine.FaceDown.canTurnFaceUp) -- and Yedora, Grave
       -- Gardener writes CR 708.3's plain putting, which opens nothing.
       facing = if onto then maybe Facing.FaceUp Facing.FaceDown (EntryRiders.faceDown riders) else Facing.FaceUp
+      -- CR 110.5b's flipped status, handed to the funnel for `facing`'s reason:
+      -- the permanent never exists unflipped, so the CR 614.1c entry loop sees
+      -- the alternative half (CR 710.2). Battlefield-only, CR 110.5d's scope for
+      -- any status. data/scenarios' Homura, Human Ascendant scenario proves it:
+      -- the Essence enters untapped under Authority of the Consuls.
+      flipped = onto && EntryRiders.flipped riders
       -- CR 707.14: the card noted is the one being moved, read BEFORE the move
       -- -- a card in a graveyard, whose copiable values are its printed ones.
       noted = if EntryRiders.noted riders then Game.lookupObject oid gs >>= Game.printingIdOfSource . Object.source else Nothing
   if refused
     then pure Seq.empty
     else do
-      entered <- Core.changeZoneAttaching settle asOf batch oid requestedDest position seed (EntryRiders.tapped riders) (EntryRiders.counters riders) under2 shown facing (EntryRiders.exiledFaceDown riders) CarryOver.NotCarried False (fmap ((,) source) (EntryRiders.characteristics riders))
+      entered <- Core.changeZoneAttaching settle asOf batch oid requestedDest position seed (EntryRiders.tapped riders) (EntryRiders.counters riders) under2 shown facing flipped (EntryRiders.exiledFaceDown riders) CarryOver.NotCarried False (fmap ((,) source) (EntryRiders.characteristics riders))
       Monad.forM_ noted $ \printingId ->
         State.modify' $ \g -> g {GameState.notedCards = foldr (\x -> Map.insert x printingId) (GameState.notedCards g) entered}
       pure entered
@@ -213,7 +219,7 @@ changeZoneEnteringIn settle asOf batch seed source oid requestedDest position ri
 -- CarryOver.Played follows the entry row a permission's rider installed for
 -- this play onto the arriving land (Parun.Engine.Cast.installLandEntry).
 changeZoneShowing :: Settle.Settle -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Zone.Zone -> Maybe CardName.CardName -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
-changeZoneShowing settle under oid requestedDest shown = Core.changeZoneAttaching settle Nothing Set.empty oid requestedDest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty under shown Facing.FaceUp False CarryOver.Played False Seq.empty
+changeZoneShowing settle under oid requestedDest shown = Core.changeZoneAttaching settle Nothing Set.empty oid requestedDest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty under shown Facing.FaceUp False False CarryOver.Played False Seq.empty
 
 -- changeZoneShowing for a move that puts the object into its destination FACE
 -- DOWN -- the CR 110.5b "unless a spell or ability says otherwise" that morph is.
@@ -239,7 +245,7 @@ changeZoneShowing settle under oid requestedDest shown = Core.changeZoneAttachin
 -- than being stored. Turning the permanent face up is what makes it observable
 -- again (CR 708.8).
 changeZoneFaceDown :: Settle.Settle -> ObjectId.ObjectId -> Zone.Zone -> Maybe CardName.CardName -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
-changeZoneFaceDown settle oid requestedDest shown = Core.changeZoneAttaching settle Nothing Set.empty oid requestedDest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing shown (Facing.faceDown FaceDownReason.Morphed) False CarryOver.NotCarried False Seq.empty
+changeZoneFaceDown settle oid requestedDest shown = Core.changeZoneAttaching settle Nothing Set.empty oid requestedDest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing shown (Facing.faceDown FaceDownReason.Morphed) False False CarryOver.NotCarried False Seq.empty
 
 -- CR 601.2a's move: the card goes onto the stack and "that player becomes its
 -- controller". The caster is carried BY THE MOVE, for the reason CR 709.3a
@@ -265,7 +271,7 @@ changeZoneCasting settle caster oid requestedDest shown facing = do
   gs <- State.get
   if Set.member oid (GameState.outsideCopies gs)
     then castFromOutside caster oid requestedDest shown facing
-    else Core.changeZoneAttaching settle Nothing Set.empty oid requestedDest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty (Just caster) shown facing False CarryOver.NotCarried False Seq.empty
+    else Core.changeZoneAttaching settle Nothing Set.empty oid requestedDest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty (Just caster) shown facing False False CarryOver.NotCarried False Seq.empty
 
 -- CR 601.2a from outside the game (CR 400.11): "moves that copy of a card from
 -- where it is to the stack". The CR 614 loop runs, since a replacement keyed on
@@ -318,7 +324,7 @@ castFromOutside caster oid requestedDest shown facing = do
 -- A separate door rather than a parameter on changeZoneReturning, for the reason
 -- changeZoneInBatch is one: the caller is Parun.Engine.Resolve.finishSpell alone.
 changeZoneResolvingReturning :: Settle.Settle -> ObjectId.ObjectId -> Zone.Zone -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
-changeZoneResolvingReturning settle oid requestedDest = Core.changeZoneAttaching settle Nothing Set.empty oid requestedDest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False CarryOver.NotCarried True Seq.empty
+changeZoneResolvingReturning settle oid requestedDest = Core.changeZoneAttaching settle Nothing Set.empty oid requestedDest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried True Seq.empty
 
 -- CR 702.6e: `attach` with Attach.attachmentAsThoughCreature's legality test,
 -- Effect.AttachAsThoughCreature's funnel.

@@ -1,0 +1,1 @@
+{"faces":[{"name":"Metal Fatigue","oracleText":"Tap all artifacts.","typeLine":{"types":["Instant"]},"manaCost":[{"type":"Generic","value":2},{"type":"OfType","value":{"type":"Colored","value":"White"}}],"spell":{"modes":[{"clauses":[{"effects":[{"type":"Tap","value":{"ref":{"type":"EachMatching","value":{"type":"HasCardType","value":"Artifact"}}}}]}]}]}}]}

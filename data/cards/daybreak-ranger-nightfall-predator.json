@@ -214,6 +214,9 @@
           }
         }
       ],
+      "colorIndicator": [
+        "Green"
+      ],
       "name": "Nightfall Predator",
       "oracleText": "{R}, {T}: This creature fights target creature. (Each deals damage equal to its power to the other.)\nAt the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
       "power": {

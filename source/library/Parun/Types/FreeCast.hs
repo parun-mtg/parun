@@ -5,7 +5,7 @@ module Parun.Types.FreeCast where
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
-import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal
@@ -20,10 +20,11 @@ data FreeCast = MkFreeCast
   { -- | Read off the card's CR 613.1 view where it is cast from, as
     -- Parun.Types.CastFromZone's `matching` is.
     spells :: Filter.Filter Keyword.Keyword,
-    -- | CR 118.9: the mana paid in place of the mana cost, Leyline of
-    -- Mutation's {W}{U}{B}{R}{G}; empty, {0} (CR 118.5), where the grant pays
-    -- no mana (Omniscience).
-    mana :: ManaCost.ManaCost,
+    -- | CR 118.9: what is paid in place of the mana cost, Leyline of
+    -- Mutation's {W}{U}{B}{R}{G} or Kentaro, the Smiling Cat's {X} where X is
+    -- the spell's mana value; an empty mana cost, {0} (CR 118.5), where the
+    -- grant pays no mana (Omniscience).
+    price :: PermissionCost.PermissionCost,
     -- | CR 118.9: the non-mana components paid in place of the mana cost, read
     -- against the SPELL being cast, Dream Halls' "a card that shares a color
     -- with that spell"; empty where the grant pays nothing (Omniscience).

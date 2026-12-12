@@ -673,7 +673,7 @@ exchangeCardZones settle resolving source controller legal chosen (ExchangeCardZ
             Just pid -> take 1 (Game.zoneMembers Zone.Library pid before) == [oid]
             Nothing -> False
           move card left to seed =
-            Event.changeZoneAttaching settle (Just before) Set.empty card to (if atTop left then LibraryPosition.Top else LibraryPosition.Bottom) seed TapState.Untapped Map.empty (if to == Zone.Battlefield then Just controller else Nothing) Nothing Facing.FaceUp False CarryOver.NotCarried False Seq.empty
+            Event.changeZoneAttaching settle (Just before) Set.empty card to (if atTop left then LibraryPosition.Top else LibraryPosition.Bottom) seed TapState.Untapped Map.empty (if to == Zone.Battlefield then Just controller else Nothing) Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
           ownerOf oid = fmap Object.owner (Game.lookupObject oid before)
       case ListUtils.nubOrd others of
         [b]

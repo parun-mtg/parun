@@ -1,0 +1,136 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Toils of Night and Day",
+      "oracleText": "You may tap or untap target permanent, then you may tap or untap another target permanent.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Tap",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "first"
+                      }
+                    }
+                  }
+                ],
+                "optionality": {
+                  "type": "Optional"
+                },
+                "orElse": {
+                  "siblings": [
+                    1
+                  ]
+                }
+              },
+              {
+                "effects": [
+                  {
+                    "type": "Untap",
+                    "value": {
+                      "type": "InSlot",
+                      "value": "first"
+                    }
+                  }
+                ],
+                "optionality": {
+                  "type": "Optional"
+                },
+                "orElse": {
+                  "siblings": [
+                    0
+                  ]
+                }
+              },
+              {
+                "effects": [
+                  {
+                    "type": "Tap",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "second"
+                      }
+                    }
+                  }
+                ],
+                "optionality": {
+                  "type": "Optional"
+                },
+                "orElse": {
+                  "siblings": [
+                    3
+                  ]
+                }
+              },
+              {
+                "effects": [
+                  {
+                    "type": "Untap",
+                    "value": {
+                      "type": "InSlot",
+                      "value": "second"
+                    }
+                  }
+                ],
+                "optionality": {
+                  "type": "Optional"
+                },
+                "orElse": {
+                  "siblings": [
+                    2
+                  ]
+                }
+              }
+            ],
+            "targetSlots": {
+              "first": {
+                "pool": {
+                  "type": "Permanents"
+                }
+              },
+              "second": {
+                "filter": {
+                  "type": "Not",
+                  "value": {
+                    "type": "IsBound",
+                    "value": "first"
+                  }
+                },
+                "pool": {
+                  "type": "Permanents"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "subtypes": [
+          "Arcane"
+        ],
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}

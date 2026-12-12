@@ -543,7 +543,7 @@ resolveCardBacked runSubgame oid rest printingId = do
             -- re-keys it onto the permanent before CR 614.12's entry loop reads
             -- it.
             State.modify' (carryGrants oid)
-            arrivals <- Event.changeZoneAttaching (Resolve.settleWith runSubgame) Nothing Set.empty oid Zone.Battlefield LibraryPosition.defaultValue seed (maybe TapState.Untapped EntryRiders.tapped sneak) Map.empty (Just controller) entering facing False CarryOver.Carried False Seq.empty
+            arrivals <- Event.changeZoneAttaching (Resolve.settleWith runSubgame) Nothing Set.empty oid Zone.Battlefield LibraryPosition.defaultValue seed (maybe TapState.Untapped EntryRiders.tapped sneak) Map.empty (Just controller) entering facing False False CarryOver.Carried False Seq.empty
             -- After the move, against the instances the permanent has.
             State.modify' (\g -> foldr settlePromises g arrivals)
             -- CR 400.7d / 707.2: once it has entered as whatever it copied,

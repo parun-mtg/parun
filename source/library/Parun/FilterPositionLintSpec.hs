@@ -44,6 +44,7 @@ import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Keyword as Keyword.Engine
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Mint as Mint
+import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Target as Target
@@ -195,6 +196,7 @@ import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.LimitUnless as LimitUnless
 import qualified Parun.Types.Lookback as Lookback
+import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSpent as ManaSpent
@@ -581,6 +583,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.HasNameOriginallyPrintedIn {} -> False
   Filter.Type.HasKeyword {} -> False
   Filter.Type.HasKeywordFamily {} -> False
+  Filter.Type.HasEnchant {} -> False
   Filter.Type.HasProtectionFrom {} -> False
   Filter.Type.ControllerIsOwner {} -> False
   Filter.Type.HeldBy {} -> False
@@ -822,14 +825,15 @@ yoursCounts card =
 
 -- An operand outside an admitted position, one in a target slot's total
 -- weight (Parun.Engine.Target.weighing reads it under no perspective), one
--- reading the permanents a player controls (no Context carries them), or the
--- traversal and the codec disagreeing about how many the card holds.
+-- reading the permanents a player controls (no Context carries them) or the
+-- cards in their hand (a Quantity reads those, as Ensnaring Bridge's does), or
+-- the traversal and the codec disagreeing about how many the card holds.
 yoursOffends :: CardSpec.Surveyed -> Bool
 yoursOffends card =
   let (framed, elsewhere) = yoursCounts card
       encoded = CardSpec.surveyedEncoding card
-      permanents = Codec.encode Operand.Codec.codec (Operand.Yours PlayerMeasure.PermanentsControlled)
-   in elsewhere /= 0 || occurrences permanents encoded /= 0 || sum (fmap (jsonAtoms yoursTag) (slotWeights encoded)) /= 0 || framed + elsewhere /= jsonAtoms yoursTag encoded
+      unread = fmap (Codec.encode Operand.Codec.codec . Operand.Yours) [PlayerMeasure.PermanentsControlled, PlayerMeasure.CardsInHand]
+   in elsewhere /= 0 || any (\x -> occurrences x encoded /= 0) unread || sum (fmap (jsonAtoms yoursTag) (slotWeights encoded)) /= 0 || framed + elsewhere /= jsonAtoms yoursTag encoded
 
 -- Every encoded target slot's total weight (Parun.Types.TotalCap.weight).
 slotWeights :: Value.Value -> [Value.Value]
@@ -1709,10 +1713,11 @@ decodedAtoms tag wanted value =
         Value.Number _ -> 0
 
 -- The CR 709.4a atoms Parun.Engine.Projection.framedBySlots answers, in an
--- encoding: Filter.Shares Name at a Bound anchor (Filter.Context.slotNames) or
--- the pooled atoms below (pooledAtoms).
+-- encoding: Filter.Shares Name at a Bound or Spliced anchor
+-- (Filter.Context.slotNames, slotSplicedNames) or the pooled atoms below
+-- (pooledAtoms).
 framedNameAtoms :: Value.Value -> Int
-framedNameAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares Trait.Name (Anchor.Bound _ _) -> True; _ -> pooledAtom atom)
+framedNameAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares Trait.Name (Anchor.Bound _ _) -> True; Filter.Type.Shares Trait.Name (Anchor.Spliced _) -> True; _ -> pooledAtom atom)
 
 -- Name, Controller, Color, CreatureType or CardType at AnyObject's Permanents,
 -- GraveyardCards, SpellsCastThisTurn or BoundAt (Filter.Context.battlefieldViews,
@@ -1787,19 +1792,53 @@ pooledAtom atom = case atom of
 -- Parun.Engine.Projection.affectedContext frames through
 -- Parun.Engine.SourceContext.framedWith. Every other source-framed position
 -- answers them too, and stays refused until a card wants one.
+--
+-- A sixth admits one pooled atom alone: a static ability's granted bare
+-- protection quality, Color at AnyObject's Permanents including the candidate
+-- (grantedPooledColor, Empty-Shrine Kannushi), which
+-- Parun.Engine.Keyword.grantedBy bakes in the granter's frame.
+--
+-- A seventh: a printed triggered ability's AddMana count (Sasaya's Essence,
+-- triggeredManaCounts), which both its readers frame by the trigger's
+-- bindings: Parun.Engine.Mana.triggerAdds for a triggered mana ability's yield
+-- and Parun.Engine.Resolve.Arms.Damage's AddMana arm. An activated ability's
+-- is not, Mana.manaOptionsOfGiven reading its count in a bare source context.
 framedNameCounts :: CardSpec.Surveyed -> (Int, Int)
 framedNameCounts card =
   let total wanted = sum (fmap (\(_, f) -> framedNameAtoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.InTargetSlot, CardSpec.SearchFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.SourceHostFramed, CardSpec.InterveningFramed, CardSpec.ClauseGateFramed, CardSpec.StoredPlayerEffectFramed] == wanted) (CardSpec.surveyedFilters card)))
       inside =
-        sum (fmap (framedNameAtoms . atomJson) (discardCostCriteria (CardSpec.surveyedFace card) <> choiceCriteria (CardSpec.surveyedFace card)))
+        sum (fmap (framedNameAtoms . atomJson) (discardCostCriteria (CardSpec.surveyedFace card) <> choiceCriteria (CardSpec.surveyedFace card) <> triggeredManaCounts (CardSpec.surveyedFace card)))
           + sum (fmap (pooledAtoms . atomJson) (castTriggerCriteria (CardSpec.surveyedFace card) <> offerRestrictionCriteria (CardSpec.surveyedFace card)))
           + sum (fmap (\(_, f) -> permanentPoolAtoms (atomJson f)) (filter ((== CardSpec.AffectedSetFramed) . fst) (CardSpec.surveyedFilters card)))
+          + grantedPooledColor (CardSpec.surveyedFace card)
    in (total True + inside, total False - inside)
+
+-- CR 702.16a's "protection from each color among permanents you control"
+-- granted by a STATIC ability, a bare Shares Color quality at AnyObject's
+-- Permanents including the candidate: the one keyword position the pool's
+-- colours are answered at, since Parun.Engine.Projection bakes them in through
+-- Parun.Engine.Keyword.grantedBy. A printed keyword, a resolution's grant, or
+-- the atom buried in a quality stays an offence.
+grantedPooledColor :: Face.Face Card.Type.Card -> Int
+grantedPooledColor card = length $ do
+  ability <- Face.staticAbilities card
+  Modification.GainKeyword (Keyword.Protection protection) <- NonEmpty.toList (StaticAbility.modifications ability)
+  Filter.Type.Shares Trait.Color (Anchor.AnyObject AnchorPool.Permanents SelfInclusion.IncludesCandidate _) <- [Protection.quality protection]
+  pure ()
 
 -- The pooled atoms at AnyObject's Permanents alone, in an encoding: the ones
 -- Parun.Engine.SourceContext.framedWith answers too.
 permanentPoolAtoms :: Value.Value -> Int
 permanentPoolAtoms = decodedAtoms "Shares" (\atom -> pooledAtom atom && case atom of Filter.Type.Shares _ (Anchor.AnyObject AnchorPool.Permanents _ _) -> True; _ -> False)
+
+-- The Count filters of this face's printed triggered abilities' AddMana counts,
+-- each among cardFilters' Unframed positions.
+triggeredManaCounts :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
+triggeredManaCounts card =
+  do
+    ability <- Face.triggeredAbilities card
+    Effect.AddMana addition <- Modal.allEffects (TriggeredAbility.modal ability)
+    snd <$> CardSpec.quantityFilters (ManaAddition.count addition)
 
 -- The spell filters of this face's printed CR 601.2i cast triggers that count
 -- no casts (no SpellCast.ordinal), each among cardFilters'
@@ -2862,9 +2901,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- -- so this rejects in the safe direction only. See framedNameOffends
   -- for the two offences and Framing for why CR 303.4a's enchant slot is not one
   -- of the safe positions.
-  Spec.it s "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if, a stored player effect, a discard cost, a cast trigger's spell, a cast offer's restriction or an affected set" $ do
+  Spec.it s "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if, a stored player effect, a discard cost, a cast trigger's spell, a cast offer's restriction, an affected set or a static protection grant" $ do
     let offenders = fmap fst (filter (any framedNameOffends . snd) pool)
-    Spec.assertEqWith s "the atom sits only in a target slot's, a search's, a hand sweep's, a resolution's amount's, an effect object's, a clause if's, a stored player effect's, a discard cost's, a cast trigger spell's, a cast offer restriction's or an affected set's filter" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "the atom sits only in a target slot's, a search's, a hand sweep's, a resolution's amount's, an effect object's, a clause if's, a stored player effect's, a discard cost's, a cast trigger spell's, a cast offer restriction's, an affected set's or a static protection grant's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous, the way the sibling sweeps would be alone: the pool authors the
     -- atom, and the cards that do are ACCEPTED here rather than skipped -- one in
     -- each admitted position, so no member of the set is unwitnessed.
@@ -2887,6 +2926,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Reap Intellect", 1), -- its search's filter, against its loop's member
         ("Kotose, the Silent Spider", 1), -- its search's filter, against its exiled target
         ("Counterbore", 1), -- its search's filter, against its countered target
+        ("Quash", 1), -- its search's filter, against its countered target
+        ("Minamo's Meddling", 1), -- its hand sweep's filter, Spliced against its countered target
         ("Infernal Tutor", 1), -- its search's filter, against its revealed card
         ("Extirpate", 1), -- its search's filter, against its graveyard target
         ("Dichotomancy", 1), -- its search's filter, against its loop's member
@@ -2929,7 +2970,11 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Yenna, Redtooth Regent", 1), -- its ability's target slot, negated, at AnyPermanent excluding the candidate
         ("The End", 1), -- its search's filter, against its exiled target
         ("Crumble to Dust", 1), -- its search's filter, against its exiled target
+        ("Scour", 1), -- its search's filter, against its exiled target
+        ("Sowing Salt", 1), -- its search's filter, against its exiled target
+        ("Splinter", 1), -- its search's filter, against its exiled target
         ("Deicide", 1), -- its search's filter, against its exiled target
+        ("Eradicate", 1), -- its search's filter, against its exiled target
         ("Surgical Extraction", 1), -- its search's filter, against its targeted graveyard card
         ("Test of Talents", 1), -- its search's filter, against its countered target
         ("Invasive Surgery", 1), -- its search's filter, against its countered target
@@ -2945,8 +2990,31 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Mondassian Colony Ship", 2), -- its pump's power and toughness Count filters, Controller at AnyPermanent
         ("Reflector Mage", 1), -- its stored cast prohibition's filter, against its bounced target
         ("Call to the Kindred", 1), -- its put's filter, CreatureType at AnyPermanent of the host
-        ("Twinning Glass", 1) -- its cast offer's restriction, Name at AnySpellCastThisTurn
+        ("Twinning Glass", 1), -- its cast offer's restriction, Name at AnySpellCastThisTurn
+        ("Empty-Shrine Kannushi", 1), -- its static protection grant's quality, Color at AnyPermanent
+        ("Sasaya, Orochi Ascendant", 1) -- its flipped face's triggered AddMana count, against the tapped land
       ]
+    -- The triggered ability admits it alone: the same AddMana as an activated
+    -- ability's is an offence.
+    sasaya <- S.printingOf s registry "Sasaya, Orochi Ascendant"
+    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
+    let essence = NonEmpty.last (Card.Type.faces (Printing.card sasaya))
+        activatedEssence =
+          essence
+            { Face.triggeredAbilities = [],
+              Face.activatedAbilities = do
+                ability <- Face.activatedAbilities (S.combinedFace sorcerer)
+                trigger <- Face.triggeredAbilities essence
+                pure ability {ActivatedAbility.modal = TriggeredAbility.modal trigger}
+            }
+    Spec.assertEqWith s "Sasaya's Essence's AddMana count in an activated ability is an offence" (framedNameCounts (CardSpec.survey activatedEssence)) (0, 1)
+    -- The static grant admits the bare atom alone: the same quality printed as
+    -- a keyword is read in the OTHER object's frame, and is an offence.
+    kannushi <- S.printingOf s registry "Empty-Shrine Kannushi"
+    let kannushiFace = S.combinedFace kannushi
+        printedQuality = Filter.Type.Shares Trait.Color (Anchor.AnyObject AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))
+        printed = kannushiFace {Face.staticAbilities = [], Face.keywords = Map.singleton (Keyword.Protection (Protection.MkProtection printedQuality Nothing)) 1}
+    Spec.assertEqWith s "Kannushi's quality printed as a keyword is an offence" (framedNameCounts (CardSpec.survey printed)) (0, 1)
     -- The cast trigger admits the pooled atoms alone: the same trigger asking a
     -- Bound name is an offence.
     volo <- S.printingOf s registry "Volo, Guide to Monsters"
@@ -3295,7 +3363,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- bound folds over what a sibling slot names (Parun.TargetSpec's "CR 700.2d a
     -- repeated mode's computed bound measures its own occurrence's sibling
     -- slot"); Blighted Nightmare, Fabrication Foundry and
-    -- Tameshi, Reality Architect, on ACTIVATED abilities, whose X CR 602.2b
+    -- Tameshi, Reality Architect and Minamo Sightbender, on ACTIVATED abilities, whose X CR 602.2b
     -- announces; Sundering Archaic, whose bound is the colors of mana spent to
     -- cast its source (CR 601.2h); Astelli Reclaimer, whose bound is the
     -- amount of it; Squirming Emergence, whose bound counts the permanent
@@ -3357,6 +3425,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Faeries: Spellstutter Sprite. At
     -- most, against power, in an attack trigger's slot counting your
     -- Warriors: Goma Fada Vanguard.
+    -- At most, against power, in an activated ability's slot counting your
+    -- Islands: Vedalken Shackles.
     --
     -- Less than, against a count of +1/+1 counters (Filter.HasCounters), on an
     -- ACTIVATED ability whose X CR 602.2b announces: Figure of Destiny Avatar.
@@ -3372,6 +3442,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Ratchet, Field Medic", 1),
         ("Venerable Warsinger", 1),
         ("Stir the Grave", 1),
+        ("Minamo Sightbender", 1),
         ("Profane Command", 1),
         ("Confront the Past", 1),
         ("Blue Sun's Twilight", 1),
@@ -3390,6 +3461,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Dominating Vampire", 1),
         ("Spellstutter Sprite", 1),
         ("Goma Fada Vanguard", 1),
+        ("Vedalken Shackles", 1),
         ("Tameshi, Reality Architect", 1),
         ("Figure of Destiny Avatar", 1),
         ("Chthonian Nightmare", 1),
@@ -3745,6 +3817,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Pariah", 1), -- a CR 614.1 replacement row's own Filter (Parun.ReplacementSpec)
         ("Pariah's Shield", 1), -- Pariah's wording on an Equipment (CR 301.5a)
         ("With Great Power . . .", 1), -- Pariah's wording
+        ("Kumano's Blessing", 1), -- a CR 614.1 replacement row's own Filter, `DealtDamageThisTurn` by the host
         ("Animate Dead", 1), -- the ObjectRef of its return
         ("Parasitic Implant", 1), -- the ObjectRef of its sacrifice
         ("Reality Acid", 1), -- Parasitic Implant's sacrifice, in its own leaves trigger, read off its last-known host
@@ -3785,6 +3858,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Gaea's Embrace", 1), -- Regeneration's wording
         ("Serpent Skin", 1), -- Regeneration's wording
         ("Blessing of Leeches", 1), -- Regeneration's wording
+        ("Genju of the Cedars", 4), -- an activated animation of its host, one atom per modification
+        ("Genju of the Falls", 5), -- an activated animation of its host, one atom per modification
+        ("Genju of the Fens", 5), -- an activated animation of its host, one atom per modification
+        ("Genju of the Fields", 5), -- an activated animation of its host, one atom per modification
+        ("Genju of the Realm", 5), -- an activated animation of its host, one atom per modification
+        ("Genju of the Spires", 4), -- an activated animation of its host, one atom per modification
         ("Claustrophobia", 1), -- Bewitching Leechcraft's entering tap
         ("Charmed Sleep", 1), -- Claustrophobia's wording
         ("Encase in Ice", 1), -- Claustrophobia's wording
@@ -6104,6 +6183,13 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just permanents))) Seq.empty
             }
     Spec.assertEqWith s "and one comparing against the permanents you control is rejected" (yoursOffends (CardSpec.survey retargeted)) True
+    let hand = Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.AtLeast (Operand.Yours PlayerMeasure.CardsInHand))
+        handTargeted =
+          (S.combinedFace hope)
+            { Face.spell =
+                Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just hand))) Seq.empty
+            }
+    Spec.assertEqWith s "and so is one comparing against the cards in your hand" (yoursOffends (CardSpec.survey handTargeted)) True
     let lifeTotal = Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.AtLeast (Operand.Yours PlayerMeasure.LifeTotal))
         weight = Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) lifeTotal Aggregation.Members)
         weighed =

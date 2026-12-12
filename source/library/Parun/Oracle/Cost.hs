@@ -17,6 +17,7 @@ import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Types.BlightCost as BlightCost
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.CardsFromHand as CardsFromHand
 import qualified Parun.Types.ChosenCounters as ChosenCounters
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost
@@ -164,6 +165,7 @@ component self named c =
           p <- Filter.phrase f named
           fmap (Text.pack "Sacrifice " <>) (some (toInteger n) (Filter.MkNoun (Text.pack "permanent") (Just (Text.pack "permanents"))) (Filter.merge p (Filter.MkPhrase [] [] (fmap Filter.apart (Set.toList axes)))))
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every (Filter.Type.And []) _ Nothing) -> [Text.pack "Discard your hand"]
+        CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand ObjectCount.Every (Filter.Type.And []) Nothing) -> [Text.pack "Reveal your hand"]
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) f CardSelection.AtRandom Nothing) -> do
           p <- Filter.phrase f named
           fmap (\phrase -> Text.pack "Discard " <> phrase <> Text.pack " at random") (some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] [])))
@@ -383,7 +385,20 @@ paymentChoice self named options =
             (Just _, Just rest) -> [(either' second rest, either' third rest)]
             _ -> []
             <> [(either' second second', either' third third')]
+            -- Two removals from one source share its "from" (Ion Storm: "remove
+            -- a +1/+1 counter or a charge counter from a permanent you control").
+            <> Maybe.maybeToList ((,) <$> shareFrom second second' <*> shareFrom third third')
         _ -> []
+
+-- | Two costs naming one " from ..." tail, said once: the second's verb dropped.
+shareFrom :: Text.Text -> Text.Text -> Maybe Text.Text
+shareFrom a b = do
+  let sep = Text.pack " from "
+      (headA, tailA) = Text.breakOn sep a
+      (headB, tailB) = Text.breakOn sep b
+  Monad.guard (not (Text.null tailA) && tailA == tailB)
+  (_, objectB) <- Just (Text.breakOn (Text.pack " ") headB)
+  Just (headA <> Text.pack " or" <> objectB <> tailA)
 
 -- | A cost following a keyword: "Echo {1}{G}" for a cost of mana alone, and
 -- otherwise the cost as a sentence after a dash, "Ward--Pay 3 life." (CR

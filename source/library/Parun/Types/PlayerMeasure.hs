@@ -13,4 +13,6 @@ data PlayerMeasure
     CountersOf PlayerCounterKind.PlayerCounterKind
   | -- | CR 119.1: the player's life total.
     LifeTotal
+  | -- | CR 402.1 / 402.3: how many cards are in the player's hand.
+    CardsInHand
   deriving (Eq, Ord, Show)

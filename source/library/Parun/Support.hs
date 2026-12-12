@@ -2004,6 +2004,7 @@ stubView table oid =
                 Filter.colors = Set.empty,
                 Filter.subtypes = ss,
                 Filter.keywords = Map.empty,
+                Filter.enchant = [],
                 Filter.power = Nothing,
                 Filter.toughness = Nothing,
                 Filter.basePower = Nothing,

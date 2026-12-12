@@ -1,0 +1,31 @@
+{
+  "description": "CR 700.4, 603.6c, 605.5a, 106.4: when Myr Moonvessel dies, its controller adds {C}",
+  "note": "Alice Shocks bob's Moonvessel (bob, alice and Grizzly Bears are other legal targets, so the target is chosen). The dies trigger is not a mana ability (CR 605.5a): it waits on the stack, and on resolving puts {C} in bob's pool, the Moonvessel's controller's, not alice's.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [{"card": "Mountain", "label": "m1"}, {"card": "Grizzly Bears", "label": "bears"}],
+        "hand": [{"card": "Shock", "label": "shock"}],
+        "library": [{"card": "Mountain"}, {"card": "Mountain"}, {"card": "Mountain"}]
+      },
+      {
+        "name": "bob",
+        "battlefield": [{"card": "Myr Moonvessel", "label": "vessel"}],
+        "library": [{"card": "Forest"}, {"card": "Forest"}, {"card": "Forest"}]
+      }
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$shock", "mana": ["$m1"], "targets": ["$vessel"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Graveyard", "card": "Myr Moonvessel", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Stack", "is": ["trigger of $vessel"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "bob", "is": []}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "bob", "is": [{"manaType": {"type": "Colorless"}, "tags": [{"CardType": "Artifact"}, {"CardType": "Creature"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "alice", "is": []}}}
+  ]
+}

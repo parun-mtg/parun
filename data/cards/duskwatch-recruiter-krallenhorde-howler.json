@@ -210,6 +210,9 @@
       }
     },
     {
+      "colorIndicator": [
+        "Green"
+      ],
       "name": "Krallenhorde Howler",
       "oracleText": "Creature spells you cast cost {1} less to cast.\nAt the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
       "playerAbilities": [

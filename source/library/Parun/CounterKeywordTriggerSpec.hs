@@ -55,6 +55,7 @@ import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
@@ -924,8 +925,8 @@ bushidoSpec s registry =
         -- one instance is already two abilities -- rule 702.45a's one sentence,
         -- CR 509.3a's event and CR 509.3c's.
         Spec.it s "CR 702.45b each instance of bushido is its own ability" $ do
-          Spec.assertEqWith s "bushido 2 held once is its two halves" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Bushido 2) 1)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Bushido 2)) (Keyword.bushido 2))
-          Spec.assertEqWith s "and held twice is four abilities" (length (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Bushido 2) 2))) 4
+          Spec.assertEqWith s "bushido 2 held once is its two halves" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Bushido (KeywordCount.Fixed 2)) 1)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Bushido (KeywordCount.Fixed 2))) (Keyword.bushido (KeywordCount.Fixed 2)))
+          Spec.assertEqWith s "and held twice is four abilities" (length (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Bushido (KeywordCount.Fixed 2)) 2))) 4
 
 -- CR 702.130a: "'Afflict N' means 'Whenever this creature becomes blocked,
 -- defending player loses N life.'" Rule 702 states it as a triggered ability,

@@ -103,6 +103,7 @@ import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Protection as Protection
@@ -121,6 +122,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapCount as TapCount
 import qualified Parun.Types.TapKeyword as TapKeyword
+import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Trait as Trait
@@ -164,6 +166,9 @@ data View = MkView
     -- printed card off it, so a creature that gains flying at layer 6 matches and
     -- a Humility'd one (CR 613.1f) does not.
     keywords :: Map.Map Keyword.Type.Keyword Natural.Natural,
+    -- CR 702.5a: the candidate's enchant abilities, read like `keywords` above:
+    -- off the projection on the battlefield and the printed card off it.
+    enchant :: [TargetSlot.TargetSlot],
     power :: Maybe Integer,
     -- CR 208.1: the candidate's toughness, read exactly as `power` above is and
     -- Nothing in exactly the same places -- a permanent with no toughness box, a
@@ -1163,6 +1168,7 @@ nobodyView =
       -- CR 702.1: a keyword ability is an ability OF AN OBJECT, and CR 109.1's
       -- list of what an object is has no player in it.
       keywords = Map.empty,
+      enchant = [],
       power = Nothing,
       toughness = Nothing,
       basePower = Nothing,
@@ -1682,6 +1688,11 @@ data Context = MkContext
     -- "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a life loss amount, an effect's object, a clause's if or a discard cost",
     -- the sweep sourceMeasures' and defendingPlayer's siblings each have.
     slotNames :: Map.Map SlotName.SlotName (Set.Set CardName.CardName),
+    -- CR 702.47a / 608.2h: the names of the cards spliced onto the spells the
+    -- slots hold, for Shares Name at Anchor.Spliced, read as the spell last
+    -- existed on the stack, since CR 702.47e strips the splice once it leaves.
+    -- `slotNames` above in every respect, and under the same lint.
+    slotSplicedNames :: Map.Map SlotName.SlotName (Set.Set CardName.CardName),
     -- CR 110.2: the CONTROLLERS of the objects the surrounding announcement's
     -- slots hold, for the one atom that compares a candidate's against them
     -- (ControllerRelatesToBound, Bioshift). `slotNames` above in every respect --
@@ -2236,7 +2247,7 @@ data Context = MkContext
 -- here owes both halves of the same pair: which way its unfilled read answers,
 -- and what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, playerViews = Map.empty, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, playerViews = Map.empty, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
 
 -- contextFor over a game: its teams (CR 102.4), its active players (CR 102.1,
 -- 805.4a), its draft notes (CR 905.2b), what was exiled before it (CR
@@ -2435,6 +2446,10 @@ operandValue context view operand = case operand of
       -- Parun.FilterPositionLintSpec's "CR 109.5 no card compares against a
       -- player's number outside a contextIn position" keeps it out of card data.
       PlayerMeasure.PermanentsControlled -> Nothing
+      -- A comparison against the cards in your hand reaches a filter as a
+      -- Quantity (Ensnaring Bridge's EnclosingAmount); the same lint keeps this
+      -- spelling out of card data.
+      PlayerMeasure.CardsInHand -> Nothing
   Operand.ChosenNumber -> toInteger <$> sourceChosenNumber context
 
 -- CR 208.1 / 202.3 / 122.1: the candidate's number `measured` relates thus to
@@ -2667,6 +2682,17 @@ sharesAnchored trait anchor =
           Trait.CreatureType -> Nothing
           Trait.CardType _ -> Nothing
           Trait.LandType -> Nothing
+        -- A slot naming nothing, or a spell nothing was spliced onto, leaves the
+        -- spliced side empty. The scenario named for Minamo's Meddling proves it.
+        Anchor.Spliced slot -> case trait of
+          Trait.Name -> Just (\context view -> meets (names view) (Map.findWithDefault Set.empty slot (slotSplicedNames context)))
+          Trait.Color -> Nothing
+          Trait.Owner -> Nothing
+          Trait.Controller -> Nothing
+          Trait.Sector -> Nothing
+          Trait.CreatureType -> Nothing
+          Trait.CardType _ -> Nothing
+          Trait.LandType -> Nothing
 
 -- CR 701.3a / 301.5a: does a candidate attached to this object or player
 -- relate to the anchor -- the match's source, or under CR 613.4c the object the
@@ -2704,6 +2730,8 @@ attachedAnchored anchor =
         Anchor.YourCommander -> Nothing
         -- The candidate's own host is the candidate's attachment, not an anchor.
         Anchor.Host -> Nothing
+        -- A spliced card is in a hand, never a host.
+        Anchor.Spliced _ -> Nothing
 
 -- CR 702.95b: is a candidate's partner the anchored object -- the match's
 -- source, or the object a slot of this resolution holds (CR 608.2c), read off
@@ -2720,6 +2748,7 @@ pairedAnchored anchor = case anchor of
   Anchor.AnyObject {} -> Nothing
   Anchor.YourCommander -> Nothing
   Anchor.Host -> Nothing
+  Anchor.Spliced _ -> Nothing
 
 -- CR 205.2a: a view's card types, among the named ones where a Trait names some.
 cardTypesAmong :: Maybe (Set.Set CardType.CardType) -> View -> Set.Set CardType.CardType
@@ -2741,6 +2770,17 @@ protectionQuality :: Keyword.Type.Keyword -> Maybe (Filter.Filter Keyword.Type.K
 protectionQuality keyword = case keyword of
   Keyword.Type.Protection protection -> Just (Protection.quality protection)
   _ -> Nothing
+
+-- CR 702.5a: is this enchant instance "Enchant [card type]" for this type and
+-- nothing more? Either spelling a card writes: the Creatures pool unnarrowed for
+-- a creature, or the Permanents pool narrowed by the type alone. Only the pool
+-- and filter: an as-cast restriction (Enthralling Hold) is a separate ability
+-- (CR 113.2c), not part of the enchant ability's wording.
+enchantsBare :: CardType.CardType -> TargetSlot.TargetSlot -> Bool
+enchantsBare t slot = case (TargetSlot.pool slot, TargetSlot.filter slot) of
+  (Pool.Permanents, Just (Filter.HasCardType t')) -> t == t'
+  (Pool.Creatures, Nothing) -> t == CardType.Creature
+  _ -> False
 
 -- CR 702.16a: whether a protection quality is protection from colour `c`: the
 -- literal colour, a chosen one Parun.Engine.Keyword.withChoices baked to it
@@ -2821,6 +2861,11 @@ matches context view predicate = case predicate of
   -- abilities, never the board.
   Filter.HasKeywordFamily f ->
     any ((== Just f) . Keyword.familyOf) (Map.keys (keywords view))
+  -- CR 702.5a: some enchant instance is a bare "Enchant [card type]", read off
+  -- the projection for HasKeyword's reason. A bare "enchant creature" is the
+  -- Creatures pool with no Filter; the Permanents pool narrowed by the card type
+  -- alone says the same, and Celestial Mantle writes it so.
+  Filter.HasEnchant t -> any (enchantsBare t) (enchant view)
   -- CR 702.16a: some protection ability's quality is the colour
   -- (protectsFromColor), read off the projection for HasKeyword's reason.
   Filter.HasProtectionFrom c ->
@@ -4040,6 +4085,7 @@ manaValueThresholds predicate = case predicate of
   Filter.HasNameOriginallyPrintedIn _ -> []
   Filter.HasKeyword _ -> []
   Filter.HasKeywordFamily _ -> []
+  Filter.HasEnchant _ -> []
   Filter.HasProtectionFrom _ -> []
   Filter.ControllerIsOwner -> []
   Filter.HeldBy _ _ -> []
@@ -4232,6 +4278,7 @@ statesAQuality predicate = case predicate of
   Filter.HasNameOriginallyPrintedIn _ -> True
   Filter.HasKeyword _ -> True
   Filter.HasKeywordFamily _ -> True
+  Filter.HasEnchant _ -> True
   Filter.HasProtectionFrom _ -> True
   Filter.ControllerIsOwner -> True
   Filter.HeldBy _ _ -> True
@@ -4434,6 +4481,7 @@ readsSourceValues predicate = case predicate of
     Anchor.AnyObject _ _ group -> readsSourceValues group
     Anchor.YourCommander -> False
     Anchor.Host -> False
+    Anchor.Spliced _ -> False
   Filter.HasSubtype _ -> False
   Filter.ProducesColorOf _ -> False
   Filter.HasName _ -> False
@@ -4443,6 +4491,7 @@ readsSourceValues predicate = case predicate of
   -- HasKeyword arm), so nothing inside it reads the context.
   Filter.HasKeyword _ -> False
   Filter.HasKeywordFamily _ -> False
+  Filter.HasEnchant _ -> False
   Filter.HasProtectionFrom _ -> False
   Filter.ControllerIsOwner -> False
   Filter.HeldBy _ _ -> False
@@ -4593,6 +4642,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.HasNameOriginallyPrintedIn {} -> False
   Filter.HasKeyword {} -> False
   Filter.HasKeywordFamily {} -> False
+  Filter.HasEnchant {} -> False
   Filter.HasProtectionFrom {} -> False
   Filter.ControllerIsOwner {} -> False
   Filter.HeldBy {} -> False
@@ -4744,6 +4794,7 @@ anchorFilter anchor = case anchor of
   Anchor.Source -> Nothing
   Anchor.YourCommander -> Nothing
   Anchor.Host -> Nothing
+  Anchor.Spliced _ -> Nothing
 
 -- CR 702.16k's three disjuncts for the players `named` picks: the candidate's
 -- controller, its owner while no player controls it (CR 108.4), and the

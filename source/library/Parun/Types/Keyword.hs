@@ -232,11 +232,11 @@ data Keyword
   | -- | 702.45a: whenever this creature blocks or becomes blocked, it gets +N/+N
     -- until end of turn (CR 509.3a, CR 509.3c); each instance triggers separately
     -- (CR 702.45b).
-    Bushido Natural.Natural
+    Bushido (KeywordCount.KeywordCount Keyword)
   | -- | 702.46a: soulshift N -- when this permanent dies, you may return target
     -- Spirit card with mana value N or less from your graveyard to your hand;
     -- each instance triggers separately (CR 702.46b).
-    Soulshift Natural.Natural
+    Soulshift (KeywordCount.KeywordCount Keyword)
   | -- | 702.47a: splice onto [quality] [cost] -- a static ability functioning
     -- from a hand, read by Parun.Engine.Cast's CR 601.2b announcement.
     Splice (Splice.Splice Keyword)

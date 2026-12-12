@@ -108,7 +108,10 @@
         },
         {
           "type": "Bushido",
-          "value": 2
+          "value": {
+            "type": "Fixed",
+            "value": 2
+          }
         }
       ],
       "name": "Kenzo the Hardhearted",

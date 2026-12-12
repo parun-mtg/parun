@@ -3078,7 +3078,7 @@ protectionFromEach = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Etch
 -- are Akroma, Angel of Wrath Avatar's, two branches of a random group, and
 -- Eight-and-a-Half-Tails Avatar's five, one drawn at random.
 protectionListed :: Set.Set CardName.CardName
-protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma, Angel of Fury", "Akroma, Angel of Wrath", "Akroma, Angel of Wrath Avatar", "Akroma's Memorial", "Animar, Soul of Elements", "Blood Baron of Vizkopa", "Council Guardian", "Eight-and-a-Half-Tails Avatar", "Great Sable Stag", "Mirran Crusader", "Oversoul of Dusk", "Paladin en-Vec", "Phyrexian Crusader", "Sphinx of the Steel Wind", "Stillmoon Cavalier", "Sword of Body and Mind", "Sword of Feast and Famine", "Sword of Forge and Frontier", "Sword of Light and Shadow", "Sword of Once and Future", "Sword of War and Peace", "Sword of Wealth and Power", "Ureni, the Song Unending"])
+protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma, Angel of Fury", "Akroma, Angel of Wrath", "Akroma, Angel of Wrath Avatar", "Akroma's Memorial", "Animar, Soul of Elements", "Auriok Champion", "Blood Baron of Vizkopa", "Council Guardian", "Eight-and-a-Half-Tails Avatar", "Great Sable Stag", "Mirran Crusader", "Oversoul of Dusk", "Paladin en-Vec", "Phyrexian Crusader", "Sphinx of the Steel Wind", "Stillmoon Cavalier", "Sword of Body and Mind", "Sword of Feast and Famine", "Sword of Forge and Frontier", "Sword of Light and Shadow", "Sword of Once and Future", "Sword of War and Peace", "Sword of Wealth and Power", "Ureni, the Song Unending"])
 
 -- The qualities of each protection group a face prints: its own keywords, each
 -- static ability's grants, and every grant its resolution effects make.
@@ -3473,10 +3473,10 @@ keywordPayloadFilters keyword = case keyword of
   -- CR 702.45a names no quality either: the "+N/+N" and the two combat events
   -- are written into the abilities Parun.Engine.Keyword mints, not into the
   -- keyword.
-  Keyword.Bushido _ -> []
+  Keyword.Bushido n -> keywordCountFilters n
   -- CR 702.46a names no quality either: "Spirit card with mana value N or less"
   -- is written into the ability Parun.Engine.Keyword mints, not into the keyword.
-  Keyword.Soulshift _ -> []
+  Keyword.Soulshift n -> keywordCountFilters n
   Keyword.Dredge _ -> []
   -- CR 702.54a names no quality either: "an opponent" is a player and the +1/+1
   -- counters are the rule's own noun, so neither reaches a Filter.

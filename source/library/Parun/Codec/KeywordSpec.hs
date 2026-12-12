@@ -733,16 +733,16 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       (buyback 4)
       " {\"type\":\"Buyback\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}} "
     Spec.assertBool s (Codec.encode Keyword.codec (buyback 4) /= Codec.encode Keyword.codec (Keyword.Kicker (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) []))) "buyback {4} is not kicker {4}"
-  -- CR 702.45a's N rides the constructor as poisonous' does.
+  -- CR 702.45a's N rides the constructor as mobilize's does.
   Spec.it s "Bushido carries its N" $ do
     Common.assertCodec
       s
       Keyword.codec
-      (Keyword.Bushido 2)
-      " {\"type\":\"Bushido\",\"value\":2} "
+      (Keyword.Bushido (KeywordCount.Fixed 2))
+      " {\"type\":\"Bushido\",\"value\":{\"type\":\"Fixed\",\"value\":2}} "
     Spec.assertBool
       s
-      (Codec.encode Keyword.codec (Keyword.Bushido 3) /= Codec.encode Keyword.codec (Keyword.Poisonous 3))
+      (Codec.encode Keyword.codec (Keyword.Bushido (KeywordCount.Fixed 3)) /= Codec.encode Keyword.codec (Keyword.Poisonous 3))
       "bushido 3 is not poisonous 3"
   -- CR 702.43a's N is a COUNT OF COUNTERS too, so the tag is again the only thing
   -- separating modular 2 from bushido 2 on the wire.
@@ -754,7 +754,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       " {\"type\":\"Modular\",\"value\":2} "
     Spec.assertBool
       s
-      (Codec.encode Keyword.codec (Keyword.Modular (Just 3)) /= Codec.encode Keyword.codec (Keyword.Bushido 3))
+      (Codec.encode Keyword.codec (Keyword.Modular (Just 3)) /= Codec.encode Keyword.codec (Keyword.Bushido (KeywordCount.Fixed 3)))
       "modular 3 is not bushido 3"
   -- CR 702.44c's Modular--Sunburst (Arcbound Wanderer) is the absent number.
   Spec.it s "Modular--Sunburst without a printed N" $ do
@@ -800,7 +800,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       " {\"type\":\"Vanishing\",\"value\":2} "
     Spec.assertBool
       s
-      (Codec.encode Keyword.codec (Keyword.Vanishing (Just 3)) /= Codec.encode Keyword.codec (Keyword.Bushido 3))
+      (Codec.encode Keyword.codec (Keyword.Vanishing (Just 3)) /= Codec.encode Keyword.codec (Keyword.Bushido (KeywordCount.Fixed 3)))
       "vanishing 3 is not bushido 3"
   -- CR 702.63b: vanishing printed with NO number, which is hexproof's absent
   -- "value" key rather than a zero -- Tidewalker's counters come from its own
@@ -844,7 +844,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       " {\"type\":\"Frenzy\",\"value\":1} "
     Spec.assertBool
       s
-      (Codec.encode Keyword.codec (Keyword.Frenzy 2) /= Codec.encode Keyword.codec (Keyword.Bushido 2))
+      (Codec.encode Keyword.codec (Keyword.Frenzy 2) /= Codec.encode Keyword.codec (Keyword.Bushido (KeywordCount.Fixed 2)))
       "frenzy 2 is not bushido 2"
   -- CR 702.58a's N is a COUNT OF COUNTERS the permanent enters with, where rule
   -- 702.68a's is a power bonus; the wire cannot tell those apart, so the
@@ -945,17 +945,17 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       " {\"type\":\"Dredge\",\"value\":3} "
     Spec.assertBool
       s
-      (Codec.encode Keyword.codec (Keyword.Dredge 3) /= Codec.encode Keyword.codec (Keyword.Bushido 3))
+      (Codec.encode Keyword.codec (Keyword.Dredge 3) /= Codec.encode Keyword.codec (Keyword.Bushido (KeywordCount.Fixed 3)))
       "dredge 3 is not bushido 3"
   Spec.it s "Soulshift carries its N" $ do
     Common.assertCodec
       s
       Keyword.codec
-      (Keyword.Soulshift 3)
-      " {\"type\":\"Soulshift\",\"value\":3} "
+      (Keyword.Soulshift (KeywordCount.Fixed 3))
+      " {\"type\":\"Soulshift\",\"value\":{\"type\":\"Fixed\",\"value\":3}} "
     Spec.assertBool
       s
-      (Codec.encode Keyword.codec (Keyword.Soulshift 3) /= Codec.encode Keyword.codec (Keyword.Bushido 3))
+      (Codec.encode Keyword.codec (Keyword.Soulshift (KeywordCount.Fixed 3)) /= Codec.encode Keyword.codec (Keyword.Bushido (KeywordCount.Fixed 3)))
       "soulshift 3 is not bushido 3"
   -- CR 702.75a's N is a DEPTH into a library rather than a count of anything on
   -- the board, so a collision with a same-numbered keyword would be a real
@@ -1082,7 +1082,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       " {\"type\":\"Rampage\",\"value\":2} "
     Spec.assertBool
       s
-      (Codec.encode Keyword.codec (Keyword.Rampage 3) /= Codec.encode Keyword.codec (Keyword.Bushido 3))
+      (Codec.encode Keyword.codec (Keyword.Rampage 3) /= Codec.encode Keyword.codec (Keyword.Bushido (KeywordCount.Fixed 3)))
       "rampage 3 is not bushido 3"
   -- CR 702.24a's payload is a Cost like equip's and ward's, and the tag must not
   -- collide with either: what a card owes each upkeep is not what it owes to

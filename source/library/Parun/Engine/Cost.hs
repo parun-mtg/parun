@@ -201,6 +201,7 @@ import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
+import qualified Parun.Types.ManaValuePayment as ManaValuePayment
 import qualified Parun.Types.ManaWindow as ManaWindow
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modification as Modification
@@ -303,13 +304,15 @@ fixedXUnlessPaid face cost
 -- CR 118.9: the alternative cost a CR 601.3 permission states, settled against
 -- the face being cast.
 --
--- A waterbend {X} is that much generic mana plus CR 701.67b's licence scoped to
--- it, the shape a printed waterbend cost takes (CostComponent.WaterbendInstead);
--- a life payment is CR 119.4's, beside an empty mana cost. Either amount is
+-- A mana value paid as mana is that much generic mana (CR 107.4b); a waterbend
+-- {X} is that mana plus CR 701.67b's licence scoped to it, the shape a printed
+-- waterbend cost takes (CostComponent.WaterbendInstead); a life payment is CR
+-- 119.4's, beside an empty mana cost. Each amount is
 -- read off the FACE and not the card, so a split card's half is priced at its
 -- own mana value (CR 202.3d, 709.3b), and X in that face's own cost counts 0
--- (CR 202.3e); the rulings' "the only legal choice for X is 0" is CR 107.3b,
--- fixedXUnlessPaid's.
+-- (CR 202.3e) and is fixed at 0 (CR 107.3b, fixedXUnlessPaid's), as the rulings
+-- of Hama, the Bloodbender (2025-10-02) and Nashi, Moon Sage's Scion
+-- (2022-02-18) force: "the only legal choice for X is 0".
 permissionCost :: PermissionCost.PermissionCost -> Face.Face card -> Cost.Cost Keyword.Type.Keyword
 permissionCost alternative face = paidInstead alternative face Cost.MkCost {Cost.mana = Nothing, Cost.components = Face.additionalCosts face}
 
@@ -319,18 +322,16 @@ permissionCost alternative face = paidInstead alternative face Cost.MkCost {Cost
 paidInstead :: PermissionCost.PermissionCost -> Face.Face card -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
 paidInstead alternative face cost =
   let manaValue = Integer.toNaturalSaturating (maybe 0 Quantity.manaCostValue (Face.manaCost face))
+      generic = ManaCost.MkManaCost (Monad.guard (manaValue > 0) *> [ManaSymbol.Generic manaValue])
    in fixedXUnlessPaid face $ case alternative of
         PermissionCost.InsteadOfManaCost mana -> cost {Cost.mana = Just mana}
-        PermissionCost.WaterbendManaValue ->
+        PermissionCost.PayManaValue ManaValuePayment.GenericMana -> cost {Cost.mana = Just generic}
+        PermissionCost.PayManaValue ManaValuePayment.Waterbend ->
           Cost.MkCost
-            { Cost.mana =
-                Just
-                  ( ManaCost.MkManaCost
-                      (Monad.guard (manaValue > 0) *> [ManaSymbol.Generic manaValue])
-                  ),
+            { Cost.mana = Just generic,
               Cost.components = CostComponent.WaterbendInstead manaValue : Cost.components cost
             }
-        PermissionCost.PayLifeManaValue ->
+        PermissionCost.PayManaValue ManaValuePayment.Life ->
           Cost.MkCost
             { Cost.mana = Just (ManaCost.MkManaCost []),
               Cost.components =
@@ -1154,17 +1155,32 @@ candidateCostsGiven permitted projected spell pid name oid gs =
               -- cost: a STANDING grant (Omniscience) or a one-shot one (World War
               -- Hulk) no per-card list can hold. Untagged, `untagged`'s reason.
               -- CR 107.3b's "the only legal choice for X is 0" is
-              -- fixedXUnlessPaid's, which insteadOfManaCost applies.
+              -- fixedXUnlessPaid's, which permissionCost applies.
               --
               -- A grant stating a payment (Dream Halls' discard) lays it beside
               -- the face's additional costs, CR 118.9d; its filter reads the
               -- spell, discardCandidates' Source.
               freeCast =
                 do
-                  (mana, instead, budget) <- PlayerEffect.ratherThanManaCost pid oid gs
-                  let free = insteadOfManaCost mana face
+                  (price, instead, budget) <- PlayerEffect.ratherThanManaCost pid oid gs
+                  let free = permissionCost price face
                   pure ((untagged (free {Cost.components = instead <> Cost.components free})) {CandidateCost.granted = Just budget})
-              ordinary = untagged printed : alternatives <> bestowed <> prototyped <> mutated <> evoked <> emerged <> surged <> spectacled <> prowled <> freerun <> freeCast
+              -- `freeCast` applied to a prototyped cast, which is not itself an
+              -- alternative cost (Blitz Automaton's and Phyrexian Fleshgorger's
+              -- rulings of 2022-10-14): asked on the prototyped board and priced
+              -- off the inset frame's mana cost (CR 719.3a / 719.3b), tagged
+              -- Prototype for `prototyped`'s reason. The scenarios
+              -- kentaro-the-smiling-cat-pays-3-for-a-prototyped-blitz-automaton
+              -- and as-foretold-casts-a-prototyped-blitz-automaton-for-0-at-3-time-counters
+              -- prove it.
+              prototypedFree =
+                do
+                  prototype <- Keyword.prototypes keywords
+                  board <- PlayerEffect.prototypedReading projected oid gs
+                  (price, instead, budget) <- PlayerEffect.ratherThanManaCost pid oid board
+                  let free = permissionCost price face {Face.manaCost = Just (Prototype.cost prototype)}
+                  pure ((CandidateCost.plain (Just (Keyword.Type.Prototype prototype)) (free {Cost.components = instead <> Cost.components free})) {CandidateCost.granted = Just budget})
+              ordinary = untagged printed : alternatives <> bestowed <> prototyped <> mutated <> evoked <> emerged <> surged <> spectacled <> prowled <> freerun <> freeCast <> prototypedFree
            in -- CR 118.8 / 601.2b: every candidate below owes this face's choice
               -- costs, whichever of them the caster announces, so the expansion
               -- wraps the whole list rather than any one arm of it. The zone is
@@ -2551,7 +2567,7 @@ componentDemandGrowsWith slot component =
         -- included (Sickening Shoal's "a black card with mana value X").
         CostComponent.MoveCardsFromHand exile -> MoveCardsFromHand.count exile == announced || criterionBounds
         -- One distinct card per reveal out of a finite hand, the arm above's reason.
-        CostComponent.RevealCardsFromHand reveal -> CardsFromHand.count reveal == announced
+        CostComponent.RevealCardsFromHand reveal -> CardsFromHand.count reveal == ObjectCount.Exactly announced
         CostComponent.Behold _ -> False
         CostComponent.BeholdAndExile _ -> False
         CostComponent.MillCards _ -> False
@@ -5738,8 +5754,12 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- Where the cards must share a trait (CR 105.2), DiscardCards' largest group
   -- above, so Illuminated Folio is not offered out of a hand of no shared colour:
   -- the scenario illuminated-folio-is-not-offered-without-two-cards-sharing-a-color.
-  CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand amount criterion sharing) ->
+  CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand (ObjectCount.Exactly amount) criterion sharing) ->
     payableAnnounced amount (\n -> sharingCount sharing (revealFromHandCandidates slots pid oid criterion gs) gs >= n)
+  -- "Reveal your hand" reveals every card there is, so an empty hand pays it,
+  -- the whole-hand discard's reading above; Sasaya, Orochi Ascendant's ruling
+  -- (2005-06-01) asks no land to activate it.
+  CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand ObjectCount.Every _ _) -> True
   -- CR 118.3: payable only if the payer's hand and battlefield together hold at
   -- least `n` objects the criterion admits, RevealCardsFromHand's arm above over
   -- CR 701.4a's two zones at once. What it decides is the OFFER;
@@ -9158,7 +9178,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
             linkPaidExiles pid paidFor oid component (foldMap Foldable.toList arrived)
             State.gets (\after -> bindFindable Binding.exiledCard after (foldMap Foldable.toList arrived))
           CostDestination.LibraryTop -> do
-            Foldable.for_ chosen (\c -> Event.changeZoneAttaching (ManaAbilityPerformer.settle perform) Nothing Set.empty c Zone.Library LibraryPosition.Top Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False CarryOver.NotCarried False Seq.empty)
+            Foldable.for_ chosen (\c -> Event.changeZoneAttaching (ManaAbilityPerformer.settle perform) Nothing Set.empty c Zone.Library LibraryPosition.Top Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty)
             pure bindsNothing
           CostDestination.LibraryBottom -> do
             Monad.void (Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\c -> (c, Zone.Library)) (Set.toAscList chosen)))
@@ -9186,15 +9206,20 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- A shared trait is asked of the chosen cards, DiscardCards' reject-not-repair:
   -- Illuminated Folio's two cards of no common colour are unpaid, the scenario
   -- illuminated-folio-refuses-two-cards-sharing-no-color.
-  CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand amount criterion sharing) -> paidAnnounced amount $ \n -> do
+  --
+  -- Every card, Sasaya, Orochi Ascendant's "Reveal your hand", is the whole pool,
+  -- which `pickDistinct` takes unasked.
+  CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand amount criterion sharing) -> do
     gs <- State.get
-    picked <- pickDistinct (\decider who -> Prompt.ChooseCardInHand decider who oid) pid (revealFromHandCandidates slots pid oid criterion gs) n
-    case picked of
-      Nothing -> pure Payment.Unpaid
-      Just chosen | not (sharesOne sharing chosen gs) -> pure Payment.Unpaid
-      Just chosen -> do
-        Monad.forM_ chosen (revealPaying paidFor pid)
-        pure (Payment.Paid (Binding.paidObjects Binding.revealedCard (Set.fromList (fmap Recipient.ToObject chosen))))
+    let candidates = revealFromHandCandidates slots pid oid criterion gs
+    paidCount amount (Natural.length candidates) $ \n -> do
+      picked <- pickDistinct (\decider who -> Prompt.ChooseCardInHand decider who oid) pid candidates n
+      case picked of
+        Nothing -> pure Payment.Unpaid
+        Just chosen | not (sharesOne sharing chosen gs) -> pure Payment.Unpaid
+        Just chosen -> do
+          Monad.forM_ chosen (revealPaying paidFor pid)
+          pure (Payment.Paid (Binding.paidObjects Binding.revealedCard (Set.fromList (fmap Recipient.ToObject chosen))))
   -- CR 701.4a's two-zone choice through `beholdObjects`: this many distinct
   -- objects out of the payer's hand and the permanents they control taken
   -- together, each revealed where it came out of the hand, and kept revealed
@@ -9616,7 +9641,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
       _ <- Event.changeZoneReturning (ManaAbilityPerformer.settle perform) oid Zone.Library
       pure bindsNothing
     CostDestination.LibraryTop -> do
-      _ <- Event.changeZoneAttaching (ManaAbilityPerformer.settle perform) Nothing Set.empty oid Zone.Library LibraryPosition.Top Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False CarryOver.NotCarried False Seq.empty
+      _ <- Event.changeZoneAttaching (ManaAbilityPerformer.settle perform) Nothing Set.empty oid Zone.Library LibraryPosition.Top Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
       pure bindsNothing
   -- CR 406.2's move again, for CHOSEN cards: the payer picks which, so this is a
   -- prompt. Elided only when forced, Sacrifice's elision.

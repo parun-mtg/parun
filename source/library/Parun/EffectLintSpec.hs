@@ -3737,6 +3737,21 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- 708.2a), so the guard holds under either shape of the rider.
     Spec.assertBool s (any (any (any entersFaceDown . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card putting a permanent onto the battlefield face down"
     Spec.assertEqWith s "only the battlefield takes a face-down entry (CR 708.3)" (fmap (S.nameOf . Printing.card) offenders) []
+  -- CR 110.5b's flipped rider, read on the MoveToZone road alone and only onto
+  -- the battlefield (CR 110.5d): Event.createTokens does not read it, and the
+  -- move funnel writes it on a battlefield arrival only.
+  Spec.it s "only a move onto the battlefield enters flipped" $ do
+    let offends effect = case effect of
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> EntryRiders.flipped riders && zone /= Zone.Battlefield
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _) -> EntryRiders.flipped riders
+          _ -> False
+        flips effect = case effect of
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> EntryRiders.flipped riders
+          _ -> False
+        offenders = fmap fst (filter (any (any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
+    -- Guards against a vacuous sweep. Homura, Human Ascendant returns flipped.
+    Spec.assertBool s (any (any (any flips . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card returning itself flipped"
+    Spec.assertEqWith s "only a move onto the battlefield enters flipped (CR 110.5b)" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 707.14's note rides the same record and is read on the MoveToZone road
   -- alone: the noted card is the one being moved, which a token is not.
   Spec.it s "only a move onto the battlefield notes a card" $ do

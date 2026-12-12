@@ -636,6 +636,7 @@ filterChildren children predicate = case predicate of
   Filter.NameWordsAtLeast _ -> pure predicate
   Filter.HasKeyword k -> fmap Filter.HasKeyword (keyword children k)
   Filter.HasKeywordFamily _ -> pure predicate
+  Filter.HasEnchant _ -> pure predicate
   Filter.HasProtectionFrom _ -> pure predicate
   Filter.Measures measures -> fmap Filter.Measures (measuresChildren children measures)
   Filter.ManaValueParity _ -> pure predicate
@@ -786,6 +787,7 @@ anchorChildren children anchor = case anchor of
   Anchor.AnyObject pool inclusion group -> Anchor.AnyObject <$> anchorPoolChildren children pool <*> pure inclusion <*> nest children group
   Anchor.YourCommander -> pure anchor
   Anchor.Host -> pure anchor
+  Anchor.Spliced name -> fmap Anchor.Spliced (slot children SlotArity.Many name)
 
 -- | A group anchor's pool's children: the slot it ranges over, read at MANY.
 anchorPoolChildren :: (Applicative f) => Children keyword f -> AnchorPool.AnchorPool -> f AnchorPool.AnchorPool
@@ -2046,8 +2048,8 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Entwine cost -> fmap Keyword.Entwine (keywordCost c cost)
   Keyword.Modular _natural -> pure keyword_
   Keyword.Sunburst -> pure keyword_
-  Keyword.Bushido _natural -> pure keyword_
-  Keyword.Soulshift _natural -> pure keyword_
+  Keyword.Bushido n -> fmap Keyword.Bushido (keywordCountChildren c n)
+  Keyword.Soulshift n -> fmap Keyword.Soulshift (keywordCountChildren c n)
   Keyword.Splice (Splice.MkSplice onto cost) -> fmap Keyword.Splice (Splice.MkSplice <$> keywordFilter c onto <*> keywordCost c cost)
   Keyword.Offering filter_ -> fmap Keyword.Offering (keywordFilter c filter_)
   Keyword.Ninjutsu (Ninjutsu.MkNinjutsu cost variant) -> fmap (\paid -> Keyword.Ninjutsu (Ninjutsu.MkNinjutsu paid variant)) (keywordCost c cost)
@@ -2299,7 +2301,7 @@ costComponentChildren c component = case component of
   CostComponent.CollectEvidenceOfTargets -> pure component
   CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling threshold comparison fewest tally criterion zone) -> fmap CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling <$> costAmountChildren c threshold <*> pure comparison <*> pure fewest <*> cardTallyChildren c tally <*> costFilter c criterion <*> pure zone)
   CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand n criterion destination) -> fmap CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand <$> costAmountChildren c n <*> costFilter c criterion <*> pure destination)
-  CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand n criterion sharing) -> fmap CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand <$> costAmountChildren c n <*> costFilter c criterion <*> pure sharing)
+  CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand n criterion sharing) -> fmap CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand <$> objectCountChildren c n <*> costFilter c criterion <*> pure sharing)
   CostComponent.Behold (Behold.MkBehold n criterion chosen zone) -> fmap CostComponent.Behold ((\f -> Behold.MkBehold n f chosen zone) <$> costFilter c criterion)
   CostComponent.BeholdAndExile criterion -> CostComponent.BeholdAndExile <$> costFilter c criterion
   CostComponent.MillCards _ -> pure component
@@ -2487,8 +2489,8 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.PlayLandsFrom from -> PlayerEffect.PlayLandsFrom <$> playerZone c from
   PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone from matching) ->
     fmap PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone <$> playerZone c from <*> playerFilter c matching)
-  PlayerEffect.PayRatherThanManaCost (FreeCast.MkFreeCast spells mana instead amount from onlyNth limit) ->
-    fmap PlayerEffect.PayRatherThanManaCost (FreeCast.MkFreeCast <$> playerFilter c spells <*> pure mana <*> traverse (playerCostComponent c) instead <*> traverse (playerQuantity c) amount <*> pure from <*> traverse (onlyNthChildren c HistoryRead.Casts) onlyNth <*> pure limit)
+  PlayerEffect.PayRatherThanManaCost (FreeCast.MkFreeCast spells price instead amount from onlyNth limit) ->
+    fmap PlayerEffect.PayRatherThanManaCost (FreeCast.MkFreeCast <$> playerFilter c spells <*> pure price <*> traverse (playerCostComponent c) instead <*> traverse (playerQuantity c) amount <*> pure from <*> traverse (onlyNthChildren c HistoryRead.Casts) onlyNth <*> pure limit)
   PlayerEffect.CantGetCounters _ -> pure effect
   -- CR 705.3: "the first coin you flip each turn" counts the turn's flips.
   PlayerEffect.StateCoinFlip (StatedFlip.MkStatedFlip _ _ firstEachTurn) -> effect <$ Monad.when firstEachTurn (playerLooksBack c HistoryRead.CoinFlips)
@@ -4329,10 +4331,10 @@ traverseCounters c =
     . traverse (\(kind, amount) -> (,) <$> copyCounterKind c kind <*> copyQuantity c amount)
     . Map.toList
 
--- | An entry's riders (CR 614.1c). Whether it enters tapped or transformed,
--- exiled face down or noted are left as they are.
+-- | An entry's riders (CR 614.1c). Whether it enters tapped, transformed or
+-- flipped, exiled face down or noted are left as they are.
 entryRidersChildren :: (Applicative f) => CopyChildren ability effect f -> EntryRiders.EntryRiders Quantity.Quantity ability -> f (EntryRiders.EntryRiders Quantity.Quantity ability)
-entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking transformed counters under exiledFaceDown attachedTo faceDown noted characteristics) =
+entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking transformed counters under exiledFaceDown attachedTo faceDown flipped noted characteristics) =
   let -- Kind and gate (CR 614.12) alike; traverseCounters' merge on collision.
       traverseEntryCounters =
         fmap (Map.fromListWith (\greater lesser -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus lesser greater))))
@@ -4358,6 +4360,7 @@ entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking trans
         <*> pure exiledFaceDown
         <*> traverse host attachedTo
         <*> traverse (faceDownStateChildren c) faceDown
+        <*> pure flipped
         <*> pure noted
         <*> traverse (copyModification c) characteristics
 
