@@ -1,0 +1,137 @@
+{
+ "description": "CR 505.1 / 106.4: at the beginning of its controller's first main phase Altar of Shadows adds one {B} per charge counter on it",
+ "note": "Three charge counters give three black; bob's own first main phase (a different turn) adds nothing for alice, so the trigger is the controller's alone.",
+ "board": {
+  "active": "alice",
+  "step": "Upkeep",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Altar of Shadows",
+      "label": "altar",
+      "counters": [
+       {
+        "key": {
+         "type": "Named",
+         "value": "charge"
+        },
+        "value": 3
+       }
+      ]
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "ManaPool",
+     "player": "alice",
+     "is": [
+      {
+       "manaType": {
+        "type": "Colored",
+        "value": "Black"
+       },
+       "tags": [
+        {
+         "CardType": "Artifact"
+        }
+       ],
+       "retention": "Ordinary",
+       "restriction": null,
+       "rider": null,
+       "sourceChoices": null
+      },
+      {
+       "manaType": {
+        "type": "Colored",
+        "value": "Black"
+       },
+       "tags": [
+        {
+         "CardType": "Artifact"
+        }
+       ],
+       "retention": "Ordinary",
+       "restriction": null,
+       "rider": null,
+       "sourceChoices": null
+      },
+      {
+       "manaType": {
+        "type": "Colored",
+        "value": "Black"
+       },
+       "tags": [
+        {
+         "CardType": "Artifact"
+        }
+       ],
+       "retention": "Ordinary",
+       "restriction": null,
+       "rider": null,
+       "sourceChoices": null
+      }
+     ]
+    }
+   }
+  }
+ ]
+}
