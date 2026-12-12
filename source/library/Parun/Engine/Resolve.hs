@@ -806,8 +806,8 @@ finishSpell settle oid face controller =
       -- owner's, so the spell came out of its controller's own hand exactly when the
       -- card's owner is the player resolving it (CR 109.5). Sen Triplets' "you may
       -- play lands and cast spells from that player's hand" is the board that tells
-      -- the two apart, and Parun.CastRestrictionSpec's "CR 702.88a a rebound spell
-      -- alice casts out of bob's hand is not exiled" is what proves it.
+      -- the two apart, and data/scenarios/cast-restriction/cr-702-88a-a-rebound-spell-alice-casts-out-of-bob-s-hand-is-not-exiled.json
+      -- is what proves it.
       reboundApplies gs =
         Keyword.Engine.hasRebound (Map.keysSet (Projection.keywordsOf oid gs))
           && maybe False fromOwnHand (Game.lookupObject oid gs)
