@@ -1908,9 +1908,15 @@ plusComponents adjustments cost =
 -- reaches, and a caller asks `any` of them. Takes the ADJUSTMENTS rather than
 -- gathering them, so the two moments CR 601.2f reaches share one totalling.
 totalManas :: CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> [ManaCost.ManaCost]
-totalManas adjustments =
+totalManas adjustments = fmap (fmap snd) (resolvedTotals adjustments)
+
+-- `totalManas` with each total paired with the adjustments that reached it: CR
+-- 118.7e's halves resolved and CR 601.2f's order applied, which is what
+-- `confineX` measures a total's reduction from.
+resolvedTotals :: CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> [(CostAdjustments.CostAdjustments, ManaCost.ManaCost)]
+resolvedTotals adjustments =
   let resolutions = adjustmentResolutions adjustments
-   in \manaCost -> concatMap (NonEmpty.toList . fmap snd . (\x -> reductionOrders x manaCost)) resolutions
+   in \manaCost -> concatMap (NonEmpty.toList . (\x -> reductionOrders x manaCost)) resolutions
 
 -- CR 601.2h: Consume Spirit's "Spend only black mana on X", laid onto a cost
 -- `totalled` from `untotalled` (X substituted, CR 601.2f not yet applied): as much
@@ -1918,6 +1924,9 @@ totalManas adjustments =
 -- mana -- {B} for Consume Spirit, {B/R} for Soul Burn's "black and/or red".
 -- Only a TOTALLED cost is changed, so nothing upstream -- the mana value, a
 -- reduction, an added component -- reads the symbols.
+--
+-- `adjustments` are the ones that reached `totalled`, hybrid halves resolved
+-- (`resolvedTotals`): an unresolved {2/B} reduces nothing here.
 --
 -- A reduction comes off the X first, since Drain Life's ruling lets it reduce
 -- the X part and every payment the other split allows this one allows too, so

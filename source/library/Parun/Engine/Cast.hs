@@ -837,7 +837,7 @@ payableCountedAtGiven modes board sources x extra spending narrowing (MkProposal
       askWith adjustments aiming =
         let totalled = Cost.plusComponents adjustments substituted
             slots = Binding.withAnnouncedTargets aiming
-            totals m = fmap (assisted . Cost.confineX (xConfinement here oid gs) confinedX adjustments m) (Cost.totalManas adjustments m)
+            totals m = fmap (\(resolved, total) -> assisted (Cost.confineX (xConfinement here oid gs) confinedX resolved m total)) (Cost.resolvedTotals adjustments m)
          in Cost.canPaySomeCompletionGiven slots subject spending costClauses sources board pid oid totals (Cost.manaSubstitutions spell (Cost.Type.components totalled) slots pid oid gs) totalled gs
       -- The adjustments with nothing aimed at, which are the adjustments under
       -- EVERY aiming unless they read the targets (readsTargets below), so the
@@ -5052,7 +5052,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                       -- 2026-10-24, no hit, so no announcement here has a
                       -- choice the confinement could change.
                       confinement = xConfinement announcedHere sid announcedBoard
-                      routeTotals mana = concatMap (\g -> fmap (Cost.confineX confinement (Maybe.fromMaybe 0 mAmount) g mana) (Cost.totalManas g mana)) aimedGathers
+                      routeTotals mana = concatMap (\g -> fmap (\(resolved, total) -> Cost.confineX confinement (Maybe.fromMaybe 0 mAmount) resolved mana total) (Cost.resolvedTotals g mana)) aimedGathers
                   let totalledCost = Cost.plusComponents gathered announcedAtX
                       assistedTotal = Cost.assistable announcedSpell (PaymentSubject.Casting sid chosenNarrowing) pid sid announcedBoard
                   (announcedCost, phyrexianLifePaid) <- Cost.announce (PaymentSubject.Casting sid chosenNarrowing) chosenSpending pid sid (Cost.substitutedManas (Cost.manaSubstitutions announcedSpell (Cost.Type.components totalledCost) Map.empty pid sid announcedBoard) (fmap assistedTotal . routeTotals)) totalledCost
