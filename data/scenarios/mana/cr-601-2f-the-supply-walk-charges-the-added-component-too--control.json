@@ -1,0 +1,58 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Transmogrant Altar",
+            "label": "altar",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          },
+          {
+            "card": "Birds of Paradise",
+            "label": "src",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Crucible of Worlds",
+            "label": "cru"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2f the supply walk charges the added component too",
+  "note": "Crucible of Worlds ({3}) is castable off the Birds' {B} paying the Altar and the Altar's {C}{C}{C} only without the Drought, which charges a Swamp alice lacks.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $cru",
+            "ActivateManaAbility $altar",
+            "ActivateManaAbility $src"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -7786,7 +7786,7 @@ orderSensitive component = case component of
 -- The rule narrows the ABILITY and not the permanent, so a permanent's OTHER
 -- mana ability stays on the window its first one opened: Skyshroud Elf's
 -- "{1}: Add {R} or {W}" is paid by tapping the same Elf for its "{T}: Add {G}"
--- (Parun.ManaSpec's Skyshroud Elf group is what proves it).
+-- (scenario mana/cr-605-3c-the-elf-s-other-mana-ability-pays-for-this-one-the-rule-excluding-only-the-ability is what proves it).
 payManaExcept :: ManaAbilityPerformer.ManaAbilityPerformer -> Mana.InFlight -> Maybe ObjectId.ObjectId -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ManaCost.ManaCost -> Game.Type.Game Bool
 payManaExcept perform inFlight record subject spending pid cost = do
   before <- State.get
@@ -8313,7 +8313,7 @@ tapForManaWith perform window inFlight refused activator oid = do
               -- rather than left to the payment. BEFORE announceReductions, which is
               -- CR 601.2f -- Cast.castSpell's and Activate.activateAbility's order,
               -- and rule 601.2b's own. Mystic Gate's "{W/U}, {T}" is what observes it
-              -- (Parun.ManaSpec's Mystic Gate group).
+              -- (scenario mana/cr-118-13a-the-player-announces-the-w-u-in-a-mana-ability-s-own-activation-cost).
               --
               -- The Phyrexian life record is DISCARDED, Activate's reason: rule
               -- 702.150a reads what the player who CAST a spell announced.
@@ -8391,7 +8391,7 @@ tapForManaWith perform window inFlight refused activator oid = do
                   -- CR 608.2c / 608.2d inside a clause: the effects printed BEFORE its
                   -- first addition run first, and the slots they bind are what the
                   -- addition's recipient reads -- Valleymaker's "Choose a player.
-                  -- That player adds {G}{G}{G}" (Parun.ManaSpec's Valleymaker group).
+                  -- That player adds {G}{G}{G}" (scenario mana/cr-608-2c-the-player-chosen-as-the-mana-ability-resolves-is-the-one-who-adds-its-mana).
                   -- The slots are threaded through the performer, CR 605.3b leaving
                   -- no ability object to hold them. A share under any reference but
                   -- @Relative You@ is then picked by each RECIPIENT among the routes

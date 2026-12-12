@@ -1,0 +1,53 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Grinning Ignus",
+            "label": "ignus",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mtn",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Bonesplitter",
+            "label": "splitter"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.4 the Ignus's own yield is no supply for the {R} its activation eats",
+  "note": "Bonesplitter ({1}) is castable off a Mountain's {R} plus the Ignus's {R}-eating route only with the Mountain: without it the Ignus's own {C}{C}{R} would arrive too late to pay the {R} it costs (CR 605.3c).",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $splitter",
+            "ActivateManaAbility $ignus",
+            "ActivateManaAbility $mtn"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
