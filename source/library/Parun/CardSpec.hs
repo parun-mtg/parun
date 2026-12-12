@@ -4708,6 +4708,7 @@ playerEffectFilters playerEffect = case playerEffect of
       : Maybe.maybeToList targets <> foldMap (pure . PerTarget.matching) perTarget <> foldMap (fmap snd . quantityFilters) (Maybe.maybeToList (PerTarget.each =<< perTarget) <> Maybe.maybeToList perEach) <> case change of
         CostChange.Add addition -> concatMap costComponentFilters (CostAddition.components addition)
         CostChange.Increase _ -> []
+        CostChange.AtLeast _ -> []
         CostChange.Reduce _ -> []
   -- The criterion names the ability's SOURCE PERMANENT, a cost modifier's
   -- framing; the cost's components are a printed component's.

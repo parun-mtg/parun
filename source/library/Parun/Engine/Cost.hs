@@ -616,7 +616,7 @@ withOptionalAdditions pid oid gs candidate =
         _ -> gs
       paying sofar (addition, reduction) =
         sofar
-          { CandidateCost.cost = plusComponents (CostAdjustments.MkCostAdjustments [] [] (fmap (\component -> (CostAddition.scale addition, component)) (CostAddition.components addition))) (CandidateCost.cost sofar),
+          { CandidateCost.cost = plusComponents (CostAdjustments.MkCostAdjustments [] [] (fmap (\component -> (CostAddition.scale addition, component)) (CostAddition.components addition)) []) (CandidateCost.cost sofar),
             CandidateCost.reductions = CandidateCost.reductions sofar <> [reduction],
             CandidateCost.entersWith = CandidateCost.entersWith sofar <> Maybe.maybeToList (CostAddition.entersWith addition)
           }
@@ -1942,8 +1942,11 @@ confineX confinement x adjustments untotalled totalled = case confinement of
 splitX :: Maybe ManaSymbol.ManaSymbol -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> ManaCost.ManaCost -> (ManaCost.ManaCost, ManaCost.ManaCost)
 splitX confinement x adjustments untotalled totalled =
   let generic = sum . fmap genericOf . ManaCost.unwrap
-      increased = CostAdjustments.Engine.applyAdjustments adjustments {CostAdjustments.reductions = []} untotalled
-      reduced = Natural.minusSaturating (generic increased) (generic totalled)
+      -- Both without the floors: Trinisphere's "additional mana" is paid with
+      -- any mana, so it is no part of X.
+      unfloored = adjustments {CostAdjustments.floors = []}
+      increased = CostAdjustments.Engine.applyAdjustments unfloored {CostAdjustments.reductions = []} untotalled
+      reduced = Natural.minusSaturating (generic increased) (generic (CostAdjustments.Engine.applyAdjustments unfloored untotalled))
       onX = min (generic totalled) (Natural.minusSaturating x reduced)
    in ( withoutMana (ManaSymbol.Generic 0) onX totalled,
         ManaCost.MkManaCost (maybe [ManaSymbol.Generic onX] (List.genericReplicate onX) confinement)

@@ -40,7 +40,8 @@ noAdjustments =
   CostAdjustments.MkCostAdjustments
     { CostAdjustments.increases = [],
       CostAdjustments.reductions = [],
-      CostAdjustments.components = []
+      CostAdjustments.components = [],
+      CostAdjustments.floors = []
     }
 
 -- CR 601.2f: the reductions a CANDIDATE COST brings with it
@@ -75,6 +76,10 @@ plusReductions extra adjustments =
 --    101.1), and Heartstone beside Blossoming Tortoise on an animated Mutavault's
 --    {1} tells the two readings apart at {0} against {1}. The shortfall is
 --    GENERIC mana, and it NEVER RAISES a cost already below the floor.
+--
+-- 6. Last, CR 601.2f's "effects that directly affect the total cost": a mana
+--    component of fewer mana than the highest of the `floors` gains the
+--    shortfall as generic mana (Trinisphere's reminder text and ruling).
 --
 -- Reductions are FOLDED one at a time, in the LIST's own order, which is CR
 -- 601.2f's order as the PAYER chose it: Parun.Engine.Cost.announceReductions
@@ -257,4 +262,11 @@ applyAdjustments adjustments cost =
         symbol : rest -> case costManaTypeOf symbol of
           Just manaType | elem manaType unspent -> cancel (List.delete manaType unspent) rest
           _ -> let (survivors, left) = cancel unspent rest in (symbol : survivors, left)
-   in List.foldl' reduce (raise cost) reductions
+      -- Point 6, counting mana as point 5 does.
+      floorTotal (ManaCost.MkManaCost symbols) =
+        let generic = sum (fmap costGenericOf symbols)
+            typed = filter isTyped symbols
+            present = generic + Natural.length typed
+            required = maximum (0 : CostAdjustments.floors adjustments)
+         in canonical (if present >= required then generic else generic + (required - present)) typed
+   in floorTotal (List.foldl' reduce (raise cost) reductions)

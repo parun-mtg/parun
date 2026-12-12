@@ -2,6 +2,7 @@
 
 module Parun.Types.CostAdjustments where
 
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostScale as CostScale
@@ -64,6 +65,11 @@ data CostAdjustments = MkCostAdjustments
     -- Suppression, by CR 602.2b) and a spell's (Drought). A spell's own PRINTED
     -- additional costs are not among them -- those are card text and arrive
     -- through Parun.Engine.Cost.plus at CR 601.2b instead.
-    components :: [(CostScale.CostScale, CostComponent.CostComponent Keyword.Keyword)]
+    components :: [(CostScale.CostScale, CostComponent.CostComponent Keyword.Keyword)],
+    -- | CR 601.2f's "effects that directly affect the total cost": the
+    -- Parun.Types.CostChange.AtLeast floors, applied once every increase and
+    -- reduction has (Trinisphere's ruling). Unlike a reduction's own floor this
+    -- RAISES a cost below it, so it is not an AppliedReduction.atLeast.
+    floors :: [Natural.Natural]
   }
   deriving (Eq, Ord, Show)
