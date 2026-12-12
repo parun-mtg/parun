@@ -130,7 +130,7 @@ readingOf :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Car
 readingOf lookUp request object pinned = do
   shown <- Request.view request
   o <- Wording.recalled shown object
-  pure (Web.Card.MkReading object (either (pure . Text.pack . Exception.displayException) id (Web.Card.oracle lookUp o)) pinned)
+  pure (Web.Card.MkReading object (either (Web.Card.unprinted . pure . Text.pack . Exception.displayException) id (Web.Card.sidesOf lookUp o)) pinned)
 
 -- | The card the screen last drawn read, as `request`'s board shows it,
 -- while that board still shows it (Web.Question.replaced).

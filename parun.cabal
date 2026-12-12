@@ -3990,6 +3990,7 @@ library
     Parun.Web.Screen
     Parun.Web.Seat
     Parun.Web.SeatSpec
+    Parun.Web.Side
     Parun.Web.Wire
     Parun.Web.WireSpec
     Parun.WebQuestionSpec

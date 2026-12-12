@@ -239,7 +239,7 @@ stackItem naming marks texts board o =
       whose = foldMap (\p -> if p == PlayerView.viewer board then Text.pack "You" else name naming p) (ObjectView.controller o)
    in Element.el
         "button"
-        (["stack-item", Card.colour o] <> Card.marks cue)
+        (["stack-item", Card.colour (Card.MkLive o)] <> Card.marks cue)
         ([Element.attr "type" (Text.pack "button"), Element.on "click" (Card.tap cue)] <> Card.peeking cue <> Card.objectData board o <> Card.proposing cue)
         ( foldMap (pure . Art.art) (Card.artName board o)
             <> [ Element.el "span" ["who"] [] [Element.text whose],
