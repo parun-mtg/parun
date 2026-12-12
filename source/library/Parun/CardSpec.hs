@@ -3052,6 +3052,9 @@ namedTokens =
       CardName.MkCardName (Text.pack "Wasp"),
       -- CR 111.10q's Wicked Role (Witch's Mark, Twisted Fealty).
       CardName.MkCardName (Text.pack "Wicked"),
+      -- Wirefly Hive's "a 2/2 colorless Insect artifact creature token with
+      -- flying named Wirefly".
+      CardName.MkCardName (Text.pack "Wirefly"),
       -- Master of the Hunt's "a 1/1 green Wolf creature token named Wolves of
       -- the Hunt".
       CardName.MkCardName (Text.pack "Wolves of the Hunt"),
@@ -3083,7 +3086,7 @@ protectionFromEach = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Etch
 -- "from artifacts and from each color" is a list (CR 702.16g) whose second
 -- member is a whole domain.
 protectionListed :: Set.Set CardName.CardName
-protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma, Angel of Fury", "Akroma, Angel of Wrath", "Akroma, Angel of Wrath Avatar", "Akroma's Memorial", "Animar, Soul of Elements", "Auriok Champion", "Blood Baron of Vizkopa", "Council Guardian", "Eight-and-a-Half-Tails Avatar", "Great Sable Stag", "Mirran Crusader", "Oversoul of Dusk", "Paladin en-Vec", "Phyrexian Crusader", "Pristine Angel", "Sphinx of the Steel Wind", "Stillmoon Cavalier", "Sword of Body and Mind", "Sword of Feast and Famine", "Sword of Forge and Frontier", "Sword of Light and Shadow", "Sword of Once and Future", "Sword of War and Peace", "Sword of Wealth and Power", "Ureni, the Song Unending"])
+protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma, Angel of Fury", "Akroma, Angel of Wrath", "Akroma, Angel of Wrath Avatar", "Akroma's Memorial", "Animar, Soul of Elements", "Auriok Champion", "Blood Baron of Vizkopa", "Council Guardian", "Eight-and-a-Half-Tails Avatar", "Great Sable Stag", "Mirran Crusader", "Oversoul of Dusk", "Paladin en-Vec", "Phyrexian Crusader", "Pristine Angel", "Sphinx of the Steel Wind", "Stillmoon Cavalier", "Sword of Body and Mind", "Sword of Feast and Famine", "Sword of Fire and Ice", "Sword of Forge and Frontier", "Sword of Light and Shadow", "Sword of Once and Future", "Sword of War and Peace", "Sword of Wealth and Power", "Ureni, the Song Unending"])
 
 -- The qualities of each protection group a face prints: its own keywords, each
 -- static ability's grants, and every grant its resolution effects make.
