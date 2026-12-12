@@ -4439,7 +4439,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("a Condition's own number", holds (CardSpec.conditionFilters counting)),
             ("CR 611.2b's for-as-long-as clause", holds (CardSpec.durationFilters (Duration.ForAsLongAs counting WhileLimit.Unlimited))),
             ("a library depth", holds (CardSpec.objectRefFilters topDepth)),
-            ("its reveal-until mirror", holds (CardSpec.objectRefFilters (ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (PlayerRef.Relative PlayerRelation.You) (Filter.Type.HasCardType CardType.Land) (Quantity.Type.Literal 1) (Quantity.Type.ObjectCounters kind) Nothing)))),
+            ("its reveal-until mirror", holds (CardSpec.objectRefFilters (ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (PlayerRef.Relative PlayerRelation.You) (Filter.Type.HasCardType CardType.Land) (Quantity.Type.Literal 1) (Quantity.Type.ObjectCounters kind) Nothing Nothing)))),
             -- The fourth: the gate is a clause's FIELD rather than an effect, so
             -- payGateFilters is the only traversal that reaches it (#2876).
             ("CR 118.12's gate multiplier", holds (CardSpec.payGateFilters gate)),

@@ -645,10 +645,10 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   -- sweep's.
   ObjectRef.Players (PlayersWho.MkPlayersWho _ who whose) -> joinSlots (foldMap filterSlotsOf who : fmap quantitySlots (foldMap conditionQuantities whose))
   ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary _ count _ _) -> quantitySlots count
-  -- The arm above's count, and each match's weight: the SEAT is
+  -- The arm above's count, each match's weight and the card cap: the SEAT is
   -- objectRefPlayerRefs' half. What a MATCH is is a Filter, whose reads are
   -- joined as a sweep's are.
-  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ filter_ weight count _) -> joinSlots [filterSlotsOf filter_, quantitySlots weight, quantitySlots count]
+  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ filter_ weight count cap _) -> joinSlots (filterSlotsOf filter_ : fmap quantitySlots (weight : count : Maybe.maybeToList cap))
   -- No count and no filter, so the SEAT is the whole read -- and it is
   -- objectRefPlayerRefs' half, reported by the fold this case is joined into.
   ObjectRef.TopOfGraveyard _ -> Map.empty
@@ -747,9 +747,9 @@ objectRefQuantities ref = case ref of
   -- The narrowing Condition's, both sides of each comparison.
   ObjectRef.Players (PlayersWho.MkPlayersWho _ _ whose) -> foldMap conditionQuantities whose
   ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary _ count _ _) -> [count]
-  -- The arm above's count, measured in MATCHES rather than in cards, and what
-  -- each match weighs.
-  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ _ weight count _) -> [weight, count]
+  -- The arm above's count, measured in MATCHES rather than in cards, what each
+  -- match weighs, and the cap in cards.
+  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ _ weight count cap _) -> weight : count : Maybe.maybeToList cap
   -- CR 404.1's top card is ONE card, so the graveyard arm states no depth at all.
   ObjectRef.TopOfGraveyard _ -> []
   -- How many cards each chooser picks out of a graveyard or a hand -- Fall of
@@ -805,7 +805,7 @@ objectRefPlayerRefs ref = case ref of
   -- The reference IS a seat, so it is its own whole answer here.
   ObjectRef.Players (PlayersWho.MkPlayersWho player _ _) -> [player]
   ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary player _ _ _) -> [player]
-  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil player _ _ _ _) -> [player]
+  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil player _ _ _ _ _) -> [player]
   -- Whose graveyard, the two library walks' own read over CR 400.1's other
   -- per-player zone.
   ObjectRef.TopOfGraveyard player -> [player]
@@ -3608,11 +3608,16 @@ objectRefObjects legal resolving controller source gs ref = case ref of
   -- Filter is matched against each card's own projection as the walk reaches it
   -- (CR 608.2c) -- the context is this resolution's, so a filter reading a slot
   -- this resolution bound sees it. Cards only, the arm above's reason.
-  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil player filter_ weight count deck) ->
+  --
+  -- A cap ends the walk after that many cards whether or not the count is
+  -- reached, whichever comes first (Thought Dissector); it is clamped like the
+  -- count. Proved by data/scenarios/thought-dissector-stops-after-x-cards.json.
+  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil player filter_ weight count cap deck) ->
     let named = playerRefPlayers legal resolving source controller gs player
         viewOf = effectViewOf resolving source legal gs
         context = effectContext gs resolving controller source legal (slotBindings resolving gs)
-        wanted = maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf context gs resolving source count)
+        clamped q = maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf context gs resolving source q)
+        wanted = clamped count
         viewOfCard = Projection.viewsOf gs
         matches oid = Filter.matches context (viewOfCard oid) filter_
         weighs oid = maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf context gs resolving oid weight)
@@ -3622,7 +3627,7 @@ objectRefObjects legal resolving controller source gs ref = case ref of
             else case oids of
               [] -> []
               oid : rest -> oid : walkDown (if matches oid then remaining - min remaining (weighs oid) else remaining) rest
-        walk pid = walkDown wanted (deckCards deck pid gs)
+        walk pid = walkDown wanted (maybe id (List.genericTake . clamped) cap (deckCards deck pid gs))
      in concatMap walk (filter (\x -> elem x named) (Game.apnapOrder gs))
   -- CR 404.1's ordered pile, whose top is the NEWEST arrival -- the LAST member,
   -- the opposite end from the two library walks above, because
