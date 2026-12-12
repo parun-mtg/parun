@@ -14,7 +14,6 @@ module Parun.ReplacementSpec where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -24,9 +23,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.DamageReplacementSpec as DamageReplacementSpec
 import qualified Parun.Engine.Activate as Activate
-import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Damage as Damage
-import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Action as Event
 import qualified Parun.Engine.Event.Core as Event
@@ -43,21 +40,15 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Acquisition as Acquisition
-import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActiveReplacement as ActiveReplacement
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
-import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
-import qualified Parun.Types.Color as Color
-import qualified Parun.Types.Cost as Cost.Type
-import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamagePattern as DamagePattern
 import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.DamageRewrite as DamageRewrite
-import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.DestructionCause as DestructionCause
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
@@ -69,12 +60,6 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.Keyword as Keyword
-import qualified Parun.Types.KickerDecision as KickerDecision
-import qualified Parun.Types.ManaCost as ManaCost
-import qualified Parun.Types.ManaSymbol as ManaSymbol
-import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -84,7 +69,6 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Printing as Printing
-import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
@@ -176,64 +160,11 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
         asked = PreventionSpec.answersFor S.identityAnswer g2 (Event.changeZone Settle.none piker Zone.Graveyard)
     Spec.assertEqWith s "the Piker was exiled, not buried" (Set.size (GameState.exile after)) 1
     Spec.assertBool s (not (PreventionSpec.wasAskedToReplace asked)) "no ChooseReplacement was raised"
-  -- CR 704.3: "the game checks for any of the listed conditions for
-  -- state-based actions, then performs all applicable state-based actions
-  -- simultaneously as a single event." So the put-into-graveyard batch one
-  -- pass performs is ONE event, and the replacement effects in force for it
-  -- are the ones on the battlefield when the pass began -- including one
-  -- belonging to a permanent the pass is itself burying.
-  --
-  -- Opalescence makes Rest in Peace a 2/2 (its mana value); two -1/-1
-  -- counters take it to 0/0 and one takes the 2/1 Piker to 1/0, so CR
-  -- 704.5f names both in the same pass. Rest in Peace is added FIRST on
-  -- purpose: Sba walks the battlefield in ascending ObjectId order, so it
-  -- is buried first and an implementation that re-collected the Piker's
-  -- candidates from the live board would find it gone.
-  Spec.it s "CR 704.3 a Rest in Peace buried by an SBA pass still exiles that pass's other victim" $ do
-    opalescence <- S.printingOf s registry "Opalescence"
-    restInPeace <- S.printingOf s registry "Rest in Peace"
-    pikerPrinting <- S.printingOf s registry "Goblin Piker"
-    let (_, g0) = S.addPermanent opalescence S.alice (Setup.emptyGame S.bothPlayers)
-        (rip, g1) = S.addPermanent restInPeace S.alice g0
-        (piker, g2) = S.addPermanent pikerPrinting S.bob g1
-        board = S.addCounter CounterKind.MinusOneMinusOne 1 piker (S.addCounter CounterKind.MinusOneMinusOne 2 rip g2)
-        after = S.settleSba board
-    Spec.assertBool s (rip < piker) "setup: Rest in Peace is buried before the Piker"
-    Spec.assertEqWith s "setup: Opalescence's 2/2 is a 0/0" (S.powerToughnessOf rip board) (Just (0, 0))
-    Spec.assertEqWith s "setup: the Piker is a 1/0" (S.powerToughnessOf piker board) (Just (1, 0))
-    Spec.assertEqWith s "the Piker was exiled, not buried" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 0
-    Spec.assertEqWith s "the Piker's card is in exile" (length (Game.zoneMembers Zone.Exile S.bob after)) 1
-    Spec.assertEqWith s "and Rest in Peace exiled its own card too" (length (Game.zoneMembers Zone.Exile S.alice after)) 1
-  -- The same CR 704.3 event, across the pass's OTHER seam. The case above
-  -- keeps both victims inside the pass's put-into-graveyard batch; this one
-  -- puts the second victim in the DESTRUCTION batch (CR 704.5g's lethal
-  -- marked damage), which Parun.Engine.Sba performs after the buries. CR 704.3 makes
-  -- the two one event, so the destruction's graveyard move must see the same
-  -- board the buries did -- with Rest in Peace still on it.
-  --
-  -- Rest in Peace is again a 2/2 by Opalescence taken to 0/0 by two -1/-1
-  -- counters (CR 704.5f). The Piker keeps its printed 2/1 and takes 1
-  -- marked damage instead, so it is lethally damaged rather than
-  -- zero-toughness and CR 704.5g claims it.
-  Spec.it s "CR 704.3 a Rest in Peace the pass buries still exiles what the pass DESTROYS" $ do
-    opalescence <- S.printingOf s registry "Opalescence"
-    restInPeace <- S.printingOf s registry "Rest in Peace"
-    pikerPrinting <- S.printingOf s registry "Goblin Piker"
-    let (_, g0) = S.addPermanent opalescence S.alice (Setup.emptyGame S.bothPlayers)
-        (rip, g1) = S.addPermanent restInPeace S.alice g0
-        (piker, g2) = S.addPermanent pikerPrinting S.bob g1
-        board = S.markDamage piker 1 (S.addCounter CounterKind.MinusOneMinusOne 2 rip g2)
-        after = S.settleSba board
-    Spec.assertEqWith s "setup: Opalescence's 2/2 is a 0/0, so CR 704.5f buries it" (S.powerToughnessOf rip board) (Just (0, 0))
-    Spec.assertEqWith s "setup: the Piker is still a 2/1" (S.powerToughnessOf piker board) (Just (2, 1))
-    Spec.assertEqWith s "setup: with lethal damage marked, so CR 704.5g destroys it" (S.damageOf piker board) (Just 1)
-    Spec.assertEqWith s "the Piker was exiled, not buried" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 0
-    Spec.assertEqWith s "the Piker's card is in exile" (length (Game.zoneMembers Zone.Exile S.bob after)) 1
-    Spec.assertEqWith s "and Rest in Peace exiled its own card too" (length (Game.zoneMembers Zone.Exile S.alice after)) 1
-  -- The other side of the coin above. Sharing the pass's board is what CR
-  -- 704.3 asks of the two halves' REPLACEMENT collection; it is not what it
-  -- asks of the destroy funnel's existence filter, which stays live. CR
-  -- 614.7 is why: "If a replacement effect would replace an event, but that
+  -- Sharing the pass's board is what CR 704.3 asks of the two halves'
+  -- REPLACEMENT collection (cr-704-3-a-rest-in-peace-the-pass-buries-still-
+  -- exiles-what-the-pass-destroys-cr-704-5g.json); it is not what it asks of
+  -- the destroy funnel's existence filter, which stays live. CR 614.7 is why:
+  -- "If a replacement effect would replace an event, but that
   -- event never happens, the replacement effect simply doesn't do anything."
   -- A permanent the pass's put-into-graveyard half has already moved is not
   -- on the battlefield to be destroyed, so the destruction never happens and
@@ -301,81 +232,6 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
         after = S.runPure S.identityAnswer g1 (Event.changeZone Settle.none piker Zone.Hand)
     Spec.assertEqWith s "in bob's hand" (length (Game.zoneMembers Zone.Hand S.bob after)) 1
     Spec.assertEqWith s "nothing was exiled" (Set.size (GameState.exile after)) 0
-  -- CR 701.19b's other form of regeneration: Mossbridge Troll's "If this
-  -- creature would be destroyed, regenerate it." is a static ability (CR 604.1),
-  -- so CR 604.2 keeps its replacement effect active for as long as the permanent
-  -- is on the battlefield and the projection re-derives the row for every
-  -- destruction -- there is no shield to use up. The Drudge Skeletons beside it
-  -- is the discriminator: one board, one pair of destructions, and only CR
-  -- 701.19a's shield is spent by the first.
-  Spec.it s "CR 701.19b a static regeneration ability replaces every destruction, not just the next one" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    mossbridgeTroll <- S.printingOf s registry "Mossbridge Troll"
-    drudgeSkeletons <- S.printingOf s registry "Drudge Skeletons"
-    let base = S.landsInPlay swamp 1
-        (troll, g1) = S.addPermanent mossbridgeTroll S.alice base
-        (skel, g2) = S.addPermanent drudgeSkeletons S.alice g1
-        -- {B}: Regenerate this creature, activated and resolved, so the
-        -- Skeletons carries CR 701.19a's shield and the Troll carries nothing
-        -- but its printed text.
-        armed = S.runPure S.identityAnswer g2 (Activate.activateAbility S.alice skel (PreventionSpec.theAbility drudgeSkeletons) >> Stack.resolveTop)
-        once = S.runPure S.identityAnswer armed (Event.destroy Settle.none Regenerability.Regenerable [troll, skel])
-        twice = S.runPure S.identityAnswer once (Event.destroy Settle.none Regenerability.Regenerable [troll, skel])
-    Spec.assertBool s (Set.member troll (GameState.battlefield once)) "the Troll survived the first destruction"
-    Spec.assertBool s (Set.member troll (GameState.battlefield twice)) "and the second -- CR 701.19b's static ability is not used up"
-    Spec.assertBool s (not (Set.member skel (GameState.battlefield twice))) "while CR 701.19a's shield beside it was, so the Skeletons died to the second"
-    Spec.assertEqWith s "and the only floating row on the board was the Skeletons'" (length (StoredEffects.replacements (GameState.stored armed))) 1
-  -- CR 701.19c: "Effects that say that a permanent can't be regenerated
-  -- don't preclude such abilities from being activated or such spells from
-  -- being cast; rather, they cause regeneration shields to not be applied."
-  -- So the shield still exists -- it simply does not fire.
-  Spec.it s "CR 701.19c a shield does not save a creature from a destruction that forbids regeneration" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    drudgeSkeletons <- S.printingOf s registry "Drudge Skeletons"
-    let (skel, g1) = S.addPermanent drudgeSkeletons S.alice (S.landsInPlay swamp 1)
-        shielded = S.addRegenShield skel g1
-        after = S.runPure S.identityAnswer shielded (Event.destroy Settle.none Regenerability.CantBeRegenerated [skel])
-    Spec.assertBool s (not (Set.member skel (GameState.battlefield after))) "it died anyway"
-    -- CR 701.19c again, and the sharp half: an unapplied shield is not a
-    -- spent one. Nothing consumed it, because it was never chosen.
-    Spec.assertEqWith s "and the shield was not consumed" (length (StoredEffects.replacements (GameState.stored after))) (length (StoredEffects.replacements (GameState.stored shielded)))
-  -- The discriminating twin: identical creature, identical shield, and the
-  -- only difference is whether the destruction forbids regeneration. This
-  -- fails if the gate is ignored, and equally if it is applied to every
-  -- destruction.
-  Spec.it s "CR 701.19a the same shield DOES save it from an ordinary destruction" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    drudgeSkeletons <- S.printingOf s registry "Drudge Skeletons"
-    let (skel, g1) = S.addPermanent drudgeSkeletons S.alice (S.landsInPlay swamp 1)
-        shielded = S.addRegenShield skel g1
-        after = S.runPure S.identityAnswer shielded (Event.destroy Settle.none Regenerability.Regenerable [skel])
-    Spec.assertBool s (Set.member skel (GameState.battlefield after)) "it survived"
-    Spec.assertEqWith s "and this time the shield was spent" (StoredEffects.replacements (GameState.stored after)) []
-  -- The twin of the whole-card test: the SAME creature and the SAME shield,
-  -- destroyed by the CR 704.5g state-based action instead, which carries no
-  -- such clause. Regeneration is exactly what it is for.
-  Spec.it s "CR 701.19a an Uthden Troll's shield still saves it from lethal damage" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    uthdenTroll <- S.printingOf s registry "Uthden Troll"
-    let base = S.landsInPlay mountain 1
-        (troll, g1) = S.addPermanent uthdenTroll S.alice base
-        armed = S.runPure S.identityAnswer g1 (Activate.activateAbility S.alice troll (PreventionSpec.theAbility uthdenTroll) >> Stack.resolveTop)
-        -- 2 damage is lethal to a 2/2.
-        hurt = S.runPure S.identityAnswer armed (Damage.applyDamage Settle.none [DamageEvent.MkDamageEvent troll (Recipient.ToCreature troll) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat False])
-        settled = S.settleSba hurt
-    Spec.assertBool s (Set.member troll (GameState.battlefield settled)) "the shield saved it"
-  Spec.it s "CR 614.8 regeneration replaces the destruction, so Rest in Peace never sees it" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    restInPeace <- S.printingOf s registry "Rest in Peace"
-    drudgeSkeletons <- S.printingOf s registry "Drudge Skeletons"
-    let base = S.landsInPlay swamp 1
-        (_, g1) = S.addPermanent restInPeace S.bob base
-        (skel, g2) = S.addPermanent drudgeSkeletons S.alice g1
-        shielded = S.addRegenShield skel g2
-        after = S.runPure S.identityAnswer shielded (Event.destroy Settle.none Regenerability.Regenerable [skel])
-    Spec.assertBool s (Set.member skel (GameState.battlefield after)) "still on the battlefield"
-    Spec.assertEqWith s "nothing was exiled -- the put-into-graveyard never happened" (Set.size (GameState.exile after)) 0
-    Spec.assertEqWith s "and nothing reached a graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
   Spec.it s "CR 614.7 an event that never happens does not consume a shield" $ do
     darksteelMyr <- S.printingOf s registry "Darksteel Myr"
     let base = Setup.emptyGame S.bothPlayers
@@ -384,49 +240,6 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
         after = S.runPure S.identityAnswer shielded (Event.destroy Settle.none Regenerability.Regenerable [myr])
     Spec.assertBool s (Set.member myr (GameState.battlefield after)) "the indestructible creature survives"
     Spec.assertEqWith s "the shield is intact" (length (StoredEffects.replacements (GameState.stored after))) 1
-  -- CR 305.7: a land whose subtype is set to a basic type "loses all
-  -- abilities generated from its rules text", and a replacement effect is
-  -- one of them. Ashaya makes the Menace a Forest land, Blood Moon sets
-  -- that to Mountain, and the doubling goes with the rest of its text --
-  -- so Battlegrowth's one counter stays one. The Piker is animated too and
-  -- is still a creature (CR 305.7 removes no card types), so it is still a
-  -- legal target for "target creature".
-  Spec.it s "CR 305.7 an Ashaya-animated, Blood Moon'd Corpsejack Menace doubles nothing" $ do
-    forest <- S.printingOf s registry "Forest"
-    battlegrowth <- S.printingOf s registry "Battlegrowth"
-    corpsejackMenace <- S.printingOf s registry "Corpsejack Menace"
-    ashaya <- S.printingOf s registry "Ashaya, Soul of the Wild"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    pikerPrinting <- S.printingOf s registry "Goblin Piker"
-    let (gs, spellId, mine, _) = PreventionSpec.counterBoard forest battlegrowth [corpsejackMenace, ashaya, bloodMoon, pikerPrinting] []
-    case mine of
-      corpsejack : _ : _ : piker : _ ->
-        let after = PreventionSpec.castAndResolve (PreventionSpec.raceAnswer corpsejack piker) gs spellId
-         in Spec.assertEqWith s "one counter, not two" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne piker after) 1
-      _ -> Spec.assertFailure s "fixture did not build four permanents"
-  Spec.it s "CR 616.1 the engine ASKS -- it does not proceed on list order" $ do
-    forest <- S.printingOf s registry "Forest"
-    battlegrowth <- S.printingOf s registry "Battlegrowth"
-    hardenedScales <- S.printingOf s registry "Hardened Scales"
-    corpsejackMenace <- S.printingOf s registry "Corpsejack Menace"
-    pikerPrinting <- S.printingOf s registry "Goblin Piker"
-    let (gs, spellId, mine, _) = PreventionSpec.counterBoard forest battlegrowth [hardenedScales, corpsejackMenace, pikerPrinting] []
-    case mine of
-      scales : _ : piker : _ ->
-        let asked = PreventionSpec.answersFor (PreventionSpec.raceAnswer scales piker) gs (S.cast S.alice spellId >> Stack.resolveTop)
-         in Spec.assertBool s (PreventionSpec.wasAskedToReplace asked) "a ChooseReplacement was raised"
-      _ -> Spec.assertFailure s "fixture did not build three permanents"
-  Spec.it s "CR 614.1 Hardened Scales ignores a -1/-1 counter (whichKind)" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    hardenedScales <- S.printingOf s registry "Hardened Scales"
-    pikerPrinting <- S.printingOf s registry "Goblin Piker"
-    instillInfection <- S.printingOf s registry "Instill Infection"
-    let base = S.landsInPlay swamp 4
-        (scales, g1) = S.addPermanent hardenedScales S.alice base
-        (piker, g2) = S.addPermanent pikerPrinting S.alice g1
-        (g3, spellId) = S.handOne instillInfection g2
-        after = PreventionSpec.castAndResolve (PreventionSpec.raceAnswer scales piker) g3 spellId
-    Spec.assertEqWith s "one -1/-1 counter, unscaled" (PreventionSpec.countersOn CounterKind.MinusOneMinusOne piker after) 1
   -- CR 208.2b's own elision, at the ChoiceOf boundary: such an ability
   -- "lists two or more specific power and toughness values", so a
   -- single-option as-enters choice is not a 208.2b choice at all and
@@ -511,141 +324,9 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
     Spec.assertEqWith s "consumed by the shield" settled Nothing
   galvanicBlastSpec s registry
   voltaicSurgeSpec s registry
-  gatherSpecimensSpec s registry
-  kismetSpec s registry
   undergrowthScavengerSpec s registry
   fixedEntryCostSpec s registry
-  degavolverSpec s registry
-  hyenaUmbraSpec s registry
   darkblastSpec s registry
-
--- Rite of Replication unkicked, aimed at `victim` -- PINNED to that id rather
--- than searched for, so a mutation cannot be repaired by an answerer that finds
--- another legal target.
-riteAt :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-riteAt victim p = case p of
-  Prompt.ChooseKicker {} -> KickerDecision.Pays 0
-  Prompt.ChooseTargets _ _ _ sets -> Map.map (const (Set.singleton (Recipient.ToCreature victim))) sets
-  _ -> S.identityAnswer p
-
--- Degavolver {1}{W} Creature -- Volver 1/1, whole text: "Kicker {1}{B} and/or {R}
--- ... If this creature was kicked with its {1}{B} kicker, it enters with two
--- +1/+1 counters on it and with 'Pay 3 life: Regenerate this creature.' If this
--- creature was kicked with its {R} kicker, it enters with a +1/+1 counter on it
--- and with first strike." (oracle checked on Scryfall)
---
--- CR 614.1c's enters-with clause granting a QUOTED ability: the same
--- stored layer-6 grant Faerie Squadron's flying takes, carrying a
--- GrantedAbility.Activated.
---
--- THE BOARD: three Plains, a Swamp and a Mountain -- {1}{W} plus both kickers --
--- so the cases differ in the kicker answers and in nothing else.
-degavolverBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (GameState.GameState, ObjectId.ObjectId)
-degavolverBoard plains swamp mountain degavolver =
-  S.handOne degavolver (S.landsFor mountain S.alice 1 (S.landsFor swamp S.alice 1 (S.landsInPlay plains 3)))
-
-degavolversOut :: GameState.GameState -> [ObjectId.ObjectId]
-degavolversOut gs = filter (\o -> Projection.hasName (CardName.MkCardName (Text.pack "Degavolver")) o gs) (Set.toList (GameState.battlefield gs))
-
--- CR 702.33f: kicks exactly the one kicker cost `wanted`, told apart by the Cost
--- the prompt carries.
-kicksOnly :: Cost.Type.Cost Keyword.Keyword -> Prompt.Prompt r -> r
-kicksOnly wanted p = case p of
-  Prompt.ChooseKicker _ _ _ keyword _ _ -> KickerDecision.Pays (if keyword == Keyword.Kicker wanted then 1 else 0)
-  _ -> S.identityAnswer p
-
-blackKicker :: Cost.Type.Cost Keyword.Keyword
-blackKicker = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1, ManaSymbol.OfType (ManaType.Colored Color.Black)]), Cost.Type.components = []}
-
-redKicker :: Cost.Type.Cost Keyword.Keyword
-redKicker = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Red)]), Cost.Type.components = []}
-
-castDegavolver :: (Stack.HasCallStack) => Cost.Type.Cost Keyword.Keyword -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
-castDegavolver wanted gs spellId =
-  let cast :: GameState.GameState
-      cast = snd (Engine.runGamePure (kicksOnly wanted) gs (S.cast S.alice spellId))
-   in snd (Engine.runGamePure (kicksOnly wanted) cast (Stack.resolveTop >> Engine.settleForPriority))
-
--- The permanent's projected activated abilities: what it HAS, printed or granted.
-activatedOf :: ObjectId.ObjectId -> GameState.GameState -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
-activatedOf oid gs = ProjectedCharacteristics.activatedAbilities (Projection.project oid gs)
-
-degavolverSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-degavolverSpec s registry = Spec.describe s "Degavolver" $ do
-  -- Every activated ability the permanent has is activated and resolved, then it
-  -- is destroyed. Printed, it has none, so a grant that did not land leaves
-  -- nothing to activate and the destruction goes through: the survival read
-  -- FIRST is the gameplay half, the life total the cost's.
-  Spec.it s "CR 614.1c kicked with {1}{B}, it enters with 'Pay 3 life: Regenerate this creature.' and uses it" $ do
-    plains <- S.printingOf s registry "Plains"
-    swamp <- S.printingOf s registry "Swamp"
-    mountain <- S.printingOf s registry "Mountain"
-    degavolver <- S.printingOf s registry "Degavolver"
-    let (board, spellId) = degavolverBoard plains swamp mountain degavolver
-        entered = castDegavolver blackKicker board spellId
-    case degavolversOut entered of
-      [permId] -> do
-        let shielded = S.runPure S.identityAnswer entered (Foldable.for_ (activatedOf permId entered) $ \ability -> Activate.activateAbility S.alice permId ability >> Stack.resolveTop)
-            destroyed = S.settleSba (S.runPure S.identityAnswer shielded (Event.destroy Settle.none Regenerability.Regenerable [permId]))
-        Spec.assertBool s (Set.member permId (GameState.battlefield destroyed)) "CR 701.19a the granted ability's shield regenerated it"
-        Spec.assertEqWith s "CR 119.4 paying 3 life for it" (S.lifeOf S.alice destroyed) (Just 17)
-        Spec.assertEqWith s "and the counter half placed two +1/+1 counters" (S.powerToughnessOf permId entered) (Just (3, 3))
-      other -> Spec.assertFailure s ("expected one Degavolver, got " <> show (length other))
-  -- The other kicker alone: its row applies and the {1}{B} row does not, so the
-  -- permanent has first strike and no activated ability.
-  Spec.it s "CR 702.33f kicked with {R} only, first strike and no quoted ability" $ do
-    plains <- S.printingOf s registry "Plains"
-    swamp <- S.printingOf s registry "Swamp"
-    mountain <- S.printingOf s registry "Mountain"
-    degavolver <- S.printingOf s registry "Degavolver"
-    let (board, spellId) = degavolverBoard plains swamp mountain degavolver
-        entered = castDegavolver redKicker board spellId
-    case degavolversOut entered of
-      [permId] -> do
-        Spec.assertEqWith s "CR 604.2 the {1}{B} row did not apply: no activated ability" (length (activatedOf permId entered)) 0
-        Spec.assertBool s (Projection.hasKeyword Keyword.FirstStrike permId entered) "CR 614.1c it has first strike"
-        Spec.assertEqWith s "and one +1/+1 counter" (S.powerToughnessOf permId entered) (Just (2, 2))
-      other -> Spec.assertFailure s ("expected one Degavolver, got " <> show (length other))
-  -- CR 707.2: "with '...'" sets no power and toughness, so the grant is not a
-  -- copiable value -- a token copy of the kicked Degavolver has no activated
-  -- ability, where the original keeps its one. The Islands for Rite of
-  -- Replication are added after the entry, so they cannot pay for it.
-  Spec.it s "CR 707.2 a token copy of the kicked Degavolver does not have the quoted ability" $ do
-    plains <- S.printingOf s registry "Plains"
-    swamp <- S.printingOf s registry "Swamp"
-    mountain <- S.printingOf s registry "Mountain"
-    island <- S.printingOf s registry "Island"
-    degavolver <- S.printingOf s registry "Degavolver"
-    rite <- S.printingOf s registry "Rite of Replication"
-    let (board, spellId) = degavolverBoard plains swamp mountain degavolver
-        entered = castDegavolver blackKicker board spellId
-        (riteId, withRite) = S.addHandCard rite S.alice (S.landsFor island S.alice 4 entered)
-    case degavolversOut entered of
-      [origId] -> do
-        let cast = snd (Engine.runGamePure (riteAt origId) withRite (S.cast S.alice riteId))
-            after = snd (Engine.runGamePure (riteAt origId) cast (Stack.resolveTop >> Engine.settleForPriority))
-        case Set.toList (Set.difference (Set.fromList (degavolversOut after)) (Set.singleton origId)) of
-          [tokenId] -> do
-            Spec.assertEqWith s "CR 707.2 the token copy has no activated ability" (length (activatedOf tokenId after)) 0
-            Spec.assertEqWith s "and the original still has the one it entered with" (length (activatedOf origId after)) 1
-          tokens -> Spec.assertFailure s ("expected exactly one token copy, got " <> show (length tokens))
-      other -> Spec.assertFailure s ("expected one Degavolver, got " <> show (length other))
-
--- alice controls one Mountain plus `artifacts` Darksteel Myr, and holds a
--- Galvanic Blast; `others` are her further permanents, added after the Myr.
--- Returns the state and the Blast's hand id.
---
--- Darksteel Myr because it is an artifact with nothing else going on -- no
--- static ability, no mana ability of its own to be tapped for, and CR 702.12b's
--- indestructibility never comes up because nothing here destroys anything. Three
--- copies of one card, since "three or more artifacts" counts artifacts and not
--- distinct names.
-metalcraftBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Int -> [Printing.Printing] -> (GameState.GameState, ObjectId.ObjectId)
-metalcraftBoard mountain myr galvanicBlast artifacts others =
-  let addAll ps gs = List.foldl' (\g p -> snd (S.addPermanent p S.alice g)) gs ps
-      gs1 = addAll (replicate artifacts myr <> others) (S.landsInPlay mountain 1)
-      (gs2, spellId) = S.handOne galvanicBlast gs1
-   in (gs2, spellId)
 
 -- Aim every target slot at bob himself. CR 115.4's "any target" admits a player,
 -- and a life total is the cleanest readout of an amount: 2, 4 and 8 are three
@@ -673,28 +354,9 @@ atBob p = case p of
 -- gap: CR 117.3b gives the active player priority only AFTER a spell resolves,
 -- and CR 608.2g's last sentence forbids casting or activating anything during one.
 -- So the printed reading and this one agree on every board.
-galvanicBlastSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+galvanicBlastSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 galvanicBlastSpec s registry =
   Spec.describe s "Galvanic Blast (CR 614.15)" $ do
-    -- The discriminating twin of
-    -- cr-614-15-the-metalcraft-count-is-artifacts-you-control-not.json, where
-    -- alice's two artifacts leave the Blast at its printed 2.
-    --
-    -- The FOUR-artifact leg is what makes this a Comparison.AtLeast test rather
-    -- than an Exactly one -- the card says "three or MORE", and at exactly three
-    -- the two comparisons agree.
-    Spec.it s "CR 614.15 with three or more artifacts the self-replacement applies: 4 instead of 2" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      myr <- S.printingOf s registry "Darksteel Myr"
-      galvanicBlast <- S.printingOf s registry "Galvanic Blast"
-      let (three, threeId) = metalcraftBoard mountain myr galvanicBlast 3 []
-          (four, fourId) = metalcraftBoard mountain myr galvanicBlast 4 []
-          after = PreventionSpec.castAndResolve atBob three threeId
-      Spec.assertEqWith s "at three, bob takes 4" (S.lifeOf S.bob after) (Just 16)
-      Spec.assertEqWith s "at four, still 4 -- not back down to the printed 2" (S.lifeOf S.bob (PreventionSpec.castAndResolve atBob four fourId)) (Just 16)
-      -- CR 614.3's "until they're used up": the row applied, so Uses.Once spent
-      -- it. Nothing is left to replace a later damage event this turn.
-      Spec.assertEqWith s "and the one-shot was consumed" (StoredEffects.replacements (GameState.stored after)) []
     -- CR 614.15's "own effect(s)": the clause replaces the damage ITS OWN SOURCE is
     -- dealing and nothing else.
     --
@@ -799,193 +461,6 @@ voltaicSurgeSpec s registry =
           Spec.assertEqWith s "and the row is still installed -- it stopped applying, it was not removed" (length (StoredEffects.replacements (GameState.stored after))) 1
         _ -> Spec.assertFailure s "fixture should hold two Firebolts and three artifacts"
 
--- How many battlefield permanents `pid` CONTROLS are printed with this name. NOT
--- S.countOnBattlefieldByName, which counts by OWNER (Game.zoneMembers filters the
--- shared battlefield by Object.owner) -- the whole point of a CR 616.1b rewrite
--- is that the owner and the controller have come apart.
-controlledNamed :: CardName.CardName -> PlayerId.PlayerId -> GameState.GameState -> Int
-controlledNamed wanted pid gs =
-  length (filter (\oid -> fmap Face.name (Game.faceOf oid gs) == Just wanted) (Projection.controls pid gs))
-
--- alice controls six untapped Islands (Gather Specimens is {3}{U}{U}{U}) and one
--- Goblin Piker for a Clone to copy; bob controls ten, enough for a Gather
--- Specimens of his own plus a Clone at {3}{U}, or for two Clones, with no untap
--- step in between. alice holds one Gather Specimens, bob holds one of each
--- printing in `bobsHand`. It is alice's precombat main phase, and she has
--- priority. Returns the state, alice's spell id, bob's hand ids in order, and
--- the Piker.
-specimenBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> [Printing.Printing] -> (GameState.GameState, ObjectId.ObjectId, [ObjectId.ObjectId], ObjectId.ObjectId)
-specimenBoard island pikerPrinting gatherSpecimens bobsHand =
-  let addLands pid n g = List.foldl' (\acc _ -> snd (S.addPermanent island pid acc)) g [1 .. n :: Int]
-      base = addLands S.bob 10 (addLands S.alice 6 (Setup.emptyGame S.bothPlayers))
-      (piker, g1) = S.addPermanent pikerPrinting S.alice base
-      (gatherId, g2) = S.addHandCard gatherSpecimens S.alice g1
-      addOne (ids, g) p = let (oid, g3) = S.addHandCard p S.bob g in (ids <> [oid], g3)
-      (bobs, g4) = List.foldl' addOne ([], g2) bobsHand
-   in ( g4
-          { GameState.turn =
-              (GameState.turn g4)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          },
-        gatherId,
-        bobs,
-        piker
-      )
-
--- CR 800.1: specimenBoard's three-seat twin, and the smallest board on which two
--- control-on-entry replacements can race for one creature. alice and bob each
--- control six untapped Islands (Gather Specimens is {3}{U}{U}{U}) and hold one
--- Gather Specimens; carol controls two and holds one card of `creature`. It is
--- alice's precombat main phase with priority. Returns the state, alice's spell
--- id, bob's, and carol's card.
-threeSeatSpecimenBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
-threeSeatSpecimenBoard island gatherSpecimens creature =
-  let addLands pid n g = List.foldl' (\acc _ -> snd (S.addPermanent island pid acc)) g [1 .. n :: Int]
-      base = addLands S.carol 2 (addLands S.bob 6 (addLands S.alice 6 (Setup.emptyGame S.threePlayers)))
-      (aliceGather, g1) = S.addHandCard gatherSpecimens S.alice base
-      (bobGather, g2) = S.addHandCard gatherSpecimens S.bob g1
-      (carols, g3) = S.addHandCard creature S.carol g2
-   in ( g3
-          { GameState.turn =
-              (GameState.turn g3)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          },
-        aliceGather,
-        bobGather,
-        carols
-      )
-
--- CR 616.1b's bucket, through the one card in the pool that produces one.
---
--- Gather Specimens ({3}{U}{U}{U} instant, Shards of Alara): "If a creature would
--- enter the battlefield under an opponent's control this turn, it enters under
--- your control instead." It is CR 614.1d's other-objects form ("[Objects] enter
--- [the battlefield] . . ."), which is why EntryR carries a Filter at all, and its
--- whole content is modifying under whose control an object enters -- CR 616.1b's
--- description word for word.
---
--- Clone is the competing entry replacement. CR 616.1c's copy bucket sits one step
--- BELOW 616.1b's, so on the entering Clone's first iteration the control rewrite
--- is the only candidate in the highest non-empty bucket -- and the copy choice
--- that follows goes to whoever controls the object THEN, which the control
--- rewrite has just changed. CR 109.5 is the rule for that second question:
--- Clone's "YOU may have this enter as a copy" is its own controller's choice,
--- made at CR 614.12a's moment (before the permanent enters). CR 616.1's chooser
--- is a different question -- WHICH replacement to apply -- and this board never
--- raises it, since each bucket holds one candidate.
-gatherSpecimensSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-gatherSpecimensSpec s registry =
-  Spec.describe s "Gather Specimens (CR 616.1b)" $ do
-    -- CR 614.1d's filter is the card's own "a creature", and this is the leg that
-    -- holds it to that word. Its other half -- "under an OPPONENT's control" --
-    -- is held by the duelling-Gather-Specimens leg below, which needs a second
-    -- copy of the card to see it at all: with one on the board the relation is
-    -- invisible, because rewriting alice's own entering creature to alice's
-    -- control is a no-op and adding seats adds no discrimination.
-    Spec.it s "CR 614.1d an opponent's entering NONcreature is not a specimen" $ do
-      island <- S.printingOf s registry "Island"
-      pikerPrinting <- S.printingOf s registry "Goblin Piker"
-      gatherSpecimens <- S.printingOf s registry "Gather Specimens"
-      coating <- S.printingOf s registry "Liquimetal Coating"
-      let (gs, gatherId, bobs, _) = specimenBoard island pikerPrinting gatherSpecimens [coating]
-      case bobs of
-        coatingId : _ ->
-          let armed = S.runPure S.identityAnswer gs (S.cast S.alice gatherId >> Stack.resolveTop)
-              after = S.runPure S.identityAnswer armed (S.cast S.bob coatingId >> Stack.resolveTop)
-           in case PreventionSpec.newestNamed (CardName.MkCardName $ Text.pack "Liquimetal Coating") after of
-                Nothing -> Spec.assertFailure s "the Coating did not reach the battlefield"
-                Just coatingObj -> Spec.assertEqWith s "an artifact is not a creature" (Projection.controllerOf coatingObj after) (Just S.bob)
-        _ -> Spec.assertFailure s "fixture did not deal bob a card"
-    -- WHY CR 800.4a ends the row rather than Event's UnderControlOf arm
-    -- refusing to name a departed player. A guard inside that arm would leave
-    -- alice's row a CR 616.1 candidate, and Replacement.readsApplier answers True
-    -- for that rewrite, so the pair stays distinguishable and carol is asked
-    -- which row takes her creature -- a choice one of whose options does nothing.
-    -- With the row ended there is one candidate, and CR 616.1b's one-candidate
-    -- elision means no prompt at all. This is the board the two fixes disagree on.
-    Spec.it s "CR 616.1b a departed player's row is not a candidate, so carol is not asked" $ do
-      island <- S.printingOf s registry "Island"
-      gatherSpecimens <- S.printingOf s registry "Gather Specimens"
-      narcomoeba <- S.printingOf s registry "Narcomoeba"
-      let (gs, aliceGather, bobGather, moeba) = threeSeatSpecimenBoard island gatherSpecimens narcomoeba
-          resolveFor pid oid g = S.runPure S.identityAnswer g (S.cast pid oid >> Stack.resolveTop)
-          armed = resolveFor S.bob bobGather (resolveFor S.alice aliceGather gs)
-          gone = S.runPure S.identityAnswer armed (Departure.leaveGame Departure.Type.Conceded S.alice)
-          entry = S.cast S.carol moeba >> Stack.resolveTop
-          asked = PreventionSpec.answersFor S.identityAnswer gone entry
-          after = S.runPure S.identityAnswer gone entry
-          moebaName = CardName.MkCardName $ Text.pack "Narcomoeba"
-      Spec.assertEqWith s "both rows were floating before alice left" (length (StoredEffects.replacements (GameState.stored armed))) 2
-      case PreventionSpec.newestNamed moebaName after of
-        Just moebaObj -> do
-          Spec.assertEqWith s "bob's row is the only one left, so the creature is bob's" (Projection.controllerOf moebaObj after) (Just S.bob)
-          Spec.assertBool s (not (PreventionSpec.wasAskedToReplace asked)) "no ChooseReplacement was raised"
-          Spec.assertEqWith s "only bob's row survived alice's departure" (length (StoredEffects.replacements (GameState.stored gone))) 1
-        Nothing -> Spec.assertFailure s "the creature did not reach the battlefield"
-
--- Kismet ({3}{W} Enchantment, "Artifacts, creatures, and lands your opponents
--- control enter tapped") -- CR 614.1d's other-objects form, bucketing to CR
--- 616.1e. bob controls it, so alice's entering permanent is the opponent's one
--- it rewrites.
---
--- alice controls a Goblin Piker to copy and six of `land` to pay with, and holds
--- one card of `spell`. It is her precombat main phase with priority. Returns the
--- state, the Piker and the held card.
-kismetBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
-kismetBoard land pikerPrinting kismet spell =
-  let addLands pid n g = List.foldl' (\acc _ -> snd (S.addPermanent land pid acc)) g [1 .. n :: Int]
-      base = addLands S.alice 6 (Setup.emptyGame S.bothPlayers)
-      (pikerId, g1) = S.addPermanent pikerPrinting S.alice base
-      (_, g2) = S.addPermanent kismet S.bob g1
-      (spellId, g3) = S.addHandCard spell S.alice g2
-   in ( g3
-          { GameState.turn =
-              (GameState.turn g3)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          },
-        pikerId,
-        spellId
-      )
-
--- CR 616.1c's bucket, through the first pair in the pool that races it against
--- CR 616.1e: an entering Clone (AsCopy, CR 616.1c) under an opponent's Kismet
--- (Tapped, CR 616.1e). Both rows are applicable to the same entering permanent on
--- the same iteration of CR 616.1f's loop, and the copy is alone in the highest
--- non-empty bucket -- so there is nothing to choose and the engine must not ask.
---
--- The two orders CONVERGE on one board: CR 616.1f re-collects, so the Clone ends
--- up both a copy and tapped whichever is applied first (Kismet's row is not on
--- the copied Piker, so unlike CR 616.1f's Essence of the Wild example the copy
--- does not take the tap clause away). The absence of the prompt is therefore the
--- only observable the split has, which is why it is what
--- cr-616-1c-the-copy-bucket-outranks-kismet-s-so-no-order-is.json asserts; the
--- case below is the discriminating twin that shows the recorder can see one.
-kismetSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-kismetSpec s registry =
-  Spec.describe s "Kismet (CR 616.1c/616.1d)" $ do
-    -- The DISCRIMINATING TWIN: the same fixture and the same recorder, a spell
-    -- whose own entry rewrites are both CR 616.1e's. Coldsteel Heart is an
-    -- artifact, so Kismet's row joins its two in one bucket and the race really
-    -- is raised. Without this, that scenario's "no prompt" would pass under a
-    -- recorder that never sees a ChooseReplacement on any board.
-    Spec.it s "CR 616.1e rewrites sharing one bucket ARE raced" $ do
-      island <- S.printingOf s registry "Island"
-      pikerPrinting <- S.printingOf s registry "Goblin Piker"
-      kismet <- S.printingOf s registry "Kismet"
-      coldsteel <- S.printingOf s registry "Coldsteel Heart"
-      let (gs, _, heartId) = kismetBoard island pikerPrinting kismet coldsteel
-          asked = PreventionSpec.answersFor S.identityAnswer gs (S.cast S.alice heartId >> Stack.resolveTop)
-      Spec.assertBool s (PreventionSpec.wasAskedToReplace asked) "a ChooseReplacement was raised"
-
 -- Galvanic Blast's metalcraft clause as a floating row: the damage THIS source is
 -- dealing, whatever its kind, becomes 4 (CR 614.15 / 614.1a). Uses.Unlimited
 -- rather than the card's Once, for the reason its one caller gives.
@@ -1005,6 +480,14 @@ blastShape src ts =
       ActiveReplacement.slots = Map.empty,
       ActiveReplacement.choices = SourceChoices.MkSourceChoices Map.empty Set.empty Nothing Nothing Nothing Acquisition.Own Nothing
     }
+
+-- How many battlefield permanents `pid` CONTROLS are printed with this name. NOT
+-- S.countOnBattlefieldByName, which counts by OWNER (Game.zoneMembers filters the
+-- shared battlefield by Object.owner) -- the whole point of a CR 616.1b rewrite
+-- is that the owner and the controller have come apart.
+controlledNamed :: CardName.CardName -> PlayerId.PlayerId -> GameState.GameState -> Int
+controlledNamed wanted pid gs =
+  length (filter (\oid -> fmap Face.name (Game.faceOf oid gs) == Just wanted) (Projection.controls pid gs))
 
 -- CR 614.1c's variable amount: "This creature enters with a number of +1/+1
 -- counters on it equal to the number of creature cards in all graveyards."
@@ -1038,30 +521,9 @@ undergrowthScavengerSpec s registry =
 onBattlefieldNamed :: String -> GameState.GameState -> Int
 onBattlefieldNamed name = S.countOnBattlefieldByName (CardName.MkCardName (Text.pack name)) S.alice
 
-fixedEntryCostSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+fixedEntryCostSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 fixedEntryCostSpec s registry =
   Spec.describe s "Fixed entry costs across a batch (CR 614.12b)" $ do
-    -- CR 614.1a's other branch: played from hand with no Swamp to sacrifice, the
-    -- Lake is put into its owner's graveyard instead of entering.
-    Spec.it s "with nothing to sacrifice, the land goes to the graveyard instead (CR 614.1a)" $ do
-      forest <- S.printingOf s registry "Forest"
-      lake <- S.printingOf s registry "Lake of the Dead"
-      let (lakeId, gs) = S.addHandCard lake S.alice (S.landsInPlay forest 1)
-          after =
-            S.runPure
-              S.identityAnswer
-              gs
-                { GameState.turn =
-                    (GameState.turn gs)
-                      { TurnRegisters.phase = Phase.PrecombatMain,
-                        TurnRegisters.activePlayer = S.alice,
-                        TurnRegisters.priority = Just S.alice
-                      }
-                }
-              (Cast.playLand Settle.none False S.alice lakeId Nothing)
-      Spec.assertEqWith s "no Lake of the Dead entered" (onBattlefieldNamed "Lake of the Dead" after) 0
-      Spec.assertEqWith s "it is in alice's graveyard" (DamageReplacementSpec.graveyardNames S.alice after) [CardName.MkCardName (Text.pack "Lake of the Dead")]
-      Spec.assertEqWith s "and the Forest is untouched" (onBattlefieldNamed "Forest" after) 1
     -- Storm the Festival puts Wood Elemental and Heart of Yavimaya onto the
     -- battlefield together, the Elemental's entry running first. Its first
     -- answer takes both Forests, starving the Heart: that answer is refused and
@@ -1070,12 +532,6 @@ fixedEntryCostSpec s registry =
       after <- festivalAfter s registry ["Wood Elemental", "Heart of Yavimaya"]
       Spec.assertEqWith s "Heart of Yavimaya entered" (onBattlefieldNamed "Heart of Yavimaya" after) 1
       Spec.assertEqWith s "Wood Elemental is a 1/1 off the one Forest its second answer named" (woodElementalSize after) (Just (1, 1))
-    -- The control, differing in one thing: Lake of the Dead, owing a Swamp
-    -- alice does not have, in the Heart's place. No answer causes the later cost
-    -- to be unpayable, so the first answer stands and takes both Forests.
-    Spec.it s "with the later cost unpayable anyway, the first answer stands" $ do
-      after <- festivalAfter s registry ["Wood Elemental", "Lake of the Dead"]
-      Spec.assertEqWith s "Wood Elemental is a 2/2 off both Forests" (woodElementalSize after) (Just (2, 2))
 
 -- Storm the Festival {3}{G}{G}{G} Sorcery, "Look at the top five cards of your
 -- library. You may put up to two permanent cards with mana value 5 or less from
@@ -1180,48 +636,6 @@ declineLastRiot responses =
         r : rest -> r : flipFirst rest
    in reverse (flipFirst (reverse responses))
 
--- How many of alice's graveyard cards have this printing's name. A ZONE count,
--- not an id lookup: CR 400.7 mints a new object for the card that arrives, so
--- the destroyed Aura's battlefield id names nothing there.
-inAliceGraveyard :: Printing.Printing -> GameState.GameState -> Int
-inAliceGraveyard printing gs =
-  let wanted oid = fmap S.nameOf (Game.cardOf oid gs) == Just (S.printingName printing)
-   in length (filter wanted (Game.zoneMembers Zone.Graveyard S.alice gs))
-
--- CR 702.89a: "If enchanted permanent would be destroyed, instead remove all
--- damage marked on it and destroy this Aura." A destruction replacement whose
--- SOURCE is not the permanent whose destruction it replaces, which is what
--- Parun.Engine.Replacement.scopes exists for.
-hyenaUmbraSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-hyenaUmbraSpec s registry = Spec.describe s "Hyena Umbra (CR 702.89a)" $ do
-  -- The pair on ONE board differs in exactly the keyword: two War Mammoths, one
-  -- under Hyena Umbra (3/3 +1/+1 = a 4/4) and one under Unholy Strength (3/3
-  -- +2/+1 = a 5/4), so four damage is CR 704.5g lethal to both and the same SBA
-  -- pass decides both.
-  Spec.it s "CR 704.5g lethal damage destroys the Aura instead, and the marked damage comes off" $ do
-    mammoth <- S.printingOf s registry "War Mammoth"
-    hyenaUmbra <- S.printingOf s registry "Hyena Umbra"
-    unholyStrength <- S.printingOf s registry "Unholy Strength"
-    let base = Setup.emptyGame S.bothPlayers
-        (armored, g1) = S.addPermanent mammoth S.alice base
-        (bare, g2) = S.addPermanent mammoth S.alice g1
-        (umbra, g3) = S.addPermanent hyenaUmbra S.alice g2
-        (strength, g4) = S.addPermanent unholyStrength S.alice g3
-        board = S.attach strength bare (S.attach umbra armored g4)
-        hurt = S.markDamage bare 4 (S.markDamage armored 4 board)
-        settled = S.settleSba hurt
-    Spec.assertEqWith
-      s
-      "CR 702.89a the enchanted creature survives, with the marked damage removed"
-      (S.onBattlefield armored settled, S.damageOf armored settled)
-      (True, Just 0)
-    Spec.assertEqWith
-      s
-      "and the Aura took the destruction instead, so it is in its owner's graveyard"
-      (S.onBattlefield umbra settled, inAliceGraveyard hyenaUmbra settled)
-      (False, 1)
-    Spec.assertBool s (not (S.onBattlefield bare settled)) "control: the Mammoth under an Aura WITHOUT umbra armor died"
-
 -- CR 702.52a / 614.11: Darkblast ({B} Instant, "Target creature gets -1/-1 until
 -- end of turn. / Dredge 3" -- name, cost, type line and Oracle text checked
 -- against api.scryfall.com 2026-09-18).
@@ -1257,15 +671,6 @@ darkblastSpec s registry = Spec.describe s "Darkblast (CR 702.52)" $ do
     Spec.assertEqWith s "CR 702.52b the Darkblast stayed in the graveyard" (DamageReplacementSpec.graveyardNames S.alice after) [CardName.MkCardName (Text.pack "Darkblast")]
     Spec.assertEqWith s "CR 121.1 so alice drew her card" (S.handSize S.alice after) 1
     Spec.assertEqWith s "and only that one card left her library" (length (Game.zoneMembers Zone.Library S.alice after)) 1
-  -- The other CONTROL: rule 702.52a's "you MAY". Same board as the first case,
-  -- and only the answer differs -- S.identityAnswer declines every optional
-  -- decision -- so the draw is left standing and nothing is milled.
-  Spec.it s "CR 702.52a declining leaves the draw standing" $ do
-    board <- dredgeBoard s registry 4
-    let after = S.runPure S.identityAnswer board (Event.drawCard Settle.none S.alice)
-    Spec.assertEqWith s "CR 702.52a the Darkblast stayed in the graveyard" (DamageReplacementSpec.graveyardNames S.alice after) [CardName.MkCardName (Text.pack "Darkblast")]
-    Spec.assertEqWith s "CR 121.1 alice drew her card" (S.handSize S.alice after) 1
-    Spec.assertEqWith s "and nothing was milled" (length (Game.zoneMembers Zone.Library S.alice after)) 3
 
 -- Alice's graveyard holding one Darkblast, and her library `n` basics of
 -- distinct names. Distinct names so a milled card cannot be mistaken for

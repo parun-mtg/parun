@@ -1,0 +1,105 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "War Mammoth",
+            "damage": 4,
+            "label": "armored"
+          },
+          {
+            "card": "War Mammoth",
+            "damage": 4,
+            "label": "bare"
+          },
+          {
+            "attached": "armored",
+            "card": "Hyena Umbra",
+            "label": "umbra"
+          },
+          {
+            "attached": "bare",
+            "card": "Unholy Strength",
+            "label": "strength"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.89a Hyena Umbra's destruction replacement spares its creature, and the marked damage comes off (CR 704.5g)",
+  "note": "Two War Mammoths, one under Hyena Umbra (3/3 +1/+1 = a 4/4) and one under Unholy Strength (3/3 +2/+1 = a 5/4); four damage is lethal to both in the same CR 704.5g pass. The armored Mammoth survives with the damage removed and the Aura is destroyed instead; the control Mammoth, under an Aura without umbra armor, dies.",
+  "timeline": [
+    {
+      "check": {
+        "Damage": {
+          "damage": 0,
+          "object": "$armored"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Hyena Umbra",
+            "War Mammoth#2",
+            "Unholy Strength"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "War Mammoth",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Hyena Umbra",
+          "count": 0,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
