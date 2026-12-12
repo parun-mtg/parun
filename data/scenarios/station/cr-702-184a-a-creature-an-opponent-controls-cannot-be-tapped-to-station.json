@@ -1,0 +1,49 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Lumen-Class Frigate",
+            "label": "frigate",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Blind-Spot Giant",
+            "label": "giant",
+            "ready": true
+          }
+        ],
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.184a a creature an opponent controls cannot be tapped to station",
+  "note": "Three seats, so the creature that would pay the cost belongs to a player who is neither the stationing player nor the only other one. Alice's own Blind-Spot Giant under the same Frigate is offered in the sorcery scenario, so the empty offer here is the control clause and not a missing card.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
