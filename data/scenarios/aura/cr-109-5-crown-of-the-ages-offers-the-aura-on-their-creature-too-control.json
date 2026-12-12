@@ -1,8 +1,10 @@
 {
+  "description": "CR 109.5 control: Crown of the Ages, which asks only that the Aura be on a creature, targets the Aura on bob's creature",
+  "note": "The same board as Miracle Worker's, one Aura and two cards: the Crown takes the Aura on bob's Piker that the Worker refuses. An activation naming an illegal target is reversed and fails the run, so the ability on the stack is the offer.",
   "board": {
-    "active": "alice",
     "seats": [
       {
+        "name": "alice",
         "battlefield": [
           {
             "card": "Mountain",
@@ -40,138 +42,136 @@
             "ready": true
           },
           {
-            "attached": "mine1",
             "card": "Unholy Strength",
-            "label": "on-mine1"
+            "label": "on-mine1",
+            "attached": "mine1"
           },
           {
-            "attached": "mine2",
             "card": "Unholy Strength",
-            "label": "on-mine2"
+            "label": "on-mine2",
+            "attached": "mine2"
           },
           {
-            "attached": "mtn",
             "card": "Consecrate Land",
-            "label": "on-land"
+            "label": "on-land",
+            "attached": "mtn"
           },
           {
-            "attached": "theirs",
             "card": "Unholy Strength",
-            "label": "on-theirs"
+            "label": "on-theirs",
+            "attached": "theirs"
           },
           {
             "card": "Crown of the Ages",
             "label": "src",
             "ready": true
           }
-        ],
-        "name": "alice"
+        ]
       },
       {
+        "name": "bob",
         "battlefield": [
           {
             "card": "Goblin Piker",
             "label": "theirs",
             "ready": true
           }
-        ],
-        "name": "bob"
+        ]
       }
     ],
+    "active": "alice",
     "step": "PrecombatMain"
   },
-  "description": "CR 109.5 control: Crown of the Ages, which asks only that the Aura be on a creature, targets the Aura on bob's creature",
-  "note": "The same board as Miracle Worker's, one Aura and two cards: the Crown takes the Aura on bob's Piker that the Worker refuses. An activation naming an illegal target is reversed and fails the run, so the ability on the stack is the offer.",
   "timeline": [
     {
+      "turn": 1,
+      "step": "PrecombatMain",
       "player": "alice",
       "refuse": {
         "Activate": {
-          "ability": 0,
-          "mana": [
-            "$m0",
-            "$m1",
-            "$m2",
-            "$m3",
-            null
-          ],
           "object": "$src",
+          "ability": 0,
           "targets": [
             "$on-land"
-          ]
-        }
-      },
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Activate": {
-          "ability": 0,
+          ],
           "mana": [
             "$m0",
             "$m1",
             "$m2",
             "$m3",
             null
-          ],
-          "object": "$src",
-          "targets": [
-            "$on-theirs"
           ]
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Activate": {
+          "object": "$src",
+          "ability": 0,
+          "targets": [
+            "$on-theirs"
+          ],
+          "mana": [
+            "$m0",
+            "$m1",
+            "$m2",
+            "$m3",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "View": {
+          "of": "Stack",
           "is": [
             "ability of $src"
-          ],
-          "of": "Stack"
+          ]
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
-      "do": "Pass",
-      "player": "alice",
+      "turn": 1,
       "step": "PrecombatMain",
-      "turn": 1
+      "player": "alice",
+      "do": "Pass"
     },
     {
-      "do": "Pass",
+      "turn": 1,
+      "step": "PrecombatMain",
       "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
+      "do": "Pass"
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseAttachment",
           "with": "$mine1"
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "View": {
-          "is": "$mine1",
+          "of": "AttachedTo",
           "object": "$on-theirs",
-          "of": "AttachedTo"
+          "is": "$mine1"
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     }
   ]
 }

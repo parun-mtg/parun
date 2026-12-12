@@ -1,0 +1,107 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "m0",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m2",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m3",
+            "ready": true
+          },
+          {
+            "card": "War Mammoth",
+            "label": "mammoth",
+            "ready": true
+          },
+          {
+            "card": "Aether Storm",
+            "label": "storm"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Nyxborn Rollicker",
+            "label": "rollicker"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "plain"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.103d / 601.3a: Aether Storm leaves the bestow candidate and takes the printed one away",
+  "note": "Creature spells can't be cast (CR 601.3a), and the bestow candidate is an Aura spell. Offered, the Rollicker is the only card castable from the hand (the plain Goblin Piker is not), and its only candidate is the bestow cost, which reaches the stack as an Enchantment; the Mammoth is the one creature, so its target is bound unasked. With Aether Storm gone the printed cast is the --control scenario above.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $rollicker",
+            "Activate $storm",
+            "ActivateManaAbility $m0",
+            "ActivateManaAbility $m1",
+            "ActivateManaAbility $m2",
+            "ActivateManaAbility $m3"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$m0",
+            "$m1",
+            null
+          ],
+          "object": "$rollicker"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Types": {
+          "object": "Nyxborn Rollicker",
+          "types": [
+            "Enchantment"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

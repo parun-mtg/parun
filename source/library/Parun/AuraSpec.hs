@@ -32,18 +32,14 @@ import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
-import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Cost as Cost
-import qualified Parun.Engine.EndEffect as EndEffect
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Record as Event
@@ -63,7 +59,6 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
-import qualified Parun.Types.Action as Action.Type
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AttachTarget as AttachTarget
 import qualified Parun.Types.CandidateCost as CandidateCost
@@ -90,7 +85,6 @@ import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Protection as Protection
@@ -1124,7 +1118,6 @@ spec s registry = Spec.describe s "Parun.Engine.Aura" $ do
   unattachableSpec s registry
   reattachSpec s registry
   auraGraftSpec s registry
-  miracleWorkerSpec s registry
   enchantPlayerSpec s registry
   replenishSpec s registry
   crimeSpec s registry
@@ -1136,17 +1129,6 @@ spec s registry = Spec.describe s "Parun.Engine.Aura" $ do
   animateDeadSpec s registry
   groupAttachSpec s registry
   auraSwapSpec s registry
-
--- Answers every target slot with one fixed recipient, deferring everything else
--- to S.identityAnswer. aimAt above does the same for a Pool.Permanents slot
--- only, because it hard-codes Recipient.ToObject; these cases mix a
--- Pool.Creatures slot (Unholy Strength's enchant) with a Pool.Permanents one
--- (Crown of the Ages' "target Aura"), and a recipient tagged for the wrong pool
--- is not in the legal set at all.
-aimRecipient :: Recipient.Recipient -> Prompt.Prompt r -> r
-aimRecipient recipient p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton recipient)) sets
-  _ -> S.identityAnswer p
 
 -- Answers Prompt.ChooseAttachment with one fixed object -- the destination an
 -- attach-moving effect picks on resolution (CR 701.3a). Discriminating where
@@ -1300,54 +1282,8 @@ reattachSpec s registry = Spec.describe s "Reattach" $ do
 -- which is the backstop for a card that does NOT say it: the Crown offers a
 -- creature its Aura may not enchant and the move then fails, where Aura Graft may
 -- not offer one at all. The pair of cards is what keeps the two apart.
-auraGraftSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+auraGraftSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 auraGraftSpec s registry = Spec.describe s "AuraGraft" $ do
-  -- "target Aura THAT'S ATTACHED TO A PERMANENT" (CR 601.2c), spelled
-  -- `And [HasSubtype Aura, AttachedTo (And [])]` -- the TRIVIAL nest, which is
-  -- what makes "attached to a permanent" fall out of the general atom: the host
-  -- view is filled only for an object on the battlefield (CR 110.1), so the nest
-  -- has nothing left to say. Three boundaries at once,
-  -- all four Auras on one board: an Aura on a noncreature permanent is in --
-  -- which is what makes the trivial nest wider than the Crown's
-  -- `AttachedTo (HasCardType Creature)` --
-  -- an Aura on a PLAYER is out (CR 303.4: an Aura is attached to "an object or
-  -- player", and only one of those is a permanent), and an unattached one is
-  -- out.
-  --
-  -- The Aura on a land is hand-built, as the Crown's own filter test above
-  -- hand-builds one: CR 704.5m would bury it on the next state-based-action
-  -- pass, so no sequence of card plays leaves one standing to be targeted.
-  Spec.it s "CR 601.2c Aura Graft targets an Aura on any permanent, where Crown of the Ages needs one on a creature" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    unholyStrength <- S.printingOf s registry "Unholy Strength"
-    curse <- S.printingOf s registry "Curse of Death's Hold"
-    crown <- S.printingOf s registry "Crown of the Ages"
-    auraGraft <- S.printingOf s registry "Aura Graft"
-    let base = Setup.emptyGame S.bothPlayers
-        (creature, g1) = S.addPermanent piker S.alice base
-        (land, g2) = S.addPermanent mountain S.alice g1
-        (onCreature, g3) = S.addPermanent unholyStrength S.alice g2
-        (onLand, g4) = S.addPermanent unholyStrength S.alice g3
-        (loose, g5) = S.addPermanent unholyStrength S.alice g4
-        (onPlayer, g6) = S.addPermanent curse S.alice g5
-        (crownId, g7) = S.addPermanent crown S.alice g6
-        (gs, graft) = S.handOne auraGraft g7
-        attached =
-          S.attachTo onPlayer (Recipient.ToPlayer S.bob) $
-            S.attach onLand land (S.attach onCreature creature gs)
-        graftOffers oid = fmap (Set.member (Recipient.ToObject oid) . (\theSlot -> Target.legalRecipients StackObjectKind.Spell (Just S.alice) graft theSlot attached)) (S.spellTargetSlot auraGraft)
-        crownOffers oid = fmap (Set.member (Recipient.ToObject oid) . (\theSlot -> Target.legalRecipients StackObjectKind.Spell (Just S.alice) crownId theSlot attached)) (activatedTargetSlot crown)
-    Spec.assertEqWith s "an Aura on a creature is a legal target" (graftOffers onCreature) (Just True)
-    Spec.assertEqWith s "and so is one on a land" (graftOffers onLand) (Just True)
-    -- The pair that makes the trivial nest do work the Crown's creature nest
-    -- cannot: one board, one Aura, two cards, two answers.
-    Spec.assertEqWith s "which Crown of the Ages will not have" (crownOffers onLand) (Just False)
-    Spec.assertEqWith s "an Aura on a PLAYER is not attached to a permanent" (graftOffers onPlayer) (Just False)
-    Spec.assertEqWith s "nor is an unattached one" (graftOffers loose) (Just False)
-    -- Not vacuous: the Graft's own slot rejects a permanent that is not an Aura
-    -- at all on the very board where it accepts three that are.
-    Spec.assertEqWith s "and a plain creature is not an Aura" (graftOffers creature) (Just False)
   -- The window CR 704.3 leaves open between a host leaving and the pass that
   -- buries the Aura (CR 704.5m): the attachment is still recorded, and it
   -- still names an object, but that object is no longer on the battlefield --
@@ -1372,98 +1308,6 @@ auraGraftSpec s registry = Spec.describe s "AuraGraft" $ do
     -- still holds names an id nothing on the battlefield answers to.
     Spec.assertBool s (Maybe.isJust (Game.lookupObject aura bounced >>= Object.attachedTo)) "the Aura is still attached to the old id"
     Spec.assertEqWith s "but it is no longer attached to a PERMANENT" (offers bounced) (Just False)
-
--- Miracle Worker, "{T}: Destroy target Aura attached to a creature you control",
--- which is the first card in the pool whose attachment narrowing COMPOSES with a
--- quality: `And [HasSubtype Aura, AttachedTo (And [HasCardType Creature,
--- HeldBy Controller You])]`. No nullary atom expresses it, which is what the general
--- Filter.AttachedTo is for.
---
--- CR 109.5 is the rule the composition rests on: "you" inside the nest is the
--- player who ACTIVATED the ability, not the host's own controller and not the
--- Aura's, so the nest is evaluated against the host's view and the OUTER context.
-miracleWorkerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-miracleWorkerSpec s registry = Spec.describe s "MiracleWorker" $ do
-  -- The target slot, read off the printed ability. BOTH Auras are alice's and both
-  -- hosts are creatures, so the only axis that varies is the HOST's controller --
-  -- which is what rules out the misreading "an Aura YOU control", under which the
-  -- two answers would agree. Crown of the Ages asks the same question without the
-  -- control conjunct and offers what the Worker refuses, on the same board, which
-  -- is what rules out a negative passing for an unrelated legality.
-  --
-  -- The Aura on a land is hand-built, as the Crown's and the Graft's own filter
-  -- tests hand-build theirs: CR 704.5m would bury it on the next
-  -- state-based-action pass.
-  Spec.it s "CR 109.5 Miracle Worker offers an Aura on your creature and not one on theirs" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    mountain <- S.printingOf s registry "Mountain"
-    unholyStrength <- S.printingOf s registry "Unholy Strength"
-    crown <- S.printingOf s registry "Crown of the Ages"
-    worker <- S.printingOf s registry "Miracle Worker"
-    let base = Setup.emptyGame S.bothPlayers
-        (mine, g1) = S.addPermanent piker S.alice base
-        (theirs, g2) = S.addPermanent piker S.bob g1
-        (myLand, g3) = S.addPermanent mountain S.alice g2
-        (onMine, g4) = S.addPermanent unholyStrength S.alice g3
-        (onTheirs, g5) = S.addPermanent unholyStrength S.alice g4
-        (onLand, g6) = S.addPermanent unholyStrength S.alice g5
-        (loose, g7) = S.addPermanent unholyStrength S.alice g6
-        (workerId, g8) = S.addPermanent worker S.alice g7
-        (crownId, g9) = S.addPermanent crown S.alice g8
-        board =
-          S.attach onLand myLand $
-            S.attach onTheirs theirs (S.attach onMine mine g9)
-        offers source slotOf oid =
-          fmap
-            (Set.member (Recipient.ToObject oid) . (\theSlot -> Target.legalRecipients StackObjectKind.Spell (Just S.alice) source theSlot board))
-            slotOf
-        workerOffers = offers workerId (activatedTargetSlot worker)
-        crownOffers = offers crownId (activatedTargetSlot crown)
-    Spec.assertEqWith s "an Aura on alice's creature is a legal target" (workerOffers onMine) (Just True)
-    Spec.assertEqWith s "one on bob's creature is not" (workerOffers onTheirs) (Just False)
-    -- The pair that makes the composition do work no nullary atom can: one board,
-    -- one Aura, two cards, two answers.
-    Spec.assertEqWith s "which Crown of the Ages, asking only about creature-ness, will offer" (crownOffers onTheirs) (Just True)
-    -- The CARD TYPE conjunct, on a host alice does control -- so this negative
-    -- cannot be the control conjunct answering again.
-    Spec.assertEqWith s "an Aura on alice's LAND is not on a creature" (workerOffers onLand) (Just False)
-    Spec.assertEqWith s "nor is an unattached Aura attached to anything" (workerOffers loose) (Just False)
-    -- Not vacuous: the slot rejects a permanent that is not an Aura at all on the
-    -- very board where it accepts one that is.
-    Spec.assertEqWith s "and the Worker is not an Aura" (workerOffers workerId) (Just False)
-  -- design.md section 4's whole-card proof: activate the printed ability through
-  -- the real activation path (CR 602.2a), let it resolve, and see the Aura go to
-  -- its owner's graveyard (CR 701.8a). The Aura on bob's creature is the control:
-  -- it sits on the same board and is untouched.
-  Spec.it s "CR 701.8a whole card: Miracle Worker destroys the Aura on her own creature" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    unholyStrength <- S.printingOf s registry "Unholy Strength"
-    worker <- S.printingOf s registry "Miracle Worker"
-    let base = Setup.emptyGame S.bothPlayers
-        (mine, g1) = S.addPermanent piker S.alice base
-        (theirs, g2) = S.addPermanent piker S.bob g1
-        (onMine, g3) = S.addPermanent unholyStrength S.alice g2
-        (onTheirs, g4) = S.addPermanent unholyStrength S.alice g3
-        (workerId, g5) = S.addPermanent worker S.alice g4
-        board =
-          Game.overTurn
-            ( \registers ->
-                registers
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            )
-            (S.attach onTheirs theirs (S.attach onMine mine g5))
-
-    case Face.activatedAbilities (S.combinedFace worker) of
-      [] -> Spec.assertFailure s "Miracle Worker should print one activated ability"
-      ability : _ -> do
-        let activated = snd (Engine.runGamePure (aimAtOffered onMine) board (Activate.activateAbility S.alice workerId ability))
-            after = snd (Engine.runGamePure (aimAtOffered onMine) activated Stack.resolveTop)
-            settled = S.settleSba (S.settleSba after)
-        Spec.assertBool s (not (Set.member onMine (GameState.battlefield settled))) "the Aura on her creature is destroyed"
-        Spec.assertBool s (Set.member onTheirs (GameState.battlefield settled)) "the one on bob's creature is untouched"
-        -- The cost was really paid rather than the activation silently failing.
-        Spec.assertEqWith s "and the Worker is tapped" (fmap Object.tapped (Game.lookupObject workerId settled)) (Just TapState.Tapped)
 
 auraSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 auraSpec s registry = Spec.describe s "Aura" $ do
@@ -1517,74 +1361,6 @@ auraSpec s registry = Spec.describe s "Aura" $ do
         (aura, gs) = S.addPermanent unholyStrength S.alice base
         after = S.settleSba gs
     Spec.assertBool s (not (Set.member aura (GameState.battlefield after))) "never attached, so it falls off immediately"
-  -- CR 303.4c through CR 704.5m, with the illegality coming from a layer-4 card
-  -- type SET rather than from a control change or a death: Song of the Dryads
-  -- makes its host a colorless Forest land (CR 205.1a), and Unholy Strength's
-  -- "Enchant creature" no longer admits it.
-  --
-  -- A gameplay-level reader for the set, which is the point of running it through
-  -- a state-based action rather than reading the projection: the enchant filter
-  -- asks CR 205's question about the host, and the answer moves a card between
-  -- zones. An implementation that ADDED the land type would leave the host a
-  -- creature and Unholy Strength where it is.
-  --
-  -- The pair differs in exactly one thing: which permanent Song of the Dryads is
-  -- attached to. Both boards carry the same two Auras, the same Piker and the same
-  -- Forest, and in both the Song itself stays -- its own "enchant permanent"
-  -- admits a land as readily as a creature, so neither leg can pass by the Song
-  -- falling off instead.
-  Spec.it s "CR 704.5m / 205.1a: a host that stops being a creature buries the Aura enchanting it" $ do
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    unholyStrength <- S.printingOf s registry "Unholy Strength"
-    song <- S.printingOf s registry "Song of the Dryads"
-    let base = S.landsInPlay forest 1
-        landId = case Game.zoneMembers Zone.Battlefield S.alice base of
-          i : _ -> i
-          [] -> ObjectId.MkObjectId 999
-        (creature, withCreature) = S.addPermanent piker S.alice base
-        (aura, withAura) = S.addPermanent unholyStrength S.alice withCreature
-        (songId, withSong) = S.addPermanent song S.alice (S.attach aura creature withAura)
-        -- ToObject rather than S.attach's ToCreature: "enchant permanent" is a
-        -- Pool.Permanents slot, so those are the recipients casting would have
-        -- left, and CR 704.5m's re-check compares against exactly those.
-        songOn host = S.settleSba (S.attachTo songId (Recipient.ToObject host) withSong)
-        onCreature = songOn creature
-        onLand = songOn landId
-    Spec.assertBool s (not (Projection.isCreatureOf creature onCreature)) "the Song made the Piker a land, so it is no longer a creature"
-    Spec.assertBool s (not (Set.member aura (GameState.battlefield onCreature))) "and Unholy Strength, illegally attached, was buried"
-    Spec.assertEqWith s "in its owner's graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice onCreature)) 1
-    Spec.assertBool s (Set.member songId (GameState.battlefield onCreature)) "the Song itself stays: enchant permanent admits a land"
-    Spec.assertBool s (Set.member creature (GameState.battlefield onCreature)) "and the host is still on the battlefield -- it stopped being a creature, it did not die"
-    Spec.assertBool s (Projection.isCreatureOf creature onLand) "the control: with the Song elsewhere the Piker is still a creature"
-    Spec.assertBool s (Set.member aura (GameState.battlefield onLand)) "so Unholy Strength stays attached"
-  -- CR 613.1b / 303.4e: Control Magic's static ability moves control of the
-  -- enchanted creature to the AURA's controller, and leaves the Aura itself alone.
-  Spec.it s "CR 613.1b: Control Magic gives the Aura's controller the creature" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    controlMagic <- S.printingOf s registry "Control Magic"
-    let base = Setup.emptyGame S.bothPlayers
-        (creature, withCreature) = S.addPermanent piker S.bob base
-        (aura, withAura) = S.addPermanent controlMagic S.alice withCreature
-        attached = S.attach aura creature withAura
-    Spec.assertEqWith s "unattached, bob still controls it" (Projection.controllerOf creature withAura) (Just S.bob)
-    Spec.assertEqWith s "attached, alice controls it" (Projection.controllerOf creature attached) (Just S.alice)
-    Spec.assertEqWith s "the Aura's own controller is unchanged" (Projection.controllerOf aura attached) (Just S.alice)
-    Spec.assertBool s (elem creature (Projection.controls S.alice attached)) "and it is in alice's controls"
-    Spec.assertBool s (notElem creature (Projection.controls S.bob attached)) "no longer in bob's"
-  -- CR 704.5m plus layer 2: destroying the Aura reverts control on the next
-  -- projection, because a static ability's effect exists only while its source is
-  -- on the battlefield (CR 604.2).
-  Spec.it s "CR 604.2: removing Control Magic reverts control" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    controlMagic <- S.printingOf s registry "Control Magic"
-    let base = Setup.emptyGame S.bothPlayers
-        (creature, withCreature) = S.addPermanent piker S.bob base
-        (aura, withAura) = S.addPermanent controlMagic S.alice withCreature
-        attached = S.attach aura creature withAura
-        gone = S.runPure S.identityAnswer attached (Event.changeZone Settle.none aura Zone.Graveyard)
-    Spec.assertEqWith s "alice controlled it" (Projection.controllerOf creature attached) (Just S.alice)
-    Spec.assertEqWith s "bob controls it again" (Projection.controllerOf creature gone) (Just S.bob)
   -- CR 604.2 / 613.1b: a control grant under an "as long as" clause takes the
   -- Piker only while the clause holds. The two boards without Confiscate differ
   -- in alice's Forest alone. With it, Confiscate is the NEWER effect, so in
@@ -1654,10 +1430,12 @@ auraSpec s registry = Spec.describe s "Aura" $ do
 -- which Parun.Engine.Target.targetable answers.
 --
 -- Protection is also the pool's one MINTED producer of this restriction (CR
--- 702.16c, CR 702.16d), so the last two cases below come from a keyword rather
--- than from a face, and they are where Parun.Engine.Sba.becomesUnattached's
--- Equipment clause is proved as well as fallsOff's; its Fortification clause is
--- fortificationSpec's.
+-- 702.16c, CR 702.16d), so its cases come from a keyword rather than from a
+-- face; Parun.Engine.Sba.becomesUnattached's Equipment clause is proved by
+-- data/scenarios/aura/'s "CR 702.16c/702.16d" Unstable Shapeshifter board, and
+-- its Fortification clause is fortificationSpec's. What stays here is what a
+-- scenario cannot build: a second White Ward (a placement refuses an Aura the
+-- host is protected from) and a Nemesis whose choice follows the attachment.
 --
 -- Rule 702.16d's ATTACH GATE is not proved here: on the equip and fortify road
 -- the ability's source is the attaching permanent itself, so a black Equipment
@@ -1672,55 +1450,6 @@ auraSpec s registry = Spec.describe s "Aura" $ do
 -- fortificationSpec's is its Fortification half.
 attachRestrictionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 attachRestrictionSpec s registry = Spec.describe s "AttachRestriction" $ do
-  -- CR 301.5b's last sentence, at the MOVE: "if an effect attempts to attach an
-  -- Equipment to an object that can't be equipped by it, the Equipment doesn't
-  -- move." The equip ability targets legally either way, so the two runs differ
-  -- in exactly one thing -- which creature the target slot names -- and the
-  -- Piker run is the positive control that says the board, the mana and the
-  -- ability all work.
-  Spec.it s "CR 301.5b whole cards: Bonesplitter equips the Piker and fails to move onto Goblin Brawler" $ do
-    island <- S.printingOf s registry "Island"
-    piker <- S.printingOf s registry "Goblin Piker"
-    brawler <- S.printingOf s registry "Goblin Brawler"
-    bonesplitter <- S.printingOf s registry "Bonesplitter"
-    let base0 = S.landsInPlay island 1
-        (pikerId, base1) = S.addPermanent piker S.alice base0
-        (brawlerId, base2) = S.addPermanent brawler S.alice base1
-        (splitterId, base3) = S.addPermanent bonesplitter S.alice base2
-        ready =
-          base3
-            { GameState.turn =
-                (GameState.turn base3)
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            }
-        -- From the PROJECTION, not the face: Bonesplitter declares CR 702.6a's
-        -- keyword and prints no activated ability of its own.
-        equip = case Projection.abilitiesOf splitterId ready of
-          ability : _ -> Just ability
-          [] -> Nothing
-    case equip of
-      Nothing -> Spec.assertFailure s "Bonesplitter should offer rule 702.6a's minted equip ability"
-      Just ability -> do
-        let run victim =
-              snd
-                ( Engine.runGamePure
-                    (aimRecipient (Recipient.ToCreature victim))
-                    (snd (Engine.runGamePure (aimRecipient (Recipient.ToCreature victim)) ready (Activate.activateAbility S.alice splitterId ability)))
-                    Stack.resolveTop
-                )
-            ontoPiker = run pikerId
-            ontoBrawler = run brawlerId
-        Spec.assertEqWith s "before: a plain 2/1 Piker" (S.powerToughnessOf pikerId ready) (Just (2, 1))
-        Spec.assertEqWith s "before: a plain 2/2 Brawler" (S.powerToughnessOf brawlerId ready) (Just (2, 2))
-        -- CR 303.4/301.5's destination limit, at gameplay level: the +2/+0 never
-        -- arrives, because the Equipment never moved.
-        Spec.assertEqWith s "CR 301.5b: the Brawler is still a 2/2" (S.powerToughnessOf brawlerId ontoBrawler) (Just (2, 2))
-        Spec.assertEqWith s "and the Bonesplitter is still unattached" (fmap Object.attachedTo (Game.lookupObject splitterId ontoBrawler)) (Just Nothing)
-        -- The positive control on the same board: nothing about the equip
-        -- ability, the mana or the target slot is broken.
-        Spec.assertEqWith s "the Piker it CAN equip is a 4/1" (S.powerToughnessOf pikerId ontoPiker) (Just (4, 1))
-        Spec.assertEqWith s "with the Bonesplitter on it (CR 701.3a)" (fmap Object.attachedTo (Game.lookupObject splitterId ontoPiker)) (Just (Just (Recipient.ToCreature pikerId)))
   -- CR 702.16n's "this Aura" form and its last sentence, on a pair of boards
   -- differing only in a second White Ward. Placed by hand, since CR 702.16b
   -- and CR 702.16c keep a second Ward from being cast or attached onto a
@@ -1738,44 +1467,6 @@ attachRestrictionSpec s registry = Spec.describe s "AttachRestriction" $ do
         afterPaired = S.settleSba paired
     Spec.assertBool s (not (S.onBattlefield firstWard afterPaired) && not (S.onBattlefield secondWard afterPaired)) "CR 702.16n: each Ward's protection from white buries the other"
     Spec.assertBool s (S.onBattlefield firstWard afterAlone) "and a lone Ward stays on the creature it protects"
-  -- CR 607.2d's "the chosen color" read in the GRANTER's frame: Cho-Manno's
-  -- Blessing's choice, not the Piker's, which has none. A pair of boards
-  -- differing only in that choice, with a white and a black Aura beside the
-  -- white Blessing, so each choice buries exactly one of them and the white one
-  -- also needs CR 702.16n's "this Aura". The stamp stands in for the entry
-  -- choice, whose road Parun.ColorSpec's Gauntlet of Power case proves.
-  Spec.it s "CR 702.16n whole cards: Cho-Manno's Blessing buries the Aura of the colour it chose, and spares itself" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    blessing <- S.printingOf s registry "Cho-Manno's Blessing"
-    pacifism <- S.printingOf s registry "Pacifism"
-    strength <- S.printingOf s registry "Unholy Strength"
-    let (host, base1) = S.addPermanent piker S.alice S.threePlayerGame
-        (blessingId, base2) = S.addPermanent blessing S.alice base1
-        (pacifismId, base3) = S.addPermanent pacifism S.alice (S.attach blessingId host base2)
-        (strengthId, base4) = S.addPermanent strength S.alice (S.attach pacifismId host base3)
-        wearing = S.attach strengthId host base4
-        chose color = S.settleSba (wearing {GameState.objects = Map.adjust (\o -> o {Object.chosenColors = Map.singleton Acquisition.Own (Set.singleton color)}) blessingId (GameState.objects wearing)})
-        standing gs = (S.onBattlefield blessingId gs, S.onBattlefield pacifismId gs, S.onBattlefield strengthId gs)
-    Spec.assertEqWith s "CR 607.2d / 704.5m: the Blessing that chose black buries Unholy Strength alone" (standing (chose Color.Black)) (True, True, False)
-    Spec.assertEqWith s "CR 702.16n: the one that chose white buries Pacifism and spares itself" (standing (chose Color.White)) (True, False, True)
-  -- CR 702.16p's "already attached" as CR 613.7e's timestamp: four white Auras
-  -- on alice's Piker, placed in stamp order -- alice's Pacifism, bob's, bob's
-  -- Blessing, bob's second Pacifism. Placed by hand, since CR 702.16p keeps the
-  -- last from becoming attached at all. bob's Blessing on alice's creature
-  -- separates "you control" from the host's controller.
-  Spec.it s "CR 702.16p whole cards: Benevolent Blessing spares only its controller's Auras attached before it" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    blessing <- S.printingOf s registry "Benevolent Blessing"
-    pacifism <- S.printingOf s registry "Pacifism"
-    let (host, base1) = S.addPermanent piker S.alice S.threePlayerGame
-        (alices, base2) = S.addPermanent pacifism S.alice base1
-        (earlier, base3) = S.addPermanent pacifism S.bob (S.attach alices host base2)
-        (blessingId, base4) = S.addPermanent blessing S.bob (S.attach earlier host base3)
-        (later, base5) = S.addPermanent pacifism S.bob (S.attach blessingId host base4)
-        wearing = S.attach later host base5
-        after = S.settleSba (wearing {GameState.objects = Map.adjust (\o -> o {Object.chosenColors = Map.singleton Acquisition.Own (Set.singleton Color.White)}) blessingId (GameState.objects wearing)})
-    Spec.assertEqWith s "CR 702.16p: the Blessing and bob's Pacifism attached before it stay, and the one attached after is buried" (S.onBattlefield blessingId after, S.onBattlefield earlier after, S.onBattlefield later after) (True, True, False)
-    Spec.assertBool s (not (S.onBattlefield alices after)) "and alice's Pacifism is buried, the spare being Auras the Blessing's controller controls"
   -- CR 702.16k's Aura sentence: "Such a permanent or player ... can't be
   -- enchanted by Auras that player controls." True-Name Nemesis, whose quality is
   -- Filter.OfChosenPlayer -- read by Parun.Engine.AttachRestriction.barredBy
@@ -1804,47 +1495,6 @@ attachRestrictionSpec s registry = Spec.describe s "AttachRestriction" $ do
     Spec.assertBool s (not (Set.member auraId (GameState.battlefield choseAlice))) "CR 702.16k / 704.5m alice was chosen, so her Aura is off the battlefield after one pass"
     Spec.assertBool s (Set.member auraId (GameState.battlefield choseCarol)) "and with carol chosen instead the same Aura stays where it is"
     Spec.assertEqWith s "CR 704.5m in its owner's graveyard, and alice owns it" (length (Game.zoneMembers Zone.Graveyard S.alice choseAlice)) 1
-
-  -- CR 702.16c's and CR 702.16d's SECOND sentences, on one board and in one
-  -- state-based pass, because they differ in exactly the way the two rules say:
-  -- the Aura is put into its owner's graveyard and the Equipment stays on the
-  -- battlefield, unattached.
-  --
-  -- The protection ARRIVES AFTER the attachment, which is the only board that
-  -- reaches these sentences at all -- the attach gate proved above refuses every
-  -- other road. Unstable Shapeshifter is how: both permanents attach to a plain
-  -- 0/1 Shapeshifter, and its CR 603.6a trigger then makes it a copy of the
-  -- Apostle (CR 707.2a copies the keyword, protection being derived from rules
-  -- text), so protection from black turns up on a permanent that is already
-  -- carrying two black attachments.
-  Spec.it s "CR 702.16c/702.16d whole cards: a creature that becomes protected from black buries the black Aura on it and sheds the black Equipment" $ do
-    island <- S.printingOf s registry "Island"
-    shapeshifter <- S.printingOf s registry "Unstable Shapeshifter"
-    apostle <- S.printingOf s registry "Apostle of Purifying Light"
-    strength <- S.printingOf s registry "Unholy Strength"
-    finery <- S.printingOf s registry "Groom's Finery"
-    let base0 = S.landsInPlay island 1
-        (shifter, base1) = S.addPermanent shapeshifter S.alice base0
-        (auraId, base2) = S.addPermanent strength S.alice base1
-        wearing0 = S.attach auraId shifter base2
-        (equipId, base3) = S.addPermanent finery S.alice wearing0
-        wearing = S.attach equipId shifter base3
-        (_, entered) = S.entersWithTrigger apostle S.alice wearing
-        onStack = snd (Engine.runGamePure S.identityAnswer entered Engine.settleForPriority)
-        after = snd (Engine.runGamePure S.identityAnswer onStack (Stack.resolveTop >> Engine.settleForPriority))
-    Spec.assertBool s (Set.member Color.Black (Projection.colorsOf auraId wearing)) "before: Unholy Strength is a black Aura"
-    Spec.assertBool s (Set.member Color.Black (Projection.colorsOf equipId wearing)) "and Groom's Finery is a black Equipment"
-    Spec.assertEqWith s "before: the Shapeshifter wears both, so a 0/1 is a 4/2" (S.powerToughnessOf shifter wearing) (Just (4, 2))
-    Spec.assertBool s (not (null (TurnRegisters.stack (GameState.turn onStack)))) "the Shapeshifter's copy trigger really was on the stack"
-    -- The two gameplay-level assertions, ahead of every proxy: rule 702.16c's
-    -- outcome and rule 702.16d's, which is the whole reason the two rules are
-    -- separate sentences.
-    Spec.assertEqWith s "CR 702.16c / 704.5m: the black Aura is in its owner's graveyard" (length (filter (\oid -> Game.cardOf oid after == Just (Printing.card strength)) (Foldable.toList (Map.findWithDefault Seq.empty S.alice (GameState.graveyard after))))) 1
-    Spec.assertBool s (Set.member equipId (GameState.battlefield after)) "CR 702.16d / 704.5n: the black Equipment stays on the battlefield"
-    Spec.assertEqWith s "and it is unattached" (fmap Object.attachedTo (Game.lookupObject equipId after)) (Just Nothing)
-    Spec.assertBool s (not (Set.member auraId (GameState.battlefield after))) "the Aura left the battlefield, where the Equipment did not"
-    Spec.assertBool s (Projection.hasKeyword (Keyword.Protection Protection.MkProtection {Protection.quality = Filter.Type.HasColor Color.Black, Protection.spares = Nothing}) shifter after) "the copy is what gave the Shapeshifter protection from black"
-    Spec.assertEqWith s "so it is the Apostle's printed 2/1, with neither bonus left" (S.powerToughnessOf shifter after) (Just (2, 1))
 
 -- The names of the cards in a player's HAND. Where a destination assertion has to
 -- go, because S.countByName sums the hand with the library and a search that
@@ -1905,202 +1555,8 @@ handNames pid gs = Maybe.mapMaybe (fmap S.nameOf . flip Game.cardOf gs) (Game.zo
 -- creature at all, and then one, because what it measures is whether CR 601.2c
 -- leaves the bestow candidate on offer. Which host the choice falls on is not its
 -- question -- the cases above own that -- so one creature is enough there.
-bestowSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+bestowSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 bestowSpec s registry = Spec.describe s "Bestow" $ do
-  -- THE discriminating pair the issue asks for: the spell's own card types and
-  -- subtypes WHILE IT IS ON THE STACK. A shortcut that folded the Aura-ness in at
-  -- resolution reaches the same host power and the same attachment, and differs
-  -- here and only here.
-  Spec.it s "CR 702.103a/b: the bestow cost makes the spell an Aura enchantment on the stack; the printed cost leaves it a creature spell" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    mammoth <- S.printingOf s registry "War Mammoth"
-    rollicker <- S.printingOf s registry "Nyxborn Rollicker"
-    let base = S.landsInPlay mountain 4
-        (bystander, gs1) = S.addPermanent piker S.alice base
-        (host, gs2) = S.addPermanent mammoth S.alice gs1
-        (board, spellId) = S.handOne rollicker gs2
-        bestowed = S.runPure (bestowing host) board (S.cast S.alice spellId)
-        printed = S.runPure (payingPrinted host) board (S.cast S.alice spellId)
-    -- Both candidates really are on offer from the hand, so neither leg passes
-    -- for want of the other.
-    Spec.assertEqWith
-      s
-      "CR 702.103a: the printed cost and the bestow cost are both offered from the hand"
-      (fmap Cost.Type.mana (Cost.costsFor S.alice (S.printingName rollicker) spellId board))
-      [Just (ManaCost.MkManaCost [theRed]), Just (ManaCost.MkManaCost [ManaSymbol.Generic 1, theRed])]
-    -- CR 702.103b, the gameplay-level pair, FIRST so nothing ahead of it absorbs
-    -- a mutation: a set of card types and a set of subtypes, both read off the
-    -- spell on the stack.
-    Spec.assertEqWith
-      s
-      "CR 702.103b: cast bestowed, the spell on the stack is an Enchantment and no longer a Creature"
-      (fmap (\oid -> Projection.cardTypesOf oid bestowed) (topOfStack bestowed))
-      (Just (Set.singleton CardType.Enchantment))
-    Spec.assertEqWith
-      s
-      "and CR 205.1a took Satyr with the Creature card type, leaving Aura"
-      (fmap (\oid -> Projection.subtypesOf oid bestowed) (topOfStack bestowed))
-      (Just (Set.singleton Subtype.Aura))
-    Spec.assertEqWith
-      s
-      "CR 702.103b: and it gained enchant creature, which is the slot CR 601.2c judged"
-      (fmap (\oid -> Card.foldEnchant (Projection.enchantOf oid bestowed)) (topOfStack bestowed))
-      (Just (Just (TargetSlot.required Pool.Creatures Nothing)))
-    -- The same spell cast the other way, which is what makes the three above a
-    -- fact about the CHOICE rather than about the card.
-    Spec.assertEqWith
-      s
-      "cast for its printed cost it is still a creature spell"
-      (fmap (\oid -> Projection.cardTypesOf oid printed) (topOfStack printed))
-      (Just (Set.fromList [CardType.Creature, CardType.Enchantment]))
-    Spec.assertEqWith
-      s
-      "keeping its Satyr subtype and gaining no Aura one"
-      (fmap (\oid -> Projection.subtypesOf oid printed) (topOfStack printed))
-      (Just (Set.singleton Subtype.Satyr))
-    Spec.assertEqWith
-      s
-      "and no enchant ability, so CR 601.2c asked it for no target"
-      (fmap (\oid -> Card.foldEnchant (Projection.enchantOf oid printed)) (topOfStack printed))
-      (Just Nothing)
-    Spec.assertBool s (bystander /= host) "the two creatures on the board are distinct"
-  -- CR 608.3c: the bestowed spell resolves as an Aura, entering attached to the
-  -- creature CR 601.2c chose; the same card cast for its printed cost enters as an
-  -- ordinary creature attached to nothing.
-  Spec.it s "CR 608.3c / 303.4: the bestowed spell enters attached and pumps its host; the printed cast enters as a creature" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    mammoth <- S.printingOf s registry "War Mammoth"
-    rollicker <- S.printingOf s registry "Nyxborn Rollicker"
-    let base = S.landsInPlay mountain 4
-        (bystander, gs1) = S.addPermanent piker S.alice base
-        (host, gs2) = S.addPermanent mammoth S.alice gs1
-        (board, spellId) = S.handOne rollicker gs2
-        resolveWith :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState
-        resolveWith answer = S.settleSba (S.runPure answer (S.runPure answer board (S.cast S.alice spellId)) Stack.resolveTop)
-        bestowed = resolveWith (bestowing host)
-        printed = resolveWith (payingPrinted host)
-    -- War Mammoth is a 3/3 and Goblin Piker a 2/1, so the pumped host, the
-    -- bystander and the unbestowed Rollicker are three distinct readings. The
-    -- host is the creature added SECOND, deliberately: an implementation that
-    -- never asked CR 601.2c and let CR 303.4f pick a host instead would take the
-    -- first, and this assertion is what tells the two apart.
-    Spec.assertEqWith s "CR 702.103b: the enchanted War Mammoth is a 4/4" (S.powerToughnessOf host bestowed) (Just (4, 4))
-    Spec.assertEqWith s "and the creature the player did NOT choose is untouched" (S.powerToughnessOf bystander bestowed) (Just (2, 1))
-    Spec.assertEqWith
-      s
-      "CR 303.4: the Rollicker entered attached to the host it targeted"
-      (fmap (\oid -> Object.attachedTo =<< Game.lookupObject oid bestowed) (rollickerOn rollicker bestowed))
-      (Just (Just (Recipient.ToCreature host)))
-    Spec.assertEqWith
-      s
-      "and is not itself a creature while bestowed"
-      (fmap (\oid -> Projection.cardTypesOf oid bestowed) (rollickerOn rollicker bestowed))
-      (Just (Set.singleton CardType.Enchantment))
-    Spec.assertEqWith s "cast for its printed cost it pumps nobody" (S.powerToughnessOf host printed) (Just (3, 3))
-    Spec.assertEqWith
-      s
-      "and enters attached to nothing"
-      (fmap (\oid -> Object.attachedTo =<< Game.lookupObject oid printed) (rollickerOn rollicker printed))
-      (Just Nothing)
-    Spec.assertEqWith s "as a 1/1 Satyr creature of its own" (rollickerOn rollicker printed >>= \oid -> S.powerToughnessOf oid printed) (Just (1, 1))
-  -- CR 702.103d's COST half, through CR 601.2f and CR 118.9d: Thalia taxes
-  -- noncreature spells, and a bestowed Rollicker is an enchantment spell. Three
-  -- boards off one fixture, differing in one thing each -- Thalia present or
-  -- absent, and which candidate the answerer names -- so neither the tax nor the
-  -- candidate can be the other's explanation.
-  --
-  -- Counted in TAPPED LANDS rather than in the announced cost: the cost is what
-  -- the fix writes, and the mana actually spent is what a player observes. Four
-  -- Mountains make three, two and one distinct readings, and a rejected cast
-  -- rewinds to zero, so no two outcomes here collide.
-  Spec.it s "CR 601.2f / 118.9d: Thalia taxes the bestowed cast and not the printed one" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    mammoth <- S.printingOf s registry "War Mammoth"
-    rollicker <- S.printingOf s registry "Nyxborn Rollicker"
-    thalia <- S.printingOf s registry "Thalia, Guardian of Thraben"
-    let base = S.landsInPlay mountain 4
-        (_, gs1) = S.addPermanent piker S.alice base
-        (host, gs2) = S.addPermanent mammoth S.alice gs1
-        (board, spellId) = S.handOne rollicker gs2
-        taxing = snd (S.addPermanent thalia S.alice board)
-        castWith :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
-        castWith answer gs = S.runPure answer gs (S.cast S.alice spellId)
-        bestowedTaxed = castWith (bestowing host) taxing
-        bestowedFree = castWith (bestowing host) board
-        printedTaxed = castWith (payingPrinted host) taxing
-    -- THE gameplay-level trio, first. Bestow {1}{R} taxed is three mana; untaxed
-    -- it is two; the printed {R} is one, because a creature spell is not what
-    -- Thalia's Filter names.
-    Spec.assertEqWith s "CR 118.9d: the bestowed cast pays {2}{R} beside Thalia" (S.tappedCount S.alice bestowedTaxed) 3
-    Spec.assertEqWith s "and {1}{R} with Thalia off the board" (S.tappedCount S.alice bestowedFree) 2
-    Spec.assertEqWith s "CR 601.2f: the printed cast is a creature spell and pays {R} untaxed" (S.tappedCount S.alice printedTaxed) 1
-    -- Each really cast, and each really settled on the candidate the answerer
-    -- named: a rewind and a mis-taxed cast would otherwise share a reading.
-    Spec.assertEqWith
-      s
-      "control: the taxed cast is the bestowed one, an Aura spell on the stack"
-      (fmap (\oid -> Projection.cardTypesOf oid bestowedTaxed) (topOfStack bestowedTaxed))
-      (Just (Set.singleton CardType.Enchantment))
-    Spec.assertEqWith
-      s
-      "control: and the untaxed one is the creature spell"
-      (fmap (\oid -> Projection.cardTypesOf oid printedTaxed) (topOfStack printedTaxed))
-      (Just (Set.fromList [CardType.Creature, CardType.Enchantment]))
-  -- CR 702.103d's PROHIBITION half, through CR 601.3a: Aether Storm stops
-  -- creature spells, and the bestow candidate is not one. Two boards differing in
-  -- exactly one permanent, and ONE answerer across both -- the one that names the
-  -- printed cost -- so what changes is which candidate CR 601.2b had left to
-  -- offer.
-  Spec.it s "CR 702.103d / 601.3a: Aether Storm leaves the bestow candidate and takes the printed one away" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    mammoth <- S.printingOf s registry "War Mammoth"
-    rollicker <- S.printingOf s registry "Nyxborn Rollicker"
-    storm <- S.printingOf s registry "Aether Storm"
-    let base = S.landsInPlay mountain 4
-        (_, gs1) = S.addPermanent piker S.alice base
-        (host, gs2) = S.addPermanent mammoth S.alice gs1
-        (open, spellId) = S.handOne rollicker gs2
-        (plainCreature, board) = S.addHandCard piker S.alice open
-        stormed = snd (S.addPermanent storm S.alice board)
-        castThere gs = S.runPure (payingPrinted host) gs (S.cast S.alice spellId)
-    -- THE gameplay-level pair, first: one answerer, two boards. Under Aether
-    -- Storm the printed candidate is gone, so the announcement settles on the
-    -- only one left and the spell on the stack is an Aura.
-    Spec.assertEqWith
-      s
-      "CR 702.103d: under Aether Storm the Rollicker reaches the stack as an Aura spell"
-      (fmap (\oid -> Projection.cardTypesOf oid (castThere stormed)) (topOfStack (castThere stormed)))
-      (Just (Set.singleton CardType.Enchantment))
-    Spec.assertEqWith
-      s
-      "and without it the same answerer takes the printed cost and leaves a creature spell"
-      (fmap (\oid -> Projection.cardTypesOf oid (castThere board)) (topOfStack (castThere board)))
-      (Just (Set.fromList [CardType.Creature, CardType.Enchantment]))
-    -- Aether Storm really does prohibit creature spells, which is what makes the
-    -- pair above a fact about bestow: an ordinary creature card in the same hand
-    -- cannot be cast at all.
-    Spec.assertBool s (not (S.castable S.alice plainCreature stormed)) "CR 601.3a: the Goblin Piker in hand is prohibited"
-    Spec.assertBool s (S.castable S.alice plainCreature board) "and is castable off the same mana with Aether Storm gone"
-    -- CR 702.103d at the gate itself: the offer survives, because one candidate
-    -- escapes -- which is what keeps the cast above from being offered and then
-    -- rejected.
-    Spec.assertBool s (S.castable S.alice spellId stormed) "CR 702.103d: the bestow card is still offered under Aether Storm"
-  -- The two halves together: Aether Storm takes the printed candidate and no
-  -- creature leaves the bestow candidate's enchant slot unfillable, so nothing
-  -- is offered. The bestow candidate is judged on its own board's projection,
-  -- not the proposal board's (#10847).
-  Spec.it s "CR 702.103d / 601.2c: under Aether Storm with no creature to enchant the bestow card is not offered" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    rollicker <- S.printingOf s registry "Nyxborn Rollicker"
-    storm <- S.printingOf s registry "Aether Storm"
-    let (board, spellId) = S.handOne rollicker (S.landsInPlay mountain 4)
-        stormed = snd (S.addPermanent storm S.alice board)
-    Spec.assertBool s (not (S.castable S.alice spellId stormed)) "CR 702.103d / 601.2c: neither candidate survives, so the Rollicker is not offered"
-    Spec.assertBool s (S.castable S.alice spellId board) "and without Aether Storm its printed cost is offered on the same board"
   -- CR 702.103d through CR 601.3's search exception: the bestow candidate is
   -- judged as an Aura where the card lies, in the LIBRARY. Synthetic Glacial
   -- Blessing grants the Rollicker the permission; the pair differs only in
@@ -2132,42 +1588,6 @@ bestowSpec s registry = Spec.describe s "Bestow" $ do
       "and without it the same answerer casts the creature spell"
       (typesOnStack (castThere board))
       (Just (Set.fromList [CardType.Creature, CardType.Enchantment]))
-  -- CR 702.103d's TARGET half, through CR 601.2c: the bestow candidate is the
-  -- one that has to find a creature to enchant, and the printed one is not. Two
-  -- boards differing in exactly one permanent, and ONE answerer across both --
-  -- the one that names the BESTOW cost -- so what changes is which candidate CR
-  -- 601.2b had left for it to name.
-  Spec.it s "CR 702.103d / 601.2c: with no creature to enchant only the printed candidate is offered" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    mammoth <- S.printingOf s registry "War Mammoth"
-    rollicker <- S.printingOf s registry "Nyxborn Rollicker"
-    let (bare, spellId) = S.handOne rollicker (S.landsInPlay mountain 4)
-        (host, hosted) = S.addPermanent mammoth S.alice bare
-        castThere gs = S.runPure (bestowing host) gs (S.cast S.alice spellId)
-    -- THE gameplay-level pair, first. With nothing to enchant there is no
-    -- {1}{R} candidate to name, so CR 601.2b settles on the printed {R} and a
-    -- creature spell reaches the stack -- where the whole cast used to unwind at
-    -- CR 601.2e and leave the stack empty; see #2911.
-    Spec.assertEqWith
-      s
-      "CR 601.2c: with no creature in play the Rollicker reaches the stack as a creature spell"
-      (fmap (\oid -> Projection.cardTypesOf oid (castThere bare)) (topOfStack (castThere bare)))
-      (Just (Set.fromList [CardType.Creature, CardType.Enchantment]))
-    Spec.assertEqWith
-      s
-      "and with one to enchant the same answerer takes the bestow cost and leaves an Aura spell"
-      (fmap (\oid -> Projection.cardTypesOf oid (castThere hosted)) (topOfStack (castThere hosted)))
-      (Just (Set.singleton CardType.Enchantment))
-    -- Paid in tapped Mountains, which is what tells an announcement that settled
-    -- on the printed cost from one that rewound: {R} is one land, {1}{R} is two,
-    -- and a rejected cast taps none.
-    Spec.assertEqWith s "and the printed {R} is what was paid for it" (S.tappedCount S.alice (castThere bare)) 1
-    Spec.assertEqWith s "against {1}{R} for the bestowed cast" (S.tappedCount S.alice (castThere hosted)) 2
-    -- The cast itself is still OFFERED on the creature-less board, which is what
-    -- makes the pair a fact about the candidate rather than about the action: CR
-    -- 601.2c closed the bestow half alone.
-    Spec.assertBool s (S.castable S.alice spellId bare) "CR 601.3: the Rollicker is castable with no creature in play"
-    Spec.assertBool s (S.castable S.alice spellId hosted) "control: and with one, off the same four Mountains"
 
 -- The spell CR 601.2a put on the stack -- the incarnation every assertion above
 -- reads, since CR 400.7 makes it a different object from the card in the hand.
@@ -2175,15 +1595,6 @@ topOfStack :: GameState.GameState -> Maybe ObjectId.ObjectId
 topOfStack gs = case TurnRegisters.stack (GameState.turn gs) of
   oid : _ -> Just oid
   [] -> Nothing
-
--- The permanent that printing became, found by NAME rather than by the
--- attachment under test: a reading that never attached and one that attached
--- wrongly must both be found, or the assertion would compare two Nothings.
-rollickerOn :: Printing.Printing -> GameState.GameState -> Maybe ObjectId.ObjectId
-rollickerOn printing gs =
-  List.find
-    (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just (S.printingName printing))
-    (Game.zoneMembers Zone.Battlefield S.alice gs)
 
 -- CR 601.2b's announcement answered by NAMING a cost rather than an index, and CR
 -- 601.2c's target by FILTERING the offered set rather than building a recipient:
@@ -2196,52 +1607,16 @@ castingFor wanted host p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((== Just host) . Recipient.objectOf) . snd) sets
   _ -> S.identityAnswer p
 
--- The two answerers bestowSpec's boards differ by, and the only thing they differ
--- by: Nyxborn Rollicker's bestow {1}{R} against its printed {R}.
-bestowing, payingPrinted :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-bestowing = castingFor [ManaSymbol.Generic 1, theRed]
+-- The answerer naming Nyxborn Rollicker's printed {R} rather than its bestow cost.
+payingPrinted :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 payingPrinted = castingFor [theRed]
 
 -- The one coloured symbol both of Nyxborn Rollicker's costs are written in.
 theRed :: ManaSymbol.ManaSymbol
 theRed = ManaSymbol.OfType (ManaType.Colored Color.Red)
 
-licidSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+licidSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 licidSpec s registry = Spec.describe s "Licid" $ do
-  -- The discrimination against (Modification.LoseAllAbilities Nothing), which is the arm
-  -- that already existed: the two agree about the ability that was REMOVED and
-  -- disagree about the one that was KEPT. So the assertion that separates them is
-  -- the FLYING one, read off the enchanted creature, and it comes first.
-  Spec.it s "CR 613.1f: the Licid loses the ability it activated and keeps the other one" $ do
-    island <- S.printingOf s registry "Island"
-    piker <- S.printingOf s registry "Goblin Piker"
-    licid <- S.printingOf s registry "Gliding Licid"
-    case licidBoard island piker licid of
-      Nothing -> Spec.assertFailure s "Gliding Licid should print one activated ability"
-      Just (lic, host, after) -> do
-        -- FIRST, and the gameplay-level pair: the enchanted creature has the
-        -- keyword the Licid's OTHER printed ability grants, which it can only
-        -- have through the attachment. A wipe of every ability makes this false.
-        Spec.assertBool s (Projection.hasKeyword Keyword.Flying host after) "CR 303.4m: the enchanted creature has flying"
-        Spec.assertEqWith
-          s
-          "and the Licid is the Aura on it"
-          (fmap Object.attachedTo (Game.lookupObject lic after))
-          (Just (Just (Recipient.ToCreature host)))
-        -- Then the removal itself. A no-op removal makes THIS false while leaving
-        -- the pair above true, so the two halves of CR 613.1f's scope are
-        -- separately observable.
-        Spec.assertEqWith s "CR 613.1f: and the ability it activated is gone" (length (Projection.abilitiesOf lic after)) 0
-        -- The rest of the sentence, after the behaviour rather than before.
-        Spec.assertBool s (Set.member CardType.Enchantment (Projection.cardTypesOf lic after)) "CR 205.1a: the Licid is an Enchantment"
-        Spec.assertBool s (not (Set.member CardType.Creature (Projection.cardTypesOf lic after))) "and no longer a Creature"
-        Spec.assertBool s (Set.member Subtype.Aura (Projection.subtypesOf lic after)) "CR 205.1b: with the Aura subtype"
-        Spec.assertEqWith
-          s
-          "CR 702.5a: and the granted enchant ability is 'enchant creature'"
-          (Card.foldEnchant (Projection.enchantOf lic after))
-          (Just (TargetSlot.required Pool.Creatures Nothing))
-        Spec.assertBool s (Set.member lic (GameState.battlefield after)) "and CR 704.5m leaves it alone: its host is one its enchant ability admits"
   -- The SCOPE of the removal, as a pair of boards differing in exactly one thing:
   -- the NAME the removal carries. Gliding Licid's own resolution cannot show this
   -- -- (Modification.LoseAllAbilities Nothing) in place of the named arm is observably
@@ -2278,122 +1653,6 @@ licidSpec s registry = Spec.describe s "Licid" $ do
     Spec.assertBool s (not (activatableOn matching)) "while the removal naming it takes it away"
     Spec.assertEqWith s "which is one ability gone rather than every ability" (length (Projection.abilitiesOf lic matching)) 0
     Spec.assertEqWith s "and none gone on the mismatched board" (length (Projection.abilitiesOf lic mismatched)) 1
-  -- CR 116.2c, both halves: the offer exists while the effect does, and paying
-  -- ends the WHOLE printed sentence rather than one of the four effects it
-  -- stored. An implementation that ended only the first would leave an unattached
-  -- Aura, which CR 704.5m bins -- a different, visible end state.
-  Spec.it s "CR 116.2c: paying the stated cost ends every effect that one sentence stored" $ do
-    island <- S.printingOf s registry "Island"
-    piker <- S.printingOf s registry "Goblin Piker"
-    licid <- S.printingOf s registry "Gliding Licid"
-    case licidBoard island piker licid of
-      Nothing -> Spec.assertFailure s "Gliding Licid should print one activated ability"
-      Just (lic, host, after) -> do
-        let ready =
-              after
-                { GameState.turn =
-                    (GameState.turn after)
-                      { TurnRegisters.priority = Just S.alice
-                      }
-                }
-            paid = S.settleSba (S.runPure S.identityAnswer ready (mapM_ (EndEffect.endEffect S.manaPerformer S.alice . snd) (EndEffect.endable S.alice ready)))
-        -- The OFFER, which no printed permission grants: it rides the stored
-        -- effect, so it exists only because the ability resolved.
-        Spec.assertBool s (offersEnding lic (Action.legalActions S.alice ready)) "CR 116.2c: alice is offered the pay-to-end while the effect is live"
-        Spec.assertEqWith s "one sentence is one offer, however many effects it stored" (length (EndEffect.endable S.alice ready)) 1
-        -- CR 109.5: "you may pay" is the player who ACTIVATED the ability, and
-        -- bob is not them. Asked on the SAME board, and bob holds the same three
-        -- Islands alice does (licidBoard stocks both seats), so the only
-        -- difference between the two reads is the seat rather than the mana.
-        -- data/scenarios/aura's Confiscate case is what parts "activator" from
-        -- "current controller".
-        Spec.assertBool
-          s
-          ( not
-              ( offersEnding
-                  lic
-                  ( Action.legalActions
-                      S.bob
-                      ( ready
-                          { GameState.turn =
-                              (GameState.turn ready)
-                                { TurnRegisters.priority = Just S.bob
-                                }
-                          }
-                      )
-                  )
-              )
-          )
-          "and bob, who did not activate the ability, is not"
-        -- FIRST after the payment, and the gameplay-level read: the creature the
-        -- Licid was enchanting has lost the keyword, which is the whole of what
-        -- the effect was doing to the board.
-        Spec.assertBool s (not (Projection.hasKeyword Keyword.Flying host paid)) "and once it is paid the creature loses flying"
-        -- Then the Licid's own end state, which is what separates "ended all
-        -- four" from "ended the first": a Creature is not an Aura, so CR 704.5m
-        -- has nothing to bin and CR 704.5p only unattaches it.
-        Spec.assertBool s (Set.member CardType.Creature (Projection.cardTypesOf lic paid)) "CR 611.2a: the Licid is a Creature again"
-        Spec.assertEqWith s "CR 704.5p: unattached" (fmap Object.attachedTo (Game.lookupObject lic paid)) (Just Nothing)
-        Spec.assertBool s (Set.member lic (GameState.battlefield paid)) "and still on the battlefield rather than in the graveyard"
-        Spec.assertEqWith s "with the ability the removal took back again" (length (Projection.abilitiesOf lic paid)) 1
-        -- And the offer is gone with the effect: paying twice is not on the menu.
-        Spec.assertBool
-          s
-          ( not
-              ( offersEnding
-                  lic
-                  ( Action.legalActions
-                      S.alice
-                      ( paid
-                          { GameState.turn =
-                              (GameState.turn paid)
-                                { TurnRegisters.priority = Just S.alice
-                                }
-                          }
-                      )
-                  )
-              )
-          )
-          "and the offer is gone with the effect it ended"
-
--- The board licidSpec's cases share: alice's Gliding Licid animates itself onto
--- her own Goblin Piker off three Islands -- one for the activation, one for the
--- pay-to-end, one spare so a mana shortfall cannot be what a negative assertion
--- is reading. BOB holds three Islands too, and needs them: the negative half of
--- CR 109.5's "you" is read on this same board, and a seat with no mana would fail
--- Cost.canPay whatever the controller conjunct answered.
---
--- aimAtOffered rather than a hand-built recipient: the slot's pool is
--- Pool.Creatures, which offers Recipient.ToCreature, and a ToObject of the same
--- permanent is dropped by CR 608.2b's re-read with no error.
--- CR 116.2c: is ending an effect of this source among these actions?
-offersEnding :: ObjectId.ObjectId -> [Action.Type.Action] -> Bool
-offersEnding source = any $ \action -> case action of
-  Action.Type.EndEffect offered _ -> offered == source
-  _ -> False
-
-licidBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Maybe (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-licidBoard island piker licid =
-  let base0 = S.landsFor island S.bob 3 (S.landsInPlay island 3)
-      (host, base1) = S.addPermanent piker S.alice base0
-      (lic, base2) = S.addPermanent licid S.alice base1
-      ready =
-        base2
-          { GameState.turn =
-              (GameState.turn base2)
-                { TurnRegisters.priority = Just S.alice
-                }
-          }
-   in case Face.activatedAbilities (S.combinedFace licid) of
-        [] -> Nothing
-        ability : _ ->
-          let activated = S.runPure (aimAtOffered host) ready (Activate.activateAbility S.alice lic ability)
-              after = S.runPure (aimAtOffered host) activated Stack.resolveTop
-           in Just (lic, host, after)
 
 -- CR 301.5c: living weapon's create doubled by Doubling Season. The ordinary
 -- living-weapon cases (CR 702.92a, 702.163a, 702.182a, 701.3b, 707.5) are

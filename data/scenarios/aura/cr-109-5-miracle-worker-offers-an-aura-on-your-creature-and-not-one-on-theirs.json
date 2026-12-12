@@ -1,8 +1,10 @@
 {
+  "description": "CR 109.5 Miracle Worker offers an Aura on your creature and not one on theirs; CR 701.8a it destroys the one chosen and spares the one on theirs",
+  "note": "'You' in the nested AttachedTo filter is the activator, so the Aura on bob's Piker, the one on alice's land and the Worker itself are out while both Auras on alice's Pikers are in. Both Auras are alice's, so the host's controller is the only axis that varies. Two candidates, since a one-candidate slot is bound unasked.",
   "board": {
-    "active": "alice",
     "seats": [
       {
+        "name": "alice",
         "battlefield": [
           {
             "card": "Mountain",
@@ -20,66 +22,69 @@
             "ready": true
           },
           {
-            "attached": "mine1",
             "card": "Unholy Strength",
-            "label": "on-mine1"
+            "label": "on-mine1",
+            "attached": "mine1"
           },
           {
-            "attached": "mine2",
             "card": "Unholy Strength",
-            "label": "on-mine2"
+            "label": "on-mine2",
+            "attached": "mine2"
           },
           {
-            "attached": "mtn",
             "card": "Consecrate Land",
-            "label": "on-land"
+            "label": "on-land",
+            "attached": "mtn"
           },
           {
-            "attached": "theirs",
             "card": "Unholy Strength",
-            "label": "on-theirs"
+            "label": "on-theirs",
+            "attached": "theirs"
           },
           {
             "card": "Miracle Worker",
             "label": "src",
             "ready": true
           }
-        ],
-        "name": "alice"
+        ]
       },
       {
+        "name": "bob",
         "battlefield": [
           {
             "card": "Goblin Piker",
             "label": "theirs",
             "ready": true
           }
-        ],
-        "name": "bob"
+        ]
       }
     ],
+    "active": "alice",
     "step": "PrecombatMain"
   },
-  "description": "CR 109.5 Miracle Worker offers an Aura on your creature and not one on theirs; CR 701.8a it destroys the one chosen and spares the one on theirs",
-  "note": "'You' in the nested AttachedTo filter is the activator, so the Aura on bob's Piker, the one on alice's land and the Worker itself are out while both Auras on alice's Pikers are in. Both Auras are alice's, so the host's controller is the only axis that varies. Two candidates, since a one-candidate slot is bound unasked.",
   "timeline": [
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "do": {
         "Activate": {
-          "ability": 0,
-          "object": "$src"
+          "object": "$src",
+          "ability": 0
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "View": {
+          "of": "Prompt",
           "is": {
             "kind": "ChooseTargets",
             "offer": {
+              "source": "ability of $src",
               "slots": [
                 [
                   "target",
@@ -97,89 +102,84 @@
                     ]
                   ]
                 ]
-              ],
-              "source": "ability of $src"
+              ]
             }
-          },
-          "of": "Prompt"
+          }
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "do": {
         "ChooseTargets": {
           "target": [
             "$on-mine1"
           ]
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
-      "do": "Pass",
-      "player": "alice",
+      "turn": 1,
       "step": "PrecombatMain",
-      "turn": 1
+      "player": "alice",
+      "do": "Pass"
     },
     {
-      "do": "Pass",
+      "turn": 1,
+      "step": "PrecombatMain",
       "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
+      "do": "Pass"
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "Count": {
-          "card": "Unholy Strength",
-          "count": 1,
           "player": "alice",
-          "zone": "Graveyard"
+          "zone": "Graveyard",
+          "card": "Unholy Strength",
+          "count": 1
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "Count": {
-          "card": "Unholy Strength",
-          "count": 2,
           "player": "alice",
-          "zone": "Battlefield"
+          "zone": "Battlefield",
+          "card": "Unholy Strength",
+          "count": 2
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "View": {
-          "is": "$theirs",
+          "of": "AttachedTo",
           "object": "$on-theirs",
-          "of": "AttachedTo"
+          "is": "$theirs"
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "Tapped": {
           "object": "$src",
           "tapped": true
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     }
   ]
 }
