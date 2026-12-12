@@ -333,7 +333,10 @@ function travel(dx, dy, shortest, longest) {
   return Math.round(Math.min(longest, shortest + Math.hypot(dx, dy) * 0.3));
 }
 
+// An element's centre, none where it is not rendered: a closed pile's
+// tiles keep a box under content-visibility.
 function centre(element) {
+  if (element.checkVisibility?.() === false) return null;
   const rect = element.getBoundingClientRect();
   if (rect.width === 0 && rect.height === 0) return null;
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
