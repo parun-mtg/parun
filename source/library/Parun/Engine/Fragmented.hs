@@ -141,9 +141,9 @@ import qualified Text.Read as Read
 -- 702.99b) and `exilePiles` (CR 406.4), keyed by the card in exile; and the
 -- stored rows fixed to TheseObjects (CR 611.2c), each kept while it names one
 -- such id. None of them applies to a departed object, and what reads one -- a
--- dies trigger, an ability on the stack -- holds its id. Parun.FragmentedSpec's
--- Animate Dead loop proves the entry and fixed rows, and its departed-link
--- and departed-note cases the others.
+-- dies trigger, an ability on the stack -- holds its id. The Animate Dead
+-- loop scenario in data/scenarios/fragmented proves the entry and fixed rows,
+-- and Parun.FragmentedSpec's departed-link and departed-note cases the others.
 digest :: GameState.GameState -> StateDigest.StateDigest
 digest gs =
   let (effects, objects, reacquire) = canonicalStamps gs
