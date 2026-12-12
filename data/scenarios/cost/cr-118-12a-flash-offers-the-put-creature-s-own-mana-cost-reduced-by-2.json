@@ -40,7 +40,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 118.6: Flash's put creature is kept by paying its mana cost reduced by {2}, {1}{R}, which a Mountain and a Forest pay (the unreduced {3}{R} could not be paid at all, CR 118.3)",
+  "description": "CR 118.12a, 118.7a: Flash's put creature is kept by paying its mana cost reduced by {2}, {1}{R}, which a Mountain and a Forest pay (the unreduced {3}{R} could not be paid at all, CR 118.3)",
   "note": "Flash reads Hill Giant {3}{R}, reduced by {2} to {1}{R}: two lands pay it and one must be red.",
   "timeline": [
     {
