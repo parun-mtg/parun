@@ -4,28 +4,21 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Expiry and Parun.Types.Expiry: the printed Duration -> stored Expiry
--- arming (CR 611.2), the sweeps that end a duration (CR 514.2, 500.5, 611.2a,
--- 611.2b), and the gate cards: Master Thief, Hag of Inner Weakness, Jade
--- Statue, Suspend Aggression for "until the end of their next turn" counted
--- against a seat a reference names, and Brazen Cannonade for "until end of
--- combat on your next turn". Soulfire Eruption's and Titania's Song's whole-card
--- tests are scenarios under data/scenarios/expiry.
+-- arming (CR 611.2), and the sweeps that end a duration (CR 514.2, 500.5, 611.2a,
+-- 611.2b). The whole-card cases (Master Thief, Hag of Inner Weakness, Garland,
+-- Palace Jailer, Jade Statue with Desert, Brazen Cannonade, Dovin's -1 aimed at
+-- an own permanent, Pearl Collector) are scenarios under data/scenarios/expiry,
+-- as are Soulfire Eruption's and Titania's Song's.
 --
--- Alchemy's "perpetually" is here too, at the bottom of the file: it is a
--- duration in card data like any other, and its producer is Pearl Collector.
---
--- The two floating-replacement durations have a printed producer each, at the
--- bottom of the file: Dovin, Hand of Control's -1 for CR 611.2a's turn-relative
--- one and Old Fat Spider Can't See Me's chapter II for CR 611.2b's conditional
--- one.
+-- Suspend Aggression's "until the end of their next turn" counted against a seat
+-- a reference names, and the two floating-replacement durations (Dovin, Hand of
+-- Control's -1 for CR 611.2a's turn-relative one, Old Fat Spider Can't See Me's
+-- chapter II for CR 611.2b's conditional one), stay here at the bottom of the file.
 module Parun.ExpirySpec where
 
-import qualified Control.Monad as Monad
-import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import Data.Sequence (ViewL ((:<)))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
@@ -34,13 +27,10 @@ import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Destruction as Event
-import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
-import qualified Parun.Engine.Monarch as Monarch
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Setup as Setup
@@ -55,20 +45,13 @@ import qualified Parun.Types.ActiveReplacement as ActiveReplacement
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.AfterTurn as AfterTurn
-import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.Color as Color
-import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
-import qualified Parun.Types.Compares as Compares
-import qualified Parun.Types.Comparison as Comparison
-import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CounterKind as CounterKind
-import qualified Parun.Types.Crown as Crown
-import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Departure as Departure.Type
@@ -83,15 +66,12 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
-import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Modification as Modification
-import qualified Parun.Types.MonarchWatch as MonarchWatch
-import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaidExpiry as PaidExpiry
@@ -104,24 +84,18 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
-import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
-import qualified Parun.Types.ReturnEnding as ReturnEnding
-import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.Settle as Settle
-import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StepOfSeats as StepOfSeats
 import qualified Parun.Types.StoredEffects as StoredEffects
-import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.UntilPaid as UntilPaid
 import qualified Parun.Types.While as While
 import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.Zone as Zone
-import qualified Parun.Types.ZoneChange as ZoneChange
 
 -- Two distinct stand-in ids, named rather than spelled inline: nothing in this
 -- file looks either object up, so the only thing that matters about them is that
@@ -494,181 +468,6 @@ conditionalSpec s registry = Spec.describe s "Conditional" $ do
         settled = S.runPure S.identityAnswer gone Engine.settleForPriority
     Spec.assertEqWith s "control reverted at the settle" (Projection.controllerOf targetId settled) (Just S.bob)
 
--- Master Thief {2}{U}{U} Creature -- Human Rogue 2/2: "When this creature
--- enters, gain control of target artifact for as long as you control this
--- creature." CR 611.2b's own printed example; the three assertions below in
--- tests 2-4 are its three Gatherer rulings, verbatim.
-masterThiefSettle :: GameState.GameState -> GameState.GameState
-masterThiefSettle gs = S.runPure S.identityAnswer gs Engine.settleForPriority
-
-masterThiefResolveAll :: GameState.GameState -> GameState.GameState
-masterThiefResolveAll gs = S.runPure S.identityAnswer gs Engine.priorityLoop
-
--- bob's Darksteel Myr (Artifact Creature -- Myr, 0/1) is the only artifact on
--- the board, so the CR 603.3d target choice is forced.
-masterThiefBoard :: Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-masterThiefBoard darksteelMyr masterThief =
-  let gs0 = Setup.emptyGame S.bothPlayers
-      (myrId, gs1) = S.addPermanent darksteelMyr S.bob gs0
-      (thiefId, gs2) = S.addPermanent masterThief S.alice gs1
-      entered = ZoneChange.MkZoneChange thiefId thiefId Zone.Stack Zone.Battlefield
-      gs3 = S.withEvents [GameEvent.Moved (Moved.moved entered (Projection.project thiefId gs2))] gs2
-   in (thiefId, myrId, gs3)
-
--- The masterThiefBoard shape at three seats, resolved: alice's Master Thief has
--- entered and its ETB has taken bob's Darksteel Myr (the only artifact on the
--- board, so the CR 603.3d target choice is forced). Carol is the third seat, so
--- either departure leaves a game with two players still in it and CR 104.2a does
--- not end it -- which is the whole reason these two directions are only
--- distinguishable at three seats.
-masterThiefThreeWay :: Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-masterThiefThreeWay darksteelMyr masterThief =
-  let (myrId, gs1) = S.addPermanent darksteelMyr S.bob S.threePlayerGame
-      (thiefId, gs2) = S.addPermanent masterThief S.alice gs1
-      entered = ZoneChange.MkZoneChange thiefId thiefId Zone.Stack Zone.Battlefield
-      gs3 = S.withEvents [GameEvent.Moved (Moved.moved entered (Projection.project thiefId gs2))] gs2
-   in (thiefId, myrId, masterThiefResolveAll (masterThiefSettle gs3))
-
--- Master Thief {2}{U}{U} Creature -- Human Rogue 2/2: "When this creature
--- enters, gain control of target artifact for as long as you control this
--- creature." CR 611.2b's own printed example; the three assertions below in
--- tests 2-4 are its three Gatherer rulings, verbatim.
---
--- The fourth way this duration ends is not a ruling but CR 702.26f, and lives in
--- Parun.PhasingSpec: the Thief phases out, so the count can no longer see it.
-masterThiefSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-masterThiefSpec s registry = Spec.describe s "MasterThief" $ do
-  Spec.it s "CR 611.2b it works: the ETB resolves and control of the artifact changes" $ do
-    darksteelMyr <- S.printingOf s registry "Darksteel Myr"
-    masterThief <- S.printingOf s registry "Master Thief"
-    let (_, myr, entering) = masterThiefBoard darksteelMyr masterThief
-        stolen = masterThiefResolveAll (masterThiefSettle entering)
-    Spec.assertEqWith s "alice controls the Myr" (Projection.controllerOf myr stolen) (Just S.alice)
-    -- CR 302.6: the new controller has not controlled it continuously.
-    Spec.assertEqWith s "and it is re-Sicked" (fmap Object.sickness (Game.lookupObject myr stolen)) (Just Sickness.Sick)
-  -- Ruling: "If Master Thief leaves the battlefield, you no longer
-  -- control it, and its control-change effect ends."
-  Spec.it s "CR 611.2b leaving the battlefield ends it" $ do
-    darksteelMyr <- S.printingOf s registry "Darksteel Myr"
-    masterThief <- S.printingOf s registry "Master Thief"
-    let (thief, myr, entering) = masterThiefBoard darksteelMyr masterThief
-        stolen = masterThiefResolveAll (masterThiefSettle entering)
-        dead = S.runPure S.identityAnswer stolen (Event.destroy Settle.none Regenerability.Regenerable [thief])
-        swept = masterThiefSettle dead
-    Spec.assertEqWith s "control reverts at the next settle" (Projection.controllerOf myr swept) (Just S.bob)
-    Spec.assertEqWith s "and stays reverted" (Projection.controllerOf myr (masterThiefSettle swept)) (Just S.bob)
-  -- Ruling: "If Master Thief ceases to be under your control before its
-  -- ability resolves, you won't gain control of the targeted artifact at
-  -- all." CR 704.5g destroys it for lethal damage while the trigger is
-  -- on the stack; the trigger still RESOLVES (its target is legal, CR
-  -- 608.2b), but the duration never starts.
-  Spec.it s "CR 611.2b the duration never starts, so no effect is stored" $ do
-    darksteelMyr <- S.printingOf s registry "Darksteel Myr"
-    masterThief <- S.printingOf s registry "Master Thief"
-    let (thief, myr, entering) = masterThiefBoard darksteelMyr masterThief
-        onStack = masterThiefSettle entering
-        lethal = S.settleSba (S.markDamage thief 2 onStack)
-        after = masterThiefResolveAll lethal
-    Spec.assertBool s (not (null (TurnRegisters.stack (GameState.turn onStack)))) "the trigger really was on the stack"
-    Spec.assertEqWith s "Master Thief died before it resolved" (Game.lookupObject thief after) Nothing
-    Spec.assertEqWith s "nothing was stored" (StoredEffects.continuousEffects (GameState.stored after)) []
-    Spec.assertEqWith s "control never changed" (Projection.controllerOf myr after) (Just S.bob)
-    -- CR 302.6: a control-change stored by GainControl re-Sicks the
-    -- target; the duration never starting must leave that untouched.
-    -- This is the discriminator settleForPriority's sweepConditional
-    -- can't launder away: it proves nothing was EVER stored, not
-    -- merely that nothing survived the sweep.
-    Spec.assertEqWith s "and was never re-Sicked" (fmap Object.sickness (Game.lookupObject myr after)) (Just (Sickness.Settled S.bob))
-  -- Ruling: "If Master Thief ceases to be under your control before its
-  -- ability resolves, you won't gain control of the targeted artifact at
-  -- all." Falsifies the CONTROL half of S.youControlSource's
-  -- HeldBy Controller conjunct (CR 611.2b/613.1b/400.7): Master Thief stays on the
-  -- battlefield the whole time -- only its controller changes -- so this
-  -- case cannot pass for the "left the battlefield" reason the sibling
-  -- case above covers. End to end through the real pipeline (CR 113.8:
-  -- the ability's controller is alice, frozen at trigger time, and
-  -- Resolve.resolveEffects must read that frozen value rather than bob's
-  -- live control of the thief).
-  Spec.it s "CR 611.2b ceasing to be under your control (not leaving the battlefield) also stops it" $ do
-    darksteelMyr <- S.printingOf s registry "Darksteel Myr"
-    masterThief <- S.printingOf s registry "Master Thief"
-    let (thief, myr, entering) = masterThiefBoard darksteelMyr masterThief
-        onStack = masterThiefSettle entering
-        taken = S.giveControl thief S.bob onStack
-        after = masterThiefResolveAll taken
-    Spec.assertBool s (not (null (TurnRegisters.stack (GameState.turn onStack)))) "the trigger really was on the stack"
-    Spec.assertEqWith s "Master Thief is still on the battlefield, under bob" (Projection.controllerOf thief taken) (Just S.bob)
-    Spec.assertBool s (Maybe.isJust (Game.lookupObject thief after)) "Master Thief is still on the battlefield after resolution"
-    Spec.assertEqWith s "control never changed" (Projection.controllerOf myr after) (Just S.bob)
-    -- Filtered to the ARTIFACT: `taken`'s own S.giveControl fixture
-    -- already stored an unrelated AtCleanup SetController effect on
-    -- the thief itself, so a blanket `[] == continuousEffects` would
-    -- fail for a reason that has nothing to do with this bug.
-    Spec.assertEqWith s "nothing was stored for the artifact" (filter (S.continuousEffectAffects myr) (StoredEffects.continuousEffects (GameState.stored after))) []
-    -- CR 302.6: a control-change stored by GainControl re-Sicks the
-    -- target; the duration never starting must leave that untouched.
-    Spec.assertEqWith s "and was never re-Sicked" (fmap Object.sickness (Game.lookupObject myr after)) (Just (Sickness.Settled S.bob))
-  -- Ruling: "If another player gains control of Master Thief, its
-  -- control-change effect ends. Regaining control of Master Thief won't
-  -- cause you to regain control of the artifact." THE FALSIFIER: an
-  -- implementation that filters the effect out of the projection while
-  -- the condition is false, instead of deleting it, fails exactly here.
-  Spec.it s "CR 611.2b the latch: regaining the source does not regain the artifact" $ do
-    darksteelMyr <- S.printingOf s registry "Darksteel Myr"
-    masterThief <- S.printingOf s registry "Master Thief"
-    let (thief, myr, entering) = masterThiefBoard darksteelMyr masterThief
-        stolen = masterThiefResolveAll (masterThiefSettle entering)
-        taken = S.giveControl thief S.bob stolen
-        swept = masterThiefSettle taken
-        returned = Expiry.dropAtCleanup swept
-        relatched = masterThiefSettle returned
-    Spec.assertEqWith s "bob has Master Thief" (Projection.controllerOf thief taken) (Just S.bob)
-    Spec.assertEqWith s "so the artifact goes back to its owner" (Projection.controllerOf myr swept) (Just S.bob)
-    Spec.assertEqWith s "at cleanup Master Thief comes home" (Projection.controllerOf thief returned) (Just S.alice)
-    Spec.assertEqWith s "and the artifact does NOT" (Projection.controllerOf myr relatched) (Just S.bob)
-  -- CR 800.4a, third example: "If Bianca leaves the game, Serra Angel also
-  -- leaves the game." The stolen object is owned by the departing player, so
-  -- it goes with them -- the thief keeps nothing.
-  Spec.it s "CR 800.4a the stolen artifact's OWNER departs: the artifact leaves the game and Master Thief stays" $ do
-    darksteelMyr <- S.printingOf s registry "Darksteel Myr"
-    masterThief <- S.printingOf s registry "Master Thief"
-    let (thief, myr, stolen) = masterThiefThreeWay darksteelMyr masterThief
-        gone = S.departs Departure.Type.Conceded S.bob stolen
-    Spec.assertEqWith s "alice really had it before bob left" (Projection.controllerOf myr stolen) (Just S.alice)
-    Spec.assertEqWith s "the Myr is gone from the game" (Game.lookupObject myr gone) Nothing
-    Spec.assertEqWith s "so it has no controller" (Projection.controllerOf myr gone) Nothing
-    Spec.assertBool s (Maybe.isJust (Game.lookupObject thief gone)) "Master Thief is still on the battlefield"
-    Spec.assertEqWith s "under alice" (Projection.controllerOf thief gone) (Just S.alice)
-    -- The stored SetController effect stays, with an `affected` set naming an
-    -- object that no longer exists. It is inert: Projection.controllerOf
-    -- returns Nothing for an unknown id, and Bookkeeping.nextObjectId is
-    -- monotone so the id is never reused. Pinned rather than tidied, because
-    -- CR 800.4a ends only the effects that GIVE the departing player control
-    -- and this one gives control to alice, who is still here.
-    Spec.assertEqWith s "the effect that named it is still stored, and inert" (length (StoredEffects.continuousEffects (GameState.stored gone))) 1
-    Spec.assertEqWith s "CR 104.2a: two survivors, so the game continues" (GameState.result gone) Nothing
-  -- CR 800.4a, first example: "If Alex leaves the game, so does Mind Control,
-  -- and Assault Griffin reverts to Bianca's control." CR 800.4a's second
-  -- example says the same for Act of Treason's change-of-control effect.
-  -- Master Thief is a creature rather than an Aura, so the thief simply
-  -- leaves; what matters is that the effect ends AT THE DEPARTURE and not at
-  -- some later sweep.
-  Spec.it s "CR 800.4a the THIEF departs: the control effect ends immediately and the artifact reverts" $ do
-    darksteelMyr <- S.printingOf s registry "Darksteel Myr"
-    masterThief <- S.printingOf s registry "Master Thief"
-    let (thief, myr, stolen) = masterThiefThreeWay darksteelMyr masterThief
-        gone = S.departs Departure.Type.Conceded S.alice stolen
-    Spec.assertEqWith s "alice really had it before she left" (Projection.controllerOf myr stolen) (Just S.alice)
-    Spec.assertEqWith s "Master Thief left the game with its owner" (Game.lookupObject thief gone) Nothing
-    Spec.assertEqWith s "the Myr is still in the game" (fmap Object.owner (Game.lookupObject myr gone)) (Just S.bob)
-    Spec.assertBool s (Set.member myr (GameState.battlefield gone)) "and still on the battlefield"
-    Spec.assertEqWith s "under bob again" (Projection.controllerOf myr gone) (Just S.bob)
-    -- The discriminator against "a sweep would have got there eventually":
-    -- CR 800.4a says "It happens as soon as the player leaves the game", and
-    -- Expiry.sweepConditional runs at the next settle, not now.
-    Spec.assertEqWith s "no stored effect survives the departure itself" (StoredEffects.continuousEffects (GameState.stored gone)) []
-    Spec.assertEqWith s "CR 104.2a: two survivors, so the game continues" (GameState.result gone) Nothing
-
 -- CR 726.2: the monarch's inherent end-step draw -- a triggered ability that
 -- belongs to NO object. The falsifier: no permanents on the battlefield at all,
 -- so the draw cannot hang on a bearer.
@@ -678,7 +477,7 @@ monarchSettle gs = S.runPure S.identityAnswer gs Engine.settleForPriority
 monarchResolveAll :: GameState.GameState -> GameState.GameState
 monarchResolveAll gs = S.runPure S.identityAnswer gs Engine.priorityLoop
 
-monarchSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+monarchSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 monarchSpec s registry = Spec.describe s "Monarch" $ do
   Spec.it s "CR 726.2 the monarch draws at the beginning of their own end step" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -686,386 +485,6 @@ monarchSpec s registry = Spec.describe s "Monarch" $ do
         began = S.withEvents [GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Ending EndingStep.EndStep) S.alice)] gs0
         after = monarchResolveAll (monarchSettle began)
     Spec.assertEqWith s "alice drew (one card now in hand)" (length (Game.zoneMembers Zone.Hand S.alice after)) 1
-  Spec.it s "CR 726 Palace Jailer: ETB makes the caster monarch and exiles an opponent's creature until an opponent takes the crown" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    palaceJailer <- S.printingOf s registry "Palace Jailer"
-    let gs0 = Setup.emptyGame S.bothPlayers
-        (victim, gs1) = S.addPermanent piker S.bob gs0
-        (jailer, gs2) = S.addPermanent palaceJailer S.alice gs1
-        entered = ZoneChange.MkZoneChange jailer jailer Zone.Stack Zone.Battlefield
-        gs3 = S.withEvents [GameEvent.Moved (Moved.moved entered (Projection.project jailer gs2))] gs2
-        afterEtb = monarchResolveAll (monarchSettle gs3)
-        -- caster stays monarch across a turn boundary: exile holds.
-        heldExiled = monarchSettle afterEtb
-        -- an opponent (bob) takes the crown: the creature returns. Monarch.crown
-        -- and not S.withMonarch, which seeds the designation without a crowning
-        -- -- and it is the CROWNING that marks the watch.
-        afterSteal = monarchResolveAll (monarchSettle (Monarch.crown Crown.Monarch S.bob heldExiled))
-    Spec.assertEqWith s "alice is monarch on ETB" (S.monarchOf afterEtb) (Just S.alice)
-    Spec.assertEqWith s "victim is exiled" (length (filter (== victim) (Set.toList (GameState.battlefield afterEtb)))) 0
-    Spec.assertBool s (not (Map.null (GameState.movedUntil afterEtb))) "victim registered for return"
-    Spec.assertBool s (not (Map.null (GameState.movedUntil heldExiled))) "still exiled while alice stays monarch"
-    Spec.assertEqWith s "a creature is back on the battlefield once bob is monarch" (length (Game.zoneMembers Zone.Battlefield S.bob afterSteal)) 1
-    Spec.assertEqWith s "return cleared the exile register" (Map.null (GameState.movedUntil afterSteal)) True
-  Spec.it s "M5.6c gate: the monarch holding a Palace Jailer exile leaves, CR 726.4 crowns the active player, and the prisoner comes home" $ do
-    -- Alice, bob, carol. Alice's Palace Jailer has entered: alice is the
-    -- monarch and bob's Piker is exiled under the CR 726 watch. Carol is the
-    -- active player, so CR 726.4's FIRST sentence applies when alice leaves.
-    --
-    -- Three rules meet here:
-    --   * CR 800.4a removes alice's Palace Jailer (she owns it) but NOT bob's
-    --     exiled card (he does), and it ends no effect here, because an exile
-    --     grants nobody control. The card's own ruling agrees the watch is not
-    --     tied to the source object: "Palace Jailer leaving the battlefield
-    --     won't cause the exiled creature to return. The game will continue to
-    --     watch for the next time an opponent becomes the monarch."
-    --     (2021-03-19)
-    --   * CR 726.4 crowns carol "at the same time as that player leaves the
-    --     game."
-    --   * CR 800.4i freezes what "an opponent" of departed alice means to the
-    --     last known information -- in a free-for-all with no teams, every
-    --     other player who was in the game. Carol is necessarily in that set,
-    --     so the prisoner returns as part of the same departure.
-    piker <- S.printingOf s registry "Goblin Piker"
-    palaceJailer <- S.printingOf s registry "Palace Jailer"
-    let (victim, gs1) = S.addPermanent piker S.bob S.threePlayerGame
-        (jailer, gs2) = S.addPermanent palaceJailer S.alice gs1
-        entered = ZoneChange.MkZoneChange jailer jailer Zone.Stack Zone.Battlefield
-        gs3 = S.withEvents [GameEvent.Moved (Moved.moved entered (Projection.project jailer gs2))] gs2
-        afterEtb =
-          monarchResolveAll
-            ( monarchSettle
-                ( gs3
-                    { GameState.turn =
-                        (GameState.turn gs3)
-                          { TurnRegisters.activePlayer = S.carol
-                          }
-                    }
-                )
-            )
-        gone = S.departs Departure.Type.Conceded S.alice afterEtb
-        settled = monarchSettle gone
-    Spec.assertEqWith s "alice is the monarch on ETB" (S.monarchOf afterEtb) (Just S.alice)
-    Spec.assertEqWith s "bob's creature is exiled under the watch, keyed to alice and undischarged" (fmap ReturnWatch.ending (Map.elems (GameState.movedUntil afterEtb))) [ReturnEnding.OpponentCrowned MonarchWatch.MkMonarchWatch {MonarchWatch.controller = S.alice, MonarchWatch.due = Nothing}]
-    Spec.assertEqWith s "the original is off the battlefield" (length (filter (== victim) (Set.toList (GameState.battlefield afterEtb)))) 0
-    -- CR 800.4a: alice's own object leaves; bob's exiled card does not.
-    Spec.assertEqWith s "Palace Jailer left the game with alice" (Game.lookupObject jailer gone) Nothing
-    -- CR 726.4's crowning goes through Monarch.crown like any other, so the
-    -- watch is marked as carol takes the crown, before this settle returns it.
-    Spec.assertEqWith
-      s
-      "but the watch survived her departure, still keyed to her and now marked by carol's crowning"
-      ( do
-          ReturnEnding.OpponentCrowned watch <- fmap ReturnWatch.ending (Map.elems (GameState.movedUntil gone))
-          pure (MonarchWatch.controller watch, Maybe.isJust (MonarchWatch.due watch))
-      )
-      [(S.alice, True)]
-    -- CR 726.4, first sentence.
-    Spec.assertEqWith s "carol, the active player, is the monarch" (S.monarchOf gone) (Just S.carol)
-    -- CR 800.4i: carol is in departed alice's frozen opponent set, so the
-    -- watch fires at the next settle (CR 704.3 fixes that as the coarsest
-    -- moment anything can observe it).
-    Spec.assertEqWith s "the prisoner is back on bob's side of the table" (length (Game.zoneMembers Zone.Battlefield S.bob settled)) 1
-    Spec.assertEqWith s "and the watch is cleared" (Map.null (GameState.movedUntil settled)) True
-    Spec.assertEqWith s "CR 104.2a: two survivors, so the game continues" (GameState.result settled) Nothing
-
--- Take the LOWEST-numbered legal recipient of every slot. Garland's two
--- abilities each announce one target, and both are decided this way, so a filter
--- that admitted more than it should would take a DIFFERENT permanent rather than
--- the same one -- see garlandBoard for the ordering that makes that true.
-garlandPlan :: Prompt.Prompt r -> r
-garlandPlan p = case p of
-  Prompt.ChooseTargets _ _ _ asked -> fmap (maybe Set.empty Set.singleton . Set.lookupMin . snd) asked
-  _ -> S.identityAnswer p
-
--- alice's Garland enters; bob and carol have a creature each. CAROL'S IS ADDED
--- FIRST, so it holds the lowest ObjectId of the three creatures on the board:
--- under garlandPlan above, an ability that dropped the "that player controls"
--- conjunct would take HERS, and one that read "you control" would take Garland
--- itself. Only the printed reading takes bob's.
---
--- Returns bob's creature, carol's, and the state with Garland's entry recorded
--- but nothing settled.
-garlandBoard :: Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-garlandBoard piker garland =
-  let (carols, gs1) = S.addPermanent piker S.carol S.threePlayerGame
-      (bobs, gs2) = S.addPermanent piker S.bob gs1
-      (entrant, gs3) = S.addPermanent garland S.alice gs2
-      entered = ZoneChange.MkZoneChange entrant entrant Zone.Stack Zone.Battlefield
-   in (bobs, carols, S.withEvents [GameEvent.Moved (Moved.moved entered (Projection.project entrant gs3))] gs3)
-
--- The condition Garland's duration stores, AS STORED: CR 726.1's designation
--- read of one PARTICULAR player, baked out of the `thatPlayer` slot the crowning
--- bound (Parun.Engine.Condition.bakeBound). Spelled with bob because bob is who
--- the fixture crowns.
-garlandCondition :: Condition.Type.Condition
-garlandCondition =
-  Condition.Type.Compares
-    ( Compares.MkCompares
-        (Quantity.Type.IsMonarch (Crowned.MkCrowned Crown.Monarch (PlayerRef.Specific S.bob)))
-        Comparison.AtLeast
-        (Quantity.Type.Literal 1)
-    )
-
--- Garland, Royal Kidnapper {2}{U}{B} Legendary Creature -- Human Knight 3/4:
--- "Whenever an opponent becomes the monarch, gain control of target creature
--- that player controls for as long as they're the monarch." Two rules meet, and
--- the card is the only printing in the pool that exercises either:
---
---   * CR 603.2 binds the newly crowned player (Parun.Engine.Event.Binding.eventBindings),
---     which is what "that player" and "they" both name; and
---   * CR 611.2b's duration outlives the resolution that stored it, so the
---     condition is BAKED to that seat as the duration begins -- an unbaked slot
---     read would be unresolvable at the very first sweep.
---
--- THREE SEATS throughout. On two, the crowned player, the ability's one opponent
--- and whoever wears the crown at any later moment are one seat, and no assertion
--- below could tell a right answer from three wrong ones.
-garlandSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-garlandSpec s registry = Spec.describe s "GarlandRoyalKidnapper" $ do
-  -- THE proving test: the crown lands on bob, the ability takes HIS creature,
-  -- and the stored duration names him outright rather than the slot it was
-  -- printed with.
-  Spec.it s "CR 603.2 the crowned opponent's creature changes hands, and the stored duration names him" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    garland <- S.printingOf s registry "Garland, Royal Kidnapper"
-    let (bobs, carols, entering) = garlandBoard piker garland
-        stolen = S.runPure garlandPlan (monarchSettle entering) Engine.priorityLoop
-    Spec.assertEqWith s "CR 726.1: Garland's own entry crowned bob" (S.monarchOf stolen) (Just S.bob)
-    Spec.assertEqWith s "so alice controls bob's creature" (Projection.controllerOf bobs stolen) (Just S.alice)
-    Spec.assertEqWith s "and carol's is untouched" (Projection.controllerOf carols stolen) (Just S.carol)
-    Spec.assertEqWith
-      s
-      "CR 611.2b: the duration reads bob's crown, with no slot left to resolve"
-      (fmap ContinuousEffect.expiry (filter (S.continuousEffectAffects bobs) (StoredEffects.continuousEffects (GameState.stored stolen))))
-      [Expiry.Type.While (While.MkWhile S.alice garlandCondition Nothing WhileLimit.Unlimited)]
-  -- The other half of a duration: it must not end while its condition holds. A
-  -- duration that never ends passes every assertion in the case above, so this
-  -- and data/scenarios/expiry's two crown-moving scenarios are what separate the
-  -- two.
-  Spec.it s "CR 611.2b it holds while bob wears the crown, cleanup included" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    garland <- S.printingOf s registry "Garland, Royal Kidnapper"
-    let (bobs, _, entering) = garlandBoard piker garland
-        stolen = S.runPure garlandPlan (monarchSettle entering) Engine.priorityLoop
-        swept = monarchSettle stolen
-        -- CR 514.2's sweep, which an AtCleanup duration would not survive: this
-        -- is what says the stored expiry is a CR 611.2b one and not a turn's.
-        pastCleanup = monarchSettle (Expiry.dropAtCleanup swept)
-    Spec.assertEqWith s "still alice's at the next settle" (Projection.controllerOf bobs swept) (Just S.alice)
-    Spec.assertEqWith s "and after the turn ends" (Projection.controllerOf bobs pastCleanup) (Just S.alice)
-
-hagUpkeep :: Phase.Phase
-hagUpkeep = Phase.Beginning BeginningStep.Upkeep
-
-hagBeginUpkeep :: GameState.GameState -> GameState.GameState
-hagBeginUpkeep gs =
-  Event.recordEvent
-    (GameEvent.StepBegan (StepBegan.MkStepBegan hagUpkeep S.alice))
-    ( gs
-        { GameState.turn =
-            (GameState.turn gs)
-              { TurnRegisters.phase = hagUpkeep,
-                TurnRegisters.activePlayer = S.alice
-              }
-        }
-    )
-
-hagSettle :: GameState.GameState -> GameState.GameState
-hagSettle gs = S.runPure S.identityAnswer gs Engine.settleForPriority
-
-hagResolveAll :: GameState.GameState -> GameState.GameState
-hagResolveAll gs = S.runPure S.identityAnswer gs Engine.priorityLoop
-
--- alice's Hag, and exactly one creature bob controls, so the CR 603.3d target
--- choice is forced.
-hagBoardWith :: Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
-hagBoardWith hag printing =
-  let gs0 = Setup.emptyGame S.bothPlayers
-      (_, gs1) = S.addPermanent hag S.alice gs0
-      (victimId, gs2) = S.addPermanent printing S.bob gs1
-   in (victimId, hagResolveAll (hagSettle (hagBeginUpkeep gs2)))
-
--- Hag of Inner Weakness {2}{B} Creature -- Hag Warlock 2/2: "At the beginning of
--- your upkeep, target creature an opponent controls gets -2/-1 until your next
--- turn." No Gatherer rulings exist, so these derive from CR 611.2a and CR 514.2.
-hagSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-hagSpec s registry = Spec.describe s "HagOfInnerWeakness" $ do
-  Spec.it s "CR 613.4c it works: the opponent's 3/3 becomes 1/2" $ do
-    hag <- S.printingOf s registry "Hag of Inner Weakness"
-    warMammoth <- S.printingOf s registry "War Mammoth"
-    let (mammoth, afterTrigger) = hagBoardWith hag warMammoth
-    Spec.assertEqWith s "power" (Projection.powerOf mammoth afterTrigger) (Just 1)
-    Spec.assertEqWith s "toughness" (Projection.toughnessOf mammoth afterTrigger) (Just 2)
-  -- THE FALSIFIER for both "treat it as until end of turn" and any
-  -- implementation that expires the effect by scanning the event log for
-  -- a matching StepBegan: the effect was CREATED on a turn whose untap
-  -- step has already happened, so a log scan kills it the turn it is born.
-  Spec.it s "CR 514.2 it survives cleanup and the whole of the opponent's turn" $ do
-    hag <- S.printingOf s registry "Hag of Inner Weakness"
-    warMammoth <- S.printingOf s registry "War Mammoth"
-    let (mammoth, afterTrigger) = hagBoardWith hag warMammoth
-        ended = Expiry.dropAtCleanup afterTrigger
-        bobsTurn = handoff ended
-        bobsTurnSwept = Expiry.dropAtCleanup bobsTurn
-    Spec.assertEqWith s "survives its own turn's CR 514.2 cleanup sweep" (Projection.powerOf mammoth ended) (Just 1)
-    Spec.assertEqWith s "bob is active" (TurnRegisters.activePlayer (GameState.turn bobsTurn)) S.bob
-    Spec.assertEqWith s "power still 1 at the start of bob's turn" (Projection.powerOf mammoth bobsTurn) (Just 1)
-    Spec.assertEqWith s "toughness still 2 at the start of bob's turn" (Projection.toughnessOf mammoth bobsTurn) (Just 2)
-    Spec.assertEqWith s "power survives bob's own CR 514.2 cleanup sweep too" (Projection.powerOf mammoth bobsTurnSwept) (Just 1)
-    Spec.assertEqWith s "toughness survives bob's own CR 514.2 cleanup sweep too" (Projection.toughnessOf mammoth bobsTurnSwept) (Just 2)
-  Spec.it s "CR 611.2a it expires as the controller's next turn begins" $ do
-    hag <- S.printingOf s registry "Hag of Inner Weakness"
-    warMammoth <- S.printingOf s registry "War Mammoth"
-    let (mammoth, afterTrigger) = hagBoardWith hag warMammoth
-        alicesTurn = handoff (handoff (Expiry.dropAtCleanup afterTrigger))
-    Spec.assertEqWith s "alice is active again" (TurnRegisters.activePlayer (GameState.turn alicesTurn)) S.alice
-    -- Asserted BEFORE the upkeep trigger fires a second time, so
-    -- the two effects can never be confused.
-    Spec.assertEqWith s "back to 3/3" (Projection.powerOf mammoth alicesTurn) (Just 3)
-    Spec.assertEqWith s "back to 3/3" (Projection.toughnessOf mammoth alicesTurn) (Just 3)
-    Spec.assertEqWith s "nothing stored" (StoredEffects.continuousEffects (GameState.stored alicesTurn)) []
-  Spec.it s "CR 704.5f the modification really applies: a 2/1 becomes 0/0 and dies" $ do
-    hag <- S.printingOf s registry "Hag of Inner Weakness"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (_, afterPiker) = hagBoardWith hag piker
-    Spec.assertEqWith s "bob's Piker is gone" (S.creaturesInPlay S.bob afterPiker) 0
-  -- CR 608.2b: "If the source of an ability has left the zone it was in, its
-  -- last known information is used during this process."
-  --
-  -- The Hag's slot says "target creature an OPPONENT controls" -- a filter
-  -- that reads a perspective. Take the perspective from the SOURCE PERMANENT
-  -- and killing the Hag in response empties the legal set, so CR 608.2b's
-  -- re-check finds the target illegal and the trigger wrongly fizzles. The
-  -- ability's own controller is still known, and that is the perspective the
-  -- rule means.
-  Spec.it s "CR 608.2b killing the Hag in response does not fizzle its trigger" $ do
-    hag <- S.printingOf s registry "Hag of Inner Weakness"
-    warMammoth <- S.printingOf s registry "War Mammoth"
-    let gs0 = Setup.emptyGame S.bothPlayers
-        (hagId, gs1) = S.addPermanent hag S.alice gs0
-        (mammoth, gs2) = S.addPermanent warMammoth S.bob gs1
-        -- The trigger is on the stack with its target already chosen.
-        staged = hagSettle (hagBeginUpkeep gs2)
-        -- Bob answers it by killing the Hag before it resolves.
-        hagGone = S.runPure S.identityAnswer staged (Event.destroy Settle.none Regenerability.Regenerable [hagId])
-        resolved = hagResolveAll hagGone
-    Spec.assertBool s (S.creaturesInPlay S.alice hagGone == 0) "the Hag really did leave"
-    Spec.assertEqWith s "the trigger still resolved: power" (Projection.powerOf mammoth resolved) (Just 1)
-    Spec.assertEqWith s "and toughness" (Projection.toughnessOf mammoth resolved) (Just 2)
-  -- The discriminating twin: CR 608.2b still FIZZLES when the thing that
-  -- actually became illegal is the target. This fails if the fix were "stop
-  -- re-checking targets" rather than "read the right perspective".
-  Spec.it s "CR 608.2b killing the TARGET in response does fizzle the trigger" $ do
-    hag <- S.printingOf s registry "Hag of Inner Weakness"
-    warMammoth <- S.printingOf s registry "War Mammoth"
-    let gs0 = Setup.emptyGame S.bothPlayers
-        (_, gs1) = S.addPermanent hag S.alice gs0
-        (mammoth, gs2) = S.addPermanent warMammoth S.bob gs1
-        staged = hagSettle (hagBeginUpkeep gs2)
-        targetGone = S.runPure S.identityAnswer staged (Event.destroy Settle.none Regenerability.Regenerable [mammoth])
-        resolved = hagResolveAll targetGone
-    Spec.assertEqWith s "nothing was stored, because the trigger fizzled" (StoredEffects.continuousEffects (GameState.stored resolved)) []
-  -- CR 603.3a: a triggered ability's controller is whoever controlled its
-  -- source WHEN IT TRIGGERED. CR 608.2b then re-checks against that player.
-  --
-  -- DISCRIMINATING against the tempting simplification -- reading the
-  -- perspective off the source's LIVE controller. Stealing the Hag after its
-  -- trigger is on the stack would flip "an opponent controls" to bob's point
-  -- of view, making bob's own Mammoth illegal and the trigger fizzle. Alice
-  -- keeps a creature of her own precisely so that flip would be visible.
-  Spec.it s "CR 603.3a stealing the Hag mid-trigger does not flip its perspective" $ do
-    hag <- S.printingOf s registry "Hag of Inner Weakness"
-    warMammoth <- S.printingOf s registry "War Mammoth"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let gs0 = Setup.emptyGame S.bothPlayers
-        (hagId, gs1) = S.addPermanent hag S.alice gs0
-        (_, gs2) = S.addPermanent piker S.alice gs1
-        (mammoth, gs3) = S.addPermanent warMammoth S.bob gs2
-        -- Only bob's Mammoth is "a creature an opponent controls" for alice,
-        -- so the CR 603.3d target choice is forced.
-        staged = hagSettle (hagBeginUpkeep gs3)
-        stolen = S.giveControl hagId S.bob staged
-        resolved = hagResolveAll stolen
-    Spec.assertEqWith s "the Hag is bob's now" (Projection.controllerOf hagId stolen) (Just S.bob)
-    Spec.assertEqWith s "but the trigger still resolved against bob's Mammoth" (Projection.powerOf mammoth resolved) (Just 1)
-    Spec.assertEqWith s "and its toughness" (Projection.toughnessOf mammoth resolved) (Just 2)
-
--- The steps and phases left of alice's turn once the combat phase is under way,
--- so a runStep-driven test can play out of combat and into the main phase after
--- it (CR 511.3: "After the end of combat step ends, the combat phase is over and
--- the postcombat main phase begins").
-restOfTurnFromDeclareAttackers :: Seq.Seq Phase.Phase
-restOfTurnFromDeclareAttackers =
-  Seq.fromList
-    [ Phase.Combat CombatStep.DeclareAttackers,
-      Phase.Combat CombatStep.DeclareBlockers,
-      Phase.Combat CombatStep.CombatDamage,
-      Phase.Combat CombatStep.EndOfCombat,
-      Phase.PostcombatMain,
-      Phase.Ending EndingStep.EndStep,
-      Phase.Ending EndingStep.Cleanup
-    ]
-
--- alice controls a Jade Statue and two Mountains, bob controls each printing in
--- `theirs`, and the game sits at the BEGINNING OF COMBAT step (CR 506.1's first)
--- with the rest of the turn scheduled.
---
--- Beginning of combat and not declare attackers, because CR 500.5a is exactly
--- the claim that the animation outlives the step it was made in: it has to be
--- created in one combat step and still be there in a later one. The two
--- Mountains are the {2}, and there are exactly two so the ability can be
--- activated ONCE -- which is what keeps `animateAnswer` below from re-animating
--- in every step it is offered.
-jadeBoard :: Printing.Printing -> Printing.Printing -> [Printing.Printing] -> (ObjectId.ObjectId, [ObjectId.ObjectId], GameState.GameState)
-jadeBoard statue mountain theirs =
-  let gs0 = Setup.emptyGame S.bothPlayers
-      (statueId, gs1) = S.addPermanent statue S.alice gs0
-      (_, gs2) = S.addPermanent mountain S.alice gs1
-      (_, gs3) = S.addPermanent mountain S.alice gs2
-      addAll (ids, g) p = let (oid, g1) = S.addPermanent p S.bob g in (ids <> [oid], g1)
-      (theirIds, gs4) = List.foldl' addAll ([], gs3) theirs
-   in ( statueId,
-        theirIds,
-        gs4
-          { GameState.turn =
-              (GameState.turn gs4)
-                { TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.phase = Phase.Combat CombatStep.BeginningOfCombat,
-                  TurnRegisters.remaining = restOfTurnFromDeclareAttackers
-                }
-          }
-      )
-
-isActivate :: A.Action -> Bool
-isActivate a = case a of
-  A.Activate _ _ -> True
-  _ -> False
-
--- Takes any activation the engine offers, and otherwise attacks and blocks with
--- everything. On the boards below the only activations that ever reach
--- Action.legalActions are alice's Jade Statue animation and bob's Desert ping --
--- a Mountain's and a Desert's mana abilities are excluded by CR 605.1a -- and
--- each belongs to a different player, so "the first one offered" is never a
--- choice between two different abilities.
-animateAnswer :: Prompt.Prompt r -> r
-animateAnswer p = case p of
-  Prompt.ChooseAction _ _ options -> case filter isActivate options of
-    a : _ -> a
-    [] -> A.Pass
-  _ -> S.aggressiveAnswer p
-
--- animateAnswer for alice only: bob passes on every action. The control for the
--- Desert test below, where what has to be isolated is bob's ping and not alice's
--- animation.
-aliceOnlyAnswer :: Prompt.Prompt r -> r
-aliceOnlyAnswer p = case p of
-  Prompt.ChooseAction _ who _ | who /= S.alice -> A.Pass
-  _ -> animateAnswer p
-
--- One whole step through the engine, under `animateAnswer`.
-animateStep :: GameState.GameState -> GameState.GameState
-animateStep gs = S.runPure animateAnswer gs Engine.runStep
 
 -- CR 500.5's whole moment, and the duration that fills its first clause.
 --
@@ -1162,33 +581,6 @@ untilEndOfCombatSpec s registry = Spec.describe s "UntilEndOfCombat" $ do
       "and a retention that does NOT expire keeps it across the same boundary"
       (poolSize S.alice (S.runPure S.identityAnswer permanent Engine.runStep))
       1
-  -- The same claim made by a CARD rather than by a projection query, which is
-  -- what makes it a gameplay-level observation of the end of combat step itself.
-  --
-  -- Desert (Arabian Nights): "{T}: This land deals 1 damage to target attacking
-  -- creature. Activate only during the end of combat step." bob can only ping
-  -- something that is an attacking CREATURE while that step is running. If the
-  -- animation expired at the beginning of that step -- the reading CR 500.5a
-  -- exists to forbid -- the Jade Statue would be a noncreature artifact, CR
-  -- 506.4 would have taken it out of combat, the ping would have no legal target
-  -- and no damage would be marked.
-  Spec.it s "CR 500.5a whole card: Desert can still ping the animated Statue in the end of combat step" $ do
-    statue <- S.printingOf s registry "Jade Statue"
-    mountain <- S.printingOf s registry "Mountain"
-    desert <- S.printingOf s registry "Desert"
-    let (statueId, deserts, jade) = jadeBoard statue mountain [desert]
-        after = S.runCombat animateAnswer jade
-    Spec.assertEqWith s "the whole combat phase ran" (TurnRegisters.phase (GameState.turn after)) Phase.PostcombatMain
-    Spec.assertEqWith s "bob took 3 from a 3/6 attacker" (S.lifeOf S.bob after) (Just 17)
-    Spec.assertEqWith s "and pinged it for 1 while it was still an attacking creature" (S.damageOf statueId after) (Just 1)
-    Spec.assertEqWith s "the Desert paid its {T}" (fmap Object.tapped (Maybe.listToMaybe deserts >>= \d -> Game.lookupObject d after)) (Just TapState.Tapped)
-    Spec.assertBool s (not (Projection.isCreatureOf statueId after)) "the animation still expired with the phase"
-    -- The control, isolating the ping: the same board and the same animation,
-    -- with an interpreter under which bob never activates anything. The Statue
-    -- takes no damage, so the 1 above came from the Desert and not from combat.
-    let unpinged = S.runCombat aliceOnlyAnswer jade
-    Spec.assertEqWith s "bob still took 3 from the same attacker" (S.lifeOf S.bob unpinged) (Just 17)
-    Spec.assertEqWith s "and the Statue took nothing when bob declined" (S.damageOf statueId unpinged) (Just 0)
 
 -- Casts THAT object whenever the engine offers it, and passes otherwise. Pinned
 -- to one id rather than "the first legal cast": an answerer that searched for
@@ -1219,8 +611,8 @@ permissionOn oid gs = fmap ExilePlayPermission.player (Game.lookupObject oid gs 
 -- turn, exile the top card of your library. Until end of combat on your next
 -- turn, you may play that card." The pool's one duration of "until end of
 -- combat" armed outside a combat phase.
-cannonadeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-cannonadeSpec s registry = Spec.describe s "BrazenCannonade" $ do
+cannonadeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+cannonadeSpec s = Spec.describe s "BrazenCannonade" $ do
   Spec.it s "CR 611.2a the duration arms against the controller and the current turn" $
     Spec.assertEqWith
       s
@@ -1256,28 +648,6 @@ cannonadeSpec s registry = Spec.describe s "BrazenCannonade" $ do
         remaining = length . StoredEffects.continuousEffects . GameState.stored . handoff . armed
     Spec.assertEqWith s "bob's alone ends at his seat" (remaining [S.bob]) 0
     Spec.assertEqWith s "every seat's survives it" (remaining [S.alice, S.bob, S.carol]) 1
-  -- The paired control is the same two creatures with bob attacking: alice's
-  -- Piker then dies blocking, which is not attacking.
-  Spec.it s "CR 603.10a an attacking creature alice controls dying deals 2 to each opponent" $ do
-    cannonade <- S.printingOf s registry "Brazen Cannonade"
-    piker <- S.printingOf s registry "Goblin Piker"
-    giant <- S.printingOf s registry "Hill Giant"
-    let (fight, _, _) = S.combatBoardOf [piker] [giant]
-        withCannonade = snd (S.addPermanent cannonade S.alice fight)
-        attacked = S.runCombat S.aggressiveAnswer withCannonade
-        bobAttacks =
-          withCannonade
-            { GameState.turn =
-                (GameState.turn withCannonade)
-                  { TurnRegisters.activePlayer = S.bob,
-                    TurnRegisters.combat = (TurnRegisters.combat (GameState.turn withCannonade)) {Combat.Type.defenders = [S.alice]}
-                  }
-            }
-        blocked = S.runCombat S.aggressiveAnswer bobAttacks
-    Spec.assertEqWith s "alice's attacking Piker died" (S.creaturesInPlay S.alice attacked) 0
-    Spec.assertEqWith s "and bob took 2" (S.lifeOf S.bob attacked) (Just 18)
-    Spec.assertEqWith s "alice's blocking Piker died" (S.creaturesInPlay S.alice blocked) 0
-    Spec.assertEqWith s "and bob took nothing" (S.lifeOf S.bob blocked) (Just 20)
 
 -- Suspend Aggression {1}{R}{W} Instant (Secrets of Strixhaven,
 -- data/cards/suspend-aggression.json; name, cost, type line and Oracle text
@@ -1374,31 +744,6 @@ suspendAggressionSpec s registry = Spec.describe s "SuspendAggression" $ do
     (pikerId, mineId, resolved) <- suspendAggressionBoard s registry
     Spec.assertEqWith s "bob's permanent is bob's to play" (permissionOn pikerId resolved) (Just S.bob)
     Spec.assertEqWith s "and the card off alice's library is hers" (permissionOn mineId resolved) (Just S.alice)
-  -- CR 608.2f: "exile target nonland permanent and the top card of your
-  -- library" is one action on two objects, so both arrivals share ONE
-  -- Parun.Types.EventGroup, which is what CR 603.2c's batch conditions ("whenever
-  -- one or more cards are put into exile") read. Asserted on the log, as
-  -- Parun.MeldSpec's "CR 608.2f the pair leaves the battlefield in one event" is.
-  -- data/scenarios/the-war-doctor-gets-one-time-counter-when-suspend-aggression-exiles-two-cards.json
-  -- reads the batch at gameplay level.
-  Spec.it s "CR 608.2f the permanent and the library card are exiled in one event" $ do
-    (pikerId, mineId, resolved) <- suspendAggressionBoard s registry
-    let logged = Foldable.toList (TurnRegisters.events (GameState.turn resolved))
-        arrivals =
-          do
-            entry <- logged
-            GameEvent.Moved moved <- [LoggedEvent.event entry]
-            let change = Moved.change moved
-            Monad.guard (ZoneChange.to change == Zone.Exile)
-            pure (LoggedEvent.group entry, (ZoneChange.from change, ZoneChange.object change))
-    Spec.assertEqWith
-      s
-      "CR 608.2f bob's permanent and alice's library card arrived in exile, and the two arrivals carry one EventGroup"
-      (List.sort (fmap snd arrivals), Set.size (Set.fromList (fmap fst arrivals)))
-      (List.sort [(Zone.Battlefield, pikerId), (Zone.Library, mineId)], 1)
-    -- The control: this log DOES mint more than one group, so "one group" is a
-    -- claim about the exile.
-    Spec.assertBool s (Set.size (Set.fromList (fmap LoggedEvent.group logged)) > 1) "the log carries more than one EventGroup"
 
 -- Dovin, Hand of Control ({2}{W/U} Legendary Planeswalker -- Dovin, loyalty 5,
 -- War of the Spark; name, cost, type line and Oracle text checked against
@@ -1444,13 +789,7 @@ aimedAtObject oid p = case p of
 -- Dovin is CAST rather than placed: CR 306.5b's replacement is what puts the
 -- five loyalty counters on him, and the -1 cannot be paid without one.
 dovinBoard :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-dovinBoard = dovinBoardAimedAt const
-
--- dovinBoard with the -1's target chosen by a function of (bob's Piker, alice's
--- own Piker), so the filter case below can aim at a permanent the printed clause
--- does not admit without a second board.
-dovinBoardAimedAt :: (Stack.HasCallStack) => (ObjectId.ObjectId -> ObjectId.ObjectId -> ObjectId.ObjectId) -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-dovinBoardAimedAt pick plains piker warMammoth dovin =
+dovinBoard plains piker warMammoth dovin =
   let (shielded, gs1) = S.addPermanent piker S.bob (S.landsInPlay plains 3)
       (control, gs2) = S.addPermanent warMammoth S.bob gs1
       (attacker, gs3) = S.addPermanent piker S.alice gs2
@@ -1463,7 +802,7 @@ dovinBoardAimedAt pick plains piker warMammoth dovin =
         oid : _ -> oid
         [] -> S.noSource
       activated = case dovinAbility dovin of
-        ability : _ -> S.runPure (aimedAtObject (pick shielded attacker)) cast (do Activate.activateAbility S.alice dovinId ability; Stack.resolveTop)
+        ability : _ -> S.runPure (aimedAtObject shielded) cast (do Activate.activateAbility S.alice dovinId ability; Stack.resolveTop)
         [] -> cast
    in (shielded, control, attacker, activated)
 
@@ -1532,19 +871,6 @@ dovinSpec s registry = Spec.describe s "DovinHandOfControl" $ do
       -- covered by it as much as a permanent is.
       Spec.assertEqWith s "and alice takes none of the 4 aimed at her" (S.lifeOf S.alice after) (Just 20)
       Spec.assertEqWith s "so one event of the three happened" (amounts after) [2]
-  -- "target permanent an OPPONENT controls", which nothing above reads: every
-  -- case there aims at bob's Piker, and a slot with no filter at all would offer
-  -- it just the same. Aiming at alice's own creature is what tells the two
-  -- apart -- the filter leaves the offered set with nothing naming it, so the
-  -- ability is activated with no permanent to shield and installs no row.
-  Spec.it s "CR 601.2c / 602.2b the slot offers no permanent alice controls" $ do
-    plains <- S.printingOf s registry "Plains"
-    piker <- S.printingOf s registry "Goblin Piker"
-    warMammoth <- S.printingOf s registry "War Mammoth"
-    dovin <- S.printingOf s registry "Dovin, Hand of Control"
-    let (_, _, attacker, gs) = dovinBoardAimedAt (\_ hers -> hers) plains piker warMammoth dovin
-    Spec.assertEqWith s "no shield was installed" (fmap ActiveReplacement.expiry (StoredEffects.replacements (GameState.stored gs))) []
-    Spec.assertEqWith s "and alice's own creature takes damage as usual" (S.damageOf attacker (settleDamage gs [hit attacker (Recipient.ToCreature attacker) 4])) (Just 4)
 
 -- Old Fat Spider Can't See Me {2}{U} Enchantment -- Saga (The Hobbit; name,
 -- cost, type line and Oracle text checked against api.scryfall.com): "I --
@@ -1677,14 +1003,11 @@ spec s registry = Spec.describe s "Parun.Engine.Expiry" $ do
   conditionalSpec s registry
   untilEndOfCombatSpec s registry
   whenPaidSpec s
-  perpetualSpec s registry
-  masterThiefSpec s registry
+  perpetualSpec s
   monarchSpec s registry
-  garlandSpec s registry
-  hagSpec s registry
   endOfNextTurnSpec s
   windowSpec s
-  cannonadeSpec s registry
+  cannonadeSpec s
   suspendAggressionSpec s registry
   dovinSpec s registry
   oldFatSpiderSpec s registry
@@ -1742,15 +1065,15 @@ blueCost = Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.OfType (ManaT
 blueOfferTo :: PlayerId.PlayerId -> PaidExpiry.PaidExpiry
 blueOfferTo pid = PaidExpiry.MkPaidExpiry pid blueCost S.noSource
 
--- Alchemy's "perpetually" (Pearl Collector), which no rule of the CR names --
+-- Alchemy's "perpetually", which no rule of the CR names --
 -- the printed sentence is the authority. What the rules DO settle is the default
 -- it overrides: CR 400.7 makes the object that arrives from a zone change a new
 -- object with no memory of the old one, so every other stored effect is left
 -- naming an id nothing answers to. Expiry.Perpetual is the mark
 -- Parun.Engine.Event.Carry.perpetuate looks for, and the reason it is not Expiry.Never
 -- is IDENTITY rather than lifetime -- whenPaidSpec's reason above.
-perpetualSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-perpetualSpec s registry = Spec.describe s "Perpetual" $ do
+perpetualSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+perpetualSpec s = Spec.describe s "Perpetual" $ do
   Spec.it s "a perpetual duration arms to an expiry no sweep of the turn's structure ends" $ do
     let armed = effectWith Expiry.Type.Perpetual (Setup.emptyGame S.bothPlayers)
         conditional = S.runPure S.identityAnswer armed (Expiry.sweepConditional Nothing)
@@ -1765,96 +1088,3 @@ perpetualSpec s registry = Spec.describe s "Perpetual" $ do
     Spec.assertBool s (Expiry.follows Expiry.Type.Perpetual) "a perpetual effect follows its objects"
     Spec.assertBool s (not (Expiry.follows Expiry.Type.Never)) "a rest-of-the-game one does not"
     Spec.assertBool s (not (any Expiry.follows [Expiry.Type.AtCleanup, Expiry.Type.AtTurnOf S.alice, Expiry.Type.AtEndOf PhaseSelector.CombatPhase, Expiry.Type.WhenPaid (blueOfferTo S.alice)])) "and neither does any duration the turn's structure ends"
-  -- The whole card at gameplay level. Pearl Collector's {2}{W} grants lifelink
-  -- perpetually; the sibling Sorcerer carries the SAME layer-6 grant under
-  -- Expiry.Never. The two effects differ in their expiry and in their source, and
-  -- the source cannot be what discriminates: Parun.Engine.Event.Carry.perpetuate reads
-  -- the expiry and the affected set, and nothing else. Both
-  -- creatures make the same round trip, and lifelink is unobservable in a
-  -- graveyard -- CR 702.15b pays off damage a source deals -- so the board reads
-  -- it back on the battlefield, off the incarnation that returned.
-  Spec.it s "Pearl Collector's perpetual lifelink survives the graveyard, where an indefinite grant does not" $ do
-    collector <- S.printingOf s registry "Pearl Collector"
-    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    plains <- S.printingOf s registry "Plains"
-    let (collectorId, g0) = S.addPermanent collector S.alice (Setup.emptyGame S.bothPlayers)
-        (mineId, g1) = S.addPermanent sorcerer S.alice g0
-        (controlId, g2) = S.addPermanent sorcerer S.alice g1
-        g3 = S.landsFor plains S.alice 3 g2
-        ready =
-          Game.overTurn
-            ( \registers ->
-                registers
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            )
-            (lifelinkUnder Expiry.Type.Never controlId g3)
-
-    case Face.activatedAbilities (S.combinedFace collector) of
-      [] -> Spec.assertFailure s "Pearl Collector should declare one activated ability"
-      ability : _ -> do
-        let granted = S.runPure (aimedAtObject mineId) ready (do Activate.activateAbility S.alice collectorId ability; Stack.resolveTop)
-            (mineAgain, once) = bounce mineId granted
-            (controlAgain, both) = bounce controlId once
-            back =
-              unsick
-                controlAgain
-                (unsick mineAgain both)
-                  { GameState.turn =
-                      (GameState.turn (unsick mineAgain both))
-                        { TurnRegisters.priority = Just S.alice
-                        }
-                  }
-            ping oid = case Face.activatedAbilities (S.combinedFace sorcerer) of
-              [] -> back
-              a : _ -> S.runPure pingsBob back (do Activate.activateAbility S.alice oid a; Stack.resolveTop)
-        Spec.assertEqWith s "the perpetual grant pays alice for the returned creature's ping" (S.lifeOf S.alice (ping mineAgain)) (Just 21)
-        Spec.assertEqWith s "the indefinite grant pays nothing for the sibling's" (S.lifeOf S.alice (ping controlAgain)) (Just 20)
-        Spec.assertEqWith s "bob took the first ping" (S.lifeOf S.bob (ping mineAgain)) (Just 19)
-        Spec.assertEqWith s "and the second one too, so both pings happened" (S.lifeOf S.bob (ping controlAgain)) (Just 19)
-        Spec.assertBool s (Projection.hasKeyword Keyword.Lifelink mineAgain both) "the perpetual grant is on the incarnation that came back"
-        Spec.assertBool s (not (Projection.hasKeyword Keyword.Lifelink controlAgain both)) "while the indefinite one is left naming an id nothing answers to"
-        Spec.assertBool s (mineAgain /= mineId && controlAgain /= controlId) "CR 400.7: both round trips minted new objects"
-        Spec.assertBool s (Projection.hasKeyword Keyword.Lifelink mineId granted && Projection.hasKeyword Keyword.Lifelink controlId granted) "and both grants applied before either creature moved"
-        Spec.assertEqWith s "the ability stored exactly one effect, under the perpetual arm" (fmap ContinuousEffect.expiry (filter ((== collectorId) . ContinuousEffect.source) (StoredEffects.continuousEffects (GameState.stored granted)))) [Expiry.Type.Perpetual]
-
--- The control grant, and the perpetual one's twin in every respect but its
--- expiry: same stand-in source, same layer-6 modification, same CR 611.2c
--- affected set.
-lifelinkUnder :: Expiry.Type.Expiry -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-lifelinkUnder expiry oid gs =
-  let (ts, gs1) = Game.freshTimestamp gs
-      eff =
-        ContinuousEffect.MkContinuousEffect
-          { ContinuousEffect.source = effectSource,
-            ContinuousEffect.timestamp = ts,
-            ContinuousEffect.expiry = expiry,
-            ContinuousEffect.modification = Modification.GainKeyword Keyword.Lifelink,
-            ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
-          }
-   in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored gs1)}}
-
--- Onto the battlefield by way of its owner's graveyard, which is two zone changes
--- and so two of CR 400.7's new objects. Answers the id of the last one.
-bounce :: ObjectId.ObjectId -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
-bounce oid gs =
-  let move from dest g = case S.runPureWith S.identityAnswer g (Event.changeZoneReturning Settle.none from dest) of
-        (ids, g1) -> case Seq.viewl ids of
-          Seq.EmptyL -> (from, g1)
-          arrived :< _ -> (arrived, g1)
-      (inGraveyard, buried) = move oid Zone.Graveyard gs
-   in move inGraveyard Zone.Battlefield buried
-
--- CR 302.6's summoning sickness, which the arrival above leaves in place and
--- which this unit is not about: the returned creature has to be able to use its
--- tap ability for CR 702.15b to have any damage to pay off.
-unsick :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-unsick oid gs =
-  gs {GameState.objects = Map.adjust (\o -> o {Object.sickness = Sickness.Settled S.alice}) oid (GameState.objects gs)}
-
--- The ping, aimed at a player so CR 702.15b's life gain is read off a life total
--- rather than off a creature that might die to it.
-pingsBob :: Prompt.Prompt r -> r
-pingsBob p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> S.preferring (== Recipient.ToPlayer S.bob) sets
-  _ -> S.identityAnswer p
