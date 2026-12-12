@@ -2269,8 +2269,8 @@ eventTriggersGiven scope standing events gs =
       --
       -- The abilities and keywords are the PROJECTION's (CR 613.1 names no
       -- zone), so Imoti, Celebrant of Bounty's granted cascade triggers --
-      -- Parun.KeywordTriggerSpec's "CR 613.1f Imoti grants a six-drop spell
-      -- cascade" proves it. The delayed declarations are the projection's too
+      -- data/scenarios/keyword-trigger/cr-613-1f-imoti-grants-a-six-drop-spell-cascade.json
+      -- proves it. The delayed declarations are the projection's too
       -- (CR 707.2); the face only gates a spell with a card behind it.
       spellCast event = case event of
         GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _) -> case Game.faceOf spell gs of
