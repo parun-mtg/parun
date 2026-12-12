@@ -2455,6 +2455,12 @@ cardJointUnsplittable =
           && (refused gate || PayGate.payer gate /= PlayerRef.InRole TurnRole.Active || Maybe.isJust (PayGate.basis gate) || Maybe.isJust (PayGate.perEach gate) || Maybe.isJust (PayGate.x gate))
    in any (\modal -> any unsplittable (clauseGates modal) || any joint (loopGates modal) || any chosen (Modal.modes modal)) . faceModals
 
+-- A face writing "spend only ... mana on X" (CR 107.3) with no {X} in its mana cost.
+spendOnlyOnXWithoutX :: Face.Face Card.Type.Card -> Bool
+spendOnlyOnXWithoutX face =
+  any (\restriction -> case restriction of CastingRestriction.SpendOnlyOnX _ -> True; _ -> False) (Face.castingRestrictions face)
+    && notElem ManaSymbol.Variable (foldMap ManaCost.unwrap (Face.manaCost face))
+
 -- A land face whose mana cost is {0}, by Filter.manaCostKey.
 landCostsZero :: Face.Face Card.Type.Card -> Bool
 landCostsZero face =
@@ -7887,6 +7893,19 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (landCostsZero face)) "Forgotten Cave, with no mana cost, is accepted"
     Spec.assertBool s (not (landCostsZero (S.combinedFace ornithopter))) "Ornithopter's {0}, not a land's, is accepted"
     Spec.assertBool s (landCostsZero face {Face.manaCost = Just (ManaCost.MkManaCost [])}) "Forgotten Cave costing {0} is rejected"
+  -- Zenith Flare once carried SpendOnlyOnX on a spell with no {X} (#12369).
+  Spec.it s "CR 107.3 no face spends only on X without an {X} in its cost" $ do
+    ps <- S.allPrintings s corpus
+    Spec.assertBool s (not (all (all (null . Face.castingRestrictions) . overFaces pure . Printing.card) ps)) "the pool has a face with a casting restriction"
+    Spec.assertEqWith s "no X-less spend-only-on-X" (fmap (S.nameOf . Printing.card) (filter (anyFace spendOnlyOnXWithoutX . Printing.card) ps)) []
+  Spec.it s "the lint itself catches spend-only-on-X without an {X}" $ do
+    flare <- S.printingOf s registry "Zenith Flare"
+    drain <- S.printingOf s registry "Drain Life"
+    let restriction = CastingRestriction.SpendOnlyOnX (ManaSymbol.OfType (ManaType.Colored Color.Black))
+        doctored = (S.combinedFace flare) {Face.castingRestrictions = [restriction]}
+    Spec.assertBool s (not (spendOnlyOnXWithoutX (S.combinedFace flare))) "Zenith Flare is accepted"
+    Spec.assertBool s (spendOnlyOnXWithoutX doctored) "Zenith Flare doctored with the restriction is rejected"
+    Spec.assertBool s (not (spendOnlyOnXWithoutX (S.combinedFace drain))) "Drain Life's restriction beside its {X} is accepted"
   -- Unprinted: a life gain's doubler naming an entrant, which
   -- PlayerEffect.moveTriggerings never reads (CR 119.9): the corpus half.
   -- Unprinted: an enters trigger's target filter reading CR 107.3m's X through
