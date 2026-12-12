@@ -230,7 +230,8 @@ digest gs =
 -- summed, not folded, so their order -- which a renaming (CR 400.7) changes --
 -- is not read; a sum rather than an xor, which would cancel two alike.
 -- Partial: a field left out costs a comparison its render, never a detection.
--- Parun.FragmentedSpec's Blinking Spirit and Animate Dead cases prove a
+-- Parun.FragmentedSpec's Animate Dead case and data/scenarios/fragmented's
+-- Blinking Spirit ones prove a
 -- renaming leaves it equal, and its Islands case that alike objects do not
 -- cancel.
 fingerprint :: GameState.GameState -> Fingerprint.Fingerprint
@@ -375,8 +376,8 @@ choiceKey here = renumber (StateDigest.objectRanks here) Map.empty . show
 -- restamped in order from just above the latest of those, since only their
 -- order is ever read (`digest` drops Bookkeeping.nextTimestamp).
 --
--- Parun.FragmentedSpec's Mist Dragon cases prove both halves for the rows, its
--- Arcanum Wings case the floor, and its Grim Poppet case both for the
+-- data/scenarios/fragmented's Mist Dragon scenarios prove both halves for the
+-- rows, its Arcanum Wings one the floor, and its Grim Poppet ones both for the
 -- counters. Also answers the restamping of an acquisition, for the links
 -- keyed by one (GameState.exiledWith, GameState.enteredWith).
 canonicalStamps :: GameState.GameState -> ([ContinuousEffect.ContinuousEffect Card.Card], Map.Map ObjectId.ObjectId Object.Object, Acquisition.Acquisition -> Acquisition.Acquisition)
@@ -426,7 +427,7 @@ canonicalStamps gs =
 -- one is what its grant depends on (CR 613.8a), so dropping it reorders the
 -- grant (data/scenarios/projection's second Soul Sculptor activation).
 --
--- Parun.FragmentedSpec's Mist Dragon cases prove a removal of one keyword
+-- data/scenarios/fragmented's Mist Dragon scenarios prove a removal of one keyword
 -- erasing a removal and a grant of it, its Shadowspear case a family removal
 -- erasing another, and its Synthetic Hushing Adept case an all-abilities
 -- removal erasing another. A family removal erasing a removal of one keyword
@@ -751,10 +752,10 @@ planarDieRolled event = case event of
 -- still a choice to make. A choice made later in the lap -- as the object
 -- resolves (CR 608.2d), or for a trigger it causes -- is a game choice of its
 -- own, and leaves this one as it was. Pass never is (CR 733.5). Parun.FragmentedSpec's
--- control case is the board where the nesting happens, its Grim Poppet case
--- the announcement, its Freed from the Real cases the payment and the mana
--- ability, its Fatestitcher case a choice at resolution, and its Blinking
--- Spirit case a cast of a re-created object (CR 400.7).
+-- control case is the board where the nesting happens; data/scenarios/fragmented's
+-- Grim Poppet scenario is the announcement, its Freed from the Real ones the
+-- payment and the mana ability, its Fatestitcher one a choice at resolution,
+-- and its Blinking Spirit ones a cast of a re-created object (CR 400.7).
 -- docs/decisions/what-a-fragmented-loop-forbids-and-who-is-involved.md.
 forbidden :: StateDigest.StateDigest -> GameState.GameState -> PlayerId.PlayerId -> LoopTrail.LoopTrail -> (Set.Set String, Set.Set (String, (Maybe String, StateDigest.StateDigest)))
 forbidden here gs pid loopTrail =

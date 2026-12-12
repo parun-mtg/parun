@@ -16,7 +16,8 @@
   CR 733.3's example, with no target, doesn't settle.
 - **Site**: `Parun.Engine.Fragmented.forbidden`, proved by
   `Parun.FragmentedSpec`'s "a state that does not recur leaves the activation
-  offered", "an activation is refused as announced, not as a whole", "an activation
-  is refused as paid, not as announced", and "a choice the resolution offers does
-  not make a repeated activation a new one".
+  offered" and the scenarios under `data/scenarios/fragmented/`: the Grim Poppet
+  one (refused as announced, not as a whole), the Freed from the Real ones (as paid,
+  not as announced) and the Fatestitcher one (a choice the resolution offers does
+  not make a repeated activation a new one).
 - **Issue**: #951.
