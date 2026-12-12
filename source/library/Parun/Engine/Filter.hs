@@ -2446,6 +2446,10 @@ operandValue context view operand = case operand of
       -- Parun.FilterPositionLintSpec's "CR 109.5 no card compares against a
       -- player's number outside a contextIn position" keeps it out of card data.
       PlayerMeasure.PermanentsControlled -> Nothing
+      -- A comparison against the cards in your hand reaches a filter as a
+      -- Quantity (Ensnaring Bridge's EnclosingAmount); the same lint keeps this
+      -- spelling out of card data.
+      PlayerMeasure.CardsInHand -> Nothing
   Operand.ChosenNumber -> toInteger <$> sourceChosenNumber context
 
 -- CR 208.1 / 202.3 / 122.1: the candidate's number `measured` relates thus to

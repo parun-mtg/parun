@@ -823,14 +823,15 @@ yoursCounts card =
 
 -- An operand outside an admitted position, one in a target slot's total
 -- weight (Parun.Engine.Target.weighing reads it under no perspective), one
--- reading the permanents a player controls (no Context carries them), or the
--- traversal and the codec disagreeing about how many the card holds.
+-- reading the permanents a player controls (no Context carries them) or the
+-- cards in their hand (a Quantity reads those, as Ensnaring Bridge's does), or
+-- the traversal and the codec disagreeing about how many the card holds.
 yoursOffends :: CardSpec.Surveyed -> Bool
 yoursOffends card =
   let (framed, elsewhere) = yoursCounts card
       encoded = CardSpec.surveyedEncoding card
-      permanents = Codec.encode Operand.Codec.codec (Operand.Yours PlayerMeasure.PermanentsControlled)
-   in elsewhere /= 0 || occurrences permanents encoded /= 0 || sum (fmap (jsonAtoms yoursTag) (slotWeights encoded)) /= 0 || framed + elsewhere /= jsonAtoms yoursTag encoded
+      unread = fmap (Codec.encode Operand.Codec.codec . Operand.Yours) [PlayerMeasure.PermanentsControlled, PlayerMeasure.CardsInHand]
+   in elsewhere /= 0 || any (\x -> occurrences x encoded /= 0) unread || sum (fmap (jsonAtoms yoursTag) (slotWeights encoded)) /= 0 || framed + elsewhere /= jsonAtoms yoursTag encoded
 
 -- Every encoded target slot's total weight (Parun.Types.TotalCap.weight).
 slotWeights :: Value.Value -> [Value.Value]
@@ -6147,6 +6148,13 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just permanents))) Seq.empty
             }
     Spec.assertEqWith s "and one comparing against the permanents you control is rejected" (yoursOffends (CardSpec.survey retargeted)) True
+    let hand = Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.AtLeast (Operand.Yours PlayerMeasure.CardsInHand))
+        handTargeted =
+          (S.combinedFace hope)
+            { Face.spell =
+                Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just hand))) Seq.empty
+            }
+    Spec.assertEqWith s "and so is one comparing against the cards in your hand" (yoursOffends (CardSpec.survey handTargeted)) True
     let lifeTotal = Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.AtLeast (Operand.Yours PlayerMeasure.LifeTotal))
         weight = Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) lifeTotal Aggregation.Members)
         weighed =
