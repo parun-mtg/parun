@@ -3899,8 +3899,9 @@ effectViewOf resolving source legal gs =
 -- Through effectViewOf, so a member that no longer exists answers from CR
 -- 608.2h's last known information and one with none filed matches nothing:
 -- Comeuppance's "damage from a creature source" asks it of a source that may
--- have left before its CR 615.5 rider runs, and Parun.DamageReplacementSpec's "a
--- creature source that has left is still a creature source" proves it.
+-- have left before its CR 615.5 rider runs, and
+-- data/scenarios/damage-replacement/cr-608-2h-a-creature-source-that-has-left-is-still-a-creature-source-so-its-cont.json
+-- proves it.
 matchingFromAmong :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
 matchingFromAmong legal resolving controller source gs filter_ members =
   let context = effectContext gs resolving controller source legal (slotBindings resolving gs)

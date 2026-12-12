@@ -62,9 +62,9 @@ data PreventAllDamage effect = MkPreventAllDamage
     -- is. One row rather than two because the rider runs per application per
     -- source (Parun.Engine.Resolve.Effect.runPreventionRider): one source hitting
     -- you and your planeswalker at once is one
-    -- application of Comeuppance's shield, and Parun.DamageReplacementSpec's
-    -- Comeuppance group proves the rider runs once for it. Read on the DealtTo
-    -- side only, like @chosenSource@.
+    -- application of Comeuppance's shield; no scenario check counts the rider's
+    -- events, so nothing proves it runs once for it (gap #12561). Read on the
+    -- DealtTo side only, like @chosenSource@.
     whoRecipient :: Maybe PlayerRelation.PlayerRelation,
     -- | Which SIDE of the damage event the objects @ref@ names sit on -- the
     -- recipients (Inkshield, Selfless Squire) or the SOURCE (Dovin, Hand of
