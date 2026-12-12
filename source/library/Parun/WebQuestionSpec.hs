@@ -49,6 +49,7 @@ import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Text as Text.Extra
+import qualified Parun.Interpreter as Interpreter
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.ManaSourceSpec as ManaSourceSpec
@@ -66,6 +67,7 @@ import qualified Parun.Types.AnyNumberOf as AnyNumberOf
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BeginningStep as BeginningStep
+import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
@@ -108,6 +110,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MulliganOffer as MulliganOffer
+import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -500,6 +503,33 @@ spec s registry = Spec.describe s "WebQuestion" $ do
       ]
       (replicate 11 False)
     Spec.assertBool s (Text.isInfixOf (Text.pack "Lutri, the Spellchaser") companionPage) ("the companion by name: " <> Text.unpack companionPage)
+
+  Spec.it s "CR 612.7 a creature Spy Kit names shows how many names it has and reads no card by them; Marvin shows his own" $ do
+    marvin <- S.printingOf s registry "Marvin, Murderous Mimic"
+    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
+    kit <- S.printingOf s registry "Spy Kit"
+    -- The reference: the three cards in play and nine nonlegendary creatures.
+    reference <- Monad.forM ["Air Elemental", "Craw Wurm", "Gray Ogre", "Grizzly Bears", "Hill Giant", "Llanowar Elves", "Savannah Lions", "Serra Angel", "Shivan Dragon"] (fmap Printing.card . S.printingOf s registry)
+    let (marvinId, g1) = S.addPermanent marvin S.alice (Setup.emptyGame S.bothPlayers)
+        (kitted, g2) = S.addPermanent sorcerer S.alice g1
+        (kitId, g3) = S.addPermanent kit S.alice g2
+        g4 = S.attach kitId kitted g3
+        -- What Parun.Engine.Engine's learnReferenceNames asks the interpreter.
+        answer f = Interpreter.referenceNames g4 NameReading.OffStack f (fmap Printing.card [marvin, sorcerer, kit] <> reference)
+        learned = Map.fromSet answer (Projection.referenceQueries g4)
+        gs = g4 {GameState.bookkeeping = (GameState.bookkeeping g4) {Bookkeeping.referenceNames = Map.map Set.fromList learned}}
+        view' = PlayerView.viewFor S.alice gs
+        shown oid = List.find ((== oid) . ObjectView.object) (PlayerView.Type.battlefield view')
+        -- Refuses every card, so the sheet's text shows whether it looked any up.
+        refused :: CardName.CardName -> Either CardName.CardName (Maybe Card.Type.Card)
+        refused = Left
+        marvinOnly n = Right (if n == CardName.MkCardName (Text.pack "Marvin, Murderous Mimic") then Just (Printing.card marvin) else Nothing) :: Either () (Maybe Card.Type.Card)
+    Spec.assertEqWith s "the kitted creature's name" (fmap Wording.cardName (shown kitted)) (Just (Text.pack "10 names"))
+    Spec.assertEqWith s "its art" (shown kitted >>= Card.artName view') (Just (Text.pack "10 names"))
+    Spec.assertEqWith s "the names it reads a card by" (fmap Wording.cardNames (shown kitted)) (Just Set.empty)
+    Spec.assertEqWith s "its sheet, looking up no card" (fmap (Card.oracle refused) (shown kitted)) (Just (Right [Text.pack "{T}: This object deals 1 damage to any target."]))
+    Spec.assertEqWith s "Marvin's name" (fmap Wording.cardName (shown marvinId)) (Just (Text.pack "Marvin, Murderous Mimic"))
+    Spec.assertEqWith s "Marvin's sheet" (fmap (Card.oracle marvinOnly) (shown marvinId)) (Just (Right [Text.pack "Marvin has all activated abilities of creatures you control that don't have the same name as this creature."]))
 
   Spec.it s "a double-faced card's sheet reads its other face too" $ do
     jace <- S.printingOf s registry "Jace, Vryn's Prodigy"

@@ -29,6 +29,7 @@ import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Play.Wording as Wording
+import qualified Parun.Scenario.PromptOffer as PromptOffer
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -132,9 +133,7 @@ tile naming view cue o = case ObjectView.characteristics o of
 -- face-down permanent (CR 708.2a).
 artName :: PlayerView.PlayerView -> ObjectView.ObjectView -> Maybe Text.Text
 artName view o =
-  let named c = case Set.toList (ProjectedCharacteristics.names c) of
-        [] -> Nothing
-        names -> Just (Text.intercalate (Text.pack " // ") (fmap CardName.unwrap names))
+  let named c = if Set.null (ProjectedCharacteristics.names c) then Nothing else Just (PromptOffer.namesText (ProjectedCharacteristics.names c))
       ofSource oid = case Map.lookup oid (Wording.objects view) of
         Just source -> artName view source
         Nothing -> Map.lookup oid (Wording.snapshots view) >>= named
@@ -461,7 +460,7 @@ keywords :: ObjectView.ObjectView -> [Text.Text]
 keywords o = case ObjectView.characteristics o of
   Nothing -> []
   Just c ->
-    let self = Text.intercalate (Text.pack " // ") (fmap CardName.unwrap (Set.toList (ProjectedCharacteristics.names c)))
+    let self = Wording.selfName (ProjectedCharacteristics.names c)
      in ListUtils.nubOrd (concatMap (take 1 . Oracle.Keyword.printed self) (Map.keys (ProjectedCharacteristics.keywords c)))
 
 -- | The keywords short enough for a tile; the sheet lists them all.
@@ -560,10 +559,9 @@ typeLine o = case ObjectView.ability o of
       let subtypes = subtypeWords c
           (shown, held) = shownSubtypes c
           types = fmap Oracle.Filter.cardTypeWord (Set.toList (ProjectedCharacteristics.cardTypes c))
-          named = Set.map CardName.unwrap (ProjectedCharacteristics.names c)
        in -- A basic land's subtype is its name, so its card types say more;
           -- an object with no types is an emblem (CR 114.3).
-          if null subtypes && null types then Text.pack "Emblem" else if null subtypes || Set.member (Text.unwords subtypes) named then Text.unwords types else Text.unwords (shown <> heldCount held)
+          if null subtypes && null types then Text.pack "Emblem" else if null subtypes || Set.member (CardName.MkCardName (Text.unwords subtypes)) (ProjectedCharacteristics.names c) then Text.unwords types else Text.unwords (shown <> heldCount held)
 
 -- | The subtypes `c` gives the object, in printed order (Subtype.inPrintedOrder).
 subtypeWords :: ProjectedCharacteristics.ProjectedCharacteristics -> [Text.Text]
@@ -795,7 +793,7 @@ current c face =
 -- 114.3) say: each the renderer words, and a note when it can't word one.
 abilityLines :: ProjectedCharacteristics.ProjectedCharacteristics -> [Text.Text]
 abilityLines c =
-  let self = CardName.MkCardName (Text.intercalate (Text.pack " // ") (fmap CardName.unwrap (Set.toList (ProjectedCharacteristics.names c))))
+  let self = CardName.MkCardName (Wording.selfName (ProjectedCharacteristics.names c))
       bare = Oracle.Face.bare self Nothing Nothing Set.empty TypeLine.empty Nothing Nothing Map.empty
       worded = Oracle.faceAbilities (current c bare)
    in concatMap (take 1) worded <> (Monad.guard (any null worded) *> [Text.pack "It has abilities this can't word yet."])
@@ -951,4 +949,4 @@ targeting :: Naming.Naming -> PlayerView.PlayerView -> ObjectView.ObjectView -> 
 targeting naming view o = Monad.guard (not (null (ObjectView.targets o))) *> [Text.pack "Targeting " <> Wording.listing (fmap (Wording.recipientName naming view) (ObjectView.targets o))]
 
 faceDown :: ObjectView.ObjectView -> [Text.Text]
-faceDown o = fmap (\f -> Text.pack "Face down; you may look at it: " <> Text.intercalate (Text.pack " // ") (fmap CardName.unwrap (Set.toList (ProjectedCharacteristics.names f)))) (Maybe.maybeToList (ObjectView.face o))
+faceDown o = fmap (\f -> Text.pack "Face down; you may look at it: " <> PromptOffer.namesText (ProjectedCharacteristics.names f)) (Maybe.maybeToList (ObjectView.face o))

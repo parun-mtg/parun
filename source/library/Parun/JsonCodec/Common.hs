@@ -26,6 +26,7 @@
 module Parun.JsonCodec.Common where
 
 import Control.Monad ((>=>))
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -134,10 +135,19 @@ asInteger v = case v of
   _ -> Left . Text.pack $ "expected number but got " <> Text.unpack (render v)
 
 asTagged :: Value.Value -> Either Text.Text (String, Maybe Value.Value)
-asTagged v = do
+asTagged = fmap (Bifunctor.first Text.unpack) . asTaggedText
+
+-- | 'asTagged' with the tag as the document holds it.
+asTaggedText :: Value.Value -> Either Text.Text (Text.Text, Maybe Value.Value)
+asTaggedText v = do
   ps <- asObject v
   t <- field "type" ps >>= asText
-  pure (Text.unpack t, optionalField "value" ps)
+  pure (t, optionalField "value" ps)
+
+-- | An object's members by key, the first of a repeated key winning, as
+-- 'lookupPair' finds them: what a record's fields are each looked up in.
+membersByKey :: [Pair.Pair Value.Value] -> Map.Map Text.Text Value.Value
+membersByKey = Map.fromListWith (\_ earlier -> earlier) . fmap (\p -> (String.unwrap (Pair.name p), Pair.value p))
 
 -- Fields ---------------------------------------------------------------------
 

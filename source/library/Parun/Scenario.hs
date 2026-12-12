@@ -50,6 +50,7 @@ import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Trigger as Event.Trigger
+import qualified Parun.Engine.Filter as Engine.Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.GrandMelee as GrandMelee
 import qualified Parun.Engine.Keyword as Keyword
@@ -229,9 +230,10 @@ data Rehearsal = MkRehearsal
     -- (Interpreter.chosenFace), a name it lacks mapped to neither; Nothing for
     -- a run holding none, whose every lookup answers neither.
     reference :: Maybe (Map.Map CardName.CardName (Maybe Card.Card, Maybe (Face.Face Card.Card))),
-    -- | CR 108.1: every card of the reference, once a ReferenceCards prompt
-    -- has asked for them; read only beside a `reference`.
-    catalogue :: Maybe [Card.Card],
+    -- | CR 108.1: every card of the reference, read to each depth a
+    -- ReferenceCards or ReferenceNames prompt has asked for; read only beside
+    -- a `reference`.
+    catalogue :: Map.Map Depth [Card.Card],
     -- | Whether the run replays a game from its decks, which ends at the
     -- game's result or where its recording stops.
     replaying :: Bool,
@@ -257,12 +259,20 @@ data Rehearsal = MkRehearsal
 type Run = State.StateT Rehearsal Progress
 
 -- | Why a run stopped short: a failure, or a name its reference has yet to be
--- asked, or its whole reference, which `run` fetches before running again from
--- the start.
+-- asked, or its whole reference to a depth, which `run` fetches before running
+-- again from the start.
 data Halt
   = Failed Failure.ScenarioFailure
   | Fetching CardName.CardName
-  | Enumerating
+  | Enumerating Depth
+
+-- | How far each card of an enumerated reference is read: whole
+-- (Registry.cards), or as far as a judgment by type line reads
+-- (Registry.characteristics).
+data Depth
+  = Whole
+  | Characteristics
+  deriving (Eq, Ord)
 
 -- | Where a run stands: done, halted, or paused at a replay's stop (popAt)
 -- with the run's state there and the rest of the run, which goes on from
@@ -331,7 +341,7 @@ run registry = fmap (fmap Stop.state . snd) . replay registry unkept Nothing
 -- entries taken (#10657).
 data Kept = MkKept
   { keptNames :: Map.Map CardName.CardName (Maybe Card.Card, Maybe (Face.Face Card.Card)),
-    keptWhole :: Maybe [Card.Card],
+    keptWhole :: Map.Map Depth [Card.Card],
     keepingSteps :: Bool,
     keptSteps :: Steps,
     keptPauses :: [(Natural.Type.Natural, Paused)],
@@ -374,7 +384,7 @@ seatsOf scenario = case Scenario.start scenario of
 
 -- | Nothing kept, and nothing to keep: a single run.
 unkept :: Kept
-unkept = MkKept Map.empty Nothing False Map.empty [] Map.empty
+unkept = MkKept Map.empty Map.empty False Map.empty [] Map.empty
 
 -- | Nothing kept yet, each step to be: the web client's replay.
 keeping :: Kept
@@ -470,7 +480,7 @@ fresh registry kept stop scenario =
               let held taken = MkKept known whole (keepingSteps kept) taken (keptPauses kept) marks
                in case progress of
                     MkHalted (Fetching name) -> fetchInto registry name known >>= either (pure . (,) (held steps) . Left) (fetching whole)
-                    MkHalted Enumerating -> Registry.cards registry >>= either (pure . (,) (held steps) . Left . Failure.MkInvalidCorpus) (\every -> fetching (Just every) known)
+                    MkHalted (Enumerating deep) -> enumerated deep registry >>= either (pure . (,) (held steps) . Left) (\every -> fetching (Map.insert deep every whole) known)
                     MkHalted (Failed failure) -> pure (held steps, Left failure)
                     MkPaused reached here rest
                       | maybe False (entriesTaken here <) stop -> walking whole known (marked (entriesTaken here) (MkPausedAt reached here rest) marks) (rest here)
@@ -539,9 +549,9 @@ answerBranch registry onward asked =
                 Left (Left (Fetching name)) ->
                   Trans.lift (Trans.lift (fetchInto registry name (Maybe.fromMaybe Map.empty (reference rehearsal))))
                     >>= either (Trans.lift . Except.throwE) (\known -> State.put (MkScripted rehearsal {reference = Just known}) >> again)
-                Left (Left Enumerating) ->
-                  Trans.lift (Trans.lift (Registry.cards registry))
-                    >>= either (Trans.lift . Except.throwE . Failure.MkInvalidCorpus) (\every -> State.put (MkScripted rehearsal {catalogue = Just every}) >> again)
+                Left (Left (Enumerating deep)) ->
+                  Trans.lift (Trans.lift (enumerated deep registry))
+                    >>= either (Trans.lift . Except.throwE) (\every -> State.put (MkScripted rehearsal {catalogue = Map.insert deep every (catalogue rehearsal)}) >> again)
 
 -- | CR 103: each entrant seated in seating order, numbered by its place, its
 -- deck list read and its graveyard order set (CR 404.3), under `settings`'
@@ -599,7 +609,7 @@ rehearse timeline board game = do
         Left (Failed failure) -> failure
         -- Unreached: rehearsalOf holds no reference, which never fetches.
         Left (Fetching name) -> Failure.MkUnknownCard name
-        Left Enumerating -> Failure.MkUnknownCard (CardName.MkCardName (Text.pack "the card reference"))
+        Left (Enumerating _) -> Failure.MkUnknownCard (CardName.MkCardName (Text.pack "the card reference"))
         -- Unreached: rehearsalOf sets no stop.
         Right _ -> Failure.MkUnknownCard (CardName.MkCardName (Text.pack "a replay's stop"))
   ((value, final), rehearsal) <- Bifunctor.first halted (settled (State.runStateT (Engine.runGameAsked answerPrompt (Staged.state board) game) (rehearsalOf timeline board)))
@@ -619,7 +629,7 @@ rehearsalOf timeline board =
           audited = Map.empty,
           depth = 0,
           reference = Nothing,
-          catalogue = Nothing,
+          catalogue = Map.empty,
           replaying = False,
           ended = Nothing,
           promptsAsked = Seq.empty,
@@ -1188,8 +1198,8 @@ answerDedicated decider asked =
         Prompt.Type.ChooseAction who _ actions -> answerActionPrompt gs (Decider.unwrap who) actions prompt
         -- CR 108.1: the interpreter's question, answered from the reference.
         Prompt.Type.LookUpCard name -> lookUp name
-        Prompt.Type.ReferenceCards predicate amount -> fmap (Interpreter.referenceCards gs predicate amount) referenceWhole
-        Prompt.Type.ReferenceNames reading predicate -> fmap (Interpreter.referenceNames gs reading predicate) referenceWhole
+        Prompt.Type.ReferenceCards predicate amount -> fmap (Interpreter.referenceCards gs predicate amount) (referenceWhole Whole)
+        Prompt.Type.ReferenceNames reading predicate -> fmap (Interpreter.referenceNames gs reading predicate) (referenceWhole (if Engine.Filter.readsTypeLineOnly predicate then Characteristics else Whole))
         -- CR 724.6: keyed on the conceding player, whom no one decides for.
         -- Taken at the question asked where the player would act at
         -- priority, as theirs or as Grand Melee's player without it (CR
@@ -2238,15 +2248,24 @@ failWith = halt . Failed
 lookUp :: CardName.CardName -> Run (Maybe Card.Card)
 lookUp = fmap fst . referenced
 
--- | CR 108.1: every card of the reference, halting the run for `run` to fetch
--- them the first time; none for a run holding no reference.
-referenceWhole :: Run [Card.Card]
-referenceWhole = do
+-- | CR 108.1: every card of the reference, read to a depth, halting the run
+-- for `run` to fetch them the first time; none for a run holding no
+-- reference.
+referenceWhole :: Depth -> Run [Card.Card]
+referenceWhole deep = do
   rehearsal <- State.get
-  case (reference rehearsal, catalogue rehearsal) of
+  case (reference rehearsal, Map.lookup deep (catalogue rehearsal)) of
     (Nothing, _) -> pure []
     (Just _, Just every) -> pure every
-    (Just _, Nothing) -> halt Enumerating
+    (Just _, Nothing) -> halt (Enumerating deep)
+
+-- | The registry's cards read to a depth, or why its corpus can't say.
+enumerated :: (Functor m) => Depth -> Registry.Registry m -> m (Either Failure.ScenarioFailure [Card.Card])
+enumerated deep registry =
+  let every = case deep of
+        Whole -> Registry.cards registry
+        Characteristics -> Registry.characteristics registry
+   in fmap (either (Left . Failure.MkInvalidCorpus) Right) every
 
 referenced :: CardName.CardName -> Run (Maybe Card.Card, Maybe (Face.Face Card.Card))
 referenced name = do

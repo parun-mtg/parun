@@ -9,8 +9,15 @@
 -- anywhere under @Parun.Codec@ is open-half machinery, not the rules core.
 module Parun.Codec.Card where
 
+import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Parun.Codec.Face as Face
 import qualified Parun.Codec.Layout as Layout
+import qualified Parun.Json.Array as Array
+import qualified Parun.Json.Object as Object
+import qualified Parun.Json.Pair as Pair
+import qualified Parun.Json.String as String
+import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -43,3 +50,26 @@ fields project = do
   -- A real card says nothing, so the key is a default.
   synthetic <- Fields.defaulted "synthetic" False Common.boolean (Card.synthetic . project)
   pure Card.MkCard {Card.layout = layout, Card.faces = faces, Card.synthetic = synthetic}
+
+-- | CR 108.1: a card as far as the reference's type-line judgments read it
+-- (Parun.Engine.Filter.readsTypeLineOnly): each face decoded from
+-- 'characteristicKeys' alone, so it has none of its abilities. Decode only: no
+-- card is written this way.
+decodeCharacteristics :: Value.Value -> Either Text.Text Card.Card
+decodeCharacteristics value = do
+  ps <- Common.asObject value
+  let key p = String.unwrap (Pair.name p)
+      kept face = case face of
+        Value.Object members -> Value.object (filter (\p -> Set.member (key p) characteristicKeys) (Object.unwrap members))
+        other -> other
+      faces p = case Pair.value p of
+        Value.Array a | key p == Text.pack "faces" -> p {Pair.value = Value.Array (Array.MkArray (fmap kept (Array.unwrap a)))}
+        _ -> p
+  Codec.decode codec (Value.object (fmap faces ps))
+
+-- | The face keys 'decodeCharacteristics' reads: what
+-- Parun.Engine.Projection.View.viewOfCard builds a face's names, types,
+-- subtypes and colours from, devoid and changeling being keywords (CR 702.114a,
+-- 702.73a).
+characteristicKeys :: Set.Set Text.Text
+characteristicKeys = Set.fromList (fmap Text.pack ["name", "typeLine", "manaCost", "colorIndicator", "characteristicColors", "keywords"])

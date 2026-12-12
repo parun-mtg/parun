@@ -964,12 +964,6 @@ tallyKey tally = case tally of
   CardTally.ManaValue -> "manaValue"
   CardTally.ManaSymbolsOf color -> fmap Char.toLower (show color) <> "ManaSymbols"
 
--- | CR 708.2a: a face-down object has no name.
-snapshotName :: ProjectedCharacteristics.ProjectedCharacteristics -> Text.Text
-snapshotName c = case Set.toList (ProjectedCharacteristics.names c) of
-  [] -> Text.pack "a face-down card"
-  names -> Text.intercalate (Text.pack " // ") (fmap CardName.unwrap names)
-
 zoneName :: Zone.Zone -> Text.Text
 zoneName z = Text.pack $ case z of
   Zone.Library -> "a library"
@@ -980,3 +974,21 @@ zoneName z = Text.pack $ case z of
   Zone.Exile -> "exile"
   Zone.Command -> "the command zone"
   Zone.Ante -> "the ante"
+
+-- | The most names a reader shows an object by. CR 612.7's Spy Kit gives one
+-- every nonlegendary creature card's name, thousands, which past this bound a
+-- reader counts (namesText) and reads no card by (Parun.Play.Wording.cardNames).
+nameLimit :: Int
+nameLimit = 8
+
+-- | An object's names as a reader says them: joined by " // ", or counted
+-- past nameLimit.
+namesText :: Set.Set CardName.CardName -> Text.Text
+namesText names
+  | Set.size names > nameLimit = Text.pack (show (Set.size names) <> " names")
+  | otherwise = Text.intercalate (Text.pack " // ") (fmap CardName.unwrap (Set.toList names))
+
+-- | An object the log or a snapshot recalls, by namesText; CR 708.2a: a
+-- face-down object has no name.
+snapshotName :: ProjectedCharacteristics.ProjectedCharacteristics -> Text.Text
+snapshotName c = if Set.null (ProjectedCharacteristics.names c) then Text.pack "a face-down card" else namesText (ProjectedCharacteristics.names c)

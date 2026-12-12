@@ -117,6 +117,9 @@ data Loaded = MkLoaded
     titles :: Map.Map Text.Text Text.Text,
     -- | Every card file, parsed only when looked up.
     cards :: Maybe (LazyMap.Map FilePath (Either Text.Text Card.Card)),
+    -- | Every card file, read only as far as its characteristics
+    -- (Registry.withCharacteristics).
+    characteristics :: [(FilePath, Either Text.Text Card.Card)],
     -- | Each deck's colours, by name, as read so far.
     palette :: Map.Map Text.Text (Set.Set Color.Color),
     -- | The decks whose colours are still to read.
@@ -172,7 +175,7 @@ start = do
   -- A summary that does not read, or a game past the cap, is forgotten.
   (games, gone) <- History.loaded <$> Browser.playedGames
   mapM_ Browser.forgetPlayed gone
-  shell <- MkShell <$> Browser.mount <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing Map.empty [] Nothing Nothing Nothing False Nothing Map.empty Map.empty [] Nothing Nothing Map.empty Map.empty Map.empty Map.empty) <*> IORef.newIORef chosen <*> pure built <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named
+  shell <- MkShell <$> Browser.mount <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing [] Map.empty [] Nothing Nothing Nothing False Nothing Map.empty Map.empty [] Nothing Nothing Map.empty Map.empty Map.empty Map.empty) <*> IORef.newIORef chosen <*> pure built <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named
   Exception.catch (opening built >>= \next -> Browser.locate Browser.MkReplace (Route.render (Navigate.routeOf next)) >> follow shell next) $ \problem ->
     Browser.display (page shell) $ message ["The page stopped on an error:", Exception.displayException (problem :: Exception.SomeException)]
 
@@ -1492,9 +1495,10 @@ work shell =
       readCards = do
         let root = Registry.rootIn Browser.dataRoot
         bundles <- traverse ByteString.readFile (Registry.bundlePaths Browser.dataRoot)
-        let byFile = LazyMap.fromList (Registry.loadBundles root bundles)
+        let files = Registry.readBundles root bundles
+            byFile = LazyMap.fromList (fmap (fmap Registry.parseCard) files)
         _ <- Exception.evaluate (LazyMap.size byFile)
-        IORef.modifyIORef' (loaded shell) $ \l -> l {cards = Just byFile}
+        IORef.modifyIORef' (loaded shell) $ \l -> l {cards = Just byFile, characteristics = fmap (fmap Registry.parseCharacteristics) files}
    in do
         now <- IORef.readIORef (loaded shell)
         let ready n = Loading.ready n (loading now)
@@ -1504,7 +1508,7 @@ work shell =
                 | ready Loading.MkRules,
                   Maybe.isNothing (registry now) -> Just $ do
                     built <- Registry.defaultRegistry Browser.dataRoot (LazyMap.toList byFile)
-                    IORef.modifyIORef' (loaded shell) $ \l -> l {registry = Just built}
+                    IORef.modifyIORef' (loaded shell) $ \l -> l {registry = Just (Registry.withCharacteristics (Registry.rootIn Browser.dataRoot) (characteristics now) built)}
               _ -> Nothing
             readColours = case (cards now, unread now) of
               (Just byFile, _ : _) -> Just $ do
