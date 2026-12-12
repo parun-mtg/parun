@@ -118,7 +118,7 @@
         "name": "carol"
       }
     ],
-    "step": "PrecombatMain"
+    "step": "PostcombatMain"
   },
   "description": "CR 726.1 her enters trigger crowns her controller, so no token follows",
   "note": "Queen Marchesa: \"At the beginning of your upkeep, if an opponent is the monarch, create a 1/1 black Assassin creature token with deathtouch and haste.\" Cast from hand with 'When Queen Marchesa enters, you become the monarch.' resolving: alice holds the crown at her next upkeep, so the clause is false and no Assassin follows.",
@@ -136,7 +136,7 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "PostcombatMain",
       "turn": 1
     },
     {
@@ -146,7 +146,7 @@
         }
       },
       "player": "alice",
-      "step": "BeginningOfCombat",
+      "step": "EndStep",
       "turn": 1
     },
     {

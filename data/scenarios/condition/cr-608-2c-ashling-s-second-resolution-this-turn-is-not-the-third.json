@@ -48,7 +48,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 608.2n the second resolution this turn does not",
+  "description": "CR 608.2c Ashling's second resolution this turn is not the third, so nothing is removed",
   "note": "Ashling the Pilgrim: \"{1}{R}: Put a +1/+1 counter on Ashling. If this is the third time this ability has resolved this turn, remove all +1/+1 counters from Ashling, and it deals that much damage to each creature and each player.\" Two activations leave her with two counters and nobody damaged.",
   "timeline": [
     {
@@ -57,7 +57,8 @@
           "ability": 0,
           "mana": [
             "$m1",
-            "$m2"
+            "$m2",
+            null
           ],
           "object": "$ashling"
         }
@@ -97,7 +98,9 @@
       "check": {
         "Counters": {
           "count": 2,
-          "kind": "PlusOnePlusOne",
+          "kind": {
+            "type": "PlusOnePlusOne"
+          },
           "object": "$ashling"
         }
       },

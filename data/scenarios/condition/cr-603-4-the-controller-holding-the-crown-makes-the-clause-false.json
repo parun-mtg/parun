@@ -97,7 +97,7 @@
         "name": "carol"
       }
     ],
-    "step": "PrecombatMain"
+    "step": "PostcombatMain"
   },
   "description": "CR 603.4 the controller holding the crown makes the clause false",
   "note": "Queen Marchesa: \"At the beginning of your upkeep, if an opponent is the monarch, create a 1/1 black Assassin creature token with deathtouch and haste.\" The same three-seat board with the crown on alice, so the clause is not 'there is a monarch'.",

@@ -97,7 +97,7 @@
         "name": "carol"
       }
     ],
-    "step": "PrecombatMain"
+    "step": "PostcombatMain"
   },
   "description": "CR 726.3 an opponent is the monarch on three seats",
   "note": "Queen Marchesa: \"At the beginning of your upkeep, if an opponent is the monarch, create a 1/1 black Assassin creature token with deathtouch and haste.\" Relative Opponent names bob and carol; carol holds the crown, so the clause must read as a disjunction over opponents. alice's next upkeep is turn 4.",

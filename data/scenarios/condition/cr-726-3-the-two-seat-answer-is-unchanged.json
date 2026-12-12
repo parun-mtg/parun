@@ -68,7 +68,7 @@
         "name": "bob"
       }
     ],
-    "step": "PrecombatMain"
+    "step": "PostcombatMain"
   },
   "description": "CR 726.3 the two-seat answer is unchanged",
   "note": "Queen Marchesa: \"At the beginning of your upkeep, if an opponent is the monarch, create a 1/1 black Assassin creature token with deathtouch and haste.\" On two seats bob is the only opponent; alice's next upkeep is turn 3.",

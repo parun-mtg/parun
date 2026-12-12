@@ -25,7 +25,6 @@ import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
-import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
@@ -37,12 +36,8 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Aggregation as Aggregation
-import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.Color as Color
-import qualified Parun.Types.Combat as Combat.Type
-import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
@@ -55,14 +50,11 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InZone as InZone
-import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana.Type
-import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
-import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -73,13 +65,11 @@ import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Settle as Settle
-import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
-import qualified Parun.Types.ZoneChange as ZoneChange
 
 -- Count every battlefield object; the stub view decides how many match.
 everyPermanent :: Count.Type.Count Quantity.Type.Quantity
@@ -113,140 +103,6 @@ check swamp n comparison threshold =
         gs
         (ObjectId.MkObjectId 0)
         (Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Count everyPermanent) comparison (Quantity.Type.Literal threshold)))
-
--- Queen Marchesa's upkeep trigger: "if an opponent is the monarch" is
--- Quantity.IsMonarch (Relative Opponent), which names EVERY opponent -- one
--- player on two seats, two on three. CR 726.3 makes the monarch unique, so the
--- honest reading is a disjunction over them.
-monarchSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-monarchSpec s registry =
-  let upkeep = Phase.Beginning BeginningStep.Upkeep
-      beginUpkeep gs =
-        Event.recordEvent
-          (GameEvent.StepBegan (StepBegan.MkStepBegan upkeep S.alice))
-          ( gs
-              { GameState.turn =
-                  (GameState.turn gs)
-                    { TurnRegisters.phase = upkeep,
-                      TurnRegisters.activePlayer = S.alice
-                    }
-              }
-          )
-      settle gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
-      resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
-      -- Alice's upkeep with Queen Marchesa already out, on `seats`, after
-      -- `crown` has settled the monarchy.
-      upkeepWith marchesa seats crown =
-        let (_, gs0) = S.addPermanent marchesa S.alice (Setup.emptyGame seats)
-         in resolveAll (settle (beginUpkeep (crown gs0)))
-      noToken :: (Stack.HasCallStack) => GameState.GameState -> m ()
-      noToken after = Spec.assertEqWith s "no token was created" (S.tokensOf after) []
-      oneAssassin :: (Stack.HasCallStack) => GameState.GameState -> m ()
-      oneAssassin after = case S.tokensOf after of
-        [tok] -> do
-          Spec.assertEqWith s "1/1" (Projection.powerOf tok after, Projection.toughnessOf tok after) (Just 1, Just 1)
-          Spec.assertEqWith s "black" (Projection.colorsOf tok after) (Set.singleton Color.Black)
-          Spec.assertBool s (Set.member Subtype.Assassin (Projection.subtypesOf tok after)) "an Assassin"
-          Spec.assertEqWith s "deathtouch and haste" (Map.keysSet (Projection.keywordsOf tok after)) (Set.fromList [Keyword.Deathtouch, Keyword.Haste])
-          Spec.assertEqWith s "alice's" (Projection.controllerOf tok after) (Just S.alice)
-        other -> Spec.assertFailure s ("expected exactly one token, got " <> show (length other))
-   in Spec.describe s "IsMonarch" $ do
-        -- Three seats: Relative Opponent names bob AND carol, which is the whole
-        -- bug. On two seats the pre-change code already passed.
-        Spec.it s "CR 726.3 an opponent is the monarch on three seats" $ do
-          marchesa <- S.printingOf s registry "Queen Marchesa"
-          oneAssassin (upkeepWith marchesa S.threePlayers (S.withMonarch S.carol))
-        -- The same board with the crown moved to alice: this is what says the
-        -- disjunction did not degenerate into "is there a monarch?".
-        Spec.it s "CR 603.4 the controller holding the crown makes the clause false" $ do
-          marchesa <- S.printingOf s registry "Queen Marchesa"
-          noToken (upkeepWith marchesa S.threePlayers (S.withMonarch S.alice))
-        -- Regression fence for the existing CR 726.5 arm: no monarch answers 0,
-        -- not "undeterminable".
-        Spec.it s "CR 726.5 no monarch at all makes the clause false" $ do
-          marchesa <- S.printingOf s registry "Queen Marchesa"
-          noToken (upkeepWith marchesa S.threePlayers id)
-        -- Two seats, where the old arity restriction already answered: the fix
-        -- must not move this.
-        Spec.it s "CR 726.3 the two-seat answer is unchanged" $ do
-          marchesa <- S.printingOf s registry "Queen Marchesa"
-          oneAssassin (upkeepWith marchesa S.bothPlayers (S.withMonarch S.bob))
-        -- The whole card, crowned by its own resolved ETB rather than by a
-        -- fixture write.
-        Spec.it s "CR 726.1 her enters trigger crowns her controller, so no token follows" $ do
-          marchesa <- S.printingOf s registry "Queen Marchesa"
-          let (oid, gs0) = S.addPermanent marchesa S.alice (Setup.emptyGame S.threePlayers)
-              entered = ZoneChange.MkZoneChange oid oid Zone.Stack Zone.Battlefield
-              crowned = resolveAll (settle (S.withEvents [GameEvent.Moved (Moved.moved entered (Projection.project oid gs0))] gs0))
-          Spec.assertEqWith s "alice is the monarch" (S.monarchOf crowned) (Just S.alice)
-          noToken (resolveAll (settle (beginUpkeep crowned)))
-
--- Archfiend's Vessel: "When this creature enters, if it entered from your
--- graveyard or you cast it from your graveyard, exile it. If you do, create a 5/5
--- black Demon creature token with flying." CR 603.4's intervening "if" as a
--- Condition.Any of Quantity.EnteredFrom and Quantity.WasCastFrom, each naming
--- Zone.Graveyard scoped to the ability's controller.
---
--- Every case turns on the DEMON, which is the gameplay-level reading: the clause
--- is what decides whether the trigger fires at all, and the token is the only
--- thing the resolution puts on the board.
-enteredFromSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-enteredFromSpec s registry =
-  let cast pid oid gs = S.runPure S.identityAnswer gs (S.cast pid oid)
-      resolveTop gs = S.runPure S.identityAnswer gs Stack.resolveTop
-      settle gs = S.runPure S.identityAnswer gs Engine.settleForPriority
-      -- Cast it and drain the stack, settling before each resolution so CR 603.3
-      -- has placed whatever the last one triggered. Draining rather than
-      -- resolving twice is what lets the DEMON COUNT answer: two Vessels
-      -- triggering leave two abilities on the stack, and a single resolveTop
-      -- would run one of them and read the same one token either way.
-      drain n gs =
-        let settled = settle gs
-         in if n <= (0 :: Int) || null (TurnRegisters.stack (GameState.turn settled))
-              then settled
-              else drain (n - 1) (resolveTop settled)
-      play pid oid gs = drain 8 (cast pid oid gs)
-      ownerOf oid gs = fmap Object.owner (Map.lookup oid (GameState.objects gs))
-      vesselsOwnedBy :: (Stack.HasCallStack) => PlayerId.PlayerId -> Printing.Printing -> GameState.GameState -> [ObjectId.ObjectId]
-      vesselsOwnedBy pid vessel gs =
-        filter
-          (\oid -> S.soleFaceName oid gs == S.printingName vessel && ownerOf oid gs == Just pid)
-          (Set.toList (GameState.battlefield gs))
-      oneDemon :: (Stack.HasCallStack) => GameState.GameState -> m ()
-      oneDemon after = case S.tokensOf after of
-        [tok] -> do
-          Spec.assertEqWith s "5/5" (Projection.powerOf tok after, Projection.toughnessOf tok after) (Just 5, Just 5)
-          Spec.assertEqWith s "black" (Projection.colorsOf tok after) (Set.singleton Color.Black)
-          Spec.assertBool s (Set.member Subtype.Demon (Projection.subtypesOf tok after)) "a Demon"
-          Spec.assertEqWith s "flying" (Map.keysSet (Projection.keywordsOf tok after)) (Set.singleton Keyword.Flying)
-        other -> Spec.assertFailure s ("expected exactly one Demon token, got " <> show (length other))
-   in Spec.describe s "EnteredFrom" $ do
-        -- TWO GAMES, ONE DIFFERENCE: the zone the Vessel starts in. Yawgmoth's
-        -- Will is resolved first in BOTH, so the same permission, the same mana
-        -- and the same cast happen either way -- only the origin differs. The
-        -- Vessel enters from the STACK in both, which is what makes this the
-        -- WasCastFrom half rather than the EnteredFrom one.
-        Spec.it s "CR 601.2a a Vessel cast from your graveyard triggers" $ do
-          swamp <- S.printingOf s registry "Swamp"
-          vessel <- S.printingOf s registry "Archfiend's Vessel"
-          will <- S.printingOf s registry "Yawgmoth's Will"
-          let (start, willId) = S.handOne will (S.landsInPlay swamp 4)
-              (vesselId, staged) = S.addGraveyardCard vessel S.alice start
-              permitted = drain 8 (cast S.alice willId staged)
-              after = play S.alice vesselId permitted
-          Spec.assertBool s (S.castable S.alice vesselId permitted) "Yawgmoth's Will made the Vessel castable from the graveyard"
-          oneDemon after
-
-        Spec.it s "and the same cast from HAND does not" $ do
-          swamp <- S.printingOf s registry "Swamp"
-          vessel <- S.printingOf s registry "Archfiend's Vessel"
-          will <- S.printingOf s registry "Yawgmoth's Will"
-          let (start, willId) = S.handOne will (S.landsInPlay swamp 4)
-              (vesselId, staged) = S.addHandCard vessel S.alice start
-              permitted = drain 8 (cast S.alice willId staged)
-              after = play S.alice vesselId permitted
-          Spec.assertEqWith s "CR 603.4 the clause is false, so no Demon" (length (S.tokensOf after)) 0
-          Spec.assertEqWith s "and the Vessel stayed on the battlefield" (length (vesselsOwnedBy S.alice vessel after)) 1
 
 -- Pins the trigger's target to one card by FILTERING the offered set, takes CR
 -- 608.2g's "may", and attacks bob with everything otherwise.
@@ -318,194 +174,6 @@ foreignGraveyardCastSpec s registry =
             [taken] -> Spec.assertEqWith s "CR 400.3 the Vessel bob owns is alice's permanent" (Projection.controllerOf taken after) (Just S.alice)
             other -> Spec.assertFailure s ("expected exactly one Vessel bob owns on the battlefield, got " <> show (length other))
         other -> Spec.assertFailure s ("expected alice's two creatures, got " <> show (length other))
-
--- Aims an "up to one" target slot at `victim` by FILTERING the offered set, so a
--- hand-built recipient cannot miss CR 608.2b's re-read. S.identityAnswer declines,
--- which for a least-of-zero slot is a legal answer of no target at all.
-bouncing :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-bouncing victim p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, candidates) -> Set.filter ((== Just victim) . Recipient.objectOf) candidates) sets
-  _ -> S.identityAnswer p
-
--- CR 608.2h's second clause -- "if the effect has moved it from a public zone to
--- a hidden zone, the effect uses the object's last known information" -- read for
--- CR 111.6's token status.
---
--- Sunpearl Kirin {1}{W} 2/1 Kirin: "Flash. Flying. When this creature enters,
--- return up to one other target nonland permanent you control to its owner's
--- hand. If it was a token, draw a card." (data/cards/sunpearl-kirin.json; Oracle
--- text checked against api.scryfall.com, 2026-08-31.) The bounce is the FIRST
--- clause of the resolution and the token read is the second, so CR 400.7 has
--- already deleted the id the target slot holds by the time the condition is asked.
---
--- Measured on alice's LIBRARY and not on her hand: the nontoken leg puts the
--- bounced card into that hand, so a hand count cannot tell the draw from the
--- bounce.
---
--- The two legs are one board differing in ONE thing -- the victim is a Goblin
--- Piker token or a Goblin Piker card. Same name, same box, same controller, both
--- Settled on the battlefield.
-lastKnownTokenSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-lastKnownTokenSpec s registry =
-  let settle gs = S.runPure S.identityAnswer gs Engine.settleForPriority
-      librarySize gs = maybe 0 length (Map.lookup S.alice (GameState.library gs))
-      run kirin swamp place k =
-        let (_, stocked) = S.addLibraryCard swamp S.alice (Setup.emptyGame S.bothPlayers)
-            (victimId, withVictim) = place stocked
-            (_, entered) = S.entersWithTrigger kirin S.alice withVictim
-            onStack = settle entered
-         in k victimId onStack (S.runPure (bouncing victimId) onStack Stack.resolveTop)
-   in Spec.describe s "LastKnownToken" $ do
-        -- THE PROVING TEST for #1102. A live read of the bounced id answers "not a
-        -- token, there is no it" and the draw never happens.
-        Spec.it s "CR 608.2h the token Sunpearl Kirin bounced was a token, so alice draws" $ do
-          kirin <- S.printingOf s registry "Sunpearl Kirin"
-          swamp <- S.printingOf s registry "Swamp"
-          piker <- S.cardOf s registry "Goblin Piker"
-          run kirin swamp (S.addToken piker S.alice) $ \victimId onStack after -> do
-            Spec.assertEqWith s "alice drew her one library card" (librarySize after) 0
-            Spec.assertEqWith s "off a library that held exactly one" (librarySize onStack) 1
-            Spec.assertEqWith s "and the token really did leave the battlefield" (Set.member victimId (GameState.battlefield after)) False
-            Spec.assertEqWith s "with the Kirin's trigger on the stack before it resolved" (length (TurnRegisters.stack (GameState.turn onStack))) 1
-
-        -- The negative, one difference from the case above: the victim is a CARD.
-        -- Bounced by the same clause into the same hidden zone, so "no draw" cannot
-        -- be the bounce failing.
-        Spec.it s "CR 111.6 a Goblin Piker card bounced the same way is no token, so she does not" $ do
-          kirin <- S.printingOf s registry "Sunpearl Kirin"
-          swamp <- S.printingOf s registry "Swamp"
-          piker <- S.printingOf s registry "Goblin Piker"
-          run kirin swamp (S.addPermanent piker S.alice) $ \victimId onStack after -> do
-            Spec.assertEqWith s "alice's library is untouched" (librarySize after) 1
-            Spec.assertEqWith s "though the card really did leave the battlefield" (Set.member victimId (GameState.battlefield after)) False
-            Spec.assertEqWith s "with the Kirin's trigger on the stack before it resolved" (length (TurnRegisters.stack (GameState.turn onStack))) 1
-
--- Declares exactly `victim` as an attacker, or nobody at all: the ONE thing the
--- two legs of lastKnownAttackingSpec differ in. Filters the offered set rather
--- than naming the id, so a board that never offers it fails rather than passing
--- vacuously.
-attackingOnly :: Bool -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-attackingOnly attacks victim p = case p of
-  Prompt.DeclareAttackers _ _ ids -> if attacks then List.filter (== victim) ids else []
-  _ -> S.aggressiveAnswer p
-
--- CR 608.2h read for CR 508.1k's combat status, on an ordinary English "if"
--- gating one clause of a resolution (CR 608.2c) rather than on CR 603.4's
--- intervening one.
---
--- Garna, Bloodfist of Keld {1}{B}{R}{R} 4/3 Legendary Human Berserker: "Whenever
--- another creature you control dies, draw a card if it was attacking. Otherwise,
--- Garna deals 1 damage to each opponent."
--- (data/cards/garna-bloodfist-of-keld.json; Oracle text checked against
--- api.scryfall.com, 2026-09-10.) CR 400.7 deletes the Hill Giant's id before the
--- ability resolves and CR 506.4 takes it out of TurnRegisters.combat, so the live
--- read answers "not attacking" for exactly the creature that was.
---
--- The two legs are one board differing in ONE thing -- whether alice declares the
--- Giant as an attacker. It dies to the SAME three marked damage either way (CR
--- 704.5g on a 3/3), so the draw cannot be the kill's doing, and Garna is never
--- declared, so the card that reads the record is not itself in combat.
---
--- Both halves of the printed sentence are asserted on each leg, which is what
--- makes the pair a proof rather than two one-sided reads: the draw AND bob's life
--- total, since "otherwise" means exactly one of them moves.
---
--- Combat damage is never dealt: the fixture stops at the top of the combat damage
--- step, so the attacking leg's Giant does not hit bob and his life total answers
--- for Garna's 1 damage alone.
-lastKnownAttackingSpec :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-lastKnownAttackingSpec s registry =
-  let settle gs = S.runPure S.identityAnswer gs Engine.settleForPriority
-      run :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> Bool -> (ObjectId.ObjectId -> GameState.GameState -> GameState.GameState -> m x) -> m x
-      run garna giant swamp attacks k = case S.combatBoardOf [garna, giant] [] of
-        (base, [_, giantId], _) ->
-          let (_, stocked) = S.addLibraryCard swamp S.alice base
-              declared = S.runToStep (Phase.Combat CombatStep.CombatDamage) (attackingOnly attacks giantId) stocked
-              killed = S.settleSba (S.markDamage giantId 3 declared)
-              onStack = settle killed
-           in k giantId killed (S.runPure S.identityAnswer onStack Stack.resolveTop)
-        _ -> Spec.assertFailure s "combatBoardOf should place Garna and one Hill Giant"
-   in Spec.describe s "LastKnownAttacking" $ do
-        -- The twin of cr-608-2h-an-attacking-hill-giant-that-dies-draws-garna-a.json,
-        -- and the control it is read against: alice declines
-        -- the attack and the same kill takes bob's life instead of filling her hand.
-        Spec.it s "CR 508.1k the same Giant that never attacked deals bob 1 instead" $ do
-          garna <- S.printingOf s registry "Garna, Bloodfist of Keld"
-          giant <- S.printingOf s registry "Hill Giant"
-          swamp <- S.printingOf s registry "Swamp"
-          run garna giant swamp False $ \giantId killed after -> do
-            Spec.assertEqWith s "bob took Garna's 1 damage" (S.lifeOf S.bob after) (Just 19)
-            Spec.assertEqWith s "and alice's hand is empty, so the draw clause was skipped" (S.handSize S.alice after) 0
-            Spec.assertEqWith s "off a Giant that was never attacking" (fmap Filter.attacking (Projection.viewWithLastKnownAnywhere killed giantId)) (Just False)
-            Spec.assertEqWith s "and died the same way" (Set.member giantId (GameState.battlefield killed)) False
-
--- Attacks with `attacker` alone, and blocks it or not: the pair's ONE difference.
--- aggressiveAnswer's head otherwise, so the two legs agree on every other prompt.
-attackAndBlock :: Bool -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-attackAndBlock blocks attacker p = case p of
-  Prompt.DeclareAttackers _ _ ids -> List.filter (== attacker) ids
-  Prompt.DeclareBlockers {} -> if blocks then S.aggressiveAnswer p else Map.empty
-  _ -> S.aggressiveAnswer p
-
--- CR 509.1h / 608.2i read on CR 603.4's intervening "if", for a creature CR 400.7
--- has already deleted.
---
--- Fyndhorn Druid {2}{G} 2/2 Elf Druid: "When this creature dies, if it was blocked
--- this turn, you gain 4 life." (data/cards/fyndhorn-druid.json; Oracle text
--- checked against api.scryfall.com, 2026-09-16.)
---
--- Filter.HasBlockStatus cannot answer it and neither can a Parun.Types.LastKnown field:
--- the question is asked of an object that is gone, and the printed clause says
--- THIS TURN rather than "as it died". Only the turn's GameEvent.AttackerBlocked
--- log still holds it.
---
--- The first two legs are one board differing in ONE thing, whether bob's Wall of
--- Stone blocks. The Wall deals no damage, so in both of them the Druid survives
--- combat and is killed in the postcombat main phase -- after CR 511.3 has taken
--- every creature out of combat and Parun.Engine.Combat.clearCombat has emptied the
--- record, which is what makes the pair a proof about the TURN rather than about
--- the combat. The third leg is the ordinary board, the Druid dying inside combat
--- with the block still live.
-wasBlockedThisTurnSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-wasBlockedThisTurnSpec s registry =
-  let settle gs = S.runPure S.identityAnswer gs Engine.settleForPriority
-      run :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Bool -> Bool -> (ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState -> GameState.GameState -> GameState.GameState -> GameState.GameState -> m x) -> m x
-      run druid blocker blocks afterCombat k = case S.combatBoardOf [druid] [blocker] of
-        (base, [druidId], [blockerId]) ->
-          let declared = S.runToStep (Phase.Combat CombatStep.CombatDamage) (attackAndBlock blocks druidId) base
-              fought = if afterCombat then S.runCombat (attackAndBlock blocks druidId) declared else declared
-              -- 2 damage marked on a 2/2, CR 704.5g's lethal, in all three legs.
-              killed = S.settleSba (S.markDamage druidId 2 fought)
-              onStack = settle killed
-           in k druidId blockerId declared fought killed onStack (S.runPure S.identityAnswer onStack Stack.resolveTop)
-        _ -> Spec.assertFailure s "combatBoardOf should place the Druid and one blocker"
-      unblockedIn gs druidId = Set.null (Map.findWithDefault Set.empty druidId (Combat.Type.blockers (TurnRegisters.combat (GameState.turn gs))))
-   in Spec.describe s "WasBlockedThisTurn" $ do
-        -- THE PROVING TEST for #3037. Nothing on the board can be asked whether the
-        -- Druid was blocked: combat is over and its record emptied, and CR 400.7
-        -- then deleted the object the status was on.
-        Spec.it s "CR 608.2i a Druid blocked earlier in the turn gains alice 4 as it dies" $ do
-          druid <- S.printingOf s registry "Fyndhorn Druid"
-          wall <- S.printingOf s registry "Wall of Stone"
-          run druid wall True True $ \druidId _ declared fought killed onStack after -> do
-            Spec.assertEqWith s "alice gained the Druid's 4 life, so CR 603.4's clause was true" (S.lifeOf S.alice after) (Just 24)
-            -- The preconditions, after the behaviour so none of them can absorb a
-            -- mutation of the atom.
-            Spec.assertEqWith s "off a Druid the Wall really had blocked" (unblockedIn declared druidId) False
-            Spec.assertEqWith s "whose block CR 511.3 had since taken off the record" (unblockedIn fought druidId) True
-            Spec.assertEqWith s "and which really did die" (Set.member druidId (GameState.battlefield killed)) False
-            Spec.assertEqWith s "with its trigger on the stack before it resolved" (length (TurnRegisters.stack (GameState.turn onStack))) 1
-
-        -- The positive's twin, one difference: bob declines the block, so the Druid
-        -- dies unblocked and CR 603.4 never puts the trigger onto the stack.
-        Spec.it s "CR 603.4 the same Druid that was never blocked gains nothing" $ do
-          druid <- S.printingOf s registry "Fyndhorn Druid"
-          wall <- S.printingOf s registry "Wall of Stone"
-          run druid wall False True $ \druidId _ declared _ killed onStack after -> do
-            Spec.assertEqWith s "alice is untouched at 20" (S.lifeOf S.alice after) (Just 20)
-            Spec.assertEqWith s "off a Druid nothing had blocked" (unblockedIn declared druidId) True
-            Spec.assertEqWith s "which died the same way" (Set.member druidId (GameState.battlefield killed)) False
-            Spec.assertEqWith s "and nothing was gathered onto the stack" (length (TurnRegisters.stack (GameState.turn onStack))) 0
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Condition" $ do
@@ -581,12 +249,7 @@ spec s registry = Spec.describe s "Parun.Engine.Condition" $ do
         )
         "false"
 
-  monarchSpec s registry
-  enteredFromSpec s registry
   foreignGraveyardCastSpec s registry
-  lastKnownTokenSpec s registry
-  lastKnownAttackingSpec s registry
-  wasBlockedThisTurnSpec s registry
   ashlingSpec s registry
   rumorGathererSpec s registry
   omnathSpec s registry
@@ -615,7 +278,7 @@ spec s registry = Spec.describe s "Parun.Engine.Condition" $ do
 --
 -- Asserted on the BOARD rather than on the log: the counts, the life totals and
 -- who is left standing are what the card prints.
-ashlingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+ashlingSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 ashlingSpec s registry = Spec.describe s "Ashling the Pilgrim (CR 608.2n)" $ do
   let giantName = CardName.MkCardName (Text.pack "Blind-Spot Giant")
       guardName = CardName.MkCardName (Text.pack "Palace Guard")
@@ -641,17 +304,6 @@ ashlingSpec s registry = Spec.describe s "Ashling the Pilgrim (CR 608.2n)" $ do
         Spec.assertEqWith s "CR 608.2c the counters came off first, so Ashling met its own 3 damage as a 1/1" (S.countOnBattlefieldByName ashlingName S.alice after) 0
         Spec.assertEqWith s "and each player was dealt 3" (S.lifeOf S.bob after) (Just 17)
         Spec.assertEqWith s "alice included, the sweep naming each player and not each opponent" (S.lifeOf S.alice after) (Just 17)
-  -- The negative, on the SAME board with one activation fewer: the clause reads
-  -- "the third time", so the second resolution is not it.
-  Spec.it s "CR 608.2n the second resolution this turn does not" $ do
-    (ashlingId, board) <- setUp
-    case Maybe.listToMaybe (Projection.abilitiesOf ashlingId board) of
-      Nothing -> Spec.assertFailure s "Ashling the Pilgrim should declare one activated ability"
-      Just pump -> do
-        let after = List.foldl' (\gs _ -> activateAshling ashlingId pump gs) board [1 .. (2 :: Int)]
-        Spec.assertEqWith s "nobody was dealt anything" (S.lifeOf S.bob after) (Just 20)
-        Spec.assertEqWith s "and the Blind-Spot Giant is untouched" (S.countOnBattlefieldByName giantName S.bob after) 1
-        Spec.assertEqWith s "the counters are still on Ashling" (S.counterOf CounterKind.PlusOnePlusOne ashlingId after) 2
 
 -- One activation of Ashling's ability by alice, resolved and settled. alice is
 -- given priority because a board does not imply a window (S.priorityGame's

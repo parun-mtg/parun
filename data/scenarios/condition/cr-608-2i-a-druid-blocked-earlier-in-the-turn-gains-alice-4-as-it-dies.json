@@ -100,7 +100,7 @@
         }
       },
       "player": "alice",
-      "step": "EndOfTurn",
+      "step": "EndStep",
       "turn": 1
     },
     {
@@ -111,7 +111,7 @@
         }
       },
       "player": "alice",
-      "step": "EndOfTurn",
+      "step": "EndStep",
       "turn": 1
     }
   ]
