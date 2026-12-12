@@ -54,7 +54,7 @@ token named card = case Card.faces card of
         (subtypes, called) <- case Text.stripSuffix (Text.pack " Token") (CardName.unwrap (Face.name face)) of
           Just prefix | List.sort (Text.words prefix) == List.sort names -> [(Text.words prefix, Text.empty)]
           Just _ -> []
-          Nothing -> fmap (\ordered -> (ordered, Text.pack " named " <> CardName.unwrap (Face.name face))) (List.permutations names)
+          Nothing -> fmap (\ordered -> (ordered, Text.pack " named " <> CardName.unwrap (Face.name face))) (if length names <= 2 then List.permutations names else [names])
         -- In any order: the face keeps none, and Oracle lists Hornet Queen's
         -- tokens' "flying and deathtouch" where the key order is the reverse.
         keywords <- traverse named (Map.keys (Face.keywords face)) >>= List.permutations
