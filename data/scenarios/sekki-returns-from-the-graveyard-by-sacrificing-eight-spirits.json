@@ -1,0 +1,160 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Shinen of Flight's Wings",
+            "label": "s0"
+          },
+          {
+            "card": "Shinen of Flight's Wings",
+            "label": "s1"
+          },
+          {
+            "card": "Shinen of Flight's Wings",
+            "label": "s2"
+          },
+          {
+            "card": "Shinen of Flight's Wings",
+            "label": "s3"
+          },
+          {
+            "card": "Shinen of Flight's Wings",
+            "label": "s4"
+          },
+          {
+            "card": "Shinen of Flight's Wings",
+            "label": "s5"
+          },
+          {
+            "card": "Shinen of Flight's Wings",
+            "label": "s6"
+          },
+          {
+            "card": "Shinen of Flight's Wings",
+            "label": "s7"
+          },
+          {
+            "card": "Shinen of Flight's Wings",
+            "label": "s8"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Sekki, Seasons' Guide",
+            "label": "sekki"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain",
+    "turn": 1
+  },
+  "description": "CR 602.2 / 400.7: sacrificing eight Spirits returns Sekki from alice's graveyard to the battlefield with eight counters",
+  "note": "She controls nine Spirits, so she chooses which eight; one stays.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "mana": [],
+          "object": "$sekki"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$s0",
+            "$s1",
+            "$s2",
+            "$s3",
+            "$s4",
+            "$s5",
+            "$s6",
+            "$s7"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Sekki, Seasons' Guide",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Shinen of Flight's Wings",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
