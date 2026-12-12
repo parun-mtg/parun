@@ -1,0 +1,79 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Hinata, Dawn-Crowned"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Goblin Piker"
+          },
+          {
+            "card": "Goblin Piker"
+          },
+          {
+            "card": "Goblin Piker"
+          },
+          {
+            "card": "Goblin Piker"
+          },
+          {
+            "card": "Goblin Piker"
+          },
+          {
+            "card": "Goblin Piker"
+          },
+          {
+            "card": "Aegis Turtle"
+          },
+          {
+            "card": "Ageless Guardian"
+          },
+          {
+            "card": "Alaborn Trooper"
+          },
+          {
+            "card": "Alpha Tyrranax"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Behold the Sinister Six!",
+            "label": "behold"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2c under Hinata with four other names the second Piker is not a sixth different name, so at most five targets and one Swamp cannot pay {6}{B} less {5}",
+  "note": "Twin of the five-others scenario.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility Swamp"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

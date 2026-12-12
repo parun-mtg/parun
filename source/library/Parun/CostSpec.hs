@@ -45,7 +45,6 @@ import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Action as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Destruction as Event
-import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.FaceDown as FaceDown
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -58,7 +57,6 @@ import qualified Parun.Extra.Natural as Natural.Extra
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Spec as Spec
-import qualified Parun.SpecialActionSpec as SpecialActionSpec
 import qualified Parun.Support as S
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Action as Action.Type
@@ -103,7 +101,6 @@ import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Game as Game.Type
-import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
@@ -127,7 +124,6 @@ import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Payment as Payment
-import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.PaymentMoment as PaymentMoment
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.Phase as Phase
@@ -151,7 +147,6 @@ import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Staged as Staged
-import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
@@ -2625,7 +2620,7 @@ gracefulTakedownSpec s registry = Spec.describe s "Graceful Takedown" $ do
 --
 -- A Differing slot reads only the values its candidates share
 -- (Target.jointSignature), so distinctly named cards are one class.
-beholdTheSinisterSixSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+beholdTheSinisterSixSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 beholdTheSinisterSixSpec s registry = Spec.describe s "Behold the Sinister Six!" $ do
   -- bob controls Hinata, Dawn-Crowned, so each target costs alice {1} more;
   -- twelve distinctly named creature cards lie in her graveyard, 2510 aimings
@@ -2646,48 +2641,6 @@ beholdTheSinisterSixSpec s registry = Spec.describe s "Behold the Sinister Six!"
     Spec.assertEqWith s "CR 601.2c one aiming per target count from none to six, the walk not cut short" (length walked, cut) (7, False)
     Spec.assertBool s (not (S.castable S.alice noneId none)) "CR 601.2f no aiming pays {6}{B} without a Swamp"
     Spec.assertBool s (S.castable S.alice paidId paid) "and seven Swamps pay it with nothing targeted"
-  -- Two of each of those twelve, buried in pairs: every name is shared, 2510
-  -- ways to draw six or fewer names. The walk draws counts blind to the names,
-  -- so its first two cards share one, and refills each with cards of
-  -- different names (Target.apartAiming). `holder` controls Hinata, and alice
-  -- controls `swamps` Swamps.
-  Spec.it s "CR 601.2f under Hinata a walk over many shared names is priced exactly" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    hinata <- S.printingOf s registry "Hinata, Dawn-Crowned"
-    behold <- S.printingOf s registry "Behold the Sinister Six!"
-    named <- traverse (S.printingOf s registry) distinctCreatures
-    let board holder swamps =
-          let withLands = S.landsFor swamp S.alice swamps (Setup.emptyGame S.bothPlayers)
-              (_, withHinata) = S.addPermanent hinata holder withLands
-              buried = List.foldl' (\g card -> snd (S.addGraveyardCard card S.alice g)) withHinata (concatMap (\card -> [card, card]) named)
-           in inMainPhase (S.addHandCard behold S.alice buried)
-        (noneId, none) = board S.bob 0
-        (paidId, paid) = board S.bob 7
-        (oneId, one) = board S.alice 1
-        (walked, cut) = Cast.castAimable (const ()) Nothing 0 S.alice noneId none
-    Spec.assertBool s (not (S.castable S.alice noneId none)) "CR 601.2f against bob's Hinata no aiming pays {6}{B} without a Swamp"
-    Spec.assertBool s (S.castable S.alice paidId paid) "and seven Swamps pay it with nothing targeted"
-    Spec.assertBool s (S.castable S.alice oneId one) "CR 601.2c under alice's Hinata six cards of different names pay {6}{B} down to {B}"
-    Spec.assertEqWith s "CR 601.2c one aiming per target count from none to six, the walk not cut short" (length walked, cut) (7, False)
-  -- alice controls Hinata, so each target costs her {1} less, and one Swamp:
-  -- only six targets pay. Six Goblin Pikers lie in her graveyard ahead of
-  -- `others` distinctly named creature cards, so six names need five others.
-  Spec.it s "CR 601.2c under Hinata cards sharing a name are one target among six" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    piker <- S.printingOf s registry "Goblin Piker"
-    hinata <- S.printingOf s registry "Hinata, Dawn-Crowned"
-    behold <- S.printingOf s registry "Behold the Sinister Six!"
-    named <- traverse (S.printingOf s registry) distinctCreatures
-    let board others =
-          let withLands = S.landsFor swamp S.alice 1 (Setup.emptyGame S.bothPlayers)
-              (_, withHinata) = S.addPermanent hinata S.alice withLands
-              withPikers = List.foldl' (\g _ -> snd (S.addGraveyardCard piker S.alice g)) withHinata [1 .. 6 :: Int]
-              buried = List.foldl' (\g card -> snd (S.addGraveyardCard card S.alice g)) withPikers (take others named)
-           in inMainPhase (S.addHandCard behold S.alice buried)
-        (sixId, six) = board 5
-        (fiveId, five) = board 4
-    Spec.assertBool s (S.castable S.alice sixId six) "CR 601.2f a Piker and five others are six names, which pay {6}{B} down to {B}"
-    Spec.assertBool s (not (S.castable S.alice fiveId five)) "and with four others a second Piker cannot be a sixth"
 
 -- Twelve vanilla creature cards, no two sharing a name.
 distinctCreatures :: [String]
@@ -2780,151 +2733,6 @@ targetingPlayer who p = case p of
   Prompt.ChooseTargets _ _ _ asked -> fmap (\(_, legal) -> Set.filter ((== Just who) . Recipient.playerOf) legal) asked
   _ -> S.identityAnswer p
 
--- alice casts Flash over exactly two Islands, holding `creature`, with one
--- untapped land of each printing in `spare` left over for the gate. The Islands
--- are tapped by the cast itself, so whatever `spare` holds is ALL the mana the
--- payment can reach -- which is what makes the tap counts below a measurement of
--- the derived cost rather than of the board.
-flashCast :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> [Printing.Printing] -> Printing.Printing -> GameState.GameState -> GameState.GameState
-flashCast island flash spare creature base =
-  let lands = S.landsFor island S.alice 2 base
-      withSpare = List.foldl' (\g land -> S.landsFor land S.alice 1 g) lands spare
-      -- The Flash FIRST: S.handOne replaces the hand rather than adding to it,
-      -- where S.addHandCard appends, so the creature card has to arrive after.
-      (withFlash, flashId) = S.handOne flash withSpare
-      (_creature, gs) = S.addHandCard creature S.alice withFlash
-   in S.runPure S.identityAnswer gs (S.cast S.alice flashId)
-
--- Takes CR 603.5's "you may put", then pays whatever CR 118.12 offers.
-putsAndPays :: Prompt.Prompt r -> r
-putsAndPays p = case p of
-  Prompt.ChooseOptional {} -> OptionalDecision.Exercises
-  Prompt.ChooseToPay {} -> PaymentDecision.Pays
-  _ -> S.identityAnswer p
-
--- putsAndPays' sibling, differing in NOTHING but the answer to the gate:
--- S.identityAnswer declines a payment.
-putsAndDeclines :: Prompt.Prompt r -> r
-putsAndDeclines p = case p of
-  Prompt.ChooseOptional {} -> OptionalDecision.Exercises
-  _ -> S.identityAnswer p
-
--- putsAndPays plus a Clone's as-enters choice, for the leg whose put card
--- is a Clone.
-putsPaysCopying :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-putsPaysCopying wanted p = case p of
-  Prompt.ChooseCopyTarget {} -> Just wanted
-  _ -> putsAndPays p
-
--- The pay-or-not answers in a transcript, in order. An EMPTY list is the
--- observation CR 118.6's unpayable cost makes: Cost.canPay refuses ahead of the
--- offer, so nobody is asked at all.
-payAnswers :: [Response.Response] -> [Response.Response]
-payAnswers = filter (\r -> case r of Response.ChoseToPay _ -> True; _ -> False)
-
--- CR 118.6 / 118.7 / 118.12: Flash's "You may put a creature card from your hand
--- onto the battlefield. If you do, sacrifice it unless you pay its mana cost
--- reduced by {2}" -- the one card in the pool whose resolution cost is DESCRIBED
--- in terms of another object rather than printed (Parun.Types.CostBasis).
---
--- Flash {1}{U} Instant (name, cost, type line and Oracle text confirmed by the
--- repository's owner during this unit's review; api.scryfall.com is unreachable
--- from this environment, so this one card is not checked against the API the way
--- the rest of the pool is). Its whole printed text is those two sentences, so
--- nothing else on the card can be what these assertions read.
---
--- Hill Giant {3}{R} is the put creature everywhere but the copy leg, and its
--- cost is what makes the board discriminating: reduced by {2} it is {1}{R}, so
--- TWO lands pay it and one of them must be red. Each leg leaves alice exactly
--- the mana one reading of the sentence needs:
---
---   * A Mountain and a Forest pay {1}{R}. The unreduced {3}{R} could not be
---     paid at all on that board (CR 118.3), so the Giant surviving with exactly
---     two more lands tapped is the reduction.
---   * Two Forests pay {2} but not {1}{R} (CR 118.7a: a generic reduction leaves
---     the coloured component alone), so a cost taken to be the mana VALUE less
---     two -- or reduced through the coloured pip -- would be payable there and
---     is not.
---
--- The COPY leg is the projection: a Clone put onto the battlefield enters as a
--- copy of Tarmogoyf {1}{G} (CR 707.2), whose mana cost reduced by {2} is {G} --
--- payable off the one Forest alice holds, where the printed Clone's {3}{U}
--- reduced to {1}{U} is not payable there at all.
-flashSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-flashSpec s registry = Spec.describe s "Flash" $ do
-  Spec.it s "CR 118.6 the put creature's own mana cost, reduced by {2}, is what is offered" $ do
-    island <- S.printingOf s registry "Island"
-    mountain <- S.printingOf s registry "Mountain"
-    forest <- S.printingOf s registry "Forest"
-    flash <- S.printingOf s registry "Flash"
-    giant <- S.printingOf s registry "Hill Giant"
-    let cast = flashCast island flash [mountain, forest] giant (Setup.emptyGame S.bothPlayers)
-        ((_, after), transcript) = Replay.record putsAndPays cast Stack.resolveTop
-    -- The BOARD first, so a mutation of the derivation reddens the gameplay-level
-    -- assertion rather than the prompt count ahead of it.
-    Spec.assertEqWith s "the Hill Giant stayed on the battlefield" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Hill Giant")) S.alice after) 1
-    Spec.assertEqWith s "only Flash is in alice's graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
-    Spec.assertEqWith s "alice was asked exactly once, and paid" (payAnswers transcript) [Response.ChoseToPay PaymentDecision.Pays]
-    -- Two Islands for the cast and two more lands for {1}{R}: the whole board.
-    -- The unreduced {3}{R} would have needed two lands alice does not have.
-    Spec.assertEqWith s "paying tapped exactly two more lands" (S.tappedCount S.alice after) 4
-  -- The same board and the same cast, differing in NOTHING but the answer.
-  Spec.it s "CR 118.12a declining the offer sacrifices the creature" $ do
-    island <- S.printingOf s registry "Island"
-    mountain <- S.printingOf s registry "Mountain"
-    forest <- S.printingOf s registry "Forest"
-    flash <- S.printingOf s registry "Flash"
-    giant <- S.printingOf s registry "Hill Giant"
-    let cast = flashCast island flash [mountain, forest] giant (Setup.emptyGame S.bothPlayers)
-        ((_, after), transcript) = Replay.record putsAndDeclines cast Stack.resolveTop
-    Spec.assertEqWith s "the Hill Giant is gone from the battlefield" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Hill Giant")) S.alice after) 0
-    Spec.assertEqWith s "and it and Flash are in alice's graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 2
-    -- The offer was real and its answer is what sacrificed the creature: she
-    -- could have paid on this board, which the leg above does.
-    Spec.assertEqWith s "alice was asked exactly once, and declined" (payAnswers transcript) [Response.ChoseToPay PaymentDecision.Declines]
-    Spec.assertEqWith s "declining spent nothing" (S.tappedCount S.alice after) 2
-  -- CR 118.7a, the colour leg: the {2} comes off the GENERIC component, so
-  -- {3}{R} becomes {1}{R} and not {2}. Two Forests are two mana and pay neither
-  -- the {R} nor anything standing in for it.
-  Spec.it s "CR 118.7a the reduction leaves the coloured component alone" $ do
-    island <- S.printingOf s registry "Island"
-    forest <- S.printingOf s registry "Forest"
-    flash <- S.printingOf s registry "Flash"
-    giant <- S.printingOf s registry "Hill Giant"
-    let cast = flashCast island flash [forest, forest] giant (Setup.emptyGame S.bothPlayers)
-        ((_, after), transcript) = Replay.record putsAndPays cast Stack.resolveTop
-    -- CR 118.3 ahead of the offer: a cost alice cannot pay is not put to her,
-    -- so the empty transcript says the {R} was really demanded.
-    Spec.assertEqWith s "alice was never asked" (payAnswers transcript) []
-    Spec.assertEqWith s "the Hill Giant was sacrificed" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Hill Giant")) S.alice after) 0
-    Spec.assertEqWith s "it and Flash are in alice's graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 2
-    Spec.assertEqWith s "and her Forests are untouched" (S.tappedCount S.alice after) 2
-  -- CR 707.2: the mana cost read is the permanent's, which for a Clone is the
-  -- one it copied. The printed Clone's {3}{U} reduced by {2} is {1}{U}, which
-  -- this board cannot pay -- so a read through the printed card sacrifices the
-  -- Clone where the copiable {1}{G} reduced to {G} keeps it.
-  Spec.it s "CR 706.2 a Clone put by Flash is bought at the copied mana cost" $ do
-    island <- S.printingOf s registry "Island"
-    forest <- S.printingOf s registry "Forest"
-    flash <- S.printingOf s registry "Flash"
-    clone <- S.printingOf s registry "Clone"
-    tarmogoyf <- S.printingOf s registry "Tarmogoyf"
-    let (goyfId, withGoyf) = S.addPermanent tarmogoyf S.bob (Setup.emptyGame S.bothPlayers)
-        cast = flashCast island flash [forest] clone withGoyf
-        ((_, after), transcript) = Replay.record (putsPaysCopying goyfId) cast Stack.resolveTop
-    -- CR 400.7 mints a fresh incarnation, so the Clone is found as the one
-    -- permanent the resolution added rather than by the id it had in hand.
-    case Set.toList (Set.difference (GameState.battlefield after) (GameState.battlefield cast)) of
-      [cloneId] -> do
-        -- The guard that the copy happened at all, which is what makes {G} the
-        -- cost: read through the projection, since Game.cardOf still answers
-        -- Clone.
-        Spec.assertBool s (Projection.hasName (CardName.MkCardName (Text.pack "Tarmogoyf")) cloneId after) "the Clone entered as a copy of the Tarmogoyf"
-        Spec.assertEqWith s "only Flash is in alice's graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
-        Spec.assertEqWith s "paying tapped exactly one more land" (S.tappedCount S.alice after) 3
-        Spec.assertEqWith s "alice was asked exactly once, and paid" (payAnswers transcript) [Response.ChoseToPay PaymentDecision.Pays]
-      other -> Spec.assertFailure s ("expected the Clone alone to arrive, got " <> show (length other))
-
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Cost" $ do
   doorSpec s registry
@@ -2967,9 +2775,6 @@ spec s registry = Spec.describe s "Parun.Engine.Cost" $ do
   longtuskCubSpec s registry
   thrastaSpec s registry
   avengeSpec s registry
-  deemInferiorSpec s registry
-  synchronizedEvictionSpec s registry
-  humiliationSpec s registry
   targetCostSpec s registry
   frogmiteSpec s registry
   mycosynthGolemSpec s registry
@@ -3020,7 +2825,6 @@ spec s registry = Spec.describe s "Parun.Engine.Cost" $ do
   hamaSpec s registry
   mindGrindSpec s registry
   lightUpTheNightSpec s registry
-  flashSpec s registry
 
 -- alice holds `card` and controls `n` untapped Mountains, plus Omniscience when
 -- `granted` is True, with priority in her own precombat main phase so a sorcery
@@ -3055,46 +2859,9 @@ omniscienceBoard mountain omniscience card n granted =
 -- cast that succeeds can only have succeeded through the grant, and the paired
 -- negative -- the same board with the enchantment removed -- can only fail for
 -- its absence.
-omniscienceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+omniscienceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 omniscienceSpec s registry =
   Spec.describe s "Omniscience" $ do
-    -- The headline pair. No lands at all on either board, so mana, timing and
-    -- stock are identical and the enchantment is the only difference.
-    Spec.it s "CR 118.9 with no mana at all the grant casts a Lightning Bolt, and without it nothing is castable" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      omniscience <- S.printingOf s registry "Omniscience"
-      bolt <- S.printingOf s registry "Lightning Bolt"
-      let (withIt, granted) = omniscienceBoard mountain omniscience bolt 0 True
-          (withoutIt, ungranted) = omniscienceBoard mountain omniscience bolt 0 False
-          cast = S.runPure S.identityAnswer granted (S.cast S.alice withIt)
-          resolved = S.runPure S.identityAnswer cast Stack.resolveTop
-          refused = S.runPure S.identityAnswer ungranted (S.cast S.alice withoutIt)
-      Spec.assertBool s (S.castable S.alice withIt granted) "castable under the grant"
-      Spec.assertBool s (any (S.isCastOf withIt) (Action.legalActions S.alice granted)) "and offered"
-      Spec.assertEqWith s "it dealt 3 (identityAnswer targets the lowest recipient)" (S.lifeOf S.alice resolved) (Just 17)
-      Spec.assertBool s (not (S.castable S.alice withoutIt ungranted)) "not castable without the grant"
-      Spec.assertBool s (not (any (S.isCastOf withoutIt) (Action.legalActions S.alice ungranted))) "and not offered"
-      Spec.assertEqWith s "nothing reached the stack" (length (TurnRegisters.stack (GameState.turn refused))) 0
-      Spec.assertEqWith s "and bob was untouched either way" (S.lifeOf S.bob resolved) (Just 20)
-    -- The grant is its CONTROLLER's, which is what the card's PlayerScope.Related You
-    -- says, and it is scoped to that player's own HAND, which is what the
-    -- sentence says. Asserted on the candidate list rather than on castability,
-    -- because only one player holds priority on any one board and an instant bob
-    -- cannot cast for want of priority would pass this for the wrong reason.
-    --
-    -- TWO copies of one card, differing in whose hand they lie in and in nothing
-    -- else, both priced for ALICE -- the caster the arm now asks about, see #2169.
-    -- So what the second answer isolates is "your hand" and not "you".
-    Spec.it s "CR 118.9 the grant reaches its controller's own hand alone" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      omniscience <- S.printingOf s registry "Omniscience"
-      bolt <- S.printingOf s registry "Lightning Bolt"
-      let (hers, granted) = omniscienceBoard mountain omniscience bolt 0 True
-          (his, gs) = S.addHandCard bolt S.bob granted
-          manaOf oid = fmap Cost.Type.mana (Cost.costsFor S.alice (S.printingName bolt) oid gs)
-          red = ManaSymbol.OfType (ManaType.Colored Color.Red)
-      Spec.assertEqWith s "alice is offered the printed {R} and the grant's {0}" (manaOf hers) [Just (ManaCost.MkManaCost [red]), Just (ManaCost.MkManaCost [])]
-      Spec.assertEqWith s "the identical copy in bob's hand is offered the printed {R} alone" (manaOf his) [Just (ManaCost.MkManaCost [red])]
     -- The zone half of "from your hand": the `_` arm offers a library card its
     -- printed cost unasked, so a grant that forgot its zone would add {0} there.
     Spec.it s "CR 118.9 the grant does not reach its controller's own library" $ do
@@ -3105,104 +2872,6 @@ omniscienceSpec s registry =
           (top, gs) = S.addLibraryCard bolt S.alice granted
           red = ManaSymbol.OfType (ManaType.Colored Color.Red)
       Spec.assertEqWith s "the copy on top of alice's library is offered the printed {R} alone" (fmap Cost.Type.mana (Cost.costsFor S.alice (S.printingName bolt) top gs)) [Just (ManaCost.MkManaCost [red])]
-    -- The other conjunct, on the same shape of board: bob controls the
-    -- enchantment and alice does not, so the card in ALICE's hand is priced for
-    -- her without the grant. Paired with the case above rather than folded into
-    -- it, since one board cannot vary both the hand and the controller.
-    Spec.it s "CR 109.5 an opponent's grant does not reach this player's hand" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      omniscience <- S.printingOf s registry "Omniscience"
-      bolt <- S.printingOf s registry "Lightning Bolt"
-      let (hers, base) = omniscienceBoard mountain omniscience bolt 0 False
-          gs = snd (S.addPermanent omniscience S.bob base)
-          manaOf pid oid = fmap Cost.Type.mana (Cost.costsFor pid (S.printingName bolt) oid gs)
-          red = ManaSymbol.OfType (ManaType.Colored Color.Red)
-      Spec.assertEqWith s "alice is offered the printed {R} alone" (manaOf S.alice hers) [Just (ManaCost.MkManaCost [red])]
-      Spec.assertEqWith s "and bob, who does control it, is not offered {0} for a card in alice's hand" (manaOf S.bob hers) [Just (ManaCost.MkManaCost [red])]
-    -- CR 118.9a lets the controller announce WHICH alternative cost they pay, so
-    -- the grant is appended to the card's own candidates rather than replacing
-    -- them: Fireblast under Omniscience may still sacrifice two Mountains.
-    Spec.it s "CR 118.9a the grant is offered beside the card's printed alternative, not instead of it" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      omniscience <- S.printingOf s registry "Omniscience"
-      fireblastPrinting <- S.printingOf s registry "Fireblast"
-      let (fireblast, gs) = omniscienceBoard mountain omniscience fireblastPrinting 2 True
-          -- The two {0} candidates are told apart by their COMPONENTS: the
-          -- printed alternative sacrifices two Mountains, the grant asks nothing.
-          shapeOf c = (Cost.Type.mana c, length (Cost.Type.components c))
-          red = ManaSymbol.OfType (ManaType.Colored Color.Red)
-      Spec.assertEqWith
-        s
-        "printed, then the sacrifice alternative, then the grant"
-        (fmap shapeOf (Cost.costsFor S.alice (S.printingName fireblastPrinting) fireblast gs))
-        [ (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4, red, red]), 0),
-          (Just (ManaCost.MkManaCost []), 1),
-          (Just (ManaCost.MkManaCost []), 0)
-        ]
-    -- The other half of CR 118.9d, one card apart: the additional cost is still
-    -- a cost, so a hand that cannot pay it cannot cast the spell however free
-    -- the mana part is. Both boards carry the grant and no mana.
-    Spec.it s "CR 118.9d a hand that cannot pay the additional cost still cannot cast it" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      omniscience <- S.printingOf s registry "Omniscience"
-      piker <- S.printingOf s registry "Goblin Piker"
-      catharticReunion <- S.printingOf s registry "Cathartic Reunion"
-      let (reunion, bare) = omniscienceBoard mountain omniscience catharticReunion 0 True
-          withN n = List.foldl' (\g _ -> snd (S.addHandCard piker S.alice g)) bare [1 .. (n :: Int)]
-      Spec.assertBool s (not (S.castable S.alice reunion (withN 1))) "one spare card cannot pay a discard of two"
-      Spec.assertBool s (not (any (S.isCastOf reunion) (Action.legalActions S.alice (withN 1)))) "and no Cast is offered"
-      Spec.assertBool s (S.castable S.alice reunion (withN 2)) "two spare cards can"
-    -- CR 107.3b: "if ... an effect lets that player cast that spell while paying
-    -- neither its mana cost nor an alternative cost that includes X, then the
-    -- only legal choice for X is 0". It falls out of the cost this grant offers
-    -- -- an empty ManaCost has no variable -- so Cast.castProposed never reaches
-    -- its ChooseX at all.
-    --
-    -- ONE board and two answerers, so mana, seats, timing and stock cannot be
-    -- the difference: both candidates are payable and the only thing that varies
-    -- is which cost CR 601.2b's announcement names.
-    Spec.it s "CR 107.3b a spell cast under the grant announces no X, where its printed cost does" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      omniscience <- S.printingOf s registry "Omniscience"
-      blaze <- S.printingOf s registry "Blaze"
-      let (spell, gs) = omniscienceBoard mountain omniscience blaze 2 True
-          -- CR 601.2b's announcement, answered by naming a cost: the printed
-          -- {X}{R} and the grant's {0} share no reading. X is answered 1 rather
-          -- than 0 wherever it is asked, so the damage tells the two apart.
-          paying :: [ManaSymbol.ManaSymbol] -> Prompt.Prompt r -> r
-          paying wanted p = case p of
-            Prompt.ChooseCost _ _ _ candidates _ _ ->
-              Maybe.fromMaybe (Cost.firstOffered candidates) (List.find ((== Just (ManaCost.MkManaCost wanted)) . Cost.Type.mana . CandidateCost.cost) candidates)
-            Prompt.ChooseX {} -> XDecision.Announces 1
-            _ -> S.identityAnswer p
-          red = ManaSymbol.OfType (ManaType.Colored Color.Red)
-          payingPrinted, payingGrant :: Prompt.Prompt r -> r
-          payingPrinted = paying [ManaSymbol.Variable, red]
-          payingGrant = paying []
-          resolveWith :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState
-          resolveWith answer = S.runPure answer (S.runPure answer gs (S.cast S.alice spell)) Stack.resolveTop
-          responsesFor :: (forall r. Prompt.Prompt r -> r) -> [Response.Response]
-          responsesFor answer = answersFor answer gs (S.cast S.alice spell)
-          wasAskedForX :: [Response.Response] -> Bool
-          wasAskedForX = any (\r -> case r of Response.ChoseX _ -> True; _ -> False)
-      Spec.assertBool s (wasAskedToChooseCost (responsesFor payingGrant)) "both costs are payable, so the choice is real"
-      Spec.assertBool s (wasAskedForX (responsesFor payingPrinted)) "the printed {X}{R} asks for X"
-      Spec.assertBool s (not (wasAskedForX (responsesFor payingGrant))) "the grant's {0} does not"
-      Spec.assertEqWith s "so the printed cast deals its announced 1" (S.lifeOf S.alice (resolveWith payingPrinted)) (Just 19)
-      Spec.assertEqWith s "and the free cast deals 0 (identityAnswer targets the lowest recipient)" (S.lifeOf S.alice (resolveWith payingGrant)) (Just 20)
-    -- CR 107.3b's 0 against CR 101.1's floor: Mind Grind's "X can't be 0" leaves
-    -- the grant's {0} no legal X, so the cast is not offered at all (Mind Grind's
-    -- Scryfall ruling says the same). A pair differing in the card alone: Blaze's
-    -- {X}{R}, with no floor, is offered off the same landless grant.
-    Spec.it s "CR 101.1/107.3b the grant does not offer a spell whose X can't be 0" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      omniscience <- S.printingOf s registry "Omniscience"
-      grind <- S.printingOf s registry "Mind Grind"
-      blaze <- S.printingOf s registry "Blaze"
-      let (grindId, grindGs) = omniscienceBoard mountain omniscience grind 0 True
-          (blazeId, blazeGs) = omniscienceBoard mountain omniscience blaze 0 True
-      Spec.assertBool s (not (any (S.isCastOf grindId) (Action.legalActions S.alice grindGs))) "CR 101.1 Mind Grind is not offered under the grant"
-      Spec.assertBool s (any (S.isCastOf blazeId) (Action.legalActions S.alice blazeGs)) "and Blaze, whose X has no floor, is"
 
 -- CR 601.2f / 800.4i: Avenge ({4}{W}{W}) "costs {2} less to cast if a player
 -- attacked you during their last turn". Three seats; bob attacks carol on turn
@@ -3269,205 +2938,12 @@ avengeSpec s registry =
         )
         "turn 3, bob gone: Avenge costs {2}{W}{W} and is offered"
 
--- CR 601.2f / 205.3m: Synchronized Eviction ({4}{U}) "costs {2} less to cast if
--- you control at least two creatures that share a creature type". alice holds it
--- over three Islands, which pay {2}{U} and not {4}{U}; boards differ only in
--- alice's second creature beside a Hill Giant. bob's Goblin Piker is on every
--- board, so alice's own Piker shares a type only with a creature she does not
--- control.
-synchronizedEvictionSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-synchronizedEvictionSpec s registry =
-  Spec.describe s "Synchronized Eviction" $ do
-    Spec.it s "CR 205.3m two creatures alice controls sharing a creature type take {2} off" $ do
-      island <- S.printingOf s registry "Island"
-      giant <- S.printingOf s registry "Hill Giant"
-      piker <- S.printingOf s registry "Goblin Piker"
-      elves <- S.printingOf s registry "Llanowar Elves"
-      changeling <- S.printingOf s registry "Woodland Changeling"
-      eviction <- S.printingOf s registry "Synchronized Eviction"
-      let board :: Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
-          board second =
-            let placed = List.foldl' (\g (p, who) -> snd (S.addPermanent p who g)) (S.landsInPlay island 3) [(giant, S.alice), (second, S.alice), (elves, S.bob), (piker, S.bob)]
-                (evictionId, gs) = S.addHandCard eviction S.alice placed
-             in ( evictionId,
-                  gs
-                    { GameState.turn =
-                        (GameState.turn gs)
-                          { TurnRegisters.phase = Phase.PrecombatMain,
-                            TurnRegisters.activePlayer = S.alice,
-                            TurnRegisters.priority = Just S.alice
-                          }
-                    }
-                )
-          (giantsId, giants) = board giant
-          (pikerId, pikers) = board piker
-          (changelingId, changelings) = board changeling
-      Spec.assertBool s (S.castable S.alice giantsId giants) "two Giants share Giant, so it costs {2}{U} and is offered"
-      Spec.assertBool s (not (S.castable S.alice pikerId pikers)) "a Giant and a Goblin share nothing, and bob's Goblin is not alice's, so it keeps {4}{U} and is refused"
-      Spec.assertBool s (S.castable S.alice changelingId changelings) "CR 702.73a a changeling is a Giant too, so it costs {2}{U} and is offered"
-
--- CR 601.2f: Deem Inferior ({3}{U}) "costs {1} less to cast for each card you've
--- drawn this turn". alice holds it over two Islands, which pay {1}{U} and not
--- {2}{U}, with a Hill Giant of bob's to target. The turn's draw tally is written
--- straight onto the board: Parun.EventTriggerSpec proves the draws that fill it.
-deemInferiorSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-deemInferiorSpec s registry =
-  Spec.describe s "Deem Inferior" $ do
-    Spec.it s "CR 601.2f each card alice drew this turn takes {1} off, and bob's draws do not" $ do
-      island <- S.printingOf s registry "Island"
-      giant <- S.printingOf s registry "Hill Giant"
-      deem <- S.printingOf s registry "Deem Inferior"
-      let board drawn =
-            let (_, gs1) = S.addPermanent giant S.bob (S.landsInPlay island 2)
-                (deemId, gs2) = S.addHandCard deem S.alice gs1
-             in ( deemId,
-                  gs2
-                    { GameState.turn =
-                        (GameState.turn gs2)
-                          { TurnRegisters.phase = Phase.PrecombatMain,
-                            TurnRegisters.activePlayer = S.alice,
-                            TurnRegisters.priority = Just S.alice,
-                            TurnRegisters.drawsThisTurn = fmap (\n -> Seq.replicate n deemId) (Map.fromList drawn)
-                          }
-                    }
-                )
-          (twoId, two) = board [(S.alice, 2)]
-          (oneId, one) = board [(S.alice, 1), (S.bob, 2)]
-      Spec.assertBool s (S.castable S.alice twoId two) "alice drew two, so it costs {1}{U} and is offered"
-      Spec.assertBool s (not (S.castable S.alice oneId one)) "alice drew one and bob two, so it costs {2}{U} and is refused"
-
--- CR 613.1f / 113.6d: Patriar's Humiliation's perpetual "loses all abilities"
--- follows the card Unsummon returns to alice's hand
--- (Parun.SpecialActionSpec.humiliatedBoard), so the cost abilities printed on
--- it are gone there. Each pair differs only in whether the Humiliation took the
--- card's abilities or bob's Goblin Piker's; the Plains and Island paid for
--- both spells.
-humiliationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-humiliationSpec s registry =
-  Spec.describe s "CR 613.1f Patriar's Humiliation" $ do
-    let build base victim = do
-          plains <- S.printingOf s registry "Plains"
-          island <- S.printingOf s registry "Island"
-          piker <- S.printingOf s registry "Goblin Piker"
-          humiliation <- S.printingOf s registry "Patriar's Humiliation"
-          unsummon <- S.printingOf s registry "Unsummon"
-          pure (SpecialActionSpec.humiliatedBoard base victim plains island piker humiliation unsummon)
-    -- Two spells were cast this turn, so a Thrasta keeping its ability costs
-    -- {4}{G}{G}, and six Forests pay it.
-    Spec.it s "CR 601.2f a Thrasta that perpetually lost all abilities is not reduced" $ do
-      forest <- S.printingOf s registry "Forest"
-      thrasta <- S.printingOf s registry "Thrasta, Tempest's Roar"
-      board <- build (S.landsInPlay forest 6) thrasta
-      let castableIn (mId, gs) = maybe False (\oid -> S.castable S.alice oid gs) mId
-      Spec.assertBool s (not (castableIn (board True))) "CR 613.1f the humiliated Thrasta costs {10}{G}{G}, more than six Forests"
-      Spec.assertBool s (castableIn (board False)) "the control: with the Piker humiliated instead, six Forests pay {4}{G}{G}"
-    -- Asmoranomardicadaistinaculdacar has no mana cost (CR 118.6), so its
-    -- alternative cost is the only way to cast it. alice discards a Piker of
-    -- her own first, the alternative cost's condition.
-    Spec.it s "CR 118.9 an Asmoranomardicadaistinaculdacar that perpetually lost all abilities has no alternative cost" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      piker <- S.printingOf s registry "Goblin Piker"
-      asmor <- S.printingOf s registry "Asmoranomardicadaistinaculdacar"
-      board <- build (S.landsInPlay swamp 1) asmor
-      let castableIn (mId, gs) =
-            let (pikerId, held) = S.addHandCard piker S.alice gs
-                discarded = S.runPure S.identityAnswer held (Event.discard Settle.none DiscardCause.Ordinary S.alice pikerId)
-             in maybe False (\oid -> S.castable S.alice oid discarded) mId
-      Spec.assertBool s (not (castableIn (board True))) "CR 613.1f the humiliated card back in hand cannot be cast for {B/R}"
-      Spec.assertBool s (castableIn (board False)) "the control: with the Piker humiliated instead, the Swamp pays {B/R}"
-    -- alice controls no creature, so the printed sacrifice cannot be paid.
-    Spec.it s "CR 118.8 a Demon of Catastrophes that perpetually lost all abilities is cast without a sacrifice" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      demon <- S.printingOf s registry "Demon of Catastrophes"
-      board <- build (S.landsInPlay swamp 4) demon
-      let castableIn (mId, gs) = maybe False (\oid -> S.castable S.alice oid gs) mId
-          resolvedIn (mId, gs) = maybe gs (\oid -> S.runPure S.identityAnswer gs (S.cast S.alice oid >> Stack.resolveTop)) mId
-          demons = S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Demon of Catastrophes")) S.alice
-      Spec.assertBool s (castableIn (board True)) "CR 613.1f the humiliated Demon is cast for {2}{B}{B} alone"
-      Spec.assertEqWith s "and resolves onto the battlefield" (demons (resolvedIn (board True))) 1
-      Spec.assertBool s (not (castableIn (board False))) "the control: with the Piker humiliated instead, alice has no creature to sacrifice"
-    -- The choice cost: no Elf to behold, and two Forests pay {1}{G} but not {2} more.
-    Spec.it s "CR 118.8 a Lys Alana Dignitary that perpetually lost all abilities owes no behold-or-pay" $ do
-      forest <- S.printingOf s registry "Forest"
-      dignitary <- S.printingOf s registry "Lys Alana Dignitary"
-      board <- build (S.landsInPlay forest 2) dignitary
-      let castableIn (mId, gs) = maybe False (\oid -> S.castable S.alice oid gs) mId
-      Spec.assertBool s (castableIn (board True)) "CR 613.1f the humiliated Dignitary is cast for {1}{G} alone"
-      Spec.assertBool s (not (castableIn (board False))) "the control: with the Piker humiliated instead, it costs {3}{G}"
-    -- CR 608.2g's road (Parun.Engine.Resolve.Effect's offer): alice's Wild
-    -- Evocation reveals the Demon, her only card in hand, at her upkeep, and
-    -- she casts it without paying its mana cost if able. CR 118.9d keeps the
-    -- sacrifice on that cost, so only the wipe makes it payable.
-    Spec.it s "CR 118.9d a Demon of Catastrophes that perpetually lost all abilities is cast by Wild Evocation" $ do
-      demon <- S.printingOf s registry "Demon of Catastrophes"
-      evocation <- S.printingOf s registry "Wild Evocation"
-      board <- build (snd (S.addPermanent evocation S.alice (Setup.emptyGame S.bothPlayers))) demon
-      let upkeep = Phase.Beginning BeginningStep.Upkeep
-          atUpkeep gs =
-            Event.recordEvent
-              (GameEvent.StepBegan (StepBegan.MkStepBegan upkeep S.alice))
-              ( gs
-                  { GameState.turn =
-                      (GameState.turn gs)
-                        { TurnRegisters.phase = upkeep,
-                          TurnRegisters.activePlayer = S.alice
-                        }
-                  }
-              )
-          run (_, gs) = S.runPure S.identityAnswer (S.runPure S.identityAnswer (atUpkeep gs) Engine.settleForPriority) Engine.priorityLoop
-          demons = S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Demon of Catastrophes")) S.alice
-      Spec.assertEqWith s "CR 613.1f the humiliated Demon is cast and resolves" (demons (run (board True))) 1
-      Spec.assertEqWith s "the control: with the Piker humiliated instead, it stays in hand" (demons (run (board False)), S.handSize S.alice (run (board False))) (0, 1)
-
--- alice holds Thrasta, Tempest's Roar ({10}{G}{G}) and `elves` copies of
--- Glistener Elf ({G}), with `forests` untapped Forests and priority in her own
--- precombat main phase. bob is the second seat every fixture in this file has.
---
--- ONE land type, so the mana a case leaves for Thrasta is a subtraction and not
--- a colour puzzle: each Elf taps one Forest, and what is left is what CR 601.2f's
--- total is measured against. The Elf is a vanilla 1/1 with one keyword and no
--- targets, so casting and resolving it changes nothing but the count.
-thrastaBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Int -> Int -> (ObjectId.ObjectId, [ObjectId.ObjectId], GameState.GameState)
-thrastaBoard forest glistenerElf thrastaPrinting forests elves =
-  let base = S.landsInPlay forest forests
-      (thrasta, gs1) = S.addHandCard thrastaPrinting S.alice base
-      addElf (oids, gs) _ = let (oid, gs3) = S.addHandCard glistenerElf S.alice gs in (oid : oids, gs3)
-      (elfIds, gs2) = List.foldl' addElf ([], gs1) [1 .. elves]
-   in ( thrasta,
-        reverse elfIds,
-        gs2
-          { GameState.turn =
-              (GameState.turn gs2)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- Cast each of those Elves and resolve it, so that CR 601.2i has filed one
--- GameEvent.SpellCast per Elf by the time Thrasta is priced.
-castElves :: (Stack.HasCallStack) => [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
-castElves elfIds gs0 =
-  let one :: (Stack.HasCallStack) => GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
-      one gs oid = S.runPure S.identityAnswer (S.runPure S.identityAnswer gs (S.cast S.alice oid)) Stack.resolveTop
-   in List.foldl' one gs0 elfIds
-
--- CR 601.2f's cost reduction where the AMOUNT scales with a count. Thrasta,
--- Tempest's Roar is {10}{G}{G} and reads "This spell costs {3} less to cast for
--- each other spell cast this turn", so its mana total steps 12, 9, 6, 3, 2, 2 ...
--- as the count climbs.
---
--- Every leg reads that total off S.tappedCount and not off castability alone: the
--- Forests the payment taps are what tells "reduced once" from "reduced twice",
--- from "not reduced at all", and from a count that swept Thrasta into its own
--- tally. Those four readings give four different numbers on each board below,
--- which is what the Forest counts were chosen for.
---
--- "OTHER" is a clause parun writes nowhere: CR 601.2i files the cast event after
--- CR 601.2f has totalled, so the spell being priced is never in its own count.
--- The self-counting reading is what would show up if it were.
-thrastaSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+-- CR 601.2f's cost reduction where the AMOUNT scales with a count: Thrasta,
+-- Tempest's Roar is {10}{G}{G} and costs {3} less for each other spell cast this
+-- turn. The gameplay is data/scenarios/cost/cr-601-2f-two-other-spells-this-turn-take-6-off-thrasta-and-the-total-pays.json
+-- and its siblings; this case stays in Haskell because it reads the printed
+-- face's cost and reduction (a unit call on a type, no scenario check kind).
+thrastaSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 thrastaSpec s registry =
   Spec.describe s "Thrasta, Tempest's Roar" $ do
     Spec.it s "Thrasta is a {10}{G}{G} that reduces its own cost by {3} for each spell cast" $ do
@@ -3490,62 +2966,6 @@ thrastaSpec s registry =
             False
             CostDirection.Less
         ]
-    -- Nine Forests. Two Elves tap two of them and leave seven, so an UNREDUCED
-    -- Thrasta (twelve) is out of reach and a once-reduced one ({4}{G}{G}, six) is
-    -- not -- and the nine were chosen so that one Forest is left over, which is
-    -- what an over-tapping payment could not produce. The tapped count separates
-    -- every reading: 2+6 here, 2+2 for a reduction applied twice, 2+3 for a count
-    -- that swept Thrasta in as a third spell.
-    Spec.it s "CR 601.2f two other spells this turn take {6} off, and the total is what pays" $ do
-      forest <- S.printingOf s registry "Forest"
-      glistenerElf <- S.printingOf s registry "Glistener Elf"
-      thrastaPrinting <- S.printingOf s registry "Thrasta, Tempest's Roar"
-      let (thrasta, elfIds, gs) = thrastaBoard forest glistenerElf thrastaPrinting 9 2
-          after = castElves elfIds gs
-          cast = S.runPure S.identityAnswer after (S.cast S.alice thrasta)
-          resolved = S.runPure S.identityAnswer cast Stack.resolveTop
-      Spec.assertBool s (not (S.castable S.alice thrasta gs)) "before either Elf, the unreduced {10}{G}{G} is out of reach"
-      Spec.assertEqWith s "two Elves cost two Forests" (S.tappedCount S.alice after) 2
-      Spec.assertBool s (S.castable S.alice thrasta after) "after them, Thrasta is offered"
-      Spec.assertEqWith s "and six more Forests paid for it, leaving one" (S.tappedCount S.alice resolved) 8
-      Spec.assertEqWith
-        s
-        "Thrasta resolved onto the battlefield"
-        (namesIn Zone.Battlefield resolved)
-        (fmap (CardName.MkCardName . Text.pack) (replicate 9 "Forest" <> replicate 2 "Glistener Elf" <> ["Thrasta, Tempest's Roar"]))
-    -- CR 601.2f's floor. Four Elves is a {12} reduction against a {10} generic
-    -- component, so the generic part bottoms out at {0} and the two green symbols
-    -- are untouched: Thrasta costs {G}{G}. Two more Forests pay it, for 4+2 --
-    -- where a reduction that carried its surplus onto the coloured symbols would
-    -- leave {0} and stop at 4.
-    Spec.it s "CR 601.2f a reduction larger than the generic component floors at {0}" $ do
-      forest <- S.printingOf s registry "Forest"
-      glistenerElf <- S.printingOf s registry "Glistener Elf"
-      thrastaPrinting <- S.printingOf s registry "Thrasta, Tempest's Roar"
-      let (thrasta, elfIds, gs) = thrastaBoard forest glistenerElf thrastaPrinting 9 4
-          after = castElves elfIds gs
-          cast = S.runPure S.identityAnswer after (S.cast S.alice thrasta)
-          resolved = S.runPure S.identityAnswer cast Stack.resolveTop
-      Spec.assertEqWith s "four Elves cost four Forests" (S.tappedCount S.alice after) 4
-      Spec.assertBool s (S.castable S.alice thrasta after) "Thrasta is offered"
-      Spec.assertEqWith s "and exactly two more Forests paid the {G}{G}" (S.tappedCount S.alice resolved) 6
-    -- The colour half of that floor, as a pair of boards differing in ONE Forest:
-    -- four Elves either way, so the reduction is the same {12}. Five Forests
-    -- leaves one green source for a {G}{G} and refuses; six leaves two and pays.
-    -- A reduction that had spilled onto the green symbols would make the first
-    -- board castable, since a {0} Thrasta needs no green at all.
-    Spec.it s "CR 601.2f the reduction leaves the coloured requirement alone" $ do
-      forest <- S.printingOf s registry "Forest"
-      glistenerElf <- S.printingOf s registry "Glistener Elf"
-      thrastaPrinting <- S.printingOf s registry "Thrasta, Tempest's Roar"
-      let board forests =
-            let (thrasta, elfIds, gs) = thrastaBoard forest glistenerElf thrastaPrinting forests 4
-             in (thrasta, castElves elfIds gs)
-          (fiveThrasta, five) = board 5
-          (sixThrasta, six) = board 6
-      Spec.assertBool s (not (S.castable S.alice fiveThrasta five)) "one green source left is not two"
-      Spec.assertEqWith s "and Thrasta is not offered" (filter (S.isCastOf fiveThrasta) (Action.legalActions S.alice five)) []
-      Spec.assertBool s (S.castable S.alice sixThrasta six) "the sixth Forest is the whole difference"
 
 -- alice holds Frogmite and controls `forests` untapped Forests and `golems`
 -- Icehide Golems, with priority in her own precombat main phase.

@@ -1,0 +1,123 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Hinata, Dawn-Crowned"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Aegis Turtle"
+          },
+          {
+            "card": "Aegis Turtle"
+          },
+          {
+            "card": "Ageless Guardian"
+          },
+          {
+            "card": "Ageless Guardian"
+          },
+          {
+            "card": "Alaborn Trooper"
+          },
+          {
+            "card": "Alaborn Trooper"
+          },
+          {
+            "card": "Alpha Tyrranax"
+          },
+          {
+            "card": "Alpha Tyrranax"
+          },
+          {
+            "card": "Alpine Grizzly"
+          },
+          {
+            "card": "Alpine Grizzly"
+          },
+          {
+            "card": "Amphin Cutthroat"
+          },
+          {
+            "card": "Amphin Cutthroat"
+          },
+          {
+            "card": "Ancient Brontodon"
+          },
+          {
+            "card": "Ancient Brontodon"
+          },
+          {
+            "card": "Ancient Carp"
+          },
+          {
+            "card": "Ancient Carp"
+          },
+          {
+            "card": "Ancient Crab"
+          },
+          {
+            "card": "Ancient Crab"
+          },
+          {
+            "card": "Armored Cancrix"
+          },
+          {
+            "card": "Armored Cancrix"
+          },
+          {
+            "card": "Armored Warhorse"
+          },
+          {
+            "card": "Armored Warhorse"
+          },
+          {
+            "card": "Axebane Stag"
+          },
+          {
+            "card": "Axebane Stag"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Behold the Sinister Six!",
+            "label": "behold"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2c under Hinata (alice's own) six cards of different names, drawn from twelve names each shared by two cards, are six targets, so each takes {1} off {6}{B} and one Swamp pays it",
+  "note": "Twelve creature names, two cards each: 2510 ways to draw six or fewer names, so the aiming walk cannot enumerate subsets of cards; Behold is offered all the same.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $behold",
+            "ActivateManaAbility Swamp"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
