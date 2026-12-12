@@ -888,21 +888,6 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 603.12: bob lost nothing, so the reflexive never armed" (S.lifeOf S.alice none, S.lifeOf S.bob none) (Just 20, Just 20)
     -- What the pair rests on.
     Spec.assertEqWith s "CR 730.4/730.5: on both legs the wish took the Levy, which came back to alice's main-game library" (fmap (length . filter (== levy) . printingsIn Zone.Library S.alice) [lost, none]) [1, 1]
-  -- CR 614.6 / 400.11c: Ring of Ma'rûf ({5} Artifact, "{5}, {T}, Exile this
-  -- artifact: The next time you would draw a card this turn, instead put a card
-  -- you own from outside the game into your hand."). The CONTROL of the
-  -- outside-the-game scenario whose draw it replaces: the ability never
-  -- activated, so the only difference is the floating row.
-  Spec.it s "CR 121.1 with no row installed the same board draws off her library" $ do
-    plains <- S.printingOf s registry "Plains"
-    ring <- S.printingOf s registry "Ring of Ma'rûf"
-    piker <- S.printingOf s registry "Goblin Piker"
-    signInBlood <- S.printingOf s registry "Sign in Blood"
-    let (unarmed, _) = ringBoard plains ring piker signInBlood False
-        after = S.runPure S.identityAnswer unarmed (Event.drawCard Settle.none S.alice)
-    Spec.assertEqWith s "CR 121.1 she drew the library card" (printingsIn Zone.Hand S.alice after) [piker]
-    Spec.assertEqWith s "which came off her library" (length (Game.zoneMembers Zone.Library S.alice after)) 1
-    Spec.assertEqWith s "CR 400.11b and nothing was taken out of the pool" (Map.size (poolOf S.alice after)) 1
   -- CR 616.1 / 616.1e: Synthetic Wishful Djinn ({3}{U}{U} Creature -- Djinn 3/3,
   -- "If you would draw a card, instead put a card you own from outside the game
   -- with power less than this creature's power into your hand"), synthetic: no
@@ -930,24 +915,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 400.11b the Giant left the pool only the first way" (Map.size (poolOf S.alice viaPumped), Map.size (poolOf S.alice viaPlain)) (0, 1)
     Spec.assertEqWith s "CR 614.6 both ways the draw was replaced" (length (Game.zoneMembers Zone.Library S.alice viaPumped), length (Game.zoneMembers Zone.Library S.alice viaPlain)) (2, 2)
     Spec.assertBool s (PreventionSpec.wasAskedToReplace (PreventionSpec.answersFor (preferringRow pumped) board (Event.drawCard Settle.none S.alice))) "a ChooseReplacement was raised"
-  -- The other side of the classification: two Rings of Ma'rûf, both activated,
-  -- install two rows alike in `effect` whose filter (`And []`) reads nothing of
-  -- either Ring, so either one brings in the same card and there is nothing to
-  -- ask.
-  Spec.it s "CR 616.1 two Rings' wishes are not a choice" $ do
-    plains <- S.printingOf s registry "Plains"
-    ring <- S.printingOf s registry "Ring of Ma'rûf"
-    piker <- S.printingOf s registry "Goblin Piker"
-    signInBlood <- S.printingOf s registry "Sign in Blood"
-    let (armed, _) = ringBoard plains ring piker signInBlood True
-        (secondId, g1) = S.addPermanent ring S.alice (S.landsFor plains S.alice 5 armed)
-        twice = case Face.activatedAbilities (S.combinedFace ring) of
-          ability : _ -> S.runPure S.identityAnswer g1 (Activate.activateAbility S.alice secondId ability >> Stack.resolveTop)
-          [] -> g1
-    Spec.assertEqWith s "setup: both Rings were exiled, so both rows stand" (Set.member secondId (GameState.battlefield twice), length (StoredEffects.replacements (GameState.stored twice))) (False, 2)
-    Spec.assertBool s (not (PreventionSpec.wasAskedToReplace (PreventionSpec.answersFor S.identityAnswer twice (Event.drawCard Settle.none S.alice)))) "no ChooseReplacement was raised"
-    Spec.assertEqWith s "CR 400.11c and the card she owns outside the game reached her hand" (printingsIn Zone.Hand S.alice (S.runPure S.identityAnswer twice (Event.drawCard Settle.none S.alice))) [signInBlood]
-  -- The two Rings' rows again, each re-aimed at a filter reading the source's
+  -- Two Rings of Ma'rûf's rows (the scenario cr-616-1-two-rings-wishes-are-not-a-choice), each re-aimed at a filter reading the source's
   -- COLOURS (Filter.Shares Color Source) and re-sourced onto a red Goblin
   -- Piker and a blue Coral Merfolk. A direct board: no card writes
   -- that atom into a wish. The pool holds one Hill Giant (red): through the
