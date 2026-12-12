@@ -36,6 +36,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseInstead as ChooseInstead
+import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChoosePawprints as ChoosePawprints
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
@@ -50,6 +51,7 @@ import qualified Parun.Types.Create as Create
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Destroy as Destroy
+import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Filter as Filter.Type
@@ -283,6 +285,29 @@ steps context cs = case cs of
               [(word <> body' <> Text.pack " instead if " <> words' <> Text.pack ".", ns)]
         second <- led <> trailed
         fmap ([(first, ms), second] <>) (steps (noted context [c, d]) rest)
+  -- A number up to the amount the trigger names, paid for one unit at a time
+  -- and then drawn: "you may pay {X}, where X is less than or equal to the
+  -- amount of life you gained. If you do, draw X cards." (Well of Lost
+  -- Dreams). The amount is life only where a gain triggers it.
+  (_, c) : (_, d) : rest
+    | [Effect.ChooseNumber n] <- Foldable.toList (Clause.effects c),
+      ChooseNumber.upTo n == Just (Quantity.InSlot Target.thatMuchSlot),
+      ChooseNumber.least n == 0,
+      ChooseNumber.chooser n == PlayerRef.Relative PlayerRelation.You,
+      ChooseNumber.selection n == CardSelection.ByChoice,
+      c == unridden c,
+      Just g <- Clause.payGate d,
+      PayGate.perEach g == Just (Quantity.InSlot (ChooseNumber.slot n)),
+      PayGate.payer g == PlayerRef.InSlot Target.youSlot,
+      PayGate.branch g == PayBranch.IfPaid,
+      Optionality.Mandatory <- Clause.optionality d,
+      [Effect.Draw w] <- Foldable.toList (Clause.effects d),
+      Draw.quantity w == Quantity.InSlot (ChooseNumber.slot n),
+      Draw.player w == PlayerRef.Relative PlayerRelation.You,
+      d == (unridden d) {Clause.payGate = Clause.payGate d} -> do
+        (second, _) <- Cost.paymentChoice (Target.self context) (Target.keyword context) (CostChoice.unwrap (PayGate.cost g))
+        Monad.guard (second == Text.pack "pay {1}")
+        fmap ((Text.pack "You may pay {X}, where X is less than or equal to the amount of life you gained. If you do, draw X cards.", []) :) (steps (noted context [c, d]) rest)
   (i, c) : (j, d) : rest
     | Clause.ifTaken d == Just (IfTaken.AnyTaken (NonEmpty.singleton i)) -> do
         (first, ms) <- clause context c
@@ -463,7 +488,25 @@ clause context c
             | maybe True ((== Text.pack "you") . Target.wording) (Predicate.subject p),
               not (any (Maybe.isJust . modifyTarget) (Clause.effects c)) ->
                 [(Prose.sentence (Text.pack "you may " <> Predicate.verb p) <> trailing p, Predicate.mentions p)]
+          -- The "may" of another player, whose own instruction it is: "that
+          -- spell's controller may draw a card" (Vex).
+          (Nothing, Optionality.Optional chooser _, [p])
+            | Just who <- Predicate.subject p,
+              Just base <- baseForm (Predicate.verb p),
+              any (\(decider, person) -> person == Target.Third && Target.wording decider == Target.wording who) (Target.player context chooser) ->
+                [(Prose.sentence (Target.wording who <> Text.pack " may " <> base) <> trailing p, allMentions p)]
           _ -> []
+
+-- | The verb phrase of a third-person predicate with its verb in the base
+-- form, after "may": "draws a card" reads "draw a card".
+baseForm :: Text.Text -> Maybe Text.Text
+baseForm phrase =
+  let (verb, object) = Text.Extra.breakOn (Text.pack " ") phrase
+      stem = do
+        Just bare <- [Text.stripSuffix (Text.pack "s") verb]
+        Monad.guard (not (Text.isSuffixOf (Text.pack "s") bare) && Text.length bare > 1)
+        pure bare
+   in fmap (<> object) (Maybe.listToMaybe stem)
 
 -- | "For each color, [instruction]": one move per color (CR 105.1), each of
 -- its own slot, the slots alike but for the color their filters add (Rogues'

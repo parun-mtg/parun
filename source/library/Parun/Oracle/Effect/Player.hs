@@ -35,6 +35,7 @@ import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaProduction as ManaProduction
+import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Phase as Phase
@@ -53,6 +54,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.Uses as Uses
+import qualified Parun.Types.Zone as Zone
 
 -- | "[Player] draws [cards]" (CR 121.1). Any other draw is not spelled out
 -- here.
@@ -136,9 +138,9 @@ addedMana :: Target.Context -> ManaAddition.ManaAddition -> [Predicate.Predicate
 addedMana context a
   | ManaAddition.player a == PlayerRef.Relative PlayerRelation.You,
     ManaAddition.retention a == ManaRetention.Ordinary,
-    Maybe.isNothing (ManaAddition.restriction a),
     Maybe.isNothing (ManaAddition.rider a),
     Maybe.isNothing (ManaAddition.whenSpent a) = do
+      spent <- maybe [[]] (restricted context) (ManaAddition.restriction a)
       amount' <- Target.amounts context (ManaAddition.count a)
       (symbols, phrase) <- case Target.reading amount' of
         Target.Stated q -> added (ManaAddition.production a) q
@@ -160,8 +162,54 @@ addedMana context a
           | ManaAddition.production a == ManaProduction.AnyColor ColorSpread.AnyCombination ->
               [(Predicate.Described, Text.pack "X mana in any combination of colors, where X is " <> equal)]
           | otherwise -> []
-      [Predicate.MkPredicate Nothing (Text.pack "add " <> phrase) [] (Target.names amount') (Just symbols) False]
+      [Predicate.MkPredicate Nothing (Text.pack "add " <> phrase) spent (Target.names amount') (Just symbols) False]
   | otherwise = []
+
+-- | The sentence after the mana it restricts (CR 106.6): "Spend this mana
+-- only to cast artifact spells or activate abilities of artifacts" (Vedalken
+-- Engineer), of the payments of casting a spell and activating an ability
+-- alone, each alternative one wording Oracle text uses (a spell or spells,
+-- "an ability of an artifact source", "or to activate"). A restriction to
+-- more than one kind of spell is not spelled out here.
+restricted :: Target.Context -> ManaRestriction.ManaRestriction -> [[Text.Text]]
+restricted context r
+  | r {ManaRestriction.casts = Nothing, ManaRestriction.activations = Nothing} /= ManaRestriction.none = []
+  | otherwise = do
+      let plain g = case g of
+            Filter.Type.Or _ -> False
+            Filter.Type.And gs -> all plain gs
+            _ -> True
+          spell = Filter.noun (Text.pack "spell") (Just (Text.pack "spells"))
+          casts f = do
+            Monad.guard (plain f)
+            p <- Filter.phrase f (Target.keyword context)
+            one <- Filter.describe Filter.Singular Target.permanent (Filter.merge p spell)
+            many <- Filter.describe Filter.Plural Target.permanent (Filter.merge p spell)
+            [many, Prose.article one <> Text.pack " " <> one]
+          activates f = do
+            let battlefield = Filter.Type.IsInZone Zone.Battlefield
+                conjuncts g = case g of
+                  Filter.Type.And gs -> gs
+                  _ -> [g]
+            Monad.guard (plain f)
+            case filter (/= battlefield) (conjuncts f) of
+              [] -> [Text.pack "activate abilities", Text.pack "activate an ability"]
+              more -> do
+                p <- Filter.phrase (Filter.Type.And more) (Target.keyword context)
+                one <- Filter.describe Filter.Singular Target.permanent p
+                many <- Filter.describe Filter.Plural Target.permanent p
+                [ Text.pack "activate abilities of " <> many,
+                  Text.pack "activate an ability of " <> Prose.article one <> Text.pack " " <> one <> Text.pack " source",
+                  Text.pack "activate abilities of " <> one <> Text.pack " sources"
+                  ]
+      casting <- maybe [Nothing] (fmap Just . casts) (ManaRestriction.casts r)
+      activating <- maybe [Nothing] (fmap Just . activates) (ManaRestriction.activations r)
+      purposes <- case (casting, activating) of
+        (Nothing, Nothing) -> []
+        (Just c, Nothing) -> [Text.pack "cast " <> c]
+        (Nothing, Just a) -> [a]
+        (Just c, Just a) -> fmap (\joiner -> Text.pack "cast " <> c <> Text.pack joiner <> a) [" or ", " or to ", " and "]
+      [[Text.pack "Spend this mana only to " <> purposes <> Text.pack "."]]
 
 -- | "That player sacrifices a creature of their choice" (CR 701.21a): a
 -- stated number of permanents a player a slot names chooses. Free: "of their
@@ -235,9 +283,11 @@ added production count = case (production, count) of
   (ManaProduction.OfType t, Quantity.Literal n)
     | n >= 1 ->
         let symbols = Text.concat (List.genericReplicate n (Text.pack "{" <> Cost.manaType t <> Text.pack "}"))
-         in [(Predicate.Symbols symbols, symbols)]
+         in (Predicate.Symbols symbols, symbols) : (if n >= 3 then [(Predicate.Described, Prose.cardinal n <> Text.pack " {" <> Cost.manaType t <> Text.pack "}")] else [])
   (ManaProduction.AnyColor _, Quantity.Literal 1) -> [(Predicate.Described, Text.pack "one mana of any color")]
   (ManaProduction.InCommanderIdentity, Quantity.Literal 1) -> [(Predicate.Described, Text.pack "one mana of any color in your commander's color identity")]
+  (ManaProduction.AnyColor ColorSpread.OneColor, Quantity.Literal n)
+    | n >= 2 -> [(Predicate.Described, Prose.cardinal n <> Text.pack " mana of any one color")]
   (ManaProduction.AnyColor ColorSpread.AnyCombination, Quantity.Literal n)
     | n >= 2 -> [(Predicate.Described, Prose.cardinal n <> Text.pack " mana in any combination of colors")]
   (ManaProduction.AnyColor (ColorSpread.DifferentColors 1), Quantity.Literal n)
@@ -273,6 +323,18 @@ dealDamage context d
               let plain = Target.wording ref
               among <- ListUtils.nubOrd [plain, Text.Extra.replace ('c' :| "reatures and planeswalkers") (Text.pack "creatures and/or planeswalkers") plain]
               [Predicate.MkPredicate (Just source) (Text.pack "deals " <> n <> Text.pack " damage divided as you choose among " <> among) [] (Target.mentions ref) Nothing False]
+        -- The creature an Equipment was attached to (CR 301.5c), which the
+        -- clause names after the condition it holds only if there is one
+        -- (Unforge).
+        [DamagePart.MkDamagePart (ObjectRef.HostOfBound s) q] -> do
+          announced <- Target.target context s
+          Just noun <- [Text.stripPrefix (Text.pack "target ") (Target.wording announced)]
+          Monad.guard (noun == Text.pack "Equipment")
+          a <- Target.amounts measured q
+          Target.Stated amount <- [Target.reading a]
+          n <- Target.amount amount
+          let text = Text.pack "If that Equipment was attached to a creature, " <> Target.wording source <> Text.pack " deals " <> n <> Text.pack " damage to that creature"
+          [Predicate.MkPredicate Nothing text [] (Target.names a) Nothing False]
         parts -> do
           let shared = all (groupable . DamagePart.ref) parts
               groups

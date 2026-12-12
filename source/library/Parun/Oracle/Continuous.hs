@@ -97,6 +97,15 @@ modifications origin number each context ms =
         [Modification.GainAbility a] | Just blockers <- unblockable a -> do
           by <- blockedBy context blockers
           [(Text.pack "can't be blocked", MkTrailing by Text.empty)]
+        -- A landwalk over more than a land type is printed as its meaning (CR
+        -- 702.14c): "can't be blocked as long as defending player controls an
+        -- artifact land" (Tanglewalker).
+        [Modification.GainKeyword (Keyword.Landwalk f)]
+          | origin == Static,
+            f == Filter.Type.And [Filter.Type.HasCardType CardType.Artifact, Filter.Type.HasCardType CardType.Land] -> do
+              p <- Filter.phrase f (Target.keyword context)
+              one <- Filter.describe Filter.Singular Target.permanent p
+              [(Text.pack "can't be blocked", MkTrailing (Text.pack " as long as defending player controls " <> Prose.article one <> Text.pack " " <> one) Text.empty)]
         m : _ | Just (gained, _) <- keywordOf m -> do
           keywords <- fmap protectionsJoined (traverse (foldMap (either granted Keyword.Oracle.family . snd) . keywordOf) group)
           let change = case (gained, origin) of

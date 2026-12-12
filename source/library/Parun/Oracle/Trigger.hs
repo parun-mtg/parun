@@ -230,6 +230,15 @@ event context creature c =
               (one, that) <- described context f
               word <- ["it", that]
               [other ("Whenever " <> one <> " deals combat damage") [(combatDamager, word)]]
+        -- A source other than this one, whatever kind of object (CR 120.3):
+        -- "a source you control other than this artifact" (Talon of Pain).
+        TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And fs)) Nothing recipients 0 TriggerFrequency.EveryTime Batching.EachOccurrence)
+          | [DamageRecipient.Player relation] <- Set.toList recipients,
+            elem (Filter.Type.Not Filter.Type.IsSource) fs -> do
+              p <- Filter.phrase (Filter.Type.And (filter (/= Filter.Type.Not Filter.Type.IsSource) fs)) (Target.keyword context)
+              one <- Filter.describe Filter.Singular (Filter.MkNoun (Text.pack "source") (Just (Text.pack "sources"))) p
+              (whom, player') <- player relation
+              [other ("Whenever " <> Text.unpack (Prose.article one) <> " " <> Text.unpack one <> " other than " <> Text.unpack (Target.self context) <> " deals damage to " <> whom) [(thatPlayer, player')]]
         -- Stensia's "one or more players": the first time is one occurrence however
         -- many players that damage reached.
         TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching f) Nothing recipients 0 TriggerFrequency.FirstTimeEachTurn Batching.EachOccurrence)
@@ -445,12 +454,15 @@ andOr s =
   s : (Monad.guard (List.isInfixOf " or " s) *> [Text.unpack (Text.Extra.replace (' ' :| "or ") (Text.pack " and/or ") (Text.pack s))])
 
 described :: Target.Context -> Filter.Type.Filter Keyword.Keyword -> [(String, String)]
-described context f = do
-  p <- Filter.phrase f (Target.keyword context)
-  one <- Filter.describe Filter.Singular Target.permanent p
-  that <- Filter.describe Filter.Singular Target.permanent p {Filter.adjectives = [], Filter.qualifiers = []}
-  let article = maybe (Prose.article one <> Text.pack " " <> one) (Text.pack "another " <>) (Text.stripPrefix (Text.pack "other ") one)
-  [(Text.unpack article, "that " <> Text.unpack that)]
+described context f
+  -- The object the source is attached to (CR 301.5a): "equipped creature".
+  | f == Filter.Type.HasAttached Filter.Type.IsSource = fmap (\h -> (Text.unpack h, Text.unpack h)) (Target.host context)
+  | otherwise = do
+      p <- Filter.phrase f (Target.keyword context)
+      one <- Filter.describe Filter.Singular Target.permanent p
+      that <- Filter.describe Filter.Singular Target.permanent p {Filter.adjectives = [], Filter.qualifiers = []}
+      let article = maybe (Prose.article one <> Text.pack " " <> one) (Text.pack "another " <>) (Text.stripPrefix (Text.pack "other ") one)
+      [(Text.unpack article, "that " <> Text.unpack that)]
 
 -- | A player an event names, and what the rest calls them. Free for an
 -- opponent: "that player" (Wei Night Raiders) or "that opponent" (Zhang Liao,
