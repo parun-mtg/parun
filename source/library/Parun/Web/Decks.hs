@@ -201,7 +201,7 @@ browserView screen =
           <> foldMap (pure . (,) (Text.pack "import") . fmap MkBrowse . DeckBrowser.importView) (DeckBrowser.importing browsing)
           <> [ (Text.pack "shelves", fmap MkBrowse (DeckBrowser.shelvesView browsing)),
                (Text.pack "filters", DeckBrowser.filtersView MkBrowse [] browsing),
-               (Text.pack "decks", DeckBrowser.resultsView MkSelect ((== selected screen) . Just) none (DeckBrowser.decks browsing) browsing)
+               (Text.pack "decks", DeckBrowser.resultsView MkBrowse MkSelect ((== selected screen) . Just) none (DeckBrowser.decks browsing) browsing)
              ]
 
 -- | The deck selected, detailed (DeckBrowser.detailBody), with its actions:

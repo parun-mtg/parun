@@ -116,9 +116,20 @@ spec s = Spec.describe s "Parun.Web.DeckBrowser" $ do
     Spec.it s "counts one deck in the singular and more in the plural" $ do
       let count names =
             let offered = Seq.fromList names
-             in Html.toText (DeckBrowser.resultsView id (const False) [] offered (DeckBrowser.withDecks offered Map.empty Map.empty DeckBrowser.new))
+             in Html.toText (DeckBrowser.resultsView (const ()) (const ()) (const False) [] offered (DeckBrowser.withDecks offered Map.empty Map.empty DeckBrowser.new))
       Spec.assertBool s (Text.isInfixOf (Text.pack ">1 deck<") (count [a])) "one"
       Spec.assertBool s (Text.isInfixOf (Text.pack ">2 decks<") (count [a, b])) "two"
+
+    Spec.it s "draws a page of the decks shown, a page more on MkMore, and a page again once the filter changes" $ do
+      let offered = Seq.fromList (fmap (\i -> Text.pack ("sets/por/demo-" <> show i)) [1 .. DeckBrowser.page + 5])
+          browsing = DeckBrowser.withDecks offered Map.empty Map.empty DeckBrowser.new
+          drawn browser = Text.count (Text.pack "class=\"deck-name\"") (Html.toText (DeckBrowser.resultsView (const ()) (const ()) (const False) [] offered browser))
+          more = DeckBrowser.update DeckBrowser.MkMore Text.empty browsing
+      Spec.assertEqWith s "first" (drawn browsing) DeckBrowser.page
+      Spec.assertEqWith s "the way to more" (Text.isInfixOf (Text.pack ">Show 5 more<") (Html.toText (DeckBrowser.resultsView (const ()) (const ()) (const False) [] offered browsing))) True
+      Spec.assertEqWith s "more" (drawn more) (DeckBrowser.page + 5)
+      Spec.assertEqWith s "none left" (Text.isInfixOf (Text.pack "more-decks") (Html.toText (DeckBrowser.resultsView (const ()) (const ()) (const False) [] offered more))) False
+      Spec.assertEqWith s "filtered" (drawn (DeckBrowser.update DeckBrowser.MkSearch (Text.pack "demo") more)) DeckBrowser.page
 
   Spec.describe s "names" $ do
     Spec.it s "slugs a name as lowercase words joined by dashes" $ do

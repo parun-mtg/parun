@@ -1814,6 +1814,10 @@ main.lobby.new-game.play-on {
   font-size: 13px;
 }
 
+#app button.more-decks {
+  margin-top: 12px;
+}
+
 .empty {
   color: var(--muted);
   font-style: italic;

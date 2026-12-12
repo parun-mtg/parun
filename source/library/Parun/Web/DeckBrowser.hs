@@ -83,7 +83,10 @@ data DeckBrowser = MkDeckBrowser
     -- | How many cards each deck's main deck holds, by name, as read so far.
     sizes :: Map.Map Text.Text Natural.Natural,
     -- | Each deck's spells by mana value (curveOf), by name, as read so far.
-    curves :: Map.Map Text.Text [Natural.Natural]
+    curves :: Map.Map Text.Text [Natural.Natural],
+    -- | How many of the decks shown are drawn as tiles, the rest a tap on
+    -- MkMore away.
+    drawn :: Int
   }
   deriving (Eq, Show)
 
@@ -152,6 +155,8 @@ data Event
     MkExport Text.Text
   | -- | Hides the list shown to copy.
     MkCloseExport
+  | -- | Draws a page more of the decks shown.
+    MkMore
   deriving (Eq, Show)
 
 -- | A browser whose decks are still to read, on the shipped decks, nothing
@@ -179,18 +184,23 @@ new =
       illegal = Map.empty,
       legalIn = Map.empty,
       sizes = Map.empty,
-      curves = Map.empty
+      curves = Map.empty,
+      drawn = page
     }
+
+-- | How many tiles a page of decks draws.
+page :: Int
+page = 24
 
 -- | The browser after an event, the value typed being `typed`.
 update :: Event -> Text.Text -> DeckBrowser -> DeckBrowser
 update event typed browser = case event of
-  MkSearch -> browser {search = typed}
-  MkColour c -> browser {colourFilter = (if Set.member c (colourFilter browser) then Set.delete c else Set.insert c) (colourFilter browser)}
-  MkSet -> browser {setFilter = if Text.null typed then Nothing else Just typed}
-  MkFormat -> browser {formatFilter = if Text.null typed then Nothing else Just typed}
-  MkOrder -> browser {order = Maybe.fromMaybe MkByName (List.find ((== typed) . orderKey) [minBound .. maxBound])}
-  MkShelf which -> browser {shelf = which}
+  MkSearch -> browser {search = typed, drawn = page}
+  MkColour c -> browser {colourFilter = (if Set.member c (colourFilter browser) then Set.delete c else Set.insert c) (colourFilter browser), drawn = page}
+  MkSet -> browser {setFilter = if Text.null typed then Nothing else Just typed, drawn = page}
+  MkFormat -> browser {formatFilter = if Text.null typed then Nothing else Just typed, drawn = page}
+  MkOrder -> browser {order = Maybe.fromMaybe MkByName (List.find ((== typed) . orderKey) [minBound .. maxBound]), drawn = page}
+  MkShelf which -> browser {shelf = which, drawn = page}
   MkOpenImport -> browser {importing = Just (MkImport Text.empty Text.empty [] False)}
   MkCloseImport -> browser {importing = Nothing}
   MkImportName -> browser {importing = fmap (\i -> i {importName = typed}) (importing browser)}
@@ -199,6 +209,7 @@ update event typed browser = case event of
   MkDelete _ -> browser
   MkExport _ -> browser
   MkCloseExport -> browser {exporting = Nothing}
+  MkMore -> browser {drawn = drawn browser + page}
 
 -- | The browser holding these decks under these formats and these names,
 -- what was typed kept.
@@ -570,14 +581,16 @@ filtersView wrap extra browser =
           )
           <> extra
 
--- | Those of the decks `offered` shown, as tiles, each sending `pick` with
--- its name and marked where `picked`, and how many of them are shown; or
--- why there are none: the decks unread or failed, `none` for an empty My
--- decks, or nothing matching.
-resultsView :: (Text.Text -> msg) -> (Text.Text -> Bool) -> [Html.Html msg] -> Seq.Seq Text.Text -> DeckBrowser -> Html.Html msg
-resultsView pick picked none offered browser =
+-- | Those of the decks `offered` shown, as many as are `drawn` as tiles,
+-- each sending `pick` with its name and marked where `picked`, the way to
+-- draw more, sent as `wrap` makes it, while any are left, and how many are
+-- shown; or why there are none: the decks unread or failed, `none` for an
+-- empty My decks, or nothing matching.
+resultsView :: (Event -> msg) -> (Text.Text -> msg) -> (Text.Text -> Bool) -> [Html.Html msg] -> Seq.Seq Text.Text -> DeckBrowser -> Html.Html msg
+resultsView wrap pick picked none offered browser =
   let listed = shown offered browser
       total = length (shelved offered browser)
+      left = length listed - drawn browser
       inWords n = show n <> if n == 1 then " deck" else " decks"
    in Element.el "div" ["deck-results"] [] $ case problem browser of
         Just p -> [Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p]]
@@ -586,9 +599,10 @@ resultsView pick picked none offered browser =
           | shelf browser == MkSaved && null (shelved offered browser) -> none
           | null listed -> [Element.el "p" ["empty"] [] [Element.string "No deck matches."]]
           | otherwise ->
-              [ Element.keyed "div" ["deck-grid"] [] (fmap (\name -> (name, tile pick (picked name) browser name)) listed),
-                Element.el "p" ["deck-count", "muted"] [] [Element.string (if length listed == total then inWords total else show (length listed) <> " of " <> inWords total)]
-              ]
+              [Element.keyed "div" ["deck-grid"] [] (fmap (\name -> (name, tile pick (picked name) browser name)) (take (drawn browser) listed))]
+                <> (Monad.guard (left > 0) *> [Element.button ["quiet", "more-decks"] (wrap MkMore) [Element.string ("Show " <> show (min left page) <> " more")]])
+                <> [ Element.el "p" ["deck-count", "muted"] [] [Element.string (if length listed == total then inWords total else show (length listed) <> " of " <> inWords total)]
+                   ]
 
 -- | A deck as a tile: its provenance as a badge, its colours, its name, its
 -- format, whether it is legal, and its curve once read; pressed where
