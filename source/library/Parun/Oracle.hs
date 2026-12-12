@@ -196,10 +196,10 @@ described face =
         (one, _) <- Target.described context slot' <> Target.described context slot' {TargetSlot.filter = Nothing}
         -- Free: a later reference may be "that creature" (Unstable Mutation).
         [word <> Text.pack " " <> one, Text.pack "that " <> one]
-      context = contextOf self host
+      context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face))}
       -- A printed loyalty (CR 306.5a) or vanguard modifier (CR 313.6, CR
       -- 313.7) is no Oracle text, as power is not.
-      rest = face {Face.loyalty = Nothing, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.costReductions = []}
+      rest = face {Face.loyalty = Nothing, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.costReductions = []}
       subtypes = Set.fromList (TypeLine.subtypes (Face.typeLine face))
       unread = rest /= Face.Oracle.bare (Face.name face) (Face.oracleText face) (Face.manaCost face) (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) Map.empty
       -- Free for fathomless descent on a spell: printed (Terror Tide).
@@ -222,6 +222,7 @@ described face =
         <> each Static selfCost (Face.costReductions face)
         <> each Replacement (Replacement.replacement context) (Face.replacementEffects face)
         <> grouped CombatRestriction combat (Continuous.combatRestrictions context attached (Face.enchant face) combat)
+        <> each CombatRestriction (Continuous.attackRequirement context attached (Face.enchant face)) (Face.attackRequirements face)
         <> each PlayerRule (Continuous.playerRule context) (Face.playerAbilities face)
         <> grouped Spell (Face.spell face) spell
         <> each Activated (activated context) (Face.activatedAbilities face)
@@ -304,7 +305,7 @@ deckLimit self limit =
 -- | What an ability of the card named `self` renders in, `host` being what an
 -- aura's or equipment's ability calls the object it is attached to.
 contextOf :: Text.Text -> [Text.Text] -> Target.Context
-contextOf self host = Target.MkContext self Map.empty (Keyword.keywordWord self) [Text.pack " "] Map.empty [] [] [] [] [] host self
+contextOf self host = Target.MkContext self Map.empty (Keyword.keywordWord self) [Text.pack " "] Map.empty [] [] [] [] [] host self []
 
 -- | A triggered ability: "[When/Whenever/At] [trigger event], [effect]" (CR
 -- 603.1), the effect calling the source "it" once the event has named it
@@ -339,8 +340,8 @@ triggered context creature t
       effect <-
         kept
           : ( Monad.guard (Trigger.drawStep (TriggeredAbility.condition t))
-                *> [ Text.Extra.replace (' ' :| "a card") (Text.pack " an additional card") kept,
-                     Text.Extra.replace (' ' :| "two cards") (Text.pack " two additional cards") kept
+                *> [ firstOccurrence (Text.pack " a card") (Text.pack " an additional card") kept,
+                     firstOccurrence (Text.pack " two cards") (Text.pack " two additional cards") kept
                    ]
             )
       let named' = Text.isPrefixOf (Target.self after) effect && Target.self after /= Text.pack "it"
@@ -353,6 +354,14 @@ triggered context creature t
           Trigger.openingWord (Trigger.opening e) <> Trigger.effectWord effect
       [heading <> Trigger.opening e <> gate <> Text.pack ", " <> (if named' then effect else Prose.decapitalise effect)]
   | otherwise = []
+
+-- | The text with the first occurrence of the needle replaced: a draw step's
+-- first draw is the additional one (Starke's "you may draw an additional card.
+-- If you do, put a card from your hand ...").
+firstOccurrence :: Text.Text -> Text.Text -> Text.Text -> Text.Text
+firstOccurrence needle with text = case Text.Extra.breakOn needle text of
+  (before, after) | not (Text.null after) -> before <> with <> Text.drop (Text.length needle) after
+  _ -> text
 
 -- | The ability words that may head a triggered ability whose effect ends in
 -- "if [condition]." or "unless [condition]." (Shoreline Looter's threshold),
