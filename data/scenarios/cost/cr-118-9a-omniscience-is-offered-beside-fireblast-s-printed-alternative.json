@@ -52,8 +52,10 @@
           "is": {
             "kind": "ChooseCost",
             "offer": {
+              "source": "Fireblast",
               "costs": [
                 {
+                  "mana": [],
                   "components": [
                     {
                       "type": "Sacrifice",
@@ -68,19 +70,17 @@
                         }
                       }
                     }
-                  ],
-                  "mana": []
+                  ]
                 },
                 {
                   "mana": []
                 }
               ],
-              "earlier": [],
               "keywords": [
                 null,
                 null
               ],
-              "source": "Fireblast"
+              "earlier": []
             }
           },
           "of": "Prompt"

@@ -1,0 +1,11 @@
+{"description":"CR 601.2f Deem Inferior counts only the cards its controller drew: alice drew one (her draw step) and bob two (his Reach Through Mists in alice's upkeep), so it costs {2}{U} and alice's two Islands cannot pay it","note":"The negative of the alice-drew-two scenario.",
+ "board":{"seats":[{"name":"alice","battlefield":[{"card":"Island"},{"card":"Island"}],"hand":[{"card":"Deem Inferior","label":"deem"}],"library":[{"card":"Hill Giant"},{"card":"Hill Giant"}]},{"name":"bob","battlefield":[{"card":"Island","label":"b1"},{"card":"Island","label":"b2"},{"card":"Hill Giant"}],"hand":[{"card":"Reach Through Mists","label":"r1"},{"card":"Reach Through Mists","label":"r2"}],"library":[{"card":"Hill Giant"},{"card":"Hill Giant"},{"card":"Hill Giant"}]}],"active":"alice","turn":2,"step":"Upkeep"},
+ "timeline":[
+  {"turn":2,"step":"Upkeep","player":"alice","do":"Pass"},
+  {"turn":2,"step":"Upkeep","player":"bob","do":{"Cast":{"object":"$r1","mana":["$b1",null]}}},
+  {"turn":2,"step":"Upkeep","player":"bob","do":"Pass"},
+  {"turn":2,"step":"Upkeep","player":"alice","do":"Pass"},
+  {"turn":2,"step":"Upkeep","player":"bob","do":{"Cast":{"object":"$r2","mana":["$b2"]}}},
+  {"turn":2,"step":"Upkeep","player":"bob","do":"Pass"},
+  {"turn":2,"step":"Upkeep","player":"alice","do":"Pass"},
+  {"turn":2,"step":"PrecombatMain","player":"alice","check":{"View":{"of":"Offered","player":"alice","is":["Pass","ActivateManaAbility Island","ActivateManaAbility Island#2"]}}}]}
