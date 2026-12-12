@@ -91,7 +91,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 400.3 / 701.14 whole card: Roar of Reclamation returns all artifact cards from each player's graveyard to the battlefield under that card's owner",
+  "description": "CR 400.3 whole card: Roar of Reclamation returns all artifact cards from each player's graveyard to the battlefield under that card's owner",
   "note": "Alice's and bob's graveyards each hold an artifact card and a creature card; both artifacts return, each under its owner, and both creature cards stay.",
   "timeline": [
     {
