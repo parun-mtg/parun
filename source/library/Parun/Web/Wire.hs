@@ -28,6 +28,17 @@ patches version ps =
         Value.pair "patches" . Value.array . fmap patch $ Foldable.toList ps
       ]
 
+-- | The version of the view that these patches bring the page to from the
+-- one of this version, if any: the first is 1, and a view the patches change
+-- is the next. A view they leave as it was keeps its version, so an event
+-- made on it meanwhile still resolves (eventAt).
+nextVersion :: Maybe Natural.Natural -> Seq.Seq (Patch.Patch msg) -> Natural.Natural
+nextVersion before ps = case before of
+  Nothing -> 1
+  Just version
+    | Seq.null ps -> version
+    | otherwise -> version + 1
+
 patch :: Patch.Patch msg -> Value.Value
 patch p =
   let op name at rest = Value.object $ Value.pair "op" (Value.string name) : Value.pair "path" (path at) : rest

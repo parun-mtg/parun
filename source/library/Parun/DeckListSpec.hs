@@ -48,7 +48,7 @@ import qualified Parun.Types.Subtype as Subtype
 withPool :: (Stack.HasCallStack) => DataRoot.DataRoot -> String -> (Registry.Registry IO -> IO a) -> IO a
 withPool dataRoot label action =
   let angelFile = "blossom-blessed-angel-seed-suture.json"
-      withData bySlug registry = registry {Registry.printings = printings, Registry.stickerSheets = bySlug}
+      withData bySlug registry = (Registry.withPrintings printings registry) {Registry.stickerSheets = bySlug}
    in do
         sheets <- StickerSheets.loadRoot (StickerSheets.rootIn dataRoot)
         bySlug <- either (\(file, problem) -> Exception.Extra.throw (userError (file <> ": " <> Text.unpack problem))) pure (Registry.sheetsBySlug sheets)
@@ -152,6 +152,17 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
       Spec.assertEqWith s "the printed spelling is that same deck" (fmap DeckList.sound spaced) (Right (Right half))
       unspaced <- DeckList.parse registry (Text.pack "3 Wax//Wane\n")
       Spec.assertEqWith s "and so is the unspaced spelling" (fmap DeckList.sound unspaced) (Right (Right half))
+
+  -- The halves are looked up before the joined name, which no card has: a
+  -- miss reaches the whole pool's index (Registry.registryOver), seconds in
+  -- the browser (#12373). A broken file elsewhere in the pool is what that
+  -- index would report, so the list reading at all proves it was not built.
+  Spec.it s "a split card's joined name resolves without the whole pool" $ do
+    waxWane <- S.waxWaneJson dataRoot
+    S.withCorpusDir "split-alone" [("wax-wane.json", waxWane), ("broken.json", Text.pack "{")] $ \dir -> do
+      registry <- Registry.fileRegistry dir
+      deck <- deckOf s "split-alone" registry "2 Wax // Wane\n"
+      Spec.assertEqWith s "the one card, twice" (entriesOf (Deck.cards deck)) [(Text.pack "Wax//Wane", 2)]
 
   -- A face's own name may hold "//"; it names that card rather than two
   -- halves, neither of which is a name, and renders back the same.

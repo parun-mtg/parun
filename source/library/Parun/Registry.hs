@@ -55,6 +55,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.StickerSheet as StickerSheet
 
@@ -71,6 +72,11 @@ data Registry m = MkRegistry
     -- reads (#4118). Data rather than a lookup in m: the table is read whole
     -- before the registry exists.
     printings :: PrintingTable.PrintingTable,
+    -- | Each card's first printing in `printings` ('firstPrintings'), the
+    -- printing a deck list's bare name means, built once per registry rather
+    -- than per list: seconds over the shipped decks in the browser (#12373).
+    -- Set with `printings` by 'withPrintings'.
+    firstPrinted :: Map.Map Text.Text PrintingEntry.PrintingEntry,
     -- | CR 123.2: the sticker sheets parun ships, by the slug of their name,
     -- which a deck list's Stickers section reads (#6667). Not cards, so not
     -- answered by `fetchCard`; data for `printings`' reason.
@@ -79,7 +85,7 @@ data Registry m = MkRegistry
 
 -- The same registry answering in another monad, each lookup carried over.
 hoist :: (forall a. m a -> n a) -> Registry m -> Registry n
-hoist lift registry = MkRegistry {fetchCard = lift . fetchCard registry, cards = lift (cards registry), printings = printings registry, stickerSheets = stickerSheets registry}
+hoist lift registry = MkRegistry {fetchCard = lift . fetchCard registry, cards = lift (cards registry), printings = printings registry, firstPrinted = firstPrinted registry, stickerSheets = stickerSheets registry}
 
 -- A card by name ("Goblin Piker") or by slug ("goblin-piker") -- a file-backed
 -- registry slugifies, and slugify is idempotent, so both are the same lookup.
@@ -107,7 +113,18 @@ defaultRegistry dataRoot loaded = do
   let failing (file, problem) = Exception.Extra.throw (userError (file <> ": " <> Text.unpack problem))
   known <- either (curry failing path) pure table
   bySlug <- either failing pure (sheetsBySlug sheets)
-  pure (registryOver root loaded) {printings = known, stickerSheets = bySlug}
+  pure (withPrintings known (registryOver root loaded)) {stickerSheets = bySlug}
+
+-- | The registry knowing this printing table, and each card's first printing
+-- in it.
+withPrintings :: PrintingTable.PrintingTable -> Registry m -> Registry m
+withPrintings table registry = registry {printings = table, firstPrinted = firstPrintings table}
+
+-- | Each card's first printing in the table, by set code then collector
+-- number: the printing a bare name means
+-- (docs/decisions/which-printing-a-deck-lists-bare-name-brings.md).
+firstPrintings :: PrintingTable.PrintingTable -> Map.Map Text.Text PrintingEntry.PrintingEntry
+firstPrintings table = Map.fromListWith (\_ earlier -> earlier) (fmap (\entry -> (PrintingEntry.card entry, entry)) (foldMap Map.elems (Map.elems (PrintingTable.printings table))))
 
 -- Every sheet a root holds by the slug of its name, or the first file that
 -- will not parse.
@@ -177,7 +194,7 @@ registryOver root loaded =
         case Map.lookup slug near of
           Just card -> Right (Just card)
           Nothing -> fmap (Map.lookup slug) whole
-   in MkRegistry {fetchCard = pure . find, cards = pure (fmap (const (Maybe.mapMaybe referenceCard loaded)) whole), printings = PrintingTable.empty, stickerSheets = Map.empty}
+   in MkRegistry {fetchCard = pure . find, cards = pure (fmap (const (Maybe.mapMaybe referenceCard loaded)) whole), printings = PrintingTable.empty, firstPrinted = Map.empty, stickerSheets = Map.empty}
 
 -- The slug a card file is named by: its file name, less the directory and the
 -- extension.

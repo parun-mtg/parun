@@ -268,7 +268,7 @@ data Listed = MkListed
 -- format's business, not the list's.
 parse :: (Monad m) => Registry.Registry m -> Text.Text -> m (Either InvalidCorpus.InvalidCorpus Listed)
 parse registry text = do
-  let first = firstPrintings (Registry.printings registry)
+  let first = Registry.firstPrinted registry
       rows = Text.lines text
       -- The section each line is read in: the one the headers before it name.
       within = List.scanl (\section line -> Maybe.fromMaybe section (sectionNamed (Text.strip line))) Main rows
@@ -603,7 +603,7 @@ printingNamed text = case List.reverse (Text.words text) of
 
 -- The printing a line means of the card its name resolved to: the one at the
 -- set code and collector number it names, else the first the table holds of
--- the card (`firstPrintings`), else the card with no lights.
+-- the card (Registry.firstPrinted), else the card with no lights.
 --
 -- The printing at a suffix must be of the line's card, by Parun.Ingest.cardKey,
 -- the key MTGJSON names it by.
@@ -617,12 +617,6 @@ printingOf table first number name at card =
           Just entry
             | PrintingEntry.card entry /= Ingest.cardKey card -> Left (PrintingDisagrees number name set collector)
             | otherwise -> Right (lit entry)
-
--- Each card's first printing in the table, by set code then collector number:
--- the printing a bare name means
--- (docs/decisions/which-printing-a-deck-lists-bare-name-brings.md).
-firstPrintings :: PrintingTable.PrintingTable -> Map.Map Text.Text PrintingEntry.PrintingEntry
-firstPrintings table = Map.fromListWith (\_ earlier -> earlier) (fmap (\entry -> (PrintingEntry.card entry, entry)) (foldMap Map.elems (Map.elems (PrintingTable.printings table))))
 
 -- The set code and collector number a printing is written with: the first the
 -- table holds of its card with its lights. Nothing for a printing with no
@@ -664,7 +658,10 @@ suffix (set, number) = Text.singleton '(' <> set <> Text.pack ") " <> number
 -- examples use.
 --
 -- A name a face prints with "//" in it (SP//dr, Piloted by Peni) is looked up
--- whole first, so splitting it applies only to a name no card has.
+-- whole when its halves name no one card. The halves go first because a
+-- joined name no card has misses the registry's per-name index, and a miss
+-- indexes the whole pool (Registry.registryOver), parsing every card file:
+-- seconds in the browser (#12373).
 resolve :: (Monad m) => Registry.Registry m -> Natural.Natural -> CardName.CardName -> m (Either InvalidCorpus.InvalidCorpus (Either Problem Card.Card))
 resolve registry number name =
   let halves = halvesOf name
@@ -672,17 +669,18 @@ resolve registry number name =
         let faces = Set.fromList (fmap (Registry.slugFor . Face.name) (NonEmpty.toList (Card.faces card)))
          in length halves == 1 || all ((\x -> Set.member x faces) . Registry.slugFor) halves
    in do
-        whole <- if length halves > 1 then Registry.fetchCard registry name else pure (Right Nothing)
-        case whole of
+        looked <- sequence <$> mapM (Registry.fetchCard registry) halves
+        case looked of
           Left problem -> pure (Left problem)
-          Right (Just card) -> pure (Right (Right card))
-          Right Nothing -> do
-            looked <- mapM (Registry.fetchCard registry) halves
-            pure . flip fmap (sequence looked) $ \found -> case List.find carriesEvery (Maybe.catMaybes (NonEmpty.toList found)) of
-              Just card -> Right card
-              Nothing
-                | any Maybe.isNothing found -> Left (NoSuchCard number name)
-                | otherwise -> Left (HalvesDisagree number name)
+          Right found -> case List.find carriesEvery (Maybe.catMaybes (NonEmpty.toList found)) of
+            Just card -> pure (Right (Right card))
+            Nothing -> do
+              whole <- if length halves > 1 then Registry.fetchCard registry name else pure (Right Nothing)
+              pure . flip fmap whole $ \held -> case held of
+                Just card -> Right card
+                Nothing
+                  | any Maybe.isNothing found -> Left (NoSuchCard number name)
+                  | otherwise -> Left (HalvesDisagree number name)
 
 -- The names a written name joins, which for every name but a split card's is
 -- the one name itself.
