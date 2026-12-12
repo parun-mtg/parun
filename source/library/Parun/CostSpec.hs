@@ -112,6 +112,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Move as Move
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
+import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
@@ -2823,9 +2824,9 @@ millikinSpec s registry =
           offers oid gs = length (filter (isActivateOf oid) (Action.legalActions S.alice gs))
       Spec.assertEqWith s "CR 602.2b offered with one card in the library" (offers stockedId stocked) 1
       Spec.assertEqWith s "and not offered with none" (offers emptyId emptied) 0
-      Spec.assertBool s (Cost.canPayComponent Map.empty S.alice stockedId (CostComponent.MillCards 1) stocked) "the component alone is payable at one card"
-      Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice emptyId (CostComponent.MillCards 1) emptied)) "and unpayable at none"
-      Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice stockedId (CostComponent.MillCards 2) stocked)) "and one card does not pay a two-card mill"
+      Spec.assertBool s (Cost.canPayComponent Map.empty S.alice stockedId (CostComponent.MoveTopOfLibrary (MoveTopOfLibrary.MkMoveTopOfLibrary 1 Zone.Graveyard)) stocked) "the component alone is payable at one card"
+      Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice emptyId (CostComponent.MoveTopOfLibrary (MoveTopOfLibrary.MkMoveTopOfLibrary 1 Zone.Graveyard)) emptied)) "and unpayable at none"
+      Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice stockedId (CostComponent.MoveTopOfLibrary (MoveTopOfLibrary.MkMoveTopOfLibrary 2 Zone.Graveyard)) stocked)) "and one card does not pay a two-card mill"
 
     -- CR 601.2h's two passes. Millikin's cost holds exactly one part of each --
     -- {T} moves no card out of a library, the mill moves one into a public
@@ -2844,7 +2845,7 @@ millikinSpec s registry =
       Spec.assertEqWith s "CR 107.5 with Millikin tapped for the other part" (fmap Object.tapped (Game.lookupObject millikinId after)) (Just TapState.Tapped)
       Spec.assertBool
         s
-        (Cost.orderObservable [CostComponent.TapThis, CostComponent.MillCards 1])
+        (Cost.orderObservable [CostComponent.TapThis, CostComponent.MoveTopOfLibrary (MoveTopOfLibrary.MkMoveTopOfLibrary 1 Zone.Graveyard)])
         "both parts are order-sensitive, so it is the CR 601.2h partition and not orderSensitive that leaves nothing to ask"
       Spec.assertEqWith s "the control: two parts of the ONE pass are ordered by the payer" (length sharedPass) 1
 

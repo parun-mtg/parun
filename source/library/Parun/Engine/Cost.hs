@@ -208,6 +208,7 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
+import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
@@ -2589,7 +2590,7 @@ componentDemandGrowsWith slot component =
         CostComponent.RevealCardsFromHand reveal -> CardsFromHand.count reveal == ObjectCount.Exactly announced
         CostComponent.Behold _ -> False
         CostComponent.BeholdAndExile _ -> False
-        CostComponent.MillCards _ -> False
+        CostComponent.MoveTopOfLibrary _ -> False
         CostComponent.RevealTopOfLibrary _ -> False
         CostComponent.RevealSecretChoice -> False
 
@@ -2919,7 +2920,7 @@ causedActOf component = case component of
   CostComponent.RevealCardsFromHand {} -> Nothing
   CostComponent.Behold {} -> Nothing
   CostComponent.BeholdAndExile _ -> Nothing
-  CostComponent.MillCards _ -> Nothing
+  CostComponent.MoveTopOfLibrary _ -> Nothing
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
@@ -3037,11 +3038,11 @@ componentStatesHiddenQuality component = case component of
   CostComponent.VariableAtLeast _ -> False
   CostComponent.PayManaCostOf _ -> False
   -- The other hidden zone (CR 400.2), and the FIRST conjunct is satisfied where
-  -- no other arm's is -- but the second is not: CR 701.17a takes the cards off
-  -- the top, so "mill a card" describes no quality for a player to fail to find.
+  -- no other arm's is -- but the second is not: this component takes the cards
+  -- off the top, so "mill a card" describes no quality for a player to fail to find.
   -- The whole of CR 118.8c's phrase is "cards with a stated quality in a hidden
   -- zone", and this component can never state one, having no Filter at all.
-  CostComponent.MillCards _ -> False
+  CostComponent.MoveTopOfLibrary _ -> False
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.RevealSecretChoice -> False
 
@@ -4096,13 +4097,14 @@ claimOfGiven board slots pid oid component gs =
         CostComponent.PutExiledIntoGraveyard criterion ->
           claim (ClaimAxis.Removal Zone.Exile) (Set.fromList (exiledCandidatesGiven board slots pid oid criterion gs)) 1
         CostComponent.MoveThisFrom move -> claim (ClaimAxis.Removal (MoveThisFrom.zone move)) itself 1
-        -- CR 701.17a spends cards out of the paying player's own library, so the pool
-        -- is that library and the count is how many the mill takes -- the ZONE keying a
-        -- Removal soundly for the header's reason. What it buys is two mills of one
-        -- cost needing two cards rather than one, which Hall's condition then asks; a
-        -- FENCE, no card in `data/cards/` milling twice in one cost.
-        CostComponent.MillCards n ->
-          claim (ClaimAxis.Removal Zone.Library) (Set.fromList (Game.zoneMembers Zone.Library pid gs)) n
+        -- CR 701.17a and CR 406.2 spend cards out of the paying player's own
+        -- library, so the pool is that library and the count is how many the move
+        -- takes -- the ZONE keying a Removal soundly for the header's reason. What it
+        -- buys is two moves of one cost needing two cards rather than one, which
+        -- Hall's condition then asks; a FENCE, no card in `data/cards/` moving the
+        -- top of its library twice in one cost.
+        CostComponent.MoveTopOfLibrary move ->
+          claim (ClaimAxis.Removal Zone.Library) (Set.fromList (Game.zoneMembers Zone.Library pid gs)) (MoveTopOfLibrary.count move)
         -- CR 701.20b removes nothing: the cards stay where they were.
         CostComponent.RevealTopOfLibrary _ -> Nothing
         CostComponent.RevealSecretChoice -> Nothing
@@ -4320,7 +4322,8 @@ canPay = canPayReading Map.empty
 canPayToll :: PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
 canPayToll pid oid cost gs =
   let millOf component = case component of
-        CostComponent.MillCards n -> Just n
+        CostComponent.MoveTopOfLibrary move
+          | MoveTopOfLibrary.destination move == Zone.Graveyard -> Just (MoveTopOfLibrary.count move)
         _ -> Nothing
       (mills, rest) = List.partition (Maybe.isJust . millOf) (Cost.components cost)
       milled = List.genericTake (sum (Maybe.mapMaybe millOf mills)) (Game.cardsIn Zone.Library pid gs)
@@ -4720,7 +4723,7 @@ uncountedCeiling pid oid claims gs component =
         CostComponent.PutExiledIntoGraveyard _ -> Nothing
         CostComponent.MoveThisFrom _ -> Nothing
         -- Counted by `objectCeiling` too, the library being this claim's pool.
-        CostComponent.MillCards _ -> Nothing
+        CostComponent.MoveTopOfLibrary _ -> Nothing
         CostComponent.RevealTopOfLibrary _ -> Nothing
         CostComponent.RevealSecretChoice -> Nothing
         -- Counted by `lifeCeiling`, CR 119.4.
@@ -5032,7 +5035,7 @@ drawsOnCards component = case component of
   CostComponent.RevealCardsFromHand _ -> True
   CostComponent.Behold _ -> True
   CostComponent.BeholdAndExile _ -> True
-  CostComponent.MillCards _ -> True
+  CostComponent.MoveTopOfLibrary _ -> True
   CostComponent.RevealTopOfLibrary _ -> True
   CostComponent.RevealSecretChoice -> False
   CostComponent.ChooseOpponent _ -> False
@@ -5328,7 +5331,7 @@ targetComputed component = case component of
   CostComponent.RevealCardsFromHand _ -> False
   CostComponent.Behold _ -> False
   CostComponent.BeholdAndExile _ -> False
-  CostComponent.MillCards _ -> False
+  CostComponent.MoveTopOfLibrary _ -> False
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.RevealSecretChoice -> False
   CostComponent.ChooseOpponent _ -> False
@@ -5395,7 +5398,7 @@ announcedRecord component = case component of
   CostComponent.RevealCardsFromHand _ -> Nothing
   CostComponent.Behold _ -> Just Binding.beheldObject
   CostComponent.BeholdAndExile _ -> Nothing
-  CostComponent.MillCards _ -> Nothing
+  CostComponent.MoveTopOfLibrary _ -> Nothing
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
@@ -5478,7 +5481,7 @@ lifeOwedByComponent pid gs component = case component of
   CostComponent.RevealCardsFromHand _ -> 0
   CostComponent.Behold _ -> 0
   CostComponent.BeholdAndExile _ -> 0
-  CostComponent.MillCards _ -> 0
+  CostComponent.MoveTopOfLibrary _ -> 0
   CostComponent.RevealTopOfLibrary _ -> 0
   CostComponent.RevealSecretChoice -> 0
 
@@ -5542,7 +5545,7 @@ energyOwedByComponent component = case component of
   CostComponent.RevealCardsFromHand _ -> 0
   CostComponent.Behold _ -> 0
   CostComponent.BeholdAndExile _ -> 0
-  CostComponent.MillCards _ -> 0
+  CostComponent.MoveTopOfLibrary _ -> 0
   CostComponent.RevealTopOfLibrary _ -> 0
   CostComponent.RevealSecretChoice -> 0
 
@@ -5623,7 +5626,7 @@ countersOwedByComponent component = case component of
   CostComponent.RevealCardsFromHand _ -> []
   CostComponent.Behold _ -> []
   CostComponent.BeholdAndExile _ -> []
-  CostComponent.MillCards _ -> []
+  CostComponent.MoveTopOfLibrary _ -> []
   CostComponent.RevealTopOfLibrary _ -> []
   CostComponent.RevealSecretChoice -> []
 
@@ -6013,11 +6016,13 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- CR 701.17b's last sentence, stated of costs in as many words: "the player
   -- can't pay a cost that includes milling a number of cards greater than the
   -- number of cards in their library". Not the general "as many as possible" of
-  -- rule 701.17b's third sentence, which is about an INSTRUCTION to mill.
+  -- rule 701.17b's third sentence, which is about an INSTRUCTION to mill. CR
+  -- 118.3 says the same of an exile: ten cards are the resources ten exiles
+  -- need.
   --
-  -- This component ALONE, Sacrifice's caveat: two mills in one cost can each see
-  -- the same cards here, and `jointlyPayable` asks them together.
-  CostComponent.MillCards n -> Natural.length (Game.zoneMembers Zone.Library pid gs) >= n
+  -- This component ALONE, Sacrifice's caveat: two moves in one cost can each
+  -- see the same cards here, and `jointlyPayable` asks them together.
+  CostComponent.MoveTopOfLibrary move -> Natural.length (Game.zoneMembers Zone.Library pid gs) >= MoveTopOfLibrary.count move
   -- CR 118.3: there must be that many cards to show.
   CostComponent.RevealTopOfLibrary n -> Natural.length (Game.zoneMembers Zone.Library pid gs) >= n
   -- The card's ruling: only the player who secretly chose can reveal the
@@ -6293,7 +6298,7 @@ criteriaOf component = case component of
   CostComponent.VariableAtLeast _ -> []
   CostComponent.PayManaCostOf _ -> []
   CostComponent.MoveThisFrom _ -> []
-  CostComponent.MillCards _ -> []
+  CostComponent.MoveTopOfLibrary _ -> []
   CostComponent.RevealTopOfLibrary _ -> []
   CostComponent.RevealSecretChoice -> []
 
@@ -6622,7 +6627,7 @@ composeReversal before windows keeps = case NonEmpty.nonEmpty windows of
 -- Wurm) returns, and a shuffle performed beside it stands.
 -- Parun.CastSpec's "a refused library cast puts Panglacial back" is the proof
 -- that the card comes back; ReversalSpec's `restoredOrder` case that the shuffle
--- stands. A MillCards cost never reaches this: CR 601.2h pays it in a second pass
+-- stands. A MoveTopOfLibrary cost never reaches this: CR 601.2h pays it in a second pass
 -- that nothing can refuse after (`pay`), and a combat toll whose LATER tag
 -- refuses keeps it by composition instead (`unreversibleStretch`).
 
@@ -6763,9 +6768,9 @@ substitutesOfferedReading slots substituting pid oid cost gs = case Cost.mana co
 -- disqualifies an ACTIVATED ability whose cost or effect moves a card to or from
 -- a library (Parun.Engine.ManaAbility.costMovesLibraryCard is the cost half), but
 -- a triggered mana ability may draw, and `reverseIllegal` leaves a window that
--- moved one standing. The components can -- MillCards is the one that
+-- moved one standing. The components can -- MoveTopOfLibrary is the one that
 -- does -- but CR 601.2h pays those in a SECOND pass (paidInSecondPass below),
--- and `payComponent` refuses a MillCards only short of cards, which the gate
+-- and `payComponent` refuses a MoveTopOfLibrary only short of cards, which the gate
 -- measured and the window cannot change, so no failure can follow one within
 -- this payment. A random discard shares that pass and a window can empty its
 -- hand, but no printing holds both (AtomicCards' "at random" costs, 2026-11-04;
@@ -6918,7 +6923,7 @@ payReadingThen slots perform began moment subject spending pid oid cost = fmap (
 -- through payComponents SEPARATELY, so each group makes CR 601.2h's
 -- two passes of its own. That is not the rule: CR 601.2h wants ONE first pass
 -- over everything that moves no card out of a library, then one second pass over
--- the rest -- so a cost carrying a MillCards component of its own would have it
+-- the rest -- so a cost carrying a MoveTopOfLibrary component of its own would have it
 -- paid before the substitutes' first pass, which inverts the rule's order.
 -- Nothing in `data/cards/` observes it, which is why no issue is filed: no
 -- printing there that states convoke, delve or improvise carries a cost
@@ -7236,7 +7241,7 @@ announceToll pid charges = do
 -- naming the permanent it is on -- Parun.Types.CostComponent's SacrificeThis and
 -- TapThis, which would make two equal lists name two different permanents; the
 -- pool's tolls are Exalted Dragon's Sacrifice, Hollow Warrior's TapPermanents,
--- the Synthetic Tithes' MillCards, MoveCardsFromGraveyard and
+-- the Synthetic Tithes' MoveTopOfLibrary, MoveCardsFromGraveyard and
 -- RevealTopOfLibrary, and Sphere of Safety's counted mana, and none of them does.
 --
 -- BOTH conjuncts are FENCES rather than proven behaviour, `orderObservable`'s
@@ -7416,9 +7421,9 @@ movesLast components =
 -- one payer and not another (CR 406.4).
 paidInSecondPass :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostComponent.CostComponent Keyword.Type.Keyword -> Bool
 paidInSecondPass slots pid oid gs component = case component of
-  -- CR 701.17a moves cards from a library to a graveyard, and CR 400.2 makes the
-  -- one hidden and the other public.
-  CostComponent.MillCards _ -> True
+  -- CR 701.17a moves cards from a library to a graveyard, CR 406.2 to exile,
+  -- and CR 400.2 makes the one hidden and the others public.
+  CostComponent.MoveTopOfLibrary _ -> True
   -- CR 701.20a shows the cards and CR 701.20b moves none, so the first pass holds it.
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.RevealSecretChoice -> False
@@ -7624,7 +7629,7 @@ sourceOnly component = case component of
   CostComponent.TapInsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
   CostComponent.PayManaCostOf _ -> Nothing
-  CostComponent.MillCards _ -> Nothing
+  CostComponent.MoveTopOfLibrary _ -> Nothing
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.RevealSecretChoice -> Just False -- the source alone, left where it is
   CostComponent.PayLife _ -> Nothing
@@ -7733,12 +7738,13 @@ orderSensitive component = case component of
   CostComponent.PayManaCostOf _ -> False
   -- CR 701.17a puts a card into a graveyard, which a graveyard-reading part of
   -- the same cost could then spend (Circling Vultures' "the top creature card of
-  -- your graveyard"). Alone in CR 601.2h's second pass on this pool, but a combat
+  -- your graveyard"), and CR 406.2 one into exile, which an exile-reading part
+  -- could (Void Maw). Alone in CR 601.2h's second pass on this pool, but a combat
   -- toll pays in one pass (`payTagged`), where Synthetic Tithe of Ashes' exile
   -- competes with it: the scenario
   -- combat-cost/cr-508-1j-milling-first-feeds-the-exile-a-tithe-of-ashes-attacks
   -- is the proof.
-  CostComponent.MillCards _ -> True
+  CostComponent.MoveTopOfLibrary _ -> True
   -- CR 701.20b leaves the cards where they were, so no other part's pool changes.
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.RevealSecretChoice -> False
@@ -8863,9 +8869,19 @@ payPayable perform moment paidFor slots pid oid component = case component of
   --
   -- Binds NO slot: CR 701.17c's look-back is for a later clause of the same
   -- resolution, and a cost has none -- see Parun.Types.CostComponent's arm.
-  CostComponent.MillCards n -> do
-    Monad.void (Event.millFrom (ManaAbilityPerformer.settle perform) pid n)
-    pure bindsNothing
+  --
+  -- CR 406.2: an exile instead is no mill, so it goes around that funnel as ONE
+  -- move of the top `n`, millFrom's batch. Binds no slot: no card in
+  -- `data/cards/` that prints it reads back what it exiled.
+  CostComponent.MoveTopOfLibrary move
+    | MoveTopOfLibrary.destination move == Zone.Graveyard -> do
+        Monad.void (Event.millFrom (ManaAbilityPerformer.settle perform) pid (MoveTopOfLibrary.count move))
+        pure bindsNothing
+    | otherwise -> do
+        gs <- State.get
+        let cards = List.genericTake (MoveTopOfLibrary.count move) (Game.cardsIn Zone.Library pid gs)
+        Monad.void (Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\card -> (card, MoveTopOfLibrary.destination move)) cards))
+        pure bindsNothing
   -- CR 701.20a: one Revealed per card, top first. Binds no slot: no card that
   -- prints this reads back what it showed.
   CostComponent.RevealTopOfLibrary n -> do

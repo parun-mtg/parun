@@ -462,7 +462,10 @@ described context f
       one <- Filter.describe Filter.Singular Target.permanent p
       that <- Filter.describe Filter.Singular Target.permanent p {Filter.adjectives = [], Filter.qualifiers = []}
       let article = maybe (Prose.article one <> Text.pack " " <> one) (Text.pack "another " <>) (Text.stripPrefix (Text.pack "other ") one)
-      [(Text.unpack article, "that " <> Text.unpack that)]
+      -- Free: a typed creature is "that creature" afterwards (Ogre Leadfoot's
+      -- "blocked by an artifact creature, destroy that creature").
+      let afterwards = Text.unpack that : (Monad.guard (Text.isSuffixOf (Text.pack " creature") that) *> ["creature"])
+      fmap (\a -> (Text.unpack article, "that " <> a)) afterwards
 
 -- | A player an event names, and what the rest calls them. Free for an
 -- opponent: "that player" (Wei Night Raiders) or "that opponent" (Zhang Liao,

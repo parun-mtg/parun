@@ -46,6 +46,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
+import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -452,15 +453,28 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       codec
       (CostComponent.PutCardFromHandOntoBattlefield (Filter.HasCardType CardType.Land))
       " {\"type\":\"PutCardFromHandOntoBattlefield\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
-  -- CR 701.17a as a cost: a bare count, the cards coming off the top with
-  -- nothing to choose.
-  Spec.it s "MillCards" $
+  -- CR 701.17a as a cost: a count, the cards coming off the top with nothing
+  -- to choose, into the defaulted graveyard.
+  Spec.it s "MoveTopOfLibrary" $
     Common.assertCodec
       s
       codec
-      (CostComponent.MillCards 1)
-      " {\"type\":\"MillCards\",\"value\":1} "
-  -- CR 701.20a as a cost, MillCards' shape: the top cards, nothing to choose.
+      (CostComponent.MoveTopOfLibrary (MoveTopOfLibrary.MkMoveTopOfLibrary 1 Zone.Graveyard))
+      " {\"type\":\"MoveTopOfLibrary\",\"value\":{\"count\":1}} "
+  -- CR 406.2 as a cost / Arc-Slogger: the same move into exile.
+  Spec.it s "MoveTopOfLibrary into exile" $
+    Common.assertCodec
+      s
+      codec
+      (CostComponent.MoveTopOfLibrary (MoveTopOfLibrary.MkMoveTopOfLibrary 10 Zone.Exile))
+      " {\"type\":\"MoveTopOfLibrary\",\"value\":{\"count\":10,\"destination\":\"Exile\"}} "
+  -- Unprinted: the top of a library moved to a hand, so refused.
+  Spec.it s "MoveTopOfLibrary rejects Hand" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"type\":\"MoveTopOfLibrary\",\"value\":{\"count\":1,\"destination\":\"Hand\"}}")))
+      "expected a decode failure"
+  -- CR 701.20a as a cost, MoveTopOfLibrary's shape: the top cards, nothing to choose.
   Spec.it s "RevealTopOfLibrary" $
     Common.assertCodec
       s

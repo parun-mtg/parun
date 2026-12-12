@@ -1,0 +1,12 @@
+{
+  "description": "CR 701.20a / 603.5 whole card: at each player's upkeep, that player reveals their top card and may put a permanent card of the listed types onto the battlefield",
+  "note": "Alice controls the Gate; at bob's upkeep bob reveals Grizzly Bears, accepts, and it enters under his control, not alice's.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "battlefield": [{"card": "Gate to the Aether"}]}, {"name": "bob", "library": [{"card": "Grizzly Bears"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 2, "step": "Upkeep", "player": "bob", "do": "Pass"},
+    {"turn": 2, "step": "Upkeep", "player": "alice", "do": "Pass"},
+    {"turn": 2, "step": "Upkeep", "player": "bob", "do": {"ChooseOptional": "Exercises"}},
+    {"turn": 2, "step": "Upkeep", "player": "bob", "check": {"Count": {"player": "bob", "zone": "Battlefield", "card": "Grizzly Bears", "count": 1}}},
+    {"turn": 2, "step": "Upkeep", "player": "bob", "check": {"Count": {"player": "alice", "zone": "Battlefield", "card": "Grizzly Bears", "count": 0}}}
+  ]
+}

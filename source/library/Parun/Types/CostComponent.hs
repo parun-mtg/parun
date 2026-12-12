@@ -23,6 +23,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
+import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -249,11 +250,12 @@ data CostComponent keyword
     -- beholds one object matching the Filter and exiles it, linking the card to
     -- the spell for CR 607.2q's "the exiled card".
     BeholdAndExile (Filter.Filter keyword)
-  | -- | CR 701.17a as a cost / Millikin: the paying player mills this many cards.
+  | -- | CR 701.17a as a cost / Millikin: the paying player mills this many cards;
+    -- CR 406.2 / Arc-Slogger: exiles the top this-many cards of their library.
     -- The only component that moves a card out of a library, which CR 605.1a reads
     -- to bar a mana ability and CR 601.2h reads to put the payment in its second
     -- pass.
-    MillCards Natural.Natural
+    MoveTopOfLibrary MoveTopOfLibrary.MoveTopOfLibrary
   | -- | CR 701.20a as a cost / Synthetic Tithe of Omens: the paying player
     -- reveals the top this-many cards of their library, which stay there.
     RevealTopOfLibrary Natural.Natural
