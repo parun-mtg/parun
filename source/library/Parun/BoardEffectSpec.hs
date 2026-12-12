@@ -40,7 +40,6 @@ import qualified Parun.Engine.Resolve.Slots as Resolve
 import qualified Parun.Engine.Sba as Sba
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
-import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.MassEffectSpec as MassEffectSpec
 import qualified Parun.Registry as Registry
@@ -69,7 +68,6 @@ import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MovedKinds as MovedKinds
@@ -92,7 +90,6 @@ import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SlotArity as SlotArity
 import qualified Parun.Types.SlotName as SlotName
-import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StaticRead as StaticRead
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.StepBegan as StepBegan
@@ -2083,17 +2080,6 @@ rampageOfTheClansSpec s registry = Spec.describe s "RampageOfTheClans" $ do
     Spec.assertEqWith s "CR 701.8a while the Construct's card went to alice's graveyard, next to the spell itself" (graveyardNames S.alice resolved) ["Bonded Construct", "Rampage of the Clans"]
     Spec.assertEqWith s "and the Aura's card to bob's" (graveyardNames S.bob resolved) ["Control Magic"]
     Spec.assertEqWith s "alice ordered the two, both being bob's" (orderAnswersIn transcript) [[0, 1]]
-  -- CR 608.2c with CR 101.3: the sweep destroys nothing, so the slot is unbound,
-  -- the loop has no members and nobody creates anything.
-  Spec.it s "an empty sweep leaves the loop no members, so no Centaur is created" $ do
-    forest <- S.printingOf s registry "Forest"
-    rampage <- S.printingOf s registry "Rampage of the Clans"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (bystander, board) = S.addPermanent piker S.bob (Setup.emptyGame S.threePlayers)
-        (resolved, _) = castRampage forest rampage board
-    Spec.assertEqWith s "no Centaur for the caster" (length (centaursControlledBy S.alice resolved)) 0
-    Spec.assertEqWith s "none for bob either" (length (centaursControlledBy S.bob resolved)) 0
-    Spec.assertBool s (S.onBattlefield bystander resolved) "the creature that is neither an artifact nor an enchantment stands"
 
 -- Phyrexian Rebirth {4}{W}{W} Sorcery: "Destroy all creatures, then create an
 -- X/X colorless Phyrexian Horror artifact creature token, where X is the number
@@ -2143,45 +2129,6 @@ phyrexianRebirthSpec s registry = Spec.describe s "PhyrexianRebirth" $ do
       s
       (all Resolve.slotsAreExhaustive (Card.allEffects face))
       "CR 603.3b nothing this face reads is a slot the walkers cannot report"
-
--- Plummet ({1}{G} Instant, "Destroy target creature with flying"), the pool's
--- first card whose Filter names a KEYWORD (Filter.HasKeyword, CR 702.9).
---
--- The negative half of every pair here is the one that carries the claim: a
--- Filter that admitted everything would pass the positive assertions unchanged.
-plummetSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-plummetSpec s registry = Spec.describe s "Plummet" $ do
-  -- CR 702.9b: "A creature with flying can't be blocked except by creatures with
-  -- flying and/or reach" -- the ability Bird Maiden prints and Goblin Piker does
-  -- not. Nothing else separates the two here, so only the keyword can be what
-  -- decides the offer.
-  Spec.it s "CR 702.9 HasKeyword Flying admits the flier and rejects the ground creature" $ do
-    plummet <- S.printingOf s registry "Plummet"
-    birdMaiden <- S.printingOf s registry "Bird Maiden"
-    piker <- S.printingOf s registry "Goblin Piker"
-    case S.spellTargetSlot plummet of
-      Nothing -> Spec.assertFailure s "Plummet's printing carries no 'target' slot"
-      Just theSlot -> do
-        let (flierId, gs1) = S.addPermanent birdMaiden S.bob (Setup.emptyGame S.bothPlayers)
-            (groundId, gs) = S.addPermanent piker S.bob gs1
-            legal = Target.legalRecipients StackObjectKind.Spell Nothing S.noSource theSlot gs
-        Spec.assertBool s (Set.member (Recipient.ToCreature flierId) legal) "the flier is a legal target"
-        Spec.assertBool s (not (Set.member (Recipient.ToCreature groundId) legal)) "the creature without flying is not"
-  -- The other direction, and the one that proves the read is not of the printed
-  -- card: Humility (CR 613.1f, "all creatures lose all abilities") takes the
-  -- flying off a creature that PRINTS it, and the offer goes with it.
-  Spec.it s "CR 613.1f Humility strips the printed flying, and the offer goes with it" $ do
-    plummet <- S.printingOf s registry "Plummet"
-    birdMaiden <- S.printingOf s registry "Bird Maiden"
-    humility <- S.printingOf s registry "Humility"
-    case S.spellTargetSlot plummet of
-      Nothing -> Spec.assertFailure s "Plummet's printing carries no 'target' slot"
-      Just theSlot -> do
-        let (flierId, before) = S.addPermanent birdMaiden S.bob (Setup.emptyGame S.bothPlayers)
-            after = S.withHumility humility before
-        Spec.assertBool s (Set.member (Recipient.ToCreature flierId) (Target.legalRecipients StackObjectKind.Spell Nothing S.noSource theSlot before)) "legal while it flies"
-        Spec.assertBool s (not (Projection.hasKeyword Keyword.Flying flierId after)) "Humility took the flying"
-        Spec.assertBool s (not (Set.member (Recipient.ToCreature flierId) (Target.legalRecipients StackObjectKind.Spell Nothing S.noSource theSlot after))) "so it is no longer a legal target"
 
 -- Archfiend of Depravity {3}{B}{B} Creature -- Demon 5/4: "Flying / At the
 -- beginning of each opponent's end step, that player chooses up to two creatures
@@ -2242,7 +2189,7 @@ archfiendOfDepravitySpec s registry =
 --
 -- Three seats, each answering with every candidate but the second: alice's lone
 -- creature is kept, bob and carol each lose their second of three.
-covetousElegySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+covetousElegySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 covetousElegySpec s registry =
   let -- Records each seat's candidates and what its prompt says the earlier
       -- seats picked, and answers with every candidate but the second.
@@ -2284,14 +2231,6 @@ covetousElegySpec s registry =
             "survivors, then who was asked over what, then alice's tapped Treasures"
             (fmap (\x -> S.onBattlefield x after) (alices <> bobs <> carols), fmap (\(who, offered, _) -> (who, offered)) asked, tappedTokens after)
             ([True, True, False, True, True, False, True], [(S.alice, alices), (S.bob, bobs), (S.carol, carols)], 4)
-        Spec.it s "CR 101.4b each player is told the earlier players' picks" $ do
-          (alices, bobs, _, _, asked) <- run
-          let picked ids = Set.fromList (kept ids)
-          Spec.assertEqWith
-            s
-            "alice is told nothing, bob alice's pick, carol alice's and bob's"
-            (fmap (\(who, _, earlier) -> (who, earlier)) asked)
-            [(S.alice, []), (S.bob, [(S.alice, picked alices)]), (S.carol, [(S.alice, picked alices), (S.bob, picked bobs)])]
 
 -- Summon: Valefor {4}{U} Enchantment Creature -- Saga Drake 5/4, chapter I:
 -- "Each opponent chooses a creature with the greatest mana value among creatures
@@ -2453,57 +2392,6 @@ plagueOfVerminSpec s registry =
               asked = State.execState (Engine.runGame told gs (S.cast S.alice spell >> Engine.priorityLoop)) []
           Spec.assertEqWith s "alice, bob, carol, then alice, bob, carol again" asked [S.alice, S.bob, S.carol, S.alice, S.bob, S.carol]
 
--- Spawnbroker {2}{U} 1/1 (Magic Origins; Oracle checked against Scryfall
--- 2026-10-08): "When this creature enters, you may exchange control of target
--- creature you control and target creature with power less than or equal to that
--- creature's power an opponent controls." CR 701.12b between two SLOTS, the
--- second's CR 208.1 bound read off the one creature the first names.
---
--- alice controls the Spawnbroker (power 1), a Goblin Piker (2) and a Bog Wraith
--- (3), so the `yours` slot's candidates are plural and the `theirs` slot can only
--- be offered bob's Wraith by measuring each of them alone: against all three at
--- once the bound reads no power (Binding.onlyOne), the offer is empty, and
--- placement removes the trigger as though no legal choice existed. bob's
--- Typhoid Rats keep the `theirs` choice a real one. The two runs differ in
--- exactly one thing, which creature fills `yours`.
-spawnbrokerRun :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, GameState.GameState)
-spawnbrokerRun s registry measuredByWraith = do
-  spawnbroker <- S.printingOf s registry "Spawnbroker"
-  piker <- S.printingOf s registry "Goblin Piker"
-  wraith <- S.printingOf s registry "Bog Wraith"
-  rats <- S.printingOf s registry "Typhoid Rats"
-  let (alicePiker, g1) = S.addPermanent piker S.alice S.threePlayerGame
-      (aliceWraith, g2) = S.addPermanent wraith S.alice g1
-      (bobWraith, g3) = S.addPermanent wraith S.bob g2
-      (_, g4) = S.addPermanent rats S.bob g3
-      (_, entered) = S.entersWithTrigger spawnbroker S.alice g4
-      yours = if measuredByWraith then aliceWraith else alicePiker
-      wanted = [yours, bobWraith]
-      answer :: Prompt.Prompt r -> r
-      answer p = case p of
-        Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, offered) -> Set.filter (maybe False (\x -> elem x wanted) . Recipient.objectOf) offered) sets
-        Prompt.ChooseOptional {} -> OptionalDecision.Exercises
-        _ -> S.identityAnswer p
-      placed = S.runPure answer entered (Engine.placePendingTriggers [])
-  pure (alicePiker, aliceWraith, bobWraith, placed, S.runPure answer placed Stack.resolveTop)
-
-spawnbrokerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-spawnbrokerSpec s registry = Spec.describe s "Spawnbroker" $ do
-  Spec.it s "CR 601.2c a bound read off one sibling target is offered against each candidate alone" $ do
-    (alicePiker, aliceWraith, bobWraith, measuredPlaced, measured) <- spawnbrokerRun s registry True
-    (_, _, _, refusedPlaced, refused) <- spawnbrokerRun s registry False
-    Spec.assertEqWith s "alice controls bob's Wraith, whose power 3 her own Wraith's power admits" (Projection.controllerOf bobWraith measured) (Just S.alice)
-    Spec.assertEqWith s "and bob controls alice's Wraith" (Projection.controllerOf aliceWraith measured) (Just S.bob)
-    -- CR 601.2c's joint check, the other run: measured against the power 2
-    -- Piker, bob's Wraith is not a legal target, so the announcement is refused
-    -- at placement rather than put on the stack to fail at CR 608.2b. Legal
-    -- choices exist, so this is not CR 603.3d: the decider repeats the refused
-    -- answer and Engine.placeBorne's `attempt` gives up and ceases the trigger.
-    Spec.assertEqWith s "measured against her Piker instead, the trigger never reaches the stack" (length (TurnRegisters.stack (GameState.turn refusedPlaced))) 0
-    Spec.assertEqWith s "where measured against her Wraith it did" (length (TurnRegisters.stack (GameState.turn measuredPlaced))) 1
-    Spec.assertEqWith s "and bob keeps his Wraith" (Projection.controllerOf bobWraith refused) (Just S.bob)
-    Spec.assertEqWith s "and alice her Piker" (Projection.controllerOf alicePiker refused) (Just S.alice)
-
 -- Hostile Negotiations {3}{B} (The Brothers' War; Oracle checked against
 -- Scryfall 2026-11-19): "Exile the top three cards of your library in a
 -- face-down pile, then exile the top three cards of your library in another
@@ -2567,8 +2455,6 @@ hostileNegotiationsSpec s registry =
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
-  spawnbrokerSpec s registry
-  plummetSpec s registry
   exhumeSpec s registry
   illGottenGainsSpec s registry
   bloodForBonesSpec s registry

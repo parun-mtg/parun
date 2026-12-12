@@ -1,27 +1,98 @@
 {
-  "description": "CR 608.2c with CR 101.3: Rampage of the Clans destroys nothing, so its slot is unbound, the for-each has no members and nobody creates a Centaur",
-  "note": "Bob's Goblin Piker is neither an artifact nor an enchantment, so the sweep matches nothing; the checks name both seats' Centaur counts and the Piker standing.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
+        "hand": [
+          {
+            "card": "Rampage of the Clans",
+            "label": "rampage"
+          }
+        ],
         "manaPool": "GGGG",
-        "hand": [{ "card": "Rampage of the Clans", "label": "rampage" }]
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "battlefield": [{ "card": "Goblin Piker" }]
+        "battlefield": [
+          {
+            "card": "Goblin Piker"
+          }
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 608.2c with CR 101.3: Rampage of the Clans destroys nothing, so its slot is unbound, the for-each has no members and nobody creates a Centaur",
+  "note": "Bob's Goblin Piker is neither an artifact nor an enchantment, so the sweep matches nothing; the checks name both seats' Centaur counts and the Piker standing.",
   "timeline": [
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$rampage" } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Rampage of the Clans", "count": 1 } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Centaur Token", "count": 0 } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Battlefield", "card": "Centaur Token", "count": 0 } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Battlefield", "card": "Goblin Piker", "count": 1 } } }
+    {
+      "do": {
+        "Cast": {
+          "object": "$rampage"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Rampage of the Clans",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Centaur Token",
+          "count": 0,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Centaur Token",
+          "count": 0,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Goblin Piker",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
   ]
 }

@@ -1,27 +1,76 @@
 {
-  "description": "CR 613.1f Humility strips Bird Maiden's printed flying (CR 702.9), so Plummet's creature-with-flying target has no legal choice and the cast is refused",
-  "note": "Humility is the only difference from the Plummet scenario that destroys the flier: with it, the offer goes with the keyword, so the read is of the projected creature and not the printed card.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
+        "hand": [
+          {
+            "card": "Plummet",
+            "label": "plummet"
+          }
+        ],
         "manaPool": "GG",
-        "hand": [{ "card": "Plummet", "label": "plummet" }]
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "battlefield": [{ "card": "Bird Maiden", "label": "maiden" }, { "card": "Humility" }]
+        "battlefield": [
+          {
+            "card": "Bird Maiden",
+            "label": "maiden"
+          },
+          {
+            "card": "Humility"
+          }
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
-  "timeline": [
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Keywords": { "object": "$maiden", "keyword": { "type": "Flying" }, "count": 0 } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": { "Cast": { "object": "$plummet" } } }
-  ],
+  "description": "CR 613.1f Humility strips Bird Maiden's printed flying (CR 702.9), so Plummet's creature-with-flying target has no legal choice and the cast is refused",
   "final": [
-    { "Count": { "player": "alice", "zone": "Hand", "card": "Plummet", "count": 1 } },
-    { "Count": { "player": "bob", "zone": "Battlefield", "card": "Bird Maiden", "count": 1 } }
+    {
+      "Count": {
+        "card": "Plummet",
+        "count": 1,
+        "player": "alice",
+        "zone": "Hand"
+      }
+    },
+    {
+      "Count": {
+        "card": "Bird Maiden",
+        "count": 1,
+        "player": "bob",
+        "zone": "Battlefield"
+      }
+    }
+  ],
+  "note": "Humility is the only difference from the Plummet scenario that destroys the flier: with it, the offer goes with the keyword, so the read is of the projected creature and not the printed card.",
+  "timeline": [
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Flying"
+          },
+          "object": "$maiden"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$plummet"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    }
   ]
 }
