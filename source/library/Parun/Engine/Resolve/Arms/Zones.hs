@@ -30,6 +30,7 @@ import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Discover as Discover
+import qualified Parun.Engine.EntryRestriction as EntryRestriction
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Library as Event
@@ -448,7 +449,26 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                 -- names no object. askingObjects' match is exhaustive, so a new arm
                 -- is classified there; only a slot read needing fromAmongMembers'
                 -- single binding, as the two arms above do, belongs here.
-                _ -> Common.askingObjects Common.Present Nothing resolving source controller legal chosen r
+                _ -> Common.askingObjects offered Nothing resolving source controller legal chosen r
+              -- CR 608.2d: a pick of what moves onto the battlefield is offered
+              -- only what can enter: not what an entry prohibition bars (the
+              -- funnel's EntryRestriction.prohibited gate), nor an Aura CR
+              -- 303.4f would find nothing to enchant (CR 303.4g). The Aura test
+              -- is the funnel's, for a move whose riders leave the host to it.
+              offered
+                | zone == Zone.Battlefield = Common.Entering enterable
+                | otherwise = Common.Present
+              enterable target g =
+                let barred = maybe False (\from -> EntryRestriction.prohibited target from g) (Game.zoneOf target g)
+                    shown = if EntryRiders.transformed entry then Attach.showingFace (fmap Face.name (Game.cardOf target g >>= Card.backFace)) target g else g
+                    plainEntry = Maybe.isNothing (EntryRiders.attachedTo entry) && Maybe.isNothing (EntryRiders.faceDown entry) && Seq.null (EntryRiders.characteristics entry)
+                    chooser = case EntryRiders.under entry of
+                      EntryController.Instructed who -> Common.oneSeat legal resolving source controller g who
+                      EntryController.Owner -> fmap Object.owner (Game.lookupObject target g)
+                    hostless = case chooser of
+                      Just who -> plainEntry && Set.member Subtype.Aura (Projection.subtypesOf target shown) && null (Attach.entryHostsFor who target shown)
+                      Nothing -> False
+                 in not barred && not hostless
           -- A move stating its origin finds only what is in that zone: Tinybones,
           -- Bauble Burglar's "from their graveyard" with a discarded card madness
           -- exiled.

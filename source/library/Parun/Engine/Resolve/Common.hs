@@ -902,7 +902,8 @@ data Members
     Present
   | -- | CR 608.2h: every one, a departed member by last known information, for an instruction only reading its pick.
     LastKnown
-  deriving (Eq, Show)
+  | -- | CR 608.2d: those still in the game, an "up to" pick offered only those the predicate lets enter the battlefield.
+    Entering (ObjectId.ObjectId -> GameState.GameState -> Bool)
 
 -- The objects an ObjectRef names, for every opcode whose ref may be a CR 608.2d
 -- question: the asking arms are answered here in the Game monad, and every other
@@ -2513,6 +2514,7 @@ chooseCardFromAmong offered resolving source controller legal chosen (ChosenCard
       candidates = case offered of
         Present -> stillPresent gs members
         LastKnown -> members
+        Entering _ -> stillPresent gs members
       matching = Slots.matchingFromAmong legal resolving controller source gs filter_ candidates
       weighs = Quantity.evaluateFor viewOf context gs resolving
       oneEach = onePerAdmits legal resolving source controller gs
@@ -2539,8 +2541,17 @@ chooseCardFromAmong offered resolving source controller legal chosen (ChosenCard
       -- The matching members the pick leaves out where the ref names the
       -- rest: Deliver Unto Evil's scenarios prove it.
       named picked = if rest then filter (\x -> notElem x picked) matching else picked
+      -- CR 608.2d: a card the move cannot put onto the battlefield is no
+      -- choice, and stays among the rest (Genesis Ultimatum's rulings). Proved
+      -- by the scenarios "Aurora Awakener puts a chosen creature card
+      -- Grafdigger's Cage keeps off the battlefield on the bottom with the rest"
+      -- and "Genesis Ultimatum does not offer an Aura with nothing to enchant".
+      -- Not implemented: the same for an exact count (#12621).
+      offerable = case (selection, count, offered) of
+        (CardSelection.ByChoice, HowMany.UpTo _, Entering enters) -> filter (\oid -> enters oid gs)
+        _ -> id
   fmap named $ case pileChooser of
-    Nothing -> pick AnyNumberOf.CardsFromAmong matching
+    Nothing -> pick AnyNumberOf.CardsFromAmong (offerable matching)
     -- CR 700.3: the chooser separates and the pile chooser takes a pile --
     -- Fact or Fiction. Proved by the scenario "CR 700.3 Sphinx of Uthuun".
     Just pileRef -> do
