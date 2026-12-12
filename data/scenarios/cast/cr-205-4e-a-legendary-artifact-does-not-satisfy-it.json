@@ -1,0 +1,83 @@
+{
+  "description": "CR 205.4e a legendary artifact does not satisfy it",
+  "note": "Mindslaver is a legendary artifact: the supertype alone is not the condition, which names a legendary creature or planeswalker.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "pl0",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "pl1",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "pl2",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "pl3",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "pl4",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "pl5",
+            "ready": true
+          },
+          {
+            "card": "Mindslaver",
+            "label": "slaver",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Urza's Ruinous Blast",
+            "label": "blast"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": []
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "alice",
+          "is": [
+            "Pass",
+            "Activate $slaver",
+            "ActivateManaAbility $pl0",
+            "ActivateManaAbility $pl1",
+            "ActivateManaAbility $pl2",
+            "ActivateManaAbility $pl3",
+            "ActivateManaAbility $pl4",
+            "ActivateManaAbility $pl5"
+          ]
+        }
+      }
+    }
+  ]
+}
