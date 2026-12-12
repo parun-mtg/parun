@@ -78,7 +78,6 @@ import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
-import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Expiry as Expiry
@@ -128,7 +127,6 @@ import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SlotArity as SlotArity
 import qualified Parun.Types.SlotName as SlotName
-import qualified Parun.Types.Status as Status
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
@@ -764,13 +762,8 @@ optionOfTypes wanted candidates =
     (NonEmpty.head candidates)
     (List.find ((==) wanted . fmap ManaUnit.manaType . Mana.yieldUnits) (NonEmpty.toList candidates))
 
--- Alice controls `permanents` and holds `spell`; she casts it and resolves it,
--- with every prompt answered by `answer`.
-castOffBoard :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> [Printing.Printing] -> Printing.Printing -> GameState.GameState
-castOffBoard answer permanents = castFrom answer (alicePermanents permanents)
-
--- The same two steps off a board the caller has already built, which is what a
--- case wanting alice at some particular life total needs.
+-- Alice holds `spell` on `board`; she casts it and resolves it, with every
+-- prompt answered by `answer`.
 castFrom :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> Printing.Printing -> GameState.GameState
 castFrom answer board spell =
   let (withSpell, oid) = S.handOne spell board
@@ -1703,41 +1696,6 @@ manaConfluenceSpec s registry = Spec.describe s "Mana Confluence" $ do
     Spec.assertEqWith s "and the Forest adds a third mana for nothing" (S.lifeOf S.alice (tapEach [firstId, secondId, forestId])) (Just 18)
     Spec.assertEqWith s "three mana in the pool" (poolSize S.alice (tapEach [firstId, secondId, forestId])) 3
 
-  -- CR 118.3c: "Activating mana abilities is not mandatory, even if paying a cost
-  -- is." Mana Confluence is what makes that observable rather than a formality --
-  -- at 1 life, its "Pay 1 life" is a cost its controller does not survive, and CR
-  -- 704.5a then takes the game.
-  --
-  -- The same board answered twice. Declining leaves alice alive with the land
-  -- untapped and the Rats in hand, CR 601.2h having reversed the cast; taking the
-  -- offer kills her. An engine that taps whatever the cost needs can only do the
-  -- second, and it is not the player who decided (#218).
-  --
-  -- ONE candidate, deliberately: this is the case the old elision swallowed
-  -- whole, since "which source" has no answer to give when there is only one.
-  Spec.it s "CR 118.3c a player at 1 life may decline to tap their only Mana Confluence" $ do
-    manaConfluence <- S.printingOf s registry "Mana Confluence"
-    typhoidRats <- S.printingOf s registry "Typhoid Rats"
-    let (confluenceId, g1) = S.addPermanent manaConfluence S.alice (Setup.emptyGame S.bothPlayers)
-        (withRats, ratsId) = S.handOne typhoidRats g1
-        board = atLife 1 withRats
-        declines :: Prompt.Prompt r -> r
-        declines p = case p of
-          Prompt.ChooseManaSource {} -> Nothing
-          _ -> prefersColor Color.Black p
-        castWith :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState
-        castWith answer = S.settleSba (S.runPure answer board (S.cast S.alice ratsId))
-        refused = castWith declines
-        accepted = castWith (prefersColor Color.Black)
-        tapOf g = fmap Object.tapped (Game.lookupObject confluenceId g)
-    Spec.assertEqWith s "declining: alice keeps her last life" (S.lifeOf S.alice refused) (Just 1)
-    Spec.assertEqWith s "declining: the land is untapped" (tapOf refused) (Just TapState.Untapped)
-    Spec.assertEqWith s "declining: and the Rats are still in hand" (Game.zoneMembers Zone.Hand S.alice refused) [ratsId]
-    Spec.assertEqWith s "declining: so she is still playing" (fmap Player.status (Map.lookup S.alice (GameState.players refused))) (Just Status.Playing)
-    Spec.assertEqWith s "accepting: the life is gone" (S.lifeOf S.alice accepted) (Just 0)
-    Spec.assertEqWith s "accepting: the land is tapped" (tapOf accepted) (Just TapState.Tapped)
-    Spec.assertEqWith s "accepting: and CR 704.5a takes the game" (fmap Player.status (Map.lookup S.alice (GameState.players accepted))) (Just (Status.Departed Departure.Type.Lost))
-
   -- Two of ONE permanent's mana abilities adding the SAME mana for different
   -- costs, which the pool reaches by putting Urborg beside Mana Confluence: the
   -- land is a Swamp, so CR 305.6's intrinsic "{T}: Add {B}" sits beside the
@@ -1771,17 +1729,6 @@ manaConfluenceSpec s registry = Spec.describe s "Mana Confluence" $ do
     Spec.assertEqWith s "the bought one: the same black" (poolTypes S.alice bought) [ManaType.Colored Color.Black]
     Spec.assertEqWith s "the bought one: for 1 life" (S.lifeOf S.alice bought) (Just 19)
 
--- Answers Prompt.ChooseManaYield with a yield of two black mana whenever it is
--- on offer, and defers everything else to S.identityAnswer. prefersColor's
--- two-unit sibling, which Phyrexian Tower's "Add {B}{B}" is the pool's only card
--- to need.
-prefersDoubleBlack :: Prompt.Prompt r -> r
-prefersDoubleBlack p = case p of
-  Prompt.ChooseManaYield _ _ _ candidates ->
-    let unit = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Black, ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Land), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
-     in S.optionYielding (Mana.Type.MkMana [unit, unit]) candidates
-  _ -> S.identityAnswer p
-
 -- The question as ASKED, rather than as read off the pool afterwards: one entry
 -- per candidate Prompt.ChooseManaYield offered, and none at all where the prompt
 -- was elided. Prompt-level because that is the only level some of it is visible
@@ -1796,93 +1743,12 @@ optionsOffered oid gs =
         _ -> pure (S.identityAnswer p)
    in State.execState (Engine.runGame step gs (S.tapForMana oid)) []
 
--- The colours of those candidates alone, for a caller that is asking what the
--- source could produce rather than what it charges.
-yieldsOffered :: ObjectId.ObjectId -> GameState.GameState -> [[ManaType.ManaType]]
-yieldsOffered oid gs = fmap (fmap ManaUnit.manaType . Mana.yieldUnits) (optionsOffered oid gs)
-
--- CR 118.3: "A player can't pay a cost without having the necessary resources to
--- pay it fully", and CR 602.2b makes a mana ability's activation cost one of
--- those costs. Phyrexian Tower (Legendary Land, "{T}: Add {C}." / "{T}, Sacrifice
--- a creature: Add {B}{B}.") is the pool's first mana ability whose cost can fail
--- on a board a player can reach: the tap is always payable and the sacrifice is
--- not. Mana Confluence's "Pay 1 life" fails only at 0 life, which CR 704.5a has
--- already ended the game at.
---
--- Goblin Piker is the creature throughout, and it produces no mana, so the only
--- thing it changes is whether the second ability has a cost to pay.
-phyrexianTowerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-phyrexianTowerSpec s registry = Spec.describe s "Phyrexian Tower" $ do
-  -- The unit fact, in both directions on one board. The permanent PRODUCES black
-  -- either way (CR 106.7, manaTypesOf reads the card), so an engine that skipped
-  -- CR 118.3 would hand out {B}{B} with nothing to sacrifice.
-  Spec.it s "CR 118.3 the sacrifice option is offered only with a creature to give" $ do
-    tower <- S.printingOf s registry "Phyrexian Tower"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (towerId, alone) = S.addPermanent tower S.alice (Setup.emptyGame S.bothPlayers)
-        withPiker = snd (S.addPermanent piker S.alice alone)
-    Spec.assertEqWith s "CR 106.7: it produces {C} and {B} with nothing to sacrifice" (Mana.manaTypesOf towerId alone) [ManaType.Colorless, ManaType.Colored Color.Black]
-    Spec.assertEqWith s "with no creature, only the {C} can be paid for" (tappedFor prefersDoubleBlack towerId alone) [ManaType.Colorless]
-    Spec.assertEqWith s "so there is no colour question to ask" (yieldsOffered towerId alone) []
-    Spec.assertEqWith
-      s
-      "with one, both options are on offer"
-      (yieldsOffered towerId withPiker)
-      [[ManaType.Colorless], [ManaType.Colored Color.Black, ManaType.Colored Color.Black]]
-    Spec.assertEqWith
-      s
-      "with one, the sacrifice option adds {B}{B}"
-      (tappedFor prefersDoubleBlack towerId withPiker)
-      [ManaType.Colored Color.Black, ManaType.Colored Color.Black]
-
-  -- CR 601.2h: the cost is paid in full or not at all, so the creature goes when
-  -- the mana arrives -- and stays when the other option is taken.
-  Spec.it s "CR 602.2b taking that option pays the sacrifice" $ do
-    tower <- S.printingOf s registry "Phyrexian Tower"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (towerId, board) = S.addPermanent tower S.alice (snd (S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)))
-        tapWith :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState
-        tapWith answer = S.runPure answer board (S.tapForMana towerId)
-    Spec.assertEqWith s "the Piker is gone" (S.creaturesInPlay S.alice (tapWith prefersDoubleBlack)) 0
-    Spec.assertEqWith s "choosing {C} instead leaves it alive" (S.creaturesInPlay S.alice (tapWith S.identityAnswer)) 1
-
-  -- CR 118.3 on the SUPPLY side: Mana.canPay counts an untapped source as the
-  -- mana it could make, and an activation nobody can pay makes none. Without
-  -- this the Tower alone reads as a {B}{B} source and the cast below would be
-  -- offered and then fail.
-  Spec.it s "CR 118.3 an unpayable activation is no supply either" $ do
-    tower <- S.printingOf s registry "Phyrexian Tower"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let alone = snd (S.addPermanent tower S.alice (Setup.emptyGame S.bothPlayers))
-        withPiker = snd (S.addPermanent piker S.alice alone)
-        black = ManaSymbol.OfType (ManaType.Colored Color.Black)
-        doubleBlack = ManaCost.MkManaCost [black, black]
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice doubleBlack withPiker) "{B}{B} with a creature to sacrifice"
-    Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice doubleBlack alone)) "and not without one"
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [ManaSymbol.Generic 1]) alone) "though the Tower alone still pays {1}"
-
-  -- The gameplay-level proof (design.md section 4): a real spell whose whole cost
-  -- is the mana only that activation can make, cast end to end. Withered Wretch
-  -- is {B}{B} and targets nothing as it is cast.
-  Spec.it s "CR 601.2g Withered Wretch is cast off a Tower that eats a Piker" $ do
-    tower <- S.printingOf s registry "Phyrexian Tower"
-    piker <- S.printingOf s registry "Goblin Piker"
-    witheredWretch <- S.printingOf s registry "Withered Wretch"
-    let resolved = castOffBoard prefersDoubleBlack [tower, piker] witheredWretch
-        without = castOffBoard prefersDoubleBlack [tower] witheredWretch
-        countOf name = S.countOnBattlefieldByName (CardName.MkCardName $ Text.pack name) S.alice
-    Spec.assertEqWith s "the Wretch resolved" (countOf "Withered Wretch" resolved) 1
-    Spec.assertEqWith s "the Piker paid for it" (countOf "Goblin Piker" resolved) 0
-    -- CR 601.2h reverses the whole cast, so the Tower is left untapped too.
-    Spec.assertEqWith s "with no Piker there is no {B}{B} and the cast fails" (countOf "Withered Wretch" without) 0
-    Spec.assertEqWith s "and nothing was spent trying" (S.tappedCount S.alice without) 0
-
 -- CR 601.2h / 608.2h: Priest of Yawgmoth's "{T}, Sacrifice an artifact: Add an
 -- amount of {B} equal to the sacrificed artifact's mana value" reads a slot its
 -- own cost binds, so no offer can price it before the artifact is picked.
 -- Krark's Thumb (mana value 2) and Crucible of Worlds (3) are the artifacts,
 -- neither a mana source, so the Priest is the only supply on every board.
-priestOfYawgmothSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+priestOfYawgmothSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 priestOfYawgmothSpec s registry = Spec.describe s "Priest of Yawgmoth" $ do
   let artifacts = do
         priest <- S.printingOf s registry "Priest of Yawgmoth"
@@ -1900,77 +1766,6 @@ priestOfYawgmothSpec s registry = Spec.describe s "Priest of Yawgmoth" $ do
     Spec.assertEqWith s "sacrificing the Crucible of Worlds adds {B}{B}{B}" (tappedFor (sacrificing crucibleId) priestId board) [black, black, black]
     Spec.assertEqWith s "sacrificing the Krark's Thumb adds {B}{B}" (tappedFor (sacrificing thumbId) priestId board) [black, black]
     Spec.assertEqWith s "and the artifact goes" (countOf "Crucible of Worlds" (S.runPure (sacrificing crucibleId) board (S.tapForMana priestId))) 0
-
-  -- The supply walk counts the artifact the cast needs: {1}{B}{B} beside the
-  -- Crucible, and not beside the Thumb alone, the one difference between the
-  -- two boards.
-  Spec.it s "CR 601.2g Vampire Nighthawk is cast off a Priest that eats a Crucible of Worlds" $ do
-    nighthawk <- S.printingOf s registry "Vampire Nighthawk"
-    (_, _, crucibleId, thumbOnly, both) <- artifacts
-    let holding gs =
-          let (board, oid) =
-                S.handOne
-                  nighthawk
-                  ( gs
-                      { GameState.turn =
-                          (GameState.turn gs)
-                            { TurnRegisters.phase = Phase.PrecombatMain,
-                              TurnRegisters.remaining = Seq.empty
-                            }
-                      }
-                  )
-           in S.castable S.alice oid board
-        resolved = castFrom (sacrificing crucibleId) both nighthawk
-    Spec.assertBool s (holding both) "{1}{B}{B} is offered beside a mana-value-3 artifact"
-    Spec.assertBool s (not (holding thumbOnly)) "and not beside a mana-value-2 one alone"
-    Spec.assertEqWith s "the Nighthawk resolved" (countOf "Vampire Nighthawk" resolved) 1
-    Spec.assertEqWith s "the Crucible paid for it" (countOf "Crucible of Worlds" resolved) 0
-    Spec.assertEqWith s "and the Thumb is still there" (countOf "Krark's Thumb" resolved) 1
-
-  -- CR 118.3 across two Priests: each supply claims only the artifacts that
-  -- give its yield, so the Crucible is not counted under both. Five is the
-  -- Crucible's 3 and the Thumb's 2; six would need the Crucible twice.
-  Spec.it s "CR 118.3 two Priests cannot both sacrifice the one Crucible of Worlds" $ do
-    priest <- S.printingOf s registry "Priest of Yawgmoth"
-    (_, _, _, _, both) <- artifacts
-    let twoPriests = snd (S.addPermanent priest S.alice both)
-        generic n = ManaCost.MkManaCost [ManaSymbol.Generic n]
-    Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice (generic 6) twoPriests)) "{6} would need the Crucible twice"
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice (generic 5) twoPriests) "and {5} is the Crucible and the Thumb"
-
-  -- The same question on a WIDE board: eight artifacts of mana values 1 to 8
-  -- give each of three Priests eight yields, and the walk takes at most one per
-  -- Priest rather than every subset of the twenty-four. Twenty-one is the 8,
-  -- the 7 and the 6.
-  Spec.it s "CR 118.3 three Priests beside eight artifacts pay {21} and not {22}" $ do
-    priest <- S.printingOf s registry "Priest of Yawgmoth"
-    fodder <- traverse (S.printingOf s registry) ["Basilisk Collar", "Aegis of the Legion", "Crawlspace", "Damping Engine", "Clearwater Goblet", "Arachnoid", "Darksteel Gargoyle", "The Ten Rings"]
-    let board = alicePermanents (priest : priest : priest : fodder)
-        generic n = ManaCost.MkManaCost [ManaSymbol.Generic n]
-    Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice (generic 22) board)) "{22} would need one artifact twice"
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice (generic 21) board) "and {21} is the three largest"
-
-  -- CR 608.2h on the Priest itself: Red Priest of Yawgmoth is an artifact, so
-  -- it may sacrifice itself, and its own mana value is read as it last was.
-  Spec.it s "CR 608.2h Red Priest of Yawgmoth sacrificing itself adds {R}{R}" $ do
-    redPriest <- S.printingOf s registry "Red Priest of Yawgmoth"
-    let (priestId, board) = S.addPermanent redPriest S.alice (Setup.emptyGame S.bothPlayers)
-        red = ManaType.Colored Color.Red
-    Spec.assertEqWith s "its own mana value, 2" (tappedFor (sacrificing priestId) priestId board) [red, red]
-    Spec.assertEqWith s "and it is gone" (countOf "Red Priest of Yawgmoth" (S.runPure (sacrificing priestId) board (S.tapForMana priestId))) 0
-
-  -- The same pricing over another characteristic: Furgul, Quag Nurturer's "equal
-  -- to the sacrificed creature's power", Craw Wurm's 6 against Grizzly Bears' 2.
-  Spec.it s "CR 608.2h Furgul, Quag Nurturer adds {G} equal to the sacrificed creature's power" $ do
-    furgul <- S.printingOf s registry "Furgul, Quag Nurturer"
-    wurm <- S.printingOf s registry "Craw Wurm"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    let (furgulId, g1) = S.addPermanent furgul S.alice (Setup.emptyGame S.bothPlayers)
-        (wurmId, g2) = S.addPermanent wurm S.alice g1
-        (bearsId, board) = S.addPermanent bears S.alice g2
-        green = ManaType.Colored Color.Green
-    Spec.assertEqWith s "sacrificing the Craw Wurm adds six {G}" (tappedFor (sacrificing wurmId) furgulId board) (replicate 6 green)
-    Spec.assertEqWith s "sacrificing the Grizzly Bears adds two" (tappedFor (sacrificing bearsId) furgulId board) [green, green]
 
 -- CR 406.2 / 608.2h / 105.4: Food Chain's "Exile a creature you control: Add X
 -- mana of any one color, where X is 1 plus the exiled creature's mana value.
@@ -2008,82 +1803,6 @@ foodChainSpec s registry = Spec.describe s "Food Chain" $ do
     Spec.assertEqWith s "the five colours were offered at eight each, so the count was known when asked" asked (fmap (replicate 8 . ManaType.Colored) [Color.White, Color.Blue, Color.Black, Color.Red, Color.Green])
     Spec.assertEqWith s "and the Stag is gone" (countOf "Axebane Stag" afterRed) 0
 
-  -- CR 106.6: the mana pays a creature spell and not Divination, off one board.
-  Spec.it s "CR 106.6 Food Chain's mana casts Ancient Carp and not Divination" $ do
-    carp <- S.printingOf s registry "Ancient Carp"
-    divination <- S.printingOf s registry "Divination"
-    (_, _, _, gs) <- board
-    let holding printing =
-          let (held, oid) =
-                S.handOne
-                  printing
-                  ( gs
-                      { GameState.turn =
-                          (GameState.turn gs)
-                            { TurnRegisters.phase = Phase.PrecombatMain,
-                              TurnRegisters.remaining = Seq.empty
-                            }
-                      }
-                  )
-           in S.castable S.alice oid held
-    Spec.assertBool s (holding carp) "{4}{U} off the Stag's eight"
-    Spec.assertBool s (not (holding divination)) "and {2}{U} not, it being no creature spell"
-
-  -- A WIDE board: five each of nine creatures of mana values 0 to 8. The supply
-  -- walk takes Food Chain's yields only in the colours a cast names and at most
-  -- as many activations as it demands mana, so it stays small.
-  Spec.it s "CR 118.3 Food Chain beside forty-five creatures still answers at once" $ do
-    chain <- S.printingOf s registry "Food Chain"
-    creatures <- traverse (S.printingOf s registry) ["Crimson Kobolds", "Aegis Turtle", "Alpha Myr", "Alaborn Trooper", "Axebane Beast", "Ancient Carp", "Alpha Tyrranax", "Axebane Stag", "Ancient Brontodon"]
-    brontodon <- S.printingOf s registry "Ancient Brontodon"
-    progenitus <- S.printingOf s registry "Progenitus"
-    divination <- S.printingOf s registry "Divination"
-    let wide = alicePermanents (chain : concatMap (replicate 5) creatures)
-        holding printing =
-          let (held, oid) =
-                S.handOne
-                  printing
-                  ( wide
-                      { GameState.turn =
-                          (GameState.turn wide)
-                            { TurnRegisters.phase = Phase.PrecombatMain,
-                              TurnRegisters.remaining = Seq.empty
-                            }
-                      }
-                  )
-           in S.castable S.alice oid held
-    Spec.assertBool s (holding brontodon) "{6}{G}{G} is offered"
-    Spec.assertBool s (holding progenitus) "{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}, every colour twice, is offered"
-    Spec.assertBool s (not (holding divination)) "and Divination is not"
-
-  -- The colours made of SEVERAL blocks: Crimson Kobolds' mana value is 0, so
-  -- each exile adds one mana, and Alpha Myr's 2 makes three. Progenitus wants
-  -- two of each colour: the Myr's three cover one, and the other four take two
-  -- Kobolds each. Eight Kobolds are exactly enough and seven are not, the one
-  -- difference between the boards; the Myr is what makes the yields differ by
-  -- creature, so the colours are covered rather than collapsed.
-  Spec.it s "CR 118.3 an Alpha Myr and eight Crimson Kobolds feed Progenitus through Food Chain and seven do not" $ do
-    chain <- S.printingOf s registry "Food Chain"
-    myr <- S.printingOf s registry "Alpha Myr"
-    kobolds <- S.printingOf s registry "Crimson Kobolds"
-    progenitus <- S.printingOf s registry "Progenitus"
-    let holding n =
-          let (held, oid) =
-                S.handOne
-                  progenitus
-                  ( Game.overTurn
-                      ( \registers ->
-                          registers
-                            { TurnRegisters.phase = Phase.PrecombatMain,
-                              TurnRegisters.remaining = Seq.empty
-                            }
-                      )
-                      (alicePermanents (chain : myr : replicate n kobolds))
-                  )
-           in S.castable S.alice oid held
-    Spec.assertBool s (holding 8) "the Myr's three for one colour, two Kobolds for each of the others"
-    Spec.assertBool s (not (holding 7)) "and seven Kobolds leave a colour short"
-
   -- The wide board again, with a second claimant on the creatures: each makes
   -- Food Chain's group CONTESTED, so it may take fewer of them, yet the walk
   -- stays small. A case per rival, so the three run in parallel.
@@ -2105,33 +1824,6 @@ foodChainSpec s registry = Spec.describe s "Food Chain" $ do
                 (alicePermanents (chain : rival : concatMap (replicate 5) creatures))
             )
     Spec.assertBool s (S.castable S.alice oid held) "Progenitus is offered"
-
-  -- A CONTESTED creature Food Chain must still take: Blood Pet's mana value
-  -- is 1, so exiling it adds two of a colour where sacrificing it adds one
-  -- {B}. With six Kobolds the Myr covers one colour, the Pet a second, and the
-  -- Kobolds the other three; five Kobolds leave one short either way.
-  Spec.it s "CR 118.3 an Alpha Myr, a Blood Pet and six Crimson Kobolds feed Progenitus through Food Chain and five do not" $ do
-    chain <- S.printingOf s registry "Food Chain"
-    myr <- S.printingOf s registry "Alpha Myr"
-    pet <- S.printingOf s registry "Blood Pet"
-    kobolds <- S.printingOf s registry "Crimson Kobolds"
-    progenitus <- S.printingOf s registry "Progenitus"
-    let holding n =
-          let (held, oid) =
-                S.handOne
-                  progenitus
-                  ( Game.overTurn
-                      ( \registers ->
-                          registers
-                            { TurnRegisters.phase = Phase.PrecombatMain,
-                              TurnRegisters.remaining = Seq.empty
-                            }
-                      )
-                      (alicePermanents (chain : myr : pet : replicate n kobolds))
-                  )
-           in S.castable S.alice oid held
-    Spec.assertBool s (holding 6) "the Myr's three, the Pet's two, and two Kobolds for each of three colours"
-    Spec.assertBool s (not (holding 5)) "and five Kobolds leave a colour short"
 
 -- Answers Prompt.ChooseSacrifices with `victim` alone, and defers everything
 -- else to S.identityAnswer.
@@ -2157,19 +1849,6 @@ squanderedResourcesSpec s registry = Spec.describe s "Squandered Resources" $ do
           pure (Maybe.fromMaybe (NonEmpty.head candidates) (List.find (all ((== manaType) . ManaUnit.manaType) . Mana.yieldUnits) (NonEmpty.toList candidates)))
         _ -> pure (S.identityAnswer p)
       activated victim manaType oid gs = State.runState (Engine.runGame (squandering victim manaType) gs (S.tapForMana oid)) []
-      holding printing gs =
-        let (held, oid) =
-              S.handOne
-                printing
-                ( gs
-                    { GameState.turn =
-                        (GameState.turn gs)
-                          { TurnRegisters.phase = Phase.PrecombatMain,
-                            TurnRegisters.remaining = Seq.empty
-                          }
-                    }
-                )
-         in S.castable S.alice oid held
       blue = ManaType.Colored Color.Blue
       black = ManaType.Colored Color.Black
 
@@ -2199,22 +1878,6 @@ squanderedResourcesSpec s registry = Spec.describe s "Squandered Resources" $ do
     Spec.assertEqWith s "no mana" (poolTypes S.alice after) []
     Spec.assertEqWith s "the Wilds was sacrificed" (countOf "Evolving Wilds" after) 0
 
-  -- CR 601.2g's offer counts the sacrificed land's types: {U} beside an
-  -- Island, and not beside a Forest, the one difference between the boards.
-  -- Each land is tapped, so Squandered Resources is the only source; CR
-  -- 106.7 ignores whether the land could pay its own {T}.
-  Spec.it s "CR 601.2g Merfolk of the Pearl Trident is cast off a tapped Island Squandered Resources sacrifices" $ do
-    merfolk <- S.printingOf s registry "Merfolk of the Pearl Trident"
-    (_, island, untappedIsland) <- beside "Island"
-    (_, forest, untappedForest) <- beside "Forest"
-    let islandBoard = S.tapObject island untappedIsland
-        forestBoard = S.tapObject forest untappedForest
-        resolved = castFrom (sacrificing island) islandBoard merfolk
-    Spec.assertBool s (holding merfolk islandBoard) "{U} is offered beside an Island"
-    Spec.assertBool s (not (holding merfolk forestBoard)) "and not beside a Forest"
-    Spec.assertEqWith s "the Merfolk resolved" (countOf "Merfolk of the Pearl Trident" resolved) 1
-    Spec.assertEqWith s "the Island paid for it" (countOf "Island" resolved) 0
-
 -- CR 106.7 / 701.26b: Benthic Explorers' "{T}, Untap a tapped land an opponent
 -- controls: Add one mana of any type that land could produce." The type is read
 -- off the land the cost untapped, which stays on the battlefield.
@@ -2240,19 +1903,6 @@ benthicExplorersSpec s registry = Spec.describe s "Benthic Explorers" $ do
           State.modify' (<> [(Scenario.Prompt.kindOf p, candidates)])
           pure (Set.filter (== land) (Set.fromList candidates))
         _ -> pure (S.identityAnswer p)
-      holding printing gs =
-        let (held, oid) =
-              S.handOne
-                printing
-                ( gs
-                    { GameState.turn =
-                        (GameState.turn gs)
-                          { TurnRegisters.phase = Phase.PrecombatMain,
-                            TurnRegisters.remaining = Seq.empty
-                          }
-                    }
-                )
-         in S.castable S.alice oid held
 
   Spec.it s "CR 106.7 untapping Bob's tapped Island adds {U}, and the Island is untapped" $ do
     (explorers, nth, gs) <- board [("Island", S.bob, True)]
@@ -2272,20 +1922,6 @@ benthicExplorersSpec s registry = Spec.describe s "Benthic Explorers" $ do
     Spec.assertEqWith s "{B}" (poolTypes S.alice after) [ManaType.Colored Color.Black]
     Spec.assertEqWith s "the Swamp was untapped" (tapOf swamp after) (Just TapState.Untapped)
     Spec.assertEqWith s "and the Island was not" (tapOf island after) (Just TapState.Tapped)
-
-  -- CR 118.3 and the card's ruling: no tapped land an opponent controls, no
-  -- activation. Alice's own lands are tapped, so the Explorers are the only
-  -- source on every board.
-  Spec.it s "CR 601.2g Merfolk of the Pearl Trident is cast off Bob's tapped Island, and not off an untapped one or Alice's own" $ do
-    merfolk <- S.printingOf s registry "Merfolk of the Pearl Trident"
-    (_, _, tappedBoard) <- board [("Island", S.bob, True)]
-    (_, _, untappedBoard) <- board [("Island", S.bob, False)]
-    (_, _, ownBoard) <- board [("Island", S.alice, True)]
-    let resolved = castFrom S.identityAnswer tappedBoard merfolk
-    Spec.assertBool s (holding merfolk tappedBoard) "{U} is offered beside Bob's tapped Island"
-    Spec.assertBool s (not (holding merfolk untappedBoard)) "and not beside an untapped one"
-    Spec.assertBool s (not (holding merfolk ownBoard)) "nor beside Alice's own"
-    Spec.assertEqWith s "the Merfolk resolved" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Merfolk of the Pearl Trident")) S.alice resolved) 1
 
   -- CR 614.17b: a land that can't become untapped can't pay the cost.
   -- Blossombind on Bob's tapped Dryad Arbor, and nothing else under him.
@@ -4177,7 +3813,6 @@ spec s registry = Spec.describe s "Parun.Engine.Mana" $ do
   nimbusMazeSpec s registry
   wellspringSpec s registry
   manaConfluenceSpec s registry
-  phyrexianTowerSpec s registry
   priestOfYawgmothSpec s registry
   foodChainSpec s registry
   squanderedResourcesSpec s registry

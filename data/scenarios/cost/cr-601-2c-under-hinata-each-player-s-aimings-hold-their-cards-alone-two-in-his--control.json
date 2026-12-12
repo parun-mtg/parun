@@ -1,0 +1,77 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "l1",
+            "ready": true
+          },
+          {
+            "card": "Hinata, Dawn-Crowned",
+            "label": "hinata",
+            "ready": true
+          },
+          {
+            "card": "Vryn Wingmare",
+            "ready": true
+          },
+          {
+            "card": "Vryn Wingmare",
+            "ready": true
+          },
+          {
+            "card": "Vryn Wingmare",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Ornithopter"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Drafna's Restoration",
+            "label": "restoration"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "graveyard": [
+          {
+            "card": "Ornithopter"
+          },
+          {
+            "card": "Ornithopter"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2c under Hinata each player's aimings hold that player's cards alone (2 in bob's graveyard)",
+  "note": "alice's own Hinata takes {1} off each target under her three Vryn Wingmares ({3}{U}): {3}{U} less {1} a target over one Island, so only a player and two cards from that player's graveyard pay, bob and his two Ornithopters. With one card in each graveyard no player brings two.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $restoration",
+            "ActivateManaAbility $l1"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

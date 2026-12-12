@@ -1,0 +1,203 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Priest of Yawgmoth",
+            "label": "p1",
+            "ready": true
+          },
+          {
+            "card": "Priest of Yawgmoth",
+            "label": "p2",
+            "ready": true
+          },
+          {
+            "card": "Priest of Yawgmoth",
+            "label": "p3",
+            "ready": true
+          },
+          {
+            "card": "Basilisk Collar",
+            "label": "f1",
+            "ready": true
+          },
+          {
+            "card": "Aegis of the Legion",
+            "label": "f2",
+            "ready": true
+          },
+          {
+            "card": "Crawlspace",
+            "label": "f3",
+            "ready": true
+          },
+          {
+            "card": "Damping Engine",
+            "label": "f4",
+            "ready": true
+          },
+          {
+            "card": "Clearwater Goblet",
+            "label": "f5",
+            "ready": true
+          },
+          {
+            "card": "Arachnoid",
+            "label": "f6",
+            "ready": true
+          },
+          {
+            "card": "Darksteel Gargoyle",
+            "label": "f7",
+            "ready": true
+          },
+          {
+            "card": "The Ten Rings",
+            "label": "f8",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Exsanguinate",
+            "label": "exsanguinate",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 three Priests beside eight artifacts pay {21} and not {22}",
+  "note": "Eight artifacts of mana values 1 to 8 give each Priest eight yields; the walk takes at most one per Priest. Exsanguinate's X=19 costs {21}: the 8, the 7 and the 6. X=20 would need one artifact twice.",
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$f8"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Take": {
+          "action": "ActivateManaAbility $p1",
+          "costOrder": [
+            0,
+            1
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$f7"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Take": {
+          "action": "ActivateManaAbility $p2",
+          "costOrder": [
+            0,
+            1
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$f6"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Take": {
+          "action": "ActivateManaAbility $p3",
+          "costOrder": [
+            0,
+            1
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [],
+          "object": "$exsanguinate",
+          "x": 19
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 1,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 39,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

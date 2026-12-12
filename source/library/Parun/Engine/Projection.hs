@@ -7796,9 +7796,8 @@ replacementsAffecting gs =
       -- Minted off the PROJECTION's keywords (CR 613.1 names no zone): Yixlid
       -- Jailer's "cards in graveyards lose all abilities" takes the dredge away,
       -- and The Necrobloom's "land cards in your graveyard have dredge 2" gives
-      -- one. Parun.ZoneReplacementSpec's "CR 613.1f Yixlid Jailer leaves
-      -- Darkblast no dredge" and "CR 613.1f The Necrobloom gives a land card in
-      -- a graveyard dredge" prove the two directions.
+      -- one. data/scenarios/zone-replacement's Yixlid Jailer and The
+      -- Necrobloom scenarios prove the two directions.
       --
       -- Gated so the walk does not project every card in every graveyard: a
       -- card is projected only when mintsOffBattlefield lets it: its ability face

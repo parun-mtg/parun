@@ -1,0 +1,239 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Food Chain",
+            "label": "chain",
+            "ready": true
+          },
+          {
+            "card": "Crimson Kobolds",
+            "ready": true
+          },
+          {
+            "card": "Crimson Kobolds",
+            "ready": true
+          },
+          {
+            "card": "Crimson Kobolds",
+            "ready": true
+          },
+          {
+            "card": "Crimson Kobolds",
+            "ready": true
+          },
+          {
+            "card": "Crimson Kobolds",
+            "ready": true
+          },
+          {
+            "card": "Aegis Turtle",
+            "ready": true
+          },
+          {
+            "card": "Aegis Turtle",
+            "ready": true
+          },
+          {
+            "card": "Aegis Turtle",
+            "ready": true
+          },
+          {
+            "card": "Aegis Turtle",
+            "ready": true
+          },
+          {
+            "card": "Aegis Turtle",
+            "ready": true
+          },
+          {
+            "card": "Alpha Myr",
+            "ready": true
+          },
+          {
+            "card": "Alpha Myr",
+            "ready": true
+          },
+          {
+            "card": "Alpha Myr",
+            "ready": true
+          },
+          {
+            "card": "Alpha Myr",
+            "ready": true
+          },
+          {
+            "card": "Alpha Myr",
+            "ready": true
+          },
+          {
+            "card": "Alaborn Trooper",
+            "ready": true
+          },
+          {
+            "card": "Alaborn Trooper",
+            "ready": true
+          },
+          {
+            "card": "Alaborn Trooper",
+            "ready": true
+          },
+          {
+            "card": "Alaborn Trooper",
+            "ready": true
+          },
+          {
+            "card": "Alaborn Trooper",
+            "ready": true
+          },
+          {
+            "card": "Axebane Beast",
+            "ready": true
+          },
+          {
+            "card": "Axebane Beast",
+            "ready": true
+          },
+          {
+            "card": "Axebane Beast",
+            "ready": true
+          },
+          {
+            "card": "Axebane Beast",
+            "ready": true
+          },
+          {
+            "card": "Axebane Beast",
+            "ready": true
+          },
+          {
+            "card": "Ancient Carp",
+            "ready": true
+          },
+          {
+            "card": "Ancient Carp",
+            "ready": true
+          },
+          {
+            "card": "Ancient Carp",
+            "ready": true
+          },
+          {
+            "card": "Ancient Carp",
+            "ready": true
+          },
+          {
+            "card": "Ancient Carp",
+            "ready": true
+          },
+          {
+            "card": "Alpha Tyrranax",
+            "ready": true
+          },
+          {
+            "card": "Alpha Tyrranax",
+            "ready": true
+          },
+          {
+            "card": "Alpha Tyrranax",
+            "ready": true
+          },
+          {
+            "card": "Alpha Tyrranax",
+            "ready": true
+          },
+          {
+            "card": "Alpha Tyrranax",
+            "ready": true
+          },
+          {
+            "card": "Axebane Stag",
+            "ready": true
+          },
+          {
+            "card": "Axebane Stag",
+            "ready": true
+          },
+          {
+            "card": "Axebane Stag",
+            "ready": true
+          },
+          {
+            "card": "Axebane Stag",
+            "ready": true
+          },
+          {
+            "card": "Axebane Stag",
+            "ready": true
+          },
+          {
+            "card": "Ancient Brontodon",
+            "ready": true
+          },
+          {
+            "card": "Ancient Brontodon",
+            "ready": true
+          },
+          {
+            "card": "Ancient Brontodon",
+            "ready": true
+          },
+          {
+            "card": "Ancient Brontodon",
+            "ready": true
+          },
+          {
+            "card": "Ancient Brontodon",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Ancient Brontodon",
+            "label": "brontodon",
+            "ready": true
+          },
+          {
+            "card": "Progenitus",
+            "label": "progenitus",
+            "ready": true
+          },
+          {
+            "card": "Divination",
+            "label": "divination",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 Food Chain beside forty-five creatures still answers at once",
+  "note": "Five each of nine creatures of mana values 0 to 8: the supply walk takes Food Chain's yields only in the colours a cast names, so the board stays small. Divination is no creature spell.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $brontodon",
+            "Cast $progenitus",
+            "ActivateManaAbility $chain"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

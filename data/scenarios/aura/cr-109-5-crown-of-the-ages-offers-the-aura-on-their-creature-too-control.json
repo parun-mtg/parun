@@ -1,0 +1,177 @@
+{
+  "description": "CR 109.5 control: Crown of the Ages, which asks only that the Aura be on a creature, targets the Aura on bob's creature",
+  "note": "The same board as Miracle Worker's, one Aura and two cards: the Crown takes the Aura on bob's Piker that the Worker refuses. An activation naming an illegal target is reversed and fails the run, so the ability on the stack is the offer.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "mtn",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m0",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m2",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m3",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "mine1",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "mine2",
+            "ready": true
+          },
+          {
+            "card": "Unholy Strength",
+            "label": "on-mine1",
+            "attached": "mine1"
+          },
+          {
+            "card": "Unholy Strength",
+            "label": "on-mine2",
+            "attached": "mine2"
+          },
+          {
+            "card": "Consecrate Land",
+            "label": "on-land",
+            "attached": "mtn"
+          },
+          {
+            "card": "Unholy Strength",
+            "label": "on-theirs",
+            "attached": "theirs"
+          },
+          {
+            "card": "Crown of the Ages",
+            "label": "src",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "theirs",
+            "ready": true
+          }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
+        "Activate": {
+          "object": "$src",
+          "ability": 0,
+          "targets": [
+            "$on-land"
+          ],
+          "mana": [
+            "$m0",
+            "$m1",
+            "$m2",
+            "$m3",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Activate": {
+          "object": "$src",
+          "ability": 0,
+          "targets": [
+            "$on-theirs"
+          ],
+          "mana": [
+            "$m0",
+            "$m1",
+            "$m2",
+            "$m3",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Stack",
+          "is": [
+            "ability of $src"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseAttachment",
+          "with": "$mine1"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "AttachedTo",
+          "object": "$on-theirs",
+          "is": "$mine1"
+        }
+      }
+    }
+  ]
+}

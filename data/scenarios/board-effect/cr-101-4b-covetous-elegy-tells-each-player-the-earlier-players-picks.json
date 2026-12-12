@@ -1,0 +1,238 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "a1"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Covetous Elegy",
+            "label": "elegy"
+          }
+        ],
+        "manaPool": "WWWBBB",
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "b1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "b2"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "b3"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "c1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "c2"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "c3"
+          }
+        ],
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 101.4b Covetous Elegy asks each player in turn order which creatures they keep, and each prompt names the earlier players' picks",
+  "final": [
+    {
+      "Count": {
+        "card": "Goblin Piker",
+        "count": 2,
+        "player": "bob",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Goblin Piker",
+        "count": 2,
+        "player": "carol",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Goblin Piker",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$elegy"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "ChooseAnyNumberOfPermanents",
+            "offer": {
+              "source": "Covetous Elegy",
+              "purpose": "Permanents",
+              "earlier": [],
+              "least": 0,
+              "most": 2,
+              "among": [
+                "$a1"
+              ]
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseAnyNumberOfPermanents",
+          "with": [
+            "$a1"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "ChooseAnyNumberOfPermanents",
+            "offer": {
+              "source": "Covetous Elegy",
+              "purpose": "Permanents",
+              "earlier": [
+                [
+                  "alice",
+                  [
+                    "$a1"
+                  ]
+                ]
+              ],
+              "least": 0,
+              "most": 2,
+              "among": [
+                "$b1",
+                "$b2",
+                "$b3"
+              ]
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseAnyNumberOfPermanents",
+          "with": [
+            "$b1",
+            "$b3"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "ChooseAnyNumberOfPermanents",
+            "offer": {
+              "source": "Covetous Elegy",
+              "purpose": "Permanents",
+              "earlier": [
+                [
+                  "alice",
+                  [
+                    "$a1"
+                  ]
+                ],
+                [
+                  "bob",
+                  [
+                    "$b1",
+                    "$b3"
+                  ]
+                ]
+              ],
+              "least": 0,
+              "most": 2,
+              "among": [
+                "$c1",
+                "$c2",
+                "$c3"
+              ]
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseAnyNumberOfPermanents",
+          "with": [
+            "$c1",
+            "$c3"
+          ]
+        }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

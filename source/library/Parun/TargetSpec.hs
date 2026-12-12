@@ -2072,7 +2072,6 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
   -- And CR 115.7a's stricter "change the target", over Deflection.
   deflectionSpec s registry
   -- And a slot of two reusing one of its own targets, over Goblin Flectomancer.
-  flectomancerSpec s registry
   -- CR 601.2c with one legal answer: bound unasked.
   forcedTargetSpec s registry
 
@@ -2516,84 +2515,21 @@ aimingExhumation x oid p = case p of
       asked
   _ -> S.identityAnswer p
 
--- CR 603.3d's announcement for Itzquinth's reflexive ability, threaded through a
--- counter because a pure `Prompt r -> r` cannot tell a re-ask from the first ask
--- (Parun.CopySpec's countingAnswer shape): call 0 names `dealer` in BOTH slots,
--- and every call after it names `victim` in the victim slot.
---
--- FILTERED out of the offered set rather than built, since a hand-built
--- recipient of another shape is dropped at CR 608.2b's re-read -- so
--- the refused answer also depends on the victim slot being OFFERED the dealer's
--- own candidate, which is CR 601.2c's union.
-answeringItzquinth :: ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> State.State Int r
-answeringItzquinth dealer victim p = case p of
-  Prompt.ChooseToPay {} -> pure PaymentDecision.Pays
-  Prompt.ChooseTargets _ _ _ asked -> do
-    asked_ <- State.get
-    State.modify' (+ 1)
-    let wanted slot = if asked_ == 0 || slot == SlotName.MkSlotName (Text.pack "dealer") then dealer else victim
-    pure (Map.mapWithKey (\slot (_, offered) -> Set.filter ((==) (Just (wanted slot)) . Recipient.objectOf) offered) asked)
-  _ -> pure (S.identityAnswer p)
-
 -- CR 603.3d: "The remainder of the process for putting a triggered ability on the
 -- stack is identical to the process for casting a spell listed in rules
 -- 601.2c-d." Rules 601.2c-d and no further, so CR 601.2e's return to before the
 -- proposal is not a trigger's remedy: an announcement CR 601.2c refuses is asked
--- again, and the rule's own removal is reserved for the board where "no legal
--- choices can be made" at all.
+-- again, which data/scenarios/target's Itzquinth scenarios prove, and the
+-- rule's own removal is reserved for the board where "no legal choices can be
+-- made" at all.
 --
--- Itzquinth, Firstborn of Gishath {R}{G} Legendary Creature -- Dinosaur 2/3
--- (data/cards/itzquinth-firstborn-of-gishath.json): "Haste. When Itzquinth
--- enters, you may pay {2}. When you do, target Dinosaur you control deals damage
--- equal to its power to another target creature." (name, cost, type line, P/T and
--- Oracle text checked against api.scryfall.com, 2026-09-02). Nothing is omitted,
--- so parun's card is neither stricter nor weaker than printed.
---
--- Fall of the Hammer's mutually dependent pair -- the victim slot is
--- Not (IsBound "dealer") -- hung on a CR 603.12 reflexive ability, so the
--- announcement is made as THAT ability goes on the stack (Engine.placeBorne)
--- rather than as a spell is cast (Cast.castProposed). It is the pool's only card
--- whose jointly judged slots are on a triggered ability.
---
--- TWO BOARDS differing in exactly ONE thing: whether bob has a Wall of Stone. The
--- same two Mountains pay the same {2} on both, and the same Itzquinth enters the
--- same way, so neither answer is about mana or about the payment.
-itzquinthSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+-- Itzquinth, Firstborn of Gishath (data/cards/itzquinth-firstborn-of-gishath.json),
+-- whose reflexive ability's dealer and victim slots are jointly judged. The case
+-- below is what a scenario cannot say: it needs an interpreter whose answers
+-- outside the offer are fresh each time, and the scenario runner refuses a
+-- target the prompt did not offer before the engine sees it.
+itzquinthSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 itzquinthSpec s registry = Spec.describe s "Announcing a trigger's targets (CR 603.3d)" $ do
-  Spec.it s "CR 603.3d a trigger's announcement naming one creature in both slots is asked again" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    wall <- S.printingOf s registry "Wall of Stone"
-    itzquinth <- S.printingOf s registry "Itzquinth, Firstborn of Gishath"
-    let (wallId, withWall) = S.addPermanent wall S.bob (S.landsInPlay mountain 2)
-        (dinoId, together) = S.entersWithTrigger itzquinth S.alice withWall
-        (aloneId, alone) = S.entersWithTrigger itzquinth S.alice (S.landsInPlay mountain 2)
-        -- The CR 603.6a enters trigger onto the stack, then its resolution (where
-        -- CR 118.12's {2} is paid and CR 603.12's reflexive is armed), then the
-        -- settle that puts the reflexive itself on the stack -- which is the
-        -- moment CR 603.3d announces its targets.
-        place board = S.runPure S.identityAnswer board Engine.settleForPriority
-        arm dealer victim board = State.runState (Engine.runGame (answeringItzquinth dealer victim) (place board) (Stack.resolveTop >> Engine.settleForPriority)) 0
-        ((_, placed), asks) = arm dinoId wallId together
-        after = S.runPure S.identityAnswer placed Stack.resolveTop
-        ((_, ceased), _) = arm aloneId aloneId alone
-    -- The gameplay-level assertions first: the re-asked announcement is the one
-    -- that stands, so Itzquinth's two damage reaches the Wall and not itself.
-    -- Without the joint check the first answer stands, the victim slot holds
-    -- Itzquinth, and CR 608.2b drops it at resolution -- leaving the Wall at zero.
-    Spec.assertEqWith s "the coherent answer stands: the Wall took Itzquinth's two damage" (S.damageOf wallId after) (Just 2)
-    Spec.assertEqWith s "and Itzquinth, named in both slots by the refused answer, took none" (S.damageOf dinoId after) (Just 0)
-    -- CR 603.3d's own removal, on the board where no coherent announcement
-    -- exists: Itzquinth is the only creature, so it fills each slot alone and
-    -- neither slot's candidate leaves the other one anything.
-    Spec.assertEqWith s "with no second creature, the reflexive ability is removed from the stack (CR 603.3d)" (length (TurnRegisters.stack (GameState.turn ceased))) 0
-    Spec.assertEqWith s "so it never dealt itself its own two damage" (S.damageOf aloneId ceased) (Just 0)
-    -- The proxies last. The payment happened on BOTH boards, so the removal above
-    -- is the announcement and not a gate that skipped the reflexive entirely.
-    Spec.assertEqWith s "alice paid {2} on the board with the Wall" (S.tappedCount S.alice placed) 2
-    Spec.assertEqWith s "and on the board without it" (S.tappedCount S.alice ceased) 2
-    Spec.assertEqWith s "the reflexive ability really reached the stack when a coherent answer existed" (length (TurnRegisters.stack (GameState.turn placed))) 1
-    Spec.assertEqWith s "and alice was asked twice for it: the incoherent answer was refused and the announcement asked again" asks 2
-
   -- The same board, and an interpreter that answers OUTSIDE the offer with a value
   -- it has never used before. Recipient is unbounded and Target.chooseTargets does
   -- not validate its answer, so keying the refused announcements on the raw answer
@@ -2696,8 +2632,9 @@ overCounting p = case p of
 -- it with bob's Hill Giant and a second creature of bob's on the battlefield.
 -- Her answerer records every ChooseTargets offer and answers it with nothing,
 -- which the cast's CR 601.2e check reverses, so the Giant can die only where
--- the target was bound without asking.
-forcedTargetSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+-- the target was bound without asking. The asking half is
+-- data/scenarios/target's "Doom Blade beside a second nonblack creature asks".
+forcedTargetSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 forcedTargetSpec s registry =
   let run other = do
         swamp <- S.printingOf s registry "Swamp"
@@ -2715,10 +2652,6 @@ forcedTargetSpec s registry =
           (giantId, asked, after) <- run "Scathe Zombies"
           Spec.assertBool s (not (S.onBattlefield giantId after)) "CR 601.2c Doom Blade destroyed the Giant"
           Spec.assertEqWith s "CR 601.2c no target was asked for" asked (0 :: Int)
-        Spec.it s "CR 601.2c Doom Blade beside a second nonblack creature asks" $ do
-          (giantId, asked, after) <- run "Goblin Piker"
-          Spec.assertBool s (S.onBattlefield giantId after) "CR 601.2c the empty answer reversed the cast"
-          Spec.assertEqWith s "CR 601.2c the target was asked for" asked (1 :: Int)
 
 -- forcedTargetSpec's answerer: counts the ChooseTargets prompts, answering each
 -- with no recipients.
@@ -2788,45 +2721,6 @@ deflectionSpec s registry =
         Spec.it s "CR 601.2c a spell targeting one object through two instances of target does not have a single target" $ do
           fealtyCast <- traverse (deflectFealty s registry) [False, True]
           Spec.assertEqWith s "CR 601.2c Deflection reaches the stack over the single-target Fealty only" fealtyCast [2, 1]
-
--- CR 115.7a / 115.7e over Frost Breath: alice aims it at bob's Hill Giant and
--- Grizzly Bears, then sacrifices Goblin Flectomancer to change its targets to
--- the Bears and Llanowar Elves, the only other creature. Her answer names the
--- Bears whether or not they are offered, so a re-aim offering only recipients
--- outside the slot leaves the Giant tapped.
-flectomancerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-flectomancerSpec s registry =
-  Spec.it s "CR 115.7e Goblin Flectomancer moves Frost Breath's first target onto its second" $ do
-    island <- S.printingOf s registry "Island"
-    breath <- S.printingOf s registry "Frost Breath"
-    flectomancer <- S.printingOf s registry "Goblin Flectomancer"
-    giant <- S.printingOf s registry "Hill Giant"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    elves <- S.printingOf s registry "Llanowar Elves"
-    let (withBreath, breathId) = S.handOne breath (S.landsFor island S.alice 3 S.threePlayerGame)
-        (flectomancerId, g1) = S.addPermanent flectomancer S.alice withBreath
-        (giantId, g2) = S.addPermanent giant S.bob g1
-        (bearsId, g3) = S.addPermanent bears S.bob g2
-        (elvesId, board) = S.addPermanent elves S.bob g3
-        cast = S.runPure (namingCreatures [giantId, bearsId]) board (S.cast S.alice breathId)
-        tapped oid gs = fmap ((== TapState.Tapped) . Object.tapped) (Game.lookupObject oid gs)
-    case (topOfStack cast, Activatable.abilitiesFor flectomancerId cast) of
-      (Just spell, [ability]) -> do
-        let activated = S.runPure (aimingAs S.alice (Recipient.ToObject spell)) cast (Activate.activateAbility S.alice flectomancerId ability)
-            changed = S.runPure (namingCreatures [bearsId, elvesId]) activated Stack.resolveTop
-            after = S.runPure S.identityAnswer changed Stack.resolveTop
-        -- THE GAMEPLAY ASSERTION.
-        Spec.assertEqWith s "CR 115.7e Frost Breath tapped the Bears and the Elves, not the Giant" (traverse (\x -> tapped x after) [giantId, bearsId, elvesId]) (Just [False, True, True])
-      _ -> Spec.assertFailure s "Frost Breath should be on the stack and Goblin Flectomancer hold one ability"
-
--- Every target slot answered with exactly `ids`' creatures, offered or not, and
--- every "may" taken.
-namingCreatures :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
-namingCreatures ids p = case p of
-  Prompt.AnnounceTargets _ _ _ offers -> fmap (const (Natural.length ids)) offers
-  Prompt.ChooseTargets _ _ _ asked -> fmap (const (Set.fromList (fmap Recipient.ToCreature ids))) asked
-  Prompt.ChooseOptional {} -> OptionalDecision.Exercises
-  _ -> S.identityAnswer p
 
 -- bob's answer to Deflection's re-aim: the Piker back whenever it is offered,
 -- otherwise the SECOND other creature (carol's Elves), filtered out of the offer.

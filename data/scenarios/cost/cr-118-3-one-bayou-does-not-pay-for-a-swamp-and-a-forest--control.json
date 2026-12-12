@@ -1,0 +1,53 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Bayou",
+            "label": "bayou",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Jarad, Golgari Lich Lord",
+            "label": "jarad"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 one Bayou does not pay for a Swamp and a Forest (control: a Forest beside it does)",
+  "note": "Same board with a Forest beside the Bayou: Bayou as the Swamp and the Forest as the Forest pay the whole cost, so the activation is offered.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Activate $jarad",
+            "ActivateManaAbility $bayou",
+            "ActivateManaAbility $forest"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

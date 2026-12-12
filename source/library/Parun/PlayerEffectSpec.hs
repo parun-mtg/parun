@@ -60,15 +60,10 @@
 --
 -- The Ten Rings and Sea Gate Restoration are the CR 613.11 TIMESTAMP pair, and
 -- they are a pair on purpose: a set maximum hand size and a removed one disagree,
--- so which of them entered later decides the answer -- and one rides each carrier,
--- which is where parun's order used to come apart (Reliquary Tower is the third
--- card in the group, and its ruling is the authority for the reading).
---
--- Minamo Scrollkeeper and Gnat Miser are the ADJUSTING pair on that same axis,
--- and a pair for two reasons at once: they move the number in opposite
--- directions, which is what tells two constructors from one signed delta, and
--- Gnat Miser reduces each OPPONENT's maximum where every other card here writes
--- its own controller's.
+-- so which of them entered later decides the answer -- and one rides each carrier.
+-- Their outcomes, with Reliquary Tower, Minamo Scrollkeeper, Gnat Miser, Zhao,
+-- Blood Moon and Nerd Rage, are scenarios (data/scenarios/player-effect); only
+-- the stored effect's timestamp, which no check kind reads, stays here.
 --
 -- Void Winnower brings CR 601.3a's LOOKAHEAD, and Molten Disaster is the second
 -- half of that pair: a prohibition on even mana values, against an {X} spell
@@ -105,7 +100,6 @@ module Parun.PlayerEffectSpec where
 
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
-import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -123,7 +117,6 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
-import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Stack as Stack
@@ -141,8 +134,6 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAdjustments as CostAdjustments
-import qualified Parun.Types.CounterKind as CounterKind
-import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.Facing as Facing
@@ -150,7 +141,6 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
-import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -163,8 +153,6 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Printing as Printing
-import qualified Parun.Types.ProjectedCharacteristics as PC
-import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SpellWasCast as SpellWasCast
@@ -1631,80 +1619,6 @@ monocoloredHybridDiscountSpec s registry =
       let (ghoulId, _, gs) = hybridDiscountBoard swamp discount ghoul solRing 1 0
       Spec.assertBool s (not (S.castable S.alice ghoulId gs)) "no mana pays either half"
 
--- alice controls one Edgewalker, one untapped Plains and one untapped Island;
--- her hand holds a second Edgewalker ({1}{W}{B} Human Cleric) and a Whipstitched
--- Zombie ({1}{B} Zombie). Returns the state, the Cleric spell and the Zombie
--- spell. Loaded fresh inside each case that needs it -- equivalent because
--- loading is deterministic and cached (batch-recipe.md).
-textChangedEdgewalkerBoard ::
-  (Stack.HasCallStack, Monad m) =>
-  Spec.Spec m n ->
-  Registry.Registry m ->
-  m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
-textChangedEdgewalkerBoard s registry = do
-  plains <- S.printingOf s registry "Plains"
-  island <- S.printingOf s registry "Island"
-  edgewalker <- S.printingOf s registry "Edgewalker"
-  zombie <- S.printingOf s registry "Whipstitched Zombie"
-  let (_, g1) = S.addPermanent island S.alice (S.landsInPlay plains 1)
-      (_, g2) = S.addPermanent edgewalker S.alice g1
-      (clericSpell, g3) = S.addHandCard edgewalker S.alice g2
-      (zombieSpell, g4) = S.addHandCard zombie S.alice g3
-      ready =
-        g4
-          { GameState.turn =
-              (GameState.turn g4)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-  pure (ready, clericSpell, zombieSpell)
-
--- CR 612.1 reaching the FILTER a player static ability's effect carries.
---
--- Edgewalker's "Cleric spells you cast cost {W}{B} less to cast" names which
--- spells it discounts with a creature type word, and CR 612.1 gives a
--- text-changing effect "any words or symbols printed on that object" -- so an
--- Artificial Evolution ({U} Instant, "Change the text of target spell or
--- permanent by replacing all instances of one creature type with another. The
--- new creature type can't be Wall." -- checked against Scryfall, 2026-08-05)
--- resolved at the Edgewalker moves the discount off Clerics and onto the new
--- word.
---
--- Cleric -> Zombie rather than Cleric -> Wizard, which is the same swap with a
--- word the discount cannot be seen through: Edgewalker reduces by {W}{B}, and
--- its own sentence confines that to the coloured mana paid (CR 101.1), so a
--- stranded half never reaches the generic component and only a white or black
--- spell shows the difference at all. Every Wizard in the pool is mono-blue; Whipstitched Zombie ({1}{B}
--- Creature -- Zombie 2/2, "At the beginning of your upkeep, sacrifice this
--- creature unless you pay {B}." -- checked against Scryfall, 2026-08-05) is the
--- black Zombie that makes the new word observable, and its upkeep trigger never
--- fires here because nothing in the group reaches an upkeep.
---
--- The text-changed boards are scenarios (data/scenarios/player-effect,
--- cr-612-1-*, cr-612-2-*, cr-612-5-* and cr-613-8b-*), each asserting both
--- halves: "the Zombie spell is discounted" passes vacuously against a reader
--- that discounts everything, and "the Cleric spell is not" against one that
--- discounts nothing.
-textChangedEdgewalkerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-textChangedEdgewalkerSpec s registry = Spec.describe s "TextChangedEdgewalker" $ do
-  -- The premise the text-changed scenarios are read against: with no text changer
-  -- the printed word stands, so the Cleric spell is discounted and the Zombie is
-  -- not.
-  Spec.it s "CR 118.7 the printed filter discounts Clerics and not Zombies" $ do
-    (gs, clericSpell, zombieSpell) <- textChangedEdgewalkerBoard s registry
-    Spec.assertEqWith
-      s
-      "the Cleric spell's {1}{W}{B} becomes {1}"
-      (totalManaCost S.alice clericSpell (ManaCost.MkManaCost [ManaSymbol.Generic 1, white, black]) gs)
-      (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]))
-    Spec.assertEqWith
-      s
-      "and the Zombie spell's {1}{B} is untouched"
-      (totalManaCost S.alice zombieSpell (ManaCost.MkManaCost [ManaSymbol.Generic 1, black]) gs)
-      (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1, black]))
-
 -- alice holds nine Plains cards; the board is otherwise empty unless a
 -- printing is named. Loaded fresh inside each case that needs it --
 -- equivalent because loading is deterministic and cached (batch-recipe.md).
@@ -1716,112 +1630,8 @@ reliquaryHandOfNine plains extra =
       add g _ = snd (S.addHandCard plains S.alice g)
    in List.foldl' add withExtra [1 .. 9 :: Int]
 
--- The CR 613.10 cases' board: the same nine Plains in hand, plus a Reliquary
--- Tower and Zhao, the Moon Slayer, who carries one counter of each of `kinds`.
--- The runs differ in NOTHING but those counters.
-zhaoHandOfNine :: Printing.Printing -> Printing.Printing -> Printing.Printing -> [CounterKind.CounterKind Keyword.Keyword] -> GameState.GameState
-zhaoHandOfNine plains reliquaryTower zhao kinds =
-  let gs0 = Setup.emptyGame S.bothPlayers
-      (_, g1) = S.addPermanent reliquaryTower S.alice gs0
-      (zhaoId, g2) = S.addPermanent zhao S.alice g1
-      g3 = List.foldl' (\g k -> S.addCounter k 1 zhaoId g) g2 kinds
-      add g _ = snd (S.addHandCard plains S.alice g)
-   in List.foldl' add g3 [1 .. 9 :: Int]
-
 reliquaryCleanup :: GameState.GameState -> GameState.GameState
 reliquaryCleanup gs = S.runPure S.identityAnswer gs (Engine.runTurnBasedActions (Phase.Ending EndingStep.Cleanup))
-
--- Nerd Rage {2}{U} Enchantment -- Aura: "Enchant creature / When this Aura
--- enters, draw two cards. / Enchanted creature has 'You have no maximum hand
--- size' and 'Whenever this creature attacks, if you have ten or more cards in
--- hand, it gets +10/+10 until end of turn.'"
---
--- CR 613.1f / 113.7: a player ability a STATIC ability grants is the
--- receiver's, so its "you" is the enchanted creature's controller. alice's
--- Nerd Rage enchants bob's Llanowar Elves, and each player holds nine cards: the
--- two players tell the receiver's controller from the Aura's.
-nerdRageSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-nerdRageSpec s registry =
-  Spec.describe s "NerdRage" $ do
-    -- `before` and `after` are put onto alice's battlefield with timestamps
-    -- earlier and later than the Aura's.
-    let boardWith before after = do
-          plains <- S.printingOf s registry "Plains"
-          elves <- S.printingOf s registry "Llanowar Elves"
-          rage <- S.printingOf s registry "Nerd Rage"
-          let put g printing = snd (S.addPermanent printing S.alice g)
-              (elvesId, g1) = S.addPermanent elves S.bob (reliquaryHandOfNine plains before)
-              (rageId, g2) = S.addPermanent rage S.alice g1
-              add g _ = snd (S.addHandCard plains S.bob g)
-          pure (elvesId, List.foldl' put (List.foldl' add (S.attach rageId elvesId g2) [1 .. 9 :: Int]) after)
-        board = boardWith [] []
-    Spec.it s "CR 113.7 Nerd Rage's quoted ability lifts the enchanted creature's controller's maximum" $ do
-      (_, gs) <- board
-      let bobsCleanup =
-            reliquaryCleanup
-              gs
-                { GameState.turn =
-                    (GameState.turn gs)
-                      { TurnRegisters.activePlayer = S.bob
-                      }
-                }
-      Spec.assertEqWith s "bob keeps all nine cards at his cleanup" (S.handSize S.bob bobsCleanup) 9
-      Spec.assertEqWith s "bob has no maximum hand size" (PlayerEffect.maximumHandSize S.bob gs) Nothing
-      Spec.assertEqWith s "alice, who controls the Aura but not the creature, still discards to seven" (S.handSize S.alice (reliquaryCleanup gs)) 7
-
-    -- CR 613.1f / 613.7: Humility removes the Elves' abilities in layer 6, and
-    -- timestamp order decides whether the grant lands before or after that.
-    -- Only a removal LATER than the Aura takes the quoted ability.
-    Spec.it s "CR 613.7 a later Humility takes the granted ability, an earlier one does not" $ do
-      humility <- S.printingOf s registry "Humility"
-      (_, later) <- boardWith [] [humility]
-      (_, earlier) <- boardWith [humility] []
-      Spec.assertEqWith
-        s
-        "Humility after the Aura: bob discards to seven"
-        ( S.handSize
-            S.bob
-            ( reliquaryCleanup
-                later
-                  { GameState.turn =
-                      (GameState.turn later)
-                        { TurnRegisters.activePlayer = S.bob
-                        }
-                  }
-            )
-        )
-        7
-      Spec.assertEqWith
-        s
-        "Humility before the Aura: bob keeps all nine"
-        ( S.handSize
-            S.bob
-            ( reliquaryCleanup
-                earlier
-                  { GameState.turn =
-                      (GameState.turn earlier)
-                        { TurnRegisters.activePlayer = S.bob
-                        }
-                  }
-            )
-        )
-        9
-
-    -- CR 707.2: a grant is not a copiable value, so alice's Clone of the
-    -- enchanted Elves gives her nothing.
-    Spec.it s "CR 707.2 a Clone of the enchanted creature copies no quoted ability" $ do
-      (elvesId, gs) <- board
-      clone <- S.printingOf s registry "Clone"
-      let (_, staged) = S.spellOnStack clone S.alice gs
-          copying :: Prompt.Prompt r -> r
-          copying p = case p of
-            Prompt.ChooseCopyTarget _ _ _ legal -> Maybe.listToMaybe legal
-            _ -> S.identityAnswer p
-          copied = snd (Engine.runGamePure copying staged (Stack.resolveTop >> Engine.settleForPriority))
-          elvesNames = PC.names (Projection.project elvesId gs)
-          alicesElves = filter (\oid -> (Projection.controllerOf oid copied == Just S.alice) && (PC.names (Projection.project oid copied) == elvesNames)) (Set.toList (GameState.battlefield copied))
-      Spec.assertEqWith s "alice still discards to seven" (S.handSize S.alice (reliquaryCleanup copied)) 7
-      Spec.assertEqWith s "and her Clone really is a copy of the Elves" (length alicesElves) 1
 
 -- Reliquary Tower, a Land: "You have no maximum hand size. / {T}: Add {C}."
 reliquaryTowerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -1836,76 +1646,6 @@ reliquaryTowerSpec s registry =
       let after = reliquaryCleanup (reliquaryHandOfNine plains [])
       Spec.assertEqWith s "hand" (S.handSize S.alice after) 7
       Spec.assertEqWith s "two discarded" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 2
-
-    Spec.it s "CR 402.2 Reliquary Tower removes the maximum entirely" $ do
-      plains <- S.printingOf s registry "Plains"
-      reliquaryTower <- S.printingOf s registry "Reliquary Tower"
-      Spec.assertEqWith
-        s
-        "no maximum"
-        (PlayerEffect.maximumHandSize S.alice (reliquaryHandOfNine plains [reliquaryTower]))
-        Nothing
-
-    -- CR 109.5: the You scope. bob does not share alice's Tower.
-    Spec.it s "CR 109.5 the opponent still has a maximum hand size" $ do
-      plains <- S.printingOf s registry "Plains"
-      reliquaryTower <- S.printingOf s registry "Reliquary Tower"
-      Spec.assertEqWith
-        s
-        "seven"
-        (PlayerEffect.maximumHandSize S.bob (reliquaryHandOfNine plains [reliquaryTower]))
-        (Just 7)
-
-    -- CR 305.7: a land whose subtype is SET to a basic type loses its
-    -- rules-text abilities. Reliquary Tower is nonbasic, and Blood Moon is
-    -- in the pool -- so this axis composes with the layer system without
-    -- being part of it.
-    Spec.it s "CR 305.7 Blood Moon strips the ability off the Tower" $ do
-      plains <- S.printingOf s registry "Plains"
-      reliquaryTower <- S.printingOf s registry "Reliquary Tower"
-      bloodMoon <- S.printingOf s registry "Blood Moon"
-      let board = reliquaryHandOfNine plains [reliquaryTower, bloodMoon]
-      Spec.assertEqWith s "seven again" (PlayerEffect.maximumHandSize S.alice board) (Just 7)
-
-    -- The same strip with a CR 604.2 clause on the stripper, which is what
-    -- Projection.setLandSubtypeEffects used to ignore: this reader is outside the
-    -- layer fold (CR 613.10), so it asks liveAfterLayers, and liveAfterLayers is
-    -- handed the list of subtype-setting effects the gate builds. Wired open, an
-    -- ability whose clause was false still stripped the Tower here while
-    -- gatherStatic dropped it from the fold -- the two halves of one rule
-    -- disagreeing.
-    --
-    -- The pair differs in ONE thing, the counter on Zhao. CR 122.1 makes a
-    -- counter's identity its name, so it is that name the clause reads and
-    -- nothing else about the board moves.
-    --
-    -- Zhao, the Moon Slayer is the printed card that pairs an "as long as"
-    -- clause (CR 604.2) with a land-subtype set (CR 305.7); before it landed the
-    -- corpus stood in a synthetic for exactly that shape.
-    Spec.it s "CR 604.2/305.7 with no counter on Zhao the clause is false, and the Tower keeps its ability" $ do
-      plains <- S.printingOf s registry "Plains"
-      reliquaryTower <- S.printingOf s registry "Reliquary Tower"
-      zhao <- S.printingOf s registry "Zhao, the Moon Slayer"
-      let board = zhaoHandOfNine plains reliquaryTower zhao []
-      Spec.assertEqWith s "no maximum" (PlayerEffect.maximumHandSize S.alice board) Nothing
-
-    -- The wrong KIND of counter, which is what tells a kind lookup apart from a
-    -- "does this permanent have any counters" read: +1/+1 is a kind the engine
-    -- itself places and reads, so a bug that counts every kind is guaranteed to
-    -- see it.
-    Spec.it s "CR 122.1 a +1/+1 counter on Zhao is not a conqueror counter, and the Tower keeps its ability" $ do
-      plains <- S.printingOf s registry "Plains"
-      reliquaryTower <- S.printingOf s registry "Reliquary Tower"
-      zhao <- S.printingOf s registry "Zhao, the Moon Slayer"
-      let board = zhaoHandOfNine plains reliquaryTower zhao [CounterKind.PlusOnePlusOne]
-      Spec.assertEqWith s "no maximum" (PlayerEffect.maximumHandSize S.alice board) Nothing
-
-    Spec.it s "CR 604.2/305.7 a conqueror counter turns the clause on, and the Tower is stripped" $ do
-      plains <- S.printingOf s registry "Plains"
-      reliquaryTower <- S.printingOf s registry "Reliquary Tower"
-      zhao <- S.printingOf s registry "Zhao, the Moon Slayer"
-      let board = zhaoHandOfNine plains reliquaryTower zhao [CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "conqueror"))]
-      Spec.assertEqWith s "seven again" (PlayerEffect.maximumHandSize S.alice board) (Just 7)
 
 -- alice's board with BOTH maximum-hand-size effects live, built in one of the two
 -- orders: `ringsFirst` decides whether The Ten Rings' printed CR 613.7a effect is
@@ -1963,21 +1703,9 @@ ringsAndRestoration ringsFirst plains island tenRings restoration =
 -- carrier: a SET maximum and a REMOVED one disagree, and Reliquary Tower's own
 -- ruling says the later of the two wins. Both orders are built, so neither answer
 -- can be reached by a fold that ignores the order.
-theTenRingsSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+theTenRingsSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 theTenRingsSpec s registry =
   Spec.describe s "TheTenRings" $ do
-    Spec.it s "CR 402.2 alone it sets the maximum to ten" $ do
-      plains <- S.printingOf s registry "Plains"
-      tenRings <- S.printingOf s registry "The Ten Rings"
-      Spec.assertEqWith s "ten" (PlayerEffect.maximumHandSize S.alice (reliquaryHandOfNine plains [tenRings])) (Just 10)
-
-    -- CR 109.5: the You scope, as for the Tower. bob's hand is still CR 402.2's
-    -- seven.
-    Spec.it s "CR 109.5 the opponent's maximum is untouched" $ do
-      plains <- S.printingOf s registry "Plains"
-      tenRings <- S.printingOf s registry "The Ten Rings"
-      Spec.assertEqWith s "seven" (PlayerEffect.maximumHandSize S.bob (reliquaryHandOfNine plains [tenRings])) (Just 7)
-
     -- The fixture's own claim, asserted rather than assumed: the stored effect
     -- really is the OLDER of the two on this board, so the gather has to move it
     -- ahead of the printed one it is concatenated behind. Without this the case
@@ -1994,177 +1722,6 @@ theTenRingsSpec s registry =
         "and it began before The Ten Rings entered"
         (fmap (\stored -> Just (ActivePlayerEffect.timestamp stored) < fmap Object.timestamp (Game.lookupObject ringsId board)) (StoredEffects.playerEffects (GameState.stored board)))
         [True]
-
-    Spec.it s "CR 613.11 The Ten Rings entering after Sea Gate Restoration resolved sets the maximum to ten" $ do
-      plains <- S.printingOf s registry "Plains"
-      tenRings <- S.printingOf s registry "The Ten Rings"
-      restoration <- S.printingOf s registry "Sea Gate Restoration"
-      island <- S.printingOf s registry "Island"
-      let (board, _) = ringsAndRestoration False plains island tenRings restoration
-      Spec.assertEqWith s "the sorcery drew hand-plus-one" (S.handSize S.alice board) 11
-      Spec.assertEqWith s "ten" (PlayerEffect.maximumHandSize S.alice board) (Just 10)
-      let after = reliquaryCleanup board
-      Spec.assertEqWith s "CR 514.1 discards down to ten" (S.handSize S.alice after) 10
-      -- The resolved sorcery is the graveyard's other card (CR 608.2n).
-      Spec.assertEqWith s "one card discarded" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 2
-
-    -- THE CONTROL, the same board with the two built in the other order and
-    -- nothing else changed: same seats, same five Plains held, same ten stocked,
-    -- same two cards.
-    Spec.it s "CR 613.11 Sea Gate Restoration resolving after The Ten Rings entered removes the maximum" $ do
-      plains <- S.printingOf s registry "Plains"
-      tenRings <- S.printingOf s registry "The Ten Rings"
-      restoration <- S.printingOf s registry "Sea Gate Restoration"
-      island <- S.printingOf s registry "Island"
-      let (board, _) = ringsAndRestoration True plains island tenRings restoration
-      Spec.assertEqWith s "the sorcery drew hand-plus-one" (S.handSize S.alice board) 11
-      Spec.assertEqWith s "no maximum" (PlayerEffect.maximumHandSize S.alice board) Nothing
-      let after = reliquaryCleanup board
-      Spec.assertEqWith s "CR 514.1 discards nothing" (S.handSize S.alice after) 11
-      Spec.assertEqWith s "and only the resolved sorcery is in the graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
-
--- The ADJUSTING arms' board: alice controls `extra`, BOTH players hold `held`
--- Plains, and `active` is whose cleanup step runs. Two hands, because the
--- reducing card here is scoped to opponents and CR 514.1 trims the active player
--- alone -- one hand could not show both halves of that.
---
--- The two hands are stocked to the SAME size on purpose, so the two cleanup runs
--- differ in nothing but which seat is active and a scope read backwards has to
--- show up as a different discard rather than as the same one from the other seat.
-adjustedHands :: Printing.Printing -> [Printing.Printing] -> Int -> PlayerId.PlayerId -> GameState.GameState
-adjustedHands plains extra held active =
-  let gs0 =
-        (Setup.emptyGame S.bothPlayers)
-          { GameState.turn =
-              (GameState.turn (Setup.emptyGame S.bothPlayers))
-                { TurnRegisters.activePlayer = active
-                }
-          }
-      put g printing = snd (S.addPermanent printing S.alice g)
-      withExtra = List.foldl' put gs0 extra
-      add pid g _ = snd (S.addHandCard plains pid g)
-      forAlice = List.foldl' (add S.alice) withExtra [1 .. held]
-   in List.foldl' (add S.bob) forAlice [1 .. held]
-
--- Minamo Scrollkeeper, a Creature: "Defender / Your maximum hand size is
--- increased by one." The INCREASING arm's producer, and the reason it is this
--- printing rather than Trusted Advisor's "increased by two": both print the same
--- shape, and this one prints nothing else that needs a trigger.
---
--- An adjustment is not a set, and CR 613.11's timestamp order is what tells them
--- apart: laid over The Ten Rings' ten the answer is eleven, and laid under it the
--- ten wins outright -- so both orders are built. Over Reliquary Tower there is no
--- number left to raise at all.
-minamoScrollkeeperSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-minamoScrollkeeperSpec s registry =
-  Spec.describe s "MinamoScrollkeeper" $ do
-    Spec.it s "CR 402.2 alone it raises the maximum to eight" $ do
-      plains <- S.printingOf s registry "Plains"
-      scrollkeeper <- S.printingOf s registry "Minamo Scrollkeeper"
-      Spec.assertEqWith s "eight" (PlayerEffect.maximumHandSize S.alice (reliquaryHandOfNine plains [scrollkeeper])) (Just 8)
-
-    -- The gameplay-level case: the same nine cards the bare board discards two
-    -- of, discarding ONE here.
-    Spec.it s "CR 514.1 nine cards at cleanup discards down to eight" $ do
-      plains <- S.printingOf s registry "Plains"
-      scrollkeeper <- S.printingOf s registry "Minamo Scrollkeeper"
-      let after = reliquaryCleanup (reliquaryHandOfNine plains [scrollkeeper])
-      Spec.assertEqWith s "hand" (S.handSize S.alice after) 8
-      Spec.assertEqWith s "one discarded" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
-
-    -- CR 109.5: the You scope, as for the Tower and the Rings.
-    Spec.it s "CR 109.5 the opponent's maximum is untouched" $ do
-      plains <- S.printingOf s registry "Plains"
-      scrollkeeper <- S.printingOf s registry "Minamo Scrollkeeper"
-      Spec.assertEqWith s "seven" (PlayerEffect.maximumHandSize S.bob (reliquaryHandOfNine plains [scrollkeeper])) (Just 7)
-
-    -- CR 613.11 with the Scrollkeeper LATER: it raises the ten The Ten Rings set.
-    Spec.it s "CR 613.11 an increase after The Ten Rings raises the ten it set" $ do
-      plains <- S.printingOf s registry "Plains"
-      tenRings <- S.printingOf s registry "The Ten Rings"
-      scrollkeeper <- S.printingOf s registry "Minamo Scrollkeeper"
-      let board = adjustedHands plains [tenRings, scrollkeeper] 12 S.alice
-          after = reliquaryCleanup board
-      Spec.assertEqWith s "CR 514.1 discards down to eleven" (S.handSize S.alice after) 11
-      Spec.assertEqWith s "one discarded" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
-      Spec.assertEqWith s "eleven" (PlayerEffect.maximumHandSize S.alice board) (Just 11)
-
-    -- THE ORDER CONTROL, the same two permanents entering the other way round and
-    -- nothing else changed: The Ten Rings SETS, so it overwrites the eight the
-    -- Scrollkeeper had already made of seven rather than composing with it.
-    Spec.it s "CR 613.11 The Ten Rings entering after the increase sets the maximum to ten outright" $ do
-      plains <- S.printingOf s registry "Plains"
-      tenRings <- S.printingOf s registry "The Ten Rings"
-      scrollkeeper <- S.printingOf s registry "Minamo Scrollkeeper"
-      let board = adjustedHands plains [scrollkeeper, tenRings] 12 S.alice
-          after = reliquaryCleanup board
-      Spec.assertEqWith s "CR 514.1 discards down to ten" (S.handSize S.alice after) 10
-      Spec.assertEqWith s "two discarded" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 2
-      Spec.assertEqWith s "ten" (PlayerEffect.maximumHandSize S.alice board) (Just 10)
-
--- Gnat Miser, a Creature: "Each opponent's maximum hand size is reduced by one."
--- The REDUCING arm's producer, and the OPPONENTS scope on the same axis -- the
--- two things the increase above cannot show. Chosen over Thought Nibbler's
--- self-scoped "reduced by two" because it brings the scope with it and prints no
--- keyword at all.
---
--- The direction is not a sign on one constructor, and this group is where that is
--- observable: alice's Scrollkeeper takes her to eight on the very board where
--- alice's Gnat Miser takes bob to six.
-gnatMiserSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-gnatMiserSpec s registry =
-  Spec.describe s "GnatMiser" $ do
-    Spec.it s "CR 402.2 each opponent's maximum drops to six" $ do
-      plains <- S.printingOf s registry "Plains"
-      gnatMiser <- S.printingOf s registry "Gnat Miser"
-      Spec.assertEqWith s "six" (PlayerEffect.maximumHandSize S.bob (adjustedHands plains [gnatMiser] 8 S.alice)) (Just 6)
-
-    -- CR 102.2: "each OPPONENT" is the other player, never the controller. The
-    -- scope read backwards would take alice to six and leave bob alone.
-    Spec.it s "CR 102.2 the controller's own maximum is untouched" $ do
-      plains <- S.printingOf s registry "Plains"
-      gnatMiser <- S.printingOf s registry "Gnat Miser"
-      Spec.assertEqWith s "seven" (PlayerEffect.maximumHandSize S.alice (adjustedHands plains [gnatMiser] 8 S.alice)) (Just 7)
-
-    -- The gameplay-level scope pair: ONE board, eight cards in each hand, and
-    -- only who is active differs. alice trims to CR 402.2's seven, bob to six.
-    Spec.it s "CR 514.1 alice's own cleanup trims her to seven, not six" $ do
-      plains <- S.printingOf s registry "Plains"
-      gnatMiser <- S.printingOf s registry "Gnat Miser"
-      let after = reliquaryCleanup (adjustedHands plains [gnatMiser] 8 S.alice)
-      Spec.assertEqWith s "hand" (S.handSize S.alice after) 7
-      Spec.assertEqWith s "one discarded" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
-
-    Spec.it s "CR 514.1 bob's cleanup trims him to six" $ do
-      plains <- S.printingOf s registry "Plains"
-      gnatMiser <- S.printingOf s registry "Gnat Miser"
-      let after = reliquaryCleanup (adjustedHands plains [gnatMiser] 8 S.bob)
-      Spec.assertEqWith s "hand" (S.handSize S.bob after) 6
-      Spec.assertEqWith s "two discarded" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 2
-
-    -- THE DIRECTION CONTROL: both producers on one board, and the two seats move
-    -- opposite ways. One constructor carrying a signed delta could still spell
-    -- this, but it could not keep the reduction's floor below -- so the pair is
-    -- read together with the zero case.
-    Spec.it s "CR 402.2 an increase and a reduction on one board move the two seats opposite ways" $ do
-      plains <- S.printingOf s registry "Plains"
-      gnatMiser <- S.printingOf s registry "Gnat Miser"
-      scrollkeeper <- S.printingOf s registry "Minamo Scrollkeeper"
-      let board = adjustedHands plains [gnatMiser, scrollkeeper] 8 S.alice
-      Spec.assertEqWith s "alice is up one" (PlayerEffect.maximumHandSize S.alice board) (Just 8)
-      Spec.assertEqWith s "bob is down one" (PlayerEffect.maximumHandSize S.bob board) (Just 6)
-
-    -- CR 107.1b: eight Misers would take seven to minus one, and the calculation
-    -- yields zero instead. Eight rather than seven so the floor is applied to a
-    -- number already AT it, which is where a subtraction would go wrong twice.
-    Spec.it s "CR 107.1b eight Gnat Misers floor the opponent's maximum at zero" $ do
-      plains <- S.printingOf s registry "Plains"
-      gnatMiser <- S.printingOf s registry "Gnat Miser"
-      let board = adjustedHands plains (replicate 8 gnatMiser) 3 S.bob
-          after = reliquaryCleanup board
-      Spec.assertEqWith s "CR 514.1 bob discards his whole hand" (S.handSize S.bob after) 0
-      Spec.assertEqWith s "three discarded" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 3
-      Spec.assertEqWith s "zero" (PlayerEffect.maximumHandSize S.bob board) (Just 0)
 
 -- Seed a stored player effect keyed to a REAL battlefield object, not
 -- S.addPlayerEffect's stand-in id 998 -- so a S.youControlSource condition
@@ -2404,11 +1961,7 @@ spec s registry = Spec.describe s "Parun.Engine.PlayerEffect" $ do
   phyrexianDiscountSpec s registry
   snowDiscountSpec s registry
   monocoloredHybridDiscountSpec s registry
-  textChangedEdgewalkerSpec s registry
-  nerdRageSpec s registry
   reliquaryTowerSpec s registry
   theTenRingsSpec s registry
-  minamoScrollkeeperSpec s registry
-  gnatMiserSpec s registry
   storedSpec s registry
   angelicArbiterSpec s registry
