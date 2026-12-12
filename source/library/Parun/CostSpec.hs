@@ -126,7 +126,6 @@ import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
-import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Prompt as Prompt
@@ -1449,154 +1448,12 @@ crossCheckSpec s registry =
         (S.castable S.alice fireblastThree (crossCheckWithPriority gsThree))
         "a third, untapped Mountain pays the {1} and it is castable again"
 
--- Longtusk Cub, the P10 capstone: an energy trigger (CR 603.2 / 509-510) that
--- feeds an energy-paid pump (CR 118 / 122.6). The ability is extracted via the
--- file-local total `theAbility` (no partial functions); the card-characteristics
--- case guards that the extraction sees a real ability.
-longtuskCubSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-longtuskCubSpec s registry =
-  Spec.describe s "LongtuskCub" $ do
-    Spec.it s "Longtusk Cub is a {1}{G} 2/2 Cat with a pay-energy ability" $ do
-      longtuskCub <- S.printingOf s registry "Longtusk Cub"
-      Spec.assertEqWith s "name" (Face.name (S.combinedFace longtuskCub)) (CardName.MkCardName $ Text.pack "Longtusk Cub")
-      Spec.assertEqWith s "power" (Face.power (S.combinedFace longtuskCub)) (Just (Power.MkPower (Quantity.Type.Literal 2)))
-      Spec.assertEqWith s "one activated ability" (length (Face.activatedAbilities (S.combinedFace longtuskCub))) 1
-
--- Jarad, Golgari Lich Lord {B}{B}{G}{G} Legendary Creature -- Zombie Elf 2/2,
--- "Sacrifice a Swamp and a Forest: Return this card from your graveyard to your
--- hand" (Oracle text checked against Scryfall). alice has Jarad in her
--- graveyard, one untapped Bayou, and whatever `extras` adds beside it, with
--- priority in her own precombat main phase.
---
--- Jarad's OTHER activated ability, "{1}{B}{G}, Sacrifice another creature: Each
--- opponent loses life equal to the sacrificed creature's power", is the card's
--- first and is proved by jaradDrainSpec below; this group's helper reaches the
--- second through `swampAndForest`.
---
--- THE card for CR 118.3 across two components, and a Bayou is why: `Land --
--- Forest Swamp` is one permanent that answers BOTH halves of the cost, so a gate
--- that asks each half on its own says yes and a gate that asks them together
--- says no. The Bayou is added first, so it sorts ahead of every extra and is
--- what Replay.defaultAnswer picks out of a ChooseSacrifices.
---
--- Its id comes back so a case can PIN a sacrifice answer to it rather than
--- letting an answerer search for whatever land is still legal (#105).
-jaradBoard :: Printing.Printing -> Printing.Printing -> [Printing.Printing] -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-jaradBoard jarad bayou extras =
-  let add gs printing = snd (S.addPermanent printing S.alice gs)
-      (bayouId, withBayou) = S.addPermanent bayou S.alice (Setup.emptyGame S.bothPlayers)
-      withExtras = List.foldl' add withBayou extras
-      (jaradId, withJarad) = S.addGraveyardCard jarad S.alice withExtras
-   in ( bayouId,
-        jaradId,
-        withJarad
-          { GameState.turn =
-              (GameState.turn withJarad)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
 -- The names of alice's objects in one zone, sorted. CR 400.7 mints a fresh id
 -- on every zone change, so a permanent that paid a cost has to be found in the
 -- graveyard by name rather than by the id it was sacrificed under.
 namesIn :: Zone.Zone -> GameState.GameState -> [CardName.CardName]
 namesIn zone gs =
   List.sort (Maybe.mapMaybe (\oid -> fmap Face.name (Game.faceOf oid gs)) (Game.zoneMembers zone S.alice gs))
-
--- Jarad's SECOND activated ability, "Sacrifice a Swamp and a Forest". The file-local
--- `theAbility` names the FIRST, which on this card is the drain the group below
--- proves. Total: the fallback is unreachable on this printing.
-swampAndForest :: Printing.Printing -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
-swampAndForest p = case Face.activatedAbilities (S.combinedFace p) of
-  _ : ability : _ -> ability
-  _ -> theAbility p
-
-jaradSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-jaradSpec s registry =
-  Spec.describe s "Jarad, Golgari Lich Lord" $ do
-    -- CR 118.3: "A player can't pay a cost without having the necessary
-    -- resources to pay it FULLY", read over the whole cost -- with CR 601.2h's
-    -- "partial payments are not allowed" and its permission to pay the parts "in
-    -- any order". NOT CR 118.10, which is about two different abilities.
-    Spec.it s "CR 118.3 one Bayou does not pay for a Swamp and a Forest" $ do
-      jarad <- S.printingOf s registry "Jarad, Golgari Lich Lord"
-      bayou <- S.printingOf s registry "Bayou"
-      forest <- S.printingOf s registry "Forest"
-      let cost = ActivatedAbility.cost (swampAndForest jarad)
-          (_, loneId, lone) = jaradBoard jarad bayou []
-          (_, pairId, pair) = jaradBoard jarad bayou [forest]
-      -- Guards the two below against passing vacuously off a card file that
-      -- states one component, or none.
-      Spec.assertEqWith s "the cost really has two components" (length (Cost.Type.components cost)) 2
-      -- And the control on the control: each component ALONE is payable off the
-      -- lone Bayou, so what refuses the cost is the joint reading and nothing
-      -- else -- not the mana part, not a zone gate, not a missing candidate.
-      Spec.assertBool
-        s
-        (all (\c -> Cost.canPayComponent Map.empty S.alice loneId c lone) (Cost.Type.components cost))
-        "each component on its own is payable off the one Bayou"
-      Spec.assertBool s (not (Cost.canPay (PaymentSubject.ForNeither ManaNarrowing.none) S.alice loneId cost lone)) "but the cost as a whole is not"
-      Spec.assertBool s (Cost.canPay (PaymentSubject.ForNeither ManaNarrowing.none) S.alice pairId cost pair) "and a Forest beside the Bayou pays it"
-
--- alice controls Jarad, one other creature (`victim`), exactly {1}{B}{G} of
--- lands, and whatever `extras` name. Two seats: "each opponent" needs one
--- opponent and bob's life total is the read.
---
--- EXACTLY ONE other creature, so Cost.payComponent's Sacrifice arm elides its
--- prompt (candidates == count) and S.identityAnswer scripts no sacrifice -- the
--- test asserts the rule rather than an answerer's pick. EXACTLY three lands, one
--- Swamp and two Forests, which is the minimum that pays {1}{B}{G} and leaves the
--- mana window nothing to decide.
-jaradDrainBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> [Printing.Printing] -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-jaradDrainBoard jarad swamp forest victim extras =
-  let lands = S.landsFor forest S.alice 2 (S.landsFor swamp S.alice 1 (Setup.emptyGame S.bothPlayers))
-      (jaradId, withJarad) = S.addPermanent jarad S.alice lands
-      (preyId, withPrey) = S.addPermanent victim S.alice withJarad
-   in (jaradId, preyId, List.foldl' (\g printing -> snd (S.addPermanent printing S.alice g)) withPrey extras)
-
--- CR 602.2b pays an activation cost at CR 601.2h, so by the time Jarad's drain
--- resolves the creature it sacrificed is a card in a graveyard and CR 608.2h's
--- last known information is the only reading of its power there is.
-jaradDrainSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-jaradDrainSpec s registry =
-  Spec.describe s "Jarad, Golgari Lich Lord's drain" $ do
-    -- The base case: nothing modifies the prey's power, so this separates "the
-    -- cost payment binds the permanent at all" from "the slot is empty and the
-    -- quantity silently answers nothing".
-    Spec.it s "CR 601.2h a creature sacrificed to pay the cost is still readable when the ability resolves" $ do
-      jarad <- S.printingOf s registry "Jarad, Golgari Lich Lord"
-      swamp <- S.printingOf s registry "Swamp"
-      forest <- S.printingOf s registry "Forest"
-      piker <- S.printingOf s registry "Goblin Piker"
-      let (jaradId, preyId, gs) = jaradDrainBoard jarad swamp forest piker []
-          activated = S.runPure S.identityAnswer gs (Activate.activateAbility S.alice jaradId (theAbility jarad))
-          resolved = S.runPure S.identityAnswer activated Stack.resolveTop
-      Spec.assertEqWith s "bob lost the Piker's 2 power" (S.lifeOf S.bob resolved) (Just 18)
-      -- CR 109.5: "each opponent" must not reach the controller. Without this a
-      -- fix that spelled the recipient Relative AnyPlayer would pass the assertion above.
-      Spec.assertEqWith s "alice, who is not an opponent of herself, lost nothing" (S.lifeOf S.alice resolved) (Just 20)
-      Spec.assertEqWith s "the Piker really was sacrificed, and as a COST" (Game.lookupObject preyId activated) Nothing
-      Spec.assertEqWith s "so the ability was on the stack with the Piker already gone" (length (TurnRegisters.stack (GameState.turn activated))) 1
-
--- Chooses this value of X; every other prompt takes the identity fallback, which
--- aims Hatred's one target slot at the only creature on the board.
-answerHatredXOf :: Natural.Natural -> Prompt.Prompt r -> r
-answerHatredXOf n p = case p of
-  Prompt.ChooseX {} -> XDecision.Announces n
-  _ -> S.identityAnswer p
-
--- Answers Prompt.ChooseX with the bound the prompt carries and RECORDS it. An
--- empty log is how a test sees that the question was never put at all, which is
--- what the mana-cost-only reading of CR 601.2b leaves behind on this card.
-answerHatredAtBound :: Prompt.Prompt r -> State.State [Natural.Natural] r
-answerHatredAtBound p = case p of
-  Prompt.ChooseX _ _ _ _ _ bound -> do
-    State.modify' (\seen -> seen <> [bound])
-    pure (XDecision.Announces bound)
-  _ -> pure (S.identityAnswer p)
 
 -- alice controls five untapped Swamps -- exactly {3}{B}{B} -- and a Goblin Piker
 -- (2/1), with Hatred in hand and this life total, in her own precombat main
@@ -1658,130 +1515,7 @@ halfLifeSpec s registry =
 hatredSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 hatredSpec s registry =
   Spec.describe s "Hatred" $ do
-    -- The SAME board with one thing changed. CR 107.3i makes the cost's X and the
-    -- effect's X one value, so both readings move together; a board on which X=3
-    -- and X=5 agreed could not tell the announcement was read at all.
-    Spec.it s "CR 107.3i the cost and the effect read ONE announced value" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      piker <- S.printingOf s registry "Goblin Piker"
-      hatred <- S.printingOf s registry "Hatred"
-      let at x =
-            let (pikerId, hatredId, gs) = hatredBoard swamp piker hatred 20
-                after = S.runPure (answerHatredXOf x) gs (do S.cast S.alice hatredId; Stack.resolveTop)
-             in (S.lifeOf S.alice after, Projection.powerOf pikerId after)
-      Spec.assertEqWith s "X=1 pays 1 and pumps 1" (at 1) (Just 19, Just 3)
-      Spec.assertEqWith s "X=5 pays 5 and pumps 5" (at 5) (Just 15, Just 7)
-    -- CR 119.4: "the player may do so only if their life total is greater than or
-    -- equal to the amount of the payment". The PAIR is the assertion: one board,
-    -- one seat, one mana supply, four life -- X=3 casts and X=5 does not, so the
-    -- refusal cannot be want of mana, timing or a non-empty stack.
-    --
-    -- Four life and not five, so the paying half never reaches 0 and CR 704.5a
-    -- never takes alice out from under the assertion.
-    Spec.it s "CR 119.4 an X above the life total reverses the whole casting" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      piker <- S.printingOf s registry "Goblin Piker"
-      hatred <- S.printingOf s registry "Hatred"
-      let at x =
-            let (pikerId, hatredId, gs) = hatredBoard swamp piker hatred 4
-                after = S.runPure (answerHatredXOf x) gs (do S.cast S.alice hatredId; Stack.resolveTop)
-             in ( S.lifeOf S.alice after,
-                  Projection.powerOf pikerId after,
-                  S.tappedCount S.alice after,
-                  length (Game.zoneMembers Zone.Hand S.alice after)
-                )
-      Spec.assertEqWith s "X=3 is affordable: 1 life left, a 5/1, five Swamps tapped, hand empty" (at 3) (Just 1, Just 5, 5, 0)
-      Spec.assertEqWith s "X=5 is not: nothing paid, nothing pumped, Hatred still in hand" (at 5) (Just 4, Just 2, 0, 1)
-    -- That the question is PUT at all, which no board state records. The bound is
-    -- the life total rather than anything about the mana -- five Swamps pay
-    -- {3}{B}{B} exactly at every value of X -- so it moves with the life and with
-    -- nothing else.
-    Spec.it s "CR 601.2b Hatred is asked for X, bounded by the life its cost can pay" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      piker <- S.printingOf s registry "Goblin Piker"
-      hatred <- S.printingOf s registry "Hatred"
-      let boundsAt life =
-            let (_, hatredId, gs) = hatredBoard swamp piker hatred life
-             in State.execState (Engine.runGame answerHatredAtBound gs (S.cast S.alice hatredId)) []
-      Spec.assertEqWith s "at 20 life the bound is 20" (boundsAt 20) [20]
-      Spec.assertEqWith s "at 4 life the bound is 4" (boundsAt 4) [4]
-    -- A bound found past a value that cannot be paid: on four Swamps and three
-    -- Pikers, Torgaar, Famine Incarnate's X = 1 leaves {4}{B}{B}, but X = 3
-    -- leaves {B}{B}. An ascending climb stops at 0.
-    Spec.it s "CR 601.2b Torgaar is asked for X, bounded past the dearer values its own reduction skips" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      piker <- S.printingOf s registry "Goblin Piker"
-      torgaar <- S.printingOf s registry "Torgaar, Famine Incarnate"
-      let addPiker = snd . S.addPermanent piker S.alice
-          (gs, torgaarId) = S.handOne torgaar (addPiker (addPiker (addPiker (S.landsInPlay swamp 4))))
-      Spec.assertEqWith s "the bound is 3, one sacrifice per Piker" (State.execState (Engine.runGame answerHatredAtBound gs (S.cast S.alice torgaarId)) []) [3]
-    -- A count announced BESIDE X is asked as its own variable, ahead of X: March
-    -- of Wretched Sorrow on one Swamp, two black cards and a red one in hand.
-    -- The count is bounded by the black cards, and X's bound then reads the count
-    -- announced -- {X}{B} less {4} pays up to X = 4 off one Swamp.
-    Spec.it s "CR 601.2b March of Wretched Sorrow asks its count before X, and X's bound reads the count" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      march <- S.printingOf s registry "March of Wretched Sorrow"
-      wraith <- S.printingOf s registry "Bog Wraith"
-      goblin <- S.printingOf s registry "Raging Goblin"
-      giant <- S.printingOf s registry "Hill Giant"
-      let (_, withGiant) = S.addPermanent giant S.bob (S.landsInPlay swamp 1)
-          (withMarch, marchId) = S.handOne march withGiant
-          addCard printing = snd . S.addHandCard printing S.alice
-          gs = addCard goblin (addCard wraith (addCard wraith withMarch))
-          exiled = SlotName.MkSlotName (Text.pack "exiledCount")
-          answer :: Prompt.Prompt r -> State.State [(SlotName.SlotName, Natural.Natural)] r
-          answer p = case p of
-            Prompt.ChooseX _ _ _ variable _ bound -> do
-              State.modify' (<> [(variable, bound)])
-              pure (XDecision.Announces (if variable == exiled then 2 else bound))
-            _ -> pure (S.identityAnswer p)
-      Spec.assertEqWith s "the count is asked first, bounded by the two black cards, then X, bounded at 4" (State.execState (Engine.runGame answer gs (S.cast S.alice marchId)) []) [(exiled, 2), (Binding.variableX, 4)]
-    -- Chorus of the Conclave's amount, asked ahead of Torgaar, Famine Incarnate's
-    -- X, is bounded at the X that pays least: ten Swamps, and three creatures
-    -- whose sacrifice takes {6} off {6}{B}{B}, leave eight. The amount is never
-    -- read as X, which Torgaar's reduction would count as sacrifices.
-    Spec.it s "CR 601.2b Chorus of the Conclave's amount is bounded past Torgaar's dearer least X" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      piker <- S.printingOf s registry "Goblin Piker"
-      chorus <- S.printingOf s registry "Chorus of the Conclave"
-      torgaar <- S.printingOf s registry "Torgaar, Famine Incarnate"
-      let add printing = snd . S.addPermanent printing S.alice
-          (gs, torgaarId) = S.handOne torgaar (add chorus (add piker (add piker (S.landsInPlay swamp 10))))
-          paid = SlotName.MkSlotName (Text.pack "manaPaid")
-          answer :: Prompt.Prompt r -> State.State [(SlotName.SlotName, Natural.Natural)] r
-          answer p = case p of
-            Prompt.ChooseCost _ _ _ candidates _ _ | (candidate : _) <- filter (Cost.paysManaAmount paid . CandidateCost.cost) candidates -> pure candidate
-            Prompt.ChooseX _ _ _ variable _ bound -> do
-              State.modify' (<> [(variable, bound)])
-              pure (XDecision.Announces 0)
-            _ -> pure (S.identityAnswer p)
-      Spec.assertEqWith s "the amount is bounded at 8, then X at 3" (State.execState (Engine.runGame answer gs (S.cast S.alice torgaarId)) []) [(paid, 8), (Binding.variableX, 3)]
-    -- CR 601.2b: a count of 0 exiles nothing, so CR 601.2h has nothing to ask,
-    -- though a black card is in hand. Two Swamps pay {1}{B} at X = 1.
-    Spec.it s "CR 601.2h March of Wretched Sorrow announcing no cards asks for none" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      march <- S.printingOf s registry "March of Wretched Sorrow"
-      wraith <- S.printingOf s registry "Bog Wraith"
-      giant <- S.printingOf s registry "Hill Giant"
-      let (_, withGiant) = S.addPermanent giant S.bob (S.landsInPlay swamp 2)
-          (withMarch, marchId) = S.handOne march withGiant
-          (wraithId, gs) = S.addHandCard wraith S.alice withMarch
-          answer :: Prompt.Prompt r -> State.State [String] r
-          answer p = case p of
-            Prompt.ChooseX _ _ _ variable _ _ -> pure (XDecision.Announces (if variable == Binding.variableX then 1 else 0))
-            Prompt.ChooseExiles {} -> do
-              State.modify' (<> ["ChooseExiles"])
-              pure (S.identityAnswer p)
-            Prompt.ChooseCardInHand {} -> do
-              State.modify' (<> ["ChooseCardInHand"])
-              pure (S.identityAnswer p)
-            _ -> pure (S.identityAnswer p)
-          ((_, after), asked) = State.runState (Engine.runGame answer gs (S.cast S.alice marchId)) []
-      Spec.assertEqWith s "no card is asked for" asked []
-      Spec.assertBool s (elem wraithId (Game.zoneMembers Zone.Hand S.alice after)) "and the Bog Wraith stays in hand"
-      Spec.assertBool s (notElem marchId (Game.zoneMembers Zone.Hand S.alice after)) "while the March was cast"
-    -- The fence under the two functions above. CR 601.2 reverses a casting whose
+    -- The fence under data/scenarios/cost/cr-601-2b-hatred-*. CR 601.2 reverses a casting whose
     -- steps a player cannot comply with; it never picks a value on their behalf,
     -- so an unannounced X is simply unpayable. Unreachable from either cast path
     -- -- hasVariable is what guarantees the announcement happens first -- and
@@ -1859,167 +1593,6 @@ hatredSpec s registry =
           visited = Functor.getConst (Children.costComponentChildren Children.costLeaves {Children.costSlot = \named -> Functor.Const [named]} exile)
       Spec.assertEqWith s "the walk visits the announced slot" visited [slot]
 
--- Living Destiny {3}{G} Instant: "As an additional cost to cast this spell,
--- reveal a creature card from your hand. You gain life equal to the revealed
--- card's mana value." (Oracle checked against Scryfall 2026-09-09.)
---
--- The gate card for CostComponent.RevealCardsFromHand, the first component that
--- CHOOSES a card out of a zone and moves nothing (CR 701.20b), and the first
--- spell to read what its own cost bound -- Parun.Engine.Cast folds the payment's
--- slots onto the spell for it.
---
--- TWO creature cards in hand with DISTINCT mana values, so the payment is a real
--- choice and the life gained names the card revealed rather than "a creature
--- card": Berserkers of Blood Ridge is {4}{R} and Goblin Piker {1}{R}, and 25 and
--- 22 are apart from each other and from the 20 a payment that bound nothing would
--- leave. Neither is ever cast, so nothing but the reveal reads either.
---
--- Four Forests pay {3}{G} on EVERY board here, the refusing one included, so its
--- refusal cannot be unaffordable mana; the two Forests in hand there are what
--- makes the negative differ from the positive in the card TYPE alone.
-livingDestinySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-livingDestinySpec s registry =
-  Spec.describe s "Living Destiny" $ do
-    -- CR 118.3 with the same mana and the same hand size: two LAND cards in place
-    -- of the two creature cards, so nothing in the hand answers the criterion and
-    -- CR 601.2 rewinds the whole cast.
-    Spec.it s "CR 118.3 a hand with no creature card cannot pay" $ do
-      forest <- S.printingOf s registry "Forest"
-      destiny <- S.printingOf s registry "Living Destiny"
-      let (spell, _, _, gs) = livingDestinyBoard forest destiny forest forest
-          cast = S.runPure S.identityAnswer gs (S.cast S.alice spell)
-      Spec.assertEqWith s "CR 118.3 the cast is not offered at all" (filter (S.isCastOf spell) (Action.legalActions S.alice gs)) []
-      Spec.assertEqWith s "and taking it anyway gains nothing" (S.lifeOf S.alice cast) (Just 20)
-      Spec.assertEqWith s "and nothing reached the stack" (length (TurnRegisters.stack (GameState.turn cast))) 0
-      Spec.assertBool s (List.elem spell (Game.zoneMembers Zone.Hand S.alice cast)) "so the Destiny is still in her hand"
-
--- The Destiny in alice's hand over `first` and `second`, with four Forests to pay
--- its {3}{G}. Both hand ids come back so a case can pin the payment to one of
--- them BY IDENTITY: an answerer that searched the offer for the card it wanted
--- would find it again after any mutation to what the payment offers.
-livingDestinyBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-livingDestinyBoard forest destiny first second =
-  let base = S.landsFor forest S.alice 4 (Setup.emptyGame S.bothPlayers)
-      (firstId, gs0) = S.addHandCard first S.alice base
-      (secondId, gs1) = S.addHandCard second S.alice gs0
-      (spellId, gs2) = S.addHandCard destiny S.alice gs1
-   in ( spellId,
-        firstId,
-        secondId,
-        gs2
-          { GameState.turn =
-              (GameState.turn gs2)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- Caustic Exhale {B} Instant: "As an additional cost to cast this spell, behold
--- a Dragon or pay {1}. Target creature gets -3/-3 until end of turn." (Oracle
--- checked against Scryfall 2026-09-18.)
---
--- The gate card for CostComponent.Behold, the first component whose pool spans
--- TWO zones: CR 701.4a's "reveal a [quality] card from your hand OR choose a
--- [quality] permanent you control on the battlefield". It is also the gate card
--- for Face.additionalCostChoices, CR 118.8's other half: the "or pay {1}" makes
--- the payment a CHOICE, announced at CR 601.2b as one candidate cost per option
--- (Parun.Engine.Cost.choiceVariants).
---
--- The Dragons are DISTINCT printings, Hoarding Dragon in hand and Exalted Dragon
--- on the battlefield, so a case that reads the offered pool names which zone each
--- candidate came out of. Neither is ever cast, so nothing but the behold reads
--- either.
---
--- ONE Swamp on the behold boards, which is exactly {B}: the {1} option is
--- unpayable there, so those cases read rule 701.4a's half alone and the engine
--- asks nothing. The choice cases get a SECOND Swamp and differ from the refusing
--- case in that one land, which is what makes the {1} the reason a cast the
--- refusing board denies goes through.
---
--- The Goblin Piker in hand is what makes a negative differ from the positive in
--- the card's SUBTYPE alone.
---
--- Armored Galleon is bob's 5/4, which -3\/-3 leaves a 2/1 rather than killing --
--- four values, none of them shared, so the reading is the modification rather
--- than a state-based action.
-causticExhaleSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-causticExhaleSpec s registry =
-  Spec.describe s "Caustic Exhale" $ do
-    -- CR 118.3 with the same mana and the same hand size: a Goblin Piker in place
-    -- of the Dragon card, so nothing in either zone answers the criterion.
-    Spec.it s "CR 118.3 neither zone holding a Dragon cannot pay" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      exhale <- S.printingOf s registry "Caustic Exhale"
-      galleon <- S.printingOf s registry "Armored Galleon"
-      piker <- S.printingOf s registry "Goblin Piker"
-      let (spell, victim, _, _, gs) = causticExhaleBoard 1 swamp exhale galleon [piker] []
-          cast = S.runPure (targeting victim) gs (S.cast S.alice spell)
-      Spec.assertEqWith s "CR 118.3 the cast is not offered at all" (filter (S.isCastOf spell) (Action.legalActions S.alice gs)) []
-      Spec.assertEqWith s "and nothing reached the stack" (length (TurnRegisters.stack (GameState.turn cast))) 0
-      Spec.assertEqWith s "so the Galleon is still bob's 5/4" (S.powerToughnessOf victim cast) (Just (5, 4))
-    -- CR 601.2b with BOTH options open -- a Dragon card in hand and two Swamps --
-    -- so the answer is the caster's and nothing else differs between the two
-    -- runs. The reveal is what tells the answers apart: rule 701.4a's hand half
-    -- shows the table a card, and paying the {1} shows it nothing.
-    Spec.it s "CR 601.2b which payment is made is the caster's" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      exhale <- S.printingOf s registry "Caustic Exhale"
-      galleon <- S.printingOf s registry "Armored Galleon"
-      dragon <- S.printingOf s registry "Hoarding Dragon"
-      let (spell, victim, _, _, gs) = causticExhaleBoard 2 swamp exhale galleon [dragon] []
-          resolve :: Bool -> GameState.GameState
-          resolve beholding = S.runPure (announcing beholding victim) (S.runPure (announcing beholding victim) gs (S.cast S.alice spell)) Stack.resolveTop
-          beheld = resolve True
-          paid = resolve False
-      Spec.assertEqWith s "CR 701.4a the caster who beheld revealed the Dragon" (S.revealsOf beheld) [(S.alice, Set.singleton (CardName.MkCardName (Text.pack "Hoarding Dragon")))]
-      Spec.assertEqWith s "CR 118.8 the caster who paid the {1} revealed nothing" (S.revealsOf paid) []
-      Spec.assertEqWith s "and either way the Galleon is a 2/1" (fmap (S.powerToughnessOf victim) [beheld, paid]) [Just (2, 1), Just (2, 1)]
-
--- The Exhale in alice's hand over `inHand` and `onBattlefield`, with `lands`
--- Swamps to pay its cost and bob's Armored Galleon to aim at. Both id lists come
--- back so a case can name the beheld object BY IDENTITY rather than searching the
--- offer for it.
---
--- The land count is the CASE's, not the fixture's: one Swamp is {B} and closes
--- the "or pay {1}" option, two open it, and a pair of cases differing in that
--- number alone is how each option is shown to be a payment of its own.
-causticExhaleBoard ::
-  Int ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  [Printing.Printing] ->
-  [Printing.Printing] ->
-  (ObjectId.ObjectId, ObjectId.ObjectId, [ObjectId.ObjectId], [ObjectId.ObjectId], GameState.GameState)
-causticExhaleBoard lands swamp exhale galleon inHand onBattlefield =
-  let base = S.landsFor swamp S.alice lands (Setup.emptyGame S.bothPlayers)
-      (victimId, withVictim) = S.addPermanent galleon S.bob base
-      addHand (ids, g) printing = let (oid, gN) = S.addHandCard printing S.alice g in (ids <> [oid], gN)
-      addField (ids, g) printing = let (oid, gN) = S.addPermanent printing S.alice g in (ids <> [oid], gN)
-      (heldIds, withHand) = List.foldl' addHand ([], withVictim) inHand
-      (fieldIds, withField) = List.foldl' addField ([], withHand) onBattlefield
-      (spellId, gs) = S.addHandCard exhale S.alice withField
-   in ( spellId,
-        victimId,
-        heldIds,
-        fieldIds,
-        gs
-          { GameState.turn =
-              (GameState.turn gs)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
 -- Which of CR 118.8's two payments the caster announces at CR 601.2b, FILTERED
 -- out of the candidates the engine offered rather than hand-built: the two are
 -- told apart by whether the cost states rule 701.4a's behold, which is the only
@@ -2068,23 +1641,6 @@ championOfTheWeirdSpec s registry =
     Spec.it s "CR 118.3 with no other Goblin the Champion cannot be cast" $ do
       (champion, _, _, _, gs) <- championBoard s registry False
       Spec.assertEqWith s "CR 118.3 the cast is not offered at all" (filter (S.isCastOf champion) (Action.legalActions S.alice gs)) []
-    -- The card's second ability, on the first case's board: alice's Brawler is in
-    -- exile, so her cost's blight has the Champion alone to take its counters, and
-    -- bob's Wall of Stone is the only creature his blight can choose.
-    Spec.it s "CR 701.68a Pay 1 life, Blight 2: target opponent blights 2" $ do
-      printing <- S.printingOf s registry "Champion of the Weird"
-      (champion, _, brawler, wall, gs) <- championBoard s registry True
-      let resolved = S.runPure (beholdingOne brawler) (S.runPure (beholdingOne brawler) gs (S.cast S.alice champion)) Stack.resolveTop
-          onField = filter (\o -> fmap S.nameOf (Game.cardOf o resolved) == Just (cardNamed "Champion of the Weird")) (Set.toList (GameState.battlefield resolved))
-          minusOn o g = fmap (Map.findWithDefault 0 CounterKind.MinusOneMinusOne . Object.counters) (Game.lookupObject o g)
-      case onField of
-        [permanent] -> do
-          let activated = S.runPure (targetingPlayer S.bob) resolved (Activate.activateAbility S.alice permanent (theAbility printing))
-              after = S.runPure (targetingPlayer S.bob) activated Stack.resolveTop
-          Spec.assertEqWith s "CR 701.68a bob, the target, blighted 2 onto his Wall" (minusOn wall after) (Just 2)
-          Spec.assertEqWith s "CR 119.4 alice paid the 1 life" (S.lifeOf S.alice after) (Just 19)
-          Spec.assertEqWith s "CR 701.68a and blighted 2 onto the Champion to pay" (minusOn permanent after) (Just 2)
-        _ -> Spec.assertFailure s "the Champion should be alone on the battlefield under its name"
 
 -- alice's Champion in hand over four Swamps. `goblins` puts a Goblin Piker in
 -- her hand and a Goblin Brawler on her battlefield; without them she holds a
@@ -2163,23 +1719,6 @@ kindleTheInnerFlameSpec s registry =
       let cast = S.runPure (targeting ripper) gs (S.cast S.alice kindle)
       Spec.assertEqWith s "CR 118.3 the flashback cast is not offered at all" (filter (S.isCastOf kindle) (Action.legalActions S.alice gs)) []
       Spec.assertEqWith s "and nothing reached the stack" (length (TurnRegisters.stack (GameState.turn cast))) 0
-    -- FOUR Elementals, so each of the three asks is a real choice. The answerer
-    -- is hostile: it answers the first ask's first candidate every time. A payment
-    -- that let one object be beheld twice would offer it again.
-    Spec.it s "CR 701.4a three Elementals are three objects" $ do
-      (kindle, ripper, _, gs) <- kindleBoard s registry "Gaea's Protector" ["Sickle Ripper"]
-      let offered :: Prompt.Prompt r -> State.State [[ObjectId.ObjectId]] r
-          offered p = case p of
-            Prompt.ChooseBehold _ _ _ candidates -> do
-              State.modify' (<> [NonEmpty.toList candidates])
-              asked <- State.get
-              pure (maybe (NonEmpty.head candidates) NonEmpty.head (NonEmpty.nonEmpty (concat (take 1 asked))))
-            _ -> pure (targeting ripper p)
-          asks = State.execState (Engine.runGame offered gs (S.cast S.alice kindle)) []
-      case asks of
-        pool@[first, second, _, _] : _ ->
-          Spec.assertEqWith s "CR 701.4a three asks, each without the objects already beheld" asks [pool, pool \\ [first], pool \\ [first, second]]
-        _ -> Spec.assertFailure s ("expected a first ask over four Elementals, got " <> show asks)
 
 -- alice's Kindle in her graveyard over two Mountains, a Glacial Crasher and a
 -- Sickle Ripper on her battlefield, `inHand` in her hand, and `extra` further
@@ -2212,117 +1751,6 @@ kindleBoard s registry inHand extra = do
         }
     )
 
--- Forensic Researcher {2}{U} Creature -- Merfolk Detective 1/3: "{T}: Untap
--- another target permanent you control. {T}, Collect evidence 3: Tap target
--- creature you don't control." (Oracle checked against Scryfall 2026-09-19.)
---
--- The gate card for CostComponent.CollectEvidence, the first component measured
--- by a TOTAL over the objects it takes rather than by how many -- CR 701.59a's
--- "exile any number of cards from your graveyard with total mana value N or
--- greater". CostComponent.TapForTotalPower is the same question one zone over.
---
--- alice controls the Researcher and NOTHING ELSE, which is what keeps the card's
--- other ability out of every case: "another target permanent you control" has no
--- legal target on these boards, so the only activation ever offered is the one
--- that collects evidence.
---
--- No lands anywhere: the collect-evidence ability's mana part is empty, so no
--- negative here can pass on unaffordable mana.
---
--- The graveyard cards are Lightning Bolt (mana value 1) and Acidic Soil (mana
--- value 3), neither of which is ever cast, so nothing but the payment can move
--- either. bob's Goblin Piker is the 2/1 the ability aims at. The only two
--- numbers here that coincide are the threshold and the Soil's mana value, which
--- is the point of the second case; everything else is distinct.
-forensicResearcherSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-forensicResearcherSpec s registry =
-  Spec.describe s "Forensic Researcher" $ do
-    -- CR 701.59a's "or greater", against a board that can pay: an answer of the
-    -- Bolt alone totals 1, so the payment is refused and nothing moves.
-    Spec.it s "CR 701.59a an answer totalling 1 leaves collect evidence 3 unpaid" $ do
-      researcher <- S.printingOf s registry "Forensic Researcher"
-      bolt <- S.printingOf s registry "Lightning Bolt"
-      soil <- S.printingOf s registry "Acidic Soil"
-      piker <- S.printingOf s registry "Goblin Piker"
-      let (srcId, victimId, buried, gs) = forensicResearcherBoard researcher piker [bolt, soil]
-          (after, offers) = afterCollecting srcId (take 1 buried) victimId gs
-      Spec.assertEqWith s "the whole graveyard is offered" offers [buried]
-      Spec.assertEqWith s "bob's Piker is untapped" (fmap Object.tapped (Game.lookupObject victimId after)) (Just TapState.Untapped)
-      Spec.assertEqWith s "and nothing was exiled" (length (Game.zoneMembers Zone.Exile S.alice after)) 0
-
--- The Researcher alice's only permanent, bob's Piker the only other creature,
--- and `buried` in alice's graveyard in the order given. No lands and no cards in
--- hand: nothing on this board can pay mana, which is what makes the empty mana
--- part of the ability the only cost in play.
-forensicResearcherBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  [Printing.Printing] ->
-  (ObjectId.ObjectId, ObjectId.ObjectId, [ObjectId.ObjectId], GameState.GameState)
-forensicResearcherBoard researcher piker buried =
-  let (srcId, withSource) = S.addPermanent researcher S.alice (Setup.emptyGame S.bothPlayers)
-      (victimId, withVictim) = S.addPermanent piker S.bob withSource
-      bury (ids, g) printing = let (oid, gN) = S.addGraveyardCard printing S.alice g in (ids <> [oid], gN)
-      (buriedIds, gs) = List.foldl' bury ([], withVictim) buried
-   in ( srcId,
-        victimId,
-        buriedIds,
-        gs
-          { GameState.turn =
-              (GameState.turn gs)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.remaining = mempty,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- Runs one priority loop in which alice takes the collect-evidence activation
--- once, exiles exactly `picks`, and aims at `victim`. The second component is
--- every pool she was offered to collect out of, in order, so a case can say what
--- the choice was BETWEEN and not only what it came to.
-afterCollecting :: ObjectId.ObjectId -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> GameState.GameState -> (GameState.GameState, [[ObjectId.ObjectId]])
-afterCollecting srcId picks victim gs =
-  let ((_, after), (_, offers)) = State.runState (Engine.runGame (collecting srcId picks victim) gs Engine.priorityLoop) (0, [])
-   in (after, offers)
-
--- Threaded through State rather than pure for Parun.VanguardSpec's takesOnce'
--- reason: the payment can go Unpaid and rewind, and a "take it whenever offered"
--- answerer would then be offered the same activation forever.
---
--- The picks are FILTERED out of the offered candidates rather than built, so a
--- mutation cannot be silently repaired by an answerer that rediscovers a legal
--- subset; the targets are filtered for that spec's other reason, CR 608.2b
--- re-reading them at resolution.
-collecting :: ObjectId.ObjectId -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> Prompt.Prompt r -> State.State (Int, [[ObjectId.ObjectId]]) r
-collecting srcId picks victim p = case p of
-  Prompt.ChooseAction _ _ actions -> do
-    (taken, offers) <- State.get
-    case filter (collectsEvidenceFrom srcId) actions of
-      offer : _ | taken == 0 -> do
-        State.put (1, offers)
-        pure offer
-      _ -> pure Action.Type.Pass
-  Prompt.ChooseExilesTotalling _ _ _ _ valued _ _ _ -> do
-    let candidates = fmap fst valued
-    State.modify' (\(taken, offers) -> (taken, offers <> [candidates]))
-    pure (Set.fromList (filter (\x -> List.elem x picks) candidates))
-  Prompt.ChooseTargets _ _ _ sets -> pure (fmap (Set.filter (== Recipient.ToCreature victim) . snd) sets)
-  _ -> pure (S.identityAnswer p)
-
--- Is this menu entry the activation of that permanent's COLLECT EVIDENCE ability?
--- Read off the cost the offer carries rather than off an ability index, so the
--- card's other {T} ability can never be mistaken for it.
-collectsEvidenceFrom :: ObjectId.ObjectId -> Action.Type.Action -> Bool
-collectsEvidenceFrom oid action = case action of
-  Action.Type.Activate srcId ability ->
-    srcId == oid
-      && any
-        (\component -> case component of CostComponent.CollectEvidence _ -> True; _ -> False)
-        (Cost.Type.components (ActivatedAbility.cost ability))
-  _ -> False
-
 -- Urgent Necropsy {2}{B}{G} Instant: "As an additional cost to cast this spell,
 -- collect evidence X, where X is the total mana value of the permanents this
 -- spell targets. / Destroy up to one target artifact, up to one target
@@ -2353,13 +1781,6 @@ urgentNecropsySpec s registry =
           paid = S.runPure (necropsyAnswer (Just giant')) enough (S.cast S.alice necropsy' >> Stack.resolveTop)
       Spec.assertEqWith s "CR 601.2h one Soil cannot collect evidence 4, so the Giant survives and the Necropsy is back in hand" (elem giant (Game.zoneMembers Zone.Battlefield S.bob refused), S.handSize S.alice refused) (True, 1)
       Spec.assertEqWith s "two Soils can, so the Giant is destroyed and both Soils are exiled" (Game.zoneMembers Zone.Battlefield S.bob paid, length (Game.zoneMembers Zone.Exile S.alice paid)) ([], 2)
-    -- CR 115.3 lets the artifact slot and the creature slot name one Alpha Myr
-    -- (mana value 2), and "the permanents this spell targets" counts it once: X is
-    -- 2, which one Soil (3) reaches, where counting per slot would ask for 4.
-    Spec.it s "CR 601.2f a permanent named by two slots counts once" $ do
-      (gs, necropsy, myr) <- necropsyBoard s registry "Alpha Myr" 1
-      let paid = S.runPure (necropsyAnswer (Just myr)) gs (S.cast S.alice necropsy >> Stack.resolveTop)
-      Spec.assertEqWith s "CR 601.2f one Soil collects evidence 2, so the Myr is destroyed" (Game.zoneMembers Zone.Battlefield S.bob paid, length (Game.zoneMembers Zone.Exile S.alice paid)) ([], 1)
 
 -- Clever Concealment {2}{W}{W} Instant: "Convoke / Any number of target nonland
 -- permanents you control phase out." bob controls Hinata, Dawn-Crowned, so each
@@ -2398,56 +1819,6 @@ cleverConcealmentSpec s registry =
         (paidId, paid) = board 2
     Spec.assertBool s (not (S.castable S.alice shortId short)) "CR 601.2f no aiming pays {W}{W} without a Plains, and the search ends"
     Spec.assertBool s (S.castable S.alice paidId paid) "and two Plains pay it with nothing targeted"
-
--- Drafna's Restoration {U} Sorcery: "Put any number of target artifact cards
--- from target player's graveyard on top of their library in any order." bob
--- controls Hinata, Dawn-Crowned, so each target costs alice {1} more; twenty
--- Ornithopters lie in each player's graveyard and she controls `islands`
--- Islands.
---
--- The card slot's pool names the player slot, so the gate's walk is judged
--- jointly. It is split per player (Target.poolSplits) and each graveyard's
--- Ornithopters stay one class: twenty-one target counts a player, where every
--- subset of forty cards does not finish. No Island is the board that walks the
--- whole search, and the player alone is a target, so one Island is short too.
-drafnasRestorationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-drafnasRestorationSpec s registry = Spec.describe s "Drafna's Restoration" $ do
-  Spec.it s "CR 601.2f under Hinata the gate tries each player's target counts, not each subset" $ do
-    island <- S.printingOf s registry "Island"
-    thopter <- S.printingOf s registry "Ornithopter"
-    hinata <- S.printingOf s registry "Hinata, Dawn-Crowned"
-    restoration <- S.printingOf s registry "Drafna's Restoration"
-    let board lands =
-          let withLands = S.landsFor island S.alice lands (Setup.emptyGame S.bothPlayers)
-              (_, withHinata) = S.addPermanent hinata S.bob withLands
-              withThopters = List.foldl' (\g pid -> snd (S.addGraveyardCard thopter pid g)) withHinata (concat (replicate 20 [S.alice, S.bob]))
-           in inMainPhase (S.addHandCard restoration S.alice withThopters)
-        (noneId, none) = board 0
-        (shortId, short) = board 1
-        (paidId, paid) = board 2
-    Spec.assertBool s (not (S.castable S.alice noneId none)) "CR 601.2f no aiming pays {U} without an Island, and the search ends"
-    Spec.assertBool s (not (S.castable S.alice shortId short)) "CR 601.2c the player is a target, so one Island is {1} short of the cheapest aiming"
-    Spec.assertBool s (S.castable S.alice paidId paid) "and two Islands pay for the player alone"
-  -- alice's own Hinata under her three Vryn Wingmares ("Noncreature spells cost
-  -- {1} more to cast"): {3}{U} less {1} a target, over one Island, so only a
-  -- player and two cards from that player's graveyard pay. Her graveyard holds
-  -- one Ornithopter and bob's `his`.
-  Spec.it s "CR 601.2c under Hinata each player's aimings hold that player's cards alone" $ do
-    island <- S.printingOf s registry "Island"
-    thopter <- S.printingOf s registry "Ornithopter"
-    hinata <- S.printingOf s registry "Hinata, Dawn-Crowned"
-    wingmare <- S.printingOf s registry "Vryn Wingmare"
-    restoration <- S.printingOf s registry "Drafna's Restoration"
-    let board his =
-          let withLands = S.landsFor island S.alice 1 (Setup.emptyGame S.bothPlayers)
-              (_, withHinata) = S.addPermanent hinata S.alice withLands
-              withWingmares = List.foldl' (\g _ -> snd (S.addPermanent wingmare S.alice g)) withHinata [1 .. 3 :: Int]
-              withThopters = List.foldl' (\g pid -> snd (S.addGraveyardCard thopter pid g)) withWingmares (S.alice : replicate his S.bob)
-           in inMainPhase (S.addHandCard restoration S.alice withThopters)
-        (pairId, pair) = board 2
-        (loneId, lone) = board 1
-    Spec.assertBool s (S.castable S.alice pairId pair) "CR 601.2f bob and the two cards in his graveyard pay {3}{U} down to {U}"
-    Spec.assertBool s (not (S.castable S.alice loneId lone)) "and with one card in each graveyard no player brings two"
 
 -- CR 601.2f: a cost sentence's condition reads CR 601.2c's targets only through
 -- a target slot. Lullmage's Domination's names its target, so the gate searches
@@ -2580,36 +1951,6 @@ wideVerdictSpec s registry = Spec.describe s "Synthetic Wide Verdict" $ do
     Spec.assertBool s (S.castable S.alice paidId paid) "CR 601.2f the Ornithopter alone costs {4}{B}, which five Swamps pay"
     Spec.assertBool s (not (S.castable S.alice shortId short)) "and four do not"
 
--- Graceful Takedown {1}{G} Sorcery: "Any number of target enchanted creatures
--- you control and up to one other target creature you control each deal damage
--- equal to their power to target creature you don't control." bob controls
--- Hinata, Dawn-Crowned; alice controls twelve Goblin Pikers, each wearing her
--- Holy Strength, and `forests` Forests. The "other" slot excludes its sibling,
--- which reads only membership (Target.exclusions), so the Pikers are one class
--- and the gate prices every aiming past Target.subsetBudget: the cheapest,
--- bob's Hinata alone, costs {2}{G}.
-gracefulTakedownSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-gracefulTakedownSpec s registry = Spec.describe s "Graceful Takedown" $ do
-  Spec.it s "CR 601.2f under Hinata an excluded slot too wide to walk subset by subset is priced exactly" $ do
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    strength <- S.printingOf s registry "Holy Strength"
-    hinata <- S.printingOf s registry "Hinata, Dawn-Crowned"
-    takedown <- S.printingOf s registry "Graceful Takedown"
-    let enchanted g _ =
-          let (pikerId, withPiker) = S.addPermanent piker S.alice g
-              (auraId, withAura) = S.addPermanent strength S.alice withPiker
-           in S.attach auraId pikerId withAura
-        board forests =
-          let withLands = S.landsFor forest S.alice forests (Setup.emptyGame S.bothPlayers)
-              (_, withHinata) = S.addPermanent hinata S.bob withLands
-              withPikers = List.foldl' enchanted withHinata [1 .. 12 :: Int]
-           in inMainPhase (S.addHandCard takedown S.alice withPikers)
-        (paidId, paid) = board 3
-        (shortId, short) = board 2
-    Spec.assertBool s (S.castable S.alice paidId paid) "CR 601.2f bob's Hinata alone costs {2}{G}, which three Forests pay"
-    Spec.assertBool s (not (S.castable S.alice shortId short)) "and two do not, though twelve enchanted creatures are 4096 subsets"
-
 -- Behold the Sinister Six! {6}{B} Sorcery: "Return up to six target creature
 -- cards with different names from your graveyard to the battlefield."
 --
@@ -2631,11 +1972,10 @@ beholdTheSinisterSixSpec s registry = Spec.describe s "Behold the Sinister Six!"
               buried = List.foldl' (\g card -> snd (S.addGraveyardCard card S.alice g)) withHinata named
            in inMainPhase (S.addHandCard behold S.alice buried)
         (noneId, none) = board 0
-        (paidId, paid) = board 7
         (walked, cut) = Cast.castAimable (const ()) Nothing 0 S.alice noneId none
+    -- Offered or not at 0 and 7 Swamps is data/scenarios/cost/cr-601-2f-under-hinata-behold-the-sinister-six-*;
+    -- the walk's length has no check kind, so it stays here.
     Spec.assertEqWith s "CR 601.2c one aiming per target count from none to six, the walk not cut short" (length walked, cut) (7, False)
-    Spec.assertBool s (not (S.castable S.alice noneId none)) "CR 601.2f no aiming pays {6}{B} without a Swamp"
-    Spec.assertBool s (S.castable S.alice paidId paid) "and seven Swamps pay it with nothing targeted"
 
 -- Twelve vanilla creature cards, no two sharing a name.
 distinctCreatures :: [String]
@@ -2719,21 +2059,10 @@ necropsyAnswer victim p =
         Prompt.ChooseExilesTotalling _ _ _ _ candidates _ owed _ -> if owed == 0 then Set.empty else Set.fromList (fmap fst candidates)
         _ -> S.identityAnswer p
 
--- CR 115.4's "any target" pointed at a PLAYER, FILTERED out of the offered
--- recipients for `targeting`'s reason: a hand-built Recipient.ToPlayer is a
--- different recipient from the one the engine offered, and CR 608.2b's re-read
--- would drop it with no error.
-targetingPlayer :: PlayerId.PlayerId -> Prompt.Prompt r -> r
-targetingPlayer who p = case p of
-  Prompt.ChooseTargets _ _ _ asked -> fmap (\(_, legal) -> Set.filter ((== Just who) . Recipient.playerOf) legal) asked
-  _ -> S.identityAnswer p
-
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Cost" $ do
   doorSpec s registry
   doomCannonSpec s registry
-  jaradSpec s registry
-  jaradDrainSpec s registry
   greedSpec s registry
   halfLifeSpec s registry
   hatredSpec s registry
@@ -2742,18 +2071,13 @@ spec s registry = Spec.describe s "Parun.Engine.Cost" $ do
   spitefulEdictSpec s registry
   headlessSkaabSpec s registry
   cadaverousBloomSpec s registry
-  livingDestinySpec s registry
-  causticExhaleSpec s registry
   championOfTheWeirdSpec s registry
   kindleTheInnerFlameSpec s registry
-  forensicResearcherSpec s registry
   urgentNecropsySpec s registry
   cleverConcealmentSpec s registry
   conditionReadsTargetSpec s registry
-  drafnasRestorationSpec s registry
   shredMemorySpec s registry
   wideVerdictSpec s registry
-  gracefulTakedownSpec s registry
   beholdTheSinisterSixSpec s registry
   scoutForSurvivorsSpec s registry
   frailExhumationSpec s registry
@@ -2767,7 +2091,6 @@ spec s registry = Spec.describe s "Parun.Engine.Cost" $ do
   asmorSpec s registry
   asmorFoodSpec s registry
   crossCheckSpec s registry
-  longtuskCubSpec s registry
   thrastaSpec s registry
   avengeSpec s registry
   targetCostSpec s registry

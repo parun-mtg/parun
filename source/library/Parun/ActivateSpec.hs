@@ -3275,7 +3275,7 @@ namedJarad gs oid = case Game.faceOf oid gs of
 --
 -- Jarad's OTHER activated ability, "{1}{B}{G}, Sacrifice another creature: Each
 -- opponent loses life equal to the sacrificed creature's power", is the card's
--- first and is proved by Parun.CostSpec's jaradDrainSpec.
+-- first and is proved by the scenario cr-608-2h-the-power-read-is-the-one-it-last-had-not-the-one-jarad.
 twoSacrificeComponentSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 twoSacrificeComponentSpec s registry = Spec.describe s "TwoSacrificeComponents" $ do
   Spec.it s "CR 118.3 with one Bayou the activation is not offered, and a Forest offers it" $ do

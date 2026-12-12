@@ -1,0 +1,128 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "l1",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "l2",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "l3",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "l4",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "l5",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "l6",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "l7",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Aegis Turtle"
+          },
+          {
+            "card": "Ageless Guardian"
+          },
+          {
+            "card": "Alaborn Trooper"
+          },
+          {
+            "card": "Alpha Tyrranax"
+          },
+          {
+            "card": "Alpine Grizzly"
+          },
+          {
+            "card": "Amphin Cutthroat"
+          },
+          {
+            "card": "Ancient Brontodon"
+          },
+          {
+            "card": "Ancient Carp"
+          },
+          {
+            "card": "Ancient Crab"
+          },
+          {
+            "card": "Armored Cancrix"
+          },
+          {
+            "card": "Armored Warhorse"
+          },
+          {
+            "card": "Axebane Stag"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Behold the Sinister Six!",
+            "label": "behold"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Hinata, Dawn-Crowned",
+            "label": "hinata",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2f under Hinata the gate tries each target count of distinctly named cards, not each subset (7 Swamps)",
+  "note": "bob's Hinata adds {1} per target, and twelve distinctly named creature cards are one class to the gate (2510 aimings subset by subset): the cheapest aiming, nothing targeted, costs {6}{B}, which seven Swamps pay and none does.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $behold",
+            "ActivateManaAbility $l1",
+            "ActivateManaAbility $l2",
+            "ActivateManaAbility $l3",
+            "ActivateManaAbility $l4",
+            "ActivateManaAbility $l5",
+            "ActivateManaAbility $l6",
+            "ActivateManaAbility $l7"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

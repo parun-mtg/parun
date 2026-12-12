@@ -1,0 +1,84 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [],
+        "graveyard": [
+          {
+            "card": "Aegis Turtle"
+          },
+          {
+            "card": "Ageless Guardian"
+          },
+          {
+            "card": "Alaborn Trooper"
+          },
+          {
+            "card": "Alpha Tyrranax"
+          },
+          {
+            "card": "Alpine Grizzly"
+          },
+          {
+            "card": "Amphin Cutthroat"
+          },
+          {
+            "card": "Ancient Brontodon"
+          },
+          {
+            "card": "Ancient Carp"
+          },
+          {
+            "card": "Ancient Crab"
+          },
+          {
+            "card": "Armored Cancrix"
+          },
+          {
+            "card": "Armored Warhorse"
+          },
+          {
+            "card": "Axebane Stag"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Behold the Sinister Six!",
+            "label": "behold"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Hinata, Dawn-Crowned",
+            "label": "hinata",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2f under Hinata the gate tries each target count of distinctly named cards, not each subset (0 Swamps)",
+  "note": "bob's Hinata adds {1} per target, and twelve distinctly named creature cards are one class to the gate (2510 aimings subset by subset): the cheapest aiming, nothing targeted, costs {6}{B}, which seven Swamps pay and none does.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
