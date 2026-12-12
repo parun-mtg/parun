@@ -18,7 +18,6 @@ import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified GHC.Clock as Clock
 import qualified GHC.Stack as Stack
-import qualified Numeric.Natural as Natural
 import qualified Parun.Exceptions.Expired as Expired
 import qualified Parun.Exceptions.Interrupted as Interrupted
 import qualified Parun.Extra.Exception as Exception.Extra
@@ -40,7 +39,7 @@ import qualified Parun.Web.Wire as Wire
 dataRoot :: DataRoot.DataRoot
 dataRoot = DataRoot.MkDataRoot "/data"
 
--- | The view the page shows and its version, counting from 1, the events
+-- | The views the page showed lately, the last the one it shows, the events
 -- its handlers took that no one has waited for yet, each with the value of
 -- the element it came from, the data chunks that arrived since last read,
 -- what the page's data channels said since, what takes a tap while a
@@ -49,7 +48,7 @@ dataRoot = DataRoot.MkDataRoot "/data"
 -- gives up (within), the data channel whose word gives it up (heeding), and
 -- what reads each data channel heard while the page waits (hearing).
 data Page msg = MkPage
-  { shown :: IORef.IORef (Maybe (Natural.Natural, Html.Html msg)),
+  { shown :: IORef.IORef (Seq.Seq (Wire.Shown msg)),
     taken :: IORef.IORef (Seq.Seq (msg, Text.Text)),
     arrived :: IORef.IORef (Seq.Seq Arrival),
     heard :: IORef.IORef (Seq.Seq Linked),
@@ -85,9 +84,9 @@ data Input msg
   | MkLink Linked
 
 -- | A page showing nothing yet, its events listened for.
-mount :: IO (Page msg)
+mount :: (Eq msg) => IO (Page msg)
 mount = do
-  page <- MkPage <$> IORef.newIORef Nothing <*> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Nothing <*> IORef.newIORef False <*> IORef.newIORef Nothing <*> IORef.newIORef Nothing <*> IORef.newIORef Map.empty
+  page <- MkPage <$> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Nothing <*> IORef.newIORef False <*> IORef.newIORef Nothing <*> IORef.newIORef Nothing <*> IORef.newIORef Map.empty
   listen =<< wrap (dispatch page)
   pure page
 
@@ -97,12 +96,22 @@ mount = do
 -- the tap it shows busy is answered.
 display :: Page msg -> Html.Html msg -> IO ()
 display page html = do
-  before <- IORef.readIORef $ shown page
-  let ps = maybe (Seq.singleton $ Patch.MkReplace Seq.empty html) ((\x -> Diff.diff x html) . snd) before
-      version = Wire.nextVersion (fmap fst before) ps
-  IORef.writeIORef (shown page) $ Just (version, html)
+  history <- IORef.readIORef $ shown page
+  let before = latest history
+      ps = maybe (Seq.singleton $ Patch.MkReplace Seq.empty html) ((\x -> Diff.diff x html) . Wire.view) before
+      version = Wire.nextVersion (fmap Wire.version before) ps
+  IORef.writeIORef (shown page) $ Wire.remember (Wire.MkShown version html ps) history
   json <- Exception.evaluate $ Wire.patches version ps
   applyJson $ Prim.toJSString json
+
+-- | The view the page shows, if any.
+showing :: Page msg -> IO (Maybe (Html.Html msg))
+showing = fmap (fmap Wire.view . latest) . IORef.readIORef . shown
+
+latest :: Seq.Seq a -> Maybe a
+latest history = case Seq.viewr history of
+  _ Seq.:> x -> Just x
+  Seq.EmptyR -> Nothing
 
 -- | The next event the shown view's handlers take, waiting for one.
 next :: (Stack.HasCallStack) => Page msg -> IO (msg, Text.Text)
@@ -364,13 +373,13 @@ flush :: Page msg -> IO [msg]
 flush page = IORef.atomicModifyIORef' (taken page) $ \events -> (Seq.empty, fmap fst (Foldable.toList events))
 
 -- | Takes the event the page sent, made on the view of the version it names
--- (Wire.eventAt). One made on an older view, or that nothing there takes,
--- is dropped, and the page told, so it stops showing busy.
-dispatch :: Page msg -> Prim.JSString -> Prim.JSString -> Prim.JSString -> Prim.JSString -> IO ()
+-- (Wire.eventAt). One that nothing takes now, its element gone or taking
+-- something else, is dropped, and the page told, so it stops showing busy.
+dispatch :: (Eq msg) => Page msg -> Prim.JSString -> Prim.JSString -> Prim.JSString -> Prim.JSString -> IO ()
 dispatch page event version path value = do
-  html <- IORef.readIORef $ shown page
-  let resolved (current, view) = Wire.eventAt current (Text.pack $ Prim.fromJSString version) (Text.pack $ Prim.fromJSString path) >>= \at -> Html.handler (Text.pack $ Prim.fromJSString event) at view
-  case html >>= resolved of
+  history <- IORef.readIORef $ shown page
+  let text = Text.pack . Prim.fromJSString
+  case Wire.eventAt (text event) (text version) (text path) history of
     Just msg -> do
       IORef.atomicModifyIORef' (taken page) $ \events -> (events |> (msg, Text.pack $ Prim.fromJSString value), ())
       wake

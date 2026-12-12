@@ -294,7 +294,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // The version of the view the page shows (Parun.Web.Wire), sent with each
-// event made on it, so the engine drops one made on a view it has moved past.
+// event made on it, so the engine finds the element it was made on (Parun.Web.Wire.eventAt).
 let shownVersion = 0;
 
 // The page no longer busy: no button left pending.

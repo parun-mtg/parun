@@ -6,12 +6,15 @@
 -- page's half is @source/web/page.js@.
 module Parun.Web.Wire where
 
+import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Builder as Builder
+import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Json.Value as Value
 import qualified Parun.Web.Attribute as Attribute
@@ -21,23 +24,22 @@ import qualified Text.Read as Read
 
 -- | The patches, in order, bringing the page to the view of this version.
 patches :: Natural.Natural -> Seq.Seq (Patch.Patch msg) -> String
-patches version ps =
+patches n ps =
   Builder.toString . Value.encode $
     Value.object
-      [ Value.pair "version" . Value.integer $ toInteger version,
+      [ Value.pair "version" . Value.integer $ toInteger n,
         Value.pair "patches" . Value.array . fmap patch $ Foldable.toList ps
       ]
 
 -- | The version of the view that these patches bring the page to from the
 -- one of this version, if any: the first is 1, and a view the patches change
--- is the next. A view they leave as it was keeps its version, so an event
--- made on it meanwhile still resolves (eventAt).
+-- is the next. A view they leave as it was keeps its version.
 nextVersion :: Maybe Natural.Natural -> Seq.Seq (Patch.Patch msg) -> Natural.Natural
 nextVersion before ps = case before of
   Nothing -> 1
-  Just version
-    | Seq.null ps -> version
-    | otherwise -> version + 1
+  Just n
+    | Seq.null ps -> n
+    | otherwise -> n + 1
 
 patch :: Patch.Patch msg -> Value.Value
 patch p =
@@ -74,14 +76,70 @@ html node =
               Value.pair "children" . Value.array . fmap html . Foldable.toList . Html.childList $ Html.children element
             ]
 
--- | The path of an event made on the view of the version given, into the
--- view of version `current`: Nothing where the two differ, since the path
--- may name another element there. The empty version, from the page's own
--- chrome rather than the view, takes any.
-eventAt :: Natural.Natural -> Text.Text -> Text.Text -> Maybe (Seq.Seq Natural.Natural)
-eventAt current version t
-  | Text.null version || natural version == Just current = eventPath t
-  | otherwise = Nothing
+-- | A view the page showed: its version, and the patches that brought the
+-- page to it from the one before.
+data Shown msg = MkShown
+  { version :: Natural.Natural,
+    view :: Html.Html msg,
+    brought :: Seq.Seq (Patch.Patch msg)
+  }
+
+-- | How many views back an event made on one still resolves (eventAt).
+kept :: Int
+kept = 16
+
+-- | The views shown, oldest first, once this one is: an unchanged view
+-- (nextVersion) takes the place of the one of its version, and only the
+-- last 'kept' stay.
+remember :: Shown msg -> Seq.Seq (Shown msg) -> Seq.Seq (Shown msg)
+remember s history = case Seq.viewr history of
+  rest Seq.:> latest | version latest == version s -> rest |> latest {view = view s}
+  _ -> Seq.drop (Seq.length history + 1 - kept) (history |> s)
+
+-- | What the event of this name, made at this path on the view of the
+-- version given, takes in the last view shown. One made on an older view
+-- takes what the element there now takes, provided the patches since kept
+-- that element (follow) and it takes the same there as it did; one whose
+-- view is no longer kept, or whose element is gone, takes nothing. The empty
+-- version, from the page's own chrome rather than the view, takes what
+-- the last view takes.
+eventAt :: (Eq msg) => Text.Text -> Text.Text -> Text.Text -> Seq.Seq (Shown msg) -> Maybe msg
+eventAt event made t history = do
+  current <- case Seq.viewr history of
+    _ Seq.:> latest -> Just latest
+    Seq.EmptyR -> Nothing
+  at <- eventPath t
+  if Text.null made
+    then Html.handler event at (view current)
+    else do
+      v <- natural made
+      i <- Seq.findIndexL ((== v) . version) history
+      original <- Seq.lookup i history
+      now <- follow (foldMap brought (Seq.drop (i + 1) history)) at
+      msg <- Html.handler event now (view current)
+      Monad.guard (Html.handler event at (view original) == Just msg)
+      Just msg
+
+-- | Where the node at this path is after these patches, Nothing where they
+-- replace or remove it or an element it is in.
+follow :: Seq.Seq (Patch.Patch msg) -> Seq.Seq Natural.Natural -> Maybe (Seq.Seq Natural.Natural)
+follow ps start =
+  let step at p = case p of
+        Patch.MkReplace q _ -> if within q at then Nothing else Just at
+        Patch.MkSetProperty {} -> Just at
+        Patch.MkRemoveProperty {} -> Just at
+        Patch.MkAppend {} -> Just at
+        Patch.MkTruncate q count -> case child q at of
+          Just i | i >= count -> Nothing
+          _ -> Just at
+        Patch.MkArrange q sources -> case child q at of
+          Just i -> do
+            j <- Seq.findIndexL (\s -> case s of Patch.MkKept k -> k == i; Patch.MkCreated _ -> False) sources
+            Just (Seq.update (Seq.length q) (Int.toNaturalSaturating j) at)
+          Nothing -> Just at
+      within q at = Seq.take (Seq.length q) at == q
+      child q at = if Seq.length at > Seq.length q && within q at then Seq.lookup (Seq.length q) at else Nothing
+   in Foldable.foldlM step start ps
 
 -- | An event's path as the page sends it: child indices joined by dots, the
 -- empty text for the root. Nothing for anything else.
