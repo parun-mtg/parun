@@ -23,7 +23,6 @@ import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Binding as Event
 import qualified Parun.Engine.Event.Core as Event
-import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Mint as Mint
@@ -68,11 +67,9 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
-import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SpellCast as SpellCast
-import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -1595,8 +1592,6 @@ echoSpec s registry =
       atUpkeepOf = atStepOf upkeep
       ranUpkeep :: (forall r. Prompt.Prompt r -> r) -> PlayerId.PlayerId -> GameState.GameState -> (((), GameState.GameState), [Response.Response])
       ranUpkeep answer pid gs = Replay.record answer (atUpkeepOf pid gs) Engine.runStep
-      afterUpkeep :: (forall r. Prompt.Prompt r -> r) -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
-      afterUpkeep answer pid gs = S.runPure answer (atUpkeepOf pid gs) Engine.runStep
       jaguarBoard forests = do
         forest <- S.printingOf s registry "Forest"
         jaguar <- S.printingOf s registry "Pouncing Jaguar"
@@ -1679,24 +1674,6 @@ echoSpec s registry =
           Spec.assertEqWith s "CR 702.30a a Forest of alice's paid echo all the same" (S.tappedCount S.alice after) 1
           Spec.assertEqWith s "she, and not the thief, being offered it" (length (payResponses log')) 1
           Spec.assertEqWith s "and bob spent nothing but the Ray's four Islands" (S.tappedCount S.bob after) 4
-        -- The cost comes off the keyword's payload, not off the card: Uktabi
-        -- Drake's mana cost is {G} and its echo cost {1}{G}{G}. A pair of boards
-        -- differing in exactly one thing -- two Forests or three.
-        Spec.it s "CR 702.30a the echo cost is the keyword's and not the mana cost" $ do
-          forest <- S.printingOf s registry "Forest"
-          drake <- S.printingOf s registry "Uktabi Drake"
-          let boardOf n = S.addPermanent drake S.alice (S.landsFor forest S.alice n (Setup.emptyGame S.bothPlayers))
-              (twoId, two) = boardOf 2
-              (threeId, three) = boardOf 3
-              short = afterUpkeep (paysFor S.alice) S.alice two
-              enough = afterUpkeep (paysFor S.alice) S.alice three
-          -- CR 118.3: two lands cannot cover {1}{G}{G}, so the offer is never
-          -- made and rule 702.30a's "unless" runs. One land would cover the
-          -- printed {G}.
-          Spec.assertBool s (not (S.onBattlefield twoId short)) "CR 702.30a two Forests could not pay {1}{G}{G}, so the Drake was sacrificed"
-          Spec.assertEqWith s "and none of them was spent" (S.tappedCount S.alice short) 0
-          Spec.assertBool s (S.onBattlefield threeId enough) "three Forests could, so that Drake lived"
-          Spec.assertEqWith s "spending all THREE, never the one its mana cost prints" (S.tappedCount S.alice enough) 3
 
 -- CR 702.110 exploit, whose rule is two things at once: rule 702.110a's entry
 -- trigger, "you may sacrifice a creature", and rule 702.110b's definition of the
@@ -1777,15 +1754,6 @@ exploitSpec s registry =
           Spec.assertEqWith s "CR 702.110b bob lost nothing, the exploits trigger never firing" (S.lifeOf S.bob after) (Just 20)
           Spec.assertEqWith s "and alice gained nothing" (S.lifeOf S.alice after) (Just 20)
           Spec.assertBool s (S.onBattlefield giantId after) "CR 702.110a the Hill Giant stayed on the battlefield"
-        -- The same board, differing in the victim: the Sadist sacrifices ITSELF,
-        -- and CR 603.10a's look-back at the sacrifice still fires its trigger
-        -- (the Colonel Autumn ruling).
-        Spec.it s "CR 702.110b exploiting itself still fires the printed exploits trigger" $ do
-          (pikerId, giantId, staged) <- sadistBoard
-          let after = played (exploiting (\oid -> oid /= pikerId && oid /= giantId)) staged
-          Spec.assertEqWith s "CR 603.10a bob lost 2 life to the self-exploit's trigger" (S.lifeOf S.bob after) (Just 18)
-          Spec.assertEqWith s "CR 702.110a the Sadist itself was sacrificed" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Qarsi Sadist")) S.alice after) 0
-          Spec.assertBool s (S.onBattlefield giantId after) "and the Hill Giant stayed"
 
 -- CR 702.72 champion, whose rule is a PAIR of triggered abilities linked through
 -- the exile pile (CR 702.72b, CR 607.2k): "When this permanent enters, sacrifice
@@ -1868,26 +1836,6 @@ championSpec s registry =
           Spec.assertEqWith s "the Russet Wolves alice would have exiled stayed" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Russet Wolves")) S.bob after) 1
           Spec.assertEqWith s "and so did the Goblin Piker" (S.countOnBattlefieldByName pikerName S.alice after) 1
 
-        -- Rule 702.72a's SECOND ability, off the first's board: the Prophet dies
-        -- and the linked pile empties back onto the battlefield -- under BOB's
-        -- control, he owning the card alice championed.
-        Spec.it s "CR 702.72a the Prophet leaving returns the exiled card under its owner's control" $ do
-          (_, abolisherId, staged) <- prophetsBoard "Tidal Warrior" "Razorfin Abolisher"
-          let championed = played (exiling abolisherId) staged
-          case battlefieldNamed prophetsName S.alice championed of
-            Nothing -> Spec.assertFailure s "the Prophet did not reach the battlefield"
-            Just prophetId -> do
-              let after =
-                    S.runPure
-                      S.identityAnswer
-                      championed
-                      (Event.changeZone Settle.none prophetId Zone.Graveyard >> Engine.settleForPriority >> Stack.resolveTop)
-              case battlefieldNamed abolisherName S.bob after of
-                Nothing -> Spec.assertFailure s "CR 702.72a the championed Merfolk did not return to the battlefield"
-                Just returned ->
-                  Spec.assertEqWith s "CR 702.72a it returned under its OWNER's control, not alice's" (Projection.View.controllerOf returned after) (Just S.bob)
-              Spec.assertEqWith s "and the exile pile is empty" (namesIn Zone.Exile S.bob after) []
-
 -- CR 702.58 graft, whose rule is a static ability and a triggered one: "graft N"
 -- means "this permanent enters with N +1/+1 counters on it" and "whenever another
 -- creature enters, if this permanent has a +1/+1 counter on it, you may move a
@@ -1930,7 +1878,6 @@ championSpec s registry =
 soulbondSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 soulbondSpec s registry =
   let wolfirName = CardName.MkCardName $ Text.pack "Wolfir Silverheart"
-      giantName = CardName.MkCardName $ Text.pack "Hill Giant"
       -- Rule 702.95a's "you may", taken, and its partner named by identity. Pinned
       -- to the Giant rather than to the first option offered, so an answerer
       -- cannot repair a mutation by finding whatever is legal.
@@ -1939,12 +1886,6 @@ soulbondSpec s registry =
         Prompt.ChooseOptional {} -> OptionalDecision.Exercises
         Prompt.ChoosePermanent _ _ _ offered _ _ ->
           Maybe.fromMaybe (NonEmpty.head offered) (List.find (== partner) (NonEmpty.toList offered))
-        _ -> S.identityAnswer p
-      -- Rule 702.95a's second ability offers the "may" and nothing else, the
-      -- entrant being the partner already.
-      taking :: Prompt.Prompt r -> r
-      taking p = case p of
-        Prompt.ChooseOptional {} -> OptionalDecision.Exercises
         _ -> S.identityAnswer p
       onBattlefield name gs =
         List.find (\oid -> fmap Face.name (Game.faceOf oid gs) == Just name) (Game.zoneMembers Zone.Battlefield S.alice gs)
@@ -1989,98 +1930,6 @@ soulbondSpec s registry =
               let after = S.runPure S.identityAnswer paired (Event.changeZone Settle.none giantId Zone.Graveyard >> Engine.settleForPriority)
               Spec.assertEqWith s "CR 702.95e the Wolfir is its printed 4/4 again" (S.powerToughnessOf wolfirId after) (Just (4, 4))
               Spec.assertEqWith s "CR 702.95e and it is paired with nothing" (Game.lookupObject wolfirId after >>= Object.paired) Nothing
-        -- Rule 702.95a's SECOND ability: the Wolfir is already on the battlefield
-        -- and unpaired when another creature alice controls enters, so the entrant
-        -- is the partner with nothing to choose.
-        Spec.it s "CR 702.95a another creature entering pairs with the Wolfir" $ do
-          wolfir <- S.printingOf s registry "Wolfir Silverheart"
-          giant <- S.printingOf s registry "Hill Giant"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let base = Setup.emptyGame S.bothPlayers
-              (wolfirId, withWolfir) = S.addPermanent wolfir S.alice base
-              (pikerId, withPiker) = S.addPermanent piker S.alice withWolfir
-              (_, staged) = S.spellOnStack giant S.alice withPiker
-              after = played taking staged
-          Spec.assertEqWith s "CR 702.95a the Wolfir is 8/8 while paired" (S.powerToughnessOf wolfirId after) (Just (8, 8))
-          case onBattlefield giantName after of
-            Nothing -> Spec.assertFailure s "the Hill Giant did not reach the battlefield"
-            Just giantId -> Spec.assertEqWith s "CR 702.95a and the creature that entered is 7/7" (S.powerToughnessOf giantId after) (Just (7, 7))
-          Spec.assertEqWith s "the Goblin Piker, which was on the battlefield already, is its printed 2/1" (S.powerToughnessOf pikerId after) (Just (2, 1))
-        -- CR 603.4's SECOND check, which is about the PROMPT rather than the
-        -- board: the condition is re-read as the ability resolves, and an entrant
-        -- alice no longer controls makes it false, so the ability leaves the stack
-        -- without asking her anything. Soulbond.pair would refuse the pairing
-        -- either way (CR 702.95c), so the board cannot tell the two apart -- only
-        -- the count of "you may" asks can.
-        --
-        -- A pair of boards differing in exactly one thing, whether bob takes the
-        -- entrant while the trigger waits. Counted through State rather than a
-        -- pure answerer, which cannot report what it was asked.
-        Spec.it s "CR 603.4 an entrant alice no longer controls is not asked about" $ do
-          wolfir <- S.printingOf s registry "Wolfir Silverheart"
-          giant <- S.printingOf s registry "Hill Giant"
-          let counting :: Prompt.Prompt r -> State.State Int r
-              counting p = case p of
-                Prompt.ChooseOptional {} -> do
-                  State.modify' (+ 1)
-                  pure OptionalDecision.Exercises
-                _ -> pure (S.identityAnswer p)
-              gs0 = Setup.emptyGame S.bothPlayers
-              (wolfirId, withWolfir) = S.addPermanent wolfir S.alice gs0
-              (_, staged) = S.spellOnStack giant S.alice withWolfir
-              -- The Giant has entered and rule 702.95a's second trigger is on the
-              -- stack, unresolved.
-              waiting = S.runPure S.identityAnswer staged (Stack.resolveTop >> Engine.settleForPriority)
-              asks board = State.execState (Engine.runGame counting board (Stack.resolveTop >> Engine.settleForPriority)) 0
-          case onBattlefield giantName waiting of
-            Nothing -> Spec.assertFailure s "the Hill Giant did not reach the battlefield"
-            Just giantId -> do
-              Spec.assertEqWith s "CR 603.4 bob having taken the entrant, alice is asked nothing" (asks (S.giveControl giantId S.bob waiting)) 0
-              -- The same board with the entrant left alone: one real "may", which
-              -- is what says the zero above is the condition failing and not a
-              -- trigger that never fired.
-              Spec.assertEqWith s "and with the entrant still hers, one" (asks waiting) 1
-              Spec.assertEqWith s "CR 702.95c the Wolfir stays its printed 4/4 either way" (S.powerToughnessOf wolfirId (snd (State.evalState (Engine.runGame counting (S.giveControl giantId S.bob waiting) (Stack.resolveTop >> Engine.settleForPriority)) 0))) (Just (4, 4))
-        -- CR 702.95b's "the creature another creature is paired with", asked of
-        -- the partner: Flowering Lumberknot {3}{G} Creature -- Treefolk 5\/5, "This
-        -- creature can't attack or block unless it's paired with a creature with
-        -- soulbond" (Oracle checked against api.scryfall.com 2026-09-26). A pair of
-        -- boards differing only in the partner: a Clone of bob's Wolfir, whose
-        -- soulbond is a copiable value (CR 707.2), or alice's Hill Giant, which has
-        -- none -- the partner a Wolfir has after losing its abilities, since CR
-        -- 702.95e ends no pairing for that. The Clone stays on both boards, so
-        -- neither "Lumberknot is paired" nor "alice controls a soulbond creature"
-        -- separates them; and bob's Wolfir is paired with his Goblin Piker on both,
-        -- so neither does "some soulbond creature is paired".
-        Spec.it s "CR 702.95b Flowering Lumberknot fights only beside a partner with soulbond" $ do
-          wolfir <- S.printingOf s registry "Wolfir Silverheart"
-          clone <- S.printingOf s registry "Clone"
-          lumberknot <- S.printingOf s registry "Flowering Lumberknot"
-          giant <- S.printingOf s registry "Hill Giant"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let gs0 = Setup.emptyGame S.bothPlayers
-              (wolfirId, withWolfir) = S.addPermanent wolfir S.bob gs0
-              (pikerId, withPiker) = S.addPermanent piker S.bob withWolfir
-              (lumberknotId, withLumberknot) = S.addPermanent lumberknot S.alice withPiker
-              (giantId, withGiant) = S.addPermanent giant S.alice withLumberknot
-              (_, staged) = S.spellOnStack clone S.alice withGiant
-              -- The Clone copies bob's Wolfir, pinned by id, and declines its own
-              -- soulbond "may": the pairing below is the one thing the boards vary.
-              copying :: Prompt.Prompt r -> r
-              copying p = case p of
-                Prompt.ChooseCopyTarget _ _ _ legal -> List.find (== wolfirId) legal
-                Prompt.ChooseOptional {} -> OptionalDecision.Declines
-                _ -> S.identityAnswer p
-              resolved = Soulbond.pair S.bob wolfirId pikerId (S.runPure copying staged (Stack.resolveTop >> Engine.settleForPriority >> Stack.resolveTop >> Engine.settleForPriority))
-              alices = Set.toList (Set.filter (\oid -> Projection.View.controllerOf oid resolved == Just S.alice) (GameState.battlefield resolved))
-          case filter (\x -> notElem x [lumberknotId, giantId]) alices of
-            [cloneId] -> do
-              let withClone = Soulbond.pair S.alice lumberknotId cloneId resolved
-                  withGiantPartner = Soulbond.pair S.alice lumberknotId giantId resolved
-              Spec.assertEqWith s "CR 508.1c paired with the Clone of the Wolfir it can attack" (Combat.canAttack S.alice lumberknotId withClone) True
-              Spec.assertEqWith s "CR 508.1c paired with the Hill Giant it cannot" (Combat.canAttack S.alice lumberknotId withGiantPartner) False
-              Spec.assertEqWith s "CR 509.1b and it can block beside the Clone and not beside the Giant" (fmap (Combat.canBlock S.alice lumberknotId) [withClone, withGiantPartner]) [True, False]
-            other -> Spec.assertFailure s ("expected the Clone as alice's one new permanent, got " <> show (length other))
         -- CR 702.95b's partner asked of a TARGET rather than of the source: Joint
         -- Assault {G} Instant, "Target creature gets +2/+2 until end of turn. If
         -- it's paired with a creature, that creature also gets +2/+2 until end of
@@ -2120,9 +1969,6 @@ soulbondSpec s registry =
           Spec.it s "CR 702.95b targeting the partner reaches the Giant from the other side" $ do
             sizes <- jointAssaultAt 1
             Spec.assertEqWith s "the Piker and the Giant grow" sizes (fmap Just [(5, 5), (4, 3), (6, 4), (2, 2), (1, 1)])
-          Spec.it s "CR 702.95b an unpaired target gets +2/+2 alone" $ do
-            sizes <- jointAssaultAt 2
-            Spec.assertEqWith s "the Wurm alone grows" sizes (fmap Just [(3, 3), (2, 1), (8, 6), (2, 2), (1, 1)])
 
 graftSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 graftSpec s registry =
@@ -2235,371 +2081,6 @@ graftSpec s registry =
               Spec.assertEqWith s "so the printed 0/0 is a 2/2" (Projection.powerOf initiateId after, Projection.toughnessOf initiateId after) (Just 2, Just 2)
               Spec.assertEqWith s "and the land handed its one over" (plusOnes landId after) 0
 
--- CR 702.165a: "Backup N" means "When this creature enters, put N +1/+1
--- counters on target creature. If that's another creature, it also gains the
--- non-backup abilities of this creature printed below this one until end of
--- turn."
---
--- Archpriest of Shadows, {3}{B}{B} Creature -- Human Warlock 4/4, is the
--- producer, and it is the one that makes BOTH halves of the grant observable:
--- what it prints below its backup line is a KEYWORD (deathtouch) and a
--- TRIGGERED ABILITY (its combat-damage reanimation), which travel through two
--- different arms of Parun.Engine.Resolve.Common's expandGrant. (Name, cost, type
--- line, P/T and Oracle text checked against api.scryfall.com 2026-09-20.)
---
--- Goblin Piker ({1}{R} Creature -- Goblin 2/1, no abilities) is the recipient,
--- so every keyword and every ability it shows below is one backup gave it.
---
--- Jedit Ojanen ({4}{G}{G} Creature -- Cat Warrior 5/5, no abilities) is bob's
--- blocker, and its toughness is what makes DEATHTOUCH the discriminator rather
--- than the +1/+1 counter: neither the printed 2 nor the backed-up 3 damage
--- destroys a 5/5 on its own.
---
--- Hill Giant ({3}{R} Creature -- Giant 3/3, no abilities) waits in alice's
--- graveyard as the thing the granted trigger returns.
---
--- Streetwise Negotiator ({1}{G} Creature -- Cat Citizen 0/2, "Backup 1 / This
--- creature assigns combat damage equal to its toughness rather than its
--- power", checked against api.scryfall.com 2026-09-23) grants a STATIC
--- ability. The backed-up Piker is a 3/2, so its toughness and its power are
--- different amounts of damage.
---
--- Chomping Kavu ({3}{G} Creature -- Kavu 3/3, "Backup 1 / This creature can't
--- be blocked by creatures with power 2 or less", checked against
--- api.scryfall.com 2026-09-24) grants a RULE ability (CR 613.11). bob's Cabal
--- Evangel (2/2) is the blocker it bars and his War Mammoth (3/3) the one it
--- does not.
---
--- Saiba Cryptomancer ({1}{U} Creature -- Moonfolk Ninja 0/1, "Flash / Backup 1
--- / Hexproof", checked against api.scryfall.com 2026-09-26) prints a keyword on
--- EACH side of its backup line, so rule 702.165a's "printed below this one" is
--- what decides which one the Piker gains.
---
--- Dack's Duplicate ("... except it has haste and dethrone") and Phantasmal
--- Image ("... except it's an Illusion ... and it has 'When this creature becomes
--- the target of a spell or ability, sacrifice it.'") copy the Archpriest, and
--- Clone copies the Duplicate: CR 702.165c's copy exceptions, none of which
--- backup grants. Giant Growth is what targets the Image's grant.
-backupSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-backupSpec s registry =
-  let pikerName = CardName.MkCardName (Text.pack "Goblin Piker")
-      giantName = CardName.MkCardName (Text.pack "Hill Giant")
-      -- Pinned by FILTERING the offered set rather than by building a
-      -- Recipient, so CR 608.2b's re-read at resolution sees the recipient the
-      -- prompt actually offered.
-      targeting :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-      targeting victim p = case p of
-        Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, rs) -> Set.filter ((== Just victim) . Recipient.objectOf) rs) sets
-        _ -> S.identityAnswer p
-      -- The same pin, with combat switched on, for the granted trigger's own
-      -- target -- the card in the graveyard, not the creature that connected.
-      attacking :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-      attacking victim p = case p of
-        Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, rs) -> Set.filter ((== Just victim) . Recipient.objectOf) rs) sets
-        _ -> S.aggressiveAnswer p
-      plusOnes oid gs = Map.findWithDefault 0 CounterKind.PlusOnePlusOne (maybe Map.empty Object.counters (Game.lookupObject oid gs))
-      -- The Archpriest ENTERS rather than being placed: rule 702.165a's ability
-      -- is a CR 603.6a entry trigger, so a fixture that put the permanent there
-      -- would prove nothing. CR 603.3 places what the entry triggered and the
-      -- ability then resolves.
-      entersTargeting :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-      entersTargeting victim card gs =
-        S.runPure (targeting victim) gs (Event.changeZone Settle.none card Zone.Battlefield >> Engine.settleForPriority >> Stack.resolveTop)
-      -- The same entry for a copy (CR 707.5), its copy choice pinned to `model`.
-      entersCopying :: ObjectId.ObjectId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-      entersCopying model victim card gs =
-        let answer :: Prompt.Prompt r -> r
-            answer p = case p of
-              Prompt.ChooseCopyTarget {} -> Just model
-              _ -> targeting victim p
-         in S.runPure answer gs (Event.changeZone Settle.none card Zone.Battlefield >> Engine.settleForPriority >> Stack.resolveTop)
-      -- The permanent alice gained between two states, CR 400.7's new object.
-      newcomer before after = List.find (\x -> notElem x (Game.zoneMembers Zone.Battlefield S.alice before)) (Game.zoneMembers Zone.Battlefield S.alice after)
-      -- alice attacks with everything, then CR 509.1b's question: may bob's
-      -- `blocker` alone block `attacker`?
-      attacked gs = snd (Engine.runGamePure S.aggressiveAnswer gs (Combat.declareAttackers S.manaPerformer S.alice))
-      mayBlock blocker attacker gs = Combat.legalBlockDeclaration S.bob (Map.singleton blocker (Set.singleton attacker)) (attacked gs)
-   in Spec.describe s "Backup" $ do
-        -- THE KEYWORD HALF, at gameplay level. The Piker connects with a 5/5 and
-        -- destroys it, which only deathtouch (CR 702.2b) can do at three damage.
-        Spec.it s "CR 702.165a the backed-up creature kills a 5/5 with the granted deathtouch" $ do
-          piker <- S.printingOf s registry "Goblin Piker"
-          jedit <- S.printingOf s registry "Jedit Ojanen"
-          archpriest <- S.printingOf s registry "Archpriest of Shadows"
-          case S.combatBoardOf [piker] [jedit] of
-            (gs0, [pikerId], [jeditId]) -> do
-              let (card, staged) = S.addHandCard archpriest S.alice gs0
-                  backed = entersTargeting pikerId card staged
-                  after = S.runCombat S.aggressiveAnswer backed
-              Spec.assertBool s (not (S.onBattlefield jeditId after)) "CR 702.165a the 5/5 blocker was destroyed by the granted deathtouch"
-              Spec.assertBool s (Projection.hasKeyword Keyword.Type.Deathtouch pikerId backed) "and the Piker did hold deathtouch before damage"
-              Spec.assertEqWith s "with rule 702.165a's one +1/+1 counter on it" (plusOnes pikerId backed) 1
-            _ -> Spec.assertFailure s "fixture should give alice a Piker and bob a Jedit Ojanen"
-        -- THE PAIR, differing in one thing: rule 702.165a's target. Aimed at the
-        -- Archpriest itself the "if that's another creature" is false, so the
-        -- Piker is the printed 2/1 with no deathtouch and the 5/5 lives.
-        Spec.it s "CR 702.165a aiming the trigger at itself grants nothing" $ do
-          piker <- S.printingOf s registry "Goblin Piker"
-          jedit <- S.printingOf s registry "Jedit Ojanen"
-          archpriest <- S.printingOf s registry "Archpriest of Shadows"
-          case S.combatBoardOf [piker] [jedit] of
-            (gs0, [pikerId], [jeditId]) -> do
-              let (card, staged) = S.addHandCard archpriest S.alice gs0
-                  -- RE-FOUND after the entry, CR 400.7 having made the permanent
-                  -- a new object; the hand card's id names nothing to target.
-                  placed = S.runPure S.identityAnswer staged (Event.changeZone Settle.none card Zone.Battlefield)
-                  selfId = Maybe.fromMaybe card (Maybe.listToMaybe (reverse (Game.zoneMembers Zone.Battlefield S.alice placed)))
-                  backed = S.runPure (targeting selfId) placed (Engine.settleForPriority >> Stack.resolveTop)
-                  after = S.runCombat S.aggressiveAnswer backed
-              -- CR 702.165a's "if that's another creature" doing the work: the
-              -- Archpriest already prints deathtouch, so a grant it made to
-              -- ITSELF would be a SECOND instance (CR 613.1f counts them), which
-              -- is the one reading of this board a relaxed condition produces.
-              Spec.assertEqWith s "CR 702.165a the Archpriest holds its one printed deathtouch and no granted second" (Map.lookup Keyword.Type.Deathtouch (Projection.keywordsOf selfId backed)) (Just 1)
-              Spec.assertBool s (not (Projection.hasKeyword Keyword.Type.Deathtouch pikerId backed)) "and the Piker gained nothing"
-              Spec.assertBool s (S.onBattlefield jeditId after) "so the 5/5 blocker survived the three damage"
-              Spec.assertEqWith s "and the counters went on the Archpriest itself" (plusOnes selfId backed) 1
-            _ -> Spec.assertFailure s "fixture should give alice a Piker and bob a Jedit Ojanen"
-        -- "PRINTED BELOW THIS ONE", the pair on one board: the hexproof below
-        -- Saiba Cryptomancer's backup line travels, the flash above it does not.
-        Spec.it s "CR 702.165a the Piker gains the hexproof printed below the backup line and not the flash above it" $ do
-          piker <- S.printingOf s registry "Goblin Piker"
-          saiba <- S.printingOf s registry "Saiba Cryptomancer"
-          case S.combatBoardOf [piker] [] of
-            (gs0, [pikerId], _) -> do
-              let (card, staged) = S.addHandCard saiba S.alice gs0
-                  backed = entersTargeting pikerId card staged
-              Spec.assertBool s (not (Projection.hasKeyword Keyword.Type.Flash pikerId backed)) "CR 702.165a the Piker did not gain the flash printed above the backup line"
-              Spec.assertBool s (Projection.hasKeyword (Keyword.Type.Hexproof Nothing) pikerId backed) "and did gain the hexproof printed below it"
-              Spec.assertEqWith s "with rule 702.165a's one +1/+1 counter on it" (plusOnes pikerId backed) 1
-            _ -> Spec.assertFailure s "fixture should give alice a Piker"
-        -- CR 702.165c over a CR 707.9a exception: Dack's Duplicate enters as a
-        -- copy of the Archpriest "except it has haste and dethrone". Its backup
-        -- grants the Archpriest's deathtouch, not the copy effect's dethrone, so
-        -- the Piker attacking bob at most life gains no dethrone counter while
-        -- the Duplicate's own dethrone does.
-        Spec.it s "CR 702.165c a Dack's Duplicate copying the Archpriest grants deathtouch and not the haste and dethrone its copy effect added" $ do
-          piker <- S.printingOf s registry "Goblin Piker"
-          archpriest <- S.printingOf s registry "Archpriest of Shadows"
-          duplicate <- S.printingOf s registry "Dack's Duplicate"
-          case S.combatBoardOf [piker, archpriest] [] of
-            (gs0, [pikerId, archId], _) -> do
-              let (card, staged) = S.addHandCard duplicate S.alice gs0
-                  backed = entersCopying archId pikerId card staged
-                  after = S.runCombat S.aggressiveAnswer backed
-              case newcomer staged backed of
-                Nothing -> Spec.assertFailure s "the Duplicate did not reach the battlefield"
-                Just dupId -> do
-                  Spec.assertEqWith s "CR 702.165c the Piker attacked bob at most life holding only backup's counter, no dethrone's" (plusOnes pikerId after) 1
-                  Spec.assertEqWith s "while the Duplicate's own dethrone put one on it" (plusOnes dupId after) 1
-                  Spec.assertBool s (not (Projection.hasKeyword Keyword.Type.Haste pikerId backed)) "CR 702.165c the Piker did not gain the excepted haste"
-                  Spec.assertBool s (Projection.hasKeyword Keyword.Type.Deathtouch pikerId backed) "and did gain the copied deathtouch"
-                  Spec.assertBool s (Projection.hasKeyword Keyword.Type.Haste dupId backed) "the Duplicate itself has haste"
-            _ -> Spec.assertFailure s "fixture should give alice a Piker and an Archpriest"
-        -- The same over CR 707.9b's copy of the copy: a Clone of the Duplicate
-        -- has its haste and dethrone as copiable values, and its backup grants
-        -- them no more than the Duplicate's did.
-        Spec.it s "CR 702.165c a Clone of the Duplicate grants none of the Duplicate's excepted abilities" $ do
-          piker <- S.printingOf s registry "Goblin Piker"
-          archpriest <- S.printingOf s registry "Archpriest of Shadows"
-          duplicate <- S.printingOf s registry "Dack's Duplicate"
-          clone <- S.printingOf s registry "Clone"
-          case S.combatBoardOf [piker, archpriest] [] of
-            (gs0, [pikerId, archId], _) -> do
-              let (dupCard, staged) = S.addHandCard duplicate S.alice gs0
-                  (cloneCard, armed) = S.addHandCard clone S.alice staged
-                  duplicated = entersCopying archId archId dupCard armed
-              case newcomer armed duplicated of
-                Nothing -> Spec.assertFailure s "the Duplicate did not reach the battlefield"
-                Just dupId -> do
-                  let backed = entersCopying dupId pikerId cloneCard duplicated
-                      after = S.runCombat S.aggressiveAnswer backed
-                  case newcomer duplicated backed of
-                    Nothing -> Spec.assertFailure s "the Clone did not reach the battlefield"
-                    Just cloneId -> do
-                      Spec.assertEqWith s "CR 702.165c the Piker attacked bob at most life holding only backup's counter, no dethrone's" (plusOnes pikerId after) 1
-                      Spec.assertEqWith s "while the Clone's copied dethrone put one on it" (plusOnes cloneId after) 1
-                      Spec.assertBool s (not (Projection.hasKeyword Keyword.Type.Haste pikerId backed)) "CR 702.165c the Piker did not gain the copied excepted haste"
-                      Spec.assertBool s (Projection.hasKeyword Keyword.Type.Deathtouch pikerId backed) "and did gain the deathtouch"
-            _ -> Spec.assertFailure s "fixture should give alice a Piker and an Archpriest"
-        -- CR 702.165c over a QUOTED exception: Phantasmal Image's "When this
-        -- creature becomes the target of a spell or ability, sacrifice it."
-        -- The pair differs only in Giant Growth's target: the Image holds the
-        -- trigger and is sacrificed, the Piker its backup aimed at does not.
-        Spec.it s "CR 702.165c a Phantasmal Image copying the Archpriest grants no sacrifice trigger" $ do
-          piker <- S.printingOf s registry "Goblin Piker"
-          archpriest <- S.printingOf s registry "Archpriest of Shadows"
-          image <- S.printingOf s registry "Phantasmal Image"
-          growth <- S.printingOf s registry "Giant Growth"
-          forest <- S.printingOf s registry "Forest"
-          case S.combatBoardOf [piker, archpriest] [] of
-            (gs0, [pikerId, archId], _) -> do
-              let (card, staged) = S.addHandCard image S.alice (S.landsFor forest S.alice 1 gs0)
-                  (growthId, armed) = S.addHandCard growth S.alice staged
-                  backed = entersCopying archId pikerId card armed
-                  grown victim = S.runPure (targeting victim) backed (S.cast S.alice growthId >> Engine.settleForPriority >> Stack.resolveTop)
-              case newcomer armed backed of
-                Nothing -> Spec.assertFailure s "the Image did not reach the battlefield"
-                Just imageId -> do
-                  Spec.assertBool s (S.onBattlefield pikerId (grown pikerId)) "CR 702.165c the Piker survived becoming Giant Growth's target"
-                  Spec.assertEqWith s "and the Growth resolved on it" (Projection.powerOf pikerId (grown pikerId)) (Just 6)
-                  Spec.assertBool s (not (S.onBattlefield imageId (grown imageId))) "the Image, targeted instead, was sacrificed"
-                  Spec.assertBool s (Projection.hasKeyword Keyword.Type.Deathtouch pikerId backed) "the Piker did gain the copied deathtouch"
-            _ -> Spec.assertFailure s "fixture should give alice a Piker and an Archpriest"
-        -- THE ABILITY HALF, at gameplay level, and CR 113.7 with it: the granted
-        -- trigger is the PIKER's, so "this creature" is the Piker and "your
-        -- graveyard" is the Piker's controller's. The Archpriest never attacks,
-        -- being summoning sick, so the reanimation is the copy's.
-        Spec.it s "CR 702.165a the backed-up creature's combat damage fires the granted trigger" $ do
-          piker <- S.printingOf s registry "Goblin Piker"
-          giant <- S.printingOf s registry "Hill Giant"
-          archpriest <- S.printingOf s registry "Archpriest of Shadows"
-          case S.combatBoardOf [piker] [] of
-            (gs0, [pikerId], _) -> do
-              let (giantCard, buried) = S.addGraveyardCard giant S.alice gs0
-                  (card, staged) = S.addHandCard archpriest S.alice buried
-                  backed = entersTargeting pikerId card staged
-                  after = S.runCombat (attacking giantCard) backed
-              Spec.assertEqWith s "CR 702.165a the granted trigger returned the Hill Giant to the battlefield" (S.countOnBattlefieldByName giantName S.alice after) 1
-              Spec.assertEqWith s "the Piker's three damage reached bob" (S.lifeOf S.bob after) (Just 17)
-              Spec.assertEqWith s "and the Piker is still there to have dealt it" (S.countOnBattlefieldByName pikerName S.alice after) 1
-            _ -> Spec.assertFailure s "fixture should give alice a Piker"
-        -- CR 702.165d, the source GONE: Murder kills the Archpriest with its
-        -- trigger on the stack. The grant was fixed as the trigger was put there,
-        -- so the Piker still gains deathtouch and still kills the 5/5.
-        Spec.it s "CR 702.165d the Archpriest killed in response still grants what it had as its trigger was put on the stack" $ do
-          piker <- S.printingOf s registry "Goblin Piker"
-          jedit <- S.printingOf s registry "Jedit Ojanen"
-          archpriest <- S.printingOf s registry "Archpriest of Shadows"
-          murder <- S.printingOf s registry "Murder"
-          swamp <- S.printingOf s registry "Swamp"
-          case S.combatBoardOf [piker] [jedit] of
-            (gs0, [pikerId], [jeditId]) -> do
-              let (card, staged) = S.addHandCard archpriest S.alice (S.landsFor swamp S.alice 3 gs0)
-                  (murderId, armed) = S.addHandCard murder S.alice staged
-                  before = Game.zoneMembers Zone.Battlefield S.alice armed
-                  placed = S.runPure (targeting pikerId) armed (Event.changeZone Settle.none card Zone.Battlefield >> Engine.settleForPriority)
-                  archId = List.find (\x -> notElem x before) (Game.zoneMembers Zone.Battlefield S.alice placed)
-              case archId of
-                Nothing -> Spec.assertFailure s "the Archpriest did not reach the battlefield"
-                Just selfId -> do
-                  let killed = S.runPure (targeting selfId) placed (S.cast S.alice murderId >> Stack.resolveTop)
-                      backed = S.runPure S.identityAnswer killed Stack.resolveTop
-                      after = S.runCombat S.aggressiveAnswer backed
-                  Spec.assertBool s (not (S.onBattlefield jeditId after)) "CR 702.165d the 5/5 blocker was destroyed by the deathtouch the dead Archpriest granted"
-                  Spec.assertBool s (Projection.hasKeyword Keyword.Type.Deathtouch pikerId backed) "and the Piker did hold deathtouch before damage"
-                  Spec.assertBool s (not (S.onBattlefield selfId killed)) "the Murder really did kill the Archpriest before its trigger resolved"
-                  Spec.assertEqWith s "with rule 702.165a's one +1/+1 counter on the Piker" (plusOnes pikerId backed) 1
-            _ -> Spec.assertFailure s "fixture should give alice a Piker and bob a Jedit Ojanen"
-        -- CR 113.7a, the source gone BEFORE the trigger is put on the stack: the
-        -- Archpriest is destroyed after it enters but before CR 603.3 places its
-        -- trigger (a destruction later in the same resolution stands for it), so
-        -- the values fixed are its last known information.
-        Spec.it s "CR 113.7a an Archpriest gone before its trigger is put on the stack grants off its last known information" $ do
-          piker <- S.printingOf s registry "Goblin Piker"
-          jedit <- S.printingOf s registry "Jedit Ojanen"
-          archpriest <- S.printingOf s registry "Archpriest of Shadows"
-          case S.combatBoardOf [piker] [jedit] of
-            (gs0, [pikerId], [jeditId]) -> do
-              let (card, staged) = S.addHandCard archpriest S.alice gs0
-                  before = Game.zoneMembers Zone.Battlefield S.alice staged
-                  entered = S.runPure S.identityAnswer staged (Event.changeZone Settle.none card Zone.Battlefield)
-                  archId = List.find (\x -> notElem x before) (Game.zoneMembers Zone.Battlefield S.alice entered)
-              case archId of
-                Nothing -> Spec.assertFailure s "the Archpriest did not reach the battlefield"
-                Just selfId -> do
-                  let backed = S.runPure (targeting pikerId) entered (Event.destroy Settle.none Regenerability.Regenerable [selfId] >> Engine.settleForPriority >> Stack.resolveTop)
-                      after = S.runCombat S.aggressiveAnswer backed
-                  Spec.assertBool s (not (S.onBattlefield jeditId after)) "CR 113.7a the 5/5 blocker was destroyed by the deathtouch granted off the Archpriest's last known information"
-                  Spec.assertBool s (Projection.hasKeyword Keyword.Type.Deathtouch pikerId backed) "and the Piker did hold deathtouch before damage"
-                  Spec.assertBool s (not (S.onBattlefield selfId backed)) "the Archpriest really was gone"
-                  Spec.assertEqWith s "with rule 702.165a's one +1/+1 counter on the Piker" (plusOnes pikerId backed) 1
-            _ -> Spec.assertFailure s "fixture should give alice a Piker and bob a Jedit Ojanen"
-        -- CR 702.165d, the source COPIED: Mirrorweave turns every other
-        -- creature, the Archpriest among them, into a Goblin Piker with the
-        -- trigger on the stack. The Archpriest's copiable values no longer carry
-        -- deathtouch, but the grant was fixed before they changed.
-        Spec.it s "CR 702.165d the Archpriest becoming a copy in response still grants what it had as its trigger was put on the stack" $ do
-          piker <- S.printingOf s registry "Goblin Piker"
-          jedit <- S.printingOf s registry "Jedit Ojanen"
-          archpriest <- S.printingOf s registry "Archpriest of Shadows"
-          mirrorweave <- S.printingOf s registry "Mirrorweave"
-          plains <- S.printingOf s registry "Plains"
-          case S.combatBoardOf [piker] [jedit] of
-            (gs0, [pikerId], _) -> do
-              let (card, staged) = S.addHandCard archpriest S.alice (S.landsFor plains S.alice 5 gs0)
-                  (weaveId, armed) = S.addHandCard mirrorweave S.alice staged
-                  before = Game.zoneMembers Zone.Battlefield S.alice armed
-                  placed = S.runPure (targeting pikerId) armed (Event.changeZone Settle.none card Zone.Battlefield >> Engine.settleForPriority)
-                  archId = List.find (\x -> notElem x before) (Game.zoneMembers Zone.Battlefield S.alice placed)
-              case archId of
-                Nothing -> Spec.assertFailure s "the Archpriest did not reach the battlefield"
-                Just selfId -> do
-                  let woven = S.runPure (targeting pikerId) placed (S.cast S.alice weaveId >> Stack.resolveTop)
-                      backed = S.runPure S.identityAnswer woven Stack.resolveTop
-                  Spec.assertBool s (Projection.hasKeyword Keyword.Type.Deathtouch pikerId backed) "CR 702.165d the Piker gained the deathtouch the Archpriest had as its trigger was put on the stack"
-                  Spec.assertBool s (not (Projection.hasKeyword Keyword.Type.Deathtouch selfId woven)) "the Mirrorweave really did make the Archpriest a Piker before its trigger resolved"
-                  Spec.assertEqWith s "with rule 702.165a's one +1/+1 counter on the Piker" (plusOnes pikerId backed) 1
-            _ -> Spec.assertFailure s "fixture should give alice a Piker"
-        -- THE STATIC HALF, at gameplay level, and CR 113.7 with it: "this
-        -- creature" in the granted ability is the Piker, whose toughness of 2
-        -- is what reaches bob rather than its power of 3.
-        Spec.it s "CR 702.165a the backed-up creature assigns combat damage equal to its toughness" $ do
-          piker <- S.printingOf s registry "Goblin Piker"
-          negotiator <- S.printingOf s registry "Streetwise Negotiator"
-          case S.combatBoardOf [piker] [] of
-            (gs0, [pikerId], _) -> do
-              let (card, staged) = S.addHandCard negotiator S.alice gs0
-                  backed = entersTargeting pikerId card staged
-                  after = S.runCombat S.aggressiveAnswer backed
-              Spec.assertEqWith s "CR 702.165a the Piker dealt bob its toughness of 2" (S.lifeOf S.bob after) (Just 18)
-              Spec.assertEqWith s "where its power was 3" (Projection.powerOf pikerId backed) (Just 3)
-              Spec.assertEqWith s "and its toughness 2" (Projection.toughnessOf pikerId backed) (Just 2)
-            _ -> Spec.assertFailure s "fixture should give alice a Piker"
-        -- CR 305.7's last clause: Blood Moon makes the nonbasic Dryad Arbor a
-        -- Mountain and strips its rules text, but not an ability another
-        -- effect granted. Aspirant's Ascent makes the backed-up Arbor a 3/5
-        -- flier, so its toughness and power are different damage.
-        Spec.it s "CR 305.7 a Blood Moon'd Dryad Arbor keeps the static ability backup granted it" $ do
-          arbor <- S.printingOf s registry "Dryad Arbor"
-          negotiator <- S.printingOf s registry "Streetwise Negotiator"
-          bloodMoon <- S.printingOf s registry "Blood Moon"
-          ascent <- S.printingOf s registry "Aspirant's Ascent"
-          island <- S.printingOf s registry "Island"
-          case S.combatBoardOf [arbor] [] of
-            (gs0, [arborId], _) -> do
-              let (_, mooned) = S.addPermanent bloodMoon S.bob (S.landsFor island S.alice 1 gs0)
-                  (card, staged) = S.addHandCard negotiator S.alice mooned
-                  (ascentId, armed) = S.addHandCard ascent S.alice staged
-                  backed = entersTargeting arborId card armed
-                  -- The Island pays; the Arbor is left untapped to attack.
-                  sparing :: Prompt.Prompt r -> r
-                  sparing p = case p of
-                    Prompt.ChooseManaSource _ _ _ candidates _ -> List.find (/= arborId) (NonEmpty.toList candidates)
-                    Prompt.ChooseExtraManaSource {} -> Nothing
-                    _ -> targeting arborId p
-                  pumped = S.runPure sparing backed (S.cast S.alice ascentId >> Stack.resolveTop)
-                  after = S.runCombat S.aggressiveAnswer pumped
-              Spec.assertEqWith s "CR 305.7 the Arbor dealt bob its toughness of 5" (S.lifeOf S.bob after) (Just 15)
-              Spec.assertEqWith s "where its power was 3" (Projection.powerOf arborId pumped) (Just 3)
-              Spec.assertBool s (Set.member Subtype.Mountain (Projection.subtypesOf arborId pumped)) "and Blood Moon really had made it a Mountain"
-            _ -> Spec.assertFailure s "fixture should give alice a Dryad Arbor"
-        -- CR 305.7's last clause over a rule ability: Blood Moon strips the
-        -- Dryad Arbor's rules text but not the restriction backup granted it.
-        Spec.it s "CR 305.7 a Blood Moon'd Dryad Arbor keeps the restriction backup granted it" $ do
-          arbor <- S.printingOf s registry "Dryad Arbor"
-          evangel <- S.printingOf s registry "Cabal Evangel"
-          kavu <- S.printingOf s registry "Chomping Kavu"
-          bloodMoon <- S.printingOf s registry "Blood Moon"
-          case S.combatBoardOf [arbor] [evangel] of
-            (gs0, [arborId], [evangelId]) -> do
-              let (_, mooned) = S.addPermanent bloodMoon S.bob gs0
-                  (card, staged) = S.addHandCard kavu S.alice mooned
-                  backed = entersTargeting arborId card staged
-              Spec.assertBool s (not (mayBlock evangelId arborId backed)) "CR 305.7 the Arbor still can't be blocked by the 2/2"
-              Spec.assertBool s (Set.member Subtype.Mountain (Projection.subtypesOf arborId backed)) "and Blood Moon really had made it a Mountain"
-            _ -> Spec.assertFailure s "fixture should give alice a Dryad Arbor"
-
 -- CR 702.101a: "Extort is a triggered ability. 'Extort' means 'Whenever you cast
 -- a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain
 -- life equal to the total life lost this way.'"
@@ -2689,7 +2170,6 @@ spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
   championSpec s registry
   soulbondSpec s registry
   graftSpec s registry
-  backupSpec s registry
   poisonousSpec s registry
   ingestSpec s registry
   annihilatorSpec s registry
