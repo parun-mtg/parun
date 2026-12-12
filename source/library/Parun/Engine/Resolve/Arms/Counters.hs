@@ -2236,8 +2236,7 @@ endTurn runDamageRewriteEffect runReplacementEffects runSubgame = do
   -- 725.1f's exception fall out: everything recorded after this line is an
   -- ability that triggered DURING the process, and stays unscanned until the
   -- cleanup step settles. Ultima over a Doomed Traveler proves it
-  -- (Parun.TurnSpec, "CR 725.1a a trigger pending when the turn ends ceases to
-  -- exist").
+  -- (data/scenarios/turn/cr-725-1a-a-trigger-pending-when-the-turn-ends-ceases-to-exist.json).
   State.modify' $ \gs ->
     gs
       { GameState.turn =

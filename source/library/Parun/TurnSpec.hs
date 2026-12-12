@@ -44,7 +44,6 @@ import qualified Parun.Types.AddPhases as AddPhases
 import qualified Parun.Types.AttackChoice as AttackChoice
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Card as Card.Type
-import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
@@ -65,7 +64,6 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.StepBegan as StepBegan
-import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
@@ -419,49 +417,11 @@ skipSpec s registry = Spec.describe s "Skip" $ do
 afterPrecombatMain :: Seq.Seq Phase.Phase
 afterPrecombatMain = S.phasesAfter Phase.PrecombatMain
 
--- alice, in her precombat main phase with priority, controlling five untapped
--- Mountains (exactly the {3}{R}{R} activation), an Aggravated Assault, and one
--- TAPPED creature of the given printing. bob has a tapped Goblin Piker, which
--- the ability's "you control" must leave alone.
-assaultBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
-assaultBoard mountain assault mine piker =
-  let (enchantment, gs1) = S.addPermanent assault S.alice (S.landsInPlay mountain 5)
-      (ours, gs2) = S.addPermanent mine S.alice gs1
-      (theirs, gs3) = S.addPermanent piker S.bob gs2
-      gs =
-        Game.overTurn
-          ( \registers ->
-              registers
-                { TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice,
-                  TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.remaining = afterPrecombatMain
-                }
-          )
-          (S.tapObject theirs (S.tapObject ours gs3))
-   in (gs, enchantment, ours, theirs)
-
 -- The card's one printed activated ability.
 assaultAbility :: Printing.Printing -> Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 assaultAbility assault = case Face.activatedAbilities (S.combinedFace assault) of
   [] -> Nothing
   ability : _ -> Just ability
-
--- Activate it and let it resolve, through the real activation path (the
--- Bonesplitter shape in Parun.AuraSpec) -- not Resolve.applyEffect, so the
--- {3}{R}{R} is genuinely paid off the board. The CR 307.5 rider is NOT checked
--- here: ActivationRestriction.restrictionsOk gates Action.legalActions, and a direct
--- activateAbility call goes around it, so the test that cares asks
--- Activatable.activatable itself.
-activateAssault :: ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-activateAssault ability enchantment gs =
-  let activated = snd (Engine.runGamePure S.identityAnswer gs (Activate.activateAbility S.alice enchantment ability))
-   in snd (Engine.runGamePure S.identityAnswer activated Stack.resolveTop)
 
 -- Run whole steps until the turn hands off (Engine.advance on an empty
 -- schedule) or the game ends, keeping the phase each step ran in alongside the
@@ -476,30 +436,6 @@ runTurn answer gs0 =
             let (final, later) = go (n - 1) (snd (Engine.runGamePure answer g Engine.runStep))
              in (final, TurnRegisters.phase (GameState.turn g) : later)
    in go 32 gs0
-
--- alice in her precombat main phase with priority, six untapped Mountains
--- (exactly Full Throttle's {4}{R}{R}), one Settled creature of the given
--- printing, and the spell in hand.
-throttleBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
-throttleBoard mountain throttle piker =
-  let (attacker, gs1) = S.addPermanent piker S.alice (S.landsInPlay mountain 6)
-      (gs2, spell) = S.handOne throttle gs1
-   in ( gs2
-          { GameState.turn =
-              (GameState.turn gs2)
-                { TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice,
-                  TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.remaining = afterPrecombatMain
-                }
-          },
-        spell,
-        attacker
-      )
 
 -- Cast a spell from alice's hand through the real path -- Cast.castSpell pays
 -- its cost off the board -- and let it resolve.
@@ -522,8 +458,8 @@ castAndResolveWith answer spell gs =
 spliceHere :: Phase.Phase -> [ExtraPhase.ExtraPhase] -> Seq.Seq Phase.Phase -> Seq.Seq Phase.Phase
 spliceHere phase extras = Foldable.fold . Turn.splicePhases (AddPhases.MkAddPhases PhaseAnchor.ThisPhase extras PhaseGrant.ThereIs) 0 phase
 
-extraPhaseSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-extraPhaseSpec s registry = Spec.describe s "ExtraPhase" $ do
+extraPhaseSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+extraPhaseSpec s = Spec.describe s "ExtraPhase" $ do
   Spec.it s "CR 500.8 splicePhases from a MAIN phase goes at the head" $
     -- CR 505.2: a main phase has no steps, so nothing of it is left in the
     -- schedule and "directly after the specified phase" is the head. This is
@@ -606,94 +542,6 @@ extraPhaseSpec s registry = Spec.describe s "ExtraPhase" $ do
       "no second main phase left"
       (Turn.splicePhases (AddPhases.MkAddPhases PhaseAnchor.SecondMainPhase [ExtraPhase.ExtraCombat, ExtraPhase.ExtraMain] PhaseGrant.ThereIs) 3 Phase.PostcombatMain (Seq.fromList [Phase.Ending EndingStep.EndStep]))
       Nothing
-  Spec.it s "CR 500.8 whole card: a vigilant creature attacks in the added combat phase AND the turn's own" $ do
-    -- CR 506.1's five steps really run twice: Windseeker Centaur has
-    -- vigilance (CR 702.20b: attacking does not tap it), so it is a legal
-    -- attacker again in the second declare attackers step, and bob takes 2
-    -- in each combat damage step.
-    mountain <- S.printingOf s registry "Mountain"
-    assault <- S.printingOf s registry "Aggravated Assault"
-    centaur <- S.printingOf s registry "Windseeker Centaur"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, enchantment, _, _) = assaultBoard mountain assault centaur piker
-    case assaultAbility assault of
-      Nothing -> Spec.assertFailure s "Aggravated Assault should print one activated ability"
-      Just ability -> do
-        let (played, ran) = runTurn (S.attackTo S.bob) (activateAssault ability enchantment gs)
-        Spec.assertEqWith
-          s
-          "the turn ran a whole extra combat phase and main phase"
-          ran
-          [ Phase.PrecombatMain,
-            Phase.Combat CombatStep.BeginningOfCombat,
-            Phase.Combat CombatStep.DeclareAttackers,
-            Phase.Combat CombatStep.DeclareBlockers,
-            Phase.Combat CombatStep.CombatDamage,
-            Phase.Combat CombatStep.EndOfCombat,
-            Phase.PostcombatMain,
-            Phase.Combat CombatStep.BeginningOfCombat,
-            Phase.Combat CombatStep.DeclareAttackers,
-            Phase.Combat CombatStep.DeclareBlockers,
-            Phase.Combat CombatStep.CombatDamage,
-            Phase.Combat CombatStep.EndOfCombat,
-            Phase.PostcombatMain,
-            Phase.Ending EndingStep.EndStep,
-            Phase.Ending EndingStep.Cleanup
-          ]
-        Spec.assertEqWith s "bob took 2 in each of the two combats" (S.lifeOf S.bob played) (Just 16)
-  Spec.it s "CR 500.8 Aurelia's second attack adds no third combat phase" $ do
-    -- "For the first time each turn" is load-bearing: without it Aurelia
-    -- attacks in the phase she added, adds another, and the turn never ends.
-    aurelia <- S.printingOf s registry "Aurelia, the Warleader"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, _, _) = S.combatBoardOf [aurelia, piker] []
-        (played, ran) = runTurn (S.attackTo S.bob) gs
-    Spec.assertEqWith
-      s
-      "exactly two combat phases, and the second adds nothing"
-      ran
-      [ Phase.Combat CombatStep.DeclareAttackers,
-        Phase.Combat CombatStep.DeclareBlockers,
-        Phase.Combat CombatStep.CombatDamage,
-        Phase.Combat CombatStep.EndOfCombat,
-        Phase.Combat CombatStep.BeginningOfCombat,
-        Phase.Combat CombatStep.DeclareAttackers,
-        Phase.Combat CombatStep.DeclareBlockers,
-        Phase.Combat CombatStep.CombatDamage,
-        Phase.Combat CombatStep.EndOfCombat,
-        Phase.PostcombatMain,
-        Phase.Ending EndingStep.EndStep,
-        Phase.Ending EndingStep.Cleanup
-      ]
-    -- 3 + 2 in each of the two combats.
-    Spec.assertEqWith s "bob took both combats" (S.lifeOf S.bob played) (Just 10)
-  Spec.it s "CR 603.7b whole card: Full Throttle's delayed trigger fires at EVERY combat this turn" $ do
-    -- The falsifier for CR 603.7b's one shot. "At the beginning of each
-    -- combat this turn" is a STATED duration, so the ability stays armed and
-    -- fires at all three of the turn's beginning of combat steps -- the two
-    -- it added and the turn's own. Under the old store it would fire once,
-    -- the Piker would stay tapped from its first attack (CR 508.1f), and bob
-    -- would take 2 instead of 6.
-    mountain <- S.printingOf s registry "Mountain"
-    throttle <- S.printingOf s registry "Full Throttle"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, spell, _) = throttleBoard mountain throttle piker
-        (played, ran) = runTurn (S.attackTo S.bob) (castAndResolve spell gs)
-        combatPhase = Turn.expandExtraPhase ExtraPhase.ExtraCombat
-    Spec.assertEqWith
-      s
-      "three whole combat phases ran"
-      ran
-      ( [Phase.PrecombatMain]
-          <> concat (replicate 3 (Foldable.toList combatPhase))
-          <> [Phase.PostcombatMain, Phase.Ending EndingStep.EndStep, Phase.Ending EndingStep.Cleanup]
-      )
-    -- The Piker attacked in every one of them, which it could only do if the
-    -- delayed ability untapped it before each -- and it found it by
-    -- Filter.DeclaredThisTurn Attacked, since CR 511.3 had cleared the combat record.
-    Spec.assertEqWith s "bob took 2 in each of the three combats" (S.lifeOf S.bob played) (Just 14)
-    -- CR 514.2 ends the stated duration, so nothing is left armed.
-    Spec.assertEqWith s "and the store is empty by the end of the turn" (Seq.length (StoredEffects.delayedTriggers (GameState.stored played))) 0
 
 -- Aim every target slot at one player. Time Warp's slot is Pool.Players, so a
 -- recipient tagged for any other pool is not in its legal set at all.
@@ -790,31 +638,6 @@ extraTurnSpec s registry = Spec.describe s "ExtraTurn" $ do
           (turnTakers 3 resolved)
           [S.bob, S.bob, S.alice]
       _ -> Spec.assertFailure s "warpBoard should deal exactly one Time Warp"
-  -- THE PROVING CASE for the last sentence of CR 500.7: "the most
-  -- recently created turn will be taken first." Two Time Warps resolve
-  -- in alice's turn, the first naming BOB and the second naming ALICE,
-  -- so alice's turn is the more recent one and goes first.
-  --
-  -- Discriminating in both directions, which is why the two are aimed
-  -- this way round rather than the other: a QUEUE would deal bob's turn
-  -- out first and give [bob, alice, bob, alice] -- which is also exactly
-  -- what an engine with NO extra turns at all produces, since the
-  -- seating order alternates. Only the stack reading answers alice
-  -- first.
-  Spec.it s "CR 500.7 two extra turns are a stack: most recently created first" $ do
-    (gs, held) <- boardOf 2
-    case held of
-      [first_, second] -> do
-        let resolved =
-              castAndResolveWith (aimPlayer S.alice) second $
-                castAndResolveWith (aimPlayer S.bob) first_ gs
-        Spec.assertEqWith s "pending, most recent at the head" (takersOf resolved) [S.alice, S.bob]
-        Spec.assertEqWith
-          s
-          "alice's extra turn, then bob's, then bob's ordinary one"
-          (turnTakers 4 resolved)
-          [S.alice, S.bob, S.bob, S.alice]
-      _ -> Spec.assertFailure s "warpBoard should deal exactly two Time Warps"
 
 -- Run `n` whole turns. `runTurn` stops at the handoff, so the board it hands
 -- back is positioned AT the next turn's untap step with that step not yet run --
@@ -848,7 +671,7 @@ fortuneBoard island mountain fortune warp piker =
 -- the same spell created, through Final Fortune ({R}{R} Instant, "Take an extra
 -- turn after this one. At the beginning of that turn's end step, you lose the
 -- game.") and Chance for Glory, which adds indestructible to the same text.
-thatTurnSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+thatTurnSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 thatTurnSpec s registry = Spec.describe s "ThatExtraTurn" $ do
   let boardOf = do
         island <- S.printingOf s registry "Island"
@@ -866,20 +689,6 @@ thatTurnSpec s registry = Spec.describe s "ThatExtraTurn" $ do
     Spec.assertEqWith s "the extra turn is turn 2, and alice's" (TurnRegisters.turnNumber (GameState.turn atExtra), TurnRegisters.activePlayer (GameState.turn atExtra)) (2, S.alice)
     Spec.assertEqWith s "alice lost during it" (Game.stillPlaying afterExtra) [S.bob]
     Spec.assertEqWith s "at its end step" (TurnRegisters.phase (GameState.turn afterExtra)) (Phase.Ending EndingStep.EndStep)
-  -- THE PROVING CASE. Final Fortune creates extra turn A; Time Warp, cast
-  -- after it in the same turn, creates extra turn B, which CR 500.7 takes
-  -- first. "That turn" is A: a "your next turn" reading would settle on B
-  -- and lose one turn early.
-  Spec.it s "CR 500.7 the loss waits for Final Fortune's own extra turn, not a later-created one" $ do
-    (gs, fortune, warp) <- boardOf
-    let resolved = castAndResolveWith (aimPlayer S.alice) warp (castAndResolve fortune gs)
-        atWarpTurn = runTurns 1 resolved
-        atFortuneTurn = runTurns 1 atWarpTurn
-        afterFortuneTurn = runTurns 1 atFortuneTurn
-    Spec.assertEqWith s "Time Warp's turn is turn 2, and alice's" (TurnRegisters.turnNumber (GameState.turn atWarpTurn), TurnRegisters.activePlayer (GameState.turn atWarpTurn)) (2, S.alice)
-    Spec.assertBool s (elem S.alice (Game.stillPlaying atFortuneTurn)) "alice survives Time Warp's turn, end step and all"
-    Spec.assertEqWith s "Final Fortune's is turn 3, and alice's" (TurnRegisters.turnNumber (GameState.turn atFortuneTurn), TurnRegisters.activePlayer (GameState.turn atFortuneTurn)) (3, S.alice)
-    Spec.assertEqWith s "and alice loses at its end step" (Game.stillPlaying afterFortuneTurn) [S.bob]
 
 -- Casts the first castable spell offered and passes otherwise, deferring every
 -- other prompt to S.identityAnswer. This is the CR 725.1f discriminator: under a
@@ -896,12 +705,6 @@ castingFirst p = case p of
           h : _ -> h
           [] -> Action.Pass
   _ -> S.identityAnswer p
-
--- The objects in one player's zone, by the name of the card each is a copy of --
--- Nothing for an object that is a copy of no card, which is how a stray ability
--- filed into a zone shows up rather than throwing.
-namesIn :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [Maybe CardName.CardName]
-namesIn zone pid gs = fmap (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zoneMembers zone pid gs)
 
 -- alice in her precombat main phase with priority, nine untapped Islands (Time
 -- Stop's {4}{U}{U} and Divination's {2}{U} together), a Sinister Gnarlbark, and
@@ -998,30 +801,6 @@ endTurnSpec s registry = Spec.describe s "EndTheTurn" $ do
     ((gs, _, divine), _, _) <- board
     let after = fst (runTurn castingFirst gs)
     Spec.assertEqWith s "alice's Divination is still in her hand" (fmap Object.zone (Game.lookupObject divine after)) (Just Zone.Hand)
-  -- CR 725.1a, through Ultima ({3}{W}{W} Sorcery, "Destroy all artifacts and
-  -- creatures. End the turn."): Doomed Traveler's dies ability triggers during the
-  -- first sentence and is still pending when the second begins, so it ceases to
-  -- exist and no Spirit is ever made.
-  Spec.it s "CR 725.1a a trigger pending when the turn ends ceases to exist" $ do
-    plains <- S.printingOf s registry "Plains"
-    ultima <- S.printingOf s registry "Ultima"
-    traveler <- S.printingOf s registry "Doomed Traveler"
-    let (_, gs1) = S.addPermanent traveler S.alice (S.landsInPlay plains 5)
-        (_, gs2) = S.addHandCard ultima S.alice gs1
-        staged =
-          gs2
-            { GameState.turn =
-                (GameState.turn gs2)
-                  { TurnRegisters.activePlayer = S.alice,
-                    TurnRegisters.priority = Just S.alice,
-                    TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.remaining = afterPrecombatMain
-                  }
-            }
-        after = fst (runTurn castingFirst staged)
-    Spec.assertEqWith s "the turn ended" (TurnRegisters.turnNumber (GameState.turn after)) (TurnRegisters.turnNumber (GameState.turn staged) + 1)
-    Spec.assertEqWith s "Doomed Traveler died" (namesIn Zone.Graveyard S.alice after) [Just (S.printingName traveler)]
-    Spec.assertEqWith s "alice controls no Spirit token" (namesIn Zone.Battlefield S.alice after) (replicate 5 (Just (S.printingName plains)))
 
 -- alice, active and mid-combat at the DECLARE BLOCKERS step with her Goblin
 -- Piker already attacking, holding Mandate of Peace ({1}{W} Instant, "Cast this
@@ -1258,7 +1037,7 @@ spec s registry = Spec.describe s "Parun.Engine.Turn" $ do
   turnSpec s
   turnDataSpec s
   skipSpec s registry
-  extraPhaseSpec s registry
+  extraPhaseSpec s
   extraTurnSpec s registry
   thatTurnSpec s registry
   endTurnSpec s registry
