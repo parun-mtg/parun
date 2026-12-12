@@ -2229,7 +2229,7 @@ switchBlockers first second gs =
 -- if it wasn't a blocking creature at that time" is met and both of CR 509.1i's
 -- grouped events are recorded -- which is how rule 509.3e's blocker-side forms
 -- see a creature that now blocks a different number, or a different quality,
--- of attackers. Parun.CombatCostSpec's ExchangeBlocks group is the proof.
+-- of attackers. the Jarkeld scenarios in data/scenarios/combat-cost are the proof.
 --
 -- The GATE is the printed "if each of those creatures could block all creatures
 -- that the other is blocking", all or nothing: CR 509.1b's pairwise
@@ -2931,8 +2931,8 @@ attemptAttackDeclaration perform pid asked forced rejected = do
           -- Siren's lured creature at a planeswalker), and every legal declaration
           -- stays reachable, since its own announcements complete each other. A set
           -- of creatures with no legal declaration keeps the whole list, and the
-          -- rewind below. ProtocolSpec's and CombatCostSpec's Alluring Siren cases
-          -- are the proof.
+          -- rewind below. ProtocolSpec's Alluring Siren cases and
+          -- data/scenarios/combat-cost's Siren scenarios are the proof.
           let announceFrom earlier pending = case pending of
                 [] -> pure (reverse earlier)
                 oid : later -> do
@@ -3720,8 +3720,8 @@ reselectAttack kinds chooser oid = do
 -- attackers CR 506.3e leaves it able to block -- those attacking its controller,
 -- a planeswalker they control or a battle they protect -- and elided at one
 -- candidate; with none it enters unblocking, CR 506.3e's no-op.
--- Parun.CombatCostSpec's Synthetic Sudden Interposition case proves the prompt
--- and its filter.
+-- data/scenarios/combat-cost's Synthetic Sudden Interposition scenario proves
+-- the prompt and its filter.
 --
 -- putOntoBattlefieldAttacking's twin, and its difference from
 -- attemptBlockDeclaration is the same shape as that function's from

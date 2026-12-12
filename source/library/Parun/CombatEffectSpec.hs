@@ -66,12 +66,6 @@ import qualified Parun.Types.Zone as Zone
 -- The helpers below are duplicated from Parun.CombatSpec rather than hoisted into
 -- Parun.Support, which every spec in the tree imports and so rebuilds.
 
--- The ATTACKING creatures (CR 508.1k), which since #2024 is a different question
--- from Combat.declaredAttackers -- CR 506.4 removal ends one and leaves the
--- other standing.
-attackersOf :: GameState.GameState -> [ObjectId.ObjectId]
-attackersOf gs = Map.keys (Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs)))
-
 tapStateOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe TapState.TapState
 tapStateOf oid gs = fmap Object.tapped (Game.lookupObject oid gs)
 
@@ -81,12 +75,6 @@ attacking mine theirs =
   let (gs, ours, yours) = S.combatBoardOf mine theirs
       after = snd (Engine.runGamePure S.aggressiveAnswer gs (Combat.declareAttackers S.manaPerformer S.alice))
    in (after, ours, yours)
-
--- Any printings at all onto `who`'s battlefield, on a board that already exists.
--- S.addPermanent is any-printing rather than creature-only, which is how
--- landSubtypeStripSpec below reaches an enchantment.
-withPermanents :: PlayerId.PlayerId -> [Printing.Printing] -> GameState.GameState -> GameState.GameState
-withPermanents who ps gs = List.foldl' (\g p -> snd (S.addPermanent p who g)) gs ps
 
 -- An attacking board with a Lure attached to the first attacker.
 luring :: Printing.Printing -> [Printing.Printing] -> [Printing.Printing] -> (GameState.GameState, [ObjectId.ObjectId], [ObjectId.ObjectId])

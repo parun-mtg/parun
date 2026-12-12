@@ -117,7 +117,7 @@ data TriggerCondition
     -- False Orders), Effect.BecomesBlocked
     -- (Curtain of Light) and a creature put onto the battlefield blocking (CR
     -- 509.4; Flash Foliage, Aetherplasm). The data/scenarios/combat-cost Jarkeld
-    -- scenarios, Parun.CombatCostSpec's ExchangeBlocks and PutOntoBattlefieldBlocking groups,
+    -- scenarios, the cr-509-3d scenarios there,
     -- Parun.KeywordTriggerSpec's SelfBlocksOneOrMore and
     -- CreatureBecomesBlockedByAtLeast groups, data/scenarios/false-orders/ and
     -- data/scenarios/keyword-trigger/ are the proof.
