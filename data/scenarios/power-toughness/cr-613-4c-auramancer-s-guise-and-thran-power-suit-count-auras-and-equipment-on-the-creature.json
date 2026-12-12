@@ -1,0 +1,89 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          },
+          {
+            "attached": "giant",
+            "card": "Auramancer's Guise",
+            "label": "guise"
+          },
+          {
+            "attached": "giant",
+            "card": "Unholy Strength",
+            "label": "strength"
+          },
+          {
+            "attached": "giant",
+            "card": "Thran Power Suit",
+            "label": "suit"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.4c Auramancer's Guise counts Auras and Thran Power Suit counts Auras and Equipment on the enchanted or equipped creature",
+  "note": "The Giant carries two Auras (the Guise and Unholy Strength) and one Equipment, so the Guise's count (2) and the Suit's (3) differ: 3/3 + 4 (Guise) + 3 (Suit) + 2/+1 (Unholy Strength) = 12/11, with vigilance from the Guise and ward {2} from the Suit.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$giant",
+          "power": 12,
+          "toughness": 11
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "Vigilance"
+          },
+          "object": "$giant"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "Ward",
+            "value": {
+              "cost": {
+                "mana": [
+                  {
+                    "type": "Generic",
+                    "value": 2
+                  }
+                ]
+              }
+            }
+          },
+          "object": "$giant"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

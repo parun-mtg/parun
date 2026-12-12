@@ -1,0 +1,83 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Bruenor Battlehammer",
+            "label": "bruenor"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          },
+          {
+            "attached": "piker",
+            "card": "Golem-Skin Gauntlets",
+            "label": "gauntlets"
+          },
+          {
+            "attached": "piker",
+            "card": "Bonesplitter",
+            "label": "split"
+          },
+          {
+            "attached": "bruenor",
+            "card": "Bonesplitter",
+            "label": "own"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.4c Bruenor Battlehammer and Golem-Skin Gauntlets count what is attached to each creature they pump",
+  "note": "The Piker wears two Equipment and Bruenor one, so the source's count (1) and the Piker's (2) differ: Piker 2/1 + 2 (Bonesplitter) + 2 (Gauntlets) + 4 (Bruenor) = 10/1, Bruenor 5/3 + 2 + 2 = 9/3, and the unequipped Hill Giant 3/3. A read of the source's attachments would leave the Gauntlets counting nothing.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$piker",
+          "power": 10,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bruenor",
+          "power": 9,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$giant",
+          "power": 3,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
