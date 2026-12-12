@@ -207,7 +207,7 @@ ruleOfLawBoard plains ruleOfLaw =
 -- not have. Nothing dereferences it -- only PlayerEffect.CantCastMatching reads
 -- the object, and no board below carries one -- so an id no fixture mints is
 -- the honest argument. That arm is asked about a real proposal instead, through
--- Cast.castable, in Parun.SpecialActionSpec's Damping Engine cases and
+-- Cast.castable, in
 -- Parun.CastProhibitionSpec's Null Chamber ones.
 anySpellId :: ObjectId.ObjectId
 anySpellId = ObjectId.MkObjectId 999999

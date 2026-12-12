@@ -51,8 +51,8 @@ import qualified Parun.Types.Zone as Zone
 -- Read through the projection (CR 613.1f), since the ability functions in the
 -- hand and an effect may take it away there: Patriar's Humiliation's perpetual
 -- "loses all abilities" follows the card back to its owner's hand.
--- Parun.SpecialActionSpec's "CR 613.1f a Durkwood Baloth that perpetually lost
--- all abilities cannot be suspended" proves it.
+-- data/scenarios/special-action/cr-613-1f-a-durkwood-baloth-*.json
+-- proves it.
 --
 -- `offBoard` is a Projection.projectOffBoard map of `gs`, or empty to project
 -- the card afresh (#9709).

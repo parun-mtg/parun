@@ -78,8 +78,8 @@ actionCost =
 --
 -- Read through the projection (CR 613.1f), since the ability functions in the
 -- hand (CR 702.143a) and an effect may grant it there -- Dream Devourer's "each
--- nonland card in your hand without foretell has foretell". Parun.SpecialActionSpec's
--- Devourer pair proves it.
+-- nonland card in your hand without foretell has foretell". data/scenarios/special-action/cr-613-1f-a-card-in-its-controller-s-hand-*.json
+-- proves it.
 --
 -- Returns the CAST costs the keywords carry, though this module spends it only
 -- as foretell's stamp: what it answers for canForetell is "is the keyword
@@ -103,7 +103,7 @@ foretellCostsOf offBoard oid gs = case Game.cardOfHandMember oid gs of
 --     Nothing more: rule 702.143a asks for neither a main phase nor an empty
 --     stack, so this is deliberately NOT Parun.Engine.Turn.sorcerySpeedWindow,
 --     which CR 702.170a's plot and CR 116.2m's unlock both are.
---     Parun.SpecialActionSpec pairs the two boards that prove the difference.
+--     data/scenarios/special-action/cr-116-2h-foretell-is-offered-*.json proves the difference.
 --   * the {2}, as an effect changes it, is payable. An action the player
 --     cannot take is not offered, which is Parun.Engine.Action.legalActions'
 --     posture throughout. It is paid FOR the

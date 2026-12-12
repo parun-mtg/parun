@@ -2344,7 +2344,7 @@ senReboundAnswer wanted p = case p of
   _ -> takeOnly wanted p
 
 -- What this player is offered with priority in hand, the shape
--- Parun.SpecialActionSpec's Damping Engine cases use: legalActions answers for the
+-- the Damping Engine scenarios under data/scenarios/special-action/ use: legalActions answers for the
 -- player holding priority, and every seat here is asked the same question.
 offeredTo :: PlayerId.PlayerId -> GameState.GameState -> [A.Action]
 offeredTo pid gs =

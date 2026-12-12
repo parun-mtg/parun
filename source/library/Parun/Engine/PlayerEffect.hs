@@ -238,8 +238,7 @@ applies pid controller gs affected =
 -- undeterminable without one but for the whole table -- reading the PROJECTED
 -- controller (CR 613.1b layer 2). A player controlling nothing still has a row, so on an empty board Damping
 -- Engine's strict lead names nobody rather than an arbitrary seat.
--- Parun.SpecialActionSpec's "CR 801.11 at range 1 Damping Engine ranks only the
--- players in its controller's range" proves the range.
+-- data/scenarios/special-action/cr-801-11-damping-engine-*.json proves the range.
 leaders :: Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> GameState.GameState -> Superlative.Superlative -> Maybe [PlayerId.PlayerId]
 leaders reach perspective gs leading =
   let grants = Projection.controlGrants gs
@@ -517,8 +516,8 @@ ownActivationRows pid oid gs =
 -- reason that walk is shared: `applying` has already dropped the rows this
 -- player's own ignore suppresses, so asking it would make the offer disappear the
 -- moment it was taken. CR 116.2d forbids no repeat -- paying again spends the cost
--- again and changes nothing else -- and Parun.SpecialActionSpec's answerer relies
--- on the offer standing.
+-- again and changes nothing else -- and the Damping Engine scenarios under
+-- data/scenarios/special-action/ rely on the offer standing.
 --
 -- The SOURCE **and** the ability's name, which is CR 116.2d's own grain -- "the
 -- effect from that ability". A permanent's other abilities do not make the offer:
