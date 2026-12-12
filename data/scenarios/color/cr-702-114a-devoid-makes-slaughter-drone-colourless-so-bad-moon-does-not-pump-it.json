@@ -1,0 +1,71 @@
+{
+  "description": "CR 702.114a devoid makes an object colourless despite a black mana cost, so Bad Moon's black creatures do not include it",
+  "note": "Slaughter Drone's cost is {1}{B}. A colours-from-mana-cost reading leaves it black, reads it as Bad Moon's 'black creature' and makes it 3/3; the Rats, in the same board, show Bad Moon itself is on.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Bad Moon",
+            "ready": true
+          },
+          {
+            "card": "Slaughter Drone",
+            "label": "drone",
+            "ready": true
+          },
+          {
+            "card": "Typhoid Rats",
+            "label": "rats",
+            "ready": true
+          }
+        ],
+        "hand": []
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Colors",
+          "object": "$drone",
+          "is": []
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "PowerToughness": {
+          "object": "$drone",
+          "power": 2,
+          "toughness": 2
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "PowerToughness": {
+          "object": "$rats",
+          "power": 2,
+          "toughness": 2
+        }
+      }
+    }
+  ]
+}

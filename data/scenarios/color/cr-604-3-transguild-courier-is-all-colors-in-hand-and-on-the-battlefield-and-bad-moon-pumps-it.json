@@ -1,0 +1,83 @@
+{
+  "description": "CR 604.3 Transguild Courier's characteristic-defining ability makes it all colors in every zone, so Bad Moon pumps it",
+  "note": "One Courier in hand and one on the battlefield, since a colour is read in each zone; despite the {4} cost, both are all five colours.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Bad Moon",
+            "ready": true
+          },
+          {
+            "card": "Transguild Courier",
+            "label": "courier",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Transguild Courier",
+            "label": "handcourier"
+          }
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Colors",
+          "object": "$handcourier",
+          "is": [
+            "White",
+            "Blue",
+            "Black",
+            "Red",
+            "Green"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Colors",
+          "object": "$courier",
+          "is": [
+            "White",
+            "Blue",
+            "Black",
+            "Red",
+            "Green"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "PowerToughness": {
+          "object": "$courier",
+          "power": 4,
+          "toughness": 4
+        }
+      }
+    }
+  ]
+}

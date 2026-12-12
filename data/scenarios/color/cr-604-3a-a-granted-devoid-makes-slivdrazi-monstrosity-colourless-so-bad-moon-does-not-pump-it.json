@@ -1,0 +1,54 @@
+{
+  "description": "CR 702.114a Slivdrazi Monstrosity's own granted devoid makes it colourless despite its five-colour cost, so Bad Moon does not pump it",
+  "note": "The grant is an ordinary layer-5 effect, not a CDA (CR 604.3a); the {B} in its cost would otherwise make the 8/8 a 9/9. cr-613-7a's two granted-devoid scenarios pin its place in timestamp order.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Bad Moon",
+            "ready": true
+          },
+          {
+            "card": "Slivdrazi Monstrosity",
+            "label": "sliv",
+            "ready": true
+          }
+        ],
+        "hand": []
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Colors",
+          "object": "$sliv",
+          "is": []
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "PowerToughness": {
+          "object": "$sliv",
+          "power": 8,
+          "toughness": 8
+        }
+      }
+    }
+  ]
+}
