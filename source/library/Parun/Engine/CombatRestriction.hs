@@ -1309,8 +1309,10 @@ cantBeBlockedBy reaching defending blockers attackers gs =
 -- A gate naming the defending player is read per ATTACKER, at the player it is
 -- attacking (CR 508.5 / 805.10e), not at the blocker's controller: the two
 -- differ once a teammate's creature blocks under the shared team turns option
--- (CR 805.10d), or once a block is switched. Parun.CombatSpec's
--- DefendingPlayerOfBlockGate group is the proof.
+-- (CR 805.10d), or once a block is switched.
+-- data/scenarios/combat/cr-508-5-a-blocker-general-jarkeld-switches-onto-graxiplon-reads-its-gate-at-carol-whom-it.json
+-- and cr-805-10e-a-teammate-s-block-reads-graxiplon-s-gate-at-dave-whom-it-attacks.json
+-- are the proof.
 --
 -- `reaching` is the pairs a permission lets block as though the blocker had
 -- reach (Parun.Engine.RulePermission.blockWaived): CR 609.4 reads the blocker
