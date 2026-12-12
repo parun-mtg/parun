@@ -1,0 +1,79 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          },
+          {
+            "attached": "piker",
+            "card": "Bonesplitter",
+            "counters": [
+              {
+                "key": {
+                  "type": "Hone"
+                },
+                "value": 2
+              }
+            ],
+            "label": "honed"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bare",
+            "ready": true
+          },
+          {
+            "card": "Bonesplitter",
+            "counters": [
+              {
+                "key": {
+                  "type": "Hone"
+                },
+                "value": 2
+              }
+            ],
+            "label": "loose"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 122.1j two hone counters on an equipping Bonesplitter give the equipped creature +2/+0",
+  "note": "The Piker is 2 printed + 2 from Bonesplitter + 2 from the counters; toughness is untouched. The same counters on an unattached Bonesplitter reach nothing: the second Piker stays at its printed 2.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$piker",
+          "power": 6,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bare",
+          "power": 2,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
