@@ -30,4 +30,6 @@ data Trait
     LandType
   | -- | CR 205.2a: a card type, among the named ones where they are named (Gauntlets of Chaos's "one of those types").
     CardType (Maybe (Set.Set CardType.CardType))
+  | -- | CR 202.3: a mana value (Thought Prison).
+    ManaValue
   deriving (Eq, Ord, Show)

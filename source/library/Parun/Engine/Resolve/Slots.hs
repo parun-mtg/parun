@@ -1632,7 +1632,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- And a DEFINITION too, on top of the slots the coin count reads.
   Effect.FlipCoin flipCoin -> case FlipCoin.count flipCoin of
     FlipCount.Coins coins -> quantitySlots coins
-    FlipCount.UntilLoss -> Map.empty
+    FlipCount.UntilLoss {} -> Map.empty
   -- The slots the turn count reads (Ral Zarek's tally of heads).
   Effect.TakeExtraTurn takeExtraTurn -> quantitySlots (TakeExtraTurn.count takeExtraTurn)
   Effect.ShuffleIntoLibrary {} -> Map.empty
@@ -2543,7 +2543,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.RollDie rollDie -> Quantity.slotsAreExhaustive (RollDie.count rollDie) && all Quantity.slotsAreExhaustive (RollDie.modifier rollDie)
   Effect.FlipCoin flipCoin -> case FlipCoin.count flipCoin of
     FlipCount.Coins coins -> Quantity.slotsAreExhaustive coins
-    FlipCount.UntilLoss -> True
+    FlipCount.UntilLoss {} -> True
   Effect.TakeExtraTurn takeExtraTurn -> Quantity.slotsAreExhaustive (TakeExtraTurn.count takeExtraTurn)
   Effect.ShuffleIntoLibrary {} -> True
   Effect.Ante {} -> True
@@ -2834,7 +2834,7 @@ hasRead wanted =
         -- caster announced (Flock of Rabid Sheep's "flip X coins").
         Effect.FlipCoin flipCoin -> case FlipCoin.count flipCoin of
           FlipCount.Coins coins -> Quantity.hasRead wanted coins
-          FlipCount.UntilLoss -> False
+          FlipCount.UntilLoss {} -> False
         -- The number of turns is an ordinary Quantity too.
         Effect.TakeExtraTurn takeExtraTurn -> Quantity.hasRead wanted (TakeExtraTurn.count takeExtraTurn)
         Effect.ShuffleIntoLibrary {} -> False

@@ -321,6 +321,7 @@ import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.FlipCount as FlipCount
+import qualified Parun.Types.FlipStop as FlipStop
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.ForbidAttack as ForbidAttack
@@ -6317,7 +6318,7 @@ effectFilters effect = case effect of
   -- CR 706.2's modifier is a Quantity, so its filters are reachable here.
   Effect.RollDie rollDie -> frame Unframed (quantityFilters (RollDie.count rollDie) <> foldMap quantityFilters (RollDie.modifier rollDie))
   -- CR 705.1's number of coins is a Quantity, so its filters are reachable here.
-  Effect.FlipCoin flipCoin -> frame Unframed (case FlipCoin.count flipCoin of FlipCount.Coins coins -> quantityFilters coins; FlipCount.UntilLoss -> []) <> foldMap (frame SourceHostFramed . objectRefFilters) (FlipCoin.each flipCoin)
+  Effect.FlipCoin flipCoin -> frame Unframed (case FlipCoin.count flipCoin of FlipCount.Coins coins -> quantityFilters coins; FlipCount.UntilLoss {} -> []) <> foldMap (frame SourceHostFramed . objectRefFilters) (FlipCoin.each flipCoin)
   -- CR 500.7's number of turns is a Quantity, so its filters are reachable here.
   Effect.TakeExtraTurn takeExtraTurn -> frame Unframed (quantityFilters (TakeExtraTurn.count takeExtraTurn))
   Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary _ ref _) -> frame SourceHostFramed (objectRefFilters ref)
@@ -7389,7 +7390,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           pure flipCoin
     Spec.assertBool s (not (null flips) && not (any (offends . Effect.FlipCoin) flips)) "the real Rakdos, the Showstopper is accepted"
     Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.count = FlipCount.Coins (Quantity.Type.Literal 2)})) flips) "two coins an object are rejected"
-    Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.count = FlipCount.UntilLoss})) flips) "coins an object until a loss are rejected"
+    Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.count = FlipCount.UntilLoss FlipStop.AtLoss})) flips) "coins an object until a loss are rejected"
     Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.flipper = PlayerRef.Relative PlayerRelation.AnyPlayer})) flips) "several flippers are rejected"
   -- Parun.Types.FlipCount's UntilLoss stops at CR 705.2's lost flip, which a
   -- flip read for its faces never has. No printed card writes one, nor an
@@ -7397,14 +7398,17 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- 2026-11-30).
   Spec.it s "an until-loss coin flip is a win/lose flip by its controller" $ do
     let offends effect = case effect of
-          Effect.FlipCoin flipCoin -> FlipCoin.count flipCoin == FlipCount.UntilLoss && (FlipCoin.reading flipCoin /= CoinReading.Wins || FlipCoin.flipper flipCoin /= FlipCoin.defaultFlipper)
+          Effect.FlipCoin flipCoin -> untilLoss (FlipCoin.count flipCoin) && (FlipCoin.reading flipCoin /= CoinReading.Wins || FlipCoin.flipper flipCoin /= FlipCoin.defaultFlipper)
           _ -> False
+        untilLoss count = case count of
+          FlipCount.UntilLoss {} -> True
+          FlipCount.Coins {} -> False
         offenders = fmap fst (filter (any (any offends . surveyedAuthoredEffects) . snd) pool)
     Spec.assertEqWith s "no card flips for faces, or by another player, until a loss" (fmap (S.nameOf . Printing.card) offenders) []
     march <- S.printingOf s registry "Mirror March"
     let flips = do
           Effect.FlipCoin flipCoin <- cardAuthoredEffects (S.combinedFace march)
-          Monad.guard (FlipCoin.count flipCoin == FlipCount.UntilLoss)
+          Monad.guard (untilLoss (FlipCoin.count flipCoin))
           pure flipCoin
     Spec.assertBool s (not (null flips) && not (any (offends . Effect.FlipCoin) flips)) "the real Mirror March is accepted"
     Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.reading = CoinReading.Heads})) flips) "an until-loss flip for faces is rejected"

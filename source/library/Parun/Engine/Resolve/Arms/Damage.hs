@@ -102,6 +102,7 @@ import qualified Parun.Types.Fight as Fight
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.FlipCount as FlipCount
+import qualified Parun.Types.FlipStop as FlipStop
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -127,6 +128,7 @@ import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.PastRoll as PastRoll
 import qualified Parun.Types.PermanentActed as PermanentActed
@@ -2026,7 +2028,7 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
         Just objects -> Just (List.genericLength objects)
         Nothing -> case FlipCoin.count flipCoin of
           FlipCount.Coins quantity -> Just (Integer.toNaturalSaturating (Maybe.fromMaybe 0 (Quantity.evaluateFor viewOf context gs resolving source quantity)))
-          FlipCount.UntilLoss -> Nothing
+          FlipCount.UntilLoss {} -> Nothing
   -- CR 705.3's statements, read once per flipper for a fixed number of coins
   -- rather than per coin -- Parun.Engine.Coin.statementsFor says why Edgar's
   -- "the first time you flip one or more coins each turn" makes that the
@@ -2048,11 +2050,23 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
         Just coins -> do
           statements <- Coin.statementsFor (Just flipper)
           traverse (const (flipOnce flipper statements)) [1 .. coins]
-        Nothing -> untilLost flipper
-      untilLost flipper = do
+        Nothing -> untilLost flipper 0
+      -- CR 608.2d: Fiery Gambit's "or choose to stop flipping" is asked after
+      -- each WON flip, before the next coin; a lost flip ends the flipping
+      -- with nothing to ask. Parun.Types.FlipStop's AtLoss asks nothing.
+      untilLost flipper wins = do
         statements <- Coin.statementsFor (Just flipper)
         won <- flipOnce flipper statements
-        if won then (won :) <$> untilLost flipper else pure [won]
+        if won
+          then do
+            again <- case FlipCoin.count flipCoin of
+              FlipCount.UntilLoss FlipStop.AtLossOrChoice -> do
+                gs' <- State.get
+                fmap (== OptionalDecision.Exercises) (Game.choose (Prompt.ChooseRepeat (Decide.deciderFor flipper gs') flipper resolving (wins + 1)))
+              FlipCount.UntilLoss FlipStop.AtLoss -> pure True
+              FlipCount.Coins {} -> pure True
+            if again then (won :) <$> untilLost flipper (wins + 1) else pure [won]
+          else pure [won]
       flipOnce flipper statements = case FlipCoin.reading flipCoin of
         -- CR 705.2's win/lose flip, whole: the call, the flip, the
         -- comparison and the CR 705.1 event all belong to

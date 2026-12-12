@@ -5127,6 +5127,8 @@ traitReads trait = case trait of
   Trait.CreatureType -> Set.singleton Subtypes
   Trait.LandType -> Set.singleton Subtypes
   Trait.CardType _ -> Set.singleton Types
+  -- Measure.ManaValue's reading, and for its reason.
+  Trait.ManaValue -> Set.empty
 
 -- Which aspects a Filter reads. Exhaustive on purpose: a new Filter arm reading
 -- a projected characteristic must be classified here, or CR 613.8a would

@@ -1054,8 +1054,9 @@ data Prompt r where
   -- shape over the loop's own member type. Answers as
   -- Response.ChoseLoopMembers.
   ChooseLoopMembers :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> LoopMembers.LoopMembers -> [Recipient.Recipient] -> Prompt (Set.Set Recipient.Recipient)
-  -- | CR 608.2d: whether an Effect.Repeat runs its body again; the Natural is how
-  -- many times it has run, so two asks of one loop differ. Answers as
+  -- | CR 608.2d: whether an Effect.Repeat runs its body again, or an until-loss
+  -- FlipCoin that may stop flips again; the Natural is how many times it has
+  -- run or been won, so two asks of one loop differ. Answers as
   -- Response.ChoseRepeat.
   ChooseRepeat :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Natural -> Prompt OptionalDecision.OptionalDecision
   -- | CR 615.5 / 608.2d: whether a shield's optional additional effect, whose
