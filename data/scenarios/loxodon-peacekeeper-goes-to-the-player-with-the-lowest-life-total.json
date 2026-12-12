@@ -101,7 +101,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 613.2, 702.2: at alice's upkeep the lone player with the lowest life total gains control of Loxodon Peacekeeper",
+  "description": "CR 613.1b, 608.2d: at alice's upkeep the lone player with the lowest life total gains control of Loxodon Peacekeeper",
   "timeline": [
     {
       "do": "Pass",

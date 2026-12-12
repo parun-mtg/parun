@@ -98,7 +98,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.2, 110.2a: at alice's end step a target opponent gains control of Jinxed Choker and puts a charge counter on it, and it burns that player on their upkeep",
+  "description": "CR 613.1b, 603.2: at alice's end step a target opponent gains control of Jinxed Choker and puts a charge counter on it, and it burns that player on their upkeep",
   "timeline": [
     {
       "do": {
