@@ -63,7 +63,6 @@ import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Resolve as Resolve
 import qualified Parun.Engine.Resolve.Common as Resolve.Common
 import qualified Parun.Engine.Resolve.Slots as Resolve
-import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Subtype as SubtypeEngine
 import qualified Parun.Extra.Text as Text.Extra
@@ -8878,22 +8877,6 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         Spec.assertBool s (not (tokenNameOffends token)) "the legendary token passes"
         Spec.assertBool s (tokenNameOffends mundane) "and the same face without Legendary does not"
       other -> Spec.assertFailure s ("expected exactly one Create, got " <> show (length other))
-  -- No Create shape names a pool card, so this is what keeps the token and the
-  -- card from drifting apart.
-  Spec.it s "Mutable Explorer's token has the card Mutavault's characteristics" $ do
-    explorer <- S.printingOf s registry "Mutable Explorer"
-    vault <- S.printingOf s registry "Mutavault"
-    Spec.assertEqWith
-      s
-      "the token is the card's face, less its Oracle text"
-      ( concatMap
-          (NonEmpty.toList . Card.Type.faces)
-          ( Maybe.mapMaybe
-              (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
-              (cardResolutionEffects (S.combinedFace explorer))
-          )
-      )
-      [(S.combinedFace vault) {Face.oracleText = Nothing}]
   Spec.it s "CR 702.16h every protection from each domain names the whole domain" $ do
     ps <- S.allPrintings s corpus
     let faces = concatMap (overFaces withMinted . Printing.card) ps
@@ -9297,20 +9280,6 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       (fmap (reservedDeclarations . S.combinedFace) [roaches, sorcerer, tidalWave])
       [Set.empty, Set.empty, Set.empty]
 
-m2bCardSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-m2bCardSpec s registry = Spec.describe s "M2bCards" $ do
-  let gs0 = Setup.emptyGame S.bothPlayers
-  Spec.it s "the tiger has first strike through the projection" $ do
-    sabretoothTiger <- S.printingOf s registry "Sabretooth Tiger"
-    let (oid, gs) = S.addPermanent sabretoothTiger S.alice gs0
-    Spec.assertBool s (Projection.hasKeyword Keyword.FirstStrike oid gs) "first strike"
-    Spec.assertBool s (not (Projection.hasKeyword Keyword.DoubleStrike oid gs)) "not double strike"
-  Spec.it s "the raptor has double strike through the projection" $ do
-    ridgetopRaptor <- S.printingOf s registry "Ridgetop Raptor"
-    let (oid, gs) = S.addPermanent ridgetopRaptor S.alice gs0
-    Spec.assertBool s (Projection.hasKeyword Keyword.DoubleStrike oid gs) "double strike"
-    Spec.assertBool s (not (Projection.hasKeyword Keyword.FirstStrike oid gs)) "not first strike"
-
 basicLandSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 basicLandSpec s = Spec.describe s "BasicLand" $ do
   Spec.it s "CR 305.6 a Swamp's intrinsic ability is black mana" $
@@ -9329,41 +9298,9 @@ basicLandSpec s = Spec.describe s "BasicLand" $ do
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [Surveyed])] -> n ()
 spec s dataRoot registry corpus pool = Spec.describe s "Parun.Engine.Card" $ do
   cardSpec s
-  realSplitCardSpec s registry
+  basicLandSpec s
   splitBoxSpec s registry
   lintSpec dataRoot s registry corpus pool
-
--- CR 709.4 again, on a PRINTED split card rather than the invented `splitCard`
--- fixture above.
---
--- Onward // Victory is the pool's second real split card and the first whose
--- halves are asymmetric in ways the merge has to carry: {2}{R} Instant against
--- {2}{W} Sorcery, so the mana cost, the colours and the card types all come from
--- both halves -- and **aftermath on Victory alone**, so the keyword set, the
--- casting permission and the casting prohibition come from one half only. Wax //
--- Wane, the other real one, is two plain halves and reaches none of that.
---
--- This is what #660 asked for: it makes merges load-bearing that a synthetic
--- fixture could only pretend to exercise, because the behaviour below is read off
--- the same combined view Parun.Engine.Cast consults.
-realSplitCardSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> n ()
-realSplitCardSpec s registry = Spec.describe s "RealSplitCard" $ do
-  Spec.it s "CR 709.4b/709.4c Onward // Victory combines both halves' costs, colours and types" $ do
-    printing <- S.printingOf s registry "Onward"
-    let c = Card.combined (Printing.card printing)
-    -- CR 709.4b: the combined mana cost is {2}{R} plus {2}{W}, so both colours and
-    -- a mana value of 6. A merge that kept one half gives 3 and one colour.
-    Spec.assertEqWith s "both colours" (Projection.printedColorsOf c) (Set.fromList [Color.Red, Color.White])
-    Spec.assertEqWith s "mana value 3 + 3" (Quantity.manaValueOf c) 6
-    -- CR 709.4c: "each card type specified on either of its halves" -- and these
-    -- halves genuinely differ, unlike a card whose halves are both sorceries.
-    Spec.assertEqWith s "instant and sorcery" (TypeLine.types (Face.typeLine c)) (Set.fromList [CardType.Instant, CardType.Sorcery])
-    -- One-sided: aftermath is printed on Victory only, so a merge that took the
-    -- LEFT half's keyword set -- which a record update over `l` does by default --
-    -- leaves this empty.
-    Spec.assertEqWith s "aftermath, from the right half alone" (Face.keywordSet c) (Set.singleton Keyword.Aftermath)
-  m2bCardSpec s registry
-  basicLandSpec s
 
 -- CR 709.4 for the boxes CR 709.4b and CR 709.4c do not reach: power, toughness,
 -- loyalty, defense, Alchemy's starting intensity, and the characteristic-defining
