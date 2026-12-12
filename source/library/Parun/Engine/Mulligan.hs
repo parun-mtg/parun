@@ -237,8 +237,9 @@ revealsItself =
 -- action reveals its card or puts it onto the battlefield" holds the card data
 -- to those two.
 --
--- Proved by MulliganSpec's "an action that leaves its card in hand is offered
--- again", which takes the Egret twice and then declines. Card DATA that makes
+-- Proved by the scenario
+-- data/scenarios/mulligan/an-action-that-leaves-its-card-in-hand-is-offered-again.json,
+-- which takes the Egret twice and then declines. Card DATA that makes
 -- an action a no-op -- one reading a slot nothing binds -- reaches the same
 -- loop with a keen interpreter, and CardSpec's CR 103.5b / CR 103.6 dataflow
 -- lint from #184 is what rejects it; that belongs at load, not here.
