@@ -40,7 +40,6 @@
 -- data/scenarios/outside-the-game.
 module Parun.OutsideTheGameSpec where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
@@ -85,7 +84,6 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DrawR as DrawR
 import qualified Parun.Types.DrawRewrite as DrawRewrite
-import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter
@@ -97,7 +95,6 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoopTrail as LoopTrail
-import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -118,7 +115,6 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementEntry as ReplacementEntry
 import qualified Parun.Types.Response as Response
-import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.SlotName as SlotName
@@ -301,29 +297,6 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "the Plains entered" (length one) 5
     Spec.assertEqWith s "her Plains and each sideboard land were offered" (offeredOne, offeredThree) (2, 4)
 
-  Spec.it s "CR 400.11b Vivien, Arkbow Ranger's -5 puts a creature card from outside the game into her hand" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    vivien <- S.printingOf s registry "Vivien, Arkbow Ranger"
-    signInBlood <- S.printingOf s registry "Sign in Blood"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    let (vivienId, placed) = S.addPermanent vivien S.alice (S.landsInPlay mountain 1)
-        board =
-          Game.overTurn
-            ( \registers ->
-                registers
-                  { TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.activePlayer = S.alice,
-                    TurnRegisters.priority = Just S.alice
-                  }
-            )
-            (stockPool [(signInBlood, 1), (bears, 1)] (S.addCounter CounterKind.Loyalty 5 vivienId placed))
-
-    case Projection.abilitiesOf vivienId board of
-      [_, _, wishing] -> do
-        let resolved = S.runPure exercising board (do Activate.activateAbility S.alice vivienId wishing; Stack.resolveTop)
-        Spec.assertEqWith s "the creature card reached her hand" (printingsIn Zone.Hand S.alice resolved) [bears]
-        Spec.assertEqWith s "and the sorcery stays outside the game" (Map.elems (poolOf S.alice resolved)) [1]
-      other -> Spec.assertEqWith s "Vivien has three loyalty abilities" (length other) 3
   -- North Wind Avatar ({2}{U}{U}{R} 5/5 flier, "When this creature enters, if you
   -- cast it, you may put a card you own from outside the game into your hand.")
   -- is the wish as an enters trigger behind CR 603.4's intervening "if".
@@ -915,21 +888,6 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 603.12: bob lost nothing, so the reflexive never armed" (S.lifeOf S.alice none, S.lifeOf S.bob none) (Just 20, Just 20)
     -- What the pair rests on.
     Spec.assertEqWith s "CR 730.4/730.5: on both legs the wish took the Levy, which came back to alice's main-game library" (fmap (length . filter (== levy) . printingsIn Zone.Library S.alice) [lost, none]) [1, 1]
-  -- CR 614.6 / 400.11c: Ring of Ma'rûf ({5} Artifact, "{5}, {T}, Exile this
-  -- artifact: The next time you would draw a card this turn, instead put a card
-  -- you own from outside the game into your hand."). The CONTROL of the
-  -- outside-the-game scenario whose draw it replaces: the ability never
-  -- activated, so the only difference is the floating row.
-  Spec.it s "CR 121.1 with no row installed the same board draws off her library" $ do
-    plains <- S.printingOf s registry "Plains"
-    ring <- S.printingOf s registry "Ring of Ma'rûf"
-    piker <- S.printingOf s registry "Goblin Piker"
-    signInBlood <- S.printingOf s registry "Sign in Blood"
-    let (unarmed, _) = ringBoard plains ring piker signInBlood False
-        after = S.runPure S.identityAnswer unarmed (Event.drawCard Settle.none S.alice)
-    Spec.assertEqWith s "CR 121.1 she drew the library card" (printingsIn Zone.Hand S.alice after) [piker]
-    Spec.assertEqWith s "which came off her library" (length (Game.zoneMembers Zone.Library S.alice after)) 1
-    Spec.assertEqWith s "CR 400.11b and nothing was taken out of the pool" (Map.size (poolOf S.alice after)) 1
   -- CR 616.1 / 616.1e: Synthetic Wishful Djinn ({3}{U}{U} Creature -- Djinn 3/3,
   -- "If you would draw a card, instead put a card you own from outside the game
   -- with power less than this creature's power into your hand"), synthetic: no
@@ -957,24 +915,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 400.11b the Giant left the pool only the first way" (Map.size (poolOf S.alice viaPumped), Map.size (poolOf S.alice viaPlain)) (0, 1)
     Spec.assertEqWith s "CR 614.6 both ways the draw was replaced" (length (Game.zoneMembers Zone.Library S.alice viaPumped), length (Game.zoneMembers Zone.Library S.alice viaPlain)) (2, 2)
     Spec.assertBool s (PreventionSpec.wasAskedToReplace (PreventionSpec.answersFor (preferringRow pumped) board (Event.drawCard Settle.none S.alice))) "a ChooseReplacement was raised"
-  -- The other side of the classification: two Rings of Ma'rûf, both activated,
-  -- install two rows alike in `effect` whose filter (`And []`) reads nothing of
-  -- either Ring, so either one brings in the same card and there is nothing to
-  -- ask.
-  Spec.it s "CR 616.1 two Rings' wishes are not a choice" $ do
-    plains <- S.printingOf s registry "Plains"
-    ring <- S.printingOf s registry "Ring of Ma'rûf"
-    piker <- S.printingOf s registry "Goblin Piker"
-    signInBlood <- S.printingOf s registry "Sign in Blood"
-    let (armed, _) = ringBoard plains ring piker signInBlood True
-        (secondId, g1) = S.addPermanent ring S.alice (S.landsFor plains S.alice 5 armed)
-        twice = case Face.activatedAbilities (S.combinedFace ring) of
-          ability : _ -> S.runPure S.identityAnswer g1 (Activate.activateAbility S.alice secondId ability >> Stack.resolveTop)
-          [] -> g1
-    Spec.assertEqWith s "setup: both Rings were exiled, so both rows stand" (Set.member secondId (GameState.battlefield twice), length (StoredEffects.replacements (GameState.stored twice))) (False, 2)
-    Spec.assertBool s (not (PreventionSpec.wasAskedToReplace (PreventionSpec.answersFor S.identityAnswer twice (Event.drawCard Settle.none S.alice)))) "no ChooseReplacement was raised"
-    Spec.assertEqWith s "CR 400.11c and the card she owns outside the game reached her hand" (printingsIn Zone.Hand S.alice (S.runPure S.identityAnswer twice (Event.drawCard Settle.none S.alice))) [signInBlood]
-  -- The two Rings' rows again, each re-aimed at a filter reading the source's
+  -- Two Rings of Ma'rûf's rows (the scenario cr-616-1-two-rings-wishes-are-not-a-choice), each re-aimed at a filter reading the source's
   -- COLOURS (Filter.Shares Color Source) and re-sourced onto a red Goblin
   -- Piker and a blue Coral Merfolk. A direct board: no card writes
   -- that atom into a wish. The pool holds one Hill Giant (red): through the
@@ -1004,43 +945,6 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 616.1 through the red Piker's row the Hill Giant reached her hand" (printingsIn Zone.Hand S.alice (drawn red)) [giant]
     Spec.assertEqWith s "CR 616.1 through the blue Merfolk's row nothing did" (printingsIn Zone.Hand S.alice (drawn blue)) []
     Spec.assertBool s (PreventionSpec.wasAskedToReplace (PreventionSpec.answersFor (preferringRow red) board (Event.drawCard Settle.none S.alice))) "a ChooseReplacement was raised"
-  -- CR 407.3: "when not playing for ante ... these cards can't be brought into
-  -- the game from outside the game". Contract from Below is a sorcery, so
-  -- Burning Wish's filter admits it; the pair differs only in the setting.
-  Spec.it s "CR 407.3 Burning Wish cannot bring in an ante card when not playing for ante" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    wish <- S.printingOf s registry "Burning Wish"
-    contract <- S.printingOf s registry "Contract from Below"
-    let (gs, wishId) = wishBoard mountain wish [(contract, 1)]
-        forAnte = gs {GameState.match = (GameState.match gs) {MatchScope.settings = (MatchScope.settings (GameState.match gs)) {GameSettings.ante = True}}}
-    Spec.assertEqWith s "CR 407.3 not playing for ante, her hand gets nothing" (printingsIn Zone.Hand S.alice (resolveWish exercising wishId gs)) []
-    Spec.assertEqWith s "playing for ante, the same wish brings it in" (printingsIn Zone.Hand S.alice (resolveWish exercising wishId forAnte)) [contract]
-  -- CR 108.5: a nontraditional card "remains outside the game". Death Wish
-  -- admits any card, so each of a plane, a scheme, a vanguard, an Attraction and
-  -- a Contraption is offered by nothing but the bar; Hill Giant is the control.
-  Spec.it s "CR 108.5 Death Wish cannot bring in a nontraditional card" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    wish <- S.printingOf s registry "Death Wish"
-    giant <- S.printingOf s registry "Hill Giant"
-    outsiders <- traverse (S.printingOf s registry) ["Agyrem", "All in Good Time", "Barrin", "Bumper Cars", "Arms Depot"]
-    let fetched card = let (gs, wishId) = wishBoard swamp wish [(card, 1)] in resolveWish exercising wishId gs
-    Monad.forM_ outsiders $ \card -> do
-      Spec.assertEqWith s ("CR 108.5 her hand gets no " <> show (S.nameOf (Printing.card card))) (printingsIn Zone.Hand S.alice (fetched card)) []
-      Spec.assertEqWith s "CR 108.5 and it remains outside the game" (Map.elems (poolOf S.alice (fetched card))) [1]
-    Spec.assertEqWith s "the same wish brings a traditional card in" (printingsIn Zone.Hand S.alice (fetched giant)) [giant]
-  -- CR 903.11: an ordinary effect brings nothing into a Commander game. The pair
-  -- differs only in alice's designated commander; Zirda, the creature in her
-  -- pool, is what Living Wish admits.
-  Spec.it s "CR 903.11 Living Wish brings nothing into a Commander game" $ do
-    forest <- S.printingOf s registry "Forest"
-    wish <- S.printingOf s registry "Living Wish"
-    zirda <- S.printingOf s registry "Zirda, the Dawnwaker"
-    shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"
-    let (board, wishId) = S.handOne wish (S.landsInPlay forest 4)
-        commanded = S.runPure S.identityAnswer board (Setup.createDeck S.alice ((Deck.fromCards Map.empty) {Deck.commander = Map.singleton shimatsu 1}))
-        withZirda = stockPool [(zirda, 1)]
-    Spec.assertEqWith s "CR 903.11: in a Commander game her hand gets nothing" (printingsIn Zone.Hand S.alice (resolveWish exercising wishId (withZirda commanded))) []
-    Spec.assertEqWith s "with no commander the same wish brings Zirda in" (printingsIn Zone.Hand S.alice (resolveWish exercising wishId (withZirda board))) [zirda]
   -- CR 730.2c / 903.11: a subgame of a Commander game is one, so its wish
   -- reaches no main-game card either.
   -- docs/decisions/whether-a-subgame-of-a-commander-game-is-one.md.
@@ -1212,62 +1116,6 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 702.26b the phased-out Breezekeeper was never offered" offeredKeeper False
     Spec.assertEqWith s "CR 702.26b and it is still alice's, phased out in the main game" (fmap Object.owner (Game.lookupObject keeperId after), Phasing.phasedOutStatus keeperId after) (Just S.alice, Just (PhasedOut.Directly S.alice))
     Spec.assertEqWith s "CR 730.1a the subgame did not decide the main game" (GameState.result after) Nothing
-  -- CR 400.11b: a destination that is not the hand. The Raven's Warning
-  -- ({1}{W}{U} Enchantment -- Saga; name, cost, type line and Oracle text checked
-  -- against api.scryfall.com 2026-09-16, paper printing `khm`) is the only
-  -- printing that says one -- Scryfall o:"outside the game" -is:digital
-  -- -is:funny, 2026-09-16, twenty-one hits, of which the other non-hand
-  -- destination is Research's "shuffle up to four cards you own from outside the
-  -- game into your library", which the Research group below drives.
-  --
-  -- Chapter III alone is what this case drives: the Saga is placed with two lore
-  -- counters, so CR 715.3c's turn-based action puts the third on and the final
-  -- chapter is the one trigger on the stack.
-  --
-  -- ONE card already in her library, so the top is a different place from the
-  -- bottom; TWO cards in the pool, so which one arrives is a choice she is asked
-  -- and this answerer pins by naming the last offered. Every printing distinct.
-  Spec.it s "CR 400.11b The Raven's Warning puts the card it found on top of her library and not into her hand" $ do
-    ravens <- S.printingOf s registry "The Raven's Warning"
-    dragon <- S.printingOf s registry "Hoarding Dragon"
-    signInBlood <- S.printingOf s registry "Sign in Blood"
-    psychicMiasma <- S.printingOf s registry "Psychic Miasma"
-    let (sagaId, placed) = S.addPermanent ravens S.alice (Setup.emptyGame S.bothPlayers)
-        stocked = stockLibrary dragon 1 S.alice placed
-        -- Interned in LIST ORDER, wishBoard's reason: the ids ascend with the
-        -- list, so Psychic Miasma is what the prompt offers last.
-        intern printing (acc, gs) = let (printingId, gs2) = Game.intern printing gs in (acc <> [(printingId, 1)], gs2)
-        (entries, interned) = List.foldl' (flip intern) ([], stocked) [signInBlood, psychicMiasma]
-        stock p = p {Player.outsideTheGame = Map.fromList entries}
-        withPool = interned {GameState.players = Map.adjust stock S.alice (GameState.players interned)}
-        ready =
-          Game.overTurn
-            ( \registers ->
-                registers
-                  { TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.activePlayer = S.alice,
-                    TurnRegisters.priority = Just S.alice
-                  }
-            )
-            (S.addCounter CounterKind.Lore 2 sagaId withPool)
-
-        advanced = S.runPure S.identityAnswer ready (Engine.runTurnBasedActions Phase.PrecombatMain)
-        answeringLast :: Prompt.Prompt r -> r
-        answeringLast p = case p of
-          Prompt.ChooseFromOutsideTheGame _ _ offered _ _ -> [fst (NonEmpty.last offered)]
-          _ -> exercising p
-        settled = S.runPure answeringLast advanced Engine.settleForPriority
-        resolved = S.runPure answeringLast settled Stack.resolveTop
-    -- THE BEHAVIOUR, ahead of every proxy, and one assertion for both readings the
-    -- destination carries: the ZONE, which the wish cycle's hand would fail, and
-    -- the END, which LibraryPosition.defaultValue's bottom would fail.
-    Spec.assertEqWith s "CR 400.11b/401.2 the card she named is on TOP of her library, above the card already there" (printingsIn Zone.Library S.alice resolved) [psychicMiasma, dragon]
-    Spec.assertEqWith s "CR 400.11b and nothing reached her hand" (printingsIn Zone.Hand S.alice resolved) []
-    Spec.assertEqWith s "CR 400.11b and only the copy she named left the pool" (Map.size (poolOf S.alice resolved)) 1
-    -- The fixture's own preconditions, AFTER the behaviour so neither can absorb a
-    -- mutation the library is what observes.
-    Spec.assertEqWith s "setup: CR 715.3c's turn-based action put the third lore counter on" (S.counterOf CounterKind.Lore sagaId advanced) 3
-    Spec.assertEqWith s "setup: her library held the one card and no more before chapter III resolved" (printingsIn Zone.Library S.alice settled) [dragon]
   -- A count other than one. Research ({G}{U} Instant, the left half of Research
   -- // Development: "Shuffle up to four cards you own from outside the game into
   -- your library."; read off card_faces at api.scryfall.com 2026-09-27) on
@@ -1331,19 +1179,6 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
           _ -> False
         asked = PreventionSpec.answersFor (extrapolating [] S.carol) gs (S.cast S.alice spellId >> Stack.resolveTop)
     Spec.assertEqWith s "and one name is no choice: nobody was asked which cards" (length (filter choseOutside asked)) 0
-  -- Opposition Agent's "they exile each card they find" reaches a card found
-  -- outside the game too: bob's Agent, and alice searching her library and
-  -- outside the game. Without the Agent the Fog reaches her hand (the
-  -- outside-the-game scenarios on Invasion of Arcavios).
-  Spec.it s "CR 701.23j an opponent's Opposition Agent exiles the card found outside the game, linked to the Agent" $ do
-    board <- arcaviosBoard s registry
-    agentCard <- S.printingOf s registry "Opposition Agent"
-    let (agentId, withAgent) = S.addPermanent agentCard S.bob (arcaviosState board)
-        resolved = resolveArcavios (arcaviosAnswer [SearchPlace.InZone Zone.Library, SearchPlace.OutsideTheGame]) board {arcaviosState = withAgent}
-        exiled = Game.zoneMembers Zone.Exile S.alice resolved
-    Spec.assertEqWith s "the Fog from outside the game is in her exile" (printingsIn Zone.Exile S.alice resolved) [arcaviosFog board]
-    Spec.assertEqWith s "and her hand is empty" (printingsIn Zone.Hand S.alice resolved) []
-    Spec.assertEqWith s "CR 607.1c the exiled Fog is linked to the Agent" (fmap (\oid -> fmap ExileLink.source (Map.lookup oid (GameState.exiledWith resolved))) exiled) [Just agentId]
   -- CR 701.23j with a reveal for later clauses: Turtles Forever ({3}{W}
   -- instant, "Search your library and/or outside the game for exactly four
   -- legendary creature cards you own with different names, then reveal those
@@ -1368,31 +1203,6 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
           _ -> False
         asked = PreventionSpec.answersFor (turtling False (turtlesFound board)) (turtlesState board) (S.cast S.alice (turtlesSpell board) >> Stack.resolveTop)
     Spec.assertEqWith s "CR 701.23j and her library's two, which the cards out there complete, were asked once" (length (filter searched asked)) 1
-  -- CR 400.11: a card the search revealed outside the game stays out there
-  -- until the later clause brings it in, so the move to her hand is no move
-  -- from her library. Volatile Rift ({R/G}{R/G} Enchantment, "Vivid --
-  -- Whenever a creature card is put into your hand from your library, it
-  -- perpetually gets +X/+0, where X is the number of colors among permanents
-  -- you control."; data/cards/, Oracle checked against Scryfall 2026-09-27)
-  -- beside turtlesBoard, bob taking the library's Anafenza and one card from
-  -- out there.
-  Spec.it s "CR 400.11 Turtles Forever's card from outside the game reaches her hand from no library" $ do
-    board <- turtlesBoard s registry
-    rift <- S.printingOf s registry "Volatile Rift"
-    let withRift = snd (S.addPermanent rift S.alice (turtlesState board))
-        answer :: Prompt.Prompt r -> r
-        answer p = case p of
-          Prompt.ChooseCardFromAmong _ _ _ pool | Just anafenza <- List.find (\x -> elem x (take 1 (turtlesFound board))) (NonEmpty.toList pool) -> anafenza
-          _ -> turtling True (turtlesFound board) p
-        resolved = resolveWish answer (turtlesSpell board) withRift
-        settled = S.runPure S.identityAnswer resolved Engine.settleForPriority
-        resolveAll gs = if null (TurnRegisters.stack (GameState.turn gs)) then gs else resolveAll (S.runPure S.identityAnswer gs Stack.resolveTop)
-        after = resolveAll settled
-        handPT name gs = fmap (\oid -> S.powerToughnessOf oid gs) (filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just name) (Game.zoneMembers Zone.Hand S.alice gs))
-    Spec.assertEqWith s "CR 608.2c bob chose Anafenza and Ambassador Laquatus" (namesIn Zone.Hand S.alice resolved) (turtleNames ["Ambassador Laquatus", "Anafenza, the Foremost"])
-    Spec.assertEqWith s "CR 603.2 Volatile Rift triggered once, for the card from her library" (length (TurnRegisters.stack (GameState.turn settled))) 1
-    Spec.assertEqWith s "and Anafenza perpetually got +2/+0 for the Rift's two colors" (handPT (CardName.MkCardName (Text.pack "Anafenza, the Foremost")) after) [Just (6, 4)]
-    Spec.assertEqWith s "CR 400.11 while Ambassador Laquatus, brought in from outside the game, did not" (handPT (CardName.MkCardName (Text.pack "Ambassador Laquatus")) after) [Just (1, 3)]
 
 -- alice with a Forest and an Island, Research // Development in hand -- {G}{U}
 -- pays Research and nothing pays Development --
@@ -1433,44 +1243,6 @@ researching :: [Int] -> Prompt.Prompt r -> r
 researching picks p = case p of
   Prompt.ChooseFromOutsideTheGame _ _ offered _ _ -> Maybe.mapMaybe (\i -> Maybe.listToMaybe (drop i (fmap fst (NonEmpty.toList offered)))) picks
   Prompt.Shuffle ids -> reverse ids
-  _ -> S.identityAnswer p
-
--- Invasion of Arcavios's board: alice with five Islands and the Siege in hand;
--- two Islands in her library; a Sign in Blood in her graveyard; and an Island
--- and a Fog outside the game, the Island interned first so an offer the filter
--- did not narrow would lead with it.
-data ArcaviosBoard = MkArcaviosBoard
-  { arcaviosState :: GameState.GameState,
-    arcaviosSpell :: ObjectId.ObjectId,
-    arcaviosFog :: Printing.Printing
-  }
-
-arcaviosBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m ArcaviosBoard
-arcaviosBoard s registry = do
-  island <- S.printingOf s registry "Island"
-  invasion <- S.printingOf s registry "Invasion of Arcavios"
-  signInBlood <- S.printingOf s registry "Sign in Blood"
-  fog <- S.printingOf s registry "Fog"
-  let (board, spellId) = S.handOne invasion (S.landsInPlay island 5)
-      withIslands = stockLibrary island 2 S.alice board
-      buried = snd (S.addGraveyardCard signInBlood S.alice withIslands)
-  pure (MkArcaviosBoard (stockPool [(island, 1), (fog, 1)] buried) spellId fog)
-
--- Cast the Siege, resolve it, and resolve its enters trigger.
-resolveArcavios :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> ArcaviosBoard -> GameState.GameState
-resolveArcavios answer board =
-  let entered :: GameState.GameState
-      entered = S.runPure answer (arcaviosState board) (S.cast S.alice (arcaviosSpell board) >> Stack.resolveTop)
-      settled = S.runPure answer entered Engine.settleForPriority
-   in S.runPure answer settled Stack.resolveTop
-
--- The places she takes, finding nothing in them, and everything she is offered
--- from outside the game taken.
-arcaviosAnswer :: [SearchPlace.SearchPlace] -> Prompt.Prompt r -> r
-arcaviosAnswer places p = case p of
-  Prompt.ChooseSearchZones {} -> Set.fromList places
-  Prompt.Search {} -> []
-  Prompt.ChooseFromOutsideTheGame _ _ offered _ _ -> fmap fst (NonEmpty.toList offered)
   _ -> S.identityAnswer p
 
 -- Turtles Forever's board: alice with four Plains and the instant in hand;
