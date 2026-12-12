@@ -55,4 +55,8 @@ data View
     Asked
   | -- | CR 400.11a: the cards in a player's sideboard, as `[card, copies]`.
     OutsideTheGame
+  | -- | CR 120.1: this turn's damage events, in order, as `[source, recipient, amount]`.
+    DamageDealt
+  | -- | CR 615.13: this turn's preventions, in order, each its `[source, recipient, amount]` shares.
+    Prevented
   deriving (Bounded, Enum, Eq, Ord, Show)
