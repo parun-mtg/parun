@@ -410,10 +410,12 @@ seatHead naming marks board own s =
           counterChip kind word = case kind of
             PlayerCounterKind.Poison -> chipWith [] "poison" [Icon.icon [] Icon.MkPoison, Element.string (" " <> word)]
             _ -> chip "player-counter" word
-          -- CR 102.1 / 117.1: whose turn it is and who holds priority.
+          -- CR 102.1 / 117.1: whose turn it is and who holds priority, each
+          -- by its icon, its words said to assistive technology.
+          marker cls glyph said = chipWith [Element.attr "role" (Text.pack "img"), Element.attr "aria-label" (Text.pack said)] cls [Icon.icon [] glyph] ""
           holding =
-            (Monad.guard ((PlayerView.active board == pid) && PlayerView.begun board) *> [chip "turn" (if own then "Your turn" else "Their turn") "" "Whose turn it is: the active player (CR 102.1)"])
-              <> (Monad.guard (PlayerView.priority board == Just pid) *> [chip "priority" (if own then "You have priority" else "Has priority") "" "Holds priority (CR 117.1)"])
+            (Monad.guard ((PlayerView.active board == pid) && PlayerView.begun board) *> [marker "turn" Icon.MkActive (if own then "Your turn" else "Their turn") "Whose turn it is: the active player (CR 102.1)"])
+              <> (Monad.guard (PlayerView.priority board == Just pid) *> [marker "priority" Icon.MkPriority (if own then "You have priority" else "Has priority") "Holds priority (CR 117.1)"])
           pool = Mana.unwrap (SeatView.manaPool s)
           aimed = Card.targetingPlayer board pid
        in Element.el

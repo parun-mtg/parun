@@ -2894,7 +2894,16 @@ details.commander-damage > summary::-webkit-details-marker {
 
 .count.turn .k,
 .count.priority .k {
+  display: inline-flex;
   color: inherit;
+}
+
+/* Whose turn and who has priority, each an icon the size of the other
+   chips' (Parun.Web.Board's marker). */
+.count.turn,
+.count.priority {
+  min-height: 0;
+  padding: 4px;
 }
 
 .count.poison {

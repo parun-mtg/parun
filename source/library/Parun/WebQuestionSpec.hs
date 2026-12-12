@@ -200,10 +200,10 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (maybe False (Text.isPrefixOf (Text.pack "<section class=\"inspector empty\"") . Html.toText) (inspector previewed)) "empty while one is previewed"
     Spec.assertBool s (Text.isInfixOf (Text.pack "<section class=\"prompt\"") (fst (Text.Extra.breakOn (Text.pack "<section class=\"inspector") (Html.toText reading)))) "under the prompt"
     Spec.assertBool s (maybe False (Text.isPrefixOf (Text.pack "<section class=\"inspector empty\"") . Html.toText) (inspector view)) "empty while none is read"
-    -- The seat's zones are chips by their icons, named aloud; its turn in words.
+    -- The seat's zones are chips by their icons, named aloud; its turn too.
     Spec.assertBool s (Text.isInfixOf (Text.pack "title=\"Cards in hand\"><span class=\"k\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#ui-hand\"></use></svg><span class=\"sr-only\">Hand</span></span>1</span>") page) "Hand 1"
     Spec.assertBool s (Text.isInfixOf (Text.pack "title=\"Cards in library\"><span class=\"k\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#ui-library\"></use></svg><span class=\"sr-only\">Library</span></span>0</span>") page) "Library 0"
-    Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"k\">Your turn</span>") page) "your turn"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"count turn\" title=\"Whose turn it is: the active player (CR 102.1)\" role=\"img\" aria-label=\"Your turn\"><span class=\"k\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#ui-active\"></use></svg></span></span>") page) "your turn"
 
   Spec.it s "CR 702.21a a permanent's sheet lists a keyword too long for its tile" $ do
     dragon <- S.printingOf s registry "Archive Dragon"
@@ -2175,8 +2175,8 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     Spec.assertEqWith s "dave's priority" (fmap (has "priority" held) S.fourPlayers) (False :| [False, False, True])
     Spec.assertEqWith s "bob the monarch" (fmap (has "monarch" held) S.fourPlayers) (False :| [True, False, False])
     let said pid words' = maybe False (Text.isInfixOf (Text.pack words')) (lookup (labelled pid) (sections held))
-    Spec.assertBool s (said S.alice "<span class=\"k\">Their turn</span>") "their turn, in words"
-    Spec.assertBool s (said S.dave "<span class=\"k\">Has priority</span>") "their priority, in words"
+    Spec.assertBool s (said S.alice "aria-label=\"Their turn\"><span class=\"k\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#ui-active\">") "their turn, by its icon, named aloud"
+    Spec.assertBool s (said S.dave "title=\"Holds priority (CR 117.1)\" role=\"img\" aria-label=\"Has priority\"><span class=\"k\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#ui-priority\">") "their priority, by its icon, named aloud"
 
   Spec.it s "CR 808.1 the viewer's teammates sit in a row of their own beside the viewer's side, each seat naming its team" $ do
     let marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
