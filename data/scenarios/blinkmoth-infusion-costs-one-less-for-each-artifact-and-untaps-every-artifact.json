@@ -1,0 +1,210 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ornithopter",
+            "label": "o1",
+            "tapped": true
+          },
+          {
+            "card": "Ornithopter",
+            "tapped": true
+          },
+          {
+            "card": "Ornithopter",
+            "tapped": true
+          },
+          {
+            "card": "Ornithopter",
+            "tapped": true
+          },
+          {
+            "card": "Ornithopter",
+            "tapped": true
+          },
+          {
+            "card": "Ornithopter",
+            "tapped": true
+          },
+          {
+            "card": "Ornithopter",
+            "tapped": true
+          },
+          {
+            "card": "Ornithopter",
+            "tapped": true
+          },
+          {
+            "card": "Ornithopter",
+            "tapped": true
+          },
+          {
+            "card": "Ornithopter",
+            "tapped": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain",
+            "tapped": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Blinkmoth Infusion",
+            "label": "infusion"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "UUCC",
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Bonesplitter",
+            "label": "bone",
+            "tapped": true
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp",
+            "tapped": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain",
+    "turn": 1
+  },
+  "description": "CR 702.41a / 701.26b: Blinkmoth Infusion's affinity for artifacts takes {1} off for each artifact alice controls, and it untaps all artifacts, bob's too, but no land",
+  "note": "Alice's ten tapped Ornithopters make the {12}{U}{U} cost {2}{U}{U}; bob's artifact does not count toward affinity yet is untapped, and alice's tapped Mountain stays tapped.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$infusion"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$o1",
+          "tapped": false
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$bone",
+          "tapped": false
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$mountain",
+          "tapped": true
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$swamp",
+          "tapped": true
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
