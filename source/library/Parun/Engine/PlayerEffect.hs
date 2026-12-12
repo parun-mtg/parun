@@ -2254,7 +2254,14 @@ modifierAdjustments rows aims counted each =
               CostChange.Add addition <- [CostModifier.change modifier]
               Monad.guard (Maybe.isNothing (CostAddition.optional addition))
               component <- concat (List.genericReplicate times (CostAddition.components addition))
-              pure (CostAddition.scale addition, component)
+              pure (CostAddition.scale addition, component),
+          -- Never repeated: Parun.Codec.CostModifier refuses a floor per
+          -- target or per each.
+          CostAdjustments.floors =
+            do
+              (_, modifier, _) <- applying'
+              CostChange.AtLeast floor_ <- [CostModifier.change modifier]
+              pure floor_
         }
 
 -- CR 613.11 / 601.2f: the ModifyCost rows that reach `pid` casting `oid` --

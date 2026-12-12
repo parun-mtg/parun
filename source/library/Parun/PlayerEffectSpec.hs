@@ -338,7 +338,8 @@ adjustments increases reductions =
   CostAdjustments.MkCostAdjustments
     { CostAdjustments.increases = increases,
       CostAdjustments.reductions = fmap (\reduction -> AppliedReduction.MkAppliedReduction reduction 0 Nothing) reductions,
-      CostAdjustments.components = []
+      CostAdjustments.components = [],
+      CostAdjustments.floors = []
     }
 
 -- `adjustments` with every reduction CONFINED to the coloured mana paid, which

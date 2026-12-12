@@ -60,6 +60,18 @@ spec s = Spec.describe s "Parun.Codec.CostModifier" $ do
       CostModifier.codec
       (CostModifier.Type.MkCostModifier CostSubject.Spells (Filter.HasCardType CardType.Creature) Nothing Nothing Nothing CountedAgainst.ChangeSource (Just (TurnOrdinal.MkTurnOrdinal (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) 2)) (CostChange.Reduce (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic 2]) 0 Nothing)))
       " {\"subject\":{\"type\":\"Spells\"},\"matching\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"onlyNth\":{\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"ordinal\":2},\"change\":{\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":2}]}}} "
+  -- Trinisphere's floor.
+  Spec.it s "a spell floor" $
+    Common.assertCodec
+      s
+      CostModifier.codec
+      (CostModifier.Type.MkCostModifier CostSubject.Spells (Filter.And []) Nothing Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.AtLeast 3))
+      " {\"subject\":{\"type\":\"Spells\"},\"matching\":{\"type\":\"And\",\"value\":[]},\"change\":{\"type\":\"AtLeast\",\"value\":3}} "
+  Spec.it s "refuses a floor per each" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode CostModifier.codec =<< Common.parse (Text.pack "{\"subject\":{\"type\":\"Spells\"},\"matching\":{\"type\":\"IsSource\"},\"perEach\":{\"type\":\"CommanderCasts\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"change\":{\"type\":\"AtLeast\",\"value\":3}}")))
+      "expected a decode failure"
   Spec.it s "refuses countedAgainst beside no perEach" $
     Spec.assertBool
       s
