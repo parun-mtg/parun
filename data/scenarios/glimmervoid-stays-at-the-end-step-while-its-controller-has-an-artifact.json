@@ -1,0 +1,8 @@
+{
+  "description": "CR 603.4 whole card: Glimmervoid stays at the beginning of the end step",
+  "note": "Alice controls Glimmervoid and Sol Ring; bob's Sol Ring does not count.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "battlefield": [{"card": "Glimmervoid"}, {"card": "Sol Ring"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "battlefield": []}]},
+  "timeline": [
+    {"turn": 2, "step": "PrecombatMain", "player": "bob", "check": {"Count": {"player": "alice", "zone": "Battlefield", "card": "Glimmervoid", "count": 1}}}
+  ]
+}

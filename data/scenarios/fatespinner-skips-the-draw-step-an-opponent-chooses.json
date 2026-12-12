@@ -1,0 +1,9 @@
+{
+  "description": "CR 614.10 / 500.11 whole card: the opponent whose upkeep it is chooses the draw step and skips it",
+  "note": "Bob's library is stocked; his hand stays empty through his turn.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "battlefield": [{"card": "Fatespinner"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 2, "step": "Upkeep", "player": "bob", "do": {"Answer": {"prompt": "ChooseWord", "with": "draw step"}}},
+    {"turn": 2, "step": "EndStep", "player": "bob", "check": {"Count": {"player": "bob", "zone": "Hand", "card": "Island", "count": 0}}}
+  ]
+}
