@@ -339,7 +339,8 @@ counting context c =
       -- A player a slot names is named there (Theft of Dreams) or, named
       -- already, "that player"; the mode keeps the one naming it once.
       controllerOf f = case f of
-        Filter.Type.HeldByBound Holder.Controller s -> [(Text.pack "that player controls", [])] <> fmap (\r -> (wording r <> Text.pack " controls", mentions r)) (target context s)
+        -- Oracle also says "they control" for the player a combat-damage trigger names (Emissary of Despair).
+        Filter.Type.HeldByBound Holder.Controller s -> [(Text.pack "that player controls", []), (Text.pack "they control", [])] <> fmap (\r -> (wording r <> Text.pack " controls", mentions r)) (target context s)
         Filter.Type.HeldByRecipient Holder.Controller -> [(Text.pack "they control", [])]
         -- "that creature's controller controls" (Weight of Spires).
         Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself s -> fmap (\(r, _) -> (wording r <> Text.pack " controls", mentions r)) (player context (PlayerRef.HolderOfBound Holder.Controller Hop.Itself s))

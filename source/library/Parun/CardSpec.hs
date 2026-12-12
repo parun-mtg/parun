@@ -2941,6 +2941,9 @@ namedTokens =
       -- Fire Navy Trebuchet's "a 2/1 colorless Construct artifact creature
       -- token with flying named Ballistic Boulder".
       CardName.MkCardName (Text.pack "Ballistic Boulder"),
+      -- Gemini Engine's "a colorless Construct artifact creature token named
+      -- Twin that's attacking".
+      CardName.MkCardName (Text.pack "Twin"),
       -- Balefang the Unslayable's "a tapped Baneslayer Angel token", its
       -- reminder text the token's whole card.
       CardName.MkCardName (Text.pack "Baneslayer Angel"),
