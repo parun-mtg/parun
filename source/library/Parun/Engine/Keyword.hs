@@ -5122,15 +5122,20 @@ mintedRemovalRestrictionsFor keyword =
 -- `already`, the host's attachments stamped no later than the granter (CR
 -- 613.7e restamps each attach, so that is "already attached when the effect
 -- started to apply").
-grantedBy :: ObjectId.ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> Keyword.Keyword -> Keyword.Keyword
-grantedBy granter chosen colorless subtype cardType number you already keyword =
+--
+-- CR 702.16a's "protection from each color among permanents you control"
+-- likewise (Empty-Shrine Kannushi): `shared` answers a Filter.Shares Color
+-- anchor with the colours it reads in the granter's frame (withSharedColors),
+-- since unbaked the quality's "you" is the OTHER object's controller.
+grantedBy :: ObjectId.ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> (Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe (Set.Set Color.Color)) -> Keyword.Keyword -> Keyword.Keyword
+grantedBy granter chosen colorless subtype cardType number you already shared keyword =
   let spare filter_ = case filter_ of
         Filter.IsSource -> Filter.IsObject granter
         Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You) -> maybe (Filter.Or []) (Filter.HeldByPlayer Holder.Controller) you
         Filter.AttachedNoLaterThanSource -> Filter.Or (fmap Filter.IsObject already)
         Filter.And filters -> Filter.And (fmap spare filters)
         _ -> filter_
-   in case withChoices chosen colorless subtype cardType number keyword of
+   in case withSharedColors shared (withChoices chosen colorless subtype cardType number keyword) of
         Keyword.Protection protection ->
           Keyword.Protection protection {Protection.spares = fmap spare (Protection.spares protection)}
         -- Scotty, Miracle Worker's "Scotty can't be beamed up to cast a spell this
@@ -5247,13 +5252,26 @@ withChoices chosen colorless subtype cardType number keyword =
 -- four cards; an Aura reading "enchanted creature has" it would refute this),
 -- and Parun.FilterPositionLintSpec's grantedBoundColor keeps a static colour
 -- one out of card data.
-withBoundQualities :: (PlayerRelation.PlayerRelation -> [PlayerId.PlayerId]) -> (SlotName.SlotName -> Maybe PlayerId.PlayerId) -> (SlotName.SlotName -> Set.Set Color.Color) -> Keyword.Keyword -> Keyword.Keyword
+withBoundQualities :: (PlayerRelation.PlayerRelation -> [PlayerId.PlayerId]) -> (SlotName.SlotName -> Maybe PlayerId.PlayerId) -> (Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe (Set.Set Color.Color)) -> Keyword.Keyword -> Keyword.Keyword
 withBoundQualities related bound colored keyword = case keyword of
   Keyword.Protection protection -> case Protection.quality protection of
     Filter.OfRelatedPlayer relation -> Keyword.Protection protection {Protection.quality = Filter.Or (fmap Filter.OfSpecificPlayer (related relation))}
     Filter.OfBoundPlayer slot | Just pid <- bound slot -> Keyword.Protection protection {Protection.quality = Filter.OfSpecificPlayer pid}
-    Filter.Shares Trait.Color (Anchor.Bound Nothing slot) -> Keyword.Protection protection {Protection.quality = Filter.Or (fmap Filter.HasColor (Set.toList (colored slot)))}
-    _ -> keyword
+    _ -> withSharedColors colored keyword
+  _ -> keyword
+
+-- CR 702.16a: a bare Filter.Shares Trait.Color protection quality as
+-- Filter.HasColor of each colour `colored` answers its anchor with, an Or of
+-- them, and the empty Or, protection from nothing, where it answers none; left
+-- standing where it answers Nothing. Sharing a colour with some member of a
+-- pool is having one of the pool's colours, so an anchor whose pool may hold
+-- the candidate itself loses nothing in the bake.
+withSharedColors :: (Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe (Set.Set Color.Color)) -> Keyword.Keyword -> Keyword.Keyword
+withSharedColors colored keyword = case keyword of
+  Keyword.Protection protection
+    | Filter.Shares Trait.Color anchor <- Protection.quality protection,
+      Just colors <- colored anchor ->
+        Keyword.Protection protection {Protection.quality = Filter.Or (fmap Filter.HasColor (Set.toList colors))}
   _ -> keyword
 
 -- The attachment prohibitions one keyword states.

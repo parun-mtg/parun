@@ -103,6 +103,7 @@ import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Protection as Protection
@@ -121,6 +122,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapCount as TapCount
 import qualified Parun.Types.TapKeyword as TapKeyword
+import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Trait as Trait
@@ -164,6 +166,9 @@ data View = MkView
     -- printed card off it, so a creature that gains flying at layer 6 matches and
     -- a Humility'd one (CR 613.1f) does not.
     keywords :: Map.Map Keyword.Type.Keyword Natural.Natural,
+    -- CR 702.5a: the candidate's enchant abilities, read like `keywords` above:
+    -- off the projection on the battlefield and the printed card off it.
+    enchant :: [TargetSlot.TargetSlot],
     power :: Maybe Integer,
     -- CR 208.1: the candidate's toughness, read exactly as `power` above is and
     -- Nothing in exactly the same places -- a permanent with no toughness box, a
@@ -1163,6 +1168,7 @@ nobodyView =
       -- CR 702.1: a keyword ability is an ability OF AN OBJECT, and CR 109.1's
       -- list of what an object is has no player in it.
       keywords = Map.empty,
+      enchant = [],
       power = Nothing,
       toughness = Nothing,
       basePower = Nothing,
@@ -2761,6 +2767,17 @@ protectionQuality keyword = case keyword of
   Keyword.Type.Protection protection -> Just (Protection.quality protection)
   _ -> Nothing
 
+-- CR 702.5a: is this enchant instance "Enchant [card type]" for this type and
+-- nothing more? Either spelling a card writes: the Creatures pool unnarrowed for
+-- a creature, or the Permanents pool narrowed by the type alone. Only the pool
+-- and filter: an as-cast restriction (Enthralling Hold) is a separate ability
+-- (CR 113.2c), not part of the enchant ability's wording.
+enchantsBare :: CardType.CardType -> TargetSlot.TargetSlot -> Bool
+enchantsBare t slot = case (TargetSlot.pool slot, TargetSlot.filter slot) of
+  (Pool.Permanents, Just (Filter.HasCardType t')) -> t == t'
+  (Pool.Creatures, Nothing) -> t == CardType.Creature
+  _ -> False
+
 -- CR 702.16a: whether a protection quality is protection from colour `c`: the
 -- literal colour, a chosen one Parun.Engine.Keyword.withChoices baked to it
 -- (Voice of All), or one of CR 702.16h's "each color" (Unwritten, Spectra
@@ -2840,6 +2857,11 @@ matches context view predicate = case predicate of
   -- abilities, never the board.
   Filter.HasKeywordFamily f ->
     any ((== Just f) . Keyword.familyOf) (Map.keys (keywords view))
+  -- CR 702.5a: some enchant instance is a bare "Enchant [card type]", read off
+  -- the projection for HasKeyword's reason. A bare "enchant creature" is the
+  -- Creatures pool with no Filter; the Permanents pool narrowed by the card type
+  -- alone says the same, and Celestial Mantle writes it so.
+  Filter.HasEnchant t -> any (enchantsBare t) (enchant view)
   -- CR 702.16a: some protection ability's quality is the colour
   -- (protectsFromColor), read off the projection for HasKeyword's reason.
   Filter.HasProtectionFrom c ->
@@ -4059,6 +4081,7 @@ manaValueThresholds predicate = case predicate of
   Filter.HasNameOriginallyPrintedIn _ -> []
   Filter.HasKeyword _ -> []
   Filter.HasKeywordFamily _ -> []
+  Filter.HasEnchant _ -> []
   Filter.HasProtectionFrom _ -> []
   Filter.ControllerIsOwner -> []
   Filter.HeldBy _ _ -> []
@@ -4251,6 +4274,7 @@ statesAQuality predicate = case predicate of
   Filter.HasNameOriginallyPrintedIn _ -> True
   Filter.HasKeyword _ -> True
   Filter.HasKeywordFamily _ -> True
+  Filter.HasEnchant _ -> True
   Filter.HasProtectionFrom _ -> True
   Filter.ControllerIsOwner -> True
   Filter.HeldBy _ _ -> True
@@ -4463,6 +4487,7 @@ readsSourceValues predicate = case predicate of
   -- HasKeyword arm), so nothing inside it reads the context.
   Filter.HasKeyword _ -> False
   Filter.HasKeywordFamily _ -> False
+  Filter.HasEnchant _ -> False
   Filter.HasProtectionFrom _ -> False
   Filter.ControllerIsOwner -> False
   Filter.HeldBy _ _ -> False
@@ -4613,6 +4638,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.HasNameOriginallyPrintedIn {} -> False
   Filter.HasKeyword {} -> False
   Filter.HasKeywordFamily {} -> False
+  Filter.HasEnchant {} -> False
   Filter.HasProtectionFrom {} -> False
   Filter.ControllerIsOwner {} -> False
   Filter.HeldBy {} -> False

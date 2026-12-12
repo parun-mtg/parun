@@ -150,6 +150,8 @@ phraseJoining joining f named = case f of
   Filter.HasKeyword k -> do
     word <- named k
     [qualifier (Text.pack "with " <> Text.toLower word) (Text.pack "with " <> Text.toLower word)]
+  -- Tallowisp's "Aura card with enchant creature".
+  Filter.HasEnchant t -> [qualifier (Text.pack "with enchant " <> cardType Singular t) (Text.pack "with enchant " <> cardType Singular t)]
   Filter.Not (Filter.HasKeyword k) -> do
     word <- named k
     [qualifier (Text.pack "without " <> Text.toLower word) (Text.pack "without " <> Text.toLower word)]

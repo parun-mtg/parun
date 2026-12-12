@@ -67,6 +67,7 @@ import qualified Parun.Types.AgainstLastCardExiledWith as AgainstLastCardExiledW
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
+import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
 import qualified Parun.Types.Binding as Binding.Type
@@ -162,6 +163,7 @@ import qualified Parun.Types.RollTotalsThisTurn as RollTotalsThisTurn
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
@@ -382,7 +384,14 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
             chosen = Maybe.fromMaybe Set.empty (Game.currentChoice Chosen.Colors src gs)
             stampedBy limit attacher = maybe False ((<= limit) . Object.timestamp) (Game.lookupObject attacher gs)
             already = foldMap (\g -> filter (stampedBy (Object.timestamp g)) (Set.toList (Game.attachments oid gs))) granter
-            baked = Keyword.grantedBy src chosen (Game.currentChoice Chosen.Colorless src gs) (Game.currentChoice Chosen.Subtype src gs) (Game.currentChoice Chosen.CardType src gs) (Game.currentChoice Chosen.Number src gs) (View.controllerOf src gs) already k
+            -- CR 702.16a / 613.1f: the colours of the permanents the group
+            -- admits, read off the running board in the granter's frame, so
+            -- layer 5 has written them (Empty-Shrine Kannushi).
+            shared anchor = case anchor of
+              Anchor.AnyObject AnchorPool.Permanents SelfInclusion.IncludesCandidate group ->
+                Just (foldMap Filter.colors (Seq.filter (\v -> Filter.matches context v group) (Filter.battlefieldViews context)))
+              _ -> Nothing
+            baked = Keyword.grantedBy src chosen (Game.currentChoice Chosen.Colorless src gs) (Game.currentChoice Chosen.Subtype src gs) (Game.currentChoice Chosen.CardType src gs) (Game.currentChoice Chosen.Number src gs) (View.controllerOf src gs) already shared k
          in -- CR 113.11: no effect or keyword counter adds a keyword the
             -- object can't have, whichever came first. The scenarios under
             -- data/scenarios/archetype-of-courage prove the static grant, the
@@ -2298,7 +2307,9 @@ freezeQuantities viewOf gs announcedOn source context m =
               bound slot = Filter.soleInSlot Filter.slotPlayers slot context
               acquisition = Game.readingAcquisition announcedOn source gs source
               chosen = Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors acquisition source gs)
-              colored slot = Map.findWithDefault Set.empty slot (Filter.slotColors context)
+              colored anchor = case anchor of
+                Anchor.Bound Nothing slot -> Just (Map.findWithDefault Set.empty slot (Filter.slotColors context))
+                _ -> Nothing
            in Just (Modification.GainKeyword (Keyword.withBoundQualities related bound colored (Keyword.withChoices chosen (Game.choiceWithLastKnown Chosen.Colorless acquisition source gs) (Game.choiceWithLastKnown Chosen.Subtype acquisition source gs) (Game.choiceWithLastKnown Chosen.CardType acquisition source gs) (Game.choiceWithLastKnown Chosen.Number acquisition source gs) k)))
         -- Its cost is derived at projection time, not evaluated from a Quantity,
         -- so there is nothing here to freeze.
@@ -5147,6 +5158,7 @@ filterReads f = case f of
   Filter.Type.HasKeyword _ -> Set.singleton Keywords
   -- The same aspect, read one step coarser.
   Filter.Type.HasKeywordFamily _ -> Set.singleton Keywords
+  Filter.Type.HasEnchant _ -> Set.singleton Keywords
   Filter.Type.HasProtectionFrom _ -> Set.singleton Keywords
   -- The candidate's measure, and the source's or its own other one where the
   -- operand reads a projection: Aspect names an aspect of one object's
@@ -5556,6 +5568,7 @@ filterReadsPeers f = case f of
   Filter.Type.HasNameOriginallyPrintedIn _ -> False
   Filter.Type.HasKeyword _ -> False
   Filter.Type.HasKeywordFamily _ -> False
+  Filter.Type.HasEnchant _ -> False
   Filter.Type.HasProtectionFrom _ -> False
   -- The SOURCE's and a bound object's numbers arrive on the Context, which
   -- affectsGiven builds with Filter.contextFor -- no projection of a second

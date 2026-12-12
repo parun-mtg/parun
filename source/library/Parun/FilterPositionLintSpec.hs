@@ -581,6 +581,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.HasNameOriginallyPrintedIn {} -> False
   Filter.Type.HasKeyword {} -> False
   Filter.Type.HasKeywordFamily {} -> False
+  Filter.Type.HasEnchant {} -> False
   Filter.Type.HasProtectionFrom {} -> False
   Filter.Type.ControllerIsOwner {} -> False
   Filter.Type.HeldBy {} -> False
@@ -1788,6 +1789,11 @@ pooledAtom atom = case atom of
 -- Parun.Engine.Projection.affectedContext frames through
 -- Parun.Engine.SourceContext.framedWith. Every other source-framed position
 -- answers them too, and stays refused until a card wants one.
+--
+-- A sixth admits one pooled atom alone: a static ability's granted bare
+-- protection quality, Color at AnyObject's Permanents including the candidate
+-- (grantedPooledColor, Empty-Shrine Kannushi), which
+-- Parun.Engine.Keyword.grantedBy bakes in the granter's frame.
 framedNameCounts :: CardSpec.Surveyed -> (Int, Int)
 framedNameCounts card =
   let total wanted = sum (fmap (\(_, f) -> framedNameAtoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.InTargetSlot, CardSpec.SearchFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.SourceHostFramed, CardSpec.InterveningFramed, CardSpec.ClauseGateFramed, CardSpec.StoredPlayerEffectFramed] == wanted) (CardSpec.surveyedFilters card)))
@@ -1795,7 +1801,21 @@ framedNameCounts card =
         sum (fmap (framedNameAtoms . atomJson) (discardCostCriteria (CardSpec.surveyedFace card) <> choiceCriteria (CardSpec.surveyedFace card)))
           + sum (fmap (pooledAtoms . atomJson) (castTriggerCriteria (CardSpec.surveyedFace card) <> offerRestrictionCriteria (CardSpec.surveyedFace card)))
           + sum (fmap (\(_, f) -> permanentPoolAtoms (atomJson f)) (filter ((== CardSpec.AffectedSetFramed) . fst) (CardSpec.surveyedFilters card)))
+          + grantedPooledColor (CardSpec.surveyedFace card)
    in (total True + inside, total False - inside)
+
+-- CR 702.16a's "protection from each color among permanents you control"
+-- granted by a STATIC ability, a bare Shares Color quality at AnyObject's
+-- Permanents including the candidate: the one keyword position the pool's
+-- colours are answered at, since Parun.Engine.Projection bakes them in through
+-- Parun.Engine.Keyword.grantedBy. A printed keyword, a resolution's grant, or
+-- the atom buried in a quality stays an offence.
+grantedPooledColor :: Face.Face Card.Type.Card -> Int
+grantedPooledColor card = length $ do
+  ability <- Face.staticAbilities card
+  Modification.GainKeyword (Keyword.Protection protection) <- NonEmpty.toList (StaticAbility.modifications ability)
+  Filter.Type.Shares Trait.Color (Anchor.AnyObject AnchorPool.Permanents SelfInclusion.IncludesCandidate _) <- [Protection.quality protection]
+  pure ()
 
 -- The pooled atoms at AnyObject's Permanents alone, in an encoding: the ones
 -- Parun.Engine.SourceContext.framedWith answers too.
@@ -2863,9 +2883,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- -- so this rejects in the safe direction only. See framedNameOffends
   -- for the two offences and Framing for why CR 303.4a's enchant slot is not one
   -- of the safe positions.
-  Spec.it s "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if, a stored player effect, a discard cost, a cast trigger's spell, a cast offer's restriction or an affected set" $ do
+  Spec.it s "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if, a stored player effect, a discard cost, a cast trigger's spell, a cast offer's restriction, an affected set or a static protection grant" $ do
     let offenders = fmap fst (filter (any framedNameOffends . snd) pool)
-    Spec.assertEqWith s "the atom sits only in a target slot's, a search's, a hand sweep's, a resolution's amount's, an effect object's, a clause if's, a stored player effect's, a discard cost's, a cast trigger spell's, a cast offer restriction's or an affected set's filter" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "the atom sits only in a target slot's, a search's, a hand sweep's, a resolution's amount's, an effect object's, a clause if's, a stored player effect's, a discard cost's, a cast trigger spell's, a cast offer restriction's, an affected set's or a static protection grant's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous, the way the sibling sweeps would be alone: the pool authors the
     -- atom, and the cards that do are ACCEPTED here rather than skipped -- one in
     -- each admitted position, so no member of the set is unwitnessed.
@@ -2936,6 +2956,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Sowing Salt", 1), -- its search's filter, against its exiled target
         ("Splinter", 1), -- its search's filter, against its exiled target
         ("Deicide", 1), -- its search's filter, against its exiled target
+        ("Eradicate", 1), -- its search's filter, against its exiled target
         ("Surgical Extraction", 1), -- its search's filter, against its targeted graveyard card
         ("Test of Talents", 1), -- its search's filter, against its countered target
         ("Invasive Surgery", 1), -- its search's filter, against its countered target
@@ -2951,8 +2972,16 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Mondassian Colony Ship", 2), -- its pump's power and toughness Count filters, Controller at AnyPermanent
         ("Reflector Mage", 1), -- its stored cast prohibition's filter, against its bounced target
         ("Call to the Kindred", 1), -- its put's filter, CreatureType at AnyPermanent of the host
-        ("Twinning Glass", 1) -- its cast offer's restriction, Name at AnySpellCastThisTurn
+        ("Twinning Glass", 1), -- its cast offer's restriction, Name at AnySpellCastThisTurn
+        ("Empty-Shrine Kannushi", 1) -- its static protection grant's quality, Color at AnyPermanent
       ]
+    -- The static grant admits the bare atom alone: the same quality printed as
+    -- a keyword is read in the OTHER object's frame, and is an offence.
+    kannushi <- S.printingOf s registry "Empty-Shrine Kannushi"
+    let kannushiFace = S.combinedFace kannushi
+        printedQuality = Filter.Type.Shares Trait.Color (Anchor.AnyObject AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))
+        printed = kannushiFace {Face.staticAbilities = [], Face.keywords = Map.singleton (Keyword.Protection (Protection.MkProtection printedQuality Nothing)) 1}
+    Spec.assertEqWith s "Kannushi's quality printed as a keyword is an offence" (framedNameCounts (CardSpec.survey printed)) (0, 1)
     -- The cast trigger admits the pooled atoms alone: the same trigger asking a
     -- Bound name is an offence.
     volo <- S.printingOf s registry "Volo, Guide to Monsters"
