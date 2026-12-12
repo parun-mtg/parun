@@ -1,0 +1,216 @@
+{
+  "description": "CR 103.6 / CR 701.22a: alice reveals Sphinx of Foresight and scries three at her first upkeep, bottoming all three; bob declines his own, so his first upkeep scries nothing",
+  "game": [
+    {
+      "deck": [
+        "Sphinx of Foresight",
+        "20 Mountain"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Sphinx of Foresight",
+        "20 Mountain"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Sphinx of Foresight",
+            "Mountain",
+            "Mountain#2",
+            "Mountain#3",
+            "Mountain#4",
+            "Mountain#5",
+            "Mountain#6",
+            "Mountain#7",
+            "Mountain#8",
+            "Mountain#9",
+            "Mountain#10",
+            "Mountain#11",
+            "Mountain#12",
+            "Mountain#13",
+            "Mountain#14",
+            "Mountain#15",
+            "Mountain#16",
+            "Mountain#17",
+            "Mountain#18",
+            "Mountain#19",
+            "Mountain#20"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Sphinx of Foresight#2",
+            "Mountain#21",
+            "Mountain#22",
+            "Mountain#23",
+            "Mountain#24",
+            "Mountain#25",
+            "Mountain#26",
+            "Mountain#27",
+            "Mountain#28",
+            "Mountain#29",
+            "Mountain#30",
+            "Mountain#31",
+            "Mountain#32",
+            "Mountain#33",
+            "Mountain#34",
+            "Mountain#35",
+            "Mountain#36",
+            "Mountain#37",
+            "Mountain#38",
+            "Mountain#39",
+            "Mountain#40"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OpeningHandAction",
+          "with": [
+            "Sphinx of Foresight",
+            0
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OpeningHandAction",
+          "with": null
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "ChooseScry",
+            "offer": {
+              "from": [
+                "Mountain",
+                "Mountain#2",
+                "Mountain#3"
+              ],
+              "names": [
+                "Mountain",
+                "Mountain",
+                "Mountain"
+              ]
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseScry",
+          "with": [
+            [
+              "Mountain",
+              "Mountain#2",
+              "Mountain#3"
+            ],
+            []
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Mountain",
+            "Mountain#2",
+            "Mountain#3",
+            "Mountain#4",
+            "Mountain#5",
+            "Mountain#6",
+            "Mountain#7",
+            "Mountain#8",
+            "Mountain#9",
+            "Mountain#10",
+            "Mountain#11",
+            "Mountain#38",
+            "Mountain#39",
+            "Mountain#40"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Asked"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    }
+  ]
+}

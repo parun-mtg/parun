@@ -15,44 +15,28 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
-import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mulligan as Mulligan
 import qualified Parun.Engine.Replay as Replay
-import qualified Parun.Engine.Resolve.Common as Resolve
-import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Setup as Setup
-import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.Color as Color
-import qualified Parun.Types.CountedAct as CountedAct
-import qualified Parun.Types.CounterKind as CounterKind
-import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.Departure as Departure.Type
-import qualified Parun.Types.Effect as Effect
-import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HandActionIndex as HandActionIndex
-import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LoggedEvent as LoggedEvent
-import qualified Parun.Types.ManaAdded as ManaAdded
-import qualified Parun.Types.ManaType as ManaType
-import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.MulliganDeclared as MulliganDeclared
 import qualified Parun.Types.MulliganOffer as MulliganOffer
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.ObjectRef as ObjectRef
-import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.ProjectedCharacteristics as PC
@@ -245,16 +229,6 @@ twofoldGame twofold mountain n =
       withAlice = addMany mountain S.alice n (addMany twofold S.alice 1 g0)
    in poolToLibrary S.bob (poolToLibrary S.alice (addMany mountain S.bob n withAlice))
 
--- alice's library: a No-Regrets Egret on top, then `n` Mountains; bob's is
--- uniform. The Egret is drawn into her opening hand, which is where CR 103.5b
--- reads from -- and unlike the Powder its action leaves it there.
-egretGame :: Printing.Printing -> Printing.Printing -> Int -> GameState.GameState
-egretGame egret mountain n =
-  let g0 = Setup.emptyGame S.bothPlayers
-      addMany p pid k g = List.foldl' (\h _ -> snd (S.addPermanent p pid h)) g (replicate k ())
-      withAlice = addMany mountain S.alice n (addMany egret S.alice 1 g0)
-   in poolToLibrary S.bob (poolToLibrary S.alice (addMany mountain S.bob n withAlice))
-
 -- alice's library: a Chancellor of the Forge on top, then `n` Mountains; bob's
 -- is uniform. The Chancellor is drawn into her opening hand, which is where CR
 -- 103.6 reads from -- and like the Egret's, its action leaves it there.
@@ -305,60 +279,6 @@ takeOpeningThenDecline k p = case p of
   Prompt.DeclareMulligan {} -> pure MulliganDecision.Keep
   _ -> pure (S.identityAnswer p)
 
--- Three seats: alice's library a Chancellor of the Annex on top, then `n`
--- Plains; bob's and carol's `n` Islands each.
-annexGame :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Int -> GameState.GameState
-annexGame annex plains island n =
-  let g0 = Setup.emptyGame S.threePlayers
-      addMany p pid k g = List.foldl' (\h _ -> snd (S.addPermanent p pid h)) g (replicate k ())
-      withAlice = addMany plains S.alice n (addMany annex S.alice 1 g0)
-   in poolToLibrary S.carol (poolToLibrary S.bob (poolToLibrary S.alice (addMany island S.carol n (addMany island S.bob n withAlice))))
-
--- `pid` casts `spell` holding priority, the cast's triggers are put on the
--- stack (CR 117.5), and the stack is resolved until empty. Returns the stack
--- as the triggers left it, before anything resolved, and the game after.
-castThenDrain :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ([ObjectId.ObjectId], GameState.GameState)
-castThenDrain pid spell gs =
-  let holding = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.priority = Just pid}}
-      placed = S.runPure S.identityAnswer holding (S.cast pid spell >> Engine.settleForPriority)
-      drain fuel g
-        | fuel <= (0 :: Int) || null (TurnRegisters.stack (GameState.turn g)) = g
-        | otherwise = drain (fuel - 1) (S.runPure S.identityAnswer g (Stack.resolveTop >> Engine.settleForPriority))
-   in (TurnRegisters.stack (GameState.turn placed), drain 10 placed)
-
--- CR 103.8 / CR 502 / CR 503: the first turn's untap step and then its upkeep
--- step, run whole through the engine so the upkeep's triggers are placed and
--- resolved by the priority loop rather than by hand. Setup.emptyGame starts at
--- Turn.firstPhase, so the game a CR 103.6 window leaves behind is one that has
--- not begun its first turn.
-throughFirstUpkeep :: GameState.GameState -> GameState.GameState
-throughFirstUpkeep gs = S.runPure S.identityAnswer (S.runPure S.identityAnswer gs Engine.runStep) Engine.runStep
-
--- How many Phyrexian Goblin tokens alice has -- the observable CR 103.6b's
--- reveal buys, and the one a second reveal would double.
-goblins :: GameState.GameState -> Int
-goblins = S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Phyrexian Goblin Token")) S.alice
-
--- Takes the first offered CR 103.5b action for the first `k` offers, declines
--- the next, and keeps; every offer's candidate list is recorded.
---
--- The bound is the ANSWERER's, deliberately. handWindow re-offers an action
--- that stays in hand for as long as the player keeps taking it (CR 103.5b caps
--- nothing, CR 104.4b leaves an optional loop alone), so a test that answered
--- "take" forever would hang rather than fail. Counting the offers instead makes
--- the failure this is for -- a window that stops re-offering a repeatable
--- action -- an assertion that fails in milliseconds. The opposite failure, a
--- window that ignores the decline, is a real hang and can only ever show up as
--- a TIMEOUT; nothing here changes that.
-takeThenDecline :: Int -> Prompt.Prompt r -> State.State [[(ObjectId.ObjectId, HandActionIndex.HandActionIndex)]] r
-takeThenDecline k p = case p of
-  Prompt.MulliganAction _ _ candidates -> do
-    seen <- State.get
-    State.put (candidates : seen)
-    pure (if length seen < k then Maybe.listToMaybe candidates else Nothing)
-  Prompt.DeclareMulligan {} -> pure MulliganDecision.Keep
-  _ -> pure (S.identityAnswer p)
-
 -- The names of the cards alice REVEALED (CR 701.20a), in event order. CR
 -- 701.20e's look logs a Looked, never a Revealed, so this counts the reveals
 -- alone.
@@ -370,78 +290,6 @@ revealedNames gs =
               fmap (Text.unpack . CardName.unwrap) (Maybe.listToMaybe (Set.toList (PC.names pc)))
         _ -> Nothing
    in Maybe.mapMaybe revealedName (S.eventsOf gs)
-
--- alice's library: `above` Mountains, then a Serum Powder, then 20 more; bob's
--- is uniform. With `above` = 7 the Powder is NOT in the opening hand and is
--- drawn only after a mulligan, which is how CR 103.5b's "This need not be in
--- the first round of mulligans" becomes observable.
-powderUnder :: Printing.Printing -> Printing.Printing -> Int -> GameState.GameState
-powderUnder powder mountain above =
-  let g0 = Setup.emptyGame S.bothPlayers
-      addMany p pid k g = List.foldl' (\h _ -> snd (S.addPermanent p pid h)) g (replicate k ())
-      withAlice = addMany mountain S.alice 20 (addMany powder S.alice 1 (addMany mountain S.alice above g0))
-   in poolToLibrary S.bob (poolToLibrary S.alice (addMany mountain S.bob 20 withAlice))
-
--- alice's library: a Serum Powder, six Mountains, a SECOND Serum Powder, then
--- 20 Mountains. Her opening hand is the first Powder plus six Mountains; using
--- it exiles that hand and draws the second Powder, which is what makes CR
--- 103.5b's repeated action observable.
-chainGame :: Printing.Printing -> Printing.Printing -> GameState.GameState
-chainGame powder mountain =
-  let g0 = Setup.emptyGame S.bothPlayers
-      addMany p pid k g = List.foldl' (\h _ -> snd (S.addPermanent p pid h)) g (replicate k ())
-      withAlice =
-        addMany mountain S.alice 20 (addMany powder S.alice 1 (addMany mountain S.alice 6 (addMany powder S.alice 1 g0)))
-   in poolToLibrary S.bob (poolToLibrary S.alice (addMany mountain S.bob 20 withAlice))
-
--- alice's whole library is a Serum Powder and six Mountains -- exactly one
--- opening hand, nothing left to redraw.
-shortPowderGame :: Printing.Printing -> Printing.Printing -> GameState.GameState
-shortPowderGame powder mountain =
-  let g0 = Setup.emptyGame S.bothPlayers
-      addMany p pid k g = List.foldl' (\h _ -> snd (S.addPermanent p pid h)) g (replicate k ())
-      withAlice = addMany mountain S.alice 6 (addMany powder S.alice 1 g0)
-   in poolToLibrary S.bob (poolToLibrary S.alice (addMany mountain S.bob 20 withAlice))
-
--- Takes the first offered action, and mulligans exactly once (alice only), so a
--- test can prove the action did NOT count toward CR 103.5's bottom count.
-powderThenMulliganOnce :: Prompt.Prompt r -> r
-powderThenMulliganOnce p = case p of
-  Prompt.MulliganAction _ _ candidates -> Maybe.listToMaybe candidates
-  Prompt.DeclareMulligan _ pid offer ->
-    if pid == S.alice && MulliganOffer.taken offer < 1 then MulliganDecision.Mulligan else MulliganDecision.Keep
-  _ -> S.identityAnswer p
-
--- Declines every window and mulligans once (alice only), recording how many
--- DECLARATIONS had already happened at each offer. An offer recorded after two
--- declarations is a second-round offer: round 1 is alice's declaration then
--- bob's.
-recordWindowRound :: Prompt.Prompt r -> State.State (Int, [Int]) r
-recordWindowRound p = case p of
-  Prompt.MulliganAction {} -> do
-    State.modify' (\(n, seen) -> (n, n : seen))
-    pure Nothing
-  Prompt.DeclareMulligan _ pid offer -> do
-    State.modify' (\(n, seen) -> (n + 1, seen))
-    pure (if pid == S.alice && MulliganOffer.taken offer < 1 then MulliganDecision.Mulligan else MulliganDecision.Keep)
-  -- Bottoms the LAST card, not the first. S.identityAnswer bottoms the first,
-  -- which here is the Powder the mulligan just drew -- it would land at the
-  -- library bottom and round 2 would have nothing to offer, so the test would
-  -- pass or fail on the fixture's draw order rather than on CR 103.5b.
-  Prompt.Bottom _ _ hand count -> pure (reverse (List.genericTake count (reverse hand)))
-  _ -> pure (S.identityAnswer p)
-
--- alice keeps at once; bob mulligans twice then keeps. Every window is
--- declined, and each offer's player is recorded, so a test can prove a player
--- who has kept is never offered again.
-recordWindowPlayers :: Prompt.Prompt r -> State.State [PlayerId.PlayerId] r
-recordWindowPlayers p = case p of
-  Prompt.MulliganAction _ pid _ -> do
-    State.modify' (pid :)
-    pure Nothing
-  Prompt.DeclareMulligan _ pid offer ->
-    pure (if pid == S.bob && MulliganOffer.taken offer < 2 then MulliganDecision.Mulligan else MulliganDecision.Keep)
-  _ -> pure (S.identityAnswer p)
 
 -- Records alice's offer at each of her declarations, chronologically reversed,
 -- and mulligans her twice before keeping; everyone else keeps at once. What the
@@ -467,48 +315,10 @@ leylineGame leyline mountain n =
       withAlice = addMany mountain S.alice n (addMany leyline S.alice 1 g0)
    in poolToLibrary S.bob (poolToLibrary S.alice (addMany mountain S.bob n withAlice))
 
--- Both players open with a Leyline on top, so a test can watch turn order.
-leylineBothGame :: Printing.Printing -> Printing.Printing -> Int -> GameState.GameState
-leylineBothGame leyline mountain n =
-  let g0 = Setup.emptyGame S.bothPlayers
-      addMany p pid k g = List.foldl' (\h _ -> snd (S.addPermanent p pid h)) g (replicate k ())
-      withAlice = addMany mountain S.alice n (addMany leyline S.alice 1 g0)
-      withBoth = addMany mountain S.bob n (addMany leyline S.bob 1 withAlice)
-   in poolToLibrary S.bob (poolToLibrary S.alice withBoth)
-
--- alice opens with TWO Leylines on top, so CR 103.6's "any such actions in any
--- order" is observable: a single ask cannot place both.
-twoLeylineGame :: Printing.Printing -> Printing.Printing -> Int -> GameState.GameState
-twoLeylineGame leyline mountain n =
-  let g0 = Setup.emptyGame S.bothPlayers
-      addMany p pid k g = List.foldl' (\h _ -> snd (S.addPermanent p pid h)) g (replicate k ())
-      withAlice = addMany mountain S.alice n (addMany leyline S.alice 2 g0)
-   in poolToLibrary S.bob (poolToLibrary S.alice (addMany mountain S.bob n withAlice))
-
--- BOTH players open with a Gemstone Caverns on top of an otherwise uniform
--- library. leylineBothGame's shape, and the reason this test wants it: CR 103.1
--- makes alice the starting player (Setup.emptyGame seats S.bothPlayers in turn
--- order), so the two seats differ in exactly the thing the card's gate reads and
--- in nothing else -- same card, same answerer, same library.
-gemstoneBothGame :: Printing.Printing -> Printing.Printing -> Int -> GameState.GameState
-gemstoneBothGame caverns mountain n =
-  let g0 = Setup.emptyGame S.bothPlayers
-      addMany p pid k g = List.foldl' (\h _ -> snd (S.addPermanent p pid h)) g (replicate k ())
-      withAlice = addMany mountain S.alice n (addMany caverns S.alice 1 g0)
-      withBoth = addMany mountain S.bob n (addMany caverns S.bob 1 withAlice)
-   in poolToLibrary S.bob (poolToLibrary S.alice withBoth)
-
 -- Takes every offered CR 103.6 action; keeps every hand.
 useOpeningAction :: Prompt.Prompt r -> r
 useOpeningAction p = case p of
   Prompt.OpeningHandAction _ _ candidates -> Maybe.listToMaybe candidates
-  Prompt.DeclareMulligan {} -> MulliganDecision.Keep
-  _ -> S.identityAnswer p
-
--- Declines every CR 103.6 action; keeps every hand.
-declineOpeningAction :: Prompt.Prompt r -> r
-declineOpeningAction p = case p of
-  Prompt.OpeningHandAction {} -> Nothing
   Prompt.DeclareMulligan {} -> MulliganDecision.Keep
   _ -> S.identityAnswer p
 
@@ -628,226 +438,6 @@ trustedAnswerSpec s registry =
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry =
   Spec.describe s "Parun.Engine.Mulligan" $ do
-    Spec.it s "CR 103.5b: a hand card granting an action is offered at the declaration" $ do
-      powder <- S.printingOf s registry "Serum Powder"
-      mountain <- S.printingOf s registry "Mountain"
-      let gs0 = powderGame powder mountain 20
-          ((_, _after), offered) = State.runState (Engine.runGame recordWindow gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
-      Spec.assertEqWith s "exactly one offer -- alice's, in the one round she declares" (length offered) 1
-      Spec.assertEqWith s "and it offered exactly her Powder" (fmap length offered) [1]
-    Spec.it s "CR 103.5b: taking the action exiles the whole hand and redraws that many" $ do
-      powder <- S.printingOf s registry "Serum Powder"
-      mountain <- S.printingOf s registry "Mountain"
-      let after = run usePowder (powderGame powder mountain 20)
-      Spec.assertEqWith s "alice's hand is a full seven again" (S.handSize S.alice after) 7
-      Spec.assertEqWith s "her first seven are exiled" (length (Game.zoneMembers Zone.Exile S.alice after)) 7
-      Spec.assertEqWith s "and her library is seven shorter than after the opening draw" (libSize S.alice after) 7
-      Spec.assertEqWith s "bob, with no Powder, is untouched" (S.handSize S.bob after) 7
-      Spec.assertEqWith s "and exiles nothing" (length (Game.zoneMembers Zone.Exile S.bob after)) 0
-    Spec.it s "a hand action's effects can name their own card through the reserved self slot" $ do
-      -- Resolve.performHandAction binds the granting card into
-      -- Binding.triggerSource, which is how "this card" is expressible with no
-      -- self-variant opcode (Effect.Sacrifice's own comment). Proved here on a
-      -- settled opening hand so it does not depend on CR 103.6 existing yet.
-      powder <- S.printingOf s registry "Serum Powder"
-      mountain <- S.printingOf s registry "Mountain"
-      let drawn = run keepAnswer (powderGame powder mountain 20)
-      case Game.zoneMembers Zone.Hand S.alice drawn of
-        [] -> Spec.assertFailure s "expected a drawn opening hand to act from"
-        oid : _ -> do
-          let after = S.runPure S.identityAnswer drawn (Resolve.performHandAction Resolve.noSubgame oid S.alice [Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot Binding.triggerSource) Zone.Exile EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing False)])
-          Spec.assertEqWith s "the named card left the hand" (S.handSize S.alice after) 6
-          Spec.assertEqWith s "and is in exile" (length (Game.zoneMembers Zone.Exile S.alice after)) 1
-    Spec.it s "CR 103.5b: the action is not a mulligan -- it does not add to the bottom count" $ do
-      -- alice takes the action and then mulligans ONCE. CR 103.5 bottoms a
-      -- number equal to the mulligans she has taken, which is one -- so her
-      -- opening hand is six. A five would mean the action had been counted.
-      powder <- S.printingOf s registry "Serum Powder"
-      mountain <- S.printingOf s registry "Mountain"
-      let after = run powderThenMulliganOnce (powderGame powder mountain 20)
-      Spec.assertEqWith s "one mulligan bottoms exactly one card" (S.handSize S.alice after) 6
-    Spec.it s "CR 103.5b: the window is offered in a later round, not just the first" $ do
-      -- The Powder sits under alice's opening seven, so round 1 offers her
-      -- nothing; she mulligans, redraws into it, and round 2 offers it. The
-      -- recorded value is how many declarations preceded the offer: 2 (hers
-      -- and bob's, both in round 1).
-      powder <- S.printingOf s registry "Serum Powder"
-      mountain <- S.printingOf s registry "Mountain"
-      let gs0 = powderUnder powder mountain 7
-          ((_, _after), (_, offers)) = State.runState (Engine.runGame recordWindowRound gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) (0, [])
-      Spec.assertEqWith s "exactly one offer, and it came after both first-round declarations" offers [2]
-    Spec.it s "CR 103.5b: the action may be taken more than once in one window" $ do
-      -- Using the first Powder draws the second; the loop offers again and
-      -- ends only when the redrawn hand holds none. Fourteen cards exiled is
-      -- two uses.
-      powder <- S.printingOf s registry "Serum Powder"
-      mountain <- S.printingOf s registry "Mountain"
-      let after = run usePowder (chainGame powder mountain)
-      Spec.assertEqWith s "two hands exiled" (length (Game.zoneMembers Zone.Exile S.alice after)) 14
-      Spec.assertEqWith s "and the third hand is a full seven" (S.handSize S.alice after) 7
-    Spec.it s "CR 103.5b: an action that leaves its card in hand is offered again" $ do
-      -- No-Regrets Egret only reveals itself, so nothing leaves the hand and
-      -- the same entry comes back. The answerer takes it twice and then
-      -- declines, so THREE offers is the whole assertion: one or two would mean
-      -- the window stopped re-offering a repeatable action, and that is what
-      -- this case is here to catch. It cannot hang -- the answerer bounds the
-      -- loop, so the failure arrives as a number rather than as a timeout.
-      egret <- S.printingOf s registry "No-Regrets Egret"
-      mountain <- S.printingOf s registry "Mountain"
-      let gs0 = egretGame egret mountain 20
-          ((_, after), offers) = State.runState (Engine.runGame (takeThenDecline 2) gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
-      Spec.assertEqWith s "taken, taken, declined" (length offers) 3
-      Spec.assertEqWith s "each offering the one Egret" (fmap length offers) [1, 1, 1]
-      Spec.assertEqWith s "CR 701.20b: it never left her hand" (S.handSize S.alice after) 7
-      Spec.assertEqWith s "CR 701.20a: revealed once per taking, and the look revealed nothing" (revealedNames after) ["No-Regrets Egret", "No-Regrets Egret"]
-      -- 21 cards less the opening seven. CR 701.20e's look at the top two puts
-      -- nothing anywhere, so two takings leave the library exactly as the draw
-      -- left it.
-      Spec.assertEqWith s "and the look moved no card" (libSize S.alice after) 14
-    Spec.it s "CR 103.6: a reveal from the opening hand arms the first upkeep" $ do
-      -- Chancellor of the Forge, end to end: alice is offered the CR 103.6
-      -- action, takes it, and the delayed ability it arms fires at the beginning
-      -- of the first upkeep. One Goblin token on the battlefield is the whole
-      -- payoff, so it is the whole assertion.
-      chancellor <- S.printingOf s registry "Chancellor of the Forge"
-      mountain <- S.printingOf s registry "Mountain"
-      let gs0 = chancellorGame chancellor mountain 20
-          ((_, afterWindow), _offers) = State.runState (Engine.runGame (takeOpeningThenDecline 1) gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
-          after = throughFirstUpkeep afterWindow
-      Spec.assertEqWith s "CR 603.7g: one Goblin token at the first upkeep" (goblins after) 1
-      Spec.assertEqWith s "CR 701.20a: the card was revealed once" (revealedNames afterWindow) ["Chancellor of the Forge"]
-      Spec.assertEqWith s "CR 103.6b: and it never left her hand" (S.handSize S.alice afterWindow) 7
-    Spec.it s "CR 103.6: declining the reveal arms nothing" $ do
-      -- The control, differing from the case above in the ANSWER alone: the same
-      -- board, the same steps, nobody reveals. A token here would mean the
-      -- payoff came from the card sitting in hand rather than from the action.
-      chancellor <- S.printingOf s registry "Chancellor of the Forge"
-      mountain <- S.printingOf s registry "Mountain"
-      let gs0 = chancellorGame chancellor mountain 20
-          ((_, afterWindow), _offers) = State.runState (Engine.runGame (takeOpeningThenDecline 0) gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
-          after = throughFirstUpkeep afterWindow
-      Spec.assertEqWith s "no token at the first upkeep" (goblins after) 0
-      Spec.assertEqWith s "and nothing was revealed" (revealedNames afterWindow) []
-    Spec.it s "CR 103.6: a revealed Sphinx of Foresight scries three at the first upkeep, and declining scries nothing" $ do
-      -- The delayed scry is the whole payoff, so its size is the assertion: the
-      -- answerer bottoms every card it is shown, and the library then reads as
-      -- many cards rotated to the bottom as were looked at.
-      sphinx <- S.printingOf s registry "Sphinx of Foresight"
-      mountain <- S.printingOf s registry "Mountain"
-      let gs0 = chancellorGame sphinx mountain 20
-          bottomAll p = case p of
-            Prompt.ChooseScry _ _ looked -> (looked, [])
-            _ -> S.identityAnswer p
-          upkeepWith k =
-            let ((_, afterWindow), _offers) = State.runState (Engine.runGame (takeOpeningThenDecline k) gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
-                library = Game.zoneMembers Zone.Library S.alice
-                after = S.runPure bottomAll (S.runPure bottomAll afterWindow Engine.runStep) Engine.runStep
-             in (library afterWindow, library after, filter (== GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry S.alice 3)) (S.eventsOf after))
-          (before, taken, scries) = upkeepWith 1
-          (beforeDeclined, declined, noScries) = upkeepWith 0
-      -- CR 400.7: a bottomed card is a new object, so the three leave the top by
-      -- id and arrive at the bottom under new ones.
-      Spec.assertEqWith s "CR 701.22a: the top three cards left the top" (take (length before - 3) taken) (drop 3 before)
-      Spec.assertEqWith s "and three new objects sit at the bottom" (length taken) (length before)
-      Spec.assertEqWith s "CR 701.22: one scry" (length scries) 1
-      Spec.assertEqWith s "declining the reveal leaves the library alone" declined beforeDeclined
-      Spec.assertEqWith s "and scries nothing" (length noScries) 0
-    Spec.it s "CR 103.6: a revealed Providence sets its owner's life total to 26 at the first upkeep, and declining sets nothing" $ do
-      -- The life total is the whole payoff: 26 against the starting 20, and the
-      -- declined control, the same board with the answer alone changed, stays at 20.
-      providence <- S.printingOf s registry "Providence"
-      mountain <- S.printingOf s registry "Mountain"
-      let gs0 = chancellorGame providence mountain 20
-          upkeepWith k =
-            let ((_, afterWindow), _offers) = State.runState (Engine.runGame (takeOpeningThenDecline k) gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
-             in throughFirstUpkeep afterWindow
-      Spec.assertEqWith s "CR 603.7g: alice's life total becomes 26" (S.lifeOf S.alice (upkeepWith 1)) (Just 26)
-      Spec.assertEqWith s "and bob's is untouched" (S.lifeOf S.bob (upkeepWith 1)) (Just 20)
-      Spec.assertEqWith s "declining the reveal leaves alice at 20" (S.lifeOf S.alice (upkeepWith 0)) (Just 20)
-    Spec.it s "CR 103.6: a revealed Chancellor of the Dross drains each opponent for 3 at the first upkeep, and declining drains nothing" $ do
-      -- 23 and 17 against the starting 20 each: the life lost is the life gained,
-      -- and the declined control, the same board with the answer alone changed,
-      -- leaves both at 20.
-      dross <- S.printingOf s registry "Chancellor of the Dross"
-      mountain <- S.printingOf s registry "Mountain"
-      let gs0 = chancellorGame dross mountain 20
-          upkeepWith k =
-            let ((_, afterWindow), _offers) = State.runState (Engine.runGame (takeOpeningThenDecline k) gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
-             in throughFirstUpkeep afterWindow
-      Spec.assertEqWith s "CR 603.7g: alice gains 3" (S.lifeOf S.alice (upkeepWith 1)) (Just 23)
-      Spec.assertEqWith s "and bob loses 3" (S.lifeOf S.bob (upkeepWith 1)) (Just 17)
-      Spec.assertEqWith s "declining the reveal leaves alice at 20" (S.lifeOf S.alice (upkeepWith 0)) (Just 20)
-      Spec.assertEqWith s "and bob at 20" (S.lifeOf S.bob (upkeepWith 0)) (Just 20)
-    Spec.it s "CR 103.6: a revealed Chancellor of the Spires mills each opponent for seven at the first upkeep, and declining mills nothing" $ do
-      -- Seven off bob's library and none off alice's; the declined control, the
-      -- same board with the answer alone changed, mills no one.
-      spires <- S.printingOf s registry "Chancellor of the Spires"
-      mountain <- S.printingOf s registry "Mountain"
-      let gs0 = chancellorGame spires mountain 20
-          upkeepWith k =
-            let ((_, afterWindow), _offers) = State.runState (Engine.runGame (takeOpeningThenDecline k) gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
-             in (afterWindow, throughFirstUpkeep afterWindow)
-          (windowTaken, taken) = upkeepWith 1
-          (windowDeclined, declined) = upkeepWith 0
-      Spec.assertEqWith s "CR 701.17a: bob's library is seven cards shorter" (libSize S.bob windowTaken - libSize S.bob taken) 7
-      Spec.assertEqWith s "and alice's is untouched" (libSize S.alice windowTaken - libSize S.alice taken) 0
-      Spec.assertEqWith s "declining the reveal mills bob's library by nothing" (libSize S.bob windowDeclined - libSize S.bob declined) 0
-    Spec.it s "CR 103.6: a revealed Chancellor of the Tangle adds {G} at the beginning of the first main phase, and declining adds nothing" $ do
-      -- The mana is observed as the event: it empties as the phase ends. Untap,
-      -- upkeep, draw and the first main phase are four steps.
-      tangle <- S.printingOf s registry "Chancellor of the Tangle"
-      mountain <- S.printingOf s registry "Mountain"
-      let gs0 = chancellorGame tangle mountain 20
-          addedFor k =
-            let ((_, afterWindow), _offers) = State.runState (Engine.runGame (takeOpeningThenDecline k) gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
-                after = List.foldl' (\g _ -> S.runPure S.identityAnswer g Engine.runStep) afterWindow [1 :: Int .. 4]
-                manaFor event = case event of
-                  GameEvent.ManaAdded added | ManaAdded.player added == S.alice -> Set.toList (ManaAdded.mana added)
-                  _ -> []
-             in concatMap manaFor (S.eventsOf after)
-      Spec.assertEqWith s "CR 603.7g: one green mana is added for alice" (addedFor 1) [ManaType.Colored Color.Green]
-      Spec.assertEqWith s "declining the reveal adds none" (addedFor 0) []
-    Spec.it s "CR 603.7b a revealed Chancellor of the Annex counters each opponent's first spell, and only that one" $ do
-      -- Three seats, so "each opponent" is two: one arming per opponent, each a
-      -- one-shot (CR 603.7b) watching that opponent's casts alone. Every Opt
-      -- is cast off a lone untapped Island, so its caster can never pay the
-      -- {1} and the trigger counters whatever it watches; an Opt that resolves
-      -- draws, so the library is the observer. A single arming watching any
-      -- opponent counters bob's first and spares carol's; an arming that does
-      -- not end on firing counters bob's second.
-      annex <- S.printingOf s registry "Chancellor of the Annex"
-      plains <- S.printingOf s registry "Plains"
-      island <- S.printingOf s registry "Island"
-      opt <- S.printingOf s registry "Opt"
-      let gs0 = annexGame annex plains island 20
-          ((_, afterWindow), _offers) = State.runState (Engine.runGame (takeOpeningThenDecline 1) gs0 (Mulligan.openingHands S.performer [S.alice, S.bob, S.carol])) []
-          (bobFirst, g1) = S.addHandCard opt S.bob afterWindow
-          (bobSecond, g2) = S.addHandCard opt S.bob g1
-          (carolFirst, g3) = S.addHandCard opt S.carol g2
-          (_, g4) = S.addPermanent island S.bob g3
-          (_, g5) = S.addPermanent island S.carol g4
-          (bobFirstStack, afterBobFirst) = castThenDrain S.bob bobFirst g5
-          (_, g6) = S.addPermanent island S.bob afterBobFirst
-          (bobSecondStack, afterBobSecond) = castThenDrain S.bob bobSecond g6
-          (carolFirstStack, afterCarolFirst) = castThenDrain S.carol carolFirst afterBobSecond
-      Spec.assertEqWith s "CR 701.20a: the card was revealed once" (revealedNames afterWindow) ["Chancellor of the Annex"]
-      Spec.assertEqWith s "CR 118.12a: bob's first Opt was countered, drawing nothing" (libSize S.bob afterBobFirst - libSize S.bob g5) 0
-      Spec.assertEqWith s "CR 603.7b: bob's second Opt resolved, drawing one" (libSize S.bob afterBobSecond - libSize S.bob g6) (-1)
-      Spec.assertEqWith s "CR 603.7b: carol's first Opt was countered too, drawing nothing" (libSize S.carol afterCarolFirst - libSize S.carol afterBobSecond) 0
-      Spec.assertEqWith s "a trigger rode each first Opt and none the second" (fmap length [bobFirstStack, bobSecondStack, carolFirstStack]) [2, 1, 2]
-    Spec.it s "CR 103.6b: each card may be revealed this way only once" $ do
-      -- The discriminating case. This interpreter would take the action TWICE,
-      -- and the CR 103.5b window would let it (the Egret case above takes its
-      -- action twice on exactly this shape). CR 103.6b caps it, so the second
-      -- taking never happens and the first upkeep creates ONE Goblin and not two.
-      chancellor <- S.printingOf s registry "Chancellor of the Forge"
-      mountain <- S.printingOf s registry "Mountain"
-      let gs0 = chancellorGame chancellor mountain 20
-          ((_, afterWindow), offers) = State.runState (Engine.runGame (takeOpeningThenDecline 2) gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
-          after = throughFirstUpkeep afterWindow
-      Spec.assertEqWith s "CR 103.6b: one Goblin token, not one per taking" (goblins after) 1
-      Spec.assertEqWith s "the capped card is not offered a second time" (length offers) 1
-      Spec.assertEqWith s "CR 701.20a: and it was revealed once" (revealedNames afterWindow) ["Chancellor of the Forge"]
     Spec.it s "CR 103.6b a card revealed from the opening hand stays revealed until the first turn begins" $ do
       -- The reveal is a lasting one: bob sees the Chancellor in alice's hand
       -- until the first turn begins, and not once its first step has begun.
@@ -941,15 +531,6 @@ spec s registry =
       let gs0 = libraryGame mountain 20
           ((_, _after), offered) = State.runState (Engine.runGame recordWindow gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
       Spec.assertEqWith s "no window prompt at all" offered []
-    Spec.it s "CR 103.5b: a player who has kept is never offered the window again" $ do
-      -- alice keeps in round 1 and leaves the pool; bob keeps the loop alive
-      -- for two more rounds. She declares once, so she is offered once --
-      -- CR 103.5b's window exists only "at a time they would declare".
-      powder <- S.printingOf s registry "Serum Powder"
-      mountain <- S.printingOf s registry "Mountain"
-      let gs0 = powderGame powder mountain 20
-          ((_, _after), offers) = State.runState (Engine.runGame recordWindowPlayers gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
-      Spec.assertEqWith s "offered in her one declaration round and never again" (length (filter (== S.alice) offers)) 1
     Spec.it s "CR 103.5b: a game with a mulligan action replays deterministically" $ do
       powder <- S.printingOf s registry "Serum Powder"
       mountain <- S.printingOf s registry "Mountain"
@@ -964,16 +545,6 @@ spec s registry =
         "alice library ORDER matches"
         (Game.zoneMembers Zone.Library S.alice recorded)
         (Game.zoneMembers Zone.Library S.alice replayed)
-    Spec.it s "CR 728.3/730.3: a short deck still flags drewFromEmpty through the CR 103.5b action" $ do
-      -- alice's whole library is one opening hand. Taking the action exiles
-      -- all seven and redraws from an empty library, which flags the failed
-      -- draw and leaves her with nothing -- a forced keep under CR 103.5's
-      -- final sentence, so she is not asked to declare.
-      powder <- S.printingOf s registry "Serum Powder"
-      mountain <- S.printingOf s registry "Mountain"
-      let after = run usePowder (shortPowderGame powder mountain)
-      Spec.assertEqWith s "her hand is empty" (S.handSize S.alice after) 0
-      Spec.assertBool s (Set.member S.alice (GameState.drewFromEmpty after)) "and she drew from an empty library"
     Spec.it s "CR 103.5: all-Keep draws exactly seven, library shrinks by seven" $ do
       mountain <- S.printingOf s registry "Mountain"
       let after = run keepAnswer (libraryGame mountain 20)
@@ -1161,73 +732,6 @@ spec s registry =
           declaredBy S.alice MulliganDecision.Keep 0
         ]
       Spec.assertEqWith s "and the second mulligan bottomed what it said" (S.handSize S.alice after) 6
-    Spec.it s "CR 103.6: the window opens only once the mulligan process is complete" $ do
-      leyline <- S.printingOf s registry "Leyline of the Void"
-      mountain <- S.printingOf s registry "Mountain"
-      let gs0 = leylineGame leyline mountain 20
-          (_, tags) = State.runState (Engine.runGame recordOpeningOrder gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
-      Spec.assertEqWith
-        s
-        "both declarations, then alice's opening-hand window"
-        (reverse tags)
-        [(Text.pack "declare", S.alice), (Text.pack "declare", S.bob), (Text.pack "opening", S.alice)]
-    Spec.it s "CR 103.6a: taking the action puts the card onto the battlefield" $ do
-      leyline <- S.printingOf s registry "Leyline of the Void"
-      mountain <- S.printingOf s registry "Mountain"
-      let after = run useOpeningAction (leylineGame leyline mountain 20)
-      Spec.assertEqWith s "alice's hand is one smaller" (S.handSize S.alice after) 6
-      Spec.assertEqWith s "and the Leyline is on the battlefield" (length (Game.zoneMembers Zone.Battlefield S.alice after)) 1
-    Spec.it s "CR 103.6: declining leaves the card in hand" $ do
-      leyline <- S.printingOf s registry "Leyline of the Void"
-      mountain <- S.printingOf s registry "Mountain"
-      let after = run declineOpeningAction (leylineGame leyline mountain 20)
-      Spec.assertEqWith s "a full opening hand" (S.handSize S.alice after) 7
-      Spec.assertEqWith s "and nothing on the battlefield" (length (Game.zoneMembers Zone.Battlefield S.alice after)) 0
-    Spec.it s "CR 103.6: the starting player's window comes before the other player's" $ do
-      leyline <- S.printingOf s registry "Leyline of the Void"
-      mountain <- S.printingOf s registry "Mountain"
-      let gs0 = leylineBothGame leyline mountain 20
-          (_, tags) = State.runState (Engine.runGame recordOpeningOrder gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
-          openings = reverse (fmap snd (filter (\(tag, _) -> tag == Text.pack "opening") tags))
-      Spec.assertEqWith s "alice first, then bob" openings [S.alice, S.bob]
-    Spec.it s "CR 103.6: 'any such actions in any order' -- the window re-offers until declined" $ do
-      leyline <- S.printingOf s registry "Leyline of the Void"
-      mountain <- S.printingOf s registry "Mountain"
-      let after = run useOpeningAction (twoLeylineGame leyline mountain 20)
-      Spec.assertEqWith s "both Leylines are on the battlefield" (length (Game.zoneMembers Zone.Battlefield S.alice after)) 2
-      Spec.assertEqWith s "and the hand is two smaller" (S.handSize S.alice after) 5
-    Spec.it s "CR 103.6a: Gemstone Caverns enters with a luck counter, and its rider exiles a card" $ do
-      caverns <- S.printingOf s registry "Gemstone Caverns"
-      mountain <- S.printingOf s registry "Mountain"
-      let after = run useOpeningAction (gemstoneBothGame caverns mountain 20)
-          placed = Game.zoneMembers Zone.Battlefield S.bob after
-      -- CR 122.6a through CR 103.6a: the permanent bob began the game with, and
-      -- the count it began with. One list, so a board that placed nothing fails
-      -- here rather than at a later size check.
-      Spec.assertEqWith s "one permanent, carrying one luck counter" (fmap (\oid -> S.counterOf (CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "luck"))) oid after) placed) [1]
-      -- "If you do, exile a card from your hand" -- an effect of the same action,
-      -- so it runs exactly when the action is taken. Six cards were offered, so
-      -- the choice was a real one rather than an elision.
-      Spec.assertEqWith s "the rider exiled one card from his hand" (length (Game.zoneMembers Zone.Exile S.bob after)) 1
-      Spec.assertEqWith s "so the hand is two smaller: the Caverns and the exiled card" (S.handSize S.bob after) 5
-    Spec.it s "CR 103.1: the starting player is not offered Gemstone Caverns' action" $ do
-      caverns <- S.printingOf s registry "Gemstone Caverns"
-      mountain <- S.printingOf s registry "Mountain"
-      let gs0 = gemstoneBothGame caverns mountain 20
-          after = run useOpeningAction gs0
-          (_, tags) = State.runState (Engine.runGame recordOpeningOrder gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
-          asked = reverse (fmap snd (filter (\(tag, _) -> tag == Text.pack "opening") tags))
-      -- The gated half. alice takes the first turn, so her copy allows her
-      -- nothing -- and the same answerer places bob's, which is what makes this a
-      -- pair of boards differing in the seat alone.
-      Spec.assertEqWith s "alice, the starting player, begins with an empty battlefield" (length (Game.zoneMembers Zone.Battlefield S.alice after)) 0
-      Spec.assertEqWith s "bob, who is not the starting player, does begin with his" (length (Game.zoneMembers Zone.Battlefield S.bob after)) 1
-      -- And nothing was exiled for her either, so the rider did not half-run.
-      Spec.assertEqWith s "alice keeps a full opening hand" (S.handSize S.alice after) 7
-      Spec.assertEqWith s "and exiled nothing" (length (Game.zoneMembers Zone.Exile S.alice after)) 0
-      -- The supporting proxy, after the board assertions: CR 103.6 filters before
-      -- the offer, so alice is never asked at all.
-      Spec.assertEqWith s "only bob's window opens" asked [S.bob]
     Spec.it s "CR 103.6: no granting card means no prompt" $ do
       mountain <- S.printingOf s registry "Mountain"
       let gs0 = libraryGame mountain 20
