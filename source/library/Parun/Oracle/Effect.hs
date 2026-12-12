@@ -29,7 +29,9 @@ import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AgainstSlot as AgainstSlot
+import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.BindAmount as BindAmount
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
@@ -53,6 +55,7 @@ import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FlipCoin as FlipCoin
@@ -70,12 +73,14 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayerGrouping as PayerGrouping
+import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Pool as Pool
@@ -85,9 +90,13 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.TriggerCondition as TriggerCondition
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
+import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Zone as Zone
 
 -- | A modal payload's text: its one mode, or the modes as a bulleted list
@@ -714,6 +723,26 @@ instructions context es = case es of
               pe <- effect context e
               fmap (pe :) (instructions (noting context [e]) (next : rest))
          in together <> apart
+  -- Objects an instruction binds for the ones after it to call "those": "Attacking
+  -- creatures you control get +X/+0 until end of turn, ... Sacrifice those
+  -- creatures at the beginning of the next end step." (Tears of Rage). Only a
+  -- change to them follows the binding.
+  Effect.BindObjects b : Effect.ModifyTarget m : rest
+    | ModifyTarget.ref m == ObjectRef.InSlot (BindObjects.slot b) ->
+        instructions context {Target.bound = Map.insert (BindObjects.slot b) (Text.pack "those creatures") (Target.bound context)} (Effect.ModifyTarget m {ModifyTarget.ref = BindObjects.objects b} : rest)
+  -- A delayed trigger the instruction arms (CR 603.7), worded by the ability
+  -- it names: "Sacrifice those creatures at the beginning of the next end step."
+  e@(Effect.ArmDelayedTrigger a) : rest
+    | ArmDelayedTrigger.onset a == Onset.Immediately,
+      Maybe.isNothing (ArmDelayedTrigger.duration a),
+      Maybe.isNothing (ArmDelayedTrigger.ability a),
+      Maybe.isNothing (ArmDelayedTrigger.boon a),
+      Just t <- Map.lookup (ArmDelayedTrigger.name a) (Target.delayed context),
+      TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))) <- TriggeredAbility.condition t -> do
+        stated <- modal context (TriggeredAbility.modal t)
+        body <- Foldable.toList (Text.stripSuffix (Text.pack ".") stated)
+        let p = Predicate.MkPredicate Nothing (Prose.decapitalise body <> Text.pack " at the beginning of the next end step") [] [] Nothing False
+        fmap (p :) (instructions (noting context [e]) rest)
   -- A number bound for the move that follows it: "put a creature card with
   -- mana value equal to the number of charge counters on this artifact from
   -- your hand onto the battlefield" (Aether Vial). Free: the move alone, below.
@@ -1370,7 +1399,7 @@ effect context e = case e of
   Effect.Ante {} -> []
   Effect.PutSticker {} -> []
   Effect.Shuffle {} -> []
-  Effect.OfferCast {} -> []
+  Effect.OfferCast o -> Object.offeredCopy o
   Effect.OfferNamedCopy {} -> []
   Effect.OfferNotedCopy {} -> []
   Effect.GrantPlayFromExile {} -> []

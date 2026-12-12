@@ -719,11 +719,13 @@ openingWord opens =
 -- descent: printed (Chupacabra Echo, Song of Stupefaction, Terror Tide) or not
 -- (Cloud of Darkness, under its flavor word). Free for undergrowth: printed
 -- (Kraul Foragers, Lotleth Giant) or not, over a count of the creature cards in
--- your graveyard.
+-- your graveyard. Free for imprint: printed (Spellbinder).
 effectWord :: Text.Text -> [Text.Text]
 effectWord effect =
   (Monad.guard (Text.isInfixOf (Text.pack "the number of permanent cards in your graveyard") effect) *> [Text.pack "Fathomless descent \8212 "])
     <> (Monad.guard (any (\x -> Text.isInfixOf x effect) [Text.pack "creature card in your graveyard", Text.pack "creature cards in your graveyard"]) *> [Text.pack "Undergrowth \8212 "])
+    -- Free for imprint (CR 207.2c): printed (Spellbinder), over a card exiled from your hand.
+    <> (Monad.guard (Text.isPrefixOf (Text.pack "You may exile ") effect && Text.isSuffixOf (Text.pack " card from your hand.") effect) *> [Text.pack "Imprint \8212 "])
 
 -- | Whether the condition is the source's own status ("this creature is
 -- attacking"), as 'counted' reads it, after which the source is "it".

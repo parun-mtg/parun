@@ -24,6 +24,8 @@ import qualified Parun.Types.Amass as Amass
 import qualified Parun.Types.AmassKind as AmassKind
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.CastOffer as CastOffer
+import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.CopyStackObject as CopyStackObject
@@ -37,9 +39,11 @@ import qualified Parun.Types.DestructionRewrite as DestructionRewrite
 import qualified Parun.Types.Discover as Discover
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
+import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryRiders as EntryRiders
+import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
@@ -56,7 +60,9 @@ import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -199,6 +205,31 @@ placed context p
                put <- counters (Target.keyword context) (PutCounters.kind p) q
                [Predicate.MkPredicate Nothing (Text.pack "choose " <> Target.wording chosen <> Text.pack ". Put " <> put <> Text.pack " on each of them") [] (Target.mentions chosen) Nothing False]
            )
+  | otherwise = []
+
+-- | "Copy the exiled card. If you do, you may cast the copy without paying its
+-- mana cost" (CR 707.12, Spellbinder): the copy of the card
+-- exiled by the source's own imprint, cast free. Any other offer to cast is
+-- not spelled out here.
+offeredCopy :: OfferCast.OfferCast -> [Predicate.Predicate]
+offeredCopy o
+  | OfferCast.ref o == Just (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing)),
+    not (OfferCast.outsideTheGame o),
+    OfferCast.caster o == PlayerRef.Relative PlayerRelation.You,
+    OfferCast.verb o == PermissionVerb.Cast,
+    OfferCast.repetition o == CastRepetition.Once,
+    OfferCast.copied o,
+    not (OfferCast.controlWhileResolving o),
+    Maybe.isNothing (OfferCast.slot o),
+    CastOffer.withoutPayingManaCost (OfferCast.offer o),
+    not (CastOffer.transformed (OfferCast.offer o)),
+    Maybe.isNothing (CastOffer.payingInstead (OfferCast.offer o)),
+    Maybe.isNothing (CastOffer.restriction (OfferCast.offer o)),
+    Maybe.isNothing (CastOffer.offeredBy (OfferCast.offer o)),
+    Maybe.isNothing (CastOffer.faceDown (OfferCast.offer o)),
+    not (CastOffer.payableFromSpent (OfferCast.offer o)),
+    CastOffer.reduction (OfferCast.offer o) == 0 =
+      [Predicate.MkPredicate Nothing (Text.pack "copy the exiled card. If you do, you may cast the copy without paying its mana cost") [] [] Nothing False]
   | otherwise = []
 
 -- | "Tap [objects]" (CR 701.26a). Any other tap is not spelled out here.
@@ -435,12 +466,17 @@ putFromHand context bound m = case MoveToZone.ref m of
             LibraryPlacement.Stated LibraryPosition.Top -> [Text.pack "on top of " <> owned <> Text.pack " library"]
             LibraryPlacement.Stated LibraryPosition.Bottom -> [Text.pack "on the bottom of " <> owned <> Text.pack " library"]
             _ -> []
+          -- Exiling the card (CR 701.13a) says no more (Spellbinder).
+          Zone.Exile -> [Text.empty]
           _ -> []
-        let put verb = verb <> Text.pack " " <> Prose.article card <> Text.pack " " <> card <> counted <> Text.pack " from " <> owned <> Text.pack " hand " <> destination
+        let exiled = MoveToZone.zone m == Zone.Exile
+            put verb = Text.stripEnd (verb <> Text.pack " " <> Prose.article card <> Text.pack " " <> card <> counted <> Text.pack " from " <> owned <> Text.pack " hand " <> destination)
+            base = Text.pack (if exiled then "exile" else "put")
+            third = Text.pack (if exiled then "exiles" else "puts")
         case person of
-          Target.Second -> [Predicate.MkPredicate (Just who) (put (Text.pack "put")) [] [] Nothing True]
-          Target.Third -> [Predicate.MkPredicate (Just who) (put (Text.pack "puts")) [] [] Nothing False]
-          Target.ThirdPlural -> [Predicate.MkPredicate (Just who) (put (Text.pack "put")) [] [] Nothing False]
+          Target.Second -> [Predicate.MkPredicate (Just who) (put base) [] [] Nothing True]
+          Target.Third -> [Predicate.MkPredicate (Just who) (put third) [] [] Nothing False]
+          Target.ThirdPlural -> [Predicate.MkPredicate (Just who) (put base) [] [] Nothing False]
   _ -> []
 
 -- | CR 701.20a: "Reveal the top three cards of your library" (Chromescale
