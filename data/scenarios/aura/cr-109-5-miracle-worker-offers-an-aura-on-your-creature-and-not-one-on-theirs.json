@@ -1,0 +1,185 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "mtn",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "mine1",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "mine2",
+            "ready": true
+          },
+          {
+            "attached": "mine1",
+            "card": "Unholy Strength",
+            "label": "on-mine1"
+          },
+          {
+            "attached": "mine2",
+            "card": "Unholy Strength",
+            "label": "on-mine2"
+          },
+          {
+            "attached": "mtn",
+            "card": "Consecrate Land",
+            "label": "on-land"
+          },
+          {
+            "attached": "theirs",
+            "card": "Unholy Strength",
+            "label": "on-theirs"
+          },
+          {
+            "card": "Miracle Worker",
+            "label": "src",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "theirs",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 109.5 Miracle Worker offers an Aura on your creature and not one on theirs; CR 701.8a it destroys the one chosen and spares the one on theirs",
+  "note": "'You' in the nested AttachedTo filter is the activator, so the Aura on bob's Piker, the one on alice's land and the Worker itself are out while both Auras on alice's Pikers are in. Both Auras are alice's, so the host's controller is the only axis that varies. Two candidates, since a one-candidate slot is bound unasked.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "object": "$src"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "ChooseTargets",
+            "offer": {
+              "slots": [
+                [
+                  "target",
+                  [
+                    1,
+                    [
+                      [
+                        "Object",
+                        "$on-mine1"
+                      ],
+                      [
+                        "Object",
+                        "$on-mine2"
+                      ]
+                    ]
+                  ]
+                ]
+              ],
+              "source": "ability of $src"
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseTargets": {
+          "target": [
+            "$on-mine1"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Unholy Strength",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Unholy Strength",
+          "count": 2,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "$theirs",
+          "object": "$on-theirs",
+          "of": "AttachedTo"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$src",
+          "tapped": true
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

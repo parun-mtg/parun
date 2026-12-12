@@ -1,0 +1,177 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "mtn",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m0",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m2",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m3",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "mine1",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "mine2",
+            "ready": true
+          },
+          {
+            "attached": "mine1",
+            "card": "Unholy Strength",
+            "label": "on-mine1"
+          },
+          {
+            "attached": "mine2",
+            "card": "Unholy Strength",
+            "label": "on-mine2"
+          },
+          {
+            "attached": "mtn",
+            "card": "Consecrate Land",
+            "label": "on-land"
+          },
+          {
+            "attached": "theirs",
+            "card": "Unholy Strength",
+            "label": "on-theirs"
+          },
+          {
+            "card": "Crown of the Ages",
+            "label": "src",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "theirs",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 109.5 control: Crown of the Ages, which asks only that the Aura be on a creature, targets the Aura on bob's creature",
+  "note": "The same board as Miracle Worker's, one Aura and two cards: the Crown takes the Aura on bob's Piker that the Worker refuses. An activation naming an illegal target is reversed and fails the run, so the ability on the stack is the offer.",
+  "timeline": [
+    {
+      "player": "alice",
+      "refuse": {
+        "Activate": {
+          "ability": 0,
+          "mana": [
+            "$m0",
+            "$m1",
+            "$m2",
+            "$m3",
+            null
+          ],
+          "object": "$src",
+          "targets": [
+            "$on-land"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "mana": [
+            "$m0",
+            "$m1",
+            "$m2",
+            "$m3",
+            null
+          ],
+          "object": "$src",
+          "targets": [
+            "$on-theirs"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "ability of $src"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseAttachment",
+          "with": "$mine1"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "$mine1",
+          "object": "$on-theirs",
+          "of": "AttachedTo"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
