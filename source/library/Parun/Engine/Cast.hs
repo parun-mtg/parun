@@ -1900,7 +1900,7 @@ unspentTypes types permission = case fmap PlayBudget.remaining (ExilePlayPermiss
 -- that turn, so a permission read from the moment it is stored allows a play the
 -- card forbids. Parun.Engine.Expiry.begun is the question, and every other
 -- duration a permission can carry answers it True. Parun.BoardEffectSpec's
--- GalvanicRelay group is the proof. The permission's own condition is the
+-- GalvanicRelay group and the board-effect scenario "CR 611.2a Galvanic Relay" are the proof. The permission's own condition is the
 -- third (Expiry.permissionOpen).
 permitsPlayUnderPermission :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 permitsPlayUnderPermission pid oid gs = not (null (Expiry.openPermissions pid oid gs))
