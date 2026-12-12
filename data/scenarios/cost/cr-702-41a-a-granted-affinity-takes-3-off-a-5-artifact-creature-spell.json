@@ -1,0 +1,115 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "f1",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "f2",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "f3",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "f4",
+            "ready": true
+          },
+          {
+            "card": "Icehide Golem",
+            "label": "g1",
+            "ready": true
+          },
+          {
+            "card": "Icehide Golem",
+            "label": "g2",
+            "ready": true
+          },
+          {
+            "card": "Mycosynth Golem",
+            "label": "myco",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Venser's Sliver",
+            "label": "sliver"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.41a a granted affinity takes {3} off a {5} artifact creature spell",
+  "final": [
+    {
+      "Tapped": {
+        "object": "$f1",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$f2",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$f3",
+        "tapped": false
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$f4",
+        "tapped": false
+      }
+    },
+    {
+      "Count": {
+        "card": "Venser's Sliver",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$f1",
+            "$f2",
+            null
+          ],
+          "object": "$sliver"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

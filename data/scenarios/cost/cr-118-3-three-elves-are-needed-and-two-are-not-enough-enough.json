@@ -1,0 +1,49 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "High Perfect Morcant",
+            "label": "morcant",
+            "ready": true
+          },
+          {
+            "card": "Glistener Elf",
+            "label": "e1",
+            "ready": true
+          },
+          {
+            "card": "Elvish Hunter",
+            "label": "e2",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 three Elves are needed and two are not enough (enough)",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Activate $morcant"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

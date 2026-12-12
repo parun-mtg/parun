@@ -1,0 +1,52 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "hand": [
+          {
+            "card": "Frogmite",
+            "label": "frogmite"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.41a Frogmite is a {4} with affinity for artifacts",
+  "timeline": [
+    {
+      "check": {
+        "ManaValue": {
+          "object": "$frogmite",
+          "value": 4
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "Affinity",
+            "value": {
+              "type": "HasCardType",
+              "value": "Artifact"
+            }
+          },
+          "object": "$frogmite"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
