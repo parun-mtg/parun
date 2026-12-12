@@ -1,0 +1,97 @@
+{
+  "description": "CR 612.6 and 702.98a: the Shapeshifter with Gore-House Chainwalker's full text can't block while it has a +1/+1 counter",
+  "note": "Two Shapeshifters share alice's graveyard top, Gore-House Chainwalker (Unleash). The one with a +1/+1 counter may not block bob's Piker; the one without may.",
+  "board": {
+    "active": "bob",
+    "step": "DeclareAttackers",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Volrath's Shapeshifter",
+            "label": "marked",
+            "ready": true,
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 1
+              }
+            ]
+          },
+          {
+            "card": "Volrath's Shapeshifter",
+            "label": "plain",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Gore-House Chainwalker"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "bpiker",
+            "ready": true
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "bob",
+      "do": {
+        "Attack": [
+          "$bpiker"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "alice",
+      "refuse": {
+        "Block": {
+          "$marked": [
+            "$bpiker"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "alice",
+      "do": {
+        "Block": {
+          "$plain": [
+            "$bpiker"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "alice",
+      "check": {
+        "Blockers": {
+          "attacker": "$bpiker",
+          "blockers": [
+            "$plain"
+          ]
+        }
+      }
+    }
+  ]
+}

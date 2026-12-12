@@ -1,0 +1,80 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "bride",
+            "ready": true
+          },
+          {
+            "attached": "bride",
+            "card": "Bride's Gown",
+            "label": "gown"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "groom",
+            "ready": true
+          },
+          {
+            "card": "Groom's Finery",
+            "label": "finery"
+          },
+          {
+            "card": "Plains",
+            "label": "p1"
+          },
+          {
+            "card": "Plains",
+            "label": "p2"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "theirs",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 604.2 control: with Groom's Finery attached to nothing, Bride's Gown's wearer is a plain 4/1",
+  "note": "The same board as the Gown case with the Finery unattached.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bride",
+          "power": 4,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "FirstStrike"
+          },
+          "object": "$bride"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

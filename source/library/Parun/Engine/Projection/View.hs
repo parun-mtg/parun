@@ -1911,8 +1911,9 @@ textBoxHolderOf oid gs =
 -- `holder` being textBoxHolderOf's answer. copiableSnapshotOf's, except for a
 -- holder an exchange moved onto `carrier` that has since LEFT: Exchange of
 -- Words' ruling keeps the survivor's text box, so it is read off the copiable
--- values the holder left with. Parun.ProjectionSpec's "CR 612.5 the Sentry keeps
--- Akiri's pump after she dies" proves it.
+-- values the holder left with. The scenario
+-- data/scenarios/projection/cr-612-5-the-sentry-keeps-akiri-s-pump-after-she-dies.json
+-- proves it.
 --
 -- Where there is none, Game.faceOf's face of `holder` instead, copiableOrFaceOf's
 -- pairing.
@@ -1962,8 +1963,9 @@ staticTimestampOf carrier obj gs
 -- grants the keyword, so neither needs an ability minted here.
 --
 -- CR 612.5 reads the list off textBoxHolderOf above, so a text box an exchange
--- moved brings its static abilities with it. Parun.ProjectionSpec's "CR 612.5
--- Akiri's pump moves with her text box" proves it.
+-- moved brings its static abilities with it. The scenario
+-- data/scenarios/projection/cr-612-5-akiri-s-pump-moves-with-her-text-box.json
+-- proves it.
 staticAbilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> [StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card)]
 staticAbilitiesOf carrier gs =
   let oid = textBoxHolderOf carrier gs

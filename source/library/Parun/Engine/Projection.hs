@@ -963,8 +963,9 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- text box that moves".
         --
         -- CR 707.2 needs nothing here: the copiable values are untouched, so a
-        -- Clone of either creature copies the PRINTED text. Parun.ProjectionSpec's
-        -- exchange group proves that board.
+        -- Clone of either creature copies the PRINTED text. The scenario
+        -- data/scenarios/projection/cr-707-2-a-clone-of-an-exchanged-creature-copies-the-printed-text.json
+        -- proves that board.
         Modification.ExchangeTextBoxes -> case exchangePartner oid affected of
           Nothing -> pc
           Just other -> exchangeTextBoxFrom (textBoxOf other) pc
@@ -4583,7 +4584,8 @@ clauseOf changes sa = fmap (\c -> if null changes then c else Rewrite.rewriteCon
 -- conjunct on a modification CR 208.3 does not mask is observable, which
 -- Parun.ProjectionSpec's Basilisk Collar case proves. Its "CR 208.3 leaves a hone
 -- counter's host nothing to read the bonus off" is the board that shows the
--- masking.
+-- masking; both stay in Haskell, since a scenario cannot attach an Equipment to a
+-- non-creature to reach CR 704.5n's window.
 honeAffected :: Affected.Affected
 honeAffected =
   Affected.Matching
@@ -6386,8 +6388,9 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
       --
       -- A partner that has LEFT is seeded from the copiable values it left with
       -- (CR 608.2h), since Exchange of Words' ruling keeps the survivor's text box
-      -- until the enchantment itself goes. Parun.ProjectionSpec's "CR 612.5 the
-      -- Sentry keeps the ping after the Sorcerer dies" proves it.
+      -- until the enchantment itself goes. The scenario
+      -- data/scenarios/projection/cr-612-5-the-sentry-keeps-the-ping-after-the-sorcerer-dies.json
+      -- proves it.
       textBoxAt ts gs o = fst (projectDecidingFrom grantsOf noncreaturePT textBoxSeed (<= Layer.Text) (filter (\c -> gLayer c /= Layer.Text || gTimestamp c < ts) cands) o gs)
       countsItsOwnLayer c = not (Set.disjoint (modificationReads (gModification c)) (Map.findWithDefault Set.empty (gLayer c) writesByLayer))
       -- A layer's candidates that can reach one object, in `cands` order (the
@@ -8164,8 +8167,9 @@ grantsMintingType m = case m of
   -- Writes whatever type line the top card prints, which this function cannot
   -- see; True, since a wrong True costs only a projection. It is also what
   -- opens replacementsAffecting's gate to the top card's replacement effects,
-  -- which Parun.ProjectionSpec's "CR 612.6 the Shapeshifter as Anafenza exiles
-  -- bob's dying creature" proves.
+  -- which the scenario
+  -- data/scenarios/projection/cr-612-6-the-shapeshifter-as-anafenza-exiles-bob-s-dying-creature.json
+  -- proves.
   Modification.HasFullText _ -> True
   -- Neither marker writes a card type or subtype.
   Modification.AssignCombatDamage _ -> False

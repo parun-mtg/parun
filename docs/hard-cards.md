@@ -16,7 +16,7 @@ issue; an expressible card not yet in the pool is a plain card add.
 | Dryad Arbor | One object that is a land and a creature; played, never cast (CR 305.9, 302.6) | Proven: `CastPermissionSpec`, `ManaSpec` Humility case |
 | Painter's Servant | A battlefield static that colours cards in every zone, hidden ones included (CR 611.3a, 613.1e) | Proven: spells and emblems proven in `ColorSpec`; hand, graveyard and exile by `data/scenarios/color/`'s CR 613.1e Endurance, Revive and Culmination of Studies scenarios, library by `data/scenarios/cast-permission/`'s Mystic Forge one |
 | Vesuvan Doppelganger | Copy with an exception and a self-reproducing added ability (CR 707.9a, 707.9c) | Proven: `CopySpec` "CR 707.9c" cases; forgetting linked choices on re-copy by `data/scenarios/copy/`'s CR 607.5 and 607.5a scenarios |
-| Volrath's Shapeshifter | Graveyard order driving a full-text change (CR 612.6, 404.3) | Proven: `ProjectionSpec` "CR 612.6" cases, `ZoneChangeSpec` |
+| Volrath's Shapeshifter | Graveyard order driving a full-text change (CR 612.6, 404.3) | Proven: `data/scenarios/projection/` "cr-612-6" scenarios, `ProjectionSpec` "CR 612.6" cases, `ZoneChangeSpec` |
 | Magical Hack | Swapping a land-type word wherever the text uses it as one: filters, landwalk, mana, counters, shields, durations (CR 612.1, 612.2) | Proven: `CastSpec` `magicalHackSpec`, `CounterspellSpec` `magicalHackTimingSpec`, `data/scenarios/projection/` |
 | Artificial Evolution | A creature-type swap that renames the tokens the text creates, under a word the card forbids (CR 612.2a) | Proven: `data/scenarios/counterspell/cr-612-2a-*`; the forbidden word refused by `CounterspellSpec` `textSwapLegalitySpec` |
 | Sleight of Mind | Swapping a colour word in a spell's or permanent's text: filters, protection, set colours, token colours, written mana types (CR 612.2) | Proven: `data/scenarios/text-change/`, a Clone of the changed permanent keeping the printed word (CR 707.2) |
@@ -64,7 +64,7 @@ Command) are not repeated.
 | CR 116.2e | Circling Vultures | Tested in `CostSpec`, `CounterspellSpec`, `SplitSecondSpec` |
 | CR 206.3a-c | City in a Bottle, Golgothian Sylex, Apocalypse Chime | Tested in `FilterSpec`, `BoardEffectSpec`, `data/scenarios/board-effect/` |
 | CR 207.5 | Cryptic Spires | Tested in `ManaSpec`, `CommanderSpec`, `DeckListSpec`, `LegalitySpec`, `data/scenarios/mana/cr-207-5-*` |
-| CR 612.5, 701.12h | Exchange of Words | Tested in `ProjectionSpec`, `data/scenarios/projection/` |
+| CR 612.5, 701.12h | Exchange of Words | Tested in `data/scenarios/projection/` |
 | CR 612.7 | Spy Kit | Tested in `CastProhibitionSpec`, `DamageSpec`, `data/scenarios/damage/` |
 | CR 702.158 | Space Beleren | Tested in `data/scenarios/space-sculptor/`, `SpaceSculptorSpec` |
 | CR 706.5 | Celebr-8000 | Tested in `data/scenarios/dice/cr-706-5-*` |
