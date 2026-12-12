@@ -1,0 +1,71 @@
+{
+  "description": "CR 700.2a with no artifact and no land to target, no mode of Vandalize is choosable, so it cannot be cast",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Birds of Paradise",
+            "label": "b1",
+            "ready": true
+          },
+          {
+            "card": "Birds of Paradise",
+            "label": "b2",
+            "ready": true
+          },
+          {
+            "card": "Birds of Paradise",
+            "label": "b3",
+            "ready": true
+          },
+          {
+            "card": "Birds of Paradise",
+            "label": "b4",
+            "ready": true
+          },
+          {
+            "card": "Birds of Paradise",
+            "label": "b5",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Vandalize",
+            "label": "van",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": []
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "is": [
+            "Pass",
+            "ActivateManaAbility $b1",
+            "ActivateManaAbility $b2",
+            "ActivateManaAbility $b3",
+            "ActivateManaAbility $b4",
+            "ActivateManaAbility $b5"
+          ],
+          "player": "alice"
+        }
+      }
+    }
+  ]
+}

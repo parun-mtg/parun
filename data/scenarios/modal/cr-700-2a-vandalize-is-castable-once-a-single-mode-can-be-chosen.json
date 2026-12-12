@@ -1,0 +1,78 @@
+{
+  "description": "CR 700.2a \"choose one or both\" is castable once its minimum of one mode can be met: a land to target is enough",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Birds of Paradise",
+            "label": "b1",
+            "ready": true
+          },
+          {
+            "card": "Birds of Paradise",
+            "label": "b2",
+            "ready": true
+          },
+          {
+            "card": "Birds of Paradise",
+            "label": "b3",
+            "ready": true
+          },
+          {
+            "card": "Birds of Paradise",
+            "label": "b4",
+            "ready": true
+          },
+          {
+            "card": "Birds of Paradise",
+            "label": "b5",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Vandalize",
+            "label": "van",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "forest",
+            "ready": true
+          }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "is": [
+            "Pass",
+            "Cast $van",
+            "ActivateManaAbility $b1",
+            "ActivateManaAbility $b2",
+            "ActivateManaAbility $b3",
+            "ActivateManaAbility $b4",
+            "ActivateManaAbility $b5"
+          ],
+          "player": "alice"
+        }
+      }
+    }
+  ]
+}
