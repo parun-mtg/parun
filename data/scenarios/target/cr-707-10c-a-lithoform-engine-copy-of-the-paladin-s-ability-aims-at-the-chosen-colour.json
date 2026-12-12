@@ -1,0 +1,333 @@
+{
+ "description": "CR 707.10c a Lithoform Engine copy of the Pentarch Paladin's ability, which keeps the Paladin as its source (CR 113.7), may aim at another permanent of the colour the Paladin chose (CR 607.2d)",
+ "note": "alice casts the Paladin on turn 1 choosing red, and activates it on turn 3 against bob's first red Goblin Piker. Lithoform Engine copies that ability; the copy's new-target offer is bob's two Pikers and not his green Llanowar Elves, so the copy is judged against the Paladin's chosen colour, and aims at the second Piker. The copy resolves first and the original after, so both Pikers die and the Elves live.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Lithoform Engine",
+      "label": "engine"
+     },
+     {
+      "card": "Plains",
+      "label": "plains1"
+     },
+     {
+      "card": "Plains",
+      "label": "plains2"
+     },
+     {
+      "card": "Plains",
+      "label": "plains3"
+     },
+     {
+      "card": "Plains",
+      "label": "plains4"
+     },
+     {
+      "card": "Plains",
+      "label": "plains5"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Pentarch Paladin",
+      "label": "paladin"
+     }
+    ],
+    "library": [
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Goblin Piker",
+      "label": "piker1"
+     },
+     {
+      "card": "Goblin Piker",
+      "label": "piker2"
+     },
+     {
+      "card": "Llanowar Elves",
+      "label": "elves"
+     }
+    ],
+    "library": [
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$paladin",
+     "mana": [
+      "$plains1",
+      "$plains2",
+      "$plains3",
+      "$plains4",
+      "$plains5"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseColor",
+     "with": "Red"
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "DeclareAttackers",
+   "player": "bob",
+   "do": {
+    "Attack": []
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Take": {
+     "action": "ActivateManaAbility $plains1"
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Take": {
+     "action": "ActivateManaAbility $plains2"
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Take": {
+     "action": "ActivateManaAbility $plains3"
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Take": {
+     "action": "ActivateManaAbility $plains4"
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Take": {
+     "action": "ActivateManaAbility $plains5"
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "Pentarch Paladin",
+     "targets": [
+      "$piker1"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$engine"
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Prompt",
+     "is": {
+      "kind": "ChooseTargets",
+      "offer": {
+       "source": "ability of Pentarch Paladin",
+       "slots": [
+        [
+         "target",
+         [
+          1,
+          [
+           [
+            "Object",
+            "$piker1"
+           ],
+           [
+            "Object",
+            "$piker2"
+           ]
+          ]
+         ]
+        ]
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "ChooseTargets": {
+     "target": [
+      "$piker2"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Battlefield",
+     "card": "Goblin Piker",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Types": {
+     "object": "$piker1",
+     "types": [
+      "Creature"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  }
+ ],
+ "final": [
+  {
+   "Count": {
+    "player": "bob",
+    "zone": "Battlefield",
+    "card": "Goblin Piker",
+    "count": 0
+   }
+  },
+  {
+   "Count": {
+    "player": "bob",
+    "zone": "Battlefield",
+    "card": "Llanowar Elves",
+    "count": 1
+   }
+  }
+ ]
+}
