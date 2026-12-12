@@ -11,8 +11,7 @@
           },
           {
             "card": "Goblin Piker",
-            "label": "piker",
-            "ready": true
+            "label": "piker"
           },
           {
             "card": "Island",
@@ -30,16 +29,50 @@
             "ready": true
           }
         ],
+        "library": [
+          {
+            "card": "Lightning Bolt"
+          },
+          {
+            "card": "Lightning Bolt"
+          },
+          {
+            "card": "Lightning Bolt"
+          },
+          {
+            "card": "Lightning Bolt"
+          },
+          {
+            "card": "Lightning Bolt"
+          }
+        ],
         "name": "alice"
       },
       {
+        "library": [
+          {
+            "card": "Lightning Bolt"
+          },
+          {
+            "card": "Lightning Bolt"
+          },
+          {
+            "card": "Lightning Bolt"
+          },
+          {
+            "card": "Lightning Bolt"
+          },
+          {
+            "card": "Lightning Bolt"
+          }
+        ],
         "name": "bob"
       }
     ],
     "step": "PrecombatMain"
   },
   "description": "CR 613.1f: the Licid loses the ability it activated and keeps the other, so the enchanted creature has flying",
-  "note": "Gliding Licid's activation removes that ability by name, while the other printed ability (enchanted creature has flying) stays: the Piker flies only through the attachment, which a wipe of every ability would break. The Licid is an Enchantment, no longer a creature, with the Aura subtype (CR 205.1a/205.1b), and CR 704.5m leaves it be because its host is a creature. The Haskell's 'removal reads the NAME' case stays in Haskell: it injects a removal naming an ability the card lacks, which no scenario can do.",
+  "note": "Gliding Licid's activation removes that ability by name, while the other printed ability (enchanted creature has flying) stays: the Piker flies only through the attachment, which a wipe of every ability would break. The Licid is an Enchantment, no longer a creature, with the Aura subtype (CR 205.1a/205.1b), and CR 704.5m leaves it be because its host is a creature. The Offered check on turn 3, after the untap step has untapped the Licid and its islands, shows no Activate: the ability itself is gone (CR 613.1f), not just unaffordable. The Haskell's 'removal reads the NAME' case stays in Haskell: it injects a removal naming an ability the card lacks, which no scenario can do.",
   "timeline": [
     {
       "check": {
@@ -147,6 +180,38 @@
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "Flying"
+          },
+          "object": "$piker"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "EndEffect $licid",
+            "ActivateManaAbility $i0",
+            "ActivateManaAbility $i1",
+            "ActivateManaAbility $i2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
     }
   ]
 }

@@ -1,8 +1,10 @@
 {
+  "description": "CR 116.2c: paying the stated cost ends every effect that one sentence stored,",
+  "note": "The offer to the activator alone (CR 109.5) is the existing cr-109-5-the-activator-keeps-the-pay-to-end-offer scenario. Paying ends the whole sentence: the Piker loses flying, the Licid is a Creature again and unattached on the battlefield (CR 704.5p; had only the first effect ended it would be an unattached Aura, which CR 704.5m would bin), and the offer is gone with the effect.",
   "board": {
-    "active": "alice",
     "seats": [
       {
+        "name": "alice",
         "battlefield": [
           {
             "card": "Gliding Licid",
@@ -11,8 +13,7 @@
           },
           {
             "card": "Goblin Piker",
-            "label": "piker",
-            "ready": true
+            "label": "piker"
           },
           {
             "card": "Island",
@@ -29,60 +30,61 @@
             "label": "i2",
             "ready": true
           }
-        ],
-        "name": "alice"
+        ]
       },
       {
         "name": "bob"
       }
     ],
+    "active": "alice",
     "step": "PrecombatMain"
   },
-  "description": "CR 116.2c: paying the stated cost ends every effect that one sentence stored,",
-  "note": "The offer to the activator alone (CR 109.5) is the existing cr-109-5-the-activator-keeps-the-pay-to-end-offer scenario. Paying ends the whole sentence: the Piker loses flying, the Licid is a Creature again and unattached on the battlefield (CR 704.5p; had only the first effect ended it would be an unattached Aura, which CR 704.5m would bin), and the offer is gone with the effect.",
   "timeline": [
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "do": {
         "Activate": {
+          "object": "$licid",
           "ability": 0,
+          "targets": [
+            "$piker"
+          ],
           "mana": [
             "$i0",
             null
-          ],
-          "object": "$licid",
-          "targets": [
-            "$piker"
           ]
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
-      "do": "Pass",
-      "player": "alice",
+      "turn": 1,
       "step": "PrecombatMain",
-      "turn": 1
+      "player": "alice",
+      "do": "Pass"
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "View": {
+          "of": "Offered",
+          "player": "alice",
           "is": [
             "Pass",
             "EndEffect $licid",
             "ActivateManaAbility $i1",
             "ActivateManaAbility $i2"
-          ],
-          "of": "Offered",
-          "player": "alice"
+          ]
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "do": {
         "Take": {
           "action": "EndEffect $licid",
@@ -91,26 +93,26 @@
             null
           ]
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "Keywords": {
-          "count": 0,
+          "object": "$piker",
           "keyword": {
             "type": "Flying"
           },
-          "object": "$piker"
+          "count": 0
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "Types": {
           "object": "$licid",
@@ -118,50 +120,47 @@
             "Creature"
           ]
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "View": {
-          "is": null,
+          "of": "AttachedTo",
           "object": "$licid",
-          "of": "AttachedTo"
+          "is": null
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "Count": {
-          "card": "Gliding Licid",
-          "count": 1,
           "player": "alice",
-          "zone": "Battlefield"
+          "zone": "Battlefield",
+          "card": "Gliding Licid",
+          "count": 1
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "View": {
+          "of": "Offered",
+          "player": "alice",
           "is": [
             "Pass",
             "ActivateManaAbility $i2"
-          ],
-          "of": "Offered",
-          "player": "alice"
+          ]
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     }
   ]
 }

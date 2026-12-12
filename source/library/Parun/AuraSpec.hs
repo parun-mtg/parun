@@ -1450,6 +1450,55 @@ auraSpec s registry = Spec.describe s "Aura" $ do
 -- fortificationSpec's is its Fortification half.
 attachRestrictionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 attachRestrictionSpec s registry = Spec.describe s "AttachRestriction" $ do
+  -- CR 301.5b's last sentence, at the MOVE: "if an effect attempts to attach an
+  -- Equipment to an object that can't be equipped by it, the Equipment doesn't
+  -- move." The equip ability targets legally either way, so the two runs differ
+  -- in exactly one thing -- which creature the target slot names -- and the
+  -- Piker run is the positive control that says the board, the mana and the
+  -- ability all work.
+  Spec.it s "CR 301.5b whole cards: Bonesplitter equips the Piker and fails to move onto Goblin Brawler" $ do
+    island <- S.printingOf s registry "Island"
+    piker <- S.printingOf s registry "Goblin Piker"
+    brawler <- S.printingOf s registry "Goblin Brawler"
+    bonesplitter <- S.printingOf s registry "Bonesplitter"
+    let base0 = S.landsInPlay island 1
+        (pikerId, base1) = S.addPermanent piker S.alice base0
+        (brawlerId, base2) = S.addPermanent brawler S.alice base1
+        (splitterId, base3) = S.addPermanent bonesplitter S.alice base2
+        ready =
+          base3
+            { GameState.turn =
+                (GameState.turn base3)
+                  { TurnRegisters.priority = Just S.alice
+                  }
+            }
+        -- From the PROJECTION, not the face: Bonesplitter declares CR 702.6a's
+        -- keyword and prints no activated ability of its own.
+        equip = case Projection.abilitiesOf splitterId ready of
+          ability : _ -> Just ability
+          [] -> Nothing
+    case equip of
+      Nothing -> Spec.assertFailure s "Bonesplitter should offer rule 702.6a's minted equip ability"
+      Just ability -> do
+        let run victim =
+              snd
+                ( Engine.runGamePure
+                    (aimRecipient (Recipient.ToCreature victim))
+                    (snd (Engine.runGamePure (aimRecipient (Recipient.ToCreature victim)) ready (Activate.activateAbility S.alice splitterId ability)))
+                    Stack.resolveTop
+                )
+            ontoPiker = run pikerId
+            ontoBrawler = run brawlerId
+        Spec.assertEqWith s "before: a plain 2/1 Piker" (S.powerToughnessOf pikerId ready) (Just (2, 1))
+        Spec.assertEqWith s "before: a plain 2/2 Brawler" (S.powerToughnessOf brawlerId ready) (Just (2, 2))
+        -- CR 303.4/301.5's destination limit, at gameplay level: the +2/+0 never
+        -- arrives, because the Equipment never moved.
+        Spec.assertEqWith s "CR 301.5b: the Brawler is still a 2/2" (S.powerToughnessOf brawlerId ontoBrawler) (Just (2, 2))
+        Spec.assertEqWith s "and the Bonesplitter is still unattached" (fmap Object.attachedTo (Game.lookupObject splitterId ontoBrawler)) (Just Nothing)
+        -- The positive control on the same board: nothing about the equip
+        -- ability, the mana or the target slot is broken.
+        Spec.assertEqWith s "the Piker it CAN equip is a 4/1" (S.powerToughnessOf pikerId ontoPiker) (Just (4, 1))
+        Spec.assertEqWith s "with the Bonesplitter on it (CR 701.3a)" (fmap Object.attachedTo (Game.lookupObject splitterId ontoPiker)) (Just (Just (Recipient.ToCreature pikerId)))
   -- CR 702.16n's "this Aura" form and its last sentence, on a pair of boards
   -- differing only in a second White Ward. Placed by hand, since CR 702.16b
   -- and CR 702.16c keep a second Ward from being cast or attached onto a
@@ -1495,6 +1544,17 @@ attachRestrictionSpec s registry = Spec.describe s "AttachRestriction" $ do
     Spec.assertBool s (not (Set.member auraId (GameState.battlefield choseAlice))) "CR 702.16k / 704.5m alice was chosen, so her Aura is off the battlefield after one pass"
     Spec.assertBool s (Set.member auraId (GameState.battlefield choseCarol)) "and with carol chosen instead the same Aura stays where it is"
     Spec.assertEqWith s "CR 704.5m in its owner's graveyard, and alice owns it" (length (Game.zoneMembers Zone.Graveyard S.alice choseAlice)) 1
+
+-- Answers every target slot with one fixed recipient, deferring everything else
+-- to S.identityAnswer. aimAt above does the same for a Pool.Permanents slot
+-- only, because it hard-codes Recipient.ToObject; these cases mix a
+-- Pool.Creatures slot (Unholy Strength's enchant) with a Pool.Permanents one
+-- (Crown of the Ages' "target Aura"), and a recipient tagged for the wrong pool
+-- is not in the legal set at all.
+aimRecipient :: Recipient.Recipient -> Prompt.Prompt r -> r
+aimRecipient recipient p = case p of
+  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton recipient)) sets
+  _ -> S.identityAnswer p
 
 -- The names of the cards in a player's HAND. Where a destination assertion has to
 -- go, because S.countByName sums the hand with the library and a search that
