@@ -4112,8 +4112,9 @@ claimOfGiven board slots pid oid component gs =
         -- aggregate rather than a count of objects, so which permanents a payment
         -- taps is not settled until the payer picks them, and only some of them add
         -- up (Parun.Engine.Claim.assignable); a threshold of 0 is paid by the empty
-        -- set, taps nothing and claims nothing. Parun.ManaSpec's Synthetic Muster
-        -- Dynamo beside a Heritage Druid is the board a count of objects got wrong.
+        -- set, taps nothing and claims nothing. Synthetic Muster
+        -- Dynamo beside a Heritage Druid is the board a count of objects got wrong
+        -- (scenario mana/cr-601-2g-the-dynamo-beside-a-heritage-druid-is-one-activation).
         -- Dividing the pool is still the wrong direction for `repeatsOf`, which is
         -- why `uncountedCeiling` counts this component's repeats itself.
         --

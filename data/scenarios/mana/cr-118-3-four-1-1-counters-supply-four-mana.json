@@ -1,0 +1,58 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Workhorse",
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 4
+              }
+            ],
+            "label": "horse"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Jade Statue",
+            "label": "four"
+          },
+          {
+            "card": "Eon Hub",
+            "label": "five"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 four +1/+1 counters supply four mana",
+  "note": "Four counters are four activations of Workhorse's cost, so {4} Jade Statue is offered and {5} Eon Hub is not; the fourth leaves a 0/0, but CR 704.3 does not look until priority.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $four",
+            "ActivateManaAbility $horse"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

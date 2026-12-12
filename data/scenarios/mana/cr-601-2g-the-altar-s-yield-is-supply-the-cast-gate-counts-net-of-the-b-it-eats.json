@@ -1,0 +1,72 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Transmogrant Altar",
+            "label": "altar",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Crucible of Worlds",
+            "label": "crucible"
+          },
+          {
+            "card": "Jade Statue",
+            "label": "statue"
+          },
+          {
+            "card": "Disowned Ancestor",
+            "label": "ancestor"
+          },
+          {
+            "card": "Bonesplitter",
+            "label": "splitter"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2g the Altar's yield is supply the cast gate counts, net of the {B} it eats",
+  "note": "The Swamp's {B} plus the Altar's {C}{C}{C} is the supply and the Altar's own {B} is a demand the same board must serve, so the net is three: the {3} Crucible of Worlds is offered and the {4} Jade Statue is not (a gross reading would reach {4}, a zero-supply reading stop at {1}). The {B} Disowned Ancestor is cast by declining the Altar, the one Swamp being both payments, and the {1} Bonesplitter is still castable.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $crucible",
+            "Cast $ancestor",
+            "Cast $splitter",
+            "ActivateManaAbility $altar",
+            "ActivateManaAbility $swamp"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

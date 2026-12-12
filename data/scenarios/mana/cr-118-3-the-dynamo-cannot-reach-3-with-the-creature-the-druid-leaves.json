@@ -1,0 +1,72 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Synthetic Muster Dynamo",
+            "label": "dynamo",
+            "ready": true
+          },
+          {
+            "card": "Glistener Elf",
+            "label": "elf",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          },
+          {
+            "card": "Heritage Druid",
+            "label": "druid",
+            "ready": true
+          },
+          {
+            "card": "Bloodbraid Elf",
+            "label": "bb",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Phyrexian Altar",
+            "label": "altar"
+          },
+          {
+            "card": "Jade Statue",
+            "label": "statue"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 the Dynamo cannot reach 3 with the creature the Druid leaves",
+  "note": "One Bloodbraid Elf: the Druid taps all three Elves, the Bloodbraid among them, and leaves the Piker's power 2, short of the Dynamo's 3, so the {4} Jade Statue is not offered and the {3} Phyrexian Altar (the Druid's {G}{G}{G}) is.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $altar",
+            "ActivateManaAbility $dynamo",
+            "ActivateManaAbility $druid"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

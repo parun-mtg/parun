@@ -1,0 +1,72 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Synthetic Muster Dynamo",
+            "label": "dynamo",
+            "ready": true
+          },
+          {
+            "card": "Springleaf Drum",
+            "label": "drum",
+            "ready": true
+          },
+          {
+            "card": "Glistener Elf",
+            "label": "elf0",
+            "ready": true
+          },
+          {
+            "card": "Glistener Elf",
+            "label": "elf1",
+            "ready": true
+          },
+          {
+            "card": "Glistener Elf",
+            "label": "elf2",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Bonesplitter",
+            "label": "one"
+          },
+          {
+            "card": "Copper Gnomes",
+            "label": "two"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 a Springleaf Drum cannot tap an Elf the Dynamo needs",
+  "note": "Three Glistener Elves are one activation of the Dynamo's total power 3, and the Drum taps one of them instead: either source pays {1}, never {2}.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $one",
+            "ActivateManaAbility $dynamo",
+            "ActivateManaAbility $drum"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

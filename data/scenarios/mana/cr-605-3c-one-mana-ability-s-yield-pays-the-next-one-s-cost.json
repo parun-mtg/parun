@@ -1,0 +1,73 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Transmogrant Altar",
+            "label": "altar",
+            "ready": true
+          },
+          {
+            "card": "Coal Golem",
+            "label": "golem",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Wall of Stone",
+            "label": "wall"
+          },
+          {
+            "card": "Crucible of Worlds",
+            "label": "crucible"
+          },
+          {
+            "card": "Jade Statue",
+            "label": "statue"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3c one mana ability's yield pays the next one's cost",
+  "note": "The Swamp's {B} buys the Altar's {C}{C}{C}, which buy Coal Golem's {R}{R}{R} (\"{3}, Sacrifice this creature: Add {R}{R}{R}\"), so Wall of Stone's {1}{R}{R} is offered beside a plain {3} Crucible of Worlds, and a {4} Jade Statue is not: every link charges its own cost, so three mana is the ceiling.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $wall",
+            "Cast $crucible",
+            "ActivateManaAbility $altar",
+            "ActivateManaAbility $golem",
+            "ActivateManaAbility $swamp"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

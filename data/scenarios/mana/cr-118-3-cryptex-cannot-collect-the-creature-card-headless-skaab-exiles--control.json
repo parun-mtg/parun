@@ -1,0 +1,68 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Cryptex",
+            "label": "cryptex",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i2",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Bloodbraid Elf",
+            "label": "elf"
+          },
+          {
+            "card": "Lightning Bolt",
+            "label": "other"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Headless Skaab",
+            "label": "skaab"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 Cryptex cannot collect the creature card Headless Skaab exiles",
+  "note": "The control's graveyard holds Lightning Bolt beside the Elf, so Cryptex can reach 3 only with the Elf the Skaab must exile: the cast is not offered.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $cryptex",
+            "ActivateManaAbility $i1",
+            "ActivateManaAbility $i2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

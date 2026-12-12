@@ -1,0 +1,55 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashnod's Altar",
+            "label": "altar"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker0",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Copper Gnomes",
+            "label": "two"
+          },
+          {
+            "card": "Crucible of Worlds",
+            "label": "three"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 one creature is one activation",
+  "note": "One Goblin Piker is one activation of the Altar's {C}{C}: the {2} Copper Gnomes is offered and the {3} Crucible of Worlds is not.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $two",
+            "ActivateManaAbility $altar"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

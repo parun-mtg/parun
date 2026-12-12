@@ -40,10 +40,12 @@ import qualified Parun.Types.Threshold as Threshold
 -- it, so another claim can take exactly the objects it needed and leave a count
 -- that still fits. Hall's condition over its fewest (`objectsOf`) stays
 -- NECESSARY, and is asked first; `assignable` then settles it exactly. Heritage
--- Druid tapping the only Elf whose power reaches 3 is Parun.ManaSpec's Synthetic
--- Muster Dynamo board, Headless Skaab exiling the only card whose mana value
--- reaches 3 its Cryptex one, and Transmutation Font beside the only third name
--- being a Black Lotus scenario
+-- Druid tapping the only Elf whose power reaches 3 is the scenario
+-- mana/cr-118-3-the-dynamo-cannot-reach-3-with-the-creature-the-druid-leaves,
+-- Headless Skaab exiling the only card whose mana value reaches 3 is
+-- mana/cr-118-3-cryptex-cannot-collect-the-creature-card-headless-skaab-exiles,
+-- and Transmutation Font beside the only third name is
+-- the Black Lotus scenario
 -- transmutation-font-cannot-sacrifice-the-token-that-pays-its-mana.
 satisfiable :: [Claim.Claim] -> Bool
 satisfiable claims =

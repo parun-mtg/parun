@@ -1,0 +1,61 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Heritage Druid",
+            "label": "druid",
+            "ready": true
+          },
+          {
+            "card": "Glistener Elf",
+            "label": "elf1",
+            "ready": true
+          },
+          {
+            "card": "Glistener Elf",
+            "label": "elf2",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Crucible of Worlds",
+            "label": "three"
+          },
+          {
+            "card": "Jade Statue",
+            "label": "four"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 three untapped Elves are one activation",
+  "note": "The Druid and two Glistener Elves are three untapped Elves and one activation of {G}{G}{G}: the {3} Crucible of Worlds is offered and the {4} Jade Statue is not.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $three",
+            "ActivateManaAbility $druid"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

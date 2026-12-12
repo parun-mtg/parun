@@ -1919,157 +1919,10 @@ benthicExplorersSpec s registry = Spec.describe s "Benthic Explorers" $ do
     Spec.assertEqWith s "the Swamp was untapped" (tapOf swamp after) (Just TapState.Untapped)
     Spec.assertEqWith s "and the Island was not" (tapOf island after) (Just TapState.Tapped)
 
-  -- CR 614.17b: a land that can't become untapped can't pay the cost.
-  -- Blossombind on Bob's tapped Dryad Arbor, and nothing else under him.
-  Spec.it s "CR 614.17b Bob's tapped Dryad Arbor under Blossombind can't be untapped to pay the cost" $ do
-    blossombind <- S.printingOf s registry "Blossombind"
-    (explorers, nth, gs) <- board [("Dryad Arbor", S.bob, True)]
-    let (auraId, withAura) = S.addPermanent blossombind S.alice gs
-        bound = S.attach auraId (nth 0) withAura
-        after = S.runPure S.identityAnswer bound (S.tapForMana explorers)
-    Spec.assertEqWith s "{G} off the Arbor without Blossombind" (poolTypes S.alice (S.runPure S.identityAnswer gs (S.tapForMana explorers))) [ManaType.Colored Color.Green]
-    Spec.assertEqWith s "no mana with it" (poolTypes S.alice after) []
-    Spec.assertEqWith s "and the Arbor stays tapped" (tapOf (nth 0) after) (Just TapState.Tapped)
-
 sacrificing :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 sacrificing victim p = case p of
   Prompt.ChooseSacrifices _ _ _ candidates _ _ -> Set.filter (== victim) (Set.fromList candidates)
   _ -> S.identityAnswer p
-
--- CR 106.12: to "tap [a permanent] for mana" is to activate a mana ability of
--- that permanent that includes {T} in its activation cost. Blood Pet ({B}
--- Creature -- Thrull, "Sacrifice this creature: Add {B}.") is the pool's first
--- mana ability that is NOT one, so it is the first source CR 107.5's already
--- tapped permanent and CR 302.6's summoning sickness have nothing to say about:
--- neither rule reads a cost without {T}.
---
--- Llanowar Elves is the control on the first two boards below -- also a one-mana
--- creature whose one ability adds one mana, but charging {T} -- and it is
--- refused exactly where the Pet is not. Both stand on ONE board each time, so
--- the two answers come out of a single sweep and cannot differ by fixture.
-bloodPetSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-bloodPetSpec s registry = Spec.describe s "Blood Pet" $ do
-  Spec.it s "CR 107.5 a TAPPED Blood Pet is still a mana source" $ do
-    bloodPet <- S.printingOf s registry "Blood Pet"
-    llanowarElves <- S.printingOf s registry "Llanowar Elves"
-    let (petId, g1) = S.addPermanent bloodPet S.alice (Setup.emptyGame S.bothPlayers)
-        (elfId, g2) = S.addPermanent llanowarElves S.alice g1
-        tapped = S.tapObject elfId (S.tapObject petId g2)
-        sources = Mana.manaSources Cost.manaActivations S.alice tapped
-    Spec.assertBool s (elem petId (Mana.manaSources Cost.manaActivations S.alice g2)) "untapped, the Pet is a source"
-    Spec.assertBool s (elem petId sources) "and tapping it changes nothing, since its cost holds no {T}"
-    Spec.assertBool s (notElem elfId sources) "where the Elves' does, so CR 107.5 refuses a second tap"
-
-  Spec.it s "CR 302.6 a summoning-sick Blood Pet is still a mana source" $ do
-    bloodPet <- S.printingOf s registry "Blood Pet"
-    llanowarElves <- S.printingOf s registry "Llanowar Elves"
-    let (petId, g1) = S.addPermanent bloodPet S.alice (Setup.emptyGame S.bothPlayers)
-        (elfId, g2) = S.addPermanent llanowarElves S.alice g1
-        sick = foldr sicken g2 [petId, elfId]
-        sources = Mana.manaSources Cost.manaActivations S.alice sick
-    Spec.assertBool s (elem petId sources) "CR 302.6 gates a cost with {T} or {Q}, and sacrificing is neither"
-    Spec.assertBool s (notElem elfId sources) "where the Elves are gated, as they always were"
-
--- CR 118.3 on the supply side, counted rather than merely gated. Ashnod's Altar
--- ({3} Artifact, "Sacrifice a creature: Add {C}{C}") is the pool's first mana
--- ability a payment can activate MORE THAN ONCE: its cost holds no {T} for CR
--- 107.5 to bar a second time and does not spend the Altar, so two creatures are
--- two activations and four mana. Counting it once read a cost only two
--- activations could pay as unpayable, so the cast was never offered (#1128).
---
--- Goblin Piker is the victim throughout, and it makes no mana: every mana on
--- these boards comes through the Altar, so the counts below cannot be met any
--- other way.
-ashnodsAltarSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-ashnodsAltarSpec s registry = Spec.describe s "Ashnod's Altar" $ do
-  -- ONE board for both halves, so what separates {4} from {5} is only how many
-  -- activations the supply model counted: two, and not one and not three.
-  Spec.it s "CR 118.3 an Altar beside two creatures supplies four mana" $ do
-    altar <- S.printingOf s registry "Ashnod's Altar"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let board = altarBoard altar piker 2
-        pays n = Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [ManaSymbol.Generic n]) board
-    Spec.assertBool s (pays 4) "two activations pay {4}"
-    Spec.assertBool s (not (pays 5)) "and there is no third creature, so not {5}"
-
-  Spec.it s "CR 118.3 one creature is one activation" $ do
-    altar <- S.printingOf s registry "Ashnod's Altar"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let board = altarBoard altar piker 1
-        pays n = Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [ManaSymbol.Generic n]) board
-    Spec.assertBool s (pays 2) "{2} is what one activation adds"
-    Spec.assertBool s (not (pays 3)) "and nothing pays {3}"
-
--- The Altar and `victims` Pikers, all under alice's control.
-altarBoard :: Printing.Printing -> Printing.Printing -> Int -> GameState.GameState
-altarBoard altar piker victims =
-  foldr (\p gs -> snd (S.addPermanent p S.alice gs)) (Setup.emptyGame S.bothPlayers) (altar : replicate victims piker)
-
--- CR 118.3's "fully" over a resource that is neither an object nor life: the
--- +1/+1 counters on the source itself. Workhorse ({6} Artifact Creature -- Horse
--- 0/0, Oracle text checked against Scryfall: "This creature enters with four
--- +1/+1 counters on it. Remove a +1/+1 counter from this creature: Add {C}.") is
--- the pool's first mana ability repeatable through counters -- no {T} for CR
--- 107.5 to bar a second activation, no object claim, and no CR 119.4 life -- so
--- counting the counters once read four mana as one and the cast was never
--- offered (#1280).
---
--- alice controls nothing else on any of these boards, so every mana here comes
--- through the Workhorse and no count below can be met another way.
-workhorseSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-workhorseSpec s registry = Spec.describe s "Workhorse" $ do
-  -- ONE board for both halves, so what separates {4} from {5} is only how many
-  -- activations the supply model counted.
-  --
-  -- FOUR and not three, even though the fourth leaves a 0/0: CR 704.3 checks
-  -- state-based actions when a player would receive priority, and CR 601.2g's
-  -- window is not such a moment, so the last counter is spendable.
-  Spec.it s "CR 118.3 four +1/+1 counters supply four mana" $ do
-    horse <- S.printingOf s registry "Workhorse"
-    let (_, board) = workhorseBoard horse 4
-        pays n = Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [ManaSymbol.Generic n]) board
-    Spec.assertBool s (pays 4) "four activations pay {4}"
-    Spec.assertBool s (not (pays 5)) "and there is no fifth counter, so not {5}"
-
-  Spec.it s "CR 118.3 one counter is one activation" $ do
-    horse <- S.printingOf s registry "Workhorse"
-    let (_, board) = workhorseBoard horse 1
-        pays n = Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [ManaSymbol.Generic n]) board
-    Spec.assertBool s (pays 1) "{1} is what one activation adds"
-    Spec.assertBool s (not (pays 2)) "and nothing pays {2}"
-
-  -- The gameplay-level proof (design.md section 4). Crucible of Worlds is {3},
-  -- all generic, and targets nothing as it is cast, so the whole cast turns on
-  -- the counters being counted three times.
-  --
-  -- THREE and not four, which is what keeps the Workhorse readable afterwards: a
-  -- fourth activation would leave a 0/0 that CR 704.5f buries before any
-  -- assertion here runs.
-  --
-  -- The two boards differ in the counters and in nothing else, so the short one
-  -- fails for the counter rather than for want of anything else.
-  Spec.it s "CR 605.3a Crucible of Worlds is cast off three activations of one Workhorse" $ do
-    horse <- S.printingOf s registry "Workhorse"
-    crucible <- S.printingOf s registry "Crucible of Worlds"
-    let (horseId, board) = workhorseBoard horse 4
-        (shortId, shortBoard) = workhorseBoard horse 2
-        resolved = castFrom S.identityAnswer board crucible
-        short = castFrom S.identityAnswer shortBoard crucible
-        countOf name = S.countOnBattlefieldByName (CardName.MkCardName $ Text.pack name) S.alice
-    Spec.assertEqWith s "the Crucible resolved" (countOf "Crucible of Worlds" resolved) 1
-    Spec.assertEqWith s "with two counters there is no {3} and the cast fails" (countOf "Crucible of Worlds" short) 0
-    Spec.assertEqWith s "CR 122.1 three of the four counters paid for it" (S.counterOf CounterKind.PlusOnePlusOne horseId resolved) 1
-    Spec.assertEqWith s "CR 122.1a so the 4/4 is a 1/1, and still there to be read" (S.powerToughnessOf horseId resolved) (Just (1, 1))
-    Spec.assertEqWith s "and the failed cast spent none of the short board's counters" (S.counterOf CounterKind.PlusOnePlusOne shortId short) 2
-
--- One Workhorse under alice's control carrying `counters` +1/+1 counters, and
--- nothing else on the board. The counters are placed by hand rather than by CR
--- 614.1c so that the two counts a case wants differ in the counters ALONE; the
--- entry rewrite has its own case above.
-workhorseBoard :: Printing.Printing -> Natural.Natural -> (ObjectId.ObjectId, GameState.GameState)
-workhorseBoard horse counters =
-  let (horseId, gs) = S.addPermanent horse S.alice (Setup.emptyGame S.bothPlayers)
-   in (horseId, S.addCounter CounterKind.PlusOnePlusOne counters horseId gs)
 
 -- CR 118.3's "fully" over untapped-ness -- the resource CR 601.2f's "tapping
 -- permanents" spends, and neither an object leaving a zone nor life nor a
@@ -2102,12 +1955,6 @@ heritageDruidSpec s registry = Spec.describe s "Heritage Druid" $ do
     let pays n = Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [ManaSymbol.Generic n]) board
     Spec.assertBool s (pays 6) "{6} is what two activations add"
     Spec.assertBool s (not (pays 7)) "and two thirds of six leave no third activation, so not {7}"
-
-  Spec.it s "CR 118.3 three untapped Elves are one activation" $ do
-    board <- heritageDruidBoard s registry 3
-    let pays n = Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [ManaSymbol.Generic n]) board
-    Spec.assertBool s (pays 3) "{3} is what one activation adds"
-    Spec.assertBool s (not (pays 4)) "and nothing pays {4}"
 
 -- Alice's Heritage Druid and as many Glistener Elves as make `elves` untapped
 -- Elves in all, the Druid counted among them, and nothing else on the board.
@@ -2218,68 +2065,6 @@ musterDynamoSpec s registry = Spec.describe s "Synthetic Muster Dynamo" $ do
     Spec.assertBool s (pays 2) "two activations pay {2}"
     Spec.assertBool s (not (pays 3)) "and the Elves left over total 2, so not {3}"
 
-  -- The JOINT count (Mana.payableResolutionsGiven): one activation taps all
-  -- three Elves, so the Drum's own Elf is one too many.
-  Spec.it s "CR 118.3 a Springleaf Drum cannot tap an Elf the Dynamo needs" $ do
-    drum <- S.printingOf s registry "Springleaf Drum"
-    board <- musterDynamoBoard s registry [("Glistener Elf", 3)]
-    let withDrum = snd (S.addPermanent drum S.alice board)
-        pays n = Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [ManaSymbol.Generic n]) withDrum
-    Spec.assertBool s (pays 1) "either source pays {1}"
-    Spec.assertBool s (not (pays 2)) "and three Elves are not four, so not {2}"
-
-  -- Two Bloodbraid Elves (3/2) would be two activations alone, but Heritage
-  -- Druid must tap three of its four Elves, a Bloodbraid among them, so the
-  -- Dynamo is one activation beside it: {G}{G}{G} and {C}. Eon Hub is {5} and
-  -- Jade Statue {4}, both all generic and neither targeting as it is cast.
-  Spec.it s "CR 601.2g the Dynamo beside a Heritage Druid is one activation" $ do
-    druid <- S.printingOf s registry "Heritage Druid"
-    bloodbraid <- S.printingOf s registry "Bloodbraid Elf"
-    hub <- S.printingOf s registry "Eon Hub"
-    statue <- S.printingOf s registry "Jade Statue"
-    board <- musterDynamoBoard s registry [("Glistener Elf", 1), ("Goblin Piker", 1)]
-    let withElves = foldr (\p gs -> snd (S.addPermanent p S.alice gs)) board [druid, bloodbraid, bloodbraid]
-        offered spell =
-          let (withSpell, oid) = S.handOne spell withElves
-           in any (S.isCastOf oid) (Action.legalActions S.alice withSpell)
-    Spec.assertBool s (not (offered hub)) "no {5}: the Druid leaves one Bloodbraid, and the Dynamo one activation"
-    Spec.assertBool s (offered statue) "and {4} is the Druid's {G}{G}{G} and one {C}"
-
-  -- One Bloodbraid, and the Dynamo's one activation has to be WHICH creatures:
-  -- the Druid taps all three Elves, the Bloodbraid among them, and leaves the
-  -- Piker's 2, short of 3. A count of objects puts the Dynamo's one on the
-  -- Piker and promised {4}. Phyrexian Altar is {3}, all generic and targeting
-  -- nothing as it is cast.
-  Spec.it s "CR 118.3 the Dynamo cannot reach 3 with the creature the Druid leaves" $ do
-    druid <- S.printingOf s registry "Heritage Druid"
-    bloodbraid <- S.printingOf s registry "Bloodbraid Elf"
-    altar <- S.printingOf s registry "Phyrexian Altar"
-    statue <- S.printingOf s registry "Jade Statue"
-    board <- musterDynamoBoard s registry [("Glistener Elf", 1), ("Goblin Piker", 1)]
-    let withElves = foldr (\p gs -> snd (S.addPermanent p S.alice gs)) board [druid, bloodbraid]
-        offered spell =
-          let (withSpell, oid) = S.handOne spell withElves
-           in any (S.isCastOf oid) (Action.legalActions S.alice withSpell)
-    Spec.assertBool s (not (offered statue)) "no {4}: the Piker alone does not reach 3"
-    Spec.assertBool s (offered altar) "and {3} is the Druid's {G}{G}{G}"
-
-  -- The board above and one Sneaky Homunculus (1/1 Homunculus Illusion, no
-  -- mana ability): the Druid's three Elves leave the Piker's 2 and the
-  -- Homunculus' 1, and only that MIXED selection reaches 3.
-  Spec.it s "CR 118.3 the Dynamo reaches 3 with a Piker and a 1-power creature" $ do
-    druid <- S.printingOf s registry "Heritage Druid"
-    bloodbraid <- S.printingOf s registry "Bloodbraid Elf"
-    homunculus <- S.printingOf s registry "Sneaky Homunculus"
-    hub <- S.printingOf s registry "Eon Hub"
-    statue <- S.printingOf s registry "Jade Statue"
-    board <- musterDynamoBoard s registry [("Glistener Elf", 1), ("Goblin Piker", 1)]
-    let withElves = foldr (\p gs -> snd (S.addPermanent p S.alice gs)) board [druid, bloodbraid, homunculus]
-        offered spell =
-          let (withSpell, oid) = S.handOne spell withElves
-           in any (S.isCastOf oid) (Action.legalActions S.alice withSpell)
-    Spec.assertBool s (offered statue) "{4} is the Druid's {G}{G}{G} and the Piker and Homunculus' {C}"
-    Spec.assertBool s (not (offered hub)) "and not {5}"
-
   -- The gameplay-level proof (design.md section 4). Sapphire Medallion is {2},
   -- all generic, and targets nothing, so the cast turns on the Dynamo being
   -- activated twice. The boards differ in one Elf.
@@ -2310,52 +2095,6 @@ musterDynamoBoard s registry fuel = do
   creatures <- traverse (\(name, n) -> fmap (replicate n) (S.printingOf s registry name)) fuel
   pure (alicePermanents (dynamo : concat creatures))
 
--- Cryptex ({2} Artifact, "{T}, Collect evidence 3: Add one mana of any color.
--- Put an unlock counter on this artifact.") beside two Islands, paying for
--- Headless Skaab ({2}{U}, "As an additional cost to cast this spell, exile a
--- creature card from your graveyard"); Oracle checked against Scryfall
--- 2026-10-01. alice's graveyard holds Bloodbraid Elf (a creature card, mana
--- value 4) and one noncreature card, and the boards differ only in that card:
--- Lightning Bolt (mana value 1) or Acidic Soil (3). Beside the Bolt the
--- Cryptex reaches 3 only with the Elf, which the Skaab's cost must exile --
--- one card each, two cards, and a count of cards could not tell.
-cryptexSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-cryptexSpec s registry = Spec.describe s "Cryptex" $ do
-  Spec.it s "CR 118.3 Cryptex cannot collect the creature card Headless Skaab exiles" $ do
-    (short, shortSkaab, _) <- cryptexBoard s registry "Lightning Bolt"
-    (enough, skaab, _) <- cryptexBoard s registry "Acidic Soil"
-    let offered oid gs = any (S.isCastOf oid) (Action.legalActions S.alice gs)
-        resolved = S.runPure collectWorthThree (S.runPure collectWorthThree enough (S.cast S.alice skaab)) Stack.resolveTop
-        countOf = S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Headless Skaab")) S.alice
-    Spec.assertBool s (not (offered shortSkaab short)) "beside the Bolt the Elf pays one cost or the other, so the Skaab is not offered"
-    Spec.assertBool s (offered skaab enough) "beside the Soil the Cryptex collects it, so the Skaab is"
-    Spec.assertEqWith s "CR 605.3a and the Skaab resolved off the Cryptex's mana" (countOf resolved) 1
-
--- The cards the prompt says have mana value 3, wherever collect evidence
--- asks: the Soil, where the default answer takes every candidate, the Elf the
--- Skaab needs included. Test-local: the harness has no vocabulary for
--- ChooseExilesTotalling.
-collectWorthThree :: Prompt.Prompt r -> r
-collectWorthThree p = case p of
-  Prompt.ChooseExilesTotalling _ _ _ _ candidates _ _ _ ->
-    Set.fromList
-      (fmap fst (filter (\(_, value) -> value == 3) candidates))
-  _ -> S.identityAnswer p
-
--- Alice's Cryptex and two Islands, Bloodbraid Elf and the named card in her
--- graveyard, and Headless Skaab in her hand. Answers the board, the Skaab and
--- the named card.
-cryptexBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
-cryptexBoard s registry other = do
-  cryptex <- S.printingOf s registry "Cryptex"
-  island <- S.printingOf s registry "Island"
-  bloodbraid <- S.printingOf s registry "Bloodbraid Elf"
-  card <- S.printingOf s registry other
-  skaab <- S.printingOf s registry "Headless Skaab"
-  let (otherId, graveyard) = S.addGraveyardCard card S.alice (snd (S.addGraveyardCard bloodbraid S.alice (alicePermanents [cryptex, island, island])))
-      (withSkaab, skaabId) = S.handOne skaab graveyard
-  pure (withSkaab, skaabId, otherId)
-
 -- The half #1128 gave up: WHICH mana each of a repeatable source's activations
 -- makes. Phyrexian Altar ({3} Artifact, "Sacrifice a creature: Add one mana of
 -- any color") is the pool's first mana ability that is both repeatable and offers
@@ -2384,19 +2123,6 @@ phyrexianAltarSpec s registry = Spec.describe s "Phyrexian Altar" $ do
     Spec.assertBool s (paysColors [Color.Red] board) "the one activation's colour is the player's"
     Spec.assertBool s (not (paysColors [Color.Red, Color.Green] board)) "and one activation is one mana"
 
-  -- The gameplay-level offer (design.md section 4). Zhur-Taa Goblin is {R}{G} and
-  -- targets nothing as it is cast, so the whole cast turns on the two activations
-  -- being allowed different colours.
-  Spec.it s "CR 601.2g Zhur-Taa Goblin is offered off two activations" $ do
-    goblin <- S.printingOf s registry "Zhur-Taa Goblin"
-    one <- phyrexianAltarBoard s registry 1
-    two <- phyrexianAltarBoard s registry 2
-    let offered board =
-          let (withSpell, oid) = S.handOne goblin board
-           in any (S.isCastOf oid) (Action.legalActions S.alice withSpell)
-    Spec.assertBool s (not (offered one)) "one creature cannot pay {R}{G}"
-    Spec.assertBool s (offered two) "two creatures can"
-
 -- Alice's Phyrexian Altar and `victims` Goblin Pikers.
 phyrexianAltarBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
 phyrexianAltarBoard s registry victims = do
@@ -2421,38 +2147,17 @@ paysColors colors =
 -- or a second creature would let BOTH orders succeed and prove nothing.
 transmograntAltarSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 transmograntAltarSpec s registry = Spec.describe s "Transmogrant Altar" $ do
-  Spec.it s "CR 601.2g the mana window opens before CR 601.2h spends the source it needs" $ do
-    altar <- S.printingOf s registry "Transmogrant Altar"
-    birds <- S.printingOf s registry "Birds of Paradise"
-    let (altarId, g1) = S.addPermanent altar S.alice (Setup.emptyGame S.bothPlayers)
-        (birdsId, g2) = S.addPermanent birds S.alice g1
-        board =
-          g2
-            { GameState.turn =
-                (GameState.turn g2)
-                  { TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.remaining = Seq.empty
-                  }
-            }
-        after = snd (State.evalState (Engine.runGame (takesAltarOnce altarId birdsId) board Engine.priorityLoop) (0 :: Int))
-    Spec.assertEqWith s "CR 601.2g the Birds pays the {B} first, so the Altar's three colorless reach her pool" (poolTypes S.alice after) [ManaType.Colorless, ManaType.Colorless, ManaType.Colorless]
-    Spec.assertEqWith s "CR 601.2h and the same Birds is then what the sacrifice took" (S.creaturesInPlay S.alice after) 0
-    Spec.assertEqWith s "leaving the Altar itself as the one tapped permanent she still controls" (S.tappedCount S.alice after) 1
-
-  -- CR 605.3a's in-payment window in full: a mana ability whose OWN cost holds
-  -- mana may be activated inside it. Chromatic Star ("{1}, {T}, Sacrifice this
-  -- artifact: Add one mana of any color") is that ability, the Plains pays its
-  -- {1}, and the colour it mints is the Altar's {B} -- a chain no board could
-  -- reach while the window offered only mana-free routes.
+  -- CR 605.3a's in-payment window: a mana ability whose OWN cost holds mana may
+  -- be activated inside it. Chromatic Star ("{1}, {T}, Sacrifice this artifact:
+  -- Add one mana of any color") is that ability, the Plains pays its {1}, and the
+  -- colour it mints is the Altar's {B}. The pool half is the scenario
+  -- `data/scenarios/mana/cr-605-3a-a-mana-ability-whose-cost-holds-mana-may-be-activated-inside-the-windo.json`;
+  -- what stays here is the window's candidate list, which no check kind reads.
   --
-  -- CR 605.3c is what still bounds it: the Altar's mana ability is
-  -- mid-activation, so its own window and every window nested inside it are
-  -- closed to that ability -- and it is the Altar's only one, so to the Altar.
-  --
-  -- The pool assertion comes FIRST and is the gameplay one. Under the narrowed
-  -- window the payment simply fails and CR 601.2h leaves the pool empty; the
-  -- library is stocked because the Star's death trigger draws (CR 104.3c).
-  Spec.it s "CR 605.3a a mana ability whose cost holds mana may be activated inside the window" $ do
+  -- CR 605.3c is what bounds it: the Altar's mana ability is mid-activation, so
+  -- its own window and every window nested inside it are closed to that ability
+  -- -- and it is the Altar's only one, so to the Altar.
+  Spec.it s "CR 605.3a the Altar's window offers the Star, and the Star's own window then offers the Plains" $ do
     altar <- S.printingOf s registry "Transmogrant Altar"
     star <- S.printingOf s registry "Chromatic Star"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -2470,16 +2175,16 @@ transmograntAltarSpec s registry = Spec.describe s "Transmogrant Altar" $ do
                     TurnRegisters.remaining = Seq.empty
                   }
             }
-        after = snd (State.evalState (Engine.runGame (takesAltarOnce altarId starId) board Engine.priorityLoop) (0 :: Int))
         asked = snd (State.execState (Engine.runGame (recordsSources altarId starId) board Engine.priorityLoop) (0 :: Int, []))
-    Spec.assertEqWith s "CR 602.2b the Star's any-colour mana pays the {B}, so the Altar's three colorless reach her pool" (poolTypes S.alice after) [ManaType.Colorless, ManaType.Colorless, ManaType.Colorless]
     Spec.assertEqWith s "CR 605.3a the Altar's window offers the Star, and the Star's own window then offers the Plains" asked [[starId, plainsId], [plainsId]]
 
   -- The window's own candidate list where nothing nested is on offer. CR 605.3c
   -- is the whole of the narrowing now: the Birds is mana-free and the Altar's
   -- only mana ability is mid-activation, so the Birds is the only candidate.
   -- Recorded rather than inferred, since the pool is the same whichever source
-  -- the answerer would have declined.
+  -- the answerer would have declined. Not a scenario: a prompt's candidates
+  -- cannot be asserted once its action's own `mana` answers it, and without
+  -- `mana` the prompt has no scenario answer.
   Spec.it s "CR 605.3a the Altar's own window offers the Birds and not the Altar" $ do
     altar <- S.printingOf s registry "Transmogrant Altar"
     birds <- S.printingOf s registry "Birds of Paradise"
@@ -2496,79 +2201,6 @@ transmograntAltarSpec s registry = Spec.describe s "Transmogrant Altar" $ do
         asked = snd (State.execState (Engine.runGame (recordsSources altarId birdsId) board Engine.priorityLoop) (0 :: Int, []))
     Spec.assertEqWith s "one window, and the Birds is the only source its {B} may come from" asked [[birdsId]]
 
-  -- CR 118.3 at the OFFER. Two boards differing in ONE thing -- the Swamp -- so
-  -- the refusal cannot be about the sacrifice, the tap or the sickness rules,
-  -- each of which is satisfied on both. NOT CR 118.6, whose "unpayable cost" is
-  -- an object with no mana cost at all and whose activation is a legal action.
-  Spec.it s "CR 118.3 the activation is offered only where its own mana part is payable" $ do
-    altar <- S.printingOf s registry "Transmogrant Altar"
-    piker <- S.printingOf s registry "Goblin Piker"
-    swamp <- S.printingOf s registry "Swamp"
-    let (altarId, withSwamp, _) = altarSupplyBoard altar piker (Just swamp) Nothing
-        (_, noSwamp, _) = altarSupplyBoard altar piker Nothing Nothing
-        offers gs = filter (== Action.Type.ActivateManaAbility altarId) (Action.legalActions S.alice gs)
-    Spec.assertEqWith s "with a Swamp to pay the {B}, CR 605.3a offers the Altar" (length (offers withSwamp)) 1
-    Spec.assertEqWith s "with none, CR 118.3 leaves nothing to offer" (length (offers noSwamp)) 0
-
-  -- The SUPPLY half. Mana.supplyCapacity counts the Altar's {C}{C}{C} as supply
-  -- AND its {B} as a demand the same board must serve, so the net is two mana.
-  --
-  -- A VECTOR and not one assertion, because three implementations agree on any
-  -- single generic cost. The board's supply is the Swamp's {B} plus the Altar's
-  -- three colorless and its demand is the Altar's own {B}: today's zero-supply
-  -- reading stops at {1}, the net reading reaches {3}, and a gross reading that
-  -- counted the yield without the {B} would reach {4}. So the {3} separates this
-  -- from the understatement and the refused {4} from the overstatement.
-  Spec.it s "CR 601.2g the Altar's yield is supply the cast gate counts, net of the {B} it eats" $ do
-    altar <- S.printingOf s registry "Transmogrant Altar"
-    piker <- S.printingOf s registry "Goblin Piker"
-    swamp <- S.printingOf s registry "Swamp"
-    splitter <- S.printingOf s registry "Bonesplitter"
-    crucible <- S.printingOf s registry "Crucible of Worlds"
-    statue <- S.printingOf s registry "Jade Statue"
-    ancestor <- S.printingOf s registry "Disowned Ancestor"
-    let holding printing = case altarSupplyBoard altar piker (Just swamp) (Just printing) of
-          (_, board, Just oid) -> S.castable S.alice oid board
-          (_, _, Nothing) -> False
-    Spec.assertBool s (holding crucible) "CR 602.2b the Swamp pays the Altar's {B} and the {C}{C}{C} it adds pays a {3}"
-    Spec.assertBool s (not (holding statue)) "CR 118.3 and not a {4}: the {B} the Altar eats is a demand the same board must serve"
-    -- The {B} is the DECLINED half: the one Swamp cannot both pay the Altar and
-    -- pay this spell, so the only board that casts it is the one that never
-    -- activates the Altar at all. CR 605.3a offers the window; it does not
-    -- oblige anyone to use it.
-    Spec.assertBool s (holding ancestor) "CR 605.3a and a {B} she casts by declining the Altar, the one Swamp being both payments"
-    Spec.assertBool s (holding splitter) "and a {1} the Swamp alone covers is still castable"
-
-  -- A CHAIN of mana-eating routes. CR 605.3c orders them -- an ability cannot be
-  -- activated again before it has resolved -- so one activation's yield is in the
-  -- pool (CR 106.4) before the next one's cost is paid (CR 601.2g, CR 601.2h),
-  -- and the Swamp's {B} buys the Altar's three colorless, which buy Coal Golem's
-  -- ("{3}, Sacrifice this creature: Add {R}{R}{R}") three red. Neither route
-  -- carries {T}, so CR 302.6 gates nothing and the Golem is spendable the turn it
-  -- arrives.
-  --
-  -- A VECTOR of three spells, because any single generic cost leaves the chained
-  -- reading and the one-step reading agreeing. The one-step board reaches the
-  -- Altar's {C}{C}{C} and no red at all; the chain reaches {R}{R}{R}; and both
-  -- stop at three mana. So the red spell separates the two, the {3} says the
-  -- board is not simply broken, and the {4} catches a reading that forgot to
-  -- charge the links their own costs.
-  Spec.it s "CR 605.3c one mana ability's yield pays the next one's cost" $ do
-    altar <- S.printingOf s registry "Transmogrant Altar"
-    golem <- S.printingOf s registry "Coal Golem"
-    piker <- S.printingOf s registry "Goblin Piker"
-    swamp <- S.printingOf s registry "Swamp"
-    wall <- S.printingOf s registry "Wall of Stone"
-    crucible <- S.printingOf s registry "Crucible of Worlds"
-    statue <- S.printingOf s registry "Jade Statue"
-    let board = altarChainBoard altar golem piker swamp
-        casts printing =
-          let (oid, held) = S.addHandCard printing S.alice board
-           in S.castable S.alice oid held
-    Spec.assertBool s (casts wall) "CR 605.3c the {B} buys {C}{C}{C}, which buy {R}{R}{R}, which pay Wall of Stone's {1}{R}{R}"
-    Spec.assertBool s (casts crucible) "and the same board still pays a plain {3}"
-    Spec.assertBool s (not (casts statue)) "CR 118.3 but not a {4}: every link charges its own cost, so three mana is the ceiling"
-
 -- The board Parun.Benchmark's payable group times: every shape that keeps a source
 -- plural in payableResolutions' search at once. Treasonous Ogre pays life,
 -- Springleaf Drum's tap contends with every Llanowar Elves, and Transmogrant
@@ -2577,16 +2209,6 @@ transmograntAltarSpec s registry = Spec.describe s "Transmogrant Altar" $ do
 -- than the boards reddens the payable half of a pair.
 pluralBoardSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 pluralBoardSpec s registry = Spec.describe s "plural sources" $ do
-  -- CR 119.4 holds the two Ogres to one life total: six activations between
-  -- them at 20 life, where each alone could take six.
-  Spec.it s "CR 119.4 two Treasonous Ogres share one life total" $ do
-    ogre <- S.printingOf s registry "Treasonous Ogre"
-    let (_, g1) = S.addPermanent ogre S.alice (Setup.emptyGame S.bothPlayers)
-        (_, gs) = S.addPermanent ogre S.alice g1
-        reds n = ManaCost.MkManaCost (replicate n (ManaSymbol.OfType (ManaType.Colored Color.Red)))
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice (reds 6) gs) "eighteen life buys {R}{R}{R}{R}{R}{R}"
-    Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice (reds 7) gs)) "and a seventh would cost 21"
-
   -- Six red from the Ogres, four green from the Elves, one from the Drum tapping
   -- an Ogre, and the Altar's {C}{C}{C} net of its {B} (CR 602.2b); the Star's
   -- {1} buys back exactly the one mana it makes. The Drum and the Star are the
@@ -2830,50 +2452,6 @@ askCeiling gs symbols =
         not (null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice 0 0 [] cost gs))
       )
 
--- alice, active, in her precombat main phase: one Transmogrant Altar, one Goblin
--- Piker for the sacrifice to take, and optionally a Swamp to pay the {B} and a
--- pair of spells in her hand. Returns the Altar and whichever spells were dealt.
-altarSupplyBoard :: Printing.Printing -> Printing.Printing -> Maybe Printing.Printing -> Maybe Printing.Printing -> (ObjectId.ObjectId, GameState.GameState, Maybe ObjectId.ObjectId)
-altarSupplyBoard altar piker swamp spell =
-  let (altarId, g1) = S.addPermanent altar S.alice (Setup.emptyGame S.bothPlayers)
-      (_, g2) = S.addPermanent piker S.alice g1
-      g3 = case swamp of
-        Nothing -> g2
-        Just printing -> snd (S.addPermanent printing S.alice g2)
-      -- S.handOne REPLACES the hand, so one spell per board and the pair of
-      -- boards below differ in that one card alone.
-      (g4, held) = case spell of
-        Nothing -> (g3, Nothing)
-        Just printing -> let (g3a, oid) = S.handOne printing g3 in (g3a, Just oid)
-   in ( altarId,
-        g4
-          { GameState.turn =
-              (GameState.turn g4)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.remaining = Seq.empty
-                }
-          },
-        held
-      )
-
--- alice, active, in her precombat main phase, with an empty pool: one Swamp, one
--- Transmogrant Altar, one Coal Golem and one Goblin Piker. Two mana-eating routes
--- and one creature each may claim -- the Altar takes the Piker and the Golem
--- takes itself -- so CR 118.3's joint payability admits both at once.
-altarChainBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> GameState.GameState
-altarChainBoard altar golem piker swamp =
-  let (_, g1) = S.addPermanent altar S.alice (Setup.emptyGame S.bothPlayers)
-      (_, g2) = S.addPermanent golem S.alice g1
-      (_, g3) = S.addPermanent piker S.alice g2
-      (_, g4) = S.addPermanent swamp S.alice g3
-   in g4
-        { GameState.turn =
-            (GameState.turn g4)
-              { TurnRegisters.phase = Phase.PrecombatMain,
-                TurnRegisters.remaining = Seq.empty
-              }
-        }
-
 -- Activates the ALTAR and nothing else, pays its {B} off the Birds, and asks the
 -- Birds for black. Never the Birds at priority: floating the {B} before the
 -- ability is announced would let both payment orders pay out of the pool, which
@@ -2889,7 +2467,8 @@ takesAltar altarId birdsId p = case p of
   _ -> prefersColor Color.Black p
 
 -- takesAltar recording every in-payment source prompt, and taking the Altar only
--- until one has been asked -- the once-guard takesAltarOnce spells with a count.
+-- until one has been asked: an activation that fails leaves the board as it was
+-- and would be offered again forever.
 recordsSources :: ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> State.State (Int, [[ObjectId.ObjectId]]) r
 recordsSources altarId birdsId p = case p of
   Prompt.ChooseAction {} -> do
@@ -2899,18 +2478,6 @@ recordsSources altarId birdsId p = case p of
   Prompt.ChooseManaSource _ _ _ candidates _ -> do
     State.modify' (\(n, seen) -> (n, seen <> [NonEmpty.toList candidates]))
     pure (takesAltar altarId birdsId p)
-  _ -> pure (takesAltar altarId birdsId p)
-
--- takesAltar allowed at ONE priority prompt. An activation that fails leaves the
--- board exactly as it was, so a greedy answerer would be offered it again
--- forever -- and the mutation this case exists to catch (components before mana)
--- is exactly that shape, which would hang rather than fail.
-takesAltarOnce :: ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> State.State Int r
-takesAltarOnce altarId birdsId p = case p of
-  Prompt.ChooseAction {} -> do
-    taken <- State.get
-    State.modify' (+ 1)
-    pure (if taken == 0 then takesAltar altarId birdsId p else Action.Type.Pass)
   _ -> pure (takesAltar altarId birdsId p)
 
 -- CR 118.1 as a cost that RETURNS the object it is on: Grinning Ignus, "{R},
@@ -3166,8 +2733,8 @@ takesGate wanted half p = case p of
   _ -> S.identityAnswer p
 
 -- Takes the Ignus's mana ability at the FIRST priority prompt and passes at every
--- later one, takesAltarOnce's guard and for its reason: an activation that failed
--- would leave the board untouched and be offered again forever.
+-- later one: an activation that failed would leave the board untouched and be
+-- offered again forever.
 takesIgnusOnce :: ObjectId.ObjectId -> Prompt.Prompt r -> State.State Int r
 takesIgnusOnce ignusId p = case p of
   Prompt.ChooseAction _ _ actions -> do
@@ -3480,7 +3047,7 @@ altarDroughtBoard altar piker blackSource drought =
       )
 
 -- Activates ONE named source, at ONE priority prompt, and answers the payment
--- window with whatever it offers. Once-only for takesAltarOnce's reason: an
+-- window with whatever it offers. Once-only because an
 -- activation that fails leaves the board as it was, so a greedy answerer would
 -- be offered it again forever and a mutation would hang rather than fail.
 takesSourceOnce :: ObjectId.ObjectId -> Prompt.Prompt r -> State.State Int r
@@ -3812,14 +3379,10 @@ spec s registry = Spec.describe s "Parun.Engine.Mana" $ do
   foodChainSpec s registry
   squanderedResourcesSpec s registry
   benthicExplorersSpec s registry
-  bloodPetSpec s registry
-  ashnodsAltarSpec s registry
-  workhorseSpec s registry
   heritageDruidSpec s registry
   dynamoConduitSpec s registry
   witheringFontSpec s registry
   musterDynamoSpec s registry
-  cryptexSpec s registry
   phyrexianAltarSpec s registry
   transmograntAltarSpec s registry
   pluralBoardSpec s registry

@@ -1,0 +1,58 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Treasonous Ogre",
+            "label": "ogre1",
+            "ready": true
+          },
+          {
+            "card": "Treasonous Ogre",
+            "label": "ogre2",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Bronze Tablet",
+            "label": "six"
+          },
+          {
+            "card": "Platinum Angel",
+            "label": "seven"
+          }
+        ],
+        "life": 20,
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 119.4 two Treasonous Ogres share one life total",
+  "note": "Each Ogre pays 3 life per {R}, and both draw on alice's one life total: at 20 life that is six activations between them, so the {6} Bronze Tablet is offered and the {7} Platinum Angel is not (a seventh would cost 21).",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $six",
+            "ActivateManaAbility $ogre1",
+            "ActivateManaAbility $ogre2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
