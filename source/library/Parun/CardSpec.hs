@@ -3831,7 +3831,7 @@ costComponentFilters component = case component of
   CostComponent.MoveThisFrom _ -> []
   -- CR 701.17a takes the cards off the top, so this component carries no Filter
   -- to narrow -- MoveThisFrom's answer above and for its reason.
-  CostComponent.MillCards _ -> []
+  CostComponent.MoveTopOfLibrary _ -> []
   CostComponent.RevealTopOfLibrary _ -> []
   CostComponent.RevealSecretChoice -> []
   -- CR 702.174a names an opponent rather than an object, so this component

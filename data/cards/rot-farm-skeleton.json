@@ -6,8 +6,10 @@
           "cost": {
             "components": [
               {
-                "type": "MillCards",
-                "value": 4
+                "type": "MoveTopOfLibrary",
+                "value": {
+                  "count": 4
+                }
               }
             ],
             "mana": [

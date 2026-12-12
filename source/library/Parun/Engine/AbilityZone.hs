@@ -220,10 +220,10 @@ zoneOfComponent component = case component of
   -- ability that moves THE OBJECT IT'S ON, and this exiles another object.
   CostComponent.BeholdAndExile _ -> Nothing
   -- Nothing, and NOT Just Zone.Library, for the arms above's reason: CR 701.17a
-  -- mills the cards on top of the paying player's library, which are OTHER cards
-  -- than the object the cost is on -- a Millikin on the battlefield is not in the
-  -- library it mills.
-  CostComponent.MillCards _ -> Nothing
+  -- and CR 406.2 move the cards on top of the paying player's library, which are
+  -- OTHER cards than the object the cost is on -- a Millikin on the battlefield
+  -- is not in the library it mills.
+  CostComponent.MoveTopOfLibrary _ -> Nothing
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.PayEnergy _ -> Nothing

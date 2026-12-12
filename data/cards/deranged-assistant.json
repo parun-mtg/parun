@@ -9,8 +9,10 @@
                 "type": "TapThis"
               },
               {
-                "type": "MillCards",
-                "value": 1
+                "type": "MoveTopOfLibrary",
+                "value": {
+                  "count": 1
+                }
               }
             ],
             "mana": []
