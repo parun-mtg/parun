@@ -226,7 +226,7 @@ data CostComponent keyword
     MoveCardsFromHand (MoveCardsFromHand.MoveCardsFromHand keyword)
   | -- | CR 701.20a as a cost / Living Destiny, Martyr of Sands: the paying player
     -- reveals this many cards matching the Filter from their own hand, which the
-    -- payer chooses. CR 701.20b leaves the cards in the hand, so this component
+    -- payer chooses, or all of them (Sasaya, Orochi Ascendant). CR 701.20b leaves the cards in the hand, so this component
     -- spends nothing.
     RevealCardsFromHand (CardsFromHand.CardsFromHand keyword)
   | -- | CR 701.4a as a cost / Caustic Exhale, Kindle the Inner Flame: the paying

@@ -14,6 +14,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Trait as Trait
 
@@ -30,7 +31,7 @@ spec s = Spec.describe s "Parun.Codec.CardsFromHand" $ do
       s
       codec
       ( CardsFromHand.MkCardsFromHand
-          { CardsFromHand.count = CostAmount.Fixed 1,
+          { CardsFromHand.count = ObjectCount.Exactly (CostAmount.Fixed 1),
             CardsFromHand.whichCards = Filter.And [],
             CardsFromHand.sharing = Nothing
           }
@@ -42,19 +43,31 @@ spec s = Spec.describe s "Parun.Codec.CardsFromHand" $ do
       s
       codec
       ( CardsFromHand.MkCardsFromHand
-          { CardsFromHand.count = CostAmount.Announced (SlotName.MkSlotName (Text.pack "exiled")),
+          { CardsFromHand.count = ObjectCount.Exactly (CostAmount.Announced (SlotName.MkSlotName (Text.pack "exiled"))),
             CardsFromHand.whichCards = Filter.HasColor Color.Black,
             CardsFromHand.sharing = Nothing
           }
       )
       " {\"count\":{\"type\":\"Announced\",\"value\":\"exiled\"},\"whichCards\":{\"type\":\"HasColor\",\"value\":\"Black\"}} "
+  -- CR 701.20a: Sasaya, Orochi Ascendant's "Reveal your hand".
+  Spec.it s "Every" $
+    Common.assertCodec
+      s
+      codec
+      ( CardsFromHand.MkCardsFromHand
+          { CardsFromHand.count = ObjectCount.Every,
+            CardsFromHand.whichCards = Filter.And [],
+            CardsFromHand.sharing = Nothing
+          }
+      )
+      " {\"count\":{\"type\":\"Every\"},\"whichCards\":{\"type\":\"And\",\"value\":[]}} "
   -- CR 105.2: Illuminated Folio's "two cards from your hand that share a color".
   Spec.it s "Sharing" $
     Common.assertCodec
       s
       codec
       ( CardsFromHand.MkCardsFromHand
-          { CardsFromHand.count = CostAmount.Fixed 2,
+          { CardsFromHand.count = ObjectCount.Exactly (CostAmount.Fixed 2),
             CardsFromHand.whichCards = Filter.And [],
             CardsFromHand.sharing = Just Trait.Color
           }

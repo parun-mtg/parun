@@ -132,7 +132,7 @@ traverseAmount f component = case component of
   -- targets exist.
   CostComponent.CollectEvidenceOfTargets -> pure component
   CostComponent.MoveCardsFromHand exile -> (\amount -> CostComponent.MoveCardsFromHand exile {MoveCardsFromHand.count = amount}) <$> f (MoveCardsFromHand.count exile)
-  CostComponent.RevealCardsFromHand reveal -> (\amount -> CostComponent.RevealCardsFromHand reveal {CardsFromHand.count = amount}) <$> f (CardsFromHand.count reveal)
+  CostComponent.RevealCardsFromHand reveal -> (\amount -> CostComponent.RevealCardsFromHand reveal {CardsFromHand.count = amount}) <$> traverseCount f (CardsFromHand.count reveal)
   CostComponent.Behold _ -> pure component
   CostComponent.BeholdAndExile _ -> pure component
   CostComponent.MillCards _ -> pure component

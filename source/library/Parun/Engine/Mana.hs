@@ -327,7 +327,9 @@ noActivations = Activations.MkActivations {Activations.times = 0, Activations.cl
 -- fired the ability, the slot in `bound` naming the permanent: nothing on the
 -- board answers for them (Parun.Types.TappedForMana). CR 605.4a applies the
 -- ability right after that tap, so its latest tap is the one. Without the slot
--- (an activated ability) no type is defined, and CR 106.5 adds none.
+-- (an activated ability) no type is defined, and CR 106.5 adds none. Each unit
+-- is its own choice: Sasaya's Essence's ruling (2005-06-01) lets a Mossfire
+-- Valley's {R}{G} be answered by any combination of {R} and {G}.
 --
 -- Command Tower's colour identity is its controller's commanders' (CR
 -- 702.124c), and with no commander or an empty identity no colour is defined:
@@ -378,7 +380,8 @@ producedVisiting bound visited acquisition oid gs poolBoard production =
           let context = Projection.sourceContext poolBoard (Projection.controllerOf oid gs) oid
            in Settles (foldMap (fmap ManaUnit.manaType) (ManaCount.units (Projection.fullView poolBoard) context poolBoard counted))
         ManaProduction.ProducedByTapped ->
-          among
+          amongSpread
+            ColorSpread.AnyCombination
             ( do
                 Recipient.ToObject tapped <- foldMap Set.toList (Map.lookup Binding.manaSource bound)
                 Set.toList (latestTapProduced tapped gs)
