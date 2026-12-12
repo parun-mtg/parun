@@ -1115,6 +1115,8 @@ library
     Parun.Codec.GraveyardOrderSpec
     Parun.Codec.Grouping
     Parun.Codec.Guess
+    Parun.Codec.GuessOver
+    Parun.Codec.GuessOverSpec
     Parun.Codec.GuessSpec
     Parun.Codec.HalfUnlocked
     Parun.Codec.HalfUnlockedSpec
@@ -3265,6 +3267,7 @@ library
     Parun.Types.Grouping
     Parun.Types.Guess
     Parun.Types.GuessAnswer
+    Parun.Types.GuessOver
     Parun.Types.HalfUnlocked
     Parun.Types.HandAction
     Parun.Types.HandActionIndex

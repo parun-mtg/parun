@@ -1984,7 +1984,7 @@ yesOrNo shown request =
           option <- Protocol.field "option" offer >>= Offer.decoded Codec.CombatDamageOption.codec
           let wording = if option == CombatDamageOption.AsThoughUnblocked then Text.pack ": assign its combat damage as though it weren't blocked?" else Text.pack ": assign its combat damage to a creature the defending player controls?"
           Just (self <> wording, ("Exercises", "Yes"), ("Declines", "No"))
-        "ChooseGuess" -> Just (self <> Text.pack ": guess whether the hidden card is as its text says.", ("Holds", "It is"), ("DoesNotHold", "It isn't"))
+        "ChooseGuess" -> Just (self <> Text.pack ": guess whether it is as its text says.", ("Holds", "It is"), ("DoesNotHold", "It isn't"))
         "ReturnCommander" -> Just (Text.pack "Put " <> self <> Text.pack " into the command zone?", ("Returns", "Command zone"), ("Leaves", "Don't"))
         "Rethrow" -> fmap (\asked -> (asked, ("Exercises", if Maybe.isJust (Protocol.field "face" offer) then "Reflip" else "Reroll"), ("Declines", "Keep it"))) (Offer.rerollQuestion self offer)
         _ -> Nothing

@@ -341,6 +341,7 @@ import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.Guess as Guess
+import qualified Parun.Types.GuessOver as GuessOver
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.HexproofExemption as HexproofExemption
 import qualified Parun.Types.HiddenZone as HiddenZone
@@ -897,7 +898,7 @@ objectRefPositions =
         ("reveal", Effect.Reveal (Reveal.MkReveal (plantedRef "rv") Nothing Nothing), [plantedRef "rv"]),
         ("look-at", Effect.LookAt (LookAt.MkLookAt (plantedRef "la") (SlotName.MkSlotName (Text.pack "seen")) (PlayerRef.Relative PlayerRelation.You)), [plantedRef "la"]),
         ("bind-objects", Effect.BindObjects (BindObjects.MkBindObjects (plantedRef "bo") (SlotName.MkSlotName (Text.pack "bound"))), [plantedRef "bo"]),
-        ("guess", Effect.Guess Guess.MkGuess {Guess.subject = plantedRef "gu", Guess.slot = SlotName.MkSlotName (Text.pack "gs"), Guess.guesser = PlayerRef.Relative PlayerRelation.You, Guess.proposition = Filter.Type.And [], Guess.right = SlotName.MkSlotName (Text.pack "gr")}, [plantedRef "gu"]),
+        ("guess", Effect.Guess Guess.MkGuess {Guess.subject = plantedRef "gu", Guess.over = GuessOver.TheCard, Guess.slot = SlotName.MkSlotName (Text.pack "gs"), Guess.guesser = PlayerRef.Relative PlayerRelation.You, Guess.proposition = Filter.Type.And [], Guess.right = SlotName.MkSlotName (Text.pack "gr")}, [plantedRef "gu"]),
         ("explore", Effect.Explore (plantedRef "ex"), [plantedRef "ex"]),
         ("assemble", Effect.Assemble (Just (plantedRef "as")), [plantedRef "as"]),
         ("reassemble", Effect.Reassemble (plantedRef "ra"), [plantedRef "ra"]),
@@ -1001,7 +1002,7 @@ playerRefPositions =
         ("discover", Effect.Discover (Discover.MkDiscover (plantedPlayer "di") one Nothing), [plantedPlayer "di"]),
         ("reveal", Effect.Reveal (Reveal.MkReveal (plantedRef "rv") Nothing (Just (plantedPlayer "rv"))), [plantedPlayer "rv"]),
         ("look-at", Effect.LookAt (LookAt.MkLookAt (plantedRef "la") (SlotName.MkSlotName (Text.pack "seen")) (plantedPlayer "lk")), [plantedPlayer "lk"]),
-        ("guess", Effect.Guess Guess.MkGuess {Guess.subject = plantedRef "gu", Guess.slot = SlotName.MkSlotName (Text.pack "gs"), Guess.guesser = plantedPlayer "gu", Guess.proposition = Filter.Type.And [], Guess.right = SlotName.MkSlotName (Text.pack "gr")}, [plantedPlayer "gu"]),
+        ("guess", Effect.Guess Guess.MkGuess {Guess.subject = plantedRef "gu", Guess.over = GuessOver.TheCard, Guess.slot = SlotName.MkSlotName (Text.pack "gs"), Guess.guesser = plantedPlayer "gu", Guess.proposition = Filter.Type.And [], Guess.right = SlotName.MkSlotName (Text.pack "gr")}, [plantedPlayer "gu"]),
         ("arrange-in-library", Effect.Arrange (Arrange.MkArrange (plantedRef "al") (plantedPlayer "ac") Nothing Nothing CardSelection.ByChoice), [plantedPlayer "ac"]),
         ("move-to-zone-arranged", Effect.MoveToZone (MoveToZone.MkMoveToZone (plantedRef "ma") Zone.Library EntryRiders.defaultValue {EntryRiders.under = EntryController.Instructed (plantedPlayer "mu")} Nothing Nothing (LibraryPlacement.ArrangedBy (ArrangedArrival.MkArrangedArrival LibraryPosition.Top (plantedPlayer "mc"))) Nothing False), [plantedPlayer "mu", plantedPlayer "mc"]),
         ("move-to-zone-end-chosen", Effect.MoveToZone (MoveToZone.MkMoveToZone (plantedRef "me") Zone.Library EntryRiders.defaultValue {EntryRiders.under = EntryController.Owner} Nothing Nothing (LibraryPlacement.EndChosenBy (Just (plantedPlayer "mx"))) Nothing False), [plantedPlayer "mx"]),
@@ -5386,10 +5387,11 @@ blockPermissionFilters permission =
 --     Glory): Resolve.Slots.objectRefObjects matches it through
 --     Resolve.Slots.effectContext, which fills the names. Not SourceHostFramed,
 --     which the arm's siblings carry, for the ObjectRef twin lint's sake.
---   * MillTallyFramed -- CR 701.17's mill tally filter, one of the positions a
---     card may write CR 201.4's Filter.HasChosenName in (Predict): the
---     Effect.Mill arm reads the resolution's own context, which fills
---     Filter.Context.sourceChosenNames, as the search arm does. Not SearchFramed,
+--   * ResolvedMatchFramed -- CR 701.17's mill tally filter and a guess's
+--     proposition, positions a card may write CR 201.4's Filter.HasChosenName
+--     in (Predict, Liar's Pendulum): their arms read the resolution's own
+--     context, which fills Filter.Context.sourceChosenNames, as the search arm
+--     does. Not SearchFramed,
 --     whose other promise -- a view filling Filter.View.canAttachToSubject -- it
 --     does not keep.
 --   * ClauseGateFramed -- a mode clause's own "if" (Clause.condition), read by
@@ -5605,18 +5607,19 @@ data Framing
     -- controller or CR 115.10a's bound object into an equip quality is rejected
     -- rather than silently vacuous.
     MintedTargetSlot
-  | -- | CR 701.17's mill TALLY filter -- the one position whose evaluator counts
-    -- CARDS a resolution has just moved rather than candidates it is choosing
-    -- among, and one of the positions a CARD may write CR 201.4's chosen name in:
-    -- Parun.Engine.Resolve.Arms.Zones's Effect.Mill arm builds its context through
-    -- Resolve.Slots.effectContext, which fills Filter.Context.sourceChosenNames,
-    -- exactly as the Effect.Search arm does (Predict).
+  | -- | A Filter an effect matches against cards it has already named rather
+    -- than candidates it is choosing among, and not as an ObjectRef's: CR
+    -- 701.17's mill TALLY (Predict) and a guess's proposition (Liar's Pendulum).
+    -- One of the positions a CARD may write CR 201.4's chosen name in:
+    -- Parun.Engine.Resolve.Arms.Zones's Effect.Mill and Effect.Guess arms build
+    -- their context through Resolve.Slots.effectContext, which fills
+    -- Filter.Context.sourceChosenNames, exactly as the Effect.Search arm does.
     --
     -- Not SearchFramed, whose other promise this position does not keep:
     -- Filter.View.canAttachToSubject is unfilled here, so CR 701.3a's atom would
     -- be a silent False. Not Unframed either, which is what it was until the
     -- chosen name became answerable.
-    MillTallyFramed
+    ResolvedMatchFramed
   | -- | CR 608.2c's hand SWEEP filter -- ObjectRef.EachCardInHiddenZone's, one of the
     -- positions a card may write CR 709.4a's Filter.Shares Name Bound in (Hour of
     -- Glory): Parun.Engine.Resolve.Slots.objectRefObjects matches it in the
@@ -5735,16 +5738,16 @@ sweptForSingularSlots framing = case framing of
   -- SWEPT, and here the slots are a resolution's own: effectContext fills them,
   -- so a batch slot read singly is as reportable as at Unframed, which is the
   -- framing this position carried before.
-  MillTallyFramed -> True
-  -- SWEPT for MillTallyFramed's reason: effectContext fills the slots here too.
+  ResolvedMatchFramed -> True
+  -- SWEPT for ResolvedMatchFramed's reason: effectContext fills the slots here too.
   HandSweepFramed -> True
-  -- SWEPT for MillTallyFramed's reason: gateHolds' context carries the slots.
+  -- SWEPT for ResolvedMatchFramed's reason: gateHolds' context carries the slots.
   ClauseGateFramed -> True
   -- SWEPT, as it was while Unframed: gateCostOf hands the cost the slots.
   SlotPoolFramed -> True
-  -- SWEPT for MillTallyFramed's reason: repeatIf's context carries the slots.
+  -- SWEPT for ResolvedMatchFramed's reason: repeatIf's context carries the slots.
   RepeatGateFramed -> True
-  -- SWEPT for MillTallyFramed's reason: the LoseLife, Draw, Mill, DealDamage
+  -- SWEPT for ResolvedMatchFramed's reason: the LoseLife, Draw, Mill, DealDamage
   -- and ModifyTarget arms read effectContext.
   ResolutionAmountFramed -> True
   -- SWEPT, as all three were while they were Unframed: the split is about CR
@@ -5766,7 +5769,7 @@ sweptForSingularSlots framing = case framing of
   -- SWEPT, as it was while Unframed: the split is about CR 607.2d's chosen
   -- values, not about slots.
   ChosenSourceFramed -> True
-  -- SWEPT for MillTallyFramed's reason: matchingFromAmong reads effectContext.
+  -- SWEPT for ResolvedMatchFramed's reason: matchingFromAmong reads effectContext.
   ChosenEntryHostFramed -> True
 
 -- filterSlotsReadSingly against a TAGGED position, and the one funnel every
@@ -5845,10 +5848,10 @@ keywordFramed = fmap ((,) KeywordFramed)
 mintedTargetSlot :: [Filter.Type.Filter Keyword.Keyword] -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 mintedTargetSlot = fmap ((,) MintedTargetSlot)
 
--- Tag a Filter position as a mill TALLY's, the one position whose candidates are
--- cards a resolution has just milled (CR 701.17).
-millTallyFramed :: [Filter.Type.Filter Keyword.Keyword] -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
-millTallyFramed = fmap ((,) MillTallyFramed)
+-- Tag a Filter position as one an effect matches against cards it has already
+-- named: a mill TALLY's (CR 701.17), a guess's proposition.
+resolvedMatchFramed :: [Filter.Type.Filter Keyword.Keyword] -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
+resolvedMatchFramed = fmap ((,) ResolvedMatchFramed)
 
 -- Tag a Filter position as a hand SWEEP's, the one ObjectRef position whose
 -- evaluator supplies the resolution's slots but not the source's host.
@@ -6076,14 +6079,15 @@ effectFilters effect = case effect of
   Effect.Draw (Draw.MkDraw _ quantity _ _) -> frame ResolutionAmountFramed (quantityFilters quantity)
   -- The tally's Filter is a position a card author writes, so the lint reaches
   -- it: rule 729.1's "nonland card" is one of these, and Predict's chosen name
-  -- another -- which is why the tally carries a framing of its own.
-  Effect.Mill (Mill.MkMill _ quantity mTally _) -> frame ResolutionAmountFramed (quantityFilters quantity) <> millTallyFramed (fmap MillTally.filter (Maybe.maybeToList mTally))
+  -- another -- which is why the tally carries ResolvedMatchFramed.
+  Effect.Mill (Mill.MkMill _ quantity mTally _) -> frame ResolutionAmountFramed (quantityFilters quantity) <> resolvedMatchFramed (fmap MillTally.filter (Maybe.maybeToList mTally))
   -- The ObjectRef's Filter is a position a card author writes, so the lint
   -- reaches it, as Explore's does. Both halves of CR 701.20 answer alike.
   Effect.Reveal (Reveal.MkReveal ref _ _) -> frame SourceHostFramed (objectRefFilters ref)
   Effect.LookAt (LookAt.MkLookAt ref _ _) -> frame SourceHostFramed (objectRefFilters ref)
-  -- The proposition is matched in the effect's context, ChoosePermanents' Filter.
-  Effect.Guess (Guess.MkGuess subject _ _ proposition _) -> frame SourceHostFramed (objectRefFilters subject) <> unframed [proposition]
+  -- The proposition is matched in the resolution's own context, as a mill
+  -- tally is, so Liar's Pendulum's chosen name answers there.
+  Effect.Guess (Guess.MkGuess subject _ _ _ proposition _) -> frame SourceHostFramed (objectRefFilters subject) <> resolvedMatchFramed [proposition]
   Effect.Scry (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
   Effect.Surveil (Surveil.MkSurveil _ quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)

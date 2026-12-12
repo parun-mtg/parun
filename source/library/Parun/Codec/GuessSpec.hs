@@ -11,6 +11,7 @@ import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Guess as Guess
+import qualified Parun.Types.GuessOver as GuessOver
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
@@ -30,10 +31,11 @@ spec s = Spec.describe s "Parun.Codec.Guess" $ do
       Guess.codec
       Guess.MkGuess
         { Guess.subject = ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand (PlayerRef.Relative PlayerRelation.You) (Filter.And []) HowMany.one Nothing),
+          Guess.over = GuessOver.TheCard,
           Guess.slot = SlotName.MkSlotName (Text.pack "chosen"),
           Guess.guesser = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer")),
           Guess.proposition = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.GreaterThan (Operand.Literal 4)),
           Guess.right = SlotName.MkSlotName (Text.pack "right")
         }
-      " {\"guesser\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"proposition\":{\"type\":\"Measures\",\"value\":{\"comparison\":\"GreaterThan\",\"measure\":\"ManaValue\",\"operand\":{\"type\":\"Literal\",\"value\":4}}},\"right\":\"right\",\"slot\":\"chosen\",\"subject\":{\"type\":\"ChosenCardInHand\",\"value\":{\"filter\":{\"type\":\"And\",\"value\":[]},\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}}} "
+      " {\"guesser\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"over\":\"TheCard\",\"proposition\":{\"type\":\"Measures\",\"value\":{\"comparison\":\"GreaterThan\",\"measure\":\"ManaValue\",\"operand\":{\"type\":\"Literal\",\"value\":4}}},\"right\":\"right\",\"slot\":\"chosen\",\"subject\":{\"type\":\"ChosenCardInHand\",\"value\":{\"filter\":{\"type\":\"And\",\"value\":[]},\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s Guess.codec
