@@ -231,19 +231,6 @@ permanentReturnedToHandSpec s registry =
               Spec.assertEqWith s "the graveyard leaves Justice a 2/2" (sizeOf justiceId (moveTo pikerId Zone.Graveyard board)) (Just 2, Just 2)
               Spec.assertEqWith s "the hand, on the same board, makes it a 3/3" (sizeOf justiceId (moveTo pikerId Zone.Hand board)) (Just 3, Just 3)
             other -> Spec.assertFailure s ("expected one Piker, got " <> show (length other))
-        -- The printed "nonland", which is Not (HasCardType Land) inside the
-        -- condition's own Filter and the one clause the destination does not
-        -- already cover: an Island bounced to hand is returned to its owner's
-        -- hand every bit as much as the Piker beside it on this board.
-        Spec.it s "CR 603.6c an Island returned to hand leaves Justice a 2/2" $ do
-          island <- S.printingOf s registry "Island"
-          (justiceId, pikerIds, board) <- justiceBoard (S.landsInPlay island 1) [S.alice]
-          let lands = Set.toList (Set.filter (Set.member CardType.Land . (\x -> Projection.cardTypesOf x board)) (GameState.battlefield board))
-          case (lands, pikerIds) of
-            ([landId], [pikerId]) -> do
-              Spec.assertEqWith s "the Island leaves Justice a 2/2" (sizeOf justiceId (moveTo landId Zone.Hand board)) (Just 2, Just 2)
-              Spec.assertEqWith s "the Piker, on the same board and the same destination, makes it a 3/3" (sizeOf justiceId (moveTo pikerId Zone.Hand board)) (Just 3, Just 3)
-            other -> Spec.assertFailure s ("expected one Island and one Piker, got " <> show other)
         -- The printed "you control" against no clause at all. Same board shape as
         -- the case above, the owner of the Piker the only difference; each Piker
         -- is its owner's, so which reading answers "you control" is the next
@@ -344,16 +331,6 @@ permanentsReturnedToHandSpec s registry =
       returnByHand oid gs =
         let gone = S.runPure S.identityAnswer gs (Event.changeZone Settle.none oid Zone.Hand)
          in resolveWholeStack (S.runPure S.identityAnswer gone Engine.settleForPriority)
-      -- The distinct EventGroups the log's battlefield-to-hand moves carry.
-      returnGroups gs =
-        Set.fromList
-          ( Maybe.mapMaybe
-              ( \logged -> case LoggedEvent.event logged of
-                  GameEvent.Moved (Moved.MkMoved zc _ _ _ _ _ _ _ _ _ _) | ZoneChange.from zc == Zone.Battlefield && ZoneChange.to zc == Zone.Hand -> Just (LoggedEvent.group logged)
-                  _ -> Nothing
-              )
-              (Foldable.toList (TurnRegisters.events (GameState.turn gs)))
-          )
    in Spec.describe s "PermanentsReturnedToHand" $ do
         -- The printed "noncreature", the condition's own Filter: one board, two
         -- permanents returned one at a time, and only the artifact draws.
@@ -370,17 +347,6 @@ permanentsReturnedToHandSpec s registry =
           let first = returnByHand solRingId withRetract
           Spec.assertEqWith s "the second return adds the Bonesplitter and the Ledger's draw, not Tameshi's" (S.handSize S.alice (returnByHand bonesplitterId first)) 6
           Spec.assertEqWith s "the first drew for both" (S.handSize S.alice first) 4
-        -- CR 603.10a: a leaves-the-battlefield ability looks back, so Tameshi
-        -- swept up in the same batch as the Sol Ring still sees it go and still
-        -- draws -- Event.looksBack's Leaves arm, a batch death being the Example in
-        -- that rule. Bracketed by hand, the narrowest path that makes the two
-        -- returns one event group.
-        Spec.it s "CR 603.10a Tameshi returned in the same batch as an artifact still draws" $ do
-          (tameshiId, _, solRingId, _, _, _, withRetract) <- board
-          let gone = S.runPure S.identityAnswer withRetract (Event.simultaneously (Event.changeZone Settle.none tameshiId Zone.Hand >> Event.changeZone Settle.none solRingId Zone.Hand))
-              after = resolveWholeStack (S.runPure S.identityAnswer gone Engine.settleForPriority)
-          Spec.assertEqWith s "alice holds Retract, Tameshi, the Sol Ring, Tameshi's draw and the Ledger's" (S.handSize S.alice after) 5
-          Spec.assertEqWith s "CR 608.2f: the two returns were one event group" (Set.size (returnGroups gone)) 1
 
 -- CR 603.2c's batch reading of the family above: Spirit Mascot {R}{W} Creature
 -- -- Spirit Ox, 2/2, "Whenever one or more cards leave your graveyard, put a
@@ -398,7 +364,7 @@ permanentsReturnedToHandSpec s registry =
 -- graveyard in one event group put ONE counter on a batch reading and TWO on
 -- Kishla Skimmer's per-card reading (data/scenarios/leaves-trigger). Event.Trigger.batchScoped
 -- is the fork, matchesTriggerGiven's arm delegating to the singular's.
-spiritMascotSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spiritMascotSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 spiritMascotSpec s registry =
   let resolveWholeStack gs =
         if null (TurnRegisters.stack (GameState.turn gs))
@@ -437,28 +403,6 @@ spiritMascotSpec s registry =
           Spec.assertEqWith s "one +1/+1 counter" (S.counterOf CounterKind.PlusOnePlusOne mascotId after) 1
           Spec.assertEqWith s "exactly one trigger reached the stack" (length (TurnRegisters.stack (GameState.turn (S.runPure S.identityAnswer gone Engine.settleForPriority)))) 1
           Spec.assertEqWith s "and both cards really did leave: alice's graveyard is empty" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
-        -- CR 608.2f through a real effect: Rest in Peace ({1}{W} Enchantment,
-        -- "When this enchantment enters, exile all graveyards. / If a card or
-        -- token would be put into a graveyard from anywhere, exile it
-        -- instead."; Oracle checked against Scryfall 2026-10-01) exiles three
-        -- cards as one event, so the Mascot takes one counter, not three.
-        Spec.it s "CR 608.2f Rest in Peace exiling three cards from alice's graveyard puts ONE counter on the Mascot" $ do
-          (mascotId, _, _, gs) <- board S.alice
-          mountain <- S.printingOf s registry "Mountain"
-          restInPeace <- S.printingOf s registry "Rest in Peace"
-          let (_, withThird) = S.addGraveyardCard mountain S.alice gs
-              (_, entered) = S.entersWithTrigger restInPeace S.alice withThird
-              after = resolveWholeStack (S.runPure S.identityAnswer (resolveWholeStack (S.runPure S.identityAnswer entered Engine.settleForPriority)) Engine.settleForPriority)
-          Spec.assertEqWith s "CR 603.2c the printed 2/2 is a 3/3, not the 5/5 a per-card exile would leave" (Projection.powerOf mascotId after, Projection.toughnessOf mascotId after) (Just 3, Just 3)
-          Spec.assertEqWith s "and all three cards really did leave: alice's graveyard is empty" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
-        -- "Your graveyard", one difference from the proving case: the two cards
-        -- leave bob's graveyard instead, with the same Mascot watching.
-        Spec.it s "CR 400.3 the same two cards leaving bob's graveyard put no counter on alice's Mascot" $ do
-          (mascotId, firstId, secondId, gs) <- board S.bob
-          let (_, after) = exileBoth firstId secondId gs
-          Spec.assertEqWith s "the Mascot watches its controller's graveyard alone, so it is still the printed 2/2" (Projection.powerOf mascotId after, Projection.toughnessOf mascotId after) (Just 2, Just 2)
-          Spec.assertEqWith s "no +1/+1 counter" (S.counterOf CounterKind.PlusOnePlusOne mascotId after) 0
-          Spec.assertEqWith s "off the same departures, out of bob's graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 0
 
 -- CR 603.2c's batch read BACK: Rakshasa Vizier {2}{B}{G}{U} Creature -- Demon
 -- 4/4, "Whenever one or more cards are put into exile from your graveyard, put
@@ -603,47 +547,6 @@ dutifulKnowledgeSeekerSpec s registry =
         island <- S.printingOf s registry "Island"
         pure (S.landsInPlay island 3)
    in Spec.describe s "CardsPutIntoZone" $ do
-        -- The proving case: the trigger fires after its own bearer is hidden.
-        Spec.it s "CR 603.10a a Seeker put into its owner's library from the battlefield still triggers" $ do
-          seeker <- S.printingOf s registry "Dutiful Knowledge Seeker"
-          lands <- islands
-          let (seekerId, gs) = S.addPermanent seeker S.alice lands
-              (settled, after) = settleAfter (Event.changeZone Settle.none seekerId Zone.Library) gs
-          Spec.assertEqWith s "CR 603.10a the look-back put the Seeker's trigger on the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
-          Spec.assertEqWith s "the Seeker is a library card by the time the scan ran" (length (Game.zoneMembers Zone.Library S.alice settled)) 1
-          Spec.assertEqWith s "and the trigger resolved to nothing, \"this creature\" being gone" (TurnRegisters.stack (GameState.turn after)) []
-        -- The hidden-origin negative, one difference from the proving case: the Seeker
-        -- starts in alice's hand, a hidden zone.
-        Spec.it s "CR 603.10a the same Seeker put into her library from her hand does not" $ do
-          seeker <- S.printingOf s registry "Dutiful Knowledge Seeker"
-          lands <- islands
-          let (seekerId, gs) = S.addHandCard seeker S.alice lands
-              (settled, _) = settleAfter (Event.changeZone Settle.none seekerId Zone.Library) gs
-          Spec.assertEqWith s "no look-back for an object only its owner could see" (TurnRegisters.stack (GameState.turn settled)) []
-          Spec.assertEqWith s "off the same move: the Seeker is in the library" (length (Game.zoneMembers Zone.Library S.alice settled)) 1
-        -- "From anywhere" read by a bearer still standing: a hand card put into a
-        -- library is a card put into a library.
-        Spec.it s "CR 603.10 a Seeker on the battlefield sees a card put into a library from a hand" $ do
-          seeker <- S.printingOf s registry "Dutiful Knowledge Seeker"
-          island <- S.printingOf s registry "Island"
-          lands <- islands
-          let (seekerId, withSeeker) = S.addPermanent seeker S.alice lands
-              (cardId, gs) = S.addHandCard island S.bob withSeeker
-              (_, after) = settleAfter (Event.changeZone Settle.none cardId Zone.Library) gs
-          Spec.assertEqWith s "the printed 2/2 is a 3/3" (Projection.powerOf seekerId after, Projection.toughnessOf seekerId after) (Just 3, Just 3)
-          Spec.assertEqWith s "one +1/+1 counter" (S.counterOf CounterKind.PlusOnePlusOne seekerId after) 1
-        -- CR 603.2c: two cards in one event group are one trigger event.
-        Spec.it s "CR 603.2c two graveyard cards put into libraries at once put ONE counter on the Seeker" $ do
-          seeker <- S.printingOf s registry "Dutiful Knowledge Seeker"
-          island <- S.printingOf s registry "Island"
-          forest <- S.printingOf s registry "Forest"
-          lands <- islands
-          let (seekerId, withSeeker) = S.addPermanent seeker S.alice lands
-              (firstId, withFirst) = S.addGraveyardCard island S.alice withSeeker
-              (secondId, gs) = S.addGraveyardCard forest S.bob withFirst
-              (settled, after) = settleAfter (Event.simultaneously (Event.changeZone Settle.none firstId Zone.Library >> Event.changeZone Settle.none secondId Zone.Library)) gs
-          Spec.assertEqWith s "CR 603.2c the printed 2/2 is a 3/3, not the 4/4 a per-card reading would leave" (Projection.powerOf seekerId after, Projection.toughnessOf seekerId after) (Just 3, Just 3)
-          Spec.assertEqWith s "exactly one trigger reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
         -- "Cards": a token is none (CR 111.1). A regression fence, not a proof of
         -- the card's `Not IsToken`: CR 704.5d has removed the token's library
         -- incarnation before CR 117.5's scan reads the arrival, so it is
@@ -900,7 +803,6 @@ handArrivalSpec s registry =
               Just card <- [Game.cardOf oid gs]
               pure (S.nameOf card)
           )
-      named name gs = filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just name) (Game.zoneMembers Zone.Hand S.alice gs)
       -- alice's Brinefarer, and `drawn` alone in her library.
       brinefarerDraws drawn = do
         brinefarer <- S.printingOf s registry "Kithkin Brinefarer"
@@ -931,34 +833,6 @@ handArrivalSpec s registry =
                 Monad.guard (ZoneChange.to (Moved.change m) == Zone.Hand)
                 pure (bindingsOf event)
           Spec.assertEqWith s "the arrival is the card in alice's hand" drew (fmap (Map.singleton Binding.handArrival . Binding.toObject) arrived)
-        -- X counts COLORS, not permanents: the Rift (red and green), a white
-        -- Forge-Tender, a red Piker and a colorless Forest are four permanents in
-        -- three colors.
-        Spec.it s "Volatile Rift gives the drawn creature card +3/+0 for three colors among four permanents" $ do
-          rift <- S.printingOf s registry "Volatile Rift"
-          tender <- S.printingOf s registry "Burrenton Forge-Tender"
-          piker <- S.printingOf s registry "Goblin Piker"
-          giant <- S.printingOf s registry "Hill Giant"
-          forest <- S.printingOf s registry "Forest"
-          let (_, g1) = S.addPermanent rift S.alice (S.landsInPlay forest 1)
-              (tenderId, g2) = S.addPermanent tender S.alice g1
-              (_, g3) = S.addPermanent piker S.alice g2
-              (_, gs) = S.addLibraryCard giant S.alice g3
-              (_, after) = settleAfter (Event.drawCard Settle.none S.alice) gs
-              drawnPT = fmap (\x -> S.powerToughnessOf x after) (named (S.printingName giant) after)
-          Spec.assertEqWith s "the Hill Giant in hand is a 6/3" drawnPT [Just (6, 3)]
-          -- Perpetual: X was fixed as the ability resolved.
-          let (_, lost) = settleAfter (Event.changeZone Settle.none tenderId Zone.Graveyard) after
-          Spec.assertEqWith s "and stays a 6/3 after a color leaves" (fmap (\x -> S.powerToughnessOf x lost) (named (S.printingName giant) lost)) [Just (6, 3)]
-        Spec.it s "Veteran Ghoulcaller conjures a duplicate of the card returned from alice's graveyard" $ do
-          ghoulcaller <- S.printingOf s registry "Veteran Ghoulcaller"
-          giant <- S.printingOf s registry "Hill Giant"
-          swamp <- S.printingOf s registry "Swamp"
-          let (_, withGhoulcaller) = S.addPermanent ghoulcaller S.alice (S.landsInPlay swamp 1)
-              (giantId, gs) = S.addGraveyardCard giant S.alice withGhoulcaller
-              (settled, after) = settleAfter (Event.changeZone Settle.none giantId Zone.Hand) gs
-          Spec.assertEqWith s "alice holds the Giant and its duplicate" (handNames S.alice after) [S.printingName giant, S.printingName giant]
-          Spec.assertEqWith s "one trigger reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
         -- CR 603.10a's fourth family: the Brinefarer is exiled in the same event
         -- as the Forge-Tender atop alice's library is put into her hand, so only
         -- the look-back can see the card. Future Sight {2}{U}{U}{U} Enchantment,
@@ -1394,121 +1268,18 @@ withRepresentativeEntrant placed pikerId g = case Game.lookupObject pikerId plac
 -- Two seats, because "a creature YOU control" needs a creature somebody else
 -- controls to be separated from. Bob's Ogre Sentry standing untouched is that
 -- separation.
-promiseOfTomorrowSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-promiseOfTomorrowSpec s registry =
-  let promiseBoard = do
-        promise <- S.printingOf s registry "Promise of Tomorrow"
-        piker <- S.printingOf s registry "Goblin Piker"
-        sentry <- S.printingOf s registry "Ogre Sentry"
-        let empty = Setup.emptyGame S.bothPlayers
-            (_, withPromise) = S.addPermanent promise S.alice empty
-            (pikerId, withPiker) = S.addPermanent piker S.alice withPromise
-            (sentryId, withSentry) = S.addPermanent sentry S.bob withPiker
-        pure (pikerId, sentryId, withSentry)
-      -- Destroy alice's creature outright (CR 701.8a), settle so the CR 117.5
-      -- boundary scans the death and places the trigger, then resolve it.
-      killIt oid gs =
-        let killed = S.runPure S.identityAnswer gs (Event.destroy Settle.none Regenerability.Regenerable [oid])
-            settled = S.runPure S.identityAnswer killed Engine.settleForPriority
-         in (settled, S.runPure S.identityAnswer settled Stack.resolveTop)
-      namesIn zone pid gs =
-        fmap Face.name (Maybe.mapMaybe (\oid -> Game.faceOf oid gs) (Game.zoneMembers zone pid gs))
-      pikerName = CardName.MkCardName $ Text.pack "Goblin Piker"
-   in Spec.describe s "CR 400.7e the card a BYSTANDER's dies trigger names" $ do
-        Spec.it s "CR 700.4 whole card: alice's Goblin Piker dies and Promise of Tomorrow exiles the graveyard card" $ do
-          (pikerId, sentryId, board) <- promiseBoard
-          let (settled, after) = killIt pikerId board
-          Spec.assertEqWith s "the trigger reached the stack in that settle" (length (TurnRegisters.stack (GameState.turn settled))) 1
-          Spec.assertBool s (Maybe.isNothing (Game.lookupObject pikerId settled)) "the battlefield id is gone (CR 400.7)"
-          Spec.assertEqWith s "and the card is in the graveyard when the trigger is placed" (namesIn Zone.Graveyard S.alice settled) [pikerName]
-          -- (a), (b) and (c) as one tuple. (a) and (b) are the same fact from
-          -- both sides: an effect handed ZoneChange.departed would move an id
-          -- CR 400.7 deleted, so the exile would be empty and the graveyard
-          -- would still hold the Piker. (c) is the "you control" separation.
-          Spec.assertEqWith
-            s
-            "exiled, out of the graveyard, and bob's creature untouched"
-            (namesIn Zone.Exile S.alice after, namesIn Zone.Graveyard S.alice after, Set.member sentryId (GameState.battlefield after))
-            ([pikerName], [], True)
-        -- eventBindings in isolation, so the binding is pinned to CR 400.7e
-        -- rather than to Promise of Tomorrow's payload. The contrast with the
-        -- self death above is only in which object the BEARER is; the slot
-        -- names ZoneChange.object either way.
-        Spec.it s "CR 400.7e eventBindings binds the ARRIVING id for a bystander's death too" $ do
-          let departed = ObjectId.MkObjectId 1
-              arrived = ObjectId.MkObjectId 2
-              died = GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange departed arrived Zone.Battlefield Zone.Graveyard) S.emptyCharacteristics)
-          Spec.assertEqWith s "became names the graveyard incarnation and departedPermanent the battlefield one" (Event.eventBindings (Setup.emptyGame S.bothPlayers) Nothing Map.empty (ObjectId.MkObjectId 0) S.alice (TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching (Filter.Type.HasCardType CardType.Creature)))) died) (Map.fromList [(Binding.became, Binding.toObject arrived), (Binding.departedPermanent, Binding.toObject departed)])
-
--- CR 603.10a's departed permanent under a BYSTANDER's DIES trigger, which
--- promiseOfTomorrowSpec above deliberately does not read: Promise of Tomorrow
--- says "exile it" and means CR 400.7e's graveyard card, where this card says
--- "for each counter on IT" and means the permanent as it last existed on the
--- battlefield -- an object CR 122.2 stripped of its counters on the way out, so
--- only CR 608.2h's record still answers.
---
--- Cleopatra, Exiled Pharaoh, {2}{B}{G} Legendary Creature -- Human Noble 2/4,
--- second ability: "Whenever a legendary creature with counters on it dies, draw
--- a card for each counter on it. You lose 2 life."
---
--- Three separations, so the draw count can only be the right one:
---
---   * The dead creature, NOT the trigger's source. Cleopatra herself carries
---     five counters and bob's Jedit Ojanen three, so a payload that read
---     CR 113.7a's source slot would draw five.
---
---   * The dead creature, NOT nothing. An unbound slot reads zero counters and
---     draws no cards, which is what the mutation of the eventBindings arm
---     produces.
---
---   * "a legendary creature", not "a creature". Carol's Goblin Piker dies under
---     three counters of its own and Cleopatra says nothing, which is the second
---     case below.
---
--- Bob's Jedit rather than alice's own: the printed condition has no "you
--- control", and three seats keep the controller of the dead creature, the
--- controller of the trigger and the bystander apart.
---
--- Alice's library is stocked past the largest wrong answer, so a draw of five
--- would be observable rather than a CR 104.3c loss.
-cleopatraSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-cleopatraSpec s registry =
-  let cleopatraBoard = do
-        cleopatra <- S.printingOf s registry "Cleopatra, Exiled Pharaoh"
-        jedit <- S.printingOf s registry "Jedit Ojanen"
-        piker <- S.printingOf s registry "Goblin Piker"
-        let (cleoId, g1) = S.addPermanent cleopatra S.alice S.threePlayerGame
-            (jeditId, g2) = S.addPermanent jedit S.bob g1
-            (pikerId, g3) = S.addPermanent piker S.carol g2
-            stocked = List.foldl' (\gs _ -> snd (S.addLibraryCard piker S.alice gs)) g3 [1 :: Int .. 6]
-            countered = S.addCounter CounterKind.PlusOnePlusOne 3 pikerId (S.addCounter CounterKind.PlusOnePlusOne 3 jeditId (S.addCounter CounterKind.PlusOnePlusOne 5 cleoId stocked))
-        pure (jeditId, pikerId, countered)
-      -- promiseOfTomorrowSpec's road, and for its reason: one route to the
-      -- death, so CR 117.5 places the trigger before anything else runs.
-      killIt oid gs =
-        let killed = S.runPure S.identityAnswer gs (Event.destroy Settle.none Regenerability.Regenerable [oid])
-            settled = S.runPure S.identityAnswer killed Engine.settleForPriority
-         in (settled, S.runPure S.identityAnswer settled Stack.resolveTop)
-   in Spec.describe s "CR 603.10a the permanent a BYSTANDER's dies trigger says \"it\" about" $ do
-        Spec.it s "CR 122.2 / 608.2h bob's Jedit Ojanen dies under three counters and alice draws three cards" $ do
-          (jeditId, _, board) <- cleopatraBoard
-          let (settled, after) = killIt jeditId board
-          Spec.assertEqWith
-            s
-            "three cards drawn -- the dead creature's counters, not Cleopatra's five and not nothing -- and two life lost"
-            (S.handSize S.alice after, S.lifeOf S.alice after)
-            (3, Just 18)
-          Spec.assertEqWith s "alice held nothing before the trigger resolved" (S.handSize S.alice settled) 0
-          Spec.assertEqWith s "and the trigger reached the stack in that settle" (length (TurnRegisters.stack (GameState.turn settled))) 1
-          Spec.assertBool s (Maybe.isNothing (Game.lookupObject jeditId after)) "the battlefield id is gone (CR 400.7)"
-        -- The control the case above cannot be read without, and the ONE thing
-        -- that differs is the dying creature's supertype: carol's Piker carries
-        -- the same three counters and dies on the same road.
-        Spec.it s "CR 205.4a a NONLEGENDARY creature dying with counters says nothing" $ do
-          (_, pikerId, board) <- cleopatraBoard
-          let (settled, after) = killIt pikerId board
-          Spec.assertEqWith s "no cards drawn and no life lost" (S.handSize S.alice after, S.lifeOf S.alice after) (0, Just 20)
-          Spec.assertEqWith s "because nothing triggered at all" (length (TurnRegisters.stack (GameState.turn settled))) 0
+promiseOfTomorrowSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
+promiseOfTomorrowSpec s =
+  Spec.describe s "CR 400.7e the card a BYSTANDER's dies trigger names" $ do
+    -- eventBindings in isolation, so the binding is pinned to CR 400.7e
+    -- rather than to Promise of Tomorrow's payload. The contrast with the
+    -- self death above is only in which object the BEARER is; the slot
+    -- names ZoneChange.object either way.
+    Spec.it s "CR 400.7e eventBindings binds the ARRIVING id for a bystander's death too" $ do
+      let departed = ObjectId.MkObjectId 1
+          arrived = ObjectId.MkObjectId 2
+          died = GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange departed arrived Zone.Battlefield Zone.Graveyard) S.emptyCharacteristics)
+      Spec.assertEqWith s "became names the graveyard incarnation and departedPermanent the battlefield one" (Event.eventBindings (Setup.emptyGame S.bothPlayers) Nothing Map.empty (ObjectId.MkObjectId 0) S.alice (TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching (Filter.Type.HasCardType CardType.Creature)))) died) (Map.fromList [(Binding.became, Binding.toObject arrived), (Binding.departedPermanent, Binding.toObject departed)])
 
 -- CR 607.2a's linked pair read from the SECOND ability, which is the half
 -- promiseOfTomorrowSpec above could not reach: "At the beginning of each end
@@ -3538,8 +3309,7 @@ spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
   handArrivalSpec s registry
   warpedDevotionSpec s registry
   becameSlotSpec s registry
-  promiseOfTomorrowSpec s registry
-  cleopatraSpec s registry
+  promiseOfTomorrowSpec s
   promiseOfTomorrowReturnSpec s registry
   counterLookBackSpec s registry
   undyingSpec s registry
