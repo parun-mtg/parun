@@ -42,6 +42,7 @@ import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BeamMeUp as BeamMeUp
 import qualified Parun.Types.BecomesTargetedTrigger as BecomesTargetedTrigger
 import qualified Parun.Types.BeginningStep as BeginningStep
+import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BlockCount as BlockCount
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockStatus as BlockStatus
@@ -2646,9 +2647,13 @@ totalValue family keywords =
 -- 702.122a), for every keyword printed with a number. Exhaustive, so a new
 -- keyword says whether it has one.
 --
--- Unprinted: a total over a variable N (bloodthirst X, modular--sunburst,
--- firebending X) would read the game; it answers Nothing, adding 0. Only
--- toxic's (CR 702.164b) and Takeno, Samurai General's bushido totals are printed.
+-- A defined X answers Nothing here, which reads no game: Parun.Engine.Quantity's
+-- Measure arm adds a counted one (definedCountOf) for Takeno, Samurai General's
+-- total over Fumiko the Lowblood's bushido X.
+--
+-- Unprinted: a total over any other variable N (bloodthirst X,
+-- modular--sunburst, firebending X) adds 0. Only toxic's (CR 702.164b) and
+-- Takeno's bushido totals are printed.
 numberOf :: Keyword.Keyword -> Maybe Natural.Type.Natural
 numberOf keyword = case keyword of
   Keyword.Bloodthirst n -> n
@@ -2669,8 +2674,10 @@ numberOf keyword = case keyword of
     Just (SuspendCounters.Literal n) -> Just n
     _ -> Nothing
   Keyword.Impending impending -> Just (Impending.counters impending)
-  Keyword.Bushido n -> Just n
-  Keyword.Soulshift n -> Just n
+  Keyword.Bushido (KeywordCount.Fixed n) -> Just n
+  Keyword.Bushido _ -> Nothing
+  Keyword.Soulshift (KeywordCount.Fixed n) -> Just n
+  Keyword.Soulshift _ -> Nothing
   Keyword.Dredge n -> Just n
   Keyword.Hideaway n -> Just n
   Keyword.Fading n -> Just n
@@ -6146,10 +6153,26 @@ mobilize n =
             }
    in Mint.trigger (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)) (Seq.fromList [spawn, arm])
 
--- The quantity mobilize's, firebending's and ward's N reads as the ability resolves
--- (CR 608.2h). Power reads the triggered ability's source, the object carrying
--- the keyword (CR 113.7); a tally's or a counter count's "you" is the ability's
--- controller (CR 109.5).
+-- | The X a keyword's text defines (CR 107.3c), where numberOf has no printed
+-- number: Fumiko the Lowblood's "bushido X, where X is the number of attacking
+-- creatures". Nothing for a printed N and every keyword carrying no
+-- KeywordCount.
+definedCountOf :: Keyword.Keyword -> Maybe (KeywordCount.KeywordCount Keyword.Keyword)
+definedCountOf keyword =
+  let defined n = case n of
+        KeywordCount.Fixed _ -> Nothing
+        _ -> Just n
+   in case keyword of
+        Keyword.Bushido n -> defined n
+        Keyword.Soulshift n -> defined n
+        Keyword.Mobilize n -> defined n
+        Keyword.Firebending n -> defined n
+        _ -> Nothing
+
+-- The quantity mobilize's, firebending's, bushido's and ward's N reads as the
+-- ability resolves (CR 608.2h), and soulshift's as it triggers. Power reads the
+-- triggered ability's source, the object carrying the keyword (CR 113.7); a
+-- tally's or a counter count's "you" is the ability's controller (CR 109.5).
 keywordCount :: KeywordCount.KeywordCount Keyword.Keyword -> Quantity.Quantity
 keywordCount n = case n of
   KeywordCount.Fixed k -> Quantity.Literal (toInteger k)
@@ -6674,26 +6697,27 @@ exalted =
 -- number of objects on the stack.
 --
 -- The payload is prowess' with N in place of its 1, and both abilities carry it,
--- rule 702.45a stating one.
-bushido :: Natural.Type.Natural -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
+-- rule 702.45a stating one. A defined X (Fumiko the Lowblood) is counted as the
+-- ability resolves (CR 608.2h, Fumiko's ruling).
+bushido :: KeywordCount.KeywordCount Keyword.Keyword -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 bushido n = [bushidoBlocks n, bushidoBecomesBlocked n]
 
 -- CR 509.3a's half of rule 702.45a.
-bushidoBlocks :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+bushidoBlocks :: KeywordCount.KeywordCount Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 bushidoBlocks = bushidoHalf (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.IsSource BlockCount.Once Batching.EachOccurrence Nothing))
 
 -- CR 509.3c's half of rule 702.45a.
-bushidoBecomesBlocked :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+bushidoBecomesBlocked :: KeywordCount.KeywordCount Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 bushidoBecomesBlocked = bushidoHalf (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.IsSource BlockCount.Once Batching.EachOccurrence Nothing))
 
 -- The +N/+N the two halves share.
-bushidoHalf :: TriggerCondition.TriggerCondition -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+bushidoHalf :: TriggerCondition.TriggerCondition -> KeywordCount.KeywordCount Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 bushidoHalf condition n =
   let effect =
         Effect.ModifyTarget
           ( ModifyTarget.MkModifyTarget
               Duration.UntilEndOfTurn
-              (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Literal (toInteger n)) (Quantity.Literal (toInteger n))))
+              (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (keywordCount n) (keywordCount n)))
               (ObjectRef.EachMatching Filter.IsSource)
               Nothing
           )
@@ -7981,12 +8005,20 @@ hideawayExiled = SlotName.MkSlotName (Text.pack "hidden")
 -- as CR 115.2's clause (a) -- and the reason the pool carries a ZoneScope
 -- rather than a Filter is that CR 108.4 gives a card in a graveyard no controller.
 -- The move states no origin zone for that same reason.
-soulshift :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+--
+-- A defined X (Kodama of the Center Tree) is a TriggeredAbility.fixed amount,
+-- read as the ability triggers on the board before the death (CR 603.10a;
+-- Kodama's ruling counts Kodama itself), so the target is chosen and re-checked
+-- (CR 608.2b) against that one number.
+soulshift :: KeywordCount.KeywordCount Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 soulshift n =
-  let slot =
+  let (bound, fixed) = case n of
+        KeywordCount.Fixed k -> (Operand.Literal (toInteger k), [])
+        _ -> (Operand.AmountInSlot soulshiftX, [BindAmount.MkBindAmount (keywordCount n) soulshiftX])
+      slot =
         TargetSlot.required
           (Pool.CardsInGraveyard (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)))
-          (Just (Filter.And [Filter.HasSubtype Subtype.Spirit, Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.Literal (toInteger n)))]))
+          (Just (Filter.And [Filter.HasSubtype Subtype.Spirit, Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost bound)]))
       back =
         Effect.MoveToZone
           ( MoveToZone.MkMoveToZone
@@ -7999,14 +8031,21 @@ soulshift n =
               Nothing
               False
           )
-   in Mint.triggerOf
-        (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))
-        Nothing
-        (Mint.oneModeOf (Map.singleton soulshiftTarget slot) (Seq.singleton (Mint.youMay (Seq.singleton back))))
+   in ( Mint.triggerOf
+          (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))
+          Nothing
+          (Mint.oneModeOf (Map.singleton soulshiftTarget slot) (Seq.singleton (Mint.youMay (Seq.singleton back))))
+      )
+        { TriggeredAbility.fixed = fixed
+        }
 
 -- The slot rule 702.46a's one target is chosen into, mentorTarget's position.
 soulshiftTarget :: SlotName.SlotName
 soulshiftTarget = SlotName.MkSlotName (Text.pack "soulshifted")
+
+-- The slot a defined soulshift X is bound into as the ability triggers.
+soulshiftX :: SlotName.SlotName
+soulshiftX = SlotName.MkSlotName (Text.pack "soulshift X")
 
 -- CR 702.124j's SECOND ability: "When this permanent enters, target player may
 -- search their library for a card named [name], reveal it, put it into their

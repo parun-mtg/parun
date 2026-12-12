@@ -2048,8 +2048,8 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Entwine cost -> fmap Keyword.Entwine (keywordCost c cost)
   Keyword.Modular _natural -> pure keyword_
   Keyword.Sunburst -> pure keyword_
-  Keyword.Bushido _natural -> pure keyword_
-  Keyword.Soulshift _natural -> pure keyword_
+  Keyword.Bushido n -> fmap Keyword.Bushido (keywordCountChildren c n)
+  Keyword.Soulshift n -> fmap Keyword.Soulshift (keywordCountChildren c n)
   Keyword.Splice (Splice.MkSplice onto cost) -> fmap Keyword.Splice (Splice.MkSplice <$> keywordFilter c onto <*> keywordCost c cost)
   Keyword.Offering filter_ -> fmap Keyword.Offering (keywordFilter c filter_)
   Keyword.Ninjutsu (Ninjutsu.MkNinjutsu cost variant) -> fmap (\paid -> Keyword.Ninjutsu (Ninjutsu.MkNinjutsu paid variant)) (keywordCost c cost)

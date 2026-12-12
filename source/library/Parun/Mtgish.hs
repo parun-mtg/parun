@@ -124,6 +124,7 @@ import qualified Parun.Types.IllegalTarget as IllegalTarget
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
@@ -697,8 +698,8 @@ numbered =
   [ ("Rampage", Keyword.Rampage),
     ("Fading", Keyword.Fading),
     ("Amplify", Keyword.Amplify),
-    ("Bushido", Keyword.Bushido),
-    ("Soulshift", Keyword.Soulshift),
+    ("Bushido", Keyword.Bushido . KeywordCount.Fixed),
+    ("Soulshift", Keyword.Soulshift . KeywordCount.Fixed),
     ("Dredge", Keyword.Dredge),
     ("Graft", Keyword.Graft),
     ("Absorb", Keyword.Absorb),

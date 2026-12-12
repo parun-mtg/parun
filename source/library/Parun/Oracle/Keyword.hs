@@ -180,8 +180,8 @@ printed self keyword = case keyword of
     Just m -> [numbered "Modular" m]
     Nothing -> []
   Keyword.Sunburst -> [Text.pack "Sunburst"]
-  Keyword.Bushido n -> [numbered "Bushido" n]
-  Keyword.Soulshift n -> [numbered "Soulshift" n]
+  Keyword.Bushido n -> counted "Bushido" n
+  Keyword.Soulshift n -> counted "Soulshift" n
   Keyword.Splice sp -> do
     onto <- Filter.phrase (Splice.onto sp) (keywordWord self) >>= Filter.describe Filter.Singular (Filter.MkNoun Text.empty Nothing)
     Cost.keyworded self (keywordWord self) (Text.pack "Splice onto " <> onto) (Splice.cost sp)
@@ -556,8 +556,8 @@ numberedKeywords =
     Keyword.Fading,
     Keyword.Amplify,
     Keyword.Modular . Just,
-    Keyword.Bushido,
-    Keyword.Soulshift,
+    Keyword.Bushido . KeywordCount.Fixed,
+    Keyword.Soulshift . KeywordCount.Fixed,
     Keyword.Dredge,
     Keyword.Bloodthirst . Just,
     Keyword.Graft,

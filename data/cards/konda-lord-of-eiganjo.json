@@ -10,7 +10,10 @@
         },
         {
           "type": "Bushido",
-          "value": 5
+          "value": {
+            "type": "Fixed",
+            "value": 5
+          }
         }
       ],
       "manaCost": [

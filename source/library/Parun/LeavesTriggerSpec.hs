@@ -80,6 +80,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
@@ -2468,9 +2469,9 @@ soulshiftSpec s = Spec.describe s "Soulshift" $ do
   -- is: Forked-Branch Garami prints "soulshift 4, soulshift 4" and is not in
   -- the pool.
   Spec.it s "CR 702.46b each instance of soulshift is its own ability" $ do
-    Spec.assertEqWith s "soulshift 3 held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Soulshift 3) 2)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Soulshift 3)) [Keyword.soulshift 3, Keyword.soulshift 3])
-    Spec.assertEqWith s "and soulshift 4 once is one" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Soulshift 4) 1)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Soulshift 4)) [Keyword.soulshift 4])
-    Spec.assertBool s (Keyword.soulshift 3 /= Keyword.soulshift 4) "and the N reaches the minted ability"
+    Spec.assertEqWith s "soulshift 3 held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Soulshift (KeywordCount.Fixed 3)) 2)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Soulshift (KeywordCount.Fixed 3))) [Keyword.soulshift (KeywordCount.Fixed 3), Keyword.soulshift (KeywordCount.Fixed 3)])
+    Spec.assertEqWith s "and soulshift 4 once is one" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Soulshift (KeywordCount.Fixed 4)) 1)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Soulshift (KeywordCount.Fixed 4))) [Keyword.soulshift (KeywordCount.Fixed 4)])
+    Spec.assertBool s (Keyword.soulshift (KeywordCount.Fixed 3) /= Keyword.soulshift (KeywordCount.Fixed 4)) "and the N reaches the minted ability"
 
 -- Radiant Fountain, a Land: "When this land enters, you gain 2 life. / {T}: Add
 -- {C}." A nonbasic land whose whole text box is one triggered ability and one

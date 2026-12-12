@@ -45,6 +45,7 @@ exist and on an entry the index misses.
 - [Whether a mulligan-time action can be repeated before declaring](whether-a-mulligan-time-action-can-be-repeated-before-declaring.md)
 - [Whether an added draw step on the first turn is skipped](whether-an-added-draw-step-on-the-first-turn-is-skipped.md)
 - [What a game does at a host limit](what-a-game-does-at-a-host-limit.md)
+- [Points of a defined bushido X are counted now](points-of-a-defined-bushido-x-are-counted-now.md)
 - [A rider ability regained from one granter stays spent](a-rider-ability-regained-from-one-granter-stays-spent.md)
 - [Whether Chorus of the Conclave's counters need Chorus as the creature enters](whether-chorus-of-the-conclaves-counters-need-chorus-as-the-creature-enters.md)
 - [Whether two "an additional time" grants stack](whether-two-an-additional-time-grants-stack.md)
