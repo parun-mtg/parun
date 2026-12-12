@@ -4018,7 +4018,7 @@ library
       Parun.Entropy.Draw
 
   if arch(wasm32)
-    build-depends: ghc-experimental ^>=9.1204.0
+    build-depends: ghc-experimental ^>=9.1401.0
     hs-source-dirs: source/libraries/trustworthy-wasm
     -- cabal-gild: discover source/libraries/trustworthy-wasm
     exposed-modules:
