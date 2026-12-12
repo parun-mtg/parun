@@ -1,3 +1,67 @@
-{"description":"CR 205.3m / 601.2f Synchronized Eviction: CR 702.73a a changeling is a Giant too, so it costs {2}{U} and three Islands pay it","note":"alice controls a Hill Giant and a second creature; bob controls Llanowar Elves and a Goblin Piker on every board, so alice's own Piker would share a type only with a creature she does not control.",
- "board":{"seats":[{"name":"alice","battlefield":[{"card":"Island"},{"card":"Island"},{"card":"Island"},{"card":"Hill Giant"},{"card":"Woodland Changeling"}],"hand":[{"card":"Synchronized Eviction","label":"evict"}]},{"name":"bob","battlefield":[{"card":"Llanowar Elves"},{"card":"Goblin Piker"}]}],"active":"alice","step":"PrecombatMain"},
- "timeline":[{"turn":1,"step":"PrecombatMain","player":"alice","check":{"View":{"of":"Offered","player":"alice","is":["Pass","Cast $evict","ActivateManaAbility Island","ActivateManaAbility Island#2","ActivateManaAbility Island#3"]}}}]}
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Hill Giant"
+          },
+          {
+            "card": "Woodland Changeling"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Synchronized Eviction",
+            "label": "evict"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Llanowar Elves"
+          },
+          {
+            "card": "Goblin Piker"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 205.3m / 601.2f Synchronized Eviction: CR 702.73a a changeling is a Giant too, so it costs {2}{U} and three Islands pay it",
+  "note": "alice controls a Hill Giant and a second creature; bob controls Llanowar Elves and a Goblin Piker on every board, so alice's own Piker would share a type only with a creature she does not control.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $evict",
+            "ActivateManaAbility Island",
+            "ActivateManaAbility Island#2",
+            "ActivateManaAbility Island#3"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

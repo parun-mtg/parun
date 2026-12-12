@@ -1,7 +1,100 @@
-{"description":"CR 601.2f Deem Inferior costs {1} less for each card alice drew this turn: the draw step's card and a Reach Through Mists's make two, so it costs {1}{U} and the two Islands left pay it","note":"A Hill Giant of bob's is the target. Without the second draw it would cost {2}{U} and two Islands could not pay it.",
- "board":{"seats":[{"name":"alice","battlefield":[{"card":"Island","label":"i1"},{"card":"Island"},{"card":"Island"}],"hand":[{"card":"Reach Through Mists","label":"rtm"},{"card":"Deem Inferior","label":"deem"}],"library":[{"card":"Hill Giant"},{"card":"Hill Giant"},{"card":"Hill Giant"}]},{"name":"bob","battlefield":[{"card":"Hill Giant"}]}],"active":"alice","turn":2,"step":"Upkeep"},
- "timeline":[
-  {"turn":2,"step":"PrecombatMain","player":"alice","do":{"Cast":{"object":"$rtm","mana":["$i1",null]}}},
-  {"turn":2,"step":"PrecombatMain","player":"alice","do":"Pass"},
-  {"turn":2,"step":"PrecombatMain","player":"bob","do":"Pass"},
-  {"turn":2,"step":"PrecombatMain","player":"alice","check":{"View":{"of":"Offered","player":"alice","is":["Pass","Cast $deem","ActivateManaAbility Island#2","ActivateManaAbility Island#3"]}}}]}
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "i1"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Reach Through Mists",
+            "label": "rtm"
+          },
+          {
+            "card": "Deem Inferior",
+            "label": "deem"
+          }
+        ],
+        "library": [
+          {
+            "card": "Hill Giant"
+          },
+          {
+            "card": "Hill Giant"
+          },
+          {
+            "card": "Hill Giant"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Hill Giant"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "Upkeep",
+    "turn": 2
+  },
+  "description": "CR 601.2f Deem Inferior costs {1} less for each card alice drew this turn: the draw step's card and a Reach Through Mists's make two, so it costs {1}{U} and the two Islands left pay it",
+  "note": "A Hill Giant of bob's is the target. Without the second draw it would cost {2}{U} and two Islands could not pay it.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$i1",
+            null
+          ],
+          "object": "$rtm"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $deem",
+            "ActivateManaAbility Island#2",
+            "ActivateManaAbility Island#3"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    }
+  ]
+}

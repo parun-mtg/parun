@@ -1,10 +1,8 @@
 {
-  "description": "CR 613.1f a Thrasta that perpetually lost all abilities has lost its cost reduction: it costs {10}{G}{G} and six Forests cannot pay it after two spells",
-  "note": "Two spells were cast this turn (Patriar's Humiliation and Unsummon), so a Thrasta keeping its ability costs {4}{G}{G}; the control scenario humiliates bob's Piker instead.",
   "board": {
+    "active": "alice",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Plains",
@@ -57,10 +55,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Goblin Piker",
@@ -77,79 +75,76 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
-    "active": "alice",
     "step": "PrecombatMain"
   },
+  "description": "CR 613.1f a Thrasta that perpetually lost all abilities has lost its cost reduction: it costs {10}{G}{G} and six Forests cannot pay it after two spells",
+  "note": "Two spells were cast this turn (Patriar's Humiliation and Unsummon), so a Thrasta keeping its ability costs {4}{G}{G}; the control scenario humiliates bob's Piker instead.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$humiliation",
           "mana": [
             "$p1",
             null
           ],
+          "object": "$humiliation",
           "targets": [
             "$victim"
           ]
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$unsummon",
           "mana": [
             "$i1",
             null
           ],
+          "object": "$unsummon",
           "targets": [
             "$victim"
           ]
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Offered",
-          "player": "alice",
           "is": [
             "Pass",
             "ActivateManaAbility Forest",
@@ -158,9 +153,14 @@
             "ActivateManaAbility Forest#4",
             "ActivateManaAbility Forest#5",
             "ActivateManaAbility Forest#6"
-          ]
+          ],
+          "of": "Offered",
+          "player": "alice"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

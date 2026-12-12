@@ -1,10 +1,8 @@
 {
-  "description": "CR 118.9 an Asmoranomardicadaistinaculdacar that perpetually lost all abilities has no alternative cost: after a discard this turn it has no mana cost to pay and is not offered",
-  "note": "Asmoranomardicadaistinaculdacar has no mana cost (CR 118.6), so its {B/R} alternative cost is the only way to cast it. alice discards her Circling Vultures first, the alternative cost's condition.",
   "board": {
+    "active": "alice",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Plains",
@@ -46,10 +44,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Goblin Piker",
@@ -66,95 +64,97 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
-    "active": "alice",
     "step": "PrecombatMain"
   },
+  "description": "CR 118.9 an Asmoranomardicadaistinaculdacar that perpetually lost all abilities has no alternative cost: after a discard this turn it has no mana cost to pay and is not offered",
+  "note": "Asmoranomardicadaistinaculdacar has no mana cost (CR 118.6), so its {B/R} alternative cost is the only way to cast it. alice discards her Circling Vultures first, the alternative cost's condition.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$humiliation",
           "mana": [
             "$p1",
             null
           ],
+          "object": "$humiliation",
           "targets": [
             "$victim"
           ]
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$unsummon",
           "mana": [
             "$i1",
             null
           ],
+          "object": "$unsummon",
           "targets": [
             "$victim"
           ]
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Take": {
           "action": "DiscardFromHand $vultures"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Offered",
-          "player": "alice",
           "is": [
             "Pass",
             "ActivateManaAbility Swamp"
-          ]
+          ],
+          "of": "Offered",
+          "player": "alice"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

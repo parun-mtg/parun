@@ -1,10 +1,8 @@
 {
-  "description": "CR 118.8 the control: with bob's Piker humiliated instead, the bounced Demon keeps its additional sacrifice and alice has no creature to sacrifice, so it is not offered",
-  "note": "Twin of the humiliated-Demon scenario.",
   "board": {
+    "active": "alice",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Plains",
@@ -19,16 +17,7 @@
             "label": "victim"
           },
           {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
+            "card": "Wild Evocation"
           }
         ],
         "hand": [
@@ -51,10 +40,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Goblin Piker",
@@ -71,85 +60,92 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
-    "active": "alice",
     "step": "PrecombatMain"
   },
+  "description": "CR 118.9d a Demon of Catastrophes that perpetually lost all abilities is cast by Wild Evocation: the printed sacrifice stays on a free cast, so only the wipe makes it payable",
+  "note": "alice's Wild Evocation reveals the bounced Demon, her only card in hand, at her turn-3 upkeep, and she casts it without paying its mana cost; she controls no creature to sacrifice.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$humiliation",
           "mana": [
             "$p1",
             null
           ],
+          "object": "$humiliation",
           "targets": [
-            "$piker"
+            "$victim"
           ]
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$unsummon",
           "mana": [
-            "$i1",
-            null
+            "$i1"
+          ],
+          "object": "$unsummon",
+          "targets": [
+            "$victim"
           ]
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
-        "View": {
-          "of": "Offered",
+        "Count": {
+          "card": "Demon of Catastrophes",
+          "count": 1,
           "player": "alice",
-          "is": [
-            "Pass",
-            "ActivateManaAbility Swamp",
-            "ActivateManaAbility Swamp#2",
-            "ActivateManaAbility Swamp#3",
-            "ActivateManaAbility Swamp#4"
-          ]
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "do": {
+        "Attack": []
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 2
     }
   ]
 }
