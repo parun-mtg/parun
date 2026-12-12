@@ -9,15 +9,12 @@
   };
 
   inputs = {
-    cabal-gild.inputs.nixpkgs.follows = "nixpkgs";
-    cabal-gild.url = "github:tfausak/cabal-gild-nix";
     ghc-int-native-nix.url = "github:tfausak/ghc-int-native-nix";
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
   };
 
   outputs =
     {
-      cabal-gild,
       ghc-int-native-nix,
       nixpkgs,
       ...
@@ -74,14 +71,11 @@
             touch "$out"
           '';
 
-          gild =
-            pkgs.runCommand "parun-gild-check"
-              { nativeBuildInputs = [ cabal-gild.packages.${system}.default ]; }
-              ''
-                cd ${source}
-                cabal-gild --mode check parun.cabal
-                touch "$out"
-              '';
+          gild = pkgs.runCommand "parun-gild-check" { nativeBuildInputs = [ pkgs.cabal-gild ]; } ''
+            cd ${source}
+            cabal-gild --mode check parun.cabal
+            touch "$out"
+          '';
 
           hlint = pkgs.runCommand "parun-hlint-check" { nativeBuildInputs = [ pkgs.hlint ]; } ''
             cd ${source}
@@ -146,7 +140,7 @@
             ];
 
             nativeBuildInputs = [
-              cabal-gild.packages.${system}.default
+              pkgs.cabal-gild
               pkgs.ast-grep
               pkgs.bash
               pkgs.gh
