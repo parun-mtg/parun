@@ -3227,8 +3227,8 @@ retargetEach reaim legal resolving controller source ref = do
 -- legal recipient, its own targets included: CR 115.7e judges only the final
 -- set, and any such set has an assignment moving every target (Goblin
 -- Flectomancer's ruling of 2006-02-01: "Each target is treated individually").
--- Parun.TargetSpec's "CR 115.7e Goblin Flectomancer moves Frost Breath's first
--- target onto its second" proves it. A slot offering fewer than its count
+-- data/scenarios/target's "CR 115.7e Goblin Flectomancer moves Frost
+-- Breath's first target onto its second" proves it. A slot offering fewer than its count
 -- leaves every target unchanged, unasked -- a REGRESSION FENCE, since the
 -- rejection below would refuse every answer anyway. Not raised when every
 -- slot's offer is exactly its count, the options being indistinguishable.
