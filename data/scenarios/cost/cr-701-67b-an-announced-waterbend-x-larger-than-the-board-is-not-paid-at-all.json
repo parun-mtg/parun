@@ -1,0 +1,97 @@
+{
+  "description": "CR 701.67b an announced waterbend X larger than the board is not paid at all",
+  "note": "X=6 asks {6} of a board whose four artifacts and creatures cap the taps at 4 with no land: the refused activation leaves the Piker at its printed 2/1 and taps nothing.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Katara, Water Tribe's Hope",
+            "label": "katara",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          },
+          {
+            "card": "Crawlspace",
+            "label": "crawlspace",
+            "ready": true
+          },
+          {
+            "card": "Crawlspace",
+            "label": "crawlspace-2",
+            "ready": true
+          },
+          {
+            "card": "Crawlspace",
+            "label": "crawlspace-3",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
+        "Activate": {
+          "object": "$katara",
+          "ability": 0,
+          "x": 6,
+          "cost": []
+        }
+      }
+    }
+  ],
+  "final": [
+    {
+      "PowerToughness": {
+        "object": "$piker",
+        "power": 2,
+        "toughness": 1
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$katara",
+        "tapped": false
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$piker",
+        "tapped": false
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$crawlspace",
+        "tapped": false
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$crawlspace-2",
+        "tapped": false
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$crawlspace-3",
+        "tapped": false
+      }
+    }
+  ]
+}

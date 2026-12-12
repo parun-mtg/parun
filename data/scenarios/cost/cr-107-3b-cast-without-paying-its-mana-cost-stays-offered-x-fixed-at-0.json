@@ -1,0 +1,88 @@
+{
+  "description": "CR 107.3b cast without paying its mana cost stays offered, X fixed at 0",
+  "note": "Light Up the Night's {X}{R} has no floor (its \"can't be 0\" binds the flashback), so Omniscience's free cast at X=0 is offered with no land and deals 0 plus 1 to the creature.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Omniscience",
+            "label": "omniscience",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Light Up the Night",
+            "label": "lightup"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "ready": true
+          }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "alice",
+          "is": [
+            "Pass",
+            "Cast $lightup"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$lightup",
+          "targets": [
+            "$giant"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    }
+  ],
+  "final": [
+    {
+      "Damage": {
+        "object": "$giant",
+        "damage": 1
+      }
+    },
+    {
+      "Count": {
+        "player": "alice",
+        "zone": "Hand",
+        "card": "Light Up the Night",
+        "count": 0
+      }
+    }
+  ]
+}

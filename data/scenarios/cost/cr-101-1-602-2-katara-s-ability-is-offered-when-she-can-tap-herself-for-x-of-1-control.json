@@ -1,0 +1,41 @@
+{
+  "description": "CR 101.1/602.2 Katara's ability is offered when she can tap herself for X of 1 (control)",
+  "note": "Katara alone on a landless board: X of 1 is payable only by tapping Katara herself.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Katara, Water Tribe's Hope",
+            "label": "katara",
+            "ready": true,
+            "tapped": false
+          }
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "alice",
+          "is": [
+            "Pass",
+            "Activate $katara"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "description": "CR 101.1/602.2 Katara's ability is not offered when no X of 1 or more is payable",
+  "note": "Katara alone on a landless board: X of 1 is payable only by tapping Katara herself.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Katara, Water Tribe's Hope",
+            "label": "katara",
+            "ready": true,
+            "tapped": true
+          }
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "alice",
+          "is": [
+            "Pass"
+          ]
+        }
+      }
+    }
+  ]
+}

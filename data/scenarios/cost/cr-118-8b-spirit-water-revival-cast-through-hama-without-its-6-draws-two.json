@@ -1,0 +1,273 @@
+{
+  "description": "CR 118.8b Spirit Water Revival cast through Hama without its {6} draws two",
+  "note": "Hama's waterbend {3} is an alternative cost (CR 118.9), so Spirit Water Revival cast through it with the optional {6} additional cost not paid draws two and leaves the Lesson in the graveyard: Hama's five Islands and the three Pikers (waterbent for {3}) are tapped.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "i1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i2",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i3",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i4",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i5",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "k1",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "k2",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "k3",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Hama, the Bloodbender",
+            "label": "hama"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Water Whip",
+            "label": "whip"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Goblin Piker"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Spirit Water Revival",
+            "label": "swr"
+          }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$hama",
+          "mana": [
+            "$i1",
+            "$i2",
+            "$i3",
+            "$i4",
+            "$i5"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseOptional",
+          "with": "Exercises"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "alice",
+          "is": [
+            "Pass",
+            "Cast Spirit Water Revival"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCost",
+          "with": 3
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseTaps",
+          "with": [
+            "$k1",
+            "$k2",
+            "$k3"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "Spirit Water Revival"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    }
+  ],
+  "final": [
+    {
+      "Count": {
+        "player": "alice",
+        "zone": "Hand",
+        "card": "Island",
+        "count": 2
+      }
+    },
+    {
+      "Count": {
+        "player": "alice",
+        "zone": "Graveyard",
+        "card": "Water Whip",
+        "count": 1
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$i1",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$i2",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$i3",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$i4",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$i5",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$k1",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$k2",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$k3",
+        "tapped": true
+      }
+    }
+  ]
+}

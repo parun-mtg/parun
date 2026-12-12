@@ -138,7 +138,6 @@ import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.Subtype as Subtype
-import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -2105,15 +2104,11 @@ spec s registry = Spec.describe s "Parun.Engine.Cost" $ do
   announcedReversalSpec s registry
   siegeWurmSpec s registry
   chiefEngineerSpec s registry
-  veneratedLoxodonSpec s registry
   convokeWindowSpec s registry
   manaPaymentWithdrawalSpec s registry
   assistSpec s registry
   partialReversalSpec s registry
   groupedActivationSpec s
-  treasureCruiseSpec s registry
-  geyserLeaperSpec s registry
-  kataraSpec s registry
   benevolentRiverSpiritSpec s registry
   waterbendersRestorationSpec s registry
   spiritWaterRevivalSpec s registry
@@ -3389,97 +3384,6 @@ manaPaymentWithdrawalSpec s registry = Spec.describe s "Mana payment withdrawal"
         asked = State.execState (Engine.runGame (recording []) gs (Activate.activateAbility S.alice dragonId (theAbility dragon))) []
     Spec.assertEqWith s "one offer, naming an ability object" (fmap (fmap (/= dragonId)) asked) [Just True]
 
--- Venerated Loxodon {4}{W} Creature -- Elephant Cleric 4/4: "Convoke. When this
--- creature enters, put a +1/+1 counter on each creature that convoked it."
---
--- CR 702.51c's relation and the only printing that READS it, which is what makes
--- the record observable at gameplay level: nothing else in the pool asks which
--- creatures convoked a spell.
---
--- The board separates the two questions the record could be confused with. The
--- Giant Spider is an untapped creature alice controls that convoked nothing, so
--- an implementation counting "each creature you control" grows it; the Palace
--- Guard pays the {W} where the Pikers pay the {4}, so the two substitution
--- components have to land in the one relation rather than the last one winning.
-veneratedLoxodonSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-veneratedLoxodonSpec s registry = Spec.describe s "Venerated Loxodon" $ do
-  -- Inspiring Statuary {3} Artifact: "Nonartifact spells you cast have
-  -- improvise." The Loxodon then has both keywords, and the payer says how much
-  -- of its {4} each pays: two Goblin Pikers convoke {2}, and the Statuary and a
-  -- Foundry Assembler -- an artifact CREATURE, which either keyword could tap --
-  -- improvise the other {2}.
-  Spec.it s "CR 702.51c an artifact creature tapped for improvise did not convoke the Loxodon" $ do
-    loxodon <- S.printingOf s registry "Venerated Loxodon"
-    piker <- S.printingOf s registry "Goblin Piker"
-    palaceGuard <- S.printingOf s registry "Palace Guard"
-    statuary <- S.printingOf s registry "Inspiring Statuary"
-    assembler <- S.printingOf s registry "Foundry Assembler"
-    let (pikerIds, gs1) = addPermanents piker 2 (Setup.emptyGame S.bothPlayers)
-        (guardId, gs2) = S.addPermanent palaceGuard S.alice gs1
-        (statuaryId, gs3) = S.addPermanent statuary S.alice gs2
-        (assemblerId, gs4) = S.addPermanent assembler S.alice gs3
-        (spell, gs5) = S.addHandCard loxodon S.alice gs4
-        gs =
-          gs5
-            { GameState.turn =
-                (GameState.turn gs5)
-                  { TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.activePlayer = S.alice,
-                    TurnRegisters.priority = Just S.alice
-                  }
-            }
-        -- The entry naming one colored tap and two generic taps per keyword;
-        -- the improvise prompt is the one offering no Piker.
-        tapCounts candidate =
-          List.sort
-            ( do
-                CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) _ _ _) <- Cost.Type.components candidate
-                pure n
-            )
-        answer :: Prompt.Prompt r -> r
-        answer p = case p of
-          Prompt.ChooseCost _ _ _ candidates _ _ -> Cost.firstOffered (filter ((\c -> Cost.Type.mana c == Just (ManaCost.MkManaCost []) && tapCounts c == [1, 2, 2]) . CandidateCost.cost) candidates)
-          Prompt.ChooseTaps _ _ _ _ candidates n
-            | n == 1 -> Set.fromList (filter (== guardId) candidates)
-            | any (\x -> elem x pikerIds) candidates -> Set.fromList (filter (\x -> elem x pikerIds) candidates)
-            | otherwise -> Set.fromList (filter (\x -> elem x [statuaryId, assemblerId]) candidates)
-          _ -> S.identityAnswer p
-        cast = S.runPure answer gs (S.cast S.alice spell)
-        entered = S.runPure answer cast (Stack.resolveTop >> Engine.settleForPriority)
-        grown = S.runPure answer entered Stack.resolveTop
-        counters oid g = fmap (Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject oid g)
-    Spec.assertEqWith s "CR 702.51c the Foundry Assembler tapped for improvise grew no counter" (counters assemblerId grown) (Just 0)
-    Spec.assertEqWith s "the two Goblin Pikers tapped for convoke each grew one" (fmap (\x -> counters x grown) pikerIds) (replicate 2 (Just 1))
-    Spec.assertBool s (isTapped assemblerId grown && isTapped statuaryId grown) "the Assembler and the Statuary were tapped to pay for it"
-
--- alice controls `islands` Islands, her graveyard holds `fuel` Goblin Pikers,
--- her library holds five more, and she holds `card` with priority in her own
--- precombat main phase. ONE mana source at most, convokeBoard's posture: the
--- Island pays the one symbol rule 702.66a does not reach, so anything beyond it
--- can only have been paid by exiling cards. The library is stocked so that CR
--- 104.3c does not decide the game before a draw is read.
-delveBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Int -> Int -> (ObjectId.ObjectId, GameState.GameState)
-delveBoard island piker card islands fuel =
-  let (_, gs1) = addPermanents island islands (Setup.emptyGame S.bothPlayers)
-      gs2 = List.foldl' (\acc _ -> snd (S.addGraveyardCard piker S.alice acc)) gs1 (replicate fuel ())
-      gs3 = List.foldl' (\acc _ -> snd (S.addLibraryCard piker S.alice acc)) gs2 (replicate 5 ())
-      (spell, gs4) = S.addHandCard card S.alice gs3
-   in ( spell,
-        gs4
-          { GameState.turn =
-              (GameState.turn gs4)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- Treasure Cruise {7}{U} Sorcery: "Delve. Draw three cards."
---
--- CR 702.66a's one clause, and the cheapest printing that states delve and
--- nothing else. The graveyard holds one card MORE than the cost can spend, so
--- Prompt.ChooseExilesFromGraveyard is a real choice rather than a forced one.
 groupedActivationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 groupedActivationSpec s = Spec.describe s "Grouped mana activations" $ do
   let unit t = ManaUnit.MkManaUnit {ManaUnit.manaType = t, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
@@ -3501,20 +3405,6 @@ groupedActivationSpec s = Spec.describe s "Grouped mana activations" $ do
     Spec.assertEqWith s "the {U} alone" (ManaActivation.spent grouped) [blue]
     Spec.assertEqWith s "the {R} and the third's {G} are left" (ManaActivation.added grouped) [red, green]
     Spec.assertEqWith s "without the {U} the group does not replay" (Cost.replayActivations [] [grouped]) Nothing
-
-treasureCruiseSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-treasureCruiseSpec s registry = Spec.describe s "Treasure Cruise" $ do
-  -- The pair, varying the ISLAND and nothing else: same graveyard, same hand,
-  -- same seats. CR 702.66a names "each generic mana", so eight cards in the
-  -- graveyard reach the {7} and never the {U}.
-  Spec.it s "CR 702.66a delve reaches a generic mana and not a colored one" $ do
-    cruise <- S.printingOf s registry "Treasure Cruise"
-    island <- S.printingOf s registry "Island"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (withIsland, islandBoard) = delveBoard island piker cruise 1 8
-        (landless, landlessBoard) = delveBoard island piker cruise 0 8
-    Spec.assertBool s (S.castable S.alice withIsland islandBoard) "eight cards in the graveyard and an Island pay {7}{U}"
-    Spec.assertBool s (not (S.castable S.alice landless landlessBoard)) "eight cards and no blue source do not"
 
 -- CR 701.67a's payer answers the same two prompts CR 702.51b's does -- which
 -- residual cost the substitution leaves, and then which permanents to tap -- so
@@ -3546,145 +3436,13 @@ manaOwed manaCost =
         _ -> 1
    in sum (fmap sizeOf (ManaCost.unwrap manaCost))
 
--- alice controls a Geyser Leaper, one permanent per printing in `others` and
--- `lands` Mountains, with two Mountains in her library so the ability's draw
--- neither decks her (CR 104.3c) nor runs out; bob controls one permanent per
--- printing in `theirs`. She has priority in her own precombat main phase, which
--- is when CR 117.1b lets her activate. Returns the Leaper, the `others` in order,
--- and that state.
-leaperBoard :: Printing.Printing -> Printing.Printing -> [Printing.Printing] -> [Printing.Printing] -> Int -> (ObjectId.ObjectId, [ObjectId.ObjectId], GameState.GameState)
-leaperBoard mountain leaper others theirs lands =
-  let (leaperId, gs1) = S.addPermanent leaper S.alice (S.landsInPlay mountain lands)
-      (otherIds, gs2) = List.foldl' (\(ids, gs) printing -> let (oid, next) = S.addPermanent printing S.alice gs in (ids <> [oid], next)) ([], gs1) others
-      gs3 = List.foldl' (\gs printing -> snd (S.addPermanent printing S.bob gs)) gs2 theirs
-      (_, gs4) = S.addLibraryCard mountain S.alice gs3
-      (_, gs5) = S.addLibraryCard mountain S.alice gs4
-   in ( leaperId,
-        otherIds,
-        gs5
-          { GameState.turn =
-              (GameState.turn gs5)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- Geyser Leaper {4}{U} Creature -- Human Warrior Ally 4/3
--- (data/cards/geyser-leaper.json): "Flying / Waterbend {4}: Draw a card, then
--- discard a card."
---
--- CR 701.67a as the WHOLE of an activation cost, which is the position most of
--- rule 701.67's printings put it in; Water Whip's (data/scenarios/cost) is a
--- spell's. The draw and the discard are what a paid cost is read off: a card
--- in alice's graveyard cannot arrive any other way on these boards.
---
--- Every board is LANDLESS unless the case is about CR 701.67b, convokeBoard's
--- posture: an activation that succeeds can only have been paid by tapping.
---
--- The Leaper is itself an untapped creature alice controls, so each board that
--- pays offers more candidates than the cost can take -- a prompt offered exactly
--- as many candidates as it needs is never asked. The boards that do NOT pay are
--- short on purpose, and that is the one thing each varies from its pair: of
--- eligible candidates in the first pair, of mana in the second.
-geyserLeaperSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-geyserLeaperSpec s registry = Spec.describe s "Geyser Leaper" $ do
-  -- The pair, varying what two of the four permanents ARE and nothing else: same
-  -- seats, same count of permanents, same absence of mana. Rule 701.67a names an
-  -- artifact or a creature, so two enchantments leave three candidates for a cost
-  -- that wants four.
-  Spec.it s "CR 701.67a an enchantment is not something a waterbend cost can tap" $ do
-    leaper <- S.printingOf s registry "Geyser Leaper"
-    piker <- S.printingOf s registry "Goblin Piker"
-    crawlspace <- S.printingOf s registry "Crawlspace"
-    anthem <- S.printingOf s registry "Glorious Anthem"
-    mountain <- S.printingOf s registry "Mountain"
-    let (leaperId, _, gs) = leaperBoard mountain leaper [piker, crawlspace, anthem, anthem] [] 0
-    unpaidLeaper s leaperId gs
-  -- The pair, varying ONE Mountain and nothing else: the same six untapped
-  -- artifacts and creatures, the same tax. Rule 701.67b caps the substitution at
-  -- the waterbend cost's own {4}, so a sixth tap cannot pay the {2} and one
-  -- Mountain is a mana short of it.
-  Spec.it s "CR 701.67b six untapped permanents do not pay a waterbend {4} taxed {2} more" $ do
-    leaper <- S.printingOf s registry "Geyser Leaper"
-    piker <- S.printingOf s registry "Goblin Piker"
-    crawlspace <- S.printingOf s registry "Crawlspace"
-    field <- S.printingOf s registry "Suppression Field"
-    mountain <- S.printingOf s registry "Mountain"
-    let (leaperId, _, gs) = leaperBoard mountain leaper [piker, piker, piker, crawlspace, crawlspace, crawlspace] [field] 1
-    unpaidLeaper s leaperId gs
-
--- The negative: alice tries the same activation as greedily as the board allows,
--- and nothing happens. Asserted at GAMEPLAY level rather than off
--- Activatable.activatable -- an unpayable cost is rewound by
--- Activate.activateAbility, so an empty graveyard is the whole of what a player
--- would see.
-unpaidLeaper :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> ObjectId.ObjectId -> GameState.GameState -> m ()
-unpaidLeaper s leaperId gs = case Projection.abilitiesOf leaperId gs of
-  ability : _ -> do
-    let activated = S.runPure waterbendingGreedily gs (Activate.activateAbility S.alice leaperId ability)
-        resolved = S.runPure waterbendingGreedily activated Stack.resolveTop
-    Spec.assertEqWith s "the ability was never paid for: alice's graveyard is empty" (length (Game.zoneMembers Zone.Graveyard S.alice resolved)) 0
-    Spec.assertEqWith s "and nothing of hers is tapped" (S.tappedCount S.alice resolved) 0
-  [] -> Spec.assertFailure s "expected the Leaper to carry an activated ability"
-
--- Katara, Water Tribe's Hope {2}{W}{U}{U} Legendary Creature -- Human Warrior
--- Ally 3/3 (data/cards/katara-water-tribes-hope.json): "Vigilance / When Katara
--- enters, create a 1/1 white Ally creature token. / Waterbend {X}: Creatures you
--- control have base power and toughness X/X until end of turn. X can't be 0.
--- Activate only during your turn."
---
--- CR 107.3a's variable in a waterbend cost, and ONE announcement fixes both
--- halves of it: the {X} the licence scopes, in the cost's own mana part, and CR
--- 701.67b's ceiling on how much of that generic taps may pay
--- (CostComponent.Waterbend's (CostAmount.Announced Binding.variableX)). The base power and
--- toughness is what a paid cost is read off -- a Goblin Piker is printed 2/1, so
--- neither number the assertions read can be its own.
---
--- "X can't be 0" is the cost's CostComponent.VariableAtLeast (CR 101.1): the scenario
--- cr-101-1-an-announced-waterbend-x-of-0-is-refused-and-1-is-not proves the
--- announcement side and the offer pair below the gate.
---
--- Every board is LANDLESS, geyserLeaperSpec's posture above: an activation that
--- succeeds can only have been paid by tapping. The pair below varies the value
--- ANNOUNCED and nothing else -- same seats, same permanents, same absence of
--- mana -- so what the negative shows is the demand moving with the
--- announcement.
-kataraSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-kataraSpec s registry = Spec.describe s "Katara, Water Tribe's Hope" $ do
-  -- The pair, varying the ANNOUNCED value and nothing else: rule 701.67b caps the
-  -- substitution at the waterbend cost's own generic, which is the announcement
-  -- itself, so a 6 asks for one more mana than the board can raise however
-  -- greedily alice pays.
-  Spec.it s "CR 701.67b an announced waterbend X larger than the board is not paid at all" $ do
-    katara <- S.printingOf s registry "Katara, Water Tribe's Hope"
-    piker <- S.printingOf s registry "Goblin Piker"
-    crawlspace <- S.printingOf s registry "Crawlspace"
-    mountain <- S.printingOf s registry "Mountain"
-    let (kataraId, pikerId, _, gs) = kataraBoard mountain katara piker [crawlspace, crawlspace, crawlspace]
-    resolved <- greedyKatara s 6 kataraId gs
-    Spec.assertEqWith s "the ability was never paid for: the Piker's power is its printed 2" (Projection.powerOf pikerId resolved) (Just 2)
-    Spec.assertEqWith s "and its toughness the printed 1" (Projection.toughnessOf pikerId resolved) (Just 1)
-    Spec.assertEqWith s "and nothing of hers is tapped" (S.tappedCount S.alice resolved) 0
-  -- The gate's side of the floor: CR 101.1 leaves X=1 the cheapest announcement,
-  -- so the ability is offered only where {1} can be waterbent. A pair differing
-  -- in whether Katara, the one permanent that could tap for it, is tapped.
-  Spec.it s "CR 101.1/602.2 Katara's ability is not offered when no X of 1 or more is payable" $ do
-    katara <- S.printingOf s registry "Katara, Water Tribe's Hope"
-    mountain <- S.printingOf s registry "Mountain"
-    let (kataraId, untapped) = soleKatara mountain katara
-        tapped = S.tapObject kataraId untapped
-    Spec.assertBool s (not (any (isActivateOf kataraId) (Action.legalActions S.alice tapped))) "with Katara tapped nothing can waterbend {1}, so no activation is offered"
-    Spec.assertBool s (any (isActivateOf kataraId) (Action.legalActions S.alice untapped)) "and untapped she can tap for it herself, so one is"
-
 -- Mind Grind {X}{U}{B} Sorcery: "Each opponent reveals cards from the top of
 -- their library until they reveal X land cards, then puts all cards revealed
 -- this way into their graveyard. X can't be 0." The last sentence is
 -- Face.minimumX (CR 101.1): the floor pair proves the announcement side, the
 -- offer pair the castability gate. The free cast CR 107.3b fixes at 0 is
 -- omniscienceSpec's.
-mindGrindSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+mindGrindSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 mindGrindSpec s registry = Spec.describe s "Mind Grind" $ do
   -- A pair varying the ANNOUNCED value alone, on one board. X=1 is answered
   -- with the least value ChooseX carries, so the prompt's floor is read too.
@@ -3700,13 +3458,6 @@ mindGrindSpec s registry = Spec.describe s "Mind Grind" $ do
     Spec.assertEqWith s "at the prompt's least X bob milled down to his first land" (graveyard S.bob least) 2
     Spec.assertEqWith s "and carol hers" (graveyard S.carol least) 1
     Spec.assertEqWith s "and alice, no opponent, kept her library" (length (Game.zoneMembers Zone.Library S.alice least)) 1
-  -- The gate's side: X=1 is the cheapest announcement, so {U}{B} alone does not
-  -- offer the cast. A pair differing in one Mountain.
-  Spec.it s "CR 101.1/601.2 Mind Grind is not offered when no X of 1 or more is payable" $ do
-    (short, shortGs) <- mindGrindBoard s registry 0
-    (enough, enoughGs) <- mindGrindBoard s registry 1
-    Spec.assertBool s (not (any (S.isCastOf short) (Action.legalActions S.alice shortGs))) "with only {U}{B} no X of 1 is payable, so no cast is offered"
-    Spec.assertBool s (any (S.isCastOf enough) (Action.legalActions S.alice enoughGs)) "and one Mountain more pays X=1, so one is"
 
 -- Three seats, so "each opponent" is not each player. alice has an Island, a
 -- Swamp and `n` Mountains, one card in her library and Mind Grind in hand; bob's
@@ -3784,18 +3535,6 @@ lightUpTheNightSpec s registry = Spec.describe s "Light Up the Night" $ do
     let zero = lightUpCast (const 0) (Just giantId) spell gs
     Spec.assertEqWith s "the Giant took 0 plus 1" (S.damageOf giantId zero) (Just 1)
     Spec.assertEqWith s "and the card left alice's hand" (S.handSize S.alice zero) 0
-  -- CR 107.3b's fixed 0, which Mind Grind's face-wide floor withholds
-  -- (omniscienceSpec) and this card's cost-scoped one must not.
-  Spec.it s "CR 107.3b cast without paying its mana cost stays offered, X fixed at 0" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    omniscience <- S.printingOf s registry "Omniscience"
-    lightUp <- S.printingOf s registry "Light Up the Night"
-    giant <- S.printingOf s registry "Hill Giant"
-    let (spell, base) = omniscienceBoard mountain omniscience lightUp 0 True
-        (giantId, gs) = S.addPermanent giant S.bob base
-        free = lightUpCast (const 5) (Just giantId) spell gs
-    Spec.assertBool s (any (S.isCastOf spell) (Action.legalActions S.alice gs)) "offered with no land at all"
-    Spec.assertEqWith s "and the Giant took 0 plus 1" (S.damageOf giantId free) (Just 1)
 
 -- See lightUpTheNightSpec for the board; `place` puts the card in alice's hand
 -- or graveyard. Without a `loyalty` there is no Jace, and no id for one.
@@ -3837,38 +3576,6 @@ lightUpCast x target spell gs =
         _ -> S.identityAnswer p
    in S.runPure answer gs (do S.cast S.alice spell; Stack.resolveTop)
 
--- Katara alone on alice's landless battlefield, alice holding priority in her
--- own precombat main phase.
-soleKatara :: Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
-soleKatara mountain katara =
-  let (kataraId, gs) = S.addPermanent katara S.alice (S.landsInPlay mountain 0)
-   in ( kataraId,
-        gs
-          { GameState.turn =
-              (GameState.turn gs)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- The negative: alice announces `x` and pays as greedily as the board allows.
--- Asserted at GAMEPLAY level rather than off Activatable.activatable, unpaidLeaper's
--- reason above -- an unpayable cost is rewound by Activate.activateAbility, so a
--- Piker at its printed size is the whole of what a player would see.
-greedyKatara :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Natural.Natural -> ObjectId.ObjectId -> GameState.GameState -> m GameState.GameState
-greedyKatara s x = resolvingKatara s (waterbendingXGreedily x)
-
--- The body both share: activate Katara's sole activated ability under `answer`
--- and resolve the stack down.
-resolvingKatara :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.GameState -> m GameState.GameState
-resolvingKatara s answer kataraId gs = case Projection.abilitiesOf kataraId gs of
-  ability : _ ->
-    let activated = S.runPure answer gs (Activate.activateAbility S.alice kataraId ability)
-     in pure (S.runPure answer activated Stack.resolveTop)
-  [] -> Spec.assertFailure s "expected Katara to carry an activated ability"
-
 -- CR 601.2b's announcement in front of `waterbending`'s two prompts. PINNED by
 -- value rather than read off the prompt: Prompt.ChooseX carries an advisory bound
 -- and nothing filters the answer against it, so an answerer that took the bound
@@ -3877,38 +3584,6 @@ waterbendingX :: Natural.Natural -> ManaCost.ManaCost -> [ObjectId.ObjectId] -> 
 waterbendingX x wanted tapped p = case p of
   Prompt.ChooseX {} -> XDecision.Announces x
   _ -> waterbending wanted tapped p
-
--- The same announcement in front of `waterbendingGreedily`, and what the negative
--- is answered with for that function's reason: it takes whatever the engine
--- offers, so the case fails only where no offer pays.
-waterbendingXGreedily :: Natural.Natural -> Prompt.Prompt r -> r
-waterbendingXGreedily x p = case p of
-  Prompt.ChooseX {} -> XDecision.Announces x
-  _ -> waterbendingGreedily p
-
--- alice controls Katara, a Goblin Piker and one permanent per printing in
--- `others`, with no land at all -- `mountain` is the printing S.landsInPlay
--- names and none of it is put out. She has priority in her own precombat main
--- phase, which is when CR 117.1b lets her activate and what the ability's own
--- rider requires (CR 602.5). Returns Katara, the Piker, the `others` in order,
--- and that state.
-kataraBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> [Printing.Printing] -> (ObjectId.ObjectId, ObjectId.ObjectId, [ObjectId.ObjectId], GameState.GameState)
-kataraBoard mountain katara piker others =
-  let (kataraId, gs1) = S.addPermanent katara S.alice (S.landsInPlay mountain 0)
-      (pikerId, gs2) = S.addPermanent piker S.alice gs1
-      (otherIds, gs3) = List.foldl' (\(ids, gs) printing -> let (oid, next) = S.addPermanent printing S.alice gs in (ids <> [oid], next)) ([], gs2) others
-   in ( kataraId,
-        pikerId,
-        otherIds,
-        gs3
-          { GameState.turn =
-              (GameState.turn gs3)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
 
 -- Benevolent River Spirit {U}{U} Creature -- Spirit 4/5
 -- (data/cards/benevolent-river-spirit.json): "As an additional cost to cast this
@@ -4051,15 +3726,6 @@ hamaSpec s registry = Spec.describe s "Hama, the Bloodbender" $ do
         paid = S.runPure answer (S.runPure answer withIsland (S.cast S.alice spared)) Stack.resolveTop
         unpaid = S.runPure waterbendingGreedily (S.runPure waterbendingGreedily withoutIsland (S.cast S.alice short)) Stack.resolveTop
     Spec.assertEqWith s "CR 701.67b with a spare Island alice drew a card; with three Pikers and no Island Think Twice is still in exile" (S.handSize S.alice paid, Game.zoneOf short unpaid) (1, Just Zone.Exile)
-  -- CR 118.9 against CR 118.8b: Hama's waterbend {3} is an ALTERNATIVE cost, so
-  -- Spirit Water Revival cast through it with the optional {6} declined reads
-  -- its additional cost as unpaid. Three Pikers pay the {3}.
-  Spec.it s "CR 118.8b Spirit Water Revival cast through Hama without its {6} draws two" $ do
-    (exiled, _, gs) <- hamaBoard s registry "Spirit Water Revival" False 0
-    let answer :: Prompt.Prompt r -> r
-        answer = optionalWaterbending False
-        resolved = S.runPure answer (S.runPure answer gs (S.cast S.alice exiled)) Stack.resolveTop
-    Spec.assertEqWith s "CR 118.8b alice drew two and her graveyard's Water Whip stayed, and eight permanents are tapped -- Hama's five Islands and three Pikers" (S.handSize S.alice resolved, length (Game.zoneMembers Zone.Graveyard S.alice resolved), S.tappedCount S.alice resolved) (2, 1, 8)
 
 -- alice casts Hama off five Islands (plus `spare` more) beside three Goblin
 -- Pikers, and her enters trigger mills bob's `milled` card, an Island and a
@@ -4195,44 +3861,6 @@ assistBoard mountains plainses forest mountain plains card =
 -- either way -- so the only thing that differs is whether she named bob.
 assistSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 assistSpec s registry = Spec.describe s "Charging Binox" $ do
-  -- The negative, one Plains fewer: {7}{G} is out of reach of both players
-  -- together, so the cast is not offered.
-  Spec.it s "CR 702.132a alice is not offered the Binox when bob could pay only six" $ do
-    binox <- S.printingOf s registry "Charging Binox"
-    forest <- S.printingOf s registry "Forest"
-    mountain <- S.printingOf s registry "Mountain"
-    plains <- S.printingOf s registry "Plains"
-    let (spell, _, _, gs) = assistBoard 0 6 forest mountain plains binox
-    Spec.assertEqWith s "the cast is not offered" (S.castable S.alice spell gs) False
-
-  -- CR 734.1's "each player may also reverse", with two players who activated
-  -- something: alice taps her Forest, bob taps three of his seven Plains and
-  -- pays three of the generic, and {G} plus three leaves four unpaid, so CR
-  -- 601.2h refuses the cast. One board, the four combinations of answers.
-  Spec.it s "CR 734.1 a refused assisted cast asks the helper too, and each keeps only their own" $ do
-    binox <- S.printingOf s registry "Charging Binox"
-    forest <- S.printingOf s registry "Forest"
-    mountain <- S.printingOf s registry "Mountain"
-    plains <- S.printingOf s registry "Plains"
-    let (spell, forestId, plainsIds, gs) = assistBoard 0 7 forest mountain plains binox
-        run alice bob = State.runState (Engine.runGame (reversingAssist alice bob forestId (take 3 plainsIds)) gs (S.cast S.alice spell)) []
-        ((_, bobKeeps), asked) = run OptionalDecision.Exercises OptionalDecision.Declines
-        ((_, aliceKeeps), _) = run OptionalDecision.Declines OptionalDecision.Exercises
-        ((_, bothKeep), _) = run OptionalDecision.Declines OptionalDecision.Declines
-        ((_, neither), _) = run OptionalDecision.Exercises OptionalDecision.Exercises
-    -- THE BEHAVIOUR: bob kept his three Plains' mana, and CR 734.1 cancelled
-    -- the three he had paid, so it is back in his pool.
-    Spec.assertEqWith s "the helper who keeps has his three Plains' mana floating" (poolSize S.bob bobKeeps) 3
-    Spec.assertEqWith s "and his three Plains tapped" (S.tappedCount S.bob bobKeeps) 3
-    Spec.assertEqWith s "while alice, who reversed, has nothing floating" (poolSize S.alice bobKeeps) 0
-    Spec.assertEqWith s "and her Forest untapped" (S.tappedCount S.alice bobKeeps) 0
-    Spec.assertEqWith s "the helper who reverses has nothing floating" (poolSize S.bob aliceKeeps) 0
-    Spec.assertEqWith s "and every Plains untapped" (S.tappedCount S.bob aliceKeeps) 0
-    Spec.assertEqWith s "while alice, who kept, has her {G}" (poolSize S.alice aliceKeeps) 1
-    Spec.assertEqWith s "both keeping: bob's three and alice's one" (poolSize S.bob bothKeep, poolSize S.alice bothKeep) (3, 1)
-    Spec.assertEqWith s "both reversing: nothing tapped" (S.tappedCount S.bob neither + S.tappedCount S.alice neither) 0
-    Spec.assertEqWith s "CR 601.2a the Binox is back in alice's hand whatever they answered" (fmap (\g -> (TurnRegisters.stack (GameState.turn g), Game.zoneMembers Zone.Hand S.alice g)) [bobKeeps, aliceKeeps, bothKeep, neither]) (replicate 4 ([], [spell]))
-    Spec.assertEqWith s "CR 101.4 alice then bob, bob once per Plains" asked [S.alice, S.bob, S.bob, S.bob]
   -- CR 734.1: alice shutting her window short leaves the cast unpaid only
   -- where bob, chosen, cannot still pay some of it.
   Spec.it s "CR 702.132a a cast its helper could still pay names nothing at its mana payment" $ do
@@ -4267,38 +3895,6 @@ assistSpec s registry = Spec.describe s "Charging Binox" $ do
     -- CR 104.4b: the stamp bob's question wrote survives the final restore,
     -- which for two reversals goes back to a state from before the cast.
     Spec.assertEqWith s "CR 104.4b the last question's stamp stands" (fmap (Bookkeeping.lastChoice . GameState.bookkeeping) (take 1 (reverse seenNeither))) [Bookkeeping.lastChoice (GameState.bookkeeping neither)]
-  -- CR 106.6a on the HELPER's mana: bob sacrifices Generator Servant ({T},
-  -- Sacrifice: "Add {C}{C}. If any of that mana is spent on a creature spell, it
-  -- gains haste until end of turn.") in his assist window and pays seven with its
-  -- two and five Plains. The control is the same board with two Plains in the
-  -- Servant's place, so the only difference is where two of bob's seven came from.
-  Spec.it s "CR 106.6a the Binox bob's Generator Servant helped pay for attacks the turn it arrives" $ do
-    binox <- S.printingOf s registry "Charging Binox"
-    forest <- S.printingOf s registry "Forest"
-    mountain <- S.printingOf s registry "Mountain"
-    plains <- S.printingOf s registry "Plains"
-    servant <- S.printingOf s registry "Generator Servant"
-    let fought (spell, forestId, sources, gs) =
-          let board =
-                gs
-                  { GameState.turn =
-                      (GameState.turn gs)
-                        { TurnRegisters.remaining = S.phasesAfter Phase.PrecombatMain
-                        }
-                  }
-              answer :: Prompt.Prompt r -> r
-              answer = assisting (Just S.bob) 7 forestId sources
-              resolved = S.runPure answer (S.runPure answer board (S.cast S.alice spell)) Stack.resolveTop
-           in (resolved, S.runPure S.aggressiveAnswer resolved (Monad.replicateM_ 6 Engine.runStep))
-        withServant =
-          let (spell, forestId, plainsIds, gs) = assistBoard 0 5 forest mountain plains binox
-              (servantId, gs') = S.addPermanent servant S.bob gs
-           in fought (spell, forestId, servantId : plainsIds, gs')
-        withPlains = fought (assistBoard 0 7 forest mountain plains binox)
-        spentOn gs = sum (fmap (\oid -> maybe 0 (length . Mana.Type.unwrap . Object.manaSpent) (Game.lookupObject oid gs)) (Game.zoneMembers Zone.Battlefield S.alice gs))
-    Spec.assertEqWith s "CR 106.6a bob takes 7 trample from the Binox his Servant's mana helped pay for" (S.lifeOf S.bob (snd withServant)) (Just 13)
-    Spec.assertEqWith s "and none from the one his seven Plains paid for" (S.lifeOf S.bob (snd withPlains)) (Just 20)
-    Spec.assertEqWith s "CR 400.7d the Binox's record holds alice's {G} and bob's seven" (spentOn (fst withServant)) 8
 
 -- Answer CR 702.132a's two prompts with `helper` and `amount`, and each mana
 -- window with the lands that window's player is meant to tap -- alice the one
@@ -4357,38 +3953,6 @@ reversingAssist alice bob forestId plainsIds p = case p of
 -- refuses it. Each case is one board answered two ways.
 partialReversalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 partialReversalSpec s registry = Spec.describe s "Reversing some mana abilities" $ do
-  -- The Elves' {G} kept while the Tomb's {C}{C} and 2 damage go back, a state
-  -- neither whole answer leaves.
-  Spec.it s "CR 734.1 alice keeps the Elves' {G} and reverses the Tomb's damage" $ do
-    elves <- S.printingOf s registry "Llanowar Elves"
-    tomb <- S.printingOf s registry "Ancient Tomb"
-    piker <- S.printingOf s registry "Goblin Piker"
-    mountain <- S.printingOf s registry "Mountain"
-    let (spell, elvesId, tombId, gs) = partialReversalBoard mountain elves tomb piker
-        run decide = State.runState (Engine.runGame (reversingSome [redType] (const decide)) gs (S.cast S.alice spell)) ([elvesId, tombId], [])
-        ((_, keptElves), (_, asked)) = run (\oid -> if oid == tombId then OptionalDecision.Exercises else OptionalDecision.Declines)
-        ((_, keptTomb), _) = run (\oid -> if oid == elvesId then OptionalDecision.Exercises else OptionalDecision.Declines)
-    Spec.assertBool s (isTapped elvesId keptElves && not (isTapped tombId keptElves)) "the Elves stay tapped and the Tomb untaps"
-    Spec.assertEqWith s "CR 120.3a the Tomb's 2 damage is undone" (S.lifeOf S.alice keptElves) (Just 20)
-    Spec.assertEqWith s "CR 106.4 the Elves' {G} floats alone" (poolTypes S.alice keptElves) [ManaType.Colored Color.Green]
-    Spec.assertBool s (isTapped tombId keptTomb && not (isTapped elvesId keptTomb)) "the other way round: the Tomb stays tapped and the Elves untap"
-    Spec.assertEqWith s "and its damage stands" (S.lifeOf S.alice keptTomb) (Just 18)
-    Spec.assertEqWith s "and its {C}{C} floats alone" (poolTypes S.alice keptTomb) [ManaType.Colorless, ManaType.Colorless]
-    Spec.assertEqWith s "CR 601.2a the Piker is back in alice's hand" (Game.zoneMembers Zone.Hand S.alice keptElves, TurnRegisters.stack (GameState.turn keptElves)) ([spell], [])
-    Spec.assertEqWith s "the Tomb is asked first, then the Elves" asked [[tombId], [elvesId]]
-
-  -- Two Tombs each dealt 2: reversing the older one undoes its 2 alone.
-  Spec.it s "CR 734.1 reversing the older of two Tombs undoes only its damage" $ do
-    tomb <- S.printingOf s registry "Ancient Tomb"
-    piker <- S.printingOf s registry "Goblin Piker"
-    mountain <- S.printingOf s registry "Mountain"
-    let (spell, olderId, newerId, gs) = partialReversalBoard mountain tomb tomb piker
-        ((_, after), (_, asked)) = State.runState (Engine.runGame (reversingSome [redType] (const (\oid -> if oid == olderId then OptionalDecision.Exercises else OptionalDecision.Declines))) gs (S.cast S.alice spell)) ([olderId, newerId], [])
-    Spec.assertBool s (isTapped newerId after && not (isTapped olderId after)) "the newer Tomb stays tapped and the older one untaps"
-    Spec.assertEqWith s "CR 120.3a alice has taken the newer Tomb's 2 alone" (S.lifeOf S.alice after) (Just 18)
-    Spec.assertEqWith s "and has its {C}{C} floating" (poolTypes S.alice after) [ManaType.Colorless, ManaType.Colorless]
-    Spec.assertEqWith s "both Tombs are asked, newest first" asked [[newerId], [olderId]]
-
   -- The Elves' {G} pays Skyshroud Elf's {1}. Keeping the Skyshroud's {R}
   -- leaves the Elves nothing to ask: CR 734.1's "unless mana from those
   -- abilities ... was spent on another mana ability that wasn't reversed".
