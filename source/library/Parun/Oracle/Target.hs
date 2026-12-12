@@ -93,7 +93,11 @@ data Context = MkContext
     -- | What the card calls itself by name, which a sentence after "it" may
     -- return to: "If a Rat is attacking, this creature gains trample"
     -- (Charging Hooligan).
-    ownName :: Text.Text
+    ownName :: Text.Text,
+    -- | The card types of the source, which a change that makes it a creature
+    -- keeps: "This artifact becomes a 2/2 Beast artifact creature" (Darksteel
+    -- Brute).
+    types :: [CardType.CardType]
   }
 
 -- | Words that name something, with the target slots they announce (each slot

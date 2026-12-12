@@ -24,6 +24,7 @@ import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AffectedUnless as AffectedUnless
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.AttackRequirement as AttackRequirement
 import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
@@ -51,6 +52,7 @@ import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
@@ -338,6 +340,14 @@ static context attached enchants a =
         Monad.guard (creature == CardType.Creature && kind /= CardType.Creature && Maybe.isNothing attached)
         (verb, defined) <- modifications Static Filter.Singular False context (Foldable.toList (StaticAbility.modifications a))
         [Prose.sentence (Text.pack "each " <> Filter.cardType Filter.Singular kind <> Text.pack " " <> verb <> defined <> Text.pack " as long as it's a creature")]
+      -- Free: the source's own equipped status as the condition (Auriok
+      -- Glaivemaster's "As long as this creature is equipped, it gets +1/+1
+      -- and has first strike."), which then calls it "it".
+      selfEquipped = do
+        Affected.Matching (Filter.Type.And [Filter.Type.IsSource, Filter.Type.HasAttached (Filter.Type.HasSubtype Subtype.Equipment)]) <- [StaticAbility.affected a]
+        Monad.guard (Maybe.isNothing attached)
+        (verb, defined) <- modifications Static Filter.Singular False context (Foldable.toList (StaticAbility.modifications a))
+        [Prose.sentence (Text.pack "as long as " <> Target.self context <> Text.pack " is equipped, it " <> verb <> defined)]
       hosted = Filter.Type.HasAttached Filter.Type.IsSource
       quality f = case f of
         Filter.Type.HasSupertype s -> Just (Filter.supertype s)
@@ -364,6 +374,7 @@ static context attached enchants a =
                   )
                     <> hostIs
                     <> animated
+                    <> selfEquipped
                 Just c -> do
                   words' <- Trigger.condition context c
                   word <- Trigger.abilityWord words'
@@ -524,6 +535,16 @@ combatRestrictions context attached enchants rs =
         CombatRestriction.CantBlock a@(AffectedUnless.MkAffectedUnless affected' Nothing Nothing Nothing) : CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy affected'' (Filter.Type.And []) PairwiseFrame.Attacker Nothing Nothing Nothing) : rest
           | affected' == affected'' -> restricted a (Text.pack "can't block and can't be blocked") : combatRestrictions context attached enchants rest
         r : rest -> one r : combatRestrictions context attached enchants rest
+
+-- | CR 508.1d: "This creature attacks each combat if able." (Crazed Goblin), a
+-- requirement on the source to attack. A requirement with a defender, a
+-- condition or a count is not spelled out here.
+attackRequirement :: Target.Context -> Maybe Text.Text -> [TargetSlot.TargetSlot] -> AttackRequirement.AttackRequirement -> [Text.Text]
+attackRequirement context attached enchants r = case r of
+  AttackRequirement.MkAttackRequirement affected'@(Affected.Matching Filter.Type.IsSource) Nothing Nothing Nothing RequirementArity.EachSubject -> do
+    subject <- ruled context attached enchants affected'
+    [Prose.sentence (Target.wording subject <> Text.pack " attacks each combat if able")]
+  _ -> []
 
 -- | A static ability's rule for players (CR 604.1) making spells of a
 -- description cost more mana to cast (CR 601.2f): "Red spells cost {2} more

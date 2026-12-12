@@ -61,6 +61,7 @@ import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.LifeTrigger as LifeTrigger
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.OwnedZone as OwnedZone
@@ -333,6 +334,9 @@ event context creature c =
           Just PlanarDieFace.Blank -> [other "Whenever you roll a blank on the planar die" []]
           Just PlanarDieFace.Planeswalker -> [other "Whenever you roll the Planeswalker symbol on the planar die" []]
           Just PlanarDieFace.Chaos -> []
+        -- CR 119.3: "Whenever you gain life" (Ageless Entity), each gain on any
+        -- turn; the amount is "that much" (Target.thatMuchSlot).
+        TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger LifeDirection.Gained PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing) -> [other "Whenever you gain life" []]
         TriggerCondition.PlayerFacesDilemma PlayerRelation.You -> [other "Whenever you face a dilemma" []]
         TriggerCondition.PlayerExpends (PlayerExpends.MkPlayerExpends PlayerRelation.You n) -> [other ("Whenever you expend " <> show n) []]
         _ -> []

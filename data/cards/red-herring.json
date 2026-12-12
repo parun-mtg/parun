@@ -72,7 +72,7 @@
         }
       ],
       "name": "Red Herring",
-      "oracleText": "{1}{U}: Exchange Red Herring from your hand with a permanent you control on the battlefield or a spell you control on the stack. If that permanent or spell was the target of a spell or ability, change that target to Red Herring.",
+      "oracleText": "Haste\nThis creature attacks each combat if able.\n{2}, Sacrifice this creature: Draw a card.",
       "power": {
         "type": "Literal",
         "value": 2
