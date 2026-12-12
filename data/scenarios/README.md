@@ -204,7 +204,11 @@ subdirectory named for that spec.
   or melded permanent's cards each by name), `Seers`
   (the seats that may see an `object`'s face, in turn order: CR 400.2's hidden
   zones, CR 406.3's face-down exile, CR 708.5's face-down spells and
-  permanents, and CR 724.4's control of a player), `Witnessed` (the names of this turn's
+  permanents, and CR 724.4's control of a player), `DamageDealt` (this turn's
+  damage events, in order, each `[source, recipient, amount]`, a player by
+  seat label: CR 120.1), `Prevented` (this turn's preventions, in order, each
+  the list of `[source, recipient, amount]` shares it held: CR 615.13 makes one
+  prevention over several sources one entry), `Witnessed` (the names of this turn's
   cards a `player` was shown, in order: every reveal, and each look whose
   audience held the player, CR 701.20e and CR 724.4; and each ballot it showed
   them, CR 701.38a, as `"alice voted Hill Giant"` -- an object by its name as

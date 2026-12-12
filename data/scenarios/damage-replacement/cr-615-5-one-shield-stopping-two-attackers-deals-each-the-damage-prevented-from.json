@@ -48,7 +48,7 @@
     "step": "BeginningOfCombat"
   },
   "description": "CR 615.5 one shield stopping two attackers deals each the damage prevented from it",
-  "note": "Alice casts Comeuppance in bob's beginning of combat and bob attacks with Armored Wolf-Rider (4/6) and Catacomb Crocodile (3/7), unblocked. One shield covers both, and each creature is dealt its own prevented share (4 and 3, neither the 7 summed); alice takes none. The 'one prevention recorded, holding each share' assertion has no check kind and stays out; the shares are what it protects.",
+  "note": "Alice casts Comeuppance in bob's beginning of combat and bob attacks with Armored Wolf-Rider (4/6) and Catacomb Crocodile (3/7), unblocked. One shield covers both: one prevention is recorded holding each source's share (CR 615.13), each creature is dealt its own prevented share (4 and 3, neither the 7 summed), and alice takes none.",
   "timeline": [
     {
       "do": {
@@ -110,6 +110,52 @@
         "Life": {
           "life": 20,
           "player": "alice"
+        }
+      },
+      "player": "bob",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              [
+                "$wolf",
+                "alice",
+                4
+              ],
+              [
+                "$croc",
+                "alice",
+                3
+              ]
+            ]
+          ],
+          "of": "Prevented"
+        }
+      },
+      "player": "bob",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              "spell of $cu",
+              "$wolf",
+              4
+            ],
+            [
+              "spell of $cu",
+              "$croc",
+              3
+            ]
+          ],
+          "of": "DamageDealt"
         }
       },
       "player": "bob",

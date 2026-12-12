@@ -49,6 +49,7 @@ import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
+import qualified Parun.Engine.Event.Damage as Event.Damage
 import qualified Parun.Engine.Event.Trigger as Event.Trigger
 import qualified Parun.Engine.Filter as Engine.Filter
 import qualified Parun.Engine.Game as Game
@@ -109,7 +110,9 @@ import qualified Parun.Types.CountIs as CountIs
 import qualified Parun.Types.CounterKindFor as CounterKindFor
 import qualified Parun.Types.CountersAre as CountersAre
 import qualified Parun.Types.Crowned as Crowned
+import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageIs as DamageIs
+import qualified Parun.Types.DamagePrevented as DamagePrevented
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DefendersAre as DefendersAre
@@ -2636,6 +2639,14 @@ renderView gs asked viewIs =
       named = fmap (ReplyType.Text . Label.unwrap)
       needPlayer = maybe (failWith (Failure.MkCheckFailed Nothing (Check.View viewIs) (Text.pack "this view needs a player") Seq.empty)) resolvePlayer (ViewIs.player viewIs)
       needObject = maybe (failWith (Failure.MkCheckFailed Nothing (Check.View viewIs) (Text.pack "this view needs an object") Seq.empty)) (\x -> resolveObject x gs) (ViewIs.object viewIs)
+      turnEvents = Foldable.toList (TurnRegisters.events (GameState.turn gs))
+      -- A source dealing (or kept from dealing) an amount to a recipient.
+      share source recipient amount = do
+        from <- describeObject gs source
+        to <- case recipient of
+          Recipient.ToPlayer pid -> Label.unwrap <$> labelOf pid
+          _ -> maybe (pure (Text.pack (show recipient))) (describeObject gs) (Recipient.objectOf recipient)
+        pure (ReplyType.Array [ReplyType.Text from, ReplyType.Text to, ReplyType.Number (toInteger amount)])
    in case ViewIs.view viewIs of
         View.Stack -> texts (describeAll gs (TurnRegisters.stack (GameState.turn gs)))
         View.Step -> pure (ReplyType.Text (Text.pack (Codec.Phase.flatName (TurnRegisters.phase (GameState.turn gs)))))
@@ -2733,6 +2744,19 @@ renderView gs asked viewIs =
           let turn = TurnRegisters.turnNumber (GameState.turn gs)
               row (_, _, decider, kind) = ReplyType.Array [maybe ReplyType.Null (ReplyType.Text . Label.unwrap) decider, ReplyType.Text kind]
           pure . ReplyType.Array . fmap row . filter (\(within, at, _, _) -> within == nesting && at == turn) . Foldable.toList =<< State.gets promptsAsked
+        View.DamageDealt -> do
+          rows <- mapM (\de -> share (DamageEvent.source de) (DamageEvent.target de) (DamageEvent.amount de)) (Maybe.mapMaybe (Event.Damage.damageOf . LoggedEvent.event) turnEvents)
+          pure (ReplyType.Array rows)
+        View.Prevented -> do
+          let prevented logged = case LoggedEvent.event logged of
+                GameEvent.DamagePrevented p -> Just p
+                _ -> Nothing
+              shares p = sequence $ do
+                (source, byRecipient) <- Map.toAscList (DamagePrevented.amounts p)
+                (recipient, amount) <- Map.toAscList byRecipient
+                pure (share source recipient amount)
+          rows <- mapM shares (Maybe.mapMaybe prevented turnEvents)
+          pure (ReplyType.Array (fmap ReplyType.Array rows))
         View.Witnessed -> do
           pid <- needPlayer
           let nameOf snapshot = Text.intercalate (Text.pack " // ") (fmap CardName.unwrap (Set.toAscList (ProjectedCharacteristics.names snapshot)))
@@ -2759,7 +2783,7 @@ renderView gs asked viewIs =
                 GameEvent.ChoseSecretly c -> secretly " secretly chose " (ChoseSecretly.choice c)
                 GameEvent.ChoiceRevealed c -> secretly " revealed " c
                 _ -> pure []
-          texts (concat <$> mapM shown (filter (\logged -> Visibility.witnessed pid logged == Visibility.Type.Visible) (Foldable.toList (TurnRegisters.events (GameState.turn gs)))))
+          texts (concat <$> mapM shown (filter (\logged -> Visibility.witnessed pid logged == Visibility.Type.Visible) turnEvents))
 
 -- | A value as its codec writes it, for a View to compare.
 encoded :: Codec.Codec a -> a -> ReplyType.Reply
