@@ -22,6 +22,7 @@ import qualified Parun.Codec.ManaType as ManaType
 import qualified Parun.Codec.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Codec.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Codec.MoveThisFrom as MoveThisFrom
+import qualified Parun.Codec.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Codec.ReturnPermanents as ReturnPermanents
 import qualified Parun.Codec.Sacrifice as Sacrifice
 import qualified Parun.Codec.SubtypeFamily as SubtypeFamily
@@ -103,7 +104,7 @@ codec keywordCodec =
       Arm.payload "RevealCardsFromHand" (CardsFromHand.codec keywordCodec) CostComponent.RevealCardsFromHand (\x -> case x of CostComponent.RevealCardsFromHand y -> Just y; _ -> Nothing),
       Arm.payload "Behold" (Behold.codec keywordCodec) CostComponent.Behold (\x -> case x of CostComponent.Behold y -> Just y; _ -> Nothing),
       Arm.payload "BeholdAndExile" (Filter.codec keywordCodec) CostComponent.BeholdAndExile (\x -> case x of CostComponent.BeholdAndExile y -> Just y; _ -> Nothing),
-      Arm.payload "MillCards" Common.natural CostComponent.MillCards (\x -> case x of CostComponent.MillCards y -> Just y; _ -> Nothing),
+      Arm.payload "MoveTopOfLibrary" MoveTopOfLibrary.codec CostComponent.MoveTopOfLibrary (\x -> case x of CostComponent.MoveTopOfLibrary y -> Just y; _ -> Nothing),
       Arm.payload "RevealTopOfLibrary" Common.natural CostComponent.RevealTopOfLibrary (\x -> case x of CostComponent.RevealTopOfLibrary y -> Just y; _ -> Nothing),
       Arm.nullary "RevealSecretChoice" CostComponent.RevealSecretChoice,
       Arm.payload "ChooseOpponent" Gift.codec CostComponent.ChooseOpponent (\x -> case x of CostComponent.ChooseOpponent y -> Just y; _ -> Nothing),
@@ -159,7 +160,7 @@ tagOf x = case x of
   CostComponent.RevealCardsFromHand {} -> "RevealCardsFromHand"
   CostComponent.Behold {} -> "Behold"
   CostComponent.BeholdAndExile {} -> "BeholdAndExile"
-  CostComponent.MillCards {} -> "MillCards"
+  CostComponent.MoveTopOfLibrary {} -> "MoveTopOfLibrary"
   CostComponent.RevealTopOfLibrary {} -> "RevealTopOfLibrary"
   CostComponent.RevealSecretChoice {} -> "RevealSecretChoice"
   CostComponent.ChooseOpponent {} -> "ChooseOpponent"

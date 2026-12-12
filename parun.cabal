@@ -1397,6 +1397,7 @@ library
     Parun.Codec.MoveManaSpec
     Parun.Codec.MoveSpec
     Parun.Codec.MoveThisFrom
+    Parun.Codec.MoveTopOfLibrary
     Parun.Codec.MoveToZone
     Parun.Codec.MoveToZoneSpec
     Parun.Codec.MulliganDecision
@@ -3436,6 +3437,7 @@ library
     Parun.Types.MoveMana
     Parun.Types.MoveSpread
     Parun.Types.MoveThisFrom
+    Parun.Types.MoveTopOfLibrary
     Parun.Types.MoveToZone
     Parun.Types.MulliganDecision
     Parun.Types.MulliganDeclared

@@ -2304,7 +2304,7 @@ costComponentChildren c component = case component of
   CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand n criterion sharing) -> fmap CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand <$> objectCountChildren c n <*> costFilter c criterion <*> pure sharing)
   CostComponent.Behold (Behold.MkBehold n criterion chosen zone) -> fmap CostComponent.Behold ((\f -> Behold.MkBehold n f chosen zone) <$> costFilter c criterion)
   CostComponent.BeholdAndExile criterion -> CostComponent.BeholdAndExile <$> costFilter c criterion
-  CostComponent.MillCards _ -> pure component
+  CostComponent.MoveTopOfLibrary _ -> pure component
   CostComponent.RevealTopOfLibrary _ -> pure component
   CostComponent.RevealSecretChoice -> pure component
   CostComponent.ChooseOpponent _ -> pure component

@@ -111,6 +111,6 @@ loyaltyAmountOf component = case component of
   CostComponent.RevealCardsFromHand _ -> Nothing
   CostComponent.Behold _ -> Nothing
   CostComponent.BeholdAndExile _ -> Nothing
-  CostComponent.MillCards _ -> Nothing
+  CostComponent.MoveTopOfLibrary _ -> Nothing
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
