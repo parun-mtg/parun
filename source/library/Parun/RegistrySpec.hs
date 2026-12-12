@@ -391,7 +391,7 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       whole <- Registry.cards registry
       characteristics <- Registry.characteristics registry
       Monad.forM_ filters $ \f -> do
-        Spec.assertBool s (Engine.Filter.readsTypeLineOnly f) ("judged by type line: " <> show f)
+        Spec.assertBool s (Engine.Filter.readsCharacteristicsOnly f) ("judged by characteristics: " <> show f)
         Spec.assertEqWith s (show f) (names f characteristics) (names f whole)
       Spec.assertEqWith s "no abilities read" (fmap (concatMap (concatMap Face.activatedAbilities . NonEmpty.toList . Card.Type.faces)) characteristics) (Right [])
 

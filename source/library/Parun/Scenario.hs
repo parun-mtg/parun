@@ -267,7 +267,7 @@ data Halt
   | Enumerating Depth
 
 -- | How far each card of an enumerated reference is read: whole
--- (Registry.cards), or as far as a judgment by type line reads
+-- (Registry.cards), or as far as its characteristics
 -- (Registry.characteristics).
 data Depth
   = Whole
@@ -1199,7 +1199,7 @@ answerDedicated decider asked =
         -- CR 108.1: the interpreter's question, answered from the reference.
         Prompt.Type.LookUpCard name -> lookUp name
         Prompt.Type.ReferenceCards predicate amount -> fmap (Interpreter.referenceCards gs predicate amount) (referenceWhole Whole)
-        Prompt.Type.ReferenceNames reading predicate -> fmap (Interpreter.referenceNames gs reading predicate) (referenceWhole (if Engine.Filter.readsTypeLineOnly predicate then Characteristics else Whole))
+        Prompt.Type.ReferenceNames reading predicate -> fmap (Interpreter.referenceNames gs reading predicate) (referenceWhole (if Engine.Filter.readsCharacteristicsOnly predicate then Characteristics else Whole))
         -- CR 724.6: keyed on the conceding player, whom no one decides for.
         -- Taken at the question asked where the player would act at
         -- priority, as theirs or as Grand Melee's player without it (CR

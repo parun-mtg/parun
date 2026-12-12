@@ -2374,11 +2374,11 @@ readsProducer predicate = case predicate of
 -- filter, so a card read that far (Parun.Codec.Card.decodeCharacteristics)
 -- answers it as the whole card does: CR 612.7's "nonlegendary creature card".
 -- Any other atom answers False, which reads the whole card.
-readsTypeLineOnly :: Filter.Filter keyword -> Bool
-readsTypeLineOnly predicate = case predicate of
-  Filter.And fs -> all readsTypeLineOnly fs
-  Filter.Or fs -> all readsTypeLineOnly fs
-  Filter.Not f -> readsTypeLineOnly f
+readsCharacteristicsOnly :: Filter.Filter keyword -> Bool
+readsCharacteristicsOnly predicate = case predicate of
+  Filter.And fs -> all readsCharacteristicsOnly fs
+  Filter.Or fs -> all readsCharacteristicsOnly fs
+  Filter.Not f -> readsCharacteristicsOnly f
   Filter.HasCardType _ -> True
   Filter.HasSupertype _ -> True
   Filter.HasSubtype _ -> True

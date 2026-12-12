@@ -51,10 +51,10 @@ fields project = do
   synthetic <- Fields.defaulted "synthetic" False Common.boolean (Card.synthetic . project)
   pure Card.MkCard {Card.layout = layout, Card.faces = faces, Card.synthetic = synthetic}
 
--- | CR 108.1: a card as far as the reference's type-line judgments read it
--- (Parun.Engine.Filter.readsTypeLineOnly): each face decoded from
--- 'characteristicKeys' alone, so it has none of its abilities. Decode only: no
--- card is written this way.
+-- | CR 108.1: a card as far as a judgment of the reference by its
+-- characteristics reads it (Parun.Engine.Filter.readsCharacteristicsOnly):
+-- each face decoded from 'characteristicKeys' alone, so it has none of its
+-- abilities. Decode only: no card is written this way.
 decodeCharacteristics :: Value.Value -> Either Text.Text Card.Card
 decodeCharacteristics value = do
   ps <- Common.asObject value

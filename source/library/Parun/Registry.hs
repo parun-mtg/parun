@@ -68,10 +68,11 @@ data Registry m = MkRegistry
     -- | Every card of the Oracle card reference the pool holds, once each. A
     -- synthetic test fixture is in the pool without being such a card.
     cards :: m (Either InvalidCorpus.InvalidCorpus [Card.Card]),
-    -- | `cards`, each read only as far as a judgment by its type line reads it
+    -- | `cards`, each read only as far as its characteristics
     -- (Parun.Codec.Card.decodeCharacteristics), for a question
-    -- Parun.Engine.Filter.readsTypeLineOnly says it answers: CR 612.7's, which
-    -- reads every card. A registry with no cheaper reading answers `cards`.
+    -- Parun.Engine.Filter.readsCharacteristicsOnly says they answer: CR
+    -- 612.7's, which reads every card. A registry with no cheaper reading
+    -- answers `cards`.
     characteristics :: m (Either InvalidCorpus.InvalidCorpus [Card.Card]),
     -- | The pool's cards' printings, which a deck list naming a printing
     -- reads (#4118). Data rather than a lookup in m: the table is read whole
