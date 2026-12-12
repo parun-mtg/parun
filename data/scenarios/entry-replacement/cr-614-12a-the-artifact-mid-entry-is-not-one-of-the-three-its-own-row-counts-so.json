@@ -1,0 +1,119 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "p1",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "p2",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "p3",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "p4",
+            "ready": true
+          },
+          {
+            "card": "Bonesplitter",
+            "label": "b0",
+            "ready": true
+          },
+          {
+            "card": "Bonesplitter",
+            "label": "b1",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Synthetic Magnetic Lockdown",
+            "label": "lock",
+            "ready": true
+          },
+          {
+            "card": "Conjurer's Bauble",
+            "label": "bauble",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 614.12a the artifact mid-entry is not one of the three its own row counts, so it enters untapped",
+  "final": [
+    {
+      "Count": {
+        "card": "Conjurer's Bauble",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Tapped": {
+        "object": "Conjurer's Bauble",
+        "tapped": false
+      }
+    }
+  ],
+  "note": "Synthetic Magnetic Lockdown (no printing carries a duration-bounded entry row with an \"if you control\" clause). alice controls two Bonesplitters: as the Bauble enters she controls two artifacts, three only for a reading that counts the permanent mid-entry. The same board with a third Bonesplitter is the twin.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$p1",
+            "$p2",
+            "$p3",
+            null
+          ],
+          "object": "$lock"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$p4"
+          ],
+          "object": "$bauble"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "l1",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "l2",
+            "ready": true
+          },
+          {
+            "card": "Vorinclex, Monstrous Raider",
+            "label": "vorinclex",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Sage of Shaila's Claim",
+            "label": "c",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      },
+      {
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 614.1 alice's own three energy are doubled to six",
+  "final": [
+    {
+      "PlayerCounters": {
+        "count": 6,
+        "kind": "Energy",
+        "player": "alice"
+      }
+    },
+    {
+      "PlayerCounters": {
+        "count": 0,
+        "kind": "Energy",
+        "player": "bob"
+      }
+    }
+  ],
+  "note": "Three seats, so the praetor's controller can be a third party to the placement (CR 122.6a: the one putting the counters is the object's controller). Sage of Shaila's Claim gives alice three energy; her Vorinclex doubles them (CR 122.6a).",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$l1",
+            "$l2"
+          ],
+          "object": "$c"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

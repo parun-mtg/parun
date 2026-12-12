@@ -1,0 +1,110 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Vorinclex, Monstrous Raider",
+            "label": "vorinclex",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "l1",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "l2",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "l3",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Ichor Rats",
+            "label": "c",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 107.1a bob's Ichor Rats poisons nobody: half of one is zero",
+  "final": [
+    {
+      "PlayerCounters": {
+        "count": 0,
+        "kind": "Poison",
+        "player": "alice"
+      }
+    },
+    {
+      "PlayerCounters": {
+        "count": 0,
+        "kind": "Poison",
+        "player": "bob"
+      }
+    },
+    {
+      "PlayerCounters": {
+        "count": 0,
+        "kind": "Poison",
+        "player": "carol"
+      }
+    },
+    {
+      "Count": {
+        "card": "Ichor Rats",
+        "count": 1,
+        "player": "bob",
+        "zone": "Battlefield"
+      }
+    }
+  ],
+  "note": "Three seats, so the praetor's controller can be a third party to the placement (CR 122.6a: the one putting the counters is the object's controller). bob puts all three counters under alice's Vorinclex, so each is halved to zero (CR 614.1a: removed, not resized); the Rats still enter and the trigger still resolves.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$l1",
+            "$l2",
+            "$l3"
+          ],
+          "object": "$c"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
