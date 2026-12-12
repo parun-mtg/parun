@@ -95,8 +95,8 @@
         "battlefield": [],
         "hand": [
           {
-            "card": "Hill Giant",
-            "label": "giant"
+            "card": "Konda, Lord of Eiganjo",
+            "label": "konda"
           }
         ],
         "library": [
@@ -137,7 +137,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 603.2 / 608.2 Iwamori of the Open Fist lets each opponent put a legendary creature card from their hand onto the battlefield",
-  "note": "Bob holds Isamaru and a Grizzly Bears, carol only a Hill Giant: bob puts Isamaru in and keeps the Bears, carol has nothing legal.",
+  "note": "Bob holds Isamaru and a Grizzly Bears, carol Konda: bob puts Isamaru in and keeps the Bears; carol declines, and is not asked to pick a card for it.",
   "timeline": [
     {
       "do": {
@@ -206,7 +206,7 @@
     {
       "check": {
         "Count": {
-          "card": "Hill Giant",
+          "card": "Konda, Lord of Eiganjo",
           "count": 1,
           "player": "carol",
           "zone": "Hand"

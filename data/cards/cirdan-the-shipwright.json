@@ -103,70 +103,52 @@
                   {
                     "effects": [
                       {
-                        "type": "ForEach",
+                        "type": "MoveToZone",
                         "value": {
-                          "body": [
-                            {
-                              "type": "MoveToZone",
-                              "value": {
-                                "ref": {
-                                  "type": "ChosenCardInHand",
-                                  "value": {
-                                    "filter": {
-                                      "type": "Or",
-                                      "value": [
-                                        {
-                                          "type": "HasCardType",
-                                          "value": "Artifact"
-                                        },
-                                        {
-                                          "type": "HasCardType",
-                                          "value": "Battle"
-                                        },
-                                        {
-                                          "type": "HasCardType",
-                                          "value": "Creature"
-                                        },
-                                        {
-                                          "type": "HasCardType",
-                                          "value": "Enchantment"
-                                        },
-                                        {
-                                          "type": "HasCardType",
-                                          "value": "Land"
-                                        },
-                                        {
-                                          "type": "HasCardType",
-                                          "value": "Planeswalker"
-                                        }
-                                      ]
-                                    },
-                                    "player": {
-                                      "type": "InSlot",
-                                      "value": "player"
-                                    }
-                                  }
-                                },
-                                "riders": {
-                                  "under": {
-                                    "type": "Owner"
-                                  }
-                                },
-                                "zone": "Battlefield"
-                              }
-                            }
-                          ],
-                          "individually": true,
                           "ref": {
-                            "type": "Players",
+                            "type": "ChosenCardInHand",
                             "value": {
-                              "players": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Artifact"
+                                  },
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Battle"
+                                  },
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Enchantment"
+                                  },
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Land"
+                                  },
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Planeswalker"
+                                  }
+                                ]
+                              },
+                              "player": {
                                 "type": "EachInSlot",
                                 "value": "thoseWhoMay"
                               }
                             }
                           },
-                          "slot": "player"
+                          "riders": {
+                            "under": {
+                              "type": "Owner"
+                            }
+                          },
+                          "zone": "Battlefield"
                         }
                       }
                     ],

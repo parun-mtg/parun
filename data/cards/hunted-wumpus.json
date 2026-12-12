@@ -37,45 +37,27 @@
                   {
                     "effects": [
                       {
-                        "type": "ForEach",
+                        "type": "MoveToZone",
                         "value": {
-                          "body": [
-                            {
-                              "type": "MoveToZone",
-                              "value": {
-                                "ref": {
-                                  "type": "ChosenCardInHand",
-                                  "value": {
-                                    "filter": {
-                                      "type": "HasCardType",
-                                      "value": "Creature"
-                                    },
-                                    "player": {
-                                      "type": "InSlot",
-                                      "value": "player"
-                                    }
-                                  }
-                                },
-                                "riders": {
-                                  "under": {
-                                    "type": "Owner"
-                                  }
-                                },
-                                "zone": "Battlefield"
-                              }
-                            }
-                          ],
-                          "individually": true,
                           "ref": {
-                            "type": "Players",
+                            "type": "ChosenCardInHand",
                             "value": {
-                              "players": {
+                              "filter": {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              },
+                              "player": {
                                 "type": "EachInSlot",
                                 "value": "thoseWhoMay"
                               }
                             }
                           },
-                          "slot": "player"
+                          "riders": {
+                            "under": {
+                              "type": "Owner"
+                            }
+                          },
+                          "zone": "Battlefield"
                         }
                       }
                     ],
