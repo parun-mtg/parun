@@ -112,8 +112,26 @@
                             "value": "Bottom"
                           },
                           "ref": {
-                            "type": "InSlot",
-                            "value": "revealed"
+                            "type": "EachCardFromAmong",
+                            "value": {
+                              "filter": {
+                                "type": "Not",
+                                "value": {
+                                  "type": "Or",
+                                  "value": [
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Creature"
+                                    },
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Planeswalker"
+                                    }
+                                  ]
+                                }
+                              },
+                              "slot": "revealed"
+                            }
                           },
                           "zone": "Library"
                         }

@@ -46,9 +46,9 @@
               {
                 "effects": [
                   {
-                    "type": "MoveToZone",
+                    "type": "BindObjects",
                     "value": {
-                      "ref": {
+                      "objects": {
                         "type": "ChosenCardFromAmong",
                         "value": {
                           "chooser": {
@@ -62,6 +62,16 @@
                           "slot": "revealed"
                         }
                       },
+                      "slot": "chosen"
+                    }
+                  },
+                  {
+                    "type": "MoveToZone",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "chosen"
+                      },
                       "zone": "Battlefield"
                     }
                   }
@@ -73,8 +83,17 @@
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
-                        "type": "InSlot",
-                        "value": "revealed"
+                        "type": "EachCardFromAmong",
+                        "value": {
+                          "filter": {
+                            "type": "Not",
+                            "value": {
+                              "type": "IsBound",
+                              "value": "chosen"
+                            }
+                          },
+                          "slot": "revealed"
+                        }
                       },
                       "zone": "Graveyard"
                     }
