@@ -10,6 +10,7 @@ import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Zone as Zone
@@ -56,6 +57,10 @@ data SpellWasCast = MkSpellWasCast
     lapsedGrants :: Set.Set Condition.Condition,
     -- | CR 607.2a: the card's link to the object that exiled it, as CR 601.2a
     -- moved it out of exile, for `zone`'s reason (Parun.Types.LandPlayed.exiledWith).
-    exiledWith :: Maybe ExileLink.ExileLink
+    exiledWith :: Maybe ExileLink.ExileLink,
+    -- | CR 601.2c's object targets, as they stood when announced, for
+    -- `characteristics`' reason -- Head of the Class's "the first spell you
+    -- cast ... that targets a creature" (Parun.Types.CostModifier.onlyNth).
+    targets :: [ObjectSnapshot.ObjectSnapshot]
   }
   deriving (Eq, Ord, Show)

@@ -191,7 +191,7 @@ plot perform pid oid printed = do
     exiled <- Event.changeZoneReturning (ManaAbilityPerformer.settle perform) oid Zone.Exile
     -- The payment names the card by `oid`, as `before` -- the board its X and
     -- its gates are read against -- knows it.
-    announced <- Cost.announceReductions pid oid before cost adjustments
+    announced <- Cost.announceReductions Nothing 0 pid oid before cost adjustments
     paid <- Cost.payAction perform before (PaymentSubject.ForNeither ManaNarrowing.none) 0 pid oid (Cost.totalWith announced cost)
     case paid of
       Nothing -> State.put before

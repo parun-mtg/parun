@@ -837,7 +837,7 @@ payableCountedAtGiven modes board sources x extra spending narrowing (MkProposal
       askWith adjustments aiming =
         let totalled = Cost.plusComponents adjustments substituted
             slots = Binding.withAnnouncedTargets aiming
-            totals m = fmap (\(resolved, total) -> assisted (Cost.confineX (xConfinement here oid gs) confinedX resolved m total)) (Cost.resolvedTotals adjustments m)
+            totals m = fmap (assisted . snd) (Cost.resolvedTotals (xConfinement here oid gs) confinedX adjustments m)
          in Cost.canPaySomeCompletionGiven slots subject spending costClauses sources board pid oid totals (Cost.manaSubstitutions spell (Cost.Type.components totalled) slots pid oid gs) totalled gs
       -- The adjustments with nothing aimed at, which are the adjustments under
       -- EVERY aiming unless they read the targets (readsTargets below), so the
@@ -5054,7 +5054,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                       -- 2026-10-24, no hit, so no announcement here has a
                       -- choice the confinement could change.
                       confinement = xConfinement announcedHere sid announcedBoard
-                      routeTotals mana = concatMap (\g -> fmap (\(resolved, total) -> Cost.confineX confinement (Maybe.fromMaybe 0 mAmount) resolved mana total) (Cost.resolvedTotals g mana)) aimedGathers
+                      routeTotals mana = concatMap (\g -> fmap snd (Cost.resolvedTotals confinement (Maybe.fromMaybe 0 mAmount) g mana)) aimedGathers
                   let totalledCost = Cost.plusComponents gathered announcedAtX
                       assistedTotal = Cost.assistable announcedSpell (PaymentSubject.Casting sid chosenNarrowing) pid sid announcedBoard
                   (announcedCost, phyrexianLifePaid) <- Cost.announce (PaymentSubject.Casting sid chosenNarrowing) chosenSpending pid sid (Cost.substitutedManas (Cost.manaSubstitutions announcedSpell (Cost.Type.components totalledCost) Map.empty pid sid announcedBoard) (fmap assistedTotal . routeTotals)) totalledCost
@@ -5193,7 +5193,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                           pricedGs <- State.get
                           -- CR 601.2c's targets are fixed by now, so an adjustment
                           -- reading them (Bury in Books, Hinata) is asked here.
-                          adjustments <- Cost.announceReductions pid sid pricedGs announcedCost (CostAdjustments.Engine.plusReductions chosenReductions (Cost.spellAdjustments (Cost.asSpellProjected pid sid pricedGs) (Cost.announcedRecords announcedCost) chosen pid sid pricedGs))
+                          adjustments <- Cost.announceReductions confinement (Maybe.fromMaybe 0 mAmount) pid sid pricedGs announcedCost (CostAdjustments.Engine.plusReductions chosenReductions (Cost.spellAdjustments (Cost.asSpellProjected pid sid pricedGs) (Cost.announcedRecords announcedCost) chosen pid sid pricedGs))
                           -- CR 601.2f's "plus all additional costs", gathered NOW
                           -- that the targets are fixed, where `gathered` at CR
                           -- 601.2b above could not see them: a component read off
@@ -5411,7 +5411,12 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- this spell" quantities read, once the cast is
                               -- finished.
                               State.modify' (fileCastBoard sid)
-                              State.modify' (\g -> let pc = Projection.project sid g in Event.recordEvent (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast pid sid pc castFrom (Object.castUsing =<< Game.lookupObject sid g) (maybe Map.empty Object.paidCosts (Game.lookupObject sid g)) (Projection.lapsedGrantsOf (Projection.fullView g) pc sid g) (exileLinkLeaving oid before))) g)
+                              -- CR 601.2c's object targets, snapshotted off
+                              -- `pricedGs`, the board they were fixed on, so a cost
+                              -- that sacrificed one still leaves it recorded as it
+                              -- was (ActivationRestriction.logActivation's posture).
+                              let aimedAt = Maybe.mapMaybe (\target -> Projection.objectSnapshot target pricedGs) (Set.toList (Set.fromList (concatMap (Maybe.mapMaybe Recipient.objectOf . Set.toList) (Map.elems chosen))))
+                              State.modify' (\g -> let pc = Projection.project sid g in Event.recordEvent (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast pid sid pc castFrom (Object.castUsing =<< Game.lookupObject sid g) (maybe Map.empty Object.paidCosts (Game.lookupObject sid g)) (Projection.lapsedGrantsOf (Projection.fullView g) pc sid g) (exileLinkLeaving oid before) aimedAt)) g)
                               -- CR 611.2a: the durations this cast ends (Soul
                               -- Sculptor's), off the spell as it became cast.
                               State.modify' (Expiry.sweep (Expiry.Cast oid sid))

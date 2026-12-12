@@ -295,7 +295,7 @@ turnFaceUp perform pid procedure oid = do
           pure (List.find ((== answer) . Cost.untagged) offered)
       Monad.forM_ chosen $ \cost -> do
         let (adjustments, adjusted) = turnUpCost procedure pid oid cost before
-        announced <- Cost.announceReductions pid oid before adjusted adjustments
+        announced <- Cost.announceReductions Nothing 0 pid oid before adjusted adjustments
         paid <- Cost.payAction perform before (PaymentSubject.TurningFaceUp oid procedure ManaNarrowing.none) 0 pid oid (Cost.totalWith announced adjusted)
         -- The PRINTED cost rides the proposed event, since CR 702.37b's
         -- megamorph row compares it against the card's; the X rides beside it,

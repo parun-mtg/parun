@@ -102,6 +102,7 @@ import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.StoredKind as StoredKind
 import qualified Parun.Types.Timestamp as Timestamp
@@ -828,6 +829,7 @@ namedByRelation oid gs =
         || any (any (spentActivationNames oid) . Map.keys) (Map.elems (TurnRegisters.activatedThisTurn (GameState.turn gs)))
         || any (any (spentActivationNames oid) . Map.keys . Object.activatedOnce) (Map.elems (GameState.objects gs))
         || any (activationNames oid) (TurnRegisters.activationsThisTurn (GameState.turn gs))
+        || any (castTargetNames oid . LoggedEvent.event) (TurnRegisters.events (GameState.turn gs))
         || any (rollNames oid) (TurnRegisters.rollsThisTurn (GameState.turn gs))
         -- CR 807.4b: each parked Grand Melee turn's own, as the fields above.
         || any (keyed . TurnRegisters.activatedThisTurn) parked
@@ -845,6 +847,7 @@ namedByRelation oid gs =
           )
         || any (any (any (spentActivationNames oid) . Map.keys) . Map.elems . TurnRegisters.activatedThisTurn) parked
         || any (any (activationNames oid) . TurnRegisters.activationsThisTurn) parked
+        || any (any (castTargetNames oid . LoggedEvent.event) . TurnRegisters.events) parked
         || any (any (rollNames oid) . TurnRegisters.rollsThisTurn) parked
         || any (any (attackedLastTurnNames oid) . Game.attacksInOwnLastTurn gs) (GameState.seating gs)
         || any (any (declaredEarlierNames oid . LoggedEvent.event) . declaredBeforeThisTurn gs) (GameState.seating gs)
@@ -930,6 +933,13 @@ activationNames :: ObjectId.ObjectId -> PastActivation.PastActivation -> Bool
 activationNames oid entry = case entry of
   PastActivation.MkPastActivation _activator source _ability _kind targets _loggedAt ->
     any (\snapshot -> ObjectSnapshot.object snapshot == oid) (source : targets)
+
+-- Whether a CR 601.2i cast this turn names this object among its recorded
+-- targets (SpellWasCast.targets), activationNames' twin.
+castTargetNames :: ObjectId.ObjectId -> GameEvent.GameEvent -> Bool
+castTargetNames oid event = case event of
+  GameEvent.SpellCast cast -> any (\snapshot -> ObjectSnapshot.object snapshot == oid) (SpellWasCast.targets cast)
+  _ -> False
 
 -- Whether a roll an ability made this turn (CR 706.1) names this object, as
 -- the ability's source or its object on the stack. Positional for

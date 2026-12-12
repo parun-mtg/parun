@@ -20,6 +20,7 @@ import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SpellWasCast as SpellWasCast
@@ -40,11 +41,24 @@ spec s = Spec.describe s "Parun.Codec.SpellWasCast" $ do
             SpellWasCast.castUsing = Just Keyword.JumpStart,
             SpellWasCast.paidCosts = Map.singleton (Keyword.Offspring (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) (Map.singleton (KeywordInstance.Own 1) 1),
             SpellWasCast.lapsedGrants = Set.singleton (Condition.Compares (Compares.MkCompares (Quantity.Literal 3) Comparison.AtLeast (Quantity.Literal 5))),
-            SpellWasCast.exiledWith = Just ExileLink.MkExileLink {ExileLink.source = ObjectId.MkObjectId 3, ExileLink.ability = Nothing, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Nothing, ExileLink.tokens = Set.empty}
+            SpellWasCast.exiledWith = Just ExileLink.MkExileLink {ExileLink.source = ObjectId.MkObjectId 3, ExileLink.ability = Nothing, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Nothing, ExileLink.tokens = Set.empty},
+            SpellWasCast.targets =
+              [ ObjectSnapshot.MkObjectSnapshot
+                  { ObjectSnapshot.object = ObjectId.MkObjectId 4,
+                    ObjectSnapshot.characteristics = ProjectedCharacteristicsSpec.testCharacteristics,
+                    ObjectSnapshot.controller = Just (PlayerId.MkPlayerId 1),
+                    ObjectSnapshot.owner = PlayerId.MkPlayerId 1,
+                    ObjectSnapshot.zone = Zone.Battlefield,
+                    ObjectSnapshot.home = Zone.Battlefield,
+                    ObjectSnapshot.lapsedGrants = Set.empty
+                  }
+              ]
           }
       )
       ( "{\"player\":0,\"spell\":7,\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
-          <> ",\"zone\":\"Hand\",\"castUsing\":{\"type\":\"JumpStart\"},\"paidCosts\":[{\"key\":{\"type\":\"Offspring\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}},\"value\":[{\"key\":{\"type\":\"Own\",\"value\":1},\"value\":1}]}],\"lapsedGrants\":[{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":3},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":5}}}],\"exiledWith\":{\"source\":3}}"
+          <> ",\"zone\":\"Hand\",\"castUsing\":{\"type\":\"JumpStart\"},\"paidCosts\":[{\"key\":{\"type\":\"Offspring\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}},\"value\":[{\"key\":{\"type\":\"Own\",\"value\":1},\"value\":1}]}],\"lapsedGrants\":[{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":3},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":5}}}],\"exiledWith\":{\"source\":3},\"targets\":[{\"object\":4,\"characteristics\":"
+          <> ProjectedCharacteristicsSpec.testCharacteristicsJson
+          <> ",\"controller\":1,\"owner\":1,\"zone\":\"Battlefield\"}]}"
       )
   Spec.it s "has a schema" $ Common.assertHasSchema s SpellWasCast.codec

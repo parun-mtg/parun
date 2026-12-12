@@ -1818,9 +1818,15 @@ adjustmentResolutions adjustments =
 -- reaches, DEDUPLICATED by that total and CHEAPEST FIRST (CR 202.3's mana value is
 -- the key, through Quantity.symbolValue).
 --
--- Deduplicated because a fold's only observable IS the total -- applyAdjustments
--- answers a cost and nothing else -- so two orders reaching one total are one
--- outcome, and offering both would be a prompt with nothing to ask.
+-- The total is CR 601.2h's CONFINED one (`confineX`, given the confinement and
+-- the X): two orders a floor brings to one total can still leave different
+-- amounts on a confined X -- Trinisphere, Aang, Master of Elements and Head of
+-- the Class on Consume Spirit leave {2}{B} or {3} -- and that difference is the
+-- payer's to choose. With no confinement it is applyAdjustments' total.
+--
+-- Deduplicated because that total is all an order changes -- applyAdjustments
+-- answers a cost and `confineX` splits it -- so two orders reaching one total are
+-- one outcome, and offering both would be a prompt with nothing to ask.
 --
 -- ONE entry, with no permutation enumerated at all, wherever every reduction states
 -- the SAME RESTRICTIONS -- the same floor and the same answer to CR 101.1's
@@ -1841,8 +1847,8 @@ adjustmentResolutions adjustments =
 -- The search branches over DISTINCT remaining reductions, so two copies of one
 -- reducer cost nothing, and the uniform-restriction prune ends every tail; what is
 -- left to enumerate is the interleaving of reductions that genuinely differ.
-reductionOrders :: CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> NonEmpty.NonEmpty (CostAdjustments.CostAdjustments, ManaCost.ManaCost)
-reductionOrders adjustments manaCost =
+reductionOrders :: Maybe ManaSymbol.ManaSymbol -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> NonEmpty.NonEmpty (CostAdjustments.CostAdjustments, ManaCost.ManaCost)
+reductionOrders confinement x adjustments manaCost =
   let restrictionsOf r = (AppliedReduction.atLeast r, AppliedReduction.reducesOnly r)
       uniform rs = case fmap restrictionsOf rs of
         [] -> True
@@ -1853,7 +1859,7 @@ reductionOrders adjustments manaCost =
           else concatMap (\r -> fmap (r :) (orders (List.delete r rs))) (ListUtils.nubOrd rs)
       withTotal order =
         let reordered = adjustments {CostAdjustments.reductions = order}
-         in (reordered, CostAdjustments.Engine.applyAdjustments reordered manaCost)
+         in (reordered, confineX confinement x reordered manaCost (CostAdjustments.Engine.applyAdjustments reordered manaCost))
       manaValue (_, ManaCost.MkManaCost symbols) = sum (fmap Quantity.symbolValue symbols)
       candidates = List.sortOn manaValue (fmap withTotal (orders (CostAdjustments.reductions adjustments)))
    in case ListUtils.nubOrdOn snd candidates of
@@ -1861,7 +1867,7 @@ reductionOrders adjustments manaCost =
         -- Unreachable: `orders` answers at least one order for every list, the
         -- empty one included, so the deduplication has something to keep. Left
         -- rather than made partial, and the answer is the unreordered fold.
-        [] -> (adjustments, CostAdjustments.Engine.applyAdjustments adjustments manaCost) :| []
+        [] -> (adjustments, confineX confinement x adjustments manaCost (CostAdjustments.Engine.applyAdjustments adjustments manaCost)) :| []
 
 -- The same totalling over adjustments the CALLER already has, which is what CR
 -- 118.7e's prompt needs: `announceReductions`' answers have to reach
@@ -1908,15 +1914,16 @@ plusComponents adjustments cost =
 -- reaches, and a caller asks `any` of them. Takes the ADJUSTMENTS rather than
 -- gathering them, so the two moments CR 601.2f reaches share one totalling.
 totalManas :: CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> [ManaCost.ManaCost]
-totalManas adjustments = fmap (fmap snd) (resolvedTotals adjustments)
+totalManas adjustments = fmap (fmap snd) (resolvedTotals Nothing 0 adjustments)
 
 -- `totalManas` with each total paired with the adjustments that reached it: CR
 -- 118.7e's halves resolved and CR 601.2f's order applied, which is what
--- `confineX` measures a total's reduction from.
-resolvedTotals :: CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> [(CostAdjustments.CostAdjustments, ManaCost.ManaCost)]
-resolvedTotals adjustments =
+-- `splitX` measures a total's reduction from -- each total CONFINED by the
+-- confinement and X given (`reductionOrders`).
+resolvedTotals :: Maybe ManaSymbol.ManaSymbol -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> [(CostAdjustments.CostAdjustments, ManaCost.ManaCost)]
+resolvedTotals confinement x adjustments =
   let resolutions = adjustmentResolutions adjustments
-   in \manaCost -> concatMap (NonEmpty.toList . (\x -> reductionOrders x manaCost)) resolutions
+   in \manaCost -> concatMap (NonEmpty.toList . (\resolved -> reductionOrders confinement x resolved manaCost)) resolutions
 
 -- CR 601.2h: Consume Spirit's "Spend only black mana on X", laid onto a cost
 -- `totalled` from `untotalled` (X substituted, CR 601.2f not yet applied): as much
@@ -2747,8 +2754,11 @@ announce subject spending pid oid total_ printed = do
 -- two things separate them, a floored reduction beside an unfloored one
 -- (Heartstone and Blossoming Tortoise on an animated Mishra's Foundry) and a
 -- reduction confined to coloured mana beside one that is not (Edgewalker beside
--- a typed reducer that prints no such sentence). The cheapest is offered first,
--- so it is also the default a short transcript replays.
+-- a typed reducer that prints no such sentence). Each total is CR 601.2h's
+-- confined one under the `confinement` and `x` given, Nothing and 0 where no
+-- "spend only" clause confines an X, so a floor bringing two orders to one total
+-- still asks where they leave different amounts on X. The cheapest is offered
+-- first, so it is also the default a short transcript replays.
 --
 -- NOT FILTERED BY PAYABILITY, `chooseOne` above verbatim: the costlier order is a
 -- legal choice CR 601.2f grants outright, and CR 734.1 reverses a payment it
@@ -2758,8 +2768,8 @@ announce subject spending pid oid total_ printed = do
 -- reduction the one that will be applied, and the ANNOUNCED COST, which must be
 -- the one `totalWith` is about to be handed: the order is chosen against the cost
 -- it will be applied to, and a different cost could rank the orders differently.
-announceReductions :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> CostAdjustments.CostAdjustments -> Game.Type.Game CostAdjustments.CostAdjustments
-announceReductions pid oid gs cost adjustments =
+announceReductions :: Maybe ManaSymbol.ManaSymbol -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> CostAdjustments.CostAdjustments -> Game.Type.Game CostAdjustments.CostAdjustments
+announceReductions confinement x pid oid gs cost adjustments =
   let chooseOne symbol = case Mana.hybridHalvesOf symbol of
         -- Not a hybrid symbol, so CR 118.7e has nothing to ask about it.
         Nothing -> pure symbol
@@ -2781,7 +2791,7 @@ announceReductions pid oid gs cost adjustments =
           -- CR 118.6: an object with no mana cost has no generic component for a
           -- reduction to come off, so no order changes anything.
           Nothing -> pure halved
-          Just manaCost -> case reductionOrders halved manaCost of
+          Just manaCost -> case reductionOrders confinement x halved manaCost of
             -- One total, so every order CR 601.2f allows pays the same mana and
             -- the prompt would have one outcome. Elided, and the reductions keep
             -- the order they were gathered in.
@@ -8322,7 +8332,7 @@ tapForManaWith perform window inFlight refused activator oid = do
               -- 601.2f's order of several reductions -- both the payer's, and both
               -- elided by announceReductions wherever the answers cannot differ,
               -- which is every board `data/cards/` can build today.
-              announced <- announceReductions controller oid gs announcedCost gathered
+              announced <- announceReductions Nothing 0 controller oid gs announcedCost gathered
               (outcome, nested, nestedSpent) <- payActivation perform (Set.insert (oid, ManaOption.ability chosen) inFlight) controller oid (ActivatedAbility.name =<< ManaOption.ability chosen) narrowing (totalWith announced announcedCost)
               case outcome of
                 Payment.Unpaid -> pure (False, nested, [], Set.singleton (oid, ManaOption.ability chosen))
