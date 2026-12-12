@@ -116,8 +116,8 @@ data TriggerCondition
     -- General Jarkeld; Combat.exchangeBlocks, Sorrow's Path; Combat.blockAttacker,
     -- False Orders), Effect.BecomesBlocked
     -- (Curtain of Light) and a creature put onto the battlefield blocking (CR
-    -- 509.4; Flash Foliage, Aetherplasm). Parun.CombatCostSpec's SwitchBlockers,
-    -- ExchangeBlocks and PutOntoBattlefieldBlocking groups,
+    -- 509.4; Flash Foliage, Aetherplasm). The data/scenarios/combat-cost Jarkeld
+    -- scenarios, Parun.CombatCostSpec's ExchangeBlocks and PutOntoBattlefieldBlocking groups,
     -- Parun.KeywordTriggerSpec's SelfBlocksOneOrMore and
     -- CreatureBecomesBlockedByAtLeast groups, data/scenarios/false-orders/ and
     -- data/scenarios/keyword-trigger/ are the proof.

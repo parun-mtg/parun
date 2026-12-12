@@ -42,8 +42,8 @@ data RequiredDefender
     -- planeswalkers that player controls (Trove of Temptation's "you or a
     -- planeswalker you control"). The one arm naming permanents as well as a
     -- seat, so its filter keeps two of CR 506.3's three kinds of announcement at
-    -- one seat and never a battle -- proved by Parun.CombatCostSpec's "CR 508.1d
-    -- attacking a planeswalker its controller controls obeys the requirement".
+    -- one seat and never a battle -- proved by
+    -- data/scenarios/combat-cost/cr-508-1d-trove-of-temptation-is-obeyed-by-attacking-its-controller-s-planeswalker-not-carol.json.
     ControllerOrTheirPlaneswalkers
   | -- | CR 109.5 / 905.2b: a player the source's controller noted during the draft for cards of this name (Cogwork Tracker).
     Noted CardName.CardName

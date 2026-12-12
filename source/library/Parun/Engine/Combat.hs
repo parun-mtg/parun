@@ -920,8 +920,8 @@ ceilingPlain freely required limits alone barred candidates gs =
       -- The MAXIMIZATION over these is proved, not just the result: CR 802.2's
       -- several defending players make declarableTargets a concatenation in APNAP
       -- order, so a requirement naming the SECOND defending player weights a
-      -- target the first announceable one is not. Parun.CombatCostSpec's
-      -- MostLifeRequirement group is that board -- Galactus under "attacks an
+      -- target the first announceable one is not.
+      -- data/scenarios/combat-cost/cr-508-1d-galactus-attacks-the-opponent-with-the-most-life.json is that board -- Galactus under "attacks an
       -- opponent with the most life among your opponents", with the leader seated
       -- after the other opponent.
       optionsFor oid = fmap (\target -> (target, Map.findWithDefault 0 (oid, target) weights)) (announceable oid)
@@ -2131,8 +2131,8 @@ becomeBlockedAlone oid gs =
 -- No GameEvent.BlocksDeclared beside it, and that is CR 509.3a's own guard
 -- rather than a shortfall: "only if it wasn't a blocking creature at that time",
 -- and every creature this moves was blocking one of the pair.
--- Parun.CombatCostSpec's "CR 509.3a the Pride Guardian moved onto the other
--- attacker does not block again" is the proof.
+--
+-- data/scenarios/combat-cost/cr-509-3a-the-pride-guardian-moved-onto-the-other-attacker-does-not-block-again.json is the proof.
 --
 -- CR 702.22h spreads each arrival across its new attacker's band, outside the
 -- gate: the printed words ask CR 509.1b of the two targets only. A blocker
@@ -4102,8 +4102,9 @@ attemptBlockDeclaration perform pid asked attacking rejected = do
     let allowed = legalBlockDeclaration pid chosen gs1
         -- Whether the preamble's rewind still has a fresh declaration to ask for.
         again = not (Set.member chosen rejected)
-    -- CombatEffectSpec's "CR 509.1c an illegal declaration is rewound and asked
-    -- again, not replaced by the ceiling's" is the proof.
+    --
+    -- data/scenarios/combat-cost/cr-509-1c-an-illegal-block-declaration-is-rewound-and-asked-again-not-replaced-by-the-ceiling-s.json
+    -- is the proof.
     -- The chooser asked again is told why (Bookkeeping.undone).
     if not allowed && again
       then Game.noteUndoing chooser Undoing.IllegalDeclaration >> attemptBlockDeclaration perform pid (Just chooser) attacking (Set.insert chosen rejected)
