@@ -778,13 +778,13 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "Exile all non-outlaw creatures.")) (Oracle.render (exile (Filter.And [Filter.HasCardType CardType.Creature, Filter.Not outlaws])))
 
   -- CR 701.7a / 111.4: a token by its size, colours, subtypes in its name's
-  -- order, card types and keywords; one named otherwise is not spelled out.
+  -- order, card types and keywords, and its own name where it has one.
   Spec.it s "render prints a token by its characteristics" $ do
     Spec.assertEq s (Just (Text.pack "Create two 1/1 red Goblin creature tokens.")) (Oracle.render (spell [clause [create 2 (token "Goblin Token" [Color.Red] [Subtype.Goblin] 1 [])]] []))
     Spec.assertEq s (Just (Text.pack "Create a 1/1 blue Faerie Dragon creature token with flying.")) (Oracle.render (spell [clause [create 1 (token "Faerie Dragon Token" [Color.Blue] [Subtype.Dragon, Subtype.Faerie] 1 [Keyword.Flying])]] []))
     Spec.assertEq s (Just (Text.pack "Create an 8/8 colorless Elf Warrior creature token.")) (Oracle.render (spell [clause [create 1 (token "Elf Warrior Token" [] [Subtype.Elf, Subtype.Warrior] 8 [])]] []))
     Spec.assertEq s (Just (Text.pack "Create a 1/1 green and white Elf Warrior creature token.")) (Oracle.render (spell [clause [create 1 (token "Elf Warrior Token" [Color.Green, Color.White] [Subtype.Elf, Subtype.Warrior] 1 [])]] []))
-    Spec.assertEq s Nothing (Oracle.render (spell [clause [create 1 (token "Rabid Sheep" [Color.Green] [Subtype.Sheep] 2 [])]] []))
+    Spec.assertEq s (Just (Text.pack "Create a 2/2 green Sheep creature token named Rabid Sheep.")) (Oracle.render (spell [clause [create 1 (token "Rabid Sheep" [Color.Green] [Subtype.Sheep] 2 [])]] []))
 
   -- CR 122.1: counters by kind and number, on "each" of several objects.
   Spec.it s "render puts counters on objects" $ do

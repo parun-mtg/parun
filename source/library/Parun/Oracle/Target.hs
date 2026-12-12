@@ -15,6 +15,7 @@ import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
@@ -26,6 +27,7 @@ import qualified Parun.Types.Count as Count
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.Exponentiation as Exponentiation
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
@@ -49,6 +51,7 @@ import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.Together as Together
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
 
@@ -97,7 +100,14 @@ data Context = MkContext
     -- | The card types of the source, which a change that makes it a creature
     -- keeps: "This artifact becomes a 2/2 Beast artifact creature" (Darksteel
     -- Brute).
-    types :: [CardType.CardType]
+    types :: [CardType.CardType],
+    -- | How an ability the source grants reads, quoted (CR 113.3d): the
+    -- context of the object granted it, and the ability. Set where the
+    -- abilities' own renderers are in scope ('Parun.Oracle.grantedText').
+    granted :: Context -> GrantedAbility.GrantedAbility Card.Card -> [Text.Text],
+    -- | The source's delayed triggered abilities by name (CR 603.7), which an
+    -- instruction arming one reads its words from.
+    delayed :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))
   }
 
 -- | Words that name something, with the target slots they announce (each slot
@@ -144,6 +154,11 @@ youSlot = SlotName.MkSlotName (Text.pack "you")
 -- | The slot the engine binds a chosen X to (CR 107.3).
 xSlot :: SlotName.SlotName
 xSlot = SlotName.MkSlotName (Text.pack "X")
+
+-- | The slot naming the permanent that granted the ability being read (CR
+-- 113.3d), which a granted ability's cost may name.
+grantingSlot :: SlotName.SlotName
+grantingSlot = SlotName.MkSlotName (Text.pack "thatGrantingPermanent")
 
 -- | The slot the engine binds the amount a trigger event carried to (CR
 -- 603.2), "that much".
@@ -450,7 +465,7 @@ object context determiner ref = case ref of
   ObjectRef.InSlot s
     | s == selfSlot -> [MkReference (self context) [] Filter.Singular []]
     | s == youSlot -> [MkReference (Text.pack "you") [] Filter.Singular []]
-    | Just word <- Map.lookup s (bound context) -> [MkReference word [] Filter.Singular []]
+    | Just word <- Map.lookup s (bound context) -> [MkReference word [] (if Text.isPrefixOf (Text.pack "those ") word then Filter.Plural else Filter.Singular) []]
     | otherwise -> do
         named <- target context s
         case (determiner, number named) of
@@ -526,7 +541,16 @@ object context determiner ref = case ref of
               rest <- Filter.describe Filter.Plural permanent q
               [MkReference (Text.pack "all " <> rest <> Text.pack " except for lands and tokens") [] Filter.Plural []]
             _ -> []
-      excepting <> [MkReference (Text.pack "all " <> text) [] Filter.Plural []]
+          -- "all permanents other than this artifact" (Worldslayer) for "all
+          -- other permanents".
+          otherThan = case f of
+            Filter.Type.And fs | elem (Filter.Type.Not Filter.Type.IsSource) fs -> do
+              q <- Filter.phrase (Filter.Type.And (filter (/= Filter.Type.Not Filter.Type.IsSource) fs)) (keyword context)
+              rest <- Filter.describe Filter.Plural permanent q
+              [MkReference (Text.pack "all " <> rest <> Text.pack " other than ~") [] Filter.Plural []]
+            Filter.Type.Not Filter.Type.IsSource -> [MkReference (Text.pack "all permanents other than ~") [] Filter.Plural []]
+            _ -> []
+      excepting <> [MkReference (Text.pack "all " <> text) [] Filter.Plural []] <> otherThan
     Affected -> do
       p <- Filter.phrase f (keyword context)
       text <- Filter.describe Filter.Plural permanent p
@@ -730,12 +754,26 @@ described context slot =
         Nothing -> [Filter.empty]
         Just f -> Filter.phrase f (keyword context)
       noun s = Filter.MkNoun (Text.pack s) (Just (Text.pack (s <> "s")))
+      -- Free: each kind of a disjunction a card of its own, "target Dragon
+      -- creature card or Ugin planeswalker card from your graveyard"
+      -- (Haven of the Spirit Dragon).
+      perKind scope = case TargetSlot.filter slot of
+        Just (Filter.Type.Or gs@(_ : _ : _)) -> do
+          ps <- traverse (\g -> Filter.phrase g (keyword context)) gs
+          from <- graveyard scope (TargetSlot.together slot)
+          apart <- differing (TargetSlot.together slot)
+          ones <- traverse (Filter.describe Filter.Singular card . (\p -> Filter.merge p (Filter.MkPhrase [] [card] []))) ps
+          manys <- traverse (Filter.describe Filter.Plural card . (\p -> Filter.merge p (Filter.MkPhrase [] [card] []))) ps
+          let closing f = Text.concat (fmap ((Text.pack " " <>) . f) (apart <> [from]))
+          [(Prose.listing "or" ones <> closing Filter.one, Prose.listing "and/or" manys <> closing Filter.many)]
+        _ -> []
    in case (TargetSlot.pool slot, TargetSlot.filter slot) of
         (Pool.CardsInGraveyard scope, _) -> do
           p <- filtered
           from <- graveyard scope (TargetSlot.together slot)
           apart <- differing (TargetSlot.together slot)
           both card (Filter.merge p (Filter.MkPhrase [] [card] (apart <> [from])))
+            <> perKind scope
         (Pool.Creatures, _)
           | Just together <- TargetSlot.together slot,
             together /= Together.InOneZone -> do
