@@ -1,0 +1,44 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Malignus",
+            "label": "malignus"
+          }
+        ],
+        "life": 39,
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "hand": [],
+        "life": 25,
+        "name": "bob"
+      },
+      {
+        "life": 25,
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 119.3 Malignus with two opponents tied at 25 is one maximum, 13/13",
+  "note": "Bob and carol both at 25: the fold takes the greatest, not a sum of the leaders, so half of 25 rounded up is 13.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$malignus",
+          "power": 13,
+          "toughness": 13
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -25,6 +25,7 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
+import qualified Parun.Types.Zone as Zone
 
 -- | A description in three parts, in the order English puts them: words
 -- before the noun ("tapped", "nonblack"), the noun ("creature"), and words
@@ -162,6 +163,8 @@ phraseJoining joining f named = case f of
   -- Hammer).
   Filter.Not (Filter.IsBound _) -> [adjective (Text.pack "other")]
   Filter.Not Filter.IsToken -> [adjective (Text.pack "nontoken")]
+  -- Permanents are on the battlefield (CR 109.2): "all tokens" (Aether Snap).
+  Filter.IsInZone Zone.Battlefield -> [MkPhrase [] [] []]
   -- After any card type: "artifact tokens", "target creature token" (CR 111.1).
   Filter.IsToken -> [noun (Text.pack "token") (Just (Text.pack "tokens"))]
   -- Free: "enchanted creatures you control" (A Tale for the Ages) or

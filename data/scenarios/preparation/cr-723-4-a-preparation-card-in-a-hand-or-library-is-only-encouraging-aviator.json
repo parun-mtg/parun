@@ -1,0 +1,104 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "hand": [
+          {
+            "card": "Encouraging Aviator",
+            "label": "in-hand"
+          }
+        ],
+        "library": [
+          {
+            "card": "Encouraging Aviator",
+            "label": "in-library"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 723.4 a preparation card off the battlefield has only its normal characteristics: Encouraging Aviator, a creature of mana value 3, in a hand and in a library",
+  "note": "Rules out CR 709.4's combined reading, which would name the card Encouraging Aviator // Jump, make it an instant too and price it at the two halves' 4.",
+  "timeline": [
+    {
+      "check": {
+        "Names": {
+          "names": [
+            "Encouraging Aviator"
+          ],
+          "object": "$in-hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "ManaValue": {
+          "object": "$in-hand",
+          "value": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Types": {
+          "object": "$in-hand",
+          "types": [
+            "Creature"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Names": {
+          "names": [
+            "Encouraging Aviator"
+          ],
+          "object": "$in-library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "ManaValue": {
+          "object": "$in-library",
+          "value": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Types": {
+          "object": "$in-library",
+          "types": [
+            "Creature"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "description": "CR 205.4e a legendary sorcery is not castable with no legendary permanent at all",
+  "note": "Six Plains pay the Blast's {4}{W} with one to spare, so only CR 205.4e can be stopping it.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "pl0",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "pl1",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "pl2",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "pl3",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "pl4",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "pl5",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Urza's Ruinous Blast",
+            "label": "blast"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": []
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "alice",
+          "is": [
+            "Pass",
+            "ActivateManaAbility $pl0",
+            "ActivateManaAbility $pl1",
+            "ActivateManaAbility $pl2",
+            "ActivateManaAbility $pl3",
+            "ActivateManaAbility $pl4",
+            "ActivateManaAbility $pl5"
+          ]
+        }
+      }
+    }
+  ]
+}

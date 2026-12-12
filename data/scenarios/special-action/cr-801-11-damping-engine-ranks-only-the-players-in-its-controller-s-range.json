@@ -1,0 +1,170 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Damping Engine",
+            "label": "engine",
+            "ready": true
+          }
+        ],
+        "name": "alice",
+        "range": 1
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "b1",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "b2",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "b3",
+            "ready": true
+          }
+        ],
+        "name": "bob",
+        "range": 1
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "c1",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "c2",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "c3",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "c4",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "c5",
+            "ready": true
+          }
+        ],
+        "name": "carol",
+        "range": 1
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "d1",
+            "ready": true
+          }
+        ],
+        "name": "dave",
+        "range": 1
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 801.11 at range 1 Damping Engine ranks only the players in its controller's range",
+  "note": "Four seats at range 1 (CR 801.2a), alice's Engine. carol, out of alice's range, controls the most permanents at the table (5), but within alice's range (alice, bob, dave) bob leads with 3, so he alone is offered Ignore. A tally ranking every seat would affect carol instead and offer bob nothing.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Ignore $engine",
+            "ActivateManaAbility $b1",
+            "ActivateManaAbility $b2",
+            "ActivateManaAbility $b3"
+          ],
+          "of": "Offered",
+          "player": "bob"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $c1",
+            "ActivateManaAbility $c2",
+            "ActivateManaAbility $c3",
+            "ActivateManaAbility $c4",
+            "ActivateManaAbility $c5"
+          ],
+          "of": "Offered",
+          "player": "carol"
+        }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $d1"
+          ],
+          "of": "Offered",
+          "player": "dave"
+        }
+      },
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -58,13 +58,16 @@ import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
+import qualified Parun.Types.Power as Power
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
@@ -74,6 +77,7 @@ import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Icon as Icon
 import qualified Parun.Web.Mana as Mana
+import qualified Parun.Web.Side as Side
 
 -- | How a tile looks beyond the object itself, and what tapping it sends.
 data Cue msg = MkCue
@@ -107,7 +111,7 @@ tile naming view cue o = case ObjectView.characteristics o of
   _ ->
     Element.el
       "button"
-      ( ["card", colour o]
+      ( ["card", colour (MkLive o)]
           <> marks cue
           <> tapped o
           <> combat view o
@@ -141,7 +145,7 @@ artName view o =
         Just a -> AbilityView.source a >>= ofSource
         Nothing -> ObjectView.characteristics o >>= named
 
--- | The tile's object and what page.js reads off it: the object it was
+-- | The tile's object and what page.js reads off it: the objects it was
 -- before a move the seat witnessed (movedFrom), which it slides the tile
 -- from, and what it draws arrows to: what it targets (CR 115.1), attacks
 -- (CR 508.1b) or blocks (CR 509.1a), objects by id and players as "p" and
@@ -150,7 +154,7 @@ objectData :: PlayerView.PlayerView -> ObjectView.ObjectView -> [Attribute.Attri
 objectData view o =
   let oid = ObjectView.object o
    in Element.attr objectAttribute (objectToken oid)
-        : foldMap (pure . Element.attr fromAttribute . objectToken) (movedFrom view oid)
+        : listedAttribute fromAttribute (fmap objectToken (movedFrom view oid))
           <> pointing
             ""
             ( fmap MkTargets (ObjectView.targets o)
@@ -168,7 +172,7 @@ proposing = pointing "proposed-" . proposed
 pointing :: String -> [Pointer] -> [Attribute.Attribute msg]
 pointing prefix pointers =
   let player = Text.pack . ('p' :) . show . PlayerId.unwrap
-      listed name tokens = Monad.guard (not (null tokens)) *> [Element.attr ("data-" <> prefix <> name) (Text.unwords tokens)]
+      listed name = listedAttribute ("data-" <> prefix <> name)
       aim r = case r of
         Recipient.ToCreature x -> [objectToken x]
         Recipient.ToPlaneswalker x -> [objectToken x]
@@ -201,36 +205,41 @@ objectAttribute = "data-object"
 fromAttribute :: String
 fromAttribute = "data-from"
 
--- | The object a move this turn or last left behind as this one (CR 400.7),
--- where the seat witnessed it: the move's first departure and first arrival,
--- a meld's others unpaired.
-movedFrom :: PlayerView.PlayerView -> ObjectId.ObjectId -> Maybe ObjectId.ObjectId
+-- | The objects a move this turn or last left behind as this one (CR 400.7),
+-- where the seat witnessed it: every departure behind any arrival, so a
+-- melded permanent names each card melded into it (CR 701.42a) and each card
+-- a melded or merged permanent splits into names it (CR 713.8, 731.3).
+movedFrom :: PlayerView.PlayerView -> ObjectId.ObjectId -> [ObjectId.ObjectId]
 movedFrom view oid =
   let departed logged = case LoggedEvent.event logged of
-        GameEvent.Moved m | ZoneChange.object (Moved.change m) == oid -> Just (ZoneChange.departed (Moved.change m))
+        GameEvent.Moved m | elem oid (Moved.arrivals m) -> Just (Foldable.toList (Moved.departures m))
         _ -> Nothing
-   in Maybe.listToMaybe (Maybe.mapMaybe departed (PlayerView.witnessed view <> PlayerView.witnessedLastTurn view))
+   in Maybe.fromMaybe [] (Maybe.listToMaybe (Maybe.mapMaybe departed (PlayerView.witnessed view <> PlayerView.witnessedLastTurn view)))
+
+-- | The attribute listing the tokens, none where there are none.
+listedAttribute :: String -> [Text.Text] -> [Attribute.Attribute msg]
+listedAttribute name tokens = Monad.guard (not (null tokens)) *> [Element.attr name (Text.unwords tokens)]
 
 -- | A zone chip's traffic, as page.js reads it: the objects that witnessed
--- moves into the seat's zone left behind (data-took), and those that moves
--- out of it made (data-gave).
+-- moves into the seat's zone left behind (data-took) and, in the same order,
+-- those the moves made (data-got), and those that moves out of it made
+-- (data-gave).
 traffic :: PlayerView.PlayerView -> PlayerId.PlayerId -> Zone.Zone -> [Attribute.Attribute msg]
 traffic view pid z =
-  let (took, gave) = zoneTraffic view pid z
-      number = Text.pack . show . ObjectId.unwrap
-      listed name oids = Monad.guard (not (null oids)) *> [Element.attr name (Text.unwords (fmap number oids))]
-   in listed "data-took" took <> listed "data-gave" gave
+  let (arrived, gave) = zoneTraffic view pid z
+      listed name = listedAttribute name . fmap objectToken
+   in listed "data-took" (fmap fst arrived) <> listed "data-got" (fmap snd arrived) <> listed "data-gave" gave
 
--- | The objects that witnessed moves into the seat's zone this turn or last
--- left behind, and those that moves out of it made (CR 400.7), by the
--- arrival's owner, whose zone it is (CR 400.3).
-zoneTraffic :: PlayerView.PlayerView -> PlayerId.PlayerId -> Zone.Zone -> ([ObjectId.ObjectId], [ObjectId.ObjectId])
+-- | The witnessed moves into the seat's zone this turn or last, each as the
+-- object it left behind and the one it made, and the objects that moves out
+-- of it made (CR 400.7), by the arrival's owner, whose zone it is (CR 400.3).
+zoneTraffic :: PlayerView.PlayerView -> PlayerId.PlayerId -> Zone.Zone -> ([(ObjectId.ObjectId, ObjectId.ObjectId)], [ObjectId.ObjectId])
 zoneTraffic view pid z =
   let change logged = case LoggedEvent.event logged of
         GameEvent.Moved m | fmap ObjectSnapshot.owner (Moved.arrived m) == Just pid -> Just (Moved.change m)
         _ -> Nothing
       changes = Maybe.mapMaybe change (PlayerView.witnessed view <> PlayerView.witnessedLastTurn view)
-   in (fmap ZoneChange.departed (filter ((== z) . ZoneChange.to) changes), fmap ZoneChange.object (filter ((== z) . ZoneChange.from) changes))
+   in (fmap (\c -> (ZoneChange.departed c, ZoneChange.object c)) (filter ((== z) . ZoneChange.to) changes), fmap ZoneChange.object (filter ((== z) . ZoneChange.from) changes))
 
 -- | Whether the object attacks or blocks (CR 508.1, 509.1).
 combat :: PlayerView.PlayerView -> ObjectView.ObjectView -> [String]
@@ -400,18 +409,39 @@ targetedBy view oid =
 linkEnd :: ObjectLink.ObjectLink -> ObjectId.ObjectId
 linkEnd link = case link of
   ObjectLink.ExiledWith oid -> oid
+  ObjectLink.ReturnsWhenLeaves oid -> oid
+  ObjectLink.Haunts oid -> oid
+  ObjectLink.EncodedOn oid -> oid
+  ObjectLink.PairedWith oid -> oid
+  ObjectLink.PreparedCopyOf oid -> oid
+  ObjectLink.CreatedBy oid -> oid
 
 -- | A link's words on the object carrying it, short for a tile and in full,
 -- naming its other end.
 dependentWords :: ObjectLink.ObjectLink -> Text.Text -> (String, Text.Text)
 dependentWords link other = case link of
   ObjectLink.ExiledWith _ -> ("Exiled", Text.pack "Exiled with " <> other)
+  ObjectLink.ReturnsWhenLeaves _ -> ("Returns", Text.pack "Returns when " <> other <> Text.pack " leaves the battlefield")
+  ObjectLink.Haunts _ -> ("Haunting", Text.pack "Haunts " <> other)
+  ObjectLink.EncodedOn _ -> ("Encoded", Text.pack "Encoded on " <> other)
+  ObjectLink.PairedWith _ -> ("Paired", Text.pack "Paired with " <> other)
+  ObjectLink.PreparedCopyOf _ -> ("Prepared copy", Text.pack "Prepared copy of " <> other)
+  ObjectLink.CreatedBy _ -> ("Created", Text.pack "Created by " <> other)
 
 -- | A link's words on its other end, short for a tile and in full, naming
--- every object carrying it.
-holderWords :: ObjectLink.ObjectLink -> [Text.Text] -> (String, Text.Text)
-holderWords link dependents = case link of
-  ObjectLink.ExiledWith _ -> ("Exiling " <> show (length dependents), Text.pack "Exiled with it: " <> Wording.listing dependents)
+-- every object carrying it; none for a pairing, which each end carries.
+holderWords :: ObjectLink.ObjectLink -> [Text.Text] -> Maybe (String, Text.Text)
+holderWords link dependents =
+  let count = show (length dependents)
+      listed = Wording.listing dependents
+   in case link of
+        ObjectLink.ExiledWith _ -> Just ("Exiling " <> count, Text.pack "Exiled with it: " <> listed)
+        ObjectLink.ReturnsWhenLeaves _ -> Just ("Holding " <> count, Text.pack "Returns when it leaves the battlefield: " <> listed)
+        ObjectLink.Haunts _ -> Just ("Haunted", Text.pack "Haunted by " <> listed)
+        ObjectLink.EncodedOn _ -> Just ("Encoded " <> count, Text.pack "Encoded on it: " <> listed)
+        ObjectLink.PairedWith _ -> Nothing
+        ObjectLink.PreparedCopyOf _ -> Just ("Prepared", Text.pack "Its prepared copy: " <> listed)
+        ObjectLink.CreatedBy _ -> Just ("Created " <> count, Text.pack "Created by it: " <> listed)
 
 -- | The objects in the view carrying a link to `oid`, by relation, each with
 -- one of the links.
@@ -436,7 +466,7 @@ linked view o =
         | Maybe.isNothing (ObjectView.characteristics d) && Maybe.isNothing (ObjectView.face d) = Text.pack "a face-down card"
         | otherwise = Wording.nameOf view d
    in fmap (\link -> dependentWords link (Wording.named view (linkEnd link))) (Foldable.toList (ObjectView.links o))
-        <> fmap (\(link, ds) -> holderWords link (fmap dependentName ds)) (linkedFrom view (ObjectView.object o))
+        <> Maybe.mapMaybe (\(link, ds) -> holderWords link (fmap dependentName ds)) (linkedFrom view (ObjectView.object o))
 
 -- | The objects linked to `oid` either way, which the board marks while
 -- `oid`'s sheet is open or previewed.
@@ -518,13 +548,19 @@ tapped :: ObjectView.ObjectView -> [String]
 tapped o = Monad.guard (ObjectView.tapped o == TapState.Tapped) *> ["tapped"]
 
 -- | The colour class: one per colour, "multi" for two or more, and for
--- none "land" or "colorless".
-colour :: ObjectView.ObjectView -> String
-colour o =
-  let colours = foldMap (Set.toList . ProjectedCharacteristics.colors) (ObjectView.characteristics o)
+-- none "land" or "colorless"; of the object now, or of a face as printed
+-- (CR 105.2, 202.2), which devoid makes colorless (CR 702.114a).
+colour :: Source -> String
+colour source =
+  let (colours, land) = case source of
+        MkLive o -> (foldMap (Set.toList . ProjectedCharacteristics.colors) (ObjectView.characteristics o), Wording.isA CardType.Land o)
+        MkPrinted f ->
+          ( if Projection.View.definesColorless (Face.keywordSet f) then [] else Set.toList (Projection.View.printedColorsOf f),
+            Set.member CardType.Land (TypeLine.types (Face.typeLine f))
+          )
    in case colours of
         [c] -> "c-" <> letter c
-        [] | Wording.isA CardType.Land o -> "c-land"
+        [] | land -> "c-land"
         [] -> "c-none"
         _ -> "c-multi"
 
@@ -622,15 +658,14 @@ stats o = case ObjectView.characteristics o of
           <> foldMap (\l -> [Element.el "span" ["pt", "loyalty"] [Element.attr "title" (Text.pack "Loyalty")] [Element.string (maybe (loyalty l) show (counted CounterKind.Loyalty))]]) (ProjectedCharacteristics.loyalty c)
           <> foldMap (\d -> [Element.el "span" ["pt", "defense"] [Element.attr "title" (Text.pack "Defense")] [Element.string (maybe (show (Defense.unwrap d)) show (counted CounterKind.Defense))]]) (ProjectedCharacteristics.defense c)
 
--- | The Oracle text of the faces the seat may read the object by
--- (Wording.cardNames), each line apart, a face's name heading its own where
--- there are several; then, under a heading each, the printed text of the
--- cards merged under it (ObjectView.merged); or why the card data could not
--- say. The faces the object has say what its abilities are now (wording),
--- together where there are several; every other face says what is printed on
--- it.
-oracle :: (CardName.CardName -> Either e (Maybe Card.Card)) -> ObjectView.ObjectView -> Either e [Text.Text]
-oracle lookUp o = do
+-- | The faces the seat may read the object by (Wording.cardNames), a side
+-- each, those it shows first; then the cards merged under it
+-- (ObjectView.merged), as printed; or why the card data could not say. The
+-- faces the object has say what its abilities are now (wording), together as
+-- one side where they differ from what they print; every other face says what
+-- is printed on it.
+sidesOf :: (CardName.CardName -> Either e (Maybe Card.Card)) -> ObjectView.ObjectView -> Either e [Side.Side]
+sidesOf lookUp o = do
   let names = Wording.cardNames o
   looked <- traverse lookUp (Set.toList names)
   under <- traverse (traverse (\n -> fmap ((,) n) (lookUp n))) (Foldable.toList (ObjectView.merged o))
@@ -662,26 +697,48 @@ oracle lookUp o = do
       body f = case (now, had) of
         (Just c, [one]) | Face.name one == Face.name f -> said (wording own c f) (printed f)
         _ -> printed f
-      heading f
-        | locked f = " (locked):"
-        | Set.member (Face.name f) names || null shown = ":"
-        | otherwise = " (other face):"
-      lines' f =
-        (Monad.guard (length faces > 1 || not (null under)) *> [CardName.unwrap (Face.name f) <> Text.pack (heading f)])
-          <> body f
-      -- Faces it has whose abilities differ say them once, under their names.
-      body' = case whole of
+      standing f
+        | locked f = Side.MkLocked
+        | Set.member (Face.name f) names || null shown = Side.MkCurrent
+        | otherwise = Side.MkOther
+      side f = Side.MkSide {Side.name = CardName.unwrap (Face.name f), Side.face = Just f, Side.standing = standing f, Side.text = body f}
+      -- A note on the whole object, ahead of its first side's text.
+      noted note xs = case xs of
+        first : rest -> first {Side.text = note <> Side.text first} : rest
+        [] -> []
+      faced = case whole of
+        -- Faces it has whose abilities differ say them once, as one side.
         Just (MkWorded worded) ->
-          (Monad.guard (not (null had)) *> [Text.intercalate (Text.pack " // ") (fmap (CardName.unwrap . Face.name) had) <> Text.pack ":"])
-            <> said (MkWorded worded) []
-            <> concatMap lines' (filter (\x -> notElem x had) faces)
-        Just MkUnworded -> said MkUnworded (concatMap lines' faces)
-        _ -> concatMap lines' faces
+          Side.MkSide {Side.name = Text.intercalate (Text.pack " // ") (fmap (CardName.unwrap . Face.name) had), Side.face = Nothing, Side.standing = Side.MkCurrent, Side.text = said (MkWorded worded) []}
+            : fmap side (filter (\x -> notElem x had) faces)
+        Just MkUnworded -> noted (said MkUnworded []) (fmap side faces)
+        _ -> fmap side faces
       -- A merged card's face it shows (CR 731.2), as printed.
       merged component = case component of
-        Just (n, card) -> (CardName.unwrap n <> Text.pack " (merged under it):") : concatMap printed (filter ((== n) . Face.name) (foldMap (Foldable.toList . Card.faces) card))
-        Nothing -> [Text.pack "A face-down card (merged under it)"]
-  pure ((if null faces then foldMap abilityLines now else body') <> concatMap merged under)
+        Just (n, card) ->
+          let named = filter ((== n) . Face.name) (foldMap (Foldable.toList . Card.faces) card)
+           in Side.MkSide {Side.name = CardName.unwrap n, Side.face = Maybe.listToMaybe named, Side.standing = Side.MkMerged, Side.text = concatMap printed named}
+        Nothing -> Side.MkSide {Side.name = Text.pack "A face-down card", Side.face = Nothing, Side.standing = Side.MkMerged, Side.text = []}
+  pure ((if null faces then unprinted (foldMap abilityLines now) else faced) <> fmap merged under)
+
+-- | The sides' text as lines, a side's name heading its own where there are
+-- several, with how it stands where it is not current.
+flatten :: [Side.Side] -> [Text.Text]
+flatten xs = case xs of
+  [one] -> Side.text one
+  _ ->
+    let suffix x = case Side.standing x of
+          Side.MkCurrent -> ""
+          Side.MkOther -> " (other face)"
+          Side.MkLocked -> " (locked)"
+          Side.MkMerged -> " (merged under it)"
+        headed x = (Monad.guard (not (Text.null (Side.name x))) *> [Side.name x <> Text.pack (suffix x <> ":")]) <> Side.text x
+     in concatMap headed xs
+
+-- | The Oracle text of the faces the seat may read the object by (sidesOf), a
+-- line each.
+oracle :: (CardName.CardName -> Either e (Maybe Card.Card)) -> ObjectView.ObjectView -> Either e [Text.Text]
+oracle lookUp o = fmap flatten (sidesOf lookUp o)
 
 -- | A face's printed Oracle text, a line each.
 printed :: Face.Face Card.Card -> [Text.Text]
@@ -801,75 +858,160 @@ abilityLines c =
 -- | What the sheet shows of the object it reads.
 data Reading = MkReading
   { object :: ObjectId.ObjectId,
-    -- | Its Oracle text, a line each (oracle), or why there is none.
-    text :: [Text.Text],
+    -- | Its faces, a side each (sidesOf), or why the card data can't say.
+    sides :: [Side.Side],
     -- | Opened by a tap, rather than previewed under a resting pointer.
     pinned :: Bool
   }
   deriving (Eq, Show)
 
--- | The sheet a tapped tile opens: the object large, its full type line,
--- status and Oracle text, and these buttons, the seat's options for it; an
--- ability's text as `texts` words it (quoted).
+-- | The one side of an object no card data prints, saying these lines: an
+-- emblem's abilities (abilityLines), or why the card data could not say.
+unprinted :: [Text.Text] -> [Side.Side]
+unprinted xs = [Side.MkSide {Side.name = Text.empty, Side.face = Nothing, Side.standing = Side.MkCurrent, Side.text = xs}]
+
+-- | Where the sheet reads a face's characteristics: the object as it is now
+-- (its projection), or a face as printed.
+data Source
+  = MkLive ObjectView.ObjectView
+  | MkPrinted (Face.Face Card.Card)
+  deriving (Eq, Show)
+
+-- | The sheet a tapped tile opens: each of the object's faces as a card of
+-- its own (sidesOf), side by side where they fit, then these buttons, the
+-- seat's options for it. The one face it has now is the object large, its
+-- full type line, status and Oracle text; an ability's text as `texts` words
+-- it (quoted). Every other face is as printed.
 sheet :: Naming.Naming -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> ObjectView.ObjectView -> Reading -> [Html.Html msg] -> msg -> Html.Html msg
 sheet naming texts view o reading actions close =
-  Element.el
-    "div"
-    ["sheet-backdrop", if pinned reading then "" else "peek"]
-    (if pinned reading then [Element.attr "role" (Text.pack "dialog"), Element.attr "aria-modal" (Text.pack "true")] else [Element.attr "aria-hidden" (Text.pack "true")])
-    $ ( do
-          Monad.guard (pinned reading)
-          [Element.button ["scrim"] close [Element.el "span" ["sr-only"] [] [Element.string "Close"]]]
-      )
-      <> [ Element.el
-             "section"
-             ["sheet", colour o]
-             []
-             $ [ Element.el "header" [] [] $
-                   [Element.el "h2" [] [] [Element.text (Wording.nameOf view o)]]
-                     <> foldMap (pure . Mana.cost) (ObjectView.characteristics o >>= ProjectedCharacteristics.manaCost),
-                 Element.el "div" ["type-line"] [] ([Element.text (fullType o)] <> heldBack o)
-               ]
-               <> fmap (Element.el "p" ["status"] [] . Mana.rich) (status naming texts view o)
-               <> ( do
-                      Monad.guard (not (null (text reading)))
-                      List.singleton
-                        ( Element.el
-                            "div"
-                            ["oracle"]
-                            []
-                            (fmap (Element.el "p" [] [] . Mana.rich) (filter (not . Text.null) (text reading)))
-                        )
-                  )
-               <> ( do
-                      Monad.guard (not (null (badges o <> stats o)))
-                      [Element.el "div" ["stats-row"] [] (badges o <> stats o)]
-                  )
-               <> ( do
-                      Monad.guard (pinned reading)
-                      Monad.guard (not (null actions))
-                      [Element.el "div" ["sheet-actions"] [] actions]
-                  )
-               <> (Monad.guard (pinned reading) *> [Element.button ["close"] close [Element.string "Close"]])
-         ]
+  let given = case sides reading of
+        [] -> unprinted []
+        xs -> xs
+      currents = filter ((== Side.MkCurrent) . Side.standing) given
+      -- The side the object's status, counters and stats go on: the one it
+      -- has now, the first where it has several, else the first.
+      live = maybe 0 fst (List.find ((== Side.MkCurrent) . Side.standing . snd) (zip [0 :: Integer ..] given))
+      -- The one face it has now is read off the projection, as the tile is.
+      sourceOf x
+        | Side.standing x == Side.MkCurrent && length currents == 1 = Just (MkLive o)
+        | otherwise = fmap MkPrinted (Side.face x)
+      ending =
+        ( do
+            Monad.guard (pinned reading)
+            Monad.guard (not (null actions))
+            [Element.el "div" ["sheet-actions"] [] actions]
+        )
+          <> (Monad.guard (pinned reading) *> [Element.button ["close"] close [Element.string "Close"]])
+      labelled x = Element.el "p" ["face-label"] [] [Element.string (standingWord (Side.standing x))]
+      card i x =
+        let source = sourceOf x
+            lively = i == live
+         in sideHeader view source x
+              <> ( do
+                     Monad.guard lively
+                     fmap (Element.el "p" ["status"] [] . Mana.rich) (status naming texts view o)
+                 )
+              <> ( do
+                     Monad.guard (not (null (Side.text x)))
+                     [Element.el "div" ["oracle"] [] (fmap (Element.el "p" [] [] . Mana.rich) (filter (not . Text.null) (Side.text x)))]
+                 )
+              <> ( let corner = if lively then badges o <> stats o else foldMap printedStats (Side.face x)
+                    in Monad.guard (not (null corner)) *> [Element.el "div" ["stats-row"] [] corner]
+                 )
+      colourOf x = maybe "c-none" colour (sourceOf x)
+   in Element.el
+        "div"
+        ["sheet-backdrop", if pinned reading then "" else "peek"]
+        (if pinned reading then [Element.attr "role" (Text.pack "dialog"), Element.attr "aria-modal" (Text.pack "true")] else [Element.attr "aria-hidden" (Text.pack "true")])
+        $ ( do
+              Monad.guard (pinned reading)
+              [Element.button ["scrim"] close [Element.el "span" ["sr-only"] [] [Element.string "Close"]]]
+          )
+          <> [ case given of
+                 [one] -> Element.el "section" ["sheet", colourOf one] [] (card 0 one <> ending)
+                 _ ->
+                   Element.el
+                     "section"
+                     ["sheet", "faced", maybe "c-none" colourOf (lookup live (zip [0 ..] given))]
+                     []
+                     ( Element.el
+                         "div"
+                         ["faces"]
+                         []
+                         (zipWith (\i x -> Element.el "article" (["face", colourOf x] <> (Monad.guard (Side.standing x == Side.MkCurrent) *> ["current"])) [] (labelled x : card i x)) [0 ..] given)
+                         : ending
+                     )
+             ]
+
+-- | What a face's label on the sheet says of how it stands.
+standingWord :: Side.Standing -> String
+standingWord x = case x of
+  Side.MkCurrent -> "Current face"
+  Side.MkOther -> "Other face"
+  Side.MkLocked -> "Locked"
+  Side.MkMerged -> "Merged under it"
+
+-- | A face's name and cost, then its full type line: the object's now where
+-- the face is read off it, else as printed; a face card data does not print
+-- has its name alone.
+sideHeader :: PlayerView.PlayerView -> Maybe Source -> Side.Side -> [Html.Html msg]
+sideHeader view source x =
+  let costOf s = case s of
+        MkLive o -> ObjectView.characteristics o >>= ProjectedCharacteristics.manaCost
+        MkPrinted f -> Face.manaCost f
+      nameOf s = case s of
+        MkLive o -> Wording.nameOf view o
+        MkPrinted _ -> Side.name x
+   in case source of
+        Nothing -> [Element.el "header" [] [] [Element.el "h2" [] [] [Element.text (Side.name x)]]]
+        Just s ->
+          [ Element.el "header" [] [] $
+              [Element.el "h2" [] [] [Element.text (nameOf s)]]
+                <> foldMap (pure . Mana.cost) (costOf s),
+            Element.el "div" ["type-line"] [] ([Element.text (fullType s)] <> heldBack s)
+          ]
+
+-- | A face's printed power and toughness, loyalty or defense, as its corner
+-- prints them.
+printedStats :: Face.Face Card.Card -> [Html.Html msg]
+printedStats f =
+  let number q = case q of
+        Quantity.Literal n -> show n
+        _ -> "*"
+      loyalty l = case l of
+        Loyalty.Literal n -> show n
+        Loyalty.Variable -> "X"
+   in foldMap (\(p, t) -> [Element.el "span" ["pt"] [Element.attr "title" (Text.pack "Power and toughness")] [Element.string (number (Power.unwrap p) <> "/" <> number (Toughness.unwrap t))]]) ((,) <$> Face.power f <*> Face.toughness f)
+        <> foldMap (\l -> [Element.el "span" ["pt", "loyalty"] [Element.attr "title" (Text.pack "Loyalty")] [Element.string (loyalty l)]]) (Face.loyalty f)
+        <> foldMap (\d -> [Element.el "span" ["pt", "defense"] [Element.attr "title" (Text.pack "Defense")] [Element.string (show (Defense.unwrap d))]]) (Face.defense f)
 
 -- | The full type line: supertypes, card types, a dash, then the subtypes
--- it spells out (shownSubtypes).
-fullType :: ObjectView.ObjectView -> Text.Text
-fullType o = case (ObjectView.ability o, ObjectView.characteristics o) of
-  (Just _, _) -> Text.pack "Ability on the stack"
-  (Nothing, Nothing) -> Text.pack "Face-down card"
-  (Nothing, Just c) ->
-    let supertypes = fmap Oracle.Filter.supertypeWord (Set.toList (ProjectedCharacteristics.supertypes c))
-        types = fmap Oracle.Filter.cardTypeWord (Set.toList (ProjectedCharacteristics.cardTypes c))
-        subtypes = fst (shownSubtypes c)
-     in -- An object with no types is an emblem (CR 114.3).
-        if null (supertypes <> types <> subtypes) then Text.pack "Emblem" else Text.unwords (supertypes <> types <> if null subtypes then [] else Text.pack "\8212" : subtypes)
+-- it spells out (shownSubtypes), of the object now or of a printed face.
+fullType :: Source -> Text.Text
+fullType source =
+  let -- An object with no types is an emblem (CR 114.3).
+      spelled supertypes types subtypes = if null (supertypes <> types <> subtypes) then Text.pack "Emblem" else Text.unwords (supertypes <> types <> if null subtypes then [] else Text.pack "\8212" : subtypes)
+   in case source of
+        MkPrinted f ->
+          let printedLine = Face.typeLine f
+           in spelled
+                (fmap Oracle.Filter.supertypeWord (Set.toList (TypeLine.supertypes printedLine)))
+                (fmap Oracle.Filter.cardTypeWord (Set.toList (TypeLine.types printedLine)))
+                (fmap Subtype.subtypeWord (TypeLine.subtypes printedLine))
+        MkLive o -> case (ObjectView.ability o, ObjectView.characteristics o) of
+          (Just _, _) -> Text.pack "Ability on the stack"
+          (Nothing, Nothing) -> Text.pack "Face-down card"
+          (Nothing, Just c) ->
+            spelled
+              (fmap Oracle.Filter.supertypeWord (Set.toList (ProjectedCharacteristics.supertypes c)))
+              (fmap Oracle.Filter.cardTypeWord (Set.toList (ProjectedCharacteristics.cardTypes c)))
+              (fst (shownSubtypes c))
 
 -- | The subtypes the full type line holds back (shownSubtypes), behind a
--- disclosure counting them.
-heldBack :: ObjectView.ObjectView -> [Html.Html msg]
-heldBack o = do
+-- disclosure counting them; a printed face holds none back.
+heldBack :: Source -> [Html.Html msg]
+heldBack source = do
+  MkLive o <- [source]
   Monad.guard (Maybe.isNothing (ObjectView.ability o))
   c <- Maybe.maybeToList (ObjectView.characteristics o)
   let held = snd (shownSubtypes c)

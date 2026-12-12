@@ -222,7 +222,7 @@ personOfInterestSpec s registry = Spec.describe s "PersonOfInterest" $ do
 --
 -- CR 122.1's bare sum read as a Boolean and aimed by AgainstSlot at
 -- Parun.Engine.Binding's departedPermanent, exactly as Resourceful Defense's
--- own intervening "if" in Parun.PutCounterSpec -- the SAME
+-- own intervening "if" in data/scenarios/put-counter/cr-603-4-resourceful-defense-a-permanent-that-had-no-counters-puts-none.json -- the SAME
 -- Quantity.ObjectCountersOfAnyKind arm, a different clause behind it. The
 -- resolution itself is CR 701.16a's plain Create, proved gameplay-level
 -- already by investigateSpec above; this group's subject is the trigger

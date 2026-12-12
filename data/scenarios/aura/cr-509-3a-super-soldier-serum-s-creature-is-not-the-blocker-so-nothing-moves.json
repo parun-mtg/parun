@@ -1,0 +1,107 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "soldier",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "other",
+            "ready": true
+          },
+          {
+            "attached": "other",
+            "card": "Bonesplitter",
+            "label": "split",
+            "ready": true
+          },
+          {
+            "card": "Dúnedain Blade",
+            "label": "left",
+            "ready": true
+          },
+          {
+            "attached": "soldier",
+            "card": "Super-Soldier Serum",
+            "label": "serum",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "attacker",
+            "ready": true
+          },
+          {
+            "card": "Barbed Batterfist",
+            "label": "bobs-gear",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 509.3a: a creature without the Serum blocking triggers nothing, so alice's Equipment stay where they were",
+  "final": [
+    {
+      "View": {
+        "is": "$other",
+        "object": "$split",
+        "of": "AttachedTo"
+      }
+    },
+    {
+      "View": {
+        "is": null,
+        "object": "$left",
+        "of": "AttachedTo"
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$attacker"
+        ]
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$other": [
+            "$attacker"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    }
+  ]
+}

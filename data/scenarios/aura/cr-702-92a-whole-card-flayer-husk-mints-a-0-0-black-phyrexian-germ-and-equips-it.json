@@ -1,0 +1,89 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "land-0",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Flayer Husk",
+            "label": "weapon"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.92a / 701.3a whole card: Flayer Husk mints a 0/0 black Phyrexian Germ and equips it in the same resolution, so a 1/1 lives",
+  "final": [
+    {
+      "PowerToughness": {
+        "object": "Phyrexian Germ Token",
+        "power": 1,
+        "toughness": 1
+      }
+    },
+    {
+      "View": {
+        "is": [
+          "Black"
+        ],
+        "object": "Phyrexian Germ Token",
+        "of": "Colors"
+      }
+    },
+    {
+      "Subtypes": {
+        "object": "Phyrexian Germ Token",
+        "subtypes": [
+          "Phyrexian",
+          "Germ"
+        ]
+      }
+    },
+    {
+      "View": {
+        "is": "Phyrexian Germ Token",
+        "object": "Flayer Husk",
+        "of": "AttachedTo"
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$land-0"
+          ],
+          "object": "$weapon"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

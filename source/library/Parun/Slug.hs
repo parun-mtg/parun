@@ -11,9 +11,25 @@ newtype Slug = UnsafeSlug
   }
   deriving (Eq, Ord, Show)
 
--- | Converts text into a slug.
+-- | Converts text into a slug: one already is its own, which skips the
+-- conversion, since a lookup converts every file name in the pool and more
+-- (#12373).
 fromText :: Text.Text -> Slug
-fromText =
+fromText text
+  | isSlug text = UnsafeSlug text
+  | otherwise = convert text
+
+-- | Whether text is a slug already: valid characters in words joined by
+-- single hyphens, with no run of underscores.
+isSlug :: Text.Text -> Bool
+isSlug text =
+  Text.null text
+    || ( all (\word -> not (Text.null word) && Text.all isValidChar word) (Text.splitOn (Text.singleton '-') text)
+           && not (Text.isInfixOf (Text.pack "__") text)
+       )
+
+convert :: Text.Text -> Slug
+convert =
   UnsafeSlug
     . Text.concat
     . fmap (Text.take 1)

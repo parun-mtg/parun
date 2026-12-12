@@ -25,9 +25,7 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
-import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Combat as Combat
-import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
@@ -70,7 +68,6 @@ import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Existence as Existence
 import qualified Parun.Types.Face as Face
-import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -2094,225 +2091,6 @@ fireTriggers answer gs =
   let placed = S.runPure answer gs Engine.settleForPriority
    in S.runPure answer placed Stack.resolveTop
 
--- What is attached to `host`, by whichever tag the attaching permanent's own
--- rules text names it -- Parun.AuraSpec's attachedTo.
-attachmentsOn :: ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
-attachmentsOn host gs =
-  filter
-    (\oid -> (Game.lookupObject oid gs >>= Object.attachedTo >>= Recipient.objectOf) == Just host)
-    (Set.toList (GameState.battlefield gs))
-
-brambleElementalSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-brambleElementalSpec s registry =
-  Spec.describe s "CR 701.3a a trigger on becoming attached" $ do
-    -- "An AURA", the word the Filter carries, on the SAME emit site as the
-    -- leg above: Bonesplitter's equip attaches an Equipment to the Elemental
-    -- through Event.attach, and nothing happens.
-    --
-    -- Discriminating only because that leg is the positive on this path --
-    -- alone it would pass against an engine with no event at all.
-    Spec.it s "CR 702.6a equipping the Elemental with Bonesplitter creates nothing" $ do
-      plains <- S.printingOf s registry "Plains"
-      bramble <- S.printingOf s registry "Bramble Elemental"
-      bonesplitter <- S.printingOf s registry "Bonesplitter"
-      let (brambleId, base1) = S.addPermanent bramble S.alice (S.landsInPlay plains 3)
-          (bladeId, base2) = S.addPermanent bonesplitter S.alice base1
-          ready =
-            base2
-              { GameState.turn =
-                  (GameState.turn base2)
-                    { TurnRegisters.priority = Just S.alice
-                    }
-              }
-      -- From the PROJECTION, not the face: Bonesplitter declares CR 702.6a's
-      -- keyword and prints no activated ability, so the equip is minted by
-      -- Parun.Engine.Keyword and appended by Parun.Engine.Projection.
-      case Projection.abilitiesOf bladeId ready of
-        [] -> Spec.assertFailure s "Bonesplitter should offer rule 702.6a's minted equip ability"
-        equip : _ -> do
-          let activated = S.runPure (aimAtOffered brambleId) ready (Activate.activateAbility S.alice bladeId equip)
-              equipped = S.runPure (aimAtOffered brambleId) activated Stack.resolveTop
-              after = fireTriggers (aimAtOffered brambleId) equipped
-          Spec.assertEqWith s "no Saproling: an Equipment is not an Aura" (saprolingsOf S.alice after) 0
-          -- Without this the zero says nothing: an equip that never happened
-          -- would read the same.
-          Spec.assertEqWith s "though the Equipment really did become attached" (attachmentsOn brambleId equipped) [bladeId]
-          Spec.assertEqWith s "which CR 301.5f's +2/+0 confirms" (S.powerToughnessOf brambleId equipped) (Just (6, 4))
-
--- Is this permanent tapped? Read off the object rather than counted, because the
--- cases below name WHICH creature and a count could not.
-isTapped :: ObjectId.ObjectId -> GameState.GameState -> Bool
-isTapped oid gs = fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Tapped
-
--- The CR 117.5 boundary and the stack, run until neither has anything left --
--- what a leg needs when one trigger's resolution is what fires the next.
-settleTriggers :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
-settleTriggers answer =
-  let go n gs =
-        let placed = S.runPure answer gs Engine.settleForPriority
-         in if n <= 0 || null (TurnRegisters.stack (GameState.turn placed))
-              then placed
-              else go (n - 1) (S.runPure answer placed Stack.resolveTop)
-   in go (10 :: Int)
-
--- Rule 702.6a's minted equip ability, off the PROJECTION: an Equipment declares
--- the keyword and prints no activated ability of its own.
-equipAbilityOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
-equipAbilityOf oid gs = case Projection.abilitiesOf oid gs of
-  ability : _ -> Just ability
-  [] -> Nothing
-
--- CR 701.3a's attachment event read from the ATTACHMENT's side, by
--- an Attachment TriggerCondition.AttachmentChanges -- the mirror of Bramble Elemental's
--- group above.
---
--- Enormous Energy Blade, {2}{B} Artifact -- Equipment: "Equipped creature gets
--- +4/+0. / Whenever this Equipment becomes attached to a creature, tap that
--- creature. / Equip {2}" (Oracle text checked against Scryfall on 2026-09-05).
---
--- TWO untapped creatures, and the equip aimed at one of them. With a single
--- candidate every reading of "that creature" agrees -- the bearer's own host, the
--- only creature on the board, the equip's target -- and a tapped permanent would
--- be right by accident.
-enormousEnergyBladeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-enormousEnergyBladeSpec s registry =
-  Spec.describe s "CR 701.3a a trigger on becoming attached, read by the Equipment" $ do
-    Spec.it s "CR 702.6a whole card: the equip taps the creature it went onto and not the other" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      piker <- S.printingOf s registry "Goblin Piker"
-      maiden <- S.printingOf s registry "Bird Maiden"
-      blade <- S.printingOf s registry "Enormous Energy Blade"
-      let (pikerId, base1) = S.addPermanent piker S.alice (S.landsFor swamp S.alice 4 (Setup.emptyGame S.bothPlayers))
-          (maidenId, base2) = S.addPermanent maiden S.alice base1
-          (bladeId, base3) = S.addPermanent blade S.alice base2
-          ready =
-            base3
-              { GameState.turn =
-                  (GameState.turn base3)
-                    { TurnRegisters.priority = Just S.alice
-                    }
-              }
-      case equipAbilityOf bladeId ready of
-        Nothing -> Spec.assertFailure s "Enormous Energy Blade should offer rule 702.6a's minted equip ability"
-        Just equip -> do
-          -- The precondition the two assertions below rest on: S.addPermanent
-          -- leaves what it places untapped, and a board that arrived tapped would
-          -- make the first of them true for the fixture's reason.
-          Spec.assertBool s (not (isTapped pikerId ready) && not (isTapped maidenId ready)) "both creatures start untapped"
-          let activated = S.runPure (aimAtOffered pikerId) ready (Activate.activateAbility S.alice bladeId equip)
-              equipped = S.runPure (aimAtOffered pikerId) activated Stack.resolveTop
-              after = settleTriggers (aimAtOffered pikerId) equipped
-          Spec.assertBool s (isTapped pikerId after) "CR 701.3a the creature the Blade went onto is tapped"
-          Spec.assertBool s (not (isTapped maidenId after)) "and the other creature, which it did not, is untapped"
-          -- Proxies, after the two above: without them the pair could pass on a
-          -- board where no equip happened and nothing was ever going to tap.
-          Spec.assertEqWith s "the Blade really is attached to the Piker" (attachmentsOn pikerId after) [bladeId]
-          Spec.assertEqWith s "which CR 301.5f's +4/+0 confirms" (S.powerToughnessOf pikerId after) (Just (6, 1))
-
--- CR 701.3d's unattachment event, read by the attachment through
--- an Unattaches TriggerCondition.AttachmentChanges.
---
--- Grafted Wargear, {3} Artifact -- Equipment: "Equipped creature gets +3/+2. /
--- Whenever this Equipment becomes unattached from a permanent, sacrifice that
--- permanent. / Equip {0}" (Oracle text checked against Scryfall on 2026-09-05).
---
--- THREE legs, because rule 701.3d reaches the same event by three roads in this
--- engine and each has its own emit site: the Equipment MOVING to another creature
--- (Parun.Engine.Event.Core.attach), the host becoming an illegal one (CR 704.5n, the
--- detach fold in Parun.Engine.Sba), and the Equipment LEAVING THE BATTLEFIELD (the
--- zone-change funnel), which is also the leg CR 603.10c's look-back is for --
--- there the bearer is in a graveyard by the time its own trigger is gathered.
--- Deleting any one emit leaves the other two green. The fourth road, an unattach
--- instruction (Parun.Engine.Event.Caused.detach), is data/scenarios/unattach's Disarm
--- scenario.
-graftedWargearSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-graftedWargearSpec s registry =
-  Spec.describe s "CR 701.3d a trigger on becoming unattached" $ do
-    -- CR 701.3a's move: equipping an Equipment that is already equipping
-    -- something makes it cease to be attached to the old host.
-    Spec.it s "CR 701.3a whole card: re-equipping onto another creature sacrifices the one it left" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      piker <- S.printingOf s registry "Goblin Piker"
-      maiden <- S.printingOf s registry "Bird Maiden"
-      wargear <- S.printingOf s registry "Grafted Wargear"
-      let (pikerId, base1) = S.addPermanent piker S.alice (S.landsFor swamp S.alice 4 (Setup.emptyGame S.bothPlayers))
-          (maidenId, base2) = S.addPermanent maiden S.alice base1
-          (gearId, base3) = S.addPermanent wargear S.alice base2
-          ready =
-            base3
-              { GameState.turn =
-                  (GameState.turn base3)
-                    { TurnRegisters.priority = Just S.alice
-                    }
-              }
-      case equipAbilityOf gearId ready of
-        Nothing -> Spec.assertFailure s "Grafted Wargear should offer rule 702.6a's minted equip ability"
-        Just equip -> do
-          let onPiker = settleTriggers (aimAtOffered pikerId) (S.runPure (aimAtOffered pikerId) ready (Activate.activateAbility S.alice gearId equip >> Stack.resolveTop))
-              moved =
-                S.runPure
-                  (aimAtOffered maidenId)
-                  ( onPiker
-                      { GameState.turn =
-                          (GameState.turn onPiker)
-                            { TurnRegisters.priority = Just S.alice
-                            }
-                      }
-                  )
-                  (Activate.activateAbility S.alice gearId equip >> Stack.resolveTop)
-              after = settleTriggers (aimAtOffered maidenId) moved
-          Spec.assertBool s (not (S.onBattlefield pikerId after)) "CR 701.3d the creature the Wargear left was sacrificed"
-          Spec.assertBool s (S.onBattlefield maidenId after) "and the creature it moved onto was not"
-          -- The other board this leg needs, one act different: the FIRST equip
-          -- attached the Wargear to a creature that was attached to nothing, so
-          -- no unattachment happened and nothing was sacrificed.
-          Spec.assertBool s (S.onBattlefield pikerId onPiker) "the first equip, which came off nothing, sacrificed no one"
-          Spec.assertEqWith s "and the Wargear really did move" (attachmentsOn maidenId after) [gearId]
-    -- CR 704.5n: the host gains protection from artifacts, so the Equipment is
-    -- attached to an illegal permanent and the state-based action detaches it.
-    -- The host is still on the battlefield when the trigger resolves, which is
-    -- what makes the sacrifice observable at all.
-    Spec.it s "CR 704.5n whole card: a host that turns illegal is sacrificed as the Wargear falls off" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      tower <- S.printingOf s registry "Tower of the Magistrate"
-      piker <- S.printingOf s registry "Goblin Piker"
-      wargear <- S.printingOf s registry "Grafted Wargear"
-      let (pikerId, base1) = S.addPermanent piker S.alice (S.landsFor swamp S.alice 4 (Setup.emptyGame S.bothPlayers))
-          (towerId, base2) = S.addPermanent tower S.alice base1
-          (gearId, base3) = S.addPermanent wargear S.alice base2
-          ready =
-            base3
-              { GameState.turn =
-                  (GameState.turn base3)
-                    { TurnRegisters.priority = Just S.alice
-                    }
-              }
-      case equipAbilityOf gearId ready of
-        Nothing -> Spec.assertFailure s "Grafted Wargear should offer rule 702.6a's minted equip ability"
-        Just equip -> do
-          let onPiker = settleTriggers (aimAtOffered pikerId) (S.runPure (aimAtOffered pikerId) ready (Activate.activateAbility S.alice gearId equip >> Stack.resolveTop))
-              protection = drop 1 (Projection.abilitiesOf towerId onPiker)
-          case protection of
-            [] -> Spec.assertFailure s "Tower of the Magistrate should print a protection ability beside its mana ability"
-            grant : _ -> do
-              let granted =
-                    S.runPure
-                      (aimAtOffered pikerId)
-                      ( onPiker
-                          { GameState.turn =
-                              (GameState.turn onPiker)
-                                { TurnRegisters.priority = Just S.alice
-                                }
-                          }
-                      )
-                      (Activate.activateAbility S.alice towerId grant >> Stack.resolveTop)
-                  after = settleTriggers (aimAtOffered pikerId) granted
-              Spec.assertBool s (not (S.onBattlefield pikerId after)) "CR 701.3d the host the Wargear fell off was sacrificed"
-              Spec.assertBool s (S.onBattlefield gearId after) "CR 704.5n and the Wargear itself stayed on the battlefield"
-              -- The precondition: without the equip there is nothing to fall off,
-              -- and the protection alone would leave the same board.
-              Spec.assertBool s (S.onBattlefield pikerId onPiker) "the Piker was alive and equipped before the protection"
-
 -- CR 613.1f layer 6, the TRIGGERED half of the grant: Sixth Sense ({G}
 -- Enchantment -- Aura, "Enchant creature / Enchanted creature has 'Whenever this
 -- creature deals combat damage to a player, you may draw a card.'", checked
@@ -2436,19 +2214,6 @@ betrayalSpec s registry = Spec.describe s "CR 701.26a a becomes-tapped trigger" 
         Spec.assertEqWith s "though the very same tap through the funnel draws her a card" (handNames S.carol tapped) ["Island"]
         Spec.assertEqWith s "and both left the creature tapped, so the boards differ in nothing else" (fmap (tapStatusOf enchanted) [entered, tapped]) [Just TapState.Tapped, Just TapState.Tapped]
       _ -> Spec.assertFailure s "fixture should give alice exactly two attackers"
-  -- CR 701.19a's other route into the funnel: "instead remove all damage marked
-  -- on it and its controller taps it". A regeneration is a tap like any other, and
-  -- the shield is what makes the destruction not happen.
-  Spec.it s "CR 701.19a regenerating the enchanted creature taps it, and that draws too" $ do
-    board <- betrayalBoard s registry True
-    case board of
-      ([enchanted, _], _, gs) -> do
-        let shielded = S.addRegenShield enchanted gs
-            after = settleAndResolve (S.runPure S.identityAnswer shielded (Event.destroy Settle.none Regenerability.Regenerable [enchanted]))
-        Spec.assertEqWith s "CR 701.19a carol drew off the regeneration's tap" (handNames S.carol after) ["Island"]
-        Spec.assertBool s (S.onBattlefield enchanted after) "the shield really stopped the destruction"
-        Spec.assertEqWith s "and the regenerated creature really is tapped" (tapStatusOf enchanted after) (Just TapState.Tapped)
-      _ -> Spec.assertFailure s "fixture should give alice exactly two attackers"
 
 -- alice attacks with two settled Goblin Pikers, carol holds the Aura, bob defends
 -- with nothing. The FIRST Piker is the one the Aura enchants when `attached`.
@@ -2528,7 +2293,7 @@ aliasIn name built = Map.lookup (Label.MkLabel (Text.pack name)) (Staged.objects
 -- THREE SEATS, so "your opponents control" cannot collapse onto one player, and
 -- alice keeps a toughness-1 creature of her own through both legs: it is under
 -- the Giant's toughness and stays, which is the clause's "your opponents" half.
-profanerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+profanerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 profanerSpec s registry =
   let -- Takes rule 702.110a's offer and sacrifices the NAMED candidate, pinned by
       -- id: the Profaner and alice's other creatures are all offered, so a fixture
@@ -2585,19 +2350,6 @@ profanerSpec s registry =
           Spec.assertBool s (S.onBattlefield pikerId after) "and alice's own toughness-1 creature stayed, the clause reaching opponents only"
           Spec.assertEqWith s "the two bob lost are in his hand" (S.handSize S.bob after) 2
           Spec.assertBool s (not (S.onBattlefield giantId after)) "CR 702.110a the Hill Giant alice chose really was sacrificed"
-        -- The paired board, differing in the sacrifice and nothing else: a
-        -- toughness of 1 leaves rule 208.1's strict comparison with nothing under
-        -- it, so the same trigger fires and moves nobody.
-        Spec.it s "CR 702.110b exploiting a toughness-1 creature bounces nothing" $ do
-          (pikerId, giantId, gnatId, evangelId, warriorId, maulerId, staged) <- board
-          let after = played (exploiting pikerId) staged
-          Spec.assertBool s (S.onBattlefield gnatId after) "CR 208.1 bob's toughness-1 creature is not under a toughness of 1"
-          Spec.assertBool s (S.onBattlefield evangelId after) "nor is bob's toughness-2 creature"
-          Spec.assertBool s (S.onBattlefield warriorId after) "nor bob's toughness-4 one"
-          Spec.assertBool s (S.onBattlefield maulerId after) "nor carol's toughness-1 creature"
-          Spec.assertEqWith s "bob's hand is empty" (S.handSize S.bob after) 0
-          Spec.assertBool s (S.onBattlefield giantId after) "and the Hill Giant alice did not choose stayed"
-          Spec.assertBool s (not (S.onBattlefield pikerId after)) "CR 702.110a the Goblin Piker she did choose was sacrificed"
 
 -- CR 702.110b read by a bystander: a Matching TriggerCondition.Exploits puts the
 -- exploiter and the exploited creature to a Filter each, both read off last
@@ -2717,25 +2469,6 @@ creatureExploitsSpec s registry =
           Spec.assertEqWith s "CR 109.5 alice got no Zombie off bob's exploit" (zombies after) 0
           Spec.assertBool s (S.onBattlefield skaabId after) "and the Skaab was there to see it"
           Spec.assertBool s (not (S.onBattlefield giantId after)) "CR 702.110a bob's Hill Giant really was exploited"
-        -- A Self exploiter watches only its own exploit: the Profaner on alice's
-        -- battlefield sees her Sadist exploit and stays silent, so bob's
-        -- toughness-1 creature, under the Giant's 3, stays. The Profaner's own
-        -- exploit firing is the Profaner of the Dead group above.
-        Spec.it s "CR 702.110b another creature exploiting does not trigger Profaner of the Dead" $ do
-          profaner <- S.printingOf s registry "Profaner of the Dead"
-          sadist <- S.printingOf s registry "Qarsi Sadist"
-          giant <- S.printingOf s registry "Hill Giant"
-          gnat <- S.printingOf s registry "Gnat Miser"
-          let base = Setup.emptyGame S.threePlayers
-              (profanerId, withProfaner) = S.addPermanent profaner S.alice base
-              (giantId, withGiant) = S.addPermanent giant S.alice withProfaner
-              (gnatId, withGnat) = S.addPermanent gnat S.bob withGiant
-              (_, staged) = S.spellOnStack sadist S.alice withGnat
-              after = played (exploiting (== giantId)) staged
-          Spec.assertBool s (S.onBattlefield gnatId after) "CR 702.110b the Profaner did not fire, so bob's toughness-1 creature stayed"
-          Spec.assertEqWith s "CR 702.110b the Sadist's own trigger did fire: alice gained 2" (S.lifeOf S.alice after) (fmap (+ 2) (S.lifeOf S.alice staged))
-          Spec.assertBool s (S.onBattlefield profanerId after) "and the Profaner was there to see it"
-          Spec.assertBool s (not (S.onBattlefield giantId after)) "CR 702.110a the Hill Giant was the creature sacrificed"
         -- Henry Wu grants the exploit, and the exploited creature's power is read
         -- off last known information by the Treasure clause.
         Spec.it s "CR 702.110b Henry Wu draws and makes a Treasure off a power-3 non-Human" $ do
@@ -2755,90 +2488,6 @@ creatureExploitsSpec s registry =
           let after = played (exploiting (== humanId)) staged
           Spec.assertEqWith s "CR 205.3m exploiting a Human draws nothing" (S.handSize S.alice after) 0
           Spec.assertBool s (not (S.onBattlefield humanId after)) "CR 702.110a the Cabal Evangel was the creature sacrificed"
-        -- Colonel Autumn's grant reaches a legendary creature entering, and her
-        -- trigger reads "a creature" with no further narrowing.
-        Spec.it s "CR 702.110b Colonel Autumn counters every creature alice controls" $ do
-          autumn <- S.printingOf s registry "Colonel Autumn"
-          jedit <- S.printingOf s registry "Jedit Ojanen"
-          giant <- S.printingOf s registry "Hill Giant"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let base = Setup.emptyGame S.threePlayers
-              (autumnId, withAutumn) = S.addPermanent autumn S.alice base
-              (giantId, withGiant) = S.addPermanent giant S.alice withAutumn
-              (pikerId, withPiker) = S.addPermanent piker S.alice withGiant
-              (_, staged) = S.spellOnStack jedit S.alice withPiker
-              after = played (exploiting (== giantId)) staged
-          Spec.assertEqWith s "CR 702.110b the Colonel got a +1/+1 counter" (S.counterOf CounterKind.PlusOnePlusOne autumnId after) 1
-          Spec.assertEqWith s "and so did the Goblin Piker" (S.counterOf CounterKind.PlusOnePlusOne pikerId after) 1
-          Spec.assertBool s (not (S.onBattlefield giantId after)) "CR 702.110a Jedit Ojanen's granted exploit sacrificed the Hill Giant"
-
--- Fire Lord Zuko {R}{W}{B} Legendary Creature -- Ally Human Noble 2/4,
--- "Firebending X, where X is Fire Lord Zuko's power. / Whenever you cast a spell
--- from exile and whenever a permanent you control enters from exile, put a
--- +1/+1 counter on each creature you control." Written as two triggered
--- abilities, one per trigger event: no cast is also an entry, so they never
--- fire on the same event. The entry half is Breathless Knight's intervening
--- EnteredFrom, which reads the event log and so answers the same at resolution
--- (Parun.Engine.Quantity's EnteredFrom arm). Nothing is omitted, so parun's Zuko
--- is neither stricter nor weaker than printed.
-fireLordZukoSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-fireLordZukoSpec s registry =
-  let named name gs = filter (\o -> fmap S.nameOf (Game.cardOf o gs) == Just (CardName.MkCardName (Text.pack name))) (Set.toList (GameState.battlefield gs))
-      step gs action = S.runPure S.identityAnswer gs (action >> Engine.settleForPriority)
-   in Spec.describe s "Fire Lord Zuko" $ do
-        -- Embereth Shieldbreaker's Adventure is cast from HAND, and the creature
-        -- then cast from EXILE enters from the stack: of the three events only the
-        -- second is either trigger's, so Zuko gets one counter and the Knight,
-        -- entering after the trigger resolved, none.
-        Spec.it s "a spell cast from exile puts a counter on each creature you control" $ do
-          zuko <- S.printingOf s registry "Fire Lord Zuko"
-          shieldbreaker <- S.printingOf s registry "Embereth Shieldbreaker"
-          mountain <- S.printingOf s registry "Mountain"
-          bonesplitter <- S.printingOf s registry "Bonesplitter"
-          let (zukoId, withZuko) = S.addPermanent zuko S.alice (S.landsInPlay mountain 3)
-              (_, board) = S.addPermanent bonesplitter S.alice withZuko
-              (gs, oid) = S.handOne shieldbreaker board
-              adventured = step (step gs (Cast.castSpell S.manaPerformer S.alice oid (CardName.MkCardName (Text.pack "Battle Display")) Facing.FaceUp)) Stack.resolveTop
-          case Game.zoneMembers Zone.Exile S.alice adventured of
-            [exiledId] -> do
-              let recast = step adventured (Cast.castSpell S.manaPerformer S.alice exiledId (CardName.MkCardName (Text.pack "Embereth Shieldbreaker")) Facing.FaceUp)
-                  after = step (step recast Stack.resolveTop) Stack.resolveTop
-              Spec.assertEqWith
-                s
-                "the cast from exile gave Zuko one counter, and the Knight none"
-                (S.powerToughnessOf zukoId after, fmap (\x -> S.powerToughnessOf x after) (named "Embereth Shieldbreaker" after))
-                (Just (3, 5), [Just (2, 1)])
-            other -> Spec.assertFailure s ("expected one card on an adventure, got " <> show (length other))
-
--- Leyline Phantom ({4}{U} Creature -- Illusion 5/5, "When this creature deals
--- combat damage, return it to its owner's hand.", Oracle text checked against
--- Scryfall 2026-09-30): CR 510.1c sends a blocked attacker's damage to its
--- blockers, and CR 510.2 deals the step's damage as one event, so damage to two
--- blockers is one trigger event (CR 603.2c), never one per recipient. Two Goblin
--- Pikers block it, so no player is dealt anything.
-leylinePhantomSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-leylinePhantomSpec s registry = Spec.describe s "Leyline Phantom" $ do
-  Spec.it s "CR 510.2 / 603.2c combat damage to two blockers triggers it once" $ do
-    phantom <- S.printingOf s registry "Leyline Phantom"
-    piker <- S.printingOf s registry "Goblin Piker"
-    case S.combatBoardOf [phantom] [piker, piker] of
-      (gs0, [phantomId], [first, second]) -> do
-        let blocked = S.runToStep (Phase.Combat CombatStep.CombatDamage) S.aggressiveAnswer gs0
-            -- One damage to each blocker but the first, the rest to the first:
-            -- CR 510.1c's division, so both are dealt damage.
-            dividing :: Prompt.Prompt r -> r
-            dividing p = case p of
-              Prompt.AssignCombatDamage _ _ _ thresholds _ _ n -> case Map.keys thresholds of
-                k : rest -> Map.fromList ((k, n - List.genericLength rest) : fmap (\r -> (r, 1)) rest)
-                [] -> thresholds
-              _ -> S.identityAnswer p
-            dealt = S.runPure dividing blocked (Monad.void (Damage.dealCombatDamage Settle.none) >> Engine.settleForPriority)
-            resolved = S.runPure S.identityAnswer dealt Stack.resolveTop
-        Spec.assertEqWith s "CR 603.2c one trigger for the step, not one per blocker" (length (TurnRegisters.stack (GameState.turn dealt))) 1
-        Spec.assertEqWith s "CR 510.1c both blockers were dealt combat damage" (S.onBattlefield first dealt, S.onBattlefield second dealt) (False, False)
-        Spec.assertBool s (not (S.onBattlefield phantomId resolved)) "the Phantom left the battlefield"
-        Spec.assertEqWith s "and is in alice's hand" (S.handSize S.alice resolved) 1
-      _ -> Spec.assertFailure s "fixture should have one attacker and two blockers"
 
 -- Null Summoner's "if you cast it" (CR 603.4) and Massacre Girl, Most Wanted's
 -- "another" (CR 603.10a), each refused on a board paired with the one where the
@@ -3098,7 +2747,6 @@ tetherTechnicianSpec s registry = Spec.describe s "Tether Technician" $ do
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
-  fireLordZukoSpec s registry
   profanerSpec s registry
   creatureExploitsSpec s registry
   anafenzaAttackSpec s registry
@@ -3126,13 +2774,9 @@ spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
   raffineSchemingSeerSpec s registry
   ironMongerSpec s registry
   spymastersVaultSpec s registry
-  brambleElementalSpec s registry
-  enormousEnergyBladeSpec s registry
-  graftedWargearSpec s registry
   sixthSenseSpec s registry
   betrayalSpec s registry
   deeprootPilgrimageSpec s registry
-  leylinePhantomSpec s registry
   nullSummonerSpec s registry
   massacreGirlSpec s registry
   vraskaSpec s registry

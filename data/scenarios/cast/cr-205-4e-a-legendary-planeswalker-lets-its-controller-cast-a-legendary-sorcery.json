@@ -1,0 +1,93 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "pl0",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "pl1",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "pl2",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "pl3",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "pl4",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "pl5",
+            "ready": true
+          },
+          {
+            "card": "Jace Beleren",
+            "counters": [
+              {
+                "key": {
+                  "type": "Loyalty"
+                },
+                "value": 3
+              }
+            ],
+            "label": "jace",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Urza's Ruinous Blast",
+            "label": "blast"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 205.4e a legendary planeswalker lets its controller cast a legendary sorcery",
+  "note": "Jace Beleren is a legendary planeswalker and not a creature, so the offer cannot come from the creature limb alone.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $blast",
+            "Activate $jace 0",
+            "Activate $jace 1",
+            "ActivateManaAbility $pl0",
+            "ActivateManaAbility $pl1",
+            "ActivateManaAbility $pl2",
+            "ActivateManaAbility $pl3",
+            "ActivateManaAbility $pl4",
+            "ActivateManaAbility $pl5"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

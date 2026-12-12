@@ -29,9 +29,7 @@
 module Parun.RadSpec where
 
 import qualified Data.List as List
-import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
-import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
@@ -50,30 +48,13 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
-import qualified Parun.Types.Prompt as Prompt
-import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Rad counters" $ do
-  producerSpec s registry
   abilitySpec s registry
-
--- CR 122.1i through the card that hands the counters out.
-producerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-producerSpec s registry = Spec.describe s "The Master, Transcendent" $ do
-  Spec.it s "CR 122.1i its enters trigger gives the TARGETED player two rad counters" $ do
-    master <- S.printingOf s registry "The Master, Transcendent"
-    lands <- fourColorLands s registry
-    let (gs, spellId) = S.handOne master (boardOf lands)
-        cast = S.runPure (targeting S.bob) gs (S.cast S.alice spellId)
-        after = S.runPure (targeting S.bob) cast Engine.priorityLoop
-    Spec.assertEqWith s "bob has two rad counters" (radOf S.bob after) 2
-    -- The falsifier for a recipient plumbed to the resolving controller (#120):
-    -- alice cast it, and alice gets nothing.
-    Spec.assertEqWith s "and alice, who cast it, has none" (radOf S.alice after) 0
 
 -- CR 729.1's ability on its own, over the boards that vary what the mill finds.
 abilitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -111,20 +92,6 @@ theReanimation printing = case Face.activatedAbilities (S.combinedFace printing)
   ability : _ -> ability
   [] -> error "Parun.RadSpec: The Master, Transcendent has no activated ability"
 
--- How many rad counters this player has (CR 122.1i), zero for a player who has
--- never had one.
-radOf :: PlayerId.PlayerId -> GameState.GameState -> Natural.Natural
-radOf = S.playerCounterOf PlayerCounterKind.Rad
-
--- The four lands The Master's {1}{B}{G}{U} needs, one of each colour it asks for
--- plus one to pay the generic.
-fourColorLands :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m [Printing.Printing]
-fourColorLands s registry = traverse (S.printingOf s registry) ["Swamp", "Forest", "Island", "Mountain"]
-
--- alice's side of the board: one untapped land of each printing.
-boardOf :: [Printing.Printing] -> GameState.GameState
-boardOf = foldr (\land gs -> snd (S.addPermanent land S.alice gs)) (Setup.emptyGame S.bothPlayers)
-
 -- The given printings in pid's library, FIRST ONE ON TOP -- S.addLibraryCard
 -- puts each new card at the front, so the list is laid down back to front.
 libraryTopped :: [Printing.Printing] -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
@@ -151,12 +118,3 @@ precombatMainOf pid gs =
             TurnRegisters.priority = Just pid
           }
     }
-
--- An interpreter that aims every target slot at one player, where
--- S.identityAnswer takes the least recipient -- which on this board is alice,
--- the caster.
-targeting :: PlayerId.PlayerId -> Prompt.Prompt r -> r
-targeting pid p = case p of
-  Prompt.ChooseTargets _ _ _ sets ->
-    fmap (\(_, legal) -> Set.filter (== Recipient.ToPlayer pid) legal) sets
-  _ -> S.identityAnswer p

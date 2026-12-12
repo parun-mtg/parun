@@ -1,0 +1,176 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "mountain-1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain-2",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain-3",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain-4",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "carrier",
+            "ready": true
+          },
+          {
+            "card": "Hill Giant",
+            "label": "hitter",
+            "ready": true
+          },
+          {
+            "attached": "carrier",
+            "card": "Bonesplitter",
+            "label": "split",
+            "ready": true
+          },
+          {
+            "card": "Dúnedain Blade",
+            "label": "left",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Thorin, Mountain-king",
+            "label": "thorin"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Wall of Stone",
+            "label": "victim",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 603.12 / 701.3a: Thorin's Equipment go to its target, which then deals damage equal to its power to the victim",
+  "final": [
+    {
+      "View": {
+        "is": "$hitter",
+        "object": "$split",
+        "of": "AttachedTo"
+      }
+    },
+    {
+      "View": {
+        "is": "$hitter",
+        "object": "$left",
+        "of": "AttachedTo"
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "$hitter",
+        "power": 7,
+        "toughness": 4
+      }
+    },
+    {
+      "Damage": {
+        "damage": 7,
+        "object": "$victim"
+      }
+    }
+  ],
+  "note": "Bob's Wall of Stone (0/8) survives the 7 damage, so the damage is read before CR 704.5g can destroy the victim: Hill Giant 3 + Bonesplitter 2 + Dunedain Blade 2.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$mountain-1",
+            "$mountain-2",
+            "$mountain-3",
+            "$mountain-4"
+          ],
+          "object": "$thorin"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseTargets": {
+          "creature": [
+            "$hitter"
+          ],
+          "equipment": [
+            "$split",
+            "$left"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "OrderTimestamps": [
+          "$split",
+          "$left"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseTargets": {
+          "victim": [
+            "$victim"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

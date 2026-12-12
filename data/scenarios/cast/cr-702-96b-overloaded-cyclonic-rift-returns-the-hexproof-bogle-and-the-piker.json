@@ -1,0 +1,135 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "island1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island2",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island3",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island4",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island5",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island6",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island7",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Cyclonic Rift",
+            "label": "rift"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          },
+          {
+            "card": "Slippery Bogle",
+            "label": "bogle",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.96b: cast for its overload cost {6}{U}, the Rift has no target and returns every nonland permanent alice doesn't control, the hexproof Bogle among them",
+  "final": [
+    {
+      "Count": {
+        "card": "Goblin Piker",
+        "count": 1,
+        "player": "bob",
+        "zone": "Hand"
+      }
+    },
+    {
+      "Count": {
+        "card": "Slippery Bogle",
+        "count": 1,
+        "player": "bob",
+        "zone": "Hand"
+      }
+    },
+    {
+      "Count": {
+        "card": "Island",
+        "count": 1,
+        "player": "bob",
+        "zone": "Battlefield"
+      }
+    }
+  ],
+  "note": "Cyclonic Rift {1}{U}, Overload {6}{U}: 'Return target nonland permanent you don't control to its owner's hand.' bob's Slippery Bogle has hexproof, so only overload reaches it; his Island is the control on 'nonland'. Seven Islands pay either cost.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "cost": [
+            {
+              "type": "Generic",
+              "value": 6
+            },
+            {
+              "type": "OfType",
+              "value": {
+                "type": "Colored",
+                "value": "Blue"
+              }
+            }
+          ],
+          "mana": [
+            "$island1",
+            "$island2",
+            "$island3",
+            "$island4",
+            "$island5",
+            "$island6",
+            "$island7"
+          ],
+          "object": "$rift"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

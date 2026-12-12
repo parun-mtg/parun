@@ -8778,7 +8778,7 @@ rippleRevealed = SlotName.MkSlotName (Text.pack "rippled")
 -- A REGRESSION FENCE rather than a proved line, timeCounterUpkeep's CR 608.2a
 -- note: an upkeep that resolves with the counters already gone removes
 -- nothing and raises no event for the last-counter ability to watch, so dropping
--- this leaves Parun.SpecialActionSpec's Rift Bolt group green. It is written
+-- this leaves data/scenarios/special-action/cr-702-62-*.json green. It is written
 -- because CR 603.4 states it.
 suspendedNow :: Condition.Condition
 suspendedNow = Condition.Compares (Compares.MkCompares (Quantity.ObjectCounters CounterKind.Time) Comparison.AtLeast (Quantity.Literal 1))
@@ -8803,8 +8803,8 @@ suspendedNow = Condition.Compares (Compares.MkCompares (Quantity.ObjectCounters 
 --
 -- PLAY, rule 702.62a's own verb: a land face is played as CR 305.2a's land play
 -- during a resolution. A granted suspend reaches a modal double-faced card
--- whose back is a land (CR 712.9) -- Parun.SpecialActionSpec's "Delay on Sea
--- Gate Restoration" case proves it.
+-- whose back is a land (CR 712.9) --
+-- data/scenarios/special-action/cr-702-62a-delay-on-sea-gate-restoration-*.json proves it.
 --
 -- THE INTERVENING "IF" is rule 702.62a's "if it's exiled", which immediately
 -- follows the trigger condition and so is CR 603.4's, gated at the gather and
@@ -8858,8 +8858,8 @@ suspendLastCounter keyword =
 -- finds no object for the stale reference and makes no offer either way. What
 -- the clause decides is therefore the ABILITY'S FATE and not the board --
 -- removed on resolution rather than resolved -- which is what
--- Parun.SpecialActionSpec's Pull from Eternity pair asserts, through
--- Parun.Engine.Stack.interveningStillHolds.
+-- Parun.Engine.Stack.interveningStillHolds decides; data/scenarios/special-action/cr-603-4-*.json
+-- observes only the outcome, which the two readings share.
 stillExiled :: Condition.Condition
 stillExiled =
   Condition.Compares

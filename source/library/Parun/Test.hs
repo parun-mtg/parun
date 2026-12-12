@@ -186,7 +186,6 @@ import qualified Parun.PreparationSpec
 import qualified Parun.PreventionSpec
 import qualified Parun.ProjectionSpec
 import qualified Parun.ProtocolSpec
-import qualified Parun.PrototypeSpec
 import qualified Parun.PutCounterSpec
 import qualified Parun.RadSpec
 import qualified Parun.RangeOfInfluenceSpec
@@ -204,7 +203,6 @@ import qualified Parun.RestampSpec
 import qualified Parun.ReversalSpec
 import qualified Parun.RingSpec
 import qualified Parun.RoomSpec
-import qualified Parun.SaddleSpec
 import qualified Parun.SagaSpec
 import qualified Parun.ScenarioSpec
 import qualified Parun.SearchMulliganSpec
@@ -481,7 +479,6 @@ spec s dataRoot reference corpus = do
   Parun.PreparationSpec.spec s registry
   Parun.PreventionSpec.spec s registry
   Parun.ProjectionSpec.spec s registry
-  Parun.PrototypeSpec.spec s registry
   Parun.PutCounterSpec.spec s registry
   Parun.RadSpec.spec s registry
   Parun.RangeOfInfluenceSpec.spec s registry
@@ -497,7 +494,6 @@ spec s dataRoot reference corpus = do
   Parun.RingSpec.spec s registry
   Parun.RoomSpec.spec s registry
   Parun.ObjectRestrictionSpec.spec s registry
-  Parun.SaddleSpec.spec s registry
   Parun.SagaSpec.spec s registry
   Parun.ProtocolSpec.spec s registry
   Parun.RemoteSeatSpec.spec s registry

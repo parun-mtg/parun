@@ -23,6 +23,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.BotSpec as BotSpec
+import qualified Parun.CardSpec as CardSpec
 import qualified Parun.Cards as Cards
 import qualified Parun.Codec.PlayerView as Codec.PlayerView
 import qualified Parun.Engine.Activate as Activate
@@ -31,6 +32,7 @@ import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Library as Event
+import qualified Parun.Engine.Event.Mint as Mint
 import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerView as PlayerView
@@ -67,6 +69,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.ControlDuration as ControlDuration
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.CreateEmblem as CreateEmblem
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.Daytime as Daytime
@@ -76,6 +79,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Discarded as Discarded
 import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.Drew as Drew
+import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.ExileLooker as ExileLooker
 import qualified Parun.Types.Face as Face
@@ -100,6 +104,7 @@ import qualified Parun.Types.ObjectLink as ObjectLink
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.Observer as Observer
 import qualified Parun.Types.OptionalDecision as OptionalDecision
+import qualified Parun.Types.Pairing as Pairing
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhasedOut as PhasedOut
 import qualified Parun.Types.Player as Player
@@ -438,13 +443,17 @@ spec s registry = Spec.describe s "PlayerView" $ do
               seat = Text.unpack (Wording.player Wording.unnamed pid) <> ": "
               held = foldMap SeatView.exile (seatOf S.bob view)
               sheet oid = foldMap (Web.Card.status Wording.unnamed Map.empty view) (List.find ((== oid) . ObjectView.object) (PlayerView.Type.battlefield view <> held))
-          Spec.assertEqWith s (seat <> "the Giant links to the Priest") (fmap ObjectView.links held) [Seq.singleton (ObjectLink.ExiledWith priestId)]
+          Spec.assertEqWith s (seat <> "the Giant links to the Priest") (fmap ObjectView.links held) [Seq.fromList [ObjectLink.ExiledWith priestId, ObjectLink.ReturnsWhenLeaves priestId]]
           Spec.assertBool s (all (elem (Text.pack "Exiled with Banisher Priest") . sheet . ObjectView.object) held && not (null held)) (seat <> "the Giant's sheet names the Priest")
+          Spec.assertBool s (all (elem (Text.pack "Returns when Banisher Priest leaves the battlefield") . sheet . ObjectView.object) held) (seat <> "and says what returns it")
           Spec.assertBool s (elem (Text.pack "Exiled with it: Hill Giant") (sheet priestId)) (seat <> "the Priest's sheet names the Giant")
+          Spec.assertBool s (elem (Text.pack "Returns when it leaves the battlefield: Hill Giant") (sheet priestId)) (seat <> "and what it will return")
           Spec.assertEqWith s (seat <> "a hover on the Priest lights the Giant") (Web.Card.linkedTo view priestId) (Set.fromList (fmap ObjectView.object held))
           Spec.assertEqWith s (seat <> "and the board marks its tile") (fmap (Web.Card.marks . Web.Board.object (Web.Board.linking view priestId plain)) held) [["linked"]]
-        let gone = S.runPure S.identityAnswer (S.runPure S.identityAnswer exiled (Event.destroy Settle.none Regenerability.Regenerable [priestId])) Engine.priorityLoop
+        let destroyed = S.runPure S.identityAnswer exiled (Event.destroy Settle.none Regenerability.Regenerable [priestId])
+            gone = S.runPure S.identityAnswer destroyed Engine.priorityLoop
             linksIn view = foldMap (Foldable.toList . ObjectView.links) (Map.elems (Wording.objects view))
+        Spec.assertEqWith s "CR 610.3 / 400.7 the Priest gone and the Giant not yet back, the Giant links to nothing" (fmap ObjectView.links (foldMap SeatView.exile (seatOf S.bob (PlayerView.viewFor S.bob destroyed)))) [Seq.empty]
         Spec.assertEqWith s "CR 400.7 once the Priest leaves, no object links to anything" (linksIn (PlayerView.viewFor S.bob gone)) []
   -- A dead source's link shows nothing: Oblivion Ring destroyed, its return
   -- trigger not yet resolved, leaves the card in exile with no link.
@@ -486,6 +495,87 @@ spec s registry = Spec.describe s "PlayerView" $ do
         Spec.assertEqWith s "and its link to the land" (fmap ObjectView.links (hidden S.bob)) [Seq.singleton (ObjectLink.ExiledWith landId)]
         Spec.assertBool s (elem (Text.pack "Exiled with it: a face-down card") (sheet S.bob)) ("bob's sheet of the land: " <> show (sheet S.bob))
         Spec.assertBool s (elem (Text.pack "Exiled with it: a face-down card (Goblin Piker)") (sheet S.alice)) ("alice's, who looked: " <> show (sheet S.alice))
+  -- CR 702.55b: Blind Hunter haunting a creature links to it until it dies;
+  -- the haunting row outlives it on purpose, the link does not (CR 400.7).
+  Spec.it s "CR 702.55b a card haunting a creature links to it until the creature leaves" $ do
+    hunter <- S.printingOf s registry "Blind Hunter"
+    giant <- S.printingOf s registry "Hill Giant"
+    let (victim, g1) = S.addPermanent giant S.bob (Setup.emptyGame S.bothPlayers)
+        (card, g2) = S.addExiledCard hunter S.alice g1
+        gs = g2 {GameState.haunting = Map.singleton card victim}
+    linkedBoth s gs card (ObjectLink.Haunts victim) "Haunts Hill Giant" "Haunted by Blind Hunter"
+    Spec.assertEqWith s "once the Giant dies, the Hunter links to nothing" (linksOf S.bob (destroying victim gs) card) []
+  -- CR 702.99c: Last Thoughts stays encoded while it is exiled and the
+  -- creature on the battlefield.
+  Spec.it s "CR 702.99b a card encoded on a creature links to it until the creature leaves" $ do
+    thoughts <- S.printingOf s registry "Last Thoughts"
+    giant <- S.printingOf s registry "Hill Giant"
+    let (bearer, g1) = S.addPermanent giant S.alice (Setup.emptyGame S.bothPlayers)
+        (card, g2) = S.addExiledCard thoughts S.alice g1
+        gs = g2 {GameState.encoded = Map.singleton card bearer}
+    linkedBoth s gs card (ObjectLink.EncodedOn bearer) "Encoded on Hill Giant" "Encoded on it: Last Thoughts"
+    Spec.assertEqWith s "CR 702.99c once the Giant leaves, Last Thoughts links to nothing" (linksOf S.bob (destroying bearer gs) card) []
+  -- CR 702.95b: each paired creature carries the pairing, so neither sheet
+  -- words it twice.
+  Spec.it s "CR 702.95b paired creatures link to each other, each sheet naming the other once" $ do
+    wolfir <- S.printingOf s registry "Wolfir Silverheart"
+    giant <- S.printingOf s registry "Hill Giant"
+    let (w, g1) = S.addPermanent wolfir S.alice (Setup.emptyGame S.bothPlayers)
+        (g, g2) = S.addPermanent giant S.alice g1
+        pair partner = Map.adjust (\o -> o {Object.paired = Just (Pairing.MkPairing partner S.alice)})
+        gs = g2 {GameState.objects = pair g w (pair w g (GameState.objects g2))}
+        sheet oid = foldMap (Web.Card.status Wording.unnamed Map.empty (PlayerView.viewFor S.bob gs)) (Map.lookup oid (Wording.objects (PlayerView.viewFor S.bob gs)))
+        pairings oid = filter (Text.isPrefixOf (Text.pack "Paired")) (sheet oid)
+    linkedBoth s gs w (ObjectLink.PairedWith g) "Paired with Hill Giant" "Paired with Wolfir Silverheart"
+    Spec.assertEqWith s "the Giant links back" (linksOf S.bob gs g) [ObjectLink.PairedWith w]
+    Spec.assertEqWith s "each sheet words the pairing once" (fmap pairings [w, g]) [[Text.pack "Paired with Hill Giant"], [Text.pack "Paired with Wolfir Silverheart"]]
+    Spec.assertEqWith s "CR 702.95e once the Giant leaves, the Silverheart links to nothing" (linksOf S.bob (destroying g gs) w) []
+  -- CR 723.3c: the prepared copy links to its permanent while that stays
+  -- prepared.
+  Spec.it s "CR 723.3c a prepared copy links to its permanent while the permanent is prepared" $ do
+    eater <- S.printingOf s registry "Adventurous Eater"
+    let (permanent, g1) = S.addPermanent eater S.alice (Setup.emptyGame S.bothPlayers)
+        (copy, g2) = S.addExiledCard eater S.alice g1
+        prepared = Map.adjust (\o -> o {Object.designations = Set.insert Designation.Prepared (Object.designations o)}) permanent
+        gs = g2 {GameState.objects = prepared (Map.adjust (\o -> o {Object.preparedCopyOf = Just permanent}) copy (GameState.objects g2))}
+        unprepared = gs {GameState.objects = Map.adjust (\o -> o {Object.designations = Set.delete Designation.Prepared (Object.designations o)}) permanent (GameState.objects gs)}
+    linkedBoth s gs copy (ObjectLink.PreparedCopyOf permanent) "Prepared copy of Adventurous Eater" "Its prepared copy: Adventurous Eater"
+    Spec.assertEqWith s "once the Eater is no longer prepared, the copy links to nothing" (linksOf S.bob unprepared copy) []
+  -- CR 607.1d: Tibalt's emblem, which it gets as it enters, links to the
+  -- permanent that made it, and not once that has left (CR 400.7).
+  Spec.it s "CR 607.1d an emblem links to the object that created it while that object stays" $ do
+    valki <- S.printingOf s registry "Valki, God of Lies"
+    let (tibalt, g1) = S.addPermanent valki S.alice (Setup.emptyGame S.bothPlayers)
+        emblemCards = do
+          face <- Foldable.toList (Card.faces (Printing.card valki))
+          effect <- CardSpec.cardAuthoredEffects face
+          case effect of
+            Effect.CreateEmblem (CreateEmblem.MkCreateEmblem card _) -> [card]
+            _ -> []
+    case emblemCards of
+      [card] -> do
+        let g2 = S.runPure S.identityAnswer g1 (Mint.createEmblem S.alice card)
+            minted = List.find (\oid -> Game.zoneOf oid g2 == Just Zone.Command) (Map.keys (GameState.objects g2))
+        case minted of
+          Nothing -> Spec.assertFailure s "the emblem should be minted"
+          Just emblem -> do
+            let gs = g2 {GameState.objects = Map.adjust (\o -> o {Object.creator = Just tibalt}) emblem (GameState.objects g2)}
+            linkedBoth s gs emblem (ObjectLink.CreatedBy tibalt) "Created by Valki, God of Lies" "Created by it: Tibalt, Cosmic Impostor Emblem"
+            Spec.assertEqWith s "once Tibalt leaves, the emblem links to nothing" (linksOf S.bob (destroying tibalt gs) emblem) []
+      _ -> Spec.assertFailure s ("Tibalt should create one emblem: " <> show (length emblemCards))
+  -- CR 201.5a: Gutter Grime's Ooze names the Grime that made it, in its own
+  -- text, which the link reads.
+  Spec.it s "CR 201.5a Gutter Grime's Ooze links to the Grime that created it while the Grime stays" $ do
+    grime <- S.printingOf s registry "Gutter Grime"
+    giant <- S.printingOf s registry "Hill Giant"
+    let (grimeId, g1) = S.addPermanent grime S.alice (Setup.emptyGame S.bothPlayers)
+        (victim, g2) = S.addPermanent giant S.alice g1
+        gs = S.runPure S.identityAnswer (S.runPure S.identityAnswer (primedMain g2) (Event.destroy Settle.none Regenerability.Regenerable [victim])) Engine.priorityLoop
+    case S.tokensOf gs of
+      [ooze] -> do
+        linkedBoth s gs ooze (ObjectLink.CreatedBy grimeId) "Created by Gutter Grime" "Created by it: Ooze Token"
+        Spec.assertEqWith s "once the Grime leaves, the Ooze links to nothing" (linksOf S.bob (destroying grimeId gs) ooze) []
+      tokens -> Spec.assertFailure s ("one Ooze should be made: " <> show tokens)
   Spec.it s "CR 205.3 a type line shows its subtypes as printed, in the web client and to a play seat" $ do
     mine <- S.printingOf s registry "Urza's Mine"
     prototype <- S.printingOf s registry "Arcbound Prototype"
@@ -494,7 +584,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         view = PlayerView.viewFor S.bob gs
         permanents = PlayerView.Type.battlefield view
         lines' = foldMap (Either.fromRight [] . Wording.details Wording.unnamed (const (Right Nothing)) view) permanents
-    Spec.assertEqWith s "the web client's type lines" (List.sort (fmap Web.Card.fullType permanents)) (fmap Text.pack ["Artifact Creature \8212 Assembly-Worker", "Land \8212 Urza's Mine"])
+    Spec.assertEqWith s "the web client's type lines" (List.sort (fmap (Web.Card.fullType . Web.Card.MkLive) permanents)) (fmap Text.pack ["Artifact Creature \8212 Assembly-Worker", "Land \8212 Urza's Mine"])
     Spec.assertEqWith s "a play seat's type lines" (List.sort (filter (Text.isInfixOf (Text.pack "\8212")) lines')) (fmap Text.pack ["Artifact Creature \8212 Assembly-Worker", "Land \8212 Urza's Mine"])
   -- bob passes last, so a stale holder would read bob while alice answers.
   Spec.it s "CR 117.3b no seat holds priority while Dragon's Claw's trigger asks alice its may" $ do
@@ -1173,6 +1263,29 @@ aimedAt wanted p = case p of
 
 -- Alice's precombat main phase with her holding priority, where a cast and
 -- Engine.priorityLoop resolve it.
+-- Each seat sees `dependent` carry `link` alone; its sheet words it as
+-- `mine`, the other end's as `theirs`, and a look at the other end lights
+-- `dependent` (Web.Card.linkedTo).
+linkedBoth :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> GameState.GameState -> ObjectId.ObjectId -> ObjectLink.ObjectLink -> String -> String -> m ()
+linkedBoth s gs dependent link mine theirs =
+  Monad.forM_ [S.alice, S.bob] $ \pid -> do
+    let view = PlayerView.viewFor pid gs
+        seat = Text.unpack (Wording.player Wording.unnamed pid) <> ": "
+        sheet oid = foldMap (Web.Card.status Wording.unnamed Map.empty view) (Map.lookup oid (Wording.objects view))
+        other = Web.Card.linkEnd link
+    Spec.assertEqWith s (seat <> "the link") (linksOf pid gs dependent) [link]
+    Spec.assertBool s (elem (Text.pack mine) (sheet dependent)) (seat <> "its sheet: " <> show (sheet dependent))
+    Spec.assertBool s (elem (Text.pack theirs) (sheet other)) (seat <> "the other end's sheet: " <> show (sheet other))
+    Spec.assertBool s (Set.member dependent (Web.Card.linkedTo view other)) (seat <> "a look at the other end lights it")
+
+-- The links `pid`'s view shows on `oid`.
+linksOf :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> [ObjectLink.ObjectLink]
+linksOf pid gs oid = foldMap (Foldable.toList . ObjectView.links) (Map.lookup oid (Wording.objects (PlayerView.viewFor pid gs)))
+
+-- `oid` destroyed, nothing after it resolved.
+destroying :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+destroying oid gs = S.runPure S.identityAnswer gs (Event.destroy Settle.none Regenerability.Regenerable [oid])
+
 primedMain :: GameState.GameState -> GameState.GameState
 primedMain =
   Game.overTurn

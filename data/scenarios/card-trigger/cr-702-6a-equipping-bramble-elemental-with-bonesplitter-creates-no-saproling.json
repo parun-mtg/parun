@@ -1,0 +1,72 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "plains",
+            "ready": true
+          },
+          {
+            "card": "Bramble Elemental",
+            "label": "bramble",
+            "ready": true
+          },
+          {
+            "card": "Bonesplitter",
+            "label": "bonesplitter",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.6a equipping the Elemental with Bonesplitter creates nothing: an Equipment becoming attached is not an Aura",
+  "final": [
+    {
+      "View": {
+        "is": "$bramble",
+        "object": "$bonesplitter",
+        "of": "AttachedTo"
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "$bramble",
+        "power": 6,
+        "toughness": 4
+      }
+    },
+    {
+      "Count": {
+        "card": "Saproling",
+        "count": 0,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "mana": [
+            "$plains"
+          ],
+          "object": "$bonesplitter"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

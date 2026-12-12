@@ -1,0 +1,77 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Malignus",
+            "label": "malignus"
+          }
+        ],
+        "life": 39,
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "hand": [],
+        "life": 13,
+        "name": "bob"
+      },
+      {
+        "life": 21,
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 107.1a Malignus is half of the opponents' highest life total, rounded UP",
+  "note": "Alice 39, bob 13, carol 21: every wrong reading lands elsewhere (all players 20, least 7, sum 17, rounded down 10), and the right one is carol's 21 halved up to 11.",
+  "timeline": [
+    {
+      "check": {
+        "Life": {
+          "life": 39,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 13,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 21,
+          "player": "carol"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$malignus",
+          "power": 11,
+          "toughness": 11
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

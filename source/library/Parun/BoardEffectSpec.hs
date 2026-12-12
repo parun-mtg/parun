@@ -105,7 +105,7 @@ import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 
 -- The same arm with a CHOOSER other than the resolving controller:
--- Chooser.EachInScope, where portOfKarfellSpec above is Chooser.TheController.
+-- Chooser.EachInScope, where the Port of Karfell scenarios (data/scenarios/mass-effect/) are Chooser.TheController.
 --
 -- Exhume {1}{B} Sorcery -- "Each player puts a creature card from their graveyard
 -- onto the battlefield." (name, cost, type line and Oracle text checked against
@@ -477,7 +477,7 @@ illGottenGainsSpec s registry =
 bloodForBonesSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 bloodForBonesSpec s registry =
   let -- alice controls six Swamps -- slack over the spell's four, for
-      -- portOfKarfellSpec's reason -- and ONE creature, so the additional cost's
+      -- the Port of Karfell scenarios' reason -- and ONE creature, so the additional cost's
       -- victim is forced and no prompt of its own can be mistaken for the
       -- returns' prompts. `buried` goes into the named graveyards in the order
       -- given.
@@ -859,7 +859,7 @@ elvishPiperSpec s registry =
                 }
             )
       -- Activate the Piper's one ability and resolve it, keeping the RESPONSES
-      -- beside the board -- portOfKarfellSpec's run, one card over.
+      -- beside the board -- the Port of Karfell scenarios' run, one card over.
       run :: (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.GameState -> Maybe (GameState.GameState, [Response.Response])
       run answer piperId gs = case Activatable.abilitiesFor piperId gs of
         [ability] ->

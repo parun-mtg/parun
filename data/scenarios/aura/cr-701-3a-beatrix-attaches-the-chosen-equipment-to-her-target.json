@@ -1,0 +1,113 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Beatrix, Loyal General",
+            "label": "general",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          },
+          {
+            "card": "Bonesplitter",
+            "label": "split",
+            "ready": true
+          },
+          {
+            "attached": "general",
+            "card": "Dúnedain Blade",
+            "label": "worn",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 701.3a: Beatrix attaches the chosen Equipment to her target creature, taking one off herself",
+  "final": [
+    {
+      "View": {
+        "is": "$piker",
+        "object": "$split",
+        "of": "AttachedTo"
+      }
+    },
+    {
+      "View": {
+        "is": "$piker",
+        "object": "$worn",
+        "of": "AttachedTo"
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "$piker",
+        "power": 6,
+        "toughness": 2
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "$general",
+        "power": 4,
+        "toughness": 4
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseTargets": {
+          "target": [
+            "$piker"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseAnyNumberOfPermanents",
+          "with": [
+            "$split",
+            "$worn"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
+      "do": {
+        "OrderTimestamps": [
+          "$split",
+          "$worn"
+        ]
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    }
+  ]
+}

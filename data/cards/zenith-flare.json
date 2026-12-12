@@ -1,18 +1,6 @@
 {
   "faces": [
     {
-      "castingRestrictions": [
-        {
-          "type": "SpendOnlyOnX",
-          "value": {
-            "type": "OfType",
-            "value": {
-              "type": "Colored",
-              "value": "Black"
-            }
-          }
-        }
-      ],
       "manaCost": [
         {
           "type": "Generic",

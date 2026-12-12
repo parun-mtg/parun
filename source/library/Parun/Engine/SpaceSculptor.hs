@@ -70,8 +70,9 @@ inASector = any Sector.isSector . Object.designations
 -- zone-change funnel as a permanent leaves the battlefield, because the
 -- condition can fail for a moment the settle never sees: a sculptor flickered by
 -- one resolution (Felidar Guardian) leaves, and nothing sustains the sectors,
--- before it comes back. Parun.SpaceSculptorSpec's "CR 702.158b the sectors end
--- when no player controls a sculptor, even for a moment" is the proof.
+-- before it comes back.
+-- data/scenarios/space-sculptor/cr-702-158b-a-flickered-beleren-ends-the-sectors-for-a-moment.json
+-- is the proof.
 lapse :: GameState.GameState -> GameState.GameState
 lapse gs = if lapses gs then strip gs else gs
 

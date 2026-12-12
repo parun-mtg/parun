@@ -1025,11 +1025,24 @@ namedByAnother oid gs =
 -- Ooze still names that Gutter Grime" the stamp half; copyNames' snapshot is a
 -- regression fence.
 textNames :: ObjectId.ObjectId -> GameState.GameState -> Object.Object -> Bool
-textNames oid gs obj =
+textNames oid = textAnswers (idOnly oid)
+
+-- | CR 201.5a: the object a token's text names as its creator (textNames),
+-- among the objects still in the game (CR 400.7). Only text holding an id
+-- outright is searched.
+textCreator :: GameState.GameState -> Object.Object -> Maybe ObjectId.ObjectId
+textCreator gs obj = do
+  -- idOnly's question, answered by any id at all.
+  Monad.guard (textAnswers (idOnly (ObjectId.MkObjectId 0)) {Mentions.names = const (Monoid.Any True)} gs obj)
+  List.find (\x -> textNames x gs obj) (Map.keys (GameState.objects gs))
+
+-- textNames' question, asked of a token's own text and of a stamp.
+textAnswers :: Mentions.Asking Monoid.Any -> GameState.GameState -> Object.Object -> Bool
+textAnswers asking gs obj =
   let printed = case Object.source obj of
-        Source.OfToken printing -> any (Monoid.getAny . Mentions.cardNames (idOnly oid)) (Game.cardOfPrinting printing gs)
+        Source.OfToken printing -> any (Monoid.getAny . Mentions.cardNames asking) (Game.cardOfPrinting printing gs)
         _ -> False
-   in printed || any (Monoid.getAny . Mentions.projectedCharacteristicsNames (idOnly oid)) (Game.copyStampOf obj)
+   in printed || any (Monoid.getAny . Mentions.projectedCharacteristicsNames asking) (Game.copyStampOf obj)
 
 -- The question asked of text: only an id it holds outright names the object.
 idOnly :: ObjectId.ObjectId -> Mentions.Asking Monoid.Any

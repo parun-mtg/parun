@@ -2054,8 +2054,8 @@ grantedStaticAbilitiesOf oid gs =
 -- copied object's rules text, so a permanent that became a copy of Leonin
 -- Arbiter offers the {2} its own printed face never mentions, beside the
 -- prohibition Parun.Engine.PlayerEffect.playerAbilitiesOf already reads off that
--- same snapshot. Parun.SpecialActionSpec's "CR 707.2a a copy of the Arbiter
--- carries the offer with the ban" proves it.
+-- same snapshot. data/scenarios/special-action/cr-707-2a-a-copy-of-the-arbiter-*.json
+-- proves it.
 --
 -- CR 116.2e's discard is asked of this too, of a card in HAND
 -- (Parun.Engine.Action.discardableCards), where the printed face is the answer

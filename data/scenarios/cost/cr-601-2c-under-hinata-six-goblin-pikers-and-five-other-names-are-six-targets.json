@@ -1,0 +1,83 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Hinata, Dawn-Crowned"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Goblin Piker"
+          },
+          {
+            "card": "Goblin Piker"
+          },
+          {
+            "card": "Goblin Piker"
+          },
+          {
+            "card": "Goblin Piker"
+          },
+          {
+            "card": "Goblin Piker"
+          },
+          {
+            "card": "Goblin Piker"
+          },
+          {
+            "card": "Aegis Turtle"
+          },
+          {
+            "card": "Ageless Guardian"
+          },
+          {
+            "card": "Alaborn Trooper"
+          },
+          {
+            "card": "Alpha Tyrranax"
+          },
+          {
+            "card": "Alpine Grizzly"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Behold the Sinister Six!",
+            "label": "behold"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2c under Hinata six cards of different names are six targets: a Goblin Piker and five others (six Pikers lie ahead of them), so {6}{B} costs {B}, which one Swamp pays",
+  "note": "Cards sharing a name are one target among six: the Pikers count once.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $behold",
+            "ActivateManaAbility Swamp"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

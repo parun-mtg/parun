@@ -9,6 +9,6 @@
   each held object answers alike. No card or player can tell the two apart.
 - **Rejected**: Different, by identity, which lets Blinking Spirit under
   Omniscience loop forever with no player made to choose otherwise.
-- **Site**: `Parun.Engine.Fragmented.digest`, proved by `Parun.FragmentedSpec`'s
+- **Site**: `Parun.Engine.Fragmented.digest`, proved by `data/scenarios/fragmented/`'s
   "a loop that moves a card recurs under the card's new identity".
 - **Issue**: #6184.

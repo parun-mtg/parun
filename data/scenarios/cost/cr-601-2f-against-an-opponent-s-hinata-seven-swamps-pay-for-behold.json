@@ -1,0 +1,148 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Aegis Turtle"
+          },
+          {
+            "card": "Aegis Turtle"
+          },
+          {
+            "card": "Ageless Guardian"
+          },
+          {
+            "card": "Ageless Guardian"
+          },
+          {
+            "card": "Alaborn Trooper"
+          },
+          {
+            "card": "Alaborn Trooper"
+          },
+          {
+            "card": "Alpha Tyrranax"
+          },
+          {
+            "card": "Alpha Tyrranax"
+          },
+          {
+            "card": "Alpine Grizzly"
+          },
+          {
+            "card": "Alpine Grizzly"
+          },
+          {
+            "card": "Amphin Cutthroat"
+          },
+          {
+            "card": "Amphin Cutthroat"
+          },
+          {
+            "card": "Ancient Brontodon"
+          },
+          {
+            "card": "Ancient Brontodon"
+          },
+          {
+            "card": "Ancient Carp"
+          },
+          {
+            "card": "Ancient Carp"
+          },
+          {
+            "card": "Ancient Crab"
+          },
+          {
+            "card": "Ancient Crab"
+          },
+          {
+            "card": "Armored Cancrix"
+          },
+          {
+            "card": "Armored Cancrix"
+          },
+          {
+            "card": "Armored Warhorse"
+          },
+          {
+            "card": "Armored Warhorse"
+          },
+          {
+            "card": "Axebane Stag"
+          },
+          {
+            "card": "Axebane Stag"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Behold the Sinister Six!",
+            "label": "behold"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Hinata, Dawn-Crowned"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2f bob's Hinata adds {1} per target, so seven Swamps pay {6}{B} with nothing targeted",
+  "note": "Seven Swamps pay the untaxed {6}{B}; the same board with six does not.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $behold",
+            "ActivateManaAbility Swamp",
+            "ActivateManaAbility Swamp#2",
+            "ActivateManaAbility Swamp#3",
+            "ActivateManaAbility Swamp#4",
+            "ActivateManaAbility Swamp#5",
+            "ActivateManaAbility Swamp#6",
+            "ActivateManaAbility Swamp#7"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

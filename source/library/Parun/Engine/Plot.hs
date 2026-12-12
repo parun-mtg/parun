@@ -67,8 +67,8 @@ import qualified Parun.Types.Zone as Zone
 -- The card's own plot ability is read through the projection (CR 613.1f),
 -- Parun.Engine.Suspend.suspendOf's reading: it functions in a hand or a library,
 -- and an effect may take it away there (Patriar's Humiliation).
--- Parun.SpecialActionSpec's "CR 613.1f a Djinn of Fool's Fall that perpetually
--- lost all abilities cannot be plotted" proves it. A member with no card behind
+-- data/scenarios/special-action/cr-613-1f-a-djinn-of-fool-s-fall-*.json
+-- proves it. A member with no card behind
 -- it has no plot cost.
 --
 -- `snapshot` is one of `gs`, whose off-battlefield map projects the card (#9709)
@@ -159,7 +159,7 @@ plottable snapshot pid gs =
 -- last sentence leaves out of the classification (Ashnod's Altar sacrificing
 -- Progenitus), and a shuffle makes a revealed card in it a new object (CR
 -- 701.20d), so a card plotted from the top after the payment could be gone.
--- Parun.SpecialActionSpec's Progenitus case is the proof.
+-- data/scenarios/special-action/cr-702-170f-a-card-plotted-from-the-top-*.json is the proof.
 --
 -- REJECT-NOT-REPAIR, the posture Room.unlock, FaceDown.turnFaceUp and
 -- Cast.castSpell all take: a payment that fails puts back the state from before

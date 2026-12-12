@@ -1367,9 +1367,8 @@ ruleAbilitiesOf oid gs = maybe (View.copiableRuleAbilitiesOf oid gs) PC.ruleAbil
 --
 -- CR 613.1f: an object whose abilities a layer-6 wipe removed grants none, in
 -- any zone. The fold's flag is asked only when there is an action to take away,
--- so an object granting none costs no projection. Parun.SpecialActionSpec's "CR
--- 613.1f a Circling Vultures that perpetually lost all abilities cannot be
--- discarded" proves it.
+-- so an object granting none costs no projection. data/scenarios/special-action/cr-613-1f-a-circling-vultures-*.json
+-- proves it.
 specialActionsOf :: ObjectId.ObjectId -> GameState.GameState -> [SpecialAction.SpecialAction (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 specialActionsOf oid gs = case maybe (View.copiableSpecialActionsOf oid gs) PC.specialActions (fullTextOf oid gs) of
   [] -> []

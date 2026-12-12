@@ -1,0 +1,39 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Bridled Bighorn",
+            "label": "bighorn",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.171a a Mount is no candidate for its own saddle cost: alone, a power-3 Bighorn is offered no saddle for saddle 2",
+  "note": "The Bighorn is an untapped power-3 creature alice controls, every word of the criterion but 'other', so without it the Bighorn would pay for its own saddle 2. Its control is cr-702-171a-another-creature-pays-the-saddle-cost.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

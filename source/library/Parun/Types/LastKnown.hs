@@ -136,8 +136,8 @@ data LastKnown = MkLastKnown
     -- Aura (CR 704.5m) and clears an Equipment's link (CR 704.5n) before CR
     -- 117.5 places any trigger, and the Equipment, still standing, files no
     -- record of its own. Proved by Parun.ZoneTriggerSpec's Skullclamp and
-    -- ScreamsFromWithin groups, and by Parun.AuraSpec's Rhuk, Hexgold Nabber and
-    -- Fumble cases.
+    -- ScreamsFromWithin groups, and by data/scenarios/aura's Rhuk, Hexgold Nabber
+    -- and Fumble scenarios.
     --
     -- Empty for everything nothing was attached to, which is most objects.
     attached :: !(Set.Set ObjectId.ObjectId),

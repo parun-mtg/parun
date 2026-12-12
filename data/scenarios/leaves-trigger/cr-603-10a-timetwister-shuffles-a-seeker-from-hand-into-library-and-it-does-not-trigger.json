@@ -1,0 +1,198 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "i1"
+          },
+          {
+            "card": "Island",
+            "label": "i2"
+          },
+          {
+            "card": "Island",
+            "label": "i3"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Timetwister",
+            "label": "twister"
+          },
+          {
+            "card": "Dutiful Knowledge Seeker"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest",
+            "label": "af1"
+          },
+          {
+            "card": "Forest",
+            "label": "af2"
+          },
+          {
+            "card": "Forest",
+            "label": "af3"
+          },
+          {
+            "card": "Forest",
+            "label": "af4"
+          },
+          {
+            "card": "Forest",
+            "label": "af5"
+          },
+          {
+            "card": "Forest",
+            "label": "af6"
+          },
+          {
+            "card": "Forest",
+            "label": "af7"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Forest",
+            "label": "bf1"
+          },
+          {
+            "card": "Forest",
+            "label": "bf2"
+          },
+          {
+            "card": "Forest",
+            "label": "bf3"
+          },
+          {
+            "card": "Forest",
+            "label": "bf4"
+          },
+          {
+            "card": "Forest",
+            "label": "bf5"
+          },
+          {
+            "card": "Forest",
+            "label": "bf6"
+          },
+          {
+            "card": "Forest",
+            "label": "bf7"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 603.10a the same Seeker put into her library from her hand does not trigger",
+  "final": [
+    {
+      "Count": {
+        "card": "Dutiful Knowledge Seeker",
+        "count": 1,
+        "player": "alice",
+        "zone": "Library"
+      }
+    },
+    {
+      "Count": {
+        "card": "Dutiful Knowledge Seeker",
+        "count": 0,
+        "player": "alice",
+        "zone": "Hand"
+      }
+    },
+    {
+      "Count": {
+        "card": "Forest",
+        "count": 7,
+        "player": "alice",
+        "zone": "Hand"
+      }
+    }
+  ],
+  "note": "Timetwister shuffles alice's hand, the Seeker in it, into her library. A hand is hidden, so the Seeker's ability neither functions there nor looks back at it: nothing reaches the stack. The Seeker is listed last so it stays in the library after the draw of seven.",
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "$af1",
+            "$af2",
+            "$af3",
+            "$af4",
+            "$af5",
+            "$af6",
+            "$af7",
+            "Dutiful Knowledge Seeker"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "$bf1",
+            "$bf2",
+            "$bf3",
+            "$bf4",
+            "$bf5",
+            "$bf6",
+            "$bf7"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$i1",
+            "$i2",
+            "$i3"
+          ],
+          "object": "$twister"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

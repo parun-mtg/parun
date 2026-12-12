@@ -46,7 +46,7 @@ spec s = Spec.describe s "Parun.Web.Seat" $ do
       asking seat view = Request.MkRequest view (Question.MkQuestion seat (Text.pack "Priority") R.Null Nothing Nothing) Nothing 0
       lookUp :: CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)
       lookUp = const (Right Nothing)
-      text = Either.fromRight [] (Web.Card.oracle lookUp permanent)
+      text = Either.fromRight [] (Web.Card.sidesOf lookUp permanent)
 
   Spec.describe s "newSeat" $ do
     Spec.it s "faces and plays only its seat, at that level, untimed" $ do

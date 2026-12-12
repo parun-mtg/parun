@@ -29,9 +29,11 @@ import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AgainstSlot as AgainstSlot
+import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.ChoosePawprints as ChoosePawprints
@@ -79,7 +81,9 @@ import qualified Parun.Types.PreventNextDamage as PreventNextDamage
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
+import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Zone as Zone
@@ -336,6 +340,32 @@ steps context cs = case cs of
                     (opening <> Text.pack ", then " <> Prose.decapitalise next, Predicate.mentions p <> ns) : more
               _ -> (text, Predicate.mentions p) : later
         pure chained
+  -- One sentence for a reveal's cards split in two (Chromescale Drake).
+  (_, c) : (_, d) : rest
+    | [Effect.MoveToZone m1] <- Foldable.toList (Clause.effects c),
+      [Effect.MoveToZone m2] <- Foldable.toList (Clause.effects d),
+      c == unridden c,
+      d == unridden d,
+      not (null (Object.revealedSplit context m1 m2)) -> do
+        text <- Object.revealedSplit context m1 m2
+        fmap ((text, []) :) (steps (noted context [c, d]) rest)
+  -- Free: one clause after another in a sentence, as ", then" (Angel of Glory's
+  -- Rise), or in a sentence of its own.
+  (_, c) : (j, d) : rest
+    | c == unridden c,
+      d == unridden d,
+      not (null (Clause.effects c)),
+      not (null (Clause.effects d)) ->
+        ( do
+            step <- clause context c
+            fmap (step :) (steps (noted context [c]) ((j, d) : rest))
+        )
+          <> ( do
+                 (first, ms) <- clause context c
+                 (second, ns) <- clause (noted context [c]) d
+                 opening <- Foldable.toList (Text.stripSuffix (Text.pack ".") first)
+                 fmap ((opening <> Text.pack ", then " <> Prose.decapitalise second, ms <> ns) :) (steps (noted context [c, d]) rest)
+             )
   (_, c) : rest -> do
     step <- clause context c
     fmap (step :) (steps (noted context [c]) rest)
@@ -577,7 +607,8 @@ instructions context es = case es of
     | Maybe.isNothing (ModifyTarget.each m) -> do
         let alike n = Maybe.isNothing (ModifyTarget.each n) && ModifyTarget.ref n == ModifyTarget.ref m && ModifyTarget.duration n == ModifyTarget.duration m
             (run, others) = span (maybe False alike . modifyTarget) rest
-        p <- modified context m (Maybe.mapMaybe (fmap ModifyTarget.modification . modifyTarget) run)
+        let more = Maybe.mapMaybe (fmap ModifyTarget.modification . modifyTarget) run
+        p <- modified context m more <> becoming context m more
         fmap (p :) (instructions (noting context (e : run)) others)
   -- Placements on one object, as Oracle text puts them in one: "Put a +1/+1
   -- counter and a trample counter on target creature" (Champion of Dusan),
@@ -633,6 +664,13 @@ instructions context es = case es of
               pe <- effect context e
               fmap (pe :) (instructions (noting context [e]) (next : rest))
          in together <> apart
+  -- A number bound for the move that follows it: "put a creature card with
+  -- mana value equal to the number of charge counters on this artifact from
+  -- your hand onto the battlefield" (Aether Vial). Free: the move alone, below.
+  e@(Effect.BindAmount b) : next@(Effect.MoveToZone m) : rest
+    | not (null (Object.putFromHand context (Just (BindAmount.slot b, BindAmount.quantity b)) m)) -> do
+        p <- Object.putFromHand context (Just (BindAmount.slot b, BindAmount.quantity b)) m
+        fmap (p :) (instructions (noting context [e, next]) rest)
   e : rest
     | Just refs <- returnOf context e -> do
         p <- Object.returned context refs
@@ -744,6 +782,45 @@ modifyTarget :: Effect.Effect card ability -> Maybe (ModifyTarget.ModifyTarget a
 modifyTarget e = case e of
   Effect.ModifyTarget m -> Just m
   _ -> Nothing
+
+-- | "[This object] becomes a 1/1 Blinkmoth artifact creature with flying until
+-- end of turn. It's still a land." (Blinkmoth Nexus): the source made a
+-- creature for a while (CR 611.2a), its power and toughness set (CR 613.4b)
+-- and its subtype replaced or added. A land keeps its type apart ("It's still
+-- a land."), a source of another type in the list ("This artifact becomes a
+-- 2/2 Beast artifact creature", Darksteel Brute).
+becoming :: Target.Context -> ModifyTarget.ModifyTarget Continuous.Ability -> [Modification.Modification Continuous.Ability] -> [Predicate.Predicate]
+becoming context m more = do
+  let mods = ModifyTarget.modification m : more
+      added = Maybe.mapMaybe (\x -> case x of Modification.CardType ChangeMode.InAddition t -> Just t; _ -> Nothing) mods
+      subtypes = Maybe.mapMaybe (\x -> case x of Modification.CreatureSubtype _ t -> Just t; _ -> Nothing) mods
+      sizes = Maybe.mapMaybe (\x -> case x of Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just (Quantity.Literal p)) (Just (Quantity.Literal t))) -> Just (p, t); _ -> Nothing) mods
+      keywords = Maybe.mapMaybe (\x -> case x of Modification.GainKeyword k -> Just k; _ -> Nothing) mods
+  Monad.guard (Maybe.isNothing (ModifyTarget.each m) && ModifyTarget.ref m == ObjectRef.InSlot Target.selfSlot && elem CardType.Creature added && length mods == length added + length subtypes + length sizes + length keywords)
+  -- Only a source that is nothing but artifact and land keeps its types in
+  -- words; any other says "in addition to its other types".
+  Monad.guard (all (\t -> elem t [CardType.Artifact, CardType.Land, CardType.Kindred]) (Target.types context))
+  who <- Target.object context Target.Affected (ModifyTarget.ref m)
+  (power, toughness) <- sizes
+  gained <- traverse (Target.keyword context) keywords
+  Just period <- Continuous.duration (ModifyTarget.duration m)
+  let land = elem CardType.Land (Target.types context) && notElem CardType.Land added
+      shown = List.sort (ListUtils.nubOrd (added <> filter (== CardType.Artifact) (Target.types context)))
+      size = Text.pack (show power <> "/" <> show toughness)
+      kinds = fmap Subtype.subtypeWord subtypes <> fmap (Filter.cardType Filter.Singular) shown
+      with = if null gained then Text.empty else Text.pack " with " <> Prose.listing "and" gained
+      -- Free: the size after the types, as "base power and toughness" (Mimic).
+      stated = Text.unwords (size : kinds)
+      based = Text.unwords kinds <> Text.pack " with base power and toughness " <> size
+  description <- stated : (Monad.guard (null gained) *> [based])
+  [ Predicate.MkPredicate
+      (Just who)
+      (Text.pack "becomes " <> Prose.article description <> Text.pack " " <> description <> with <> Text.pack " " <> period)
+      (if land then [Text.pack "It's still a land."] else [])
+      []
+      Nothing
+      False
+    ]
 
 -- | "[Objects] get(s) [change] [duration]": the change an instruction makes to
 -- objects for a while (CR 611.2a), and the ones following it to the same
@@ -1132,7 +1209,7 @@ effect context e = case e of
   Effect.Unattach {} -> []
   Effect.MoveToZone m -> Object.moved context m
   Effect.Mill m -> Object.milled context m
-  Effect.Reveal {} -> []
+  Effect.Reveal r -> Object.revealedTop r
   Effect.FromOutsideTheGame {} -> []
   Effect.ExileThisSpell {} -> []
   Effect.LookAt {} -> []
@@ -1159,8 +1236,8 @@ effect context e = case e of
   Effect.PutCounters p -> Object.placed context p
   Effect.Divide {} -> []
   Effect.RemoveCounters {} -> []
-  Effect.RemoveCountersAmong {} -> []
-  Effect.MoveCounters {} -> []
+  Effect.RemoveCountersAmong r -> Object.removedCountersAmong context r
+  Effect.MoveCounters m -> Object.movedCounters context m
   Effect.PutCountersFrom {} -> []
   Effect.PutCounterOfEachKind {} -> []
   Effect.Tap t -> Object.tapped context t
@@ -1185,7 +1262,7 @@ effect context e = case e of
   Effect.ExchangeBlocks {} -> []
   Effect.GainControl g -> Object.controlled context g
   Effect.ExchangeControl {} -> []
-  Effect.RequireBlock {} -> []
+  Effect.RequireBlock r -> Object.requiredBlock context r
   Effect.RequireAttack {} -> []
   Effect.Prohibit p -> Object.prohibited context p
   Effect.ForbidAttack {} -> []

@@ -408,7 +408,7 @@ standingOf gs =
       --
       -- Abilities come from the PROJECTION (CR 613.1 names no zone), so Delay's
       -- "it gains suspend" mints suspend's two triggered abilities on the card it
-      -- exiled -- Parun.SpecialActionSpec's "CR 702.62a Delay" group proves it.
+      -- exiled -- data/scenarios/special-action/cr-702-62a-the-countered-spell-*.json proves it.
       -- Gated so the scan does not project every exiled card: a card is
       -- projected only when its ability face (Projection.abilityFaceOf) yields
       -- such an ability, some grantor writes a keyword that mints one,
@@ -2269,8 +2269,8 @@ eventTriggersGiven scope standing events gs =
       --
       -- The abilities and keywords are the PROJECTION's (CR 613.1 names no
       -- zone), so Imoti, Celebrant of Bounty's granted cascade triggers --
-      -- Parun.KeywordTriggerSpec's "CR 613.1f Imoti grants a six-drop spell
-      -- cascade" proves it. The delayed declarations are the projection's too
+      -- data/scenarios/keyword-trigger/cr-613-1f-imoti-grants-a-six-drop-spell-cascade.json
+      -- proves it. The delayed declarations are the projection's too
       -- (CR 707.2); the face only gates a spell with a card behind it.
       spellCast event = case event of
         GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _) -> case Game.faceOf spell gs of
@@ -3320,8 +3320,8 @@ zonesTriggeredFrom cond =
         -- battlefield. Benalish Commander's
         -- "while it's exiled" is the ability stating its zone
         -- (TriggeredAbility.functionsFrom, CR 113.6b), which `conditionZones`
-        -- reads ahead of this; Parun.SpecialActionSpec's suspended Benalish
-        -- Commander proves the exile answer.
+        -- reads ahead of this; data/scenarios/special-action/cr-113-6b-a-suspended-benalish-*.json
+        -- proves the exile answer.
         TriggerCondition.CountersChange _ -> battlefield
         TriggerCondition.SelfBecomesClassLevel _ -> battlefield
         -- CR 113.6's default for a Matching subject: Young Pyromancer watches the

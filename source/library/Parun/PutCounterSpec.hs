@@ -16,7 +16,6 @@ import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Stack as Stack
-import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -68,7 +67,6 @@ spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   putCountersFromSpec s registry
   resourcefulDefenseSpec s registry
   selflessPoliceCaptainSpec s registry
-  doubleEachTargetSpec s registry
 
 -- CR 603.3d's target, chosen as the trigger goes on the stack. FILTERS the
 -- offered set rather than building a recipient, so CR 608.2b's re-read at
@@ -154,18 +152,6 @@ putCountersFromSpec s registry = Spec.describe s "CR 122.8 putting the counters 
     let (_, after) = diesFrom 3 built
     Spec.assertEqWith s "the Piker is a 5/4 that does NOT fly" (bodyOf takerId after) (Just 5, Just 4, False)
     Spec.assertEqWith s "and holds only the kind the Apprentice had" (pairOn takerId after) (Map.singleton CounterKind.PlusOnePlusOne 3)
-  -- CR 603.4's "otherwise it does nothing": an Apprentice that had no counters is
-  -- a 0/0 and dies to CR 704.5f, and its own intervening "if" keeps the ability
-  -- off the stack. A DIFFERENT death road from the pair above -- there is no
-  -- board on which a counterless Apprentice survives to be damaged -- so this
-  -- leg is stated as its own case rather than as the third of a triple.
-  Spec.it s "CR 603.4 an Apprentice that had no counters puts none" $ do
-    built@(apprenticeId, takerId, before) <- board (const id)
-    Spec.assertEqWith s "no counters on it at all" (pairOn apprenticeId before) Map.empty
-    let (settled, after) = diesFrom 0 built
-    Spec.assertEqWith s "nothing reached the stack" (TurnRegisters.stack (GameState.turn settled)) []
-    Spec.assertEqWith s "the Piker is the plain 2/1 it started as" (bodyOf takerId after) (Just 2, Just 1, False)
-    Spec.assertEqWith s "and the Apprentice is off the battlefield just the same" (Set.member apprenticeId (GameState.battlefield after)) False
 
 -- Resourceful Defense {2}{W} Enchantment (Edge of Eternities Commander; name,
 -- cost, type line and oracle text checked against Scryfall 2026-08-31),
@@ -263,17 +249,6 @@ resourcefulDefenseSpec s registry = Spec.describe s "CR 122.8 putting the counte
     Spec.assertEqWith s "which is the Swamp's whole tally, kind for kind" (pairOn takerId after) (Map.fromList [(CounterKind.PlusOnePlusOne, 3), (CounterKind.Keyword Keyword.Flying, 2)])
     Spec.assertEqWith s "the trigger reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
     Spec.assertEqWith s "and the Swamp is in alice's hand" (Set.member victimId (GameState.battlefield after)) False
-  -- CR 603.4's "otherwise it does nothing", on a board differing from the first
-  -- case in exactly ONE thing: the Piker leaves the same way, from the same
-  -- lethal damage, carrying no counters. Without this pair the first case would
-  -- pass on an implementation that put counters of its own.
-  Spec.it s "CR 603.4 a permanent that had no counters puts none" $ do
-    (victimId, _, takerId, _, before) <- board
-    Spec.assertEqWith s "no counters on it at all" (pairOn victimId before) Map.empty
-    let (settled, after) = settleAnd takerId (S.settleSba (S.markDamage victimId 4 before))
-    Spec.assertEqWith s "nothing reached the stack" (TurnRegisters.stack (GameState.turn settled)) []
-    Spec.assertEqWith s "the target Piker is the plain 2/1 it started as" (bodyOf takerId after) (Just 2, Just 1, False)
-    Spec.assertEqWith s "and the Piker is off the battlefield just the same" (Set.member victimId (GameState.battlefield after)) False
 
 -- Selfless Police Captain {1}{W} Creature -- Human Detective 1/1 (Marvel Super
 -- Heroes Commander; name, cost, type line, power, toughness and oracle text
@@ -321,26 +296,6 @@ selflessPoliceCaptainSpec s registry = Spec.describe s "CR 122.8 putting only th
         let dead = S.settleSba (if damage > 0 then S.markDamage captainId damage before else before)
             settled = S.runPure (aiming takerId) dead Engine.settleForPriority
          in (settled, S.runPure (aiming takerId) settled Stack.resolveTop)
-  -- THE CASE THIS GROUP EXISTS FOR, and it needs BOTH kinds on the Captain: on a
-  -- single-kind board a payload that ignored the named kind altogether would
-  -- pass. The flying counters are the ones rule 122.8's second sentence leaves
-  -- behind.
-  Spec.it s "CR 122.8 only the +1/+1 counters cross, not the flying ones beside them" $ do
-    built@(captainId, takerId, before) <-
-      board (\oid -> S.addCounter (CounterKind.Keyword Keyword.Flying) 2 oid . S.addCounter CounterKind.PlusOnePlusOne 3 oid)
-    Spec.assertEqWith s "the Captain bears three +1/+1 counters and two flying counters" (pairOn captainId before) (Map.fromList [(CounterKind.PlusOnePlusOne, 3), (CounterKind.Keyword Keyword.Flying, 2)])
-    Spec.assertEqWith s "which CR 122.1a and CR 122.1b make a 4/4 with flying -- DIFFERENT facts from the tally" (bodyOf captainId before) (Just 4, Just 4, True)
-    Spec.assertEqWith s "alice's Piker is a plain 2/1 with no flying" (bodyOf takerId before) (Just 2, Just 1, False)
-    -- CR 704.5g: four damage on a 4/4 is lethal.
-    let (settled, after) = diesFrom 4 built
-    -- THE GAMEPLAY-LEVEL ASSERTION, and first: the +1/+1 counters made the Piker
-    -- a 5/4 and the flying counters did NOT come along, so it still cannot fly.
-    -- An implementation putting the whole tally is a 5/4 that flies here, which
-    -- is what the two groups above assert and what this one denies.
-    Spec.assertEqWith s "the Piker is a 5/4 that does NOT fly" (bodyOf takerId after) (Just 5, Just 4, False)
-    Spec.assertEqWith s "and holds the +1/+1 counters alone, the flying ones left behind" (pairOn takerId after) (Map.singleton CounterKind.PlusOnePlusOne 3)
-    Spec.assertEqWith s "the trigger reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
-    Spec.assertEqWith s "and the Captain is off the battlefield" (Set.member captainId (GameState.battlefield after)) False
   -- The same board differing in exactly ONE thing: the Captain bore the named
   -- kind and nothing else, so the narrowing has nothing to drop. Without this leg
   -- the case above would pass on an implementation that dropped every kind.
@@ -361,57 +316,3 @@ selflessPoliceCaptainSpec s registry = Spec.describe s "CR 122.8 putting only th
     Spec.assertEqWith s "the Piker is the plain 2/1 it started as, with no flying" (bodyOf takerId after) (Just 2, Just 1, False)
     Spec.assertEqWith s "and bears no counters at all" (pairOn takerId after) Map.empty
     Spec.assertEqWith s "the trigger reached the stack all the same -- the card writes no intervening if" (length (TurnRegisters.stack (GameState.turn settled))) 1
-
--- Deepglow Skate {4}{U} Creature -- Fish 3/3 and Aetheric Amplifier {3}
--- Artifact (name, cost, type line, power, toughness and oracle text checked
--- against Scryfall 2026-09-25), data/cards/deepglow-skate.json and
--- data/cards/aetheric-amplifier.json:
---
---   When this creature enters, double the number of each kind of counter on any
---   number of target permanents.
---   {T}: Add one mana of any color.
---   {4}, {T}: Choose one. Activate only as a sorcery.
---   * Double the number of each kind of counter on target permanent.
---   * Double the number of each kind of counter you have.
---
--- The Skate's targets each double THEIR OWN counters, so it is Effect.ForEach
--- over the target slot with Vorel's self-to-self PutCountersFrom as the body.
--- The Amplifier's second mode is CR 701.10e on a player: one GainPlayerCounters
--- per Parun.Types.PlayerCounterKind, each giving as many as that kind's tally.
-doubleEachTargetSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-doubleEachTargetSpec s registry = Spec.describe s "CR 701.10e doubling each kind of counter, per target and per player" $ do
-  -- Two of three offered permanents, one of them bob's planeswalker, so each
-  -- target is read against its OWN tally and the third is left alone. The
-  -- answerer FILTERS the offered set, which keeps CR 608.2b's re-read finding
-  -- what was named.
-  Spec.it s "CR 701.10e whole card: each of the Skate's targets doubles its own counters" $ do
-    skate <- S.printingOf s registry "Deepglow Skate"
-    piker <- S.printingOf s registry "Goblin Piker"
-    jace <- S.printingOf s registry "Jace Beleren"
-    island <- S.printingOf s registry "Island"
-    let (pikerId, g1) = S.addPermanent piker S.alice (S.landsInPlay island 1)
-        (decoyId, g2) = S.addPermanent piker S.alice g1
-        (jaceId, g3) = S.addPermanent jace S.bob g2
-        stocked =
-          S.addCounter CounterKind.Loyalty 5 jaceId
-            . S.addCounter CounterKind.PlusOnePlusOne 1 decoyId
-            . S.addCounter (CounterKind.Keyword Keyword.Flying) 2 pikerId
-            . S.addCounter CounterKind.PlusOnePlusOne 3 pikerId
-            $ g3
-        (_, entered) = S.entersWithTrigger skate S.alice stocked
-        chosen = Set.fromList [pikerId, jaceId]
-        settled = S.runPure (aimingAll chosen) entered Engine.settleForPriority
-        after = S.runPure (aimingAll chosen) settled Stack.resolveTop
-    Spec.assertEqWith s "the Piker holds six +1/+1 counters and four flying counters" (pairOn pikerId after) (Map.fromList [(CounterKind.PlusOnePlusOne, 6), (CounterKind.Keyword Keyword.Flying, 4)])
-    Spec.assertEqWith s "bob's Jace holds ten loyalty counters" (pairOn jaceId after) (Map.singleton CounterKind.Loyalty 10)
-    Spec.assertEqWith s "the untargeted Piker keeps its one counter" (pairOn decoyId after) (Map.singleton CounterKind.PlusOnePlusOne 1)
-    Spec.assertEqWith s "the trigger reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
-
--- `aiming` for a slot taking any number: as many as `chosen`, the offered set
--- filtered to it.
-aimingAll :: Set.Set ObjectId.ObjectId -> Prompt.Prompt r -> r
-aimingAll chosen p = case p of
-  Prompt.AnnounceTargets _ _ _ offers -> Natural.length chosen <$ offers
-  Prompt.ChooseTargets _ _ _ asked ->
-    fmap (\(_, offered) -> Set.filter (maybe False (\x -> Set.member x chosen) . Recipient.objectOf) offered) asked
-  _ -> S.identityAnswer p

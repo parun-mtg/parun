@@ -1,0 +1,120 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "island1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island2",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island3",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island4",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Lunar Rejection",
+            "label": "rej"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Kopala, Warden of Waves",
+            "ready": true
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "changeling",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2f, 601.2c: cast for {1}{U}, only the Wolf Changeling is a legal target, taken unasked, and Kopala's {2} tax is paid from all four Islands",
+  "final": [
+    {
+      "Count": {
+        "card": "Woodland Changeling",
+        "count": 1,
+        "player": "bob",
+        "zone": "Hand"
+      }
+    },
+    {
+      "Count": {
+        "card": "Goblin Piker",
+        "count": 1,
+        "player": "bob",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$island4",
+        "tapped": true
+      }
+    }
+  ],
+  "note": "bob's Kopala, Warden of Waves taxes spells that target a Merfolk he controls by {2}. His Woodland Changeling is a Wolf and a Merfolk, so the bracketed [Wolf or Werewolf] slot's only candidate is taxed; his Goblin Piker is neither. Four Islands pay {3}{U} untaxed and no more.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "cost": [
+            {
+              "type": "Generic",
+              "value": 1
+            },
+            {
+              "type": "OfType",
+              "value": {
+                "type": "Colored",
+                "value": "Blue"
+              }
+            }
+          ],
+          "mana": [
+            "$island1",
+            "$island2",
+            "$island3",
+            "$island4"
+          ],
+          "object": "$rej"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

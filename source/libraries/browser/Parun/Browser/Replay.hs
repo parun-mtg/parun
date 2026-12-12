@@ -152,7 +152,7 @@ viewer page moved registry name played scenario given = do
             readingOf object pinned = do
               board <- Web.Replay.board frame
               o <- Wording.recalled board object
-              pure (Web.Card.MkReading object (either (pure . Text.pack . Exception.displayException) id (Web.Card.oracle lookUp o)) pinned)
+              pure (Web.Card.MkReading object (either (Web.Card.unprinted . pure . Text.pack . Exception.displayException) id (Web.Card.sidesOf lookUp o)) pinned)
             held = maybe False Web.Card.pinned reading
         case tapped of
           Screen.MkReplay event -> case event of

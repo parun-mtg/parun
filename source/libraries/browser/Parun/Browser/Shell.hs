@@ -1572,6 +1572,12 @@ work shell =
                     IORef.modifyIORef' (loaded shell) $ \l -> l {indexing = Nothing, cardIndex = Just done}
                   else IORef.modifyIORef' (loaded shell) $ \l -> l {indexing = Just (built <> entries, rest, began)}
               _ -> Nothing
+            -- The legality table and the built formats' checks the deck
+            -- checks read, a batch of their own: the table takes seconds to
+            -- decode in the browser, and a tap waits on a batch (#12373).
+            loadChecks = case (registry now, unchecked now, builtChecks now) of
+              (Just _, _ : _, Nothing) | ready Loading.MkRules -> Just (Monad.void (checksOf shell))
+              _ -> Nothing
             -- One deck a batch checked against every built format, and a
             -- saved one against its header's.
             checkDecks = case (registry now, unchecked now) of
@@ -1595,7 +1601,7 @@ work shell =
                 Monad.guard (ready Loading.MkCards && Maybe.isNothing (cards now)) >> Just readCards
               ]
                 <> (if gameWaits then [buildRegistry, readColours] else [readColours, buildRegistry])
-                <> [buildIndex, checkDecks]
+                <> [buildIndex, loadChecks, checkDecks]
         case Maybe.catMaybes steps of
           step : _ -> step >> pure True
           [] -> pure False

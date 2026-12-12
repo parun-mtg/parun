@@ -58,7 +58,6 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Sba as Sba
-import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Interpreter as Interpreter
 import qualified Parun.Registry as Registry
@@ -158,39 +157,6 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Regi
 spec s registry =
   let seedSuture = CardName.MkCardName (Text.pack "Seed Suture")
    in Spec.describe s "Preparation" $ do
-        -- CR 723.4: "in every zone, a preparation card has only its normal
-        -- characteristics." Stricter than either sibling layout -- CR 716.4 and CR
-        -- 721.4 both carve the stack out and this rule carves nothing out -- so a hand
-        -- and a library are asked, and the falsifier is CR 709.4's combined reading,
-        -- which would name the card "Encouraging Aviator//Jump", make it an instant as
-        -- well as a creature, and price it at the two halves' 4.
-        Spec.it s "CR 723.4 a preparation card off the battlefield is only Encouraging Aviator" $ do
-          aviator <- S.printingOf s registry "Encouraging Aviator"
-          let inZone zone = S.addObjectIn zone aviator S.alice (Setup.emptyGame S.bothPlayers)
-              (handId, inHand) = inZone Zone.Hand
-              (libraryId, inLibrary) = inZone Zone.Library
-          Spec.assertEqWith s "in a hand, named for the creature alone" (Projection.namesOf handId inHand) (Set.singleton aviatorName)
-          Spec.assertEqWith s "and mana value 3, not the two halves' 4" (PC.manaValue (Projection.project handId inHand)) (Just 3)
-          Spec.assertBool s (Set.member CardType.Creature (Projection.cardTypesOf handId inHand)) "a creature card"
-          Spec.assertBool s (not (Set.member CardType.Instant (Projection.cardTypesOf handId inHand))) "and not an instant"
-          Spec.assertEqWith s "in a library, the same" (Projection.namesOf libraryId inLibrary) (Set.singleton aviatorName)
-          Spec.assertBool s (not (Set.member CardType.Instant (Projection.cardTypesOf libraryId inLibrary))) "and still not an instant"
-        -- CR 723.3: "Preparation cards can't be cast using the alternative
-        -- characteristics found within their inset frames." Where CR 716.3 and CR 721.3
-        -- offer BOTH halves off the same card in the same hand -- Parun.AdventureSpec's
-        -- "CR 716.3 both halves are offered from a hand" is the contrast -- this layout
-        -- offers one, ever.
-        --
-        -- Three Islands, so {2}{U} and {U} are both payable and an absent Jump offer is
-        -- the layout rather than mana; and a Piker on the battlefield, so Jump would
-        -- have a legal target if it were offered at all.
-        Spec.it s "CR 723.3 the prepare spell is never offered from a hand" $ do
-          aviator <- S.printingOf s registry "Encouraging Aviator"
-          island <- S.printingOf s registry "Island"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let (_, board) = S.addPermanent piker S.alice (S.landsInPlay island 3)
-              (gs, _) = S.handOne aviator board
-          Spec.assertEqWith s "only the creature half" (namesOffered gs) [aviatorName]
         -- THE proving case, and the whole mechanic in one board. CR 723.3a: the printed
         -- trigger makes the attacking Aviator prepared. CR 723.3c: "its controller
         -- creates a copy of that object in exile, except that copy has only the

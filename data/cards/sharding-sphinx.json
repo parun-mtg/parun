@@ -48,11 +48,11 @@
                   "value": [
                     {
                       "type": "HasCardType",
-                      "value": "Creature"
+                      "value": "Artifact"
                     },
                     {
                       "type": "HasCardType",
-                      "value": "Artifact"
+                      "value": "Creature"
                     },
                     {
                       "type": "IsInZone",
