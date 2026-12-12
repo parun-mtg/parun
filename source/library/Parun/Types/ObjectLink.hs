@@ -5,9 +5,22 @@ module Parun.Types.ObjectLink where
 import qualified Parun.Types.ObjectId as ObjectId
 
 -- | A relation from an object a seat sees to another object, carried on the
--- dependent end only (Parun.Types.ObjectView.links). Every relation keyed by
--- an ObjectId that a player tracks is a constructor here.
+-- dependent end only (Parun.Types.ObjectView.links), but for a pairing, which
+-- each end carries. Every relation keyed by an ObjectId that a player tracks
+-- is a constructor here.
 data ObjectLink
   = -- | CR 607.2a: exiled with that permanent, by one of its abilities.
     ExiledWith ObjectId.ObjectId
+  | -- | CR 610.3: moved until that permanent leaves the battlefield.
+    ReturnsWhenLeaves ObjectId.ObjectId
+  | -- | CR 702.55b: haunts that creature.
+    Haunts ObjectId.ObjectId
+  | -- | CR 702.99b: encoded on that creature.
+    EncodedOn ObjectId.ObjectId
+  | -- | CR 702.95b: paired with that creature.
+    PairedWith ObjectId.ObjectId
+  | -- | CR 723.3c: the prepared copy of that permanent's prepare spell.
+    PreparedCopyOf ObjectId.ObjectId
+  | -- | CR 607.1d / 201.5a: an emblem or token that object's ability created.
+    CreatedBy ObjectId.ObjectId
   deriving (Eq, Ord, Show)

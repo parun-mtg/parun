@@ -18,5 +18,47 @@ spec s = Spec.describe s "Parun.Codec.ObjectLink" $ do
       ObjectLink.codec
       (ObjectLink.ExiledWith (ObjectId.MkObjectId 3))
       " {\"type\":\"ExiledWith\",\"value\":3} "
+  -- CR 610.3: the permanent whose leaving returns the card.
+  Spec.it s "returns when it leaves" $
+    Common.assertCodec
+      s
+      ObjectLink.codec
+      (ObjectLink.ReturnsWhenLeaves (ObjectId.MkObjectId 3))
+      " {\"type\":\"ReturnsWhenLeaves\",\"value\":3} "
+  -- CR 702.55b: the creature the card haunts.
+  Spec.it s "haunts" $
+    Common.assertCodec
+      s
+      ObjectLink.codec
+      (ObjectLink.Haunts (ObjectId.MkObjectId 3))
+      " {\"type\":\"Haunts\",\"value\":3} "
+  -- CR 702.99b: the creature the card is encoded on.
+  Spec.it s "encoded on" $
+    Common.assertCodec
+      s
+      ObjectLink.codec
+      (ObjectLink.EncodedOn (ObjectId.MkObjectId 3))
+      " {\"type\":\"EncodedOn\",\"value\":3} "
+  -- CR 702.95b: the creature the creature is paired with.
+  Spec.it s "paired with" $
+    Common.assertCodec
+      s
+      ObjectLink.codec
+      (ObjectLink.PairedWith (ObjectId.MkObjectId 3))
+      " {\"type\":\"PairedWith\",\"value\":3} "
+  -- CR 723.3c: the permanent the prepared copy is of.
+  Spec.it s "prepared copy of" $
+    Common.assertCodec
+      s
+      ObjectLink.codec
+      (ObjectLink.PreparedCopyOf (ObjectId.MkObjectId 3))
+      " {\"type\":\"PreparedCopyOf\",\"value\":3} "
+  -- CR 607.1d / 201.5a: the object that created the emblem or token.
+  Spec.it s "created by" $
+    Common.assertCodec
+      s
+      ObjectLink.codec
+      (ObjectLink.CreatedBy (ObjectId.MkObjectId 3))
+      " {\"type\":\"CreatedBy\",\"value\":3} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s ObjectLink.codec

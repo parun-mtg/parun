@@ -5,6 +5,7 @@
 -- or over the line, until it is added here on purpose.
 module Parun.Engine.PlayerView where
 
+import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -19,6 +20,8 @@ import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Interchangeable as Interchangeable
+import qualified Parun.Engine.Prepare as Prepare
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
 import qualified Parun.Engine.Summoning as Summoning
@@ -49,12 +52,15 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectLink as ObjectLink
 import qualified Parun.Types.ObjectView as ObjectView
+import qualified Parun.Types.Pairing as Pairing
 import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
+import qualified Parun.Types.ReturnEnding as ReturnEnding
+import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.Source as Source
@@ -274,7 +280,50 @@ objectView pid gs oid = do
 -- 400.7). Linking a face-down card shows nothing of it: the other end words
 -- it by its own view.
 objectLinks :: GameState.GameState -> ObjectId.ObjectId -> Seq.Seq ObjectLink.ObjectLink
-objectLinks gs oid = foldMap (Seq.singleton . ObjectLink.ExiledWith) (Exile.exiledWith oid gs)
+objectLinks gs oid =
+  let onBattlefield x = Set.member x (GameState.battlefield gs)
+      inExile = Set.member oid (GameState.exile gs)
+      object = Game.lookupObject oid gs
+   in Seq.fromList . Maybe.catMaybes $
+        [ fmap ObjectLink.ExiledWith (Exile.exiledWith oid gs),
+          -- CR 610.3: the card returns the moment the permanent leaves.
+          do
+            watch <- Map.lookup oid (GameState.movedUntil gs)
+            case ReturnWatch.ending watch of
+              ReturnEnding.Leaves x | onBattlefield x -> Just (ObjectLink.ReturnsWhenLeaves x)
+              _ -> Nothing,
+          -- CR 702.55b: the row outlives the haunted creature on purpose; the
+          -- link is to the object it targeted, gone once that leaves.
+          do
+            x <- Map.lookup oid (GameState.haunting gs)
+            Monad.guard (inExile && onBattlefield x)
+            pure (ObjectLink.Haunts x),
+          -- CR 702.99c: encoded while the card stays exiled and the creature on
+          -- the battlefield.
+          do
+            x <- Map.lookup oid (GameState.encoded gs)
+            Monad.guard (inExile && onBattlefield x)
+            pure (ObjectLink.EncodedOn x),
+          -- CR 702.95e: unpaired once the partner leaves, before
+          -- Parun.Engine.Soulbond's sweep clears both rows.
+          do
+            x <- fmap Pairing.partner (object >>= Object.paired)
+            Monad.guard (onBattlefield x)
+            pure (ObjectLink.PairedWith x),
+          -- CR 723.3c: the copy stands while its permanent stays prepared.
+          do
+            o <- object
+            x <- Object.preparedCopyOf o
+            Monad.guard (Prepare.copyStands o gs)
+            pure (ObjectLink.PreparedCopyOf x),
+          -- CR 607.1d / 201.5a: an emblem's creator, or the one a token's text
+          -- names, while that is still the object it was (CR 400.7).
+          do
+            o <- object
+            x <- Object.creator o Applicative.<|> Interchangeable.textCreator gs o
+            Monad.guard (Map.member x (GameState.objects gs))
+            pure (ObjectLink.CreatedBy x)
+        ]
 
 -- | CR 731.2: a component of a merged permanent by the face it shows: its
 -- own (ShownComponent.face), a conjured duplicate's name (Object.duplicate),
