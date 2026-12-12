@@ -1,0 +1,85 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Myr Adapter",
+            "label": "adapter"
+          },
+          {
+            "attached": "adapter",
+            "card": "Nightmare Lash",
+            "label": "l1"
+          },
+          {
+            "attached": "adapter",
+            "card": "Nightmare Lash",
+            "label": "l2"
+          },
+          {
+            "card": "Nightmare Lash",
+            "label": "l3"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          },
+          {
+            "attached": "giant",
+            "card": "Nightmare Lash",
+            "label": "l4"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Myr Adapter gets +1/+1 for each Equipment attached to it",
+  "note": "Two Nightmare Lashes attached to it make 3/3 (Lash adds nothing with no Swamps); a third Lash left unattached, and one attached to bob's Hill Giant, do not count.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$adapter",
+          "power": 3,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$giant",
+          "power": 3,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": null,
+          "object": "$l3",
+          "of": "AttachedTo"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
