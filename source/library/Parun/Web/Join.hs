@@ -148,7 +148,7 @@ view screen =
                   [ Element.el "h2" [] [] [Element.string (maybe "Choose your deck" (\name -> "Your deck: " <> Text.unpack name) (yourDeck screen))],
                     fmap MkBrowse (DeckBrowser.shelvesView browsing),
                     DeckBrowser.filtersView MkBrowse [] browsing,
-                    DeckBrowser.resultsView MkPick ((== picked screen) . Just) [Element.el "p" ["empty"] [] [Element.string "No saved decks in this browser."]] (offered screen) browsing
+                    DeckBrowser.resultsView MkBrowse MkPick ((== picked screen) . Just) [Element.el "p" ["empty"] [] [Element.string "No saved decks in this browser."]] (offered screen) browsing
                   ]
               ),
               ( Text.pack "detail",

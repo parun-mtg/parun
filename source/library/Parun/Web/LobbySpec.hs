@@ -944,6 +944,12 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       Spec.assertEqWith s "read" (DeckBrowser.reading (Lobby.browser later)) False
 
   Spec.describe s "view" $ do
+    Spec.it s "draws a page of the precons, not every one, and a page more on a tap" $ do
+      let many = Lobby.withDecks (Seq.fromList (fmap (\i -> Text.pack ("sets/por/demo-" <> show i)) [1 .. 400 :: Int])) Map.empty Map.empty Lobby.new
+          drawn = Text.count (Text.pack "class=\"deck-name\"") . Html.toText . Lobby.view
+      Spec.assertEqWith s "first" (drawn many) DeckBrowser.page
+      Spec.assertEqWith s "more" (drawn (Lobby.update (Lobby.MkBrowse DeckBrowser.MkMore) Text.empty many)) (2 * DeckBrowser.page)
+
     Spec.it s "lists the decks matching the filter, each badged with its set" $ do
       let page = Html.toText . Lobby.view $ Lobby.browsed (\b' -> b' {DeckBrowser.search = Text.pack "WEB"}) lobby
       Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"set-badge\">M12</span>") page) "badge"
