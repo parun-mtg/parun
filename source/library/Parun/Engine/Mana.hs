@@ -751,8 +751,9 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
         -- CR 608.2d: a recipient the route's own clauses CHOOSE names the
         -- payer wherever the payer is among the players offered, since the
         -- payer activates it and may choose themself -- Spectral
-        -- Searchlight's ruling, "You may choose yourself". Parun.ManaSpec's
-        -- Spectral Searchlight group casts off that supply.
+        -- Searchlight's ruling, "You may choose yourself". the scenario
+        -- data/scenarios/mana/cr-605-3a-its-activator-may-choose-themself-so-it-pays-for-their-own-spell.json
+        -- casts off that supply.
         --
         -- CR 701.10f: a yield doubling a pool is no fixed mana, since what it
         -- adds turns on the pool the walk's own order of activations and
