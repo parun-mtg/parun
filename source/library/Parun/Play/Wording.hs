@@ -232,13 +232,22 @@ cardName :: ObjectView.ObjectView -> Text.Text
 cardName o =
   let shown = case ObjectView.characteristics o of
         Nothing | Maybe.isNothing (ObjectView.face o) -> Text.pack "a hidden card"
-        Just c | names <- Set.toList (ProjectedCharacteristics.names c), not (null names) -> joined names
+        Just c | not (Set.null (ProjectedCharacteristics.names c)) -> PromptOffer.namesText (ProjectedCharacteristics.names c)
         -- A Room with both doors locked has neither half's name (CR 709.5).
-        Just c | Just whole <- ProjectedCharacteristics.halves c -> joined (fmap Face.name (Foldable.toList (Card.faces whole))) <> Text.pack " (locked)"
+        Just c | Just whole <- ProjectedCharacteristics.halves c -> Text.intercalate (Text.pack " // ") (fmap (CardName.unwrap . Face.name) (Foldable.toList (Card.faces whole))) <> Text.pack " (locked)"
         _ -> Text.pack "a face-down card"
-      joined = Text.intercalate (Text.pack " // ") . fmap CardName.unwrap
-      card = foldMap (\f -> Text.pack " (" <> joined (Set.toList (ProjectedCharacteristics.names f)) <> Text.pack ")") (ObjectView.face o)
+      card = foldMap (\f -> Text.pack " (" <> PromptOffer.namesText (ProjectedCharacteristics.names f) <> Text.pack ")") (ObjectView.face o)
    in shown <> card
+
+-- | How an object's own text names it (CR 201.5): by its names, or past
+-- PromptOffer.nameLimit as stackedText names a source it can't.
+selfName :: Set.Set CardName.CardName -> Text.Text
+selfName names = if Set.size names > PromptOffer.nameLimit then Text.pack "this object" else PromptOffer.namesText names
+
+-- | The names a reader reads an object's card by: none past
+-- PromptOffer.nameLimit.
+readableNames :: Set.Set CardName.CardName -> Set.Set CardName.CardName
+readableNames names = if Set.size names > PromptOffer.nameLimit then Set.empty else names
 
 -- | The names a seat may read an object's card by: the card behind a face-down
 -- object it may look at (CR 708.5), else the object's own, which a face-down
@@ -246,8 +255,8 @@ cardName o =
 cardNames :: ObjectView.ObjectView -> Set.Set CardName.CardName
 cardNames o =
   let -- A Room's locked halves still print their text (CR 709.5).
-      readable c = ProjectedCharacteristics.names c <> foldMap (Set.fromList . fmap Face.name . Foldable.toList . Card.faces) (ProjectedCharacteristics.halves c)
-   in maybe (foldMap readable (ObjectView.characteristics o)) ProjectedCharacteristics.names (ObjectView.face o)
+      readable c = readableNames (ProjectedCharacteristics.names c) <> foldMap (Set.fromList . fmap Face.name . Foldable.toList . Card.faces) (ProjectedCharacteristics.halves c)
+   in maybe (foldMap readable (ObjectView.characteristics o)) (readableNames . ProjectedCharacteristics.names) (ObjectView.face o)
 
 -- | An object in full, as the seat sees it: its summary, its characteristics
 -- now, the card behind it when face down and the seat may look, a foretell
@@ -279,7 +288,7 @@ details naming lookUp view o =
 -- (Parun.Engine.Subtype.inPrintedOrder).
 characteristicLines :: ProjectedCharacteristics.ProjectedCharacteristics -> [Text.Text]
 characteristicLines c =
-  let title = Monad.guard (not (Set.null (ProjectedCharacteristics.names c))) *> [Text.intercalate (Text.pack " // ") (fmap CardName.unwrap (Set.toList (ProjectedCharacteristics.names c)))]
+  let title = Monad.guard (not (Set.null (ProjectedCharacteristics.names c))) *> [PromptOffer.namesText (ProjectedCharacteristics.names c)]
       supertypes = fmap Oracle.Filter.supertypeWord (Set.toList (ProjectedCharacteristics.supertypes c))
       types = fmap Oracle.Filter.cardTypeWord (Set.toList (ProjectedCharacteristics.cardTypes c))
       subtypes = fmap Subtype.subtypeWord (Subtype.inPrintedOrder c)

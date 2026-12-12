@@ -2,13 +2,13 @@
 
 module Parun.Codec.Entry where
 
+import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
 import qualified Parun.Codec.Check as Check
 import qualified Parun.Codec.Move as Move
 import qualified Parun.Json.Pair as Pair
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Entry as Entry
 
@@ -36,8 +36,8 @@ encodeFields x = case x of
   Entry.Refuse move -> [Value.pair "refuse" (Codec.encode Move.codec move)]
   Entry.Expect check -> [Value.pair "check" (Codec.encode Check.codec check)]
 
-decodeFields :: [Pair.Pair Value.Value] -> Either Text.Text Entry.Entry
-decodeFields ps = case (Common.optionalField "do" ps, Common.optionalField "refuse" ps, Common.optionalField "check" ps) of
+decodeFields :: Map.Map Text.Text Value.Value -> Either Text.Text Entry.Entry
+decodeFields ms = case (Map.lookup (Text.pack "do") ms, Map.lookup (Text.pack "refuse") ms, Map.lookup (Text.pack "check") ms) of
   (Just move, Nothing, Nothing) -> fmap Entry.Do (Codec.decode Move.codec move)
   (Nothing, Just move, Nothing) -> fmap Entry.Refuse (Codec.decode Move.codec move)
   (Nothing, Nothing, Just check) -> fmap Entry.Expect (Codec.decode Check.codec check)

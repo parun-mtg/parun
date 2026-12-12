@@ -9,6 +9,7 @@
 module Parun.RegistrySpec where
 
 import qualified Control.Exception as Exception
+import qualified Control.Monad as Monad
 import qualified Data.ByteString as ByteString
 import qualified Data.ByteString.Char8 as ByteString.Char8
 import qualified Data.List as List
@@ -19,18 +20,27 @@ import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Card as Card
+import qualified Parun.Engine.Filter as Engine.Filter
+import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Exceptions.MissingRoot as MissingRoot
 import qualified Parun.Extra.Text as Text.Extra
+import qualified Parun.Interpreter as Interpreter
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Supertype as Supertype
 
 -- A registry over a throwaway corpus, handing the case both the root (for the
 -- one case that removes a file from it) and the registry itself.
@@ -361,6 +371,29 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
         Spec.assertEqWith s "ascending, .json only" (fmap fst loaded) [root <> "/bird-maiden.json", root <> "/goblin-piker.json"]
         Spec.assertEqWith s "the good one parsed" (Maybe.mapMaybe (\entry -> case snd entry of Right c -> Just (Face.name (Card.combined c)); Left _ -> Nothing) loaded) [CardName.MkCardName $ Text.pack "Goblin Piker"]
         Spec.assertEqWith s "and the bad one is reported, not thrown" (length (Maybe.mapMaybe (\entry -> case snd entry of Left reason -> Just reason; Right _ -> Nothing) loaded)) 1
+
+  Spec.it s "CR 612.7 characteristics judge a type-line filter as the whole cards do" $ do
+    let files = ["avian-changeling.json", "delver-of-secrets-insectile-aberration.json", "eldrazi-skyspawner.json", "marvin-murderous-mimic.json", "prodigal-sorcerer.json", "spy-kit.json", "wax-wane.json"]
+    contents <- mapM (S.committedJson dataRoot) files
+    S.withCorpusDir "characteristics" (zip files contents) $ \root -> do
+      read' <- Registry.readRoot root
+      let registry :: Registry.Registry IO
+          registry = Registry.withCharacteristics root (fmap (fmap Registry.parseCharacteristics) read') (Registry.registryOver root (fmap (fmap Registry.parseCard) read'))
+          gs = Setup.emptyGame S.bothPlayers
+          names f = fmap (List.sort . Interpreter.referenceNames gs NameReading.OffStack f)
+          -- Spy Kit's; devoid's and a colour indicator's colour; changeling's
+          -- creature types.
+          filters =
+            [ Filter.And [Filter.HasCardType CardType.Creature, Filter.Not (Filter.HasSupertype Supertype.Legendary)],
+              Filter.HasColor Color.Blue,
+              Filter.HasSubtype Subtype.Goblin
+            ]
+      whole <- Registry.cards registry
+      characteristics <- Registry.characteristics registry
+      Monad.forM_ filters $ \f -> do
+        Spec.assertBool s (Engine.Filter.readsCharacteristicsOnly f) ("judged by characteristics: " <> show f)
+        Spec.assertEqWith s (show f) (names f characteristics) (names f whole)
+      Spec.assertEqWith s "no abilities read" (fmap (concatMap (concatMap Face.activatedAbilities . NonEmpty.toList . Card.Type.faces)) characteristics) (Right [])
 
   Spec.it s "loadBundle answers what loadRoot does over the same files" $ do
     piker <- S.pikerJson dataRoot

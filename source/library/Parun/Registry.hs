@@ -46,6 +46,7 @@ import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Exceptions.MissingRoot as MissingRoot
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Text as Text.Extra
+import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Slug as Slug
@@ -68,6 +69,12 @@ data Registry m = MkRegistry
     -- | Every card of the Oracle card reference the pool holds, once each. A
     -- synthetic test fixture is in the pool without being such a card.
     cards :: m (Either InvalidCorpus.InvalidCorpus [Card.Card]),
+    -- | `cards`, each read only as far as its characteristics
+    -- (Parun.Codec.Card.decodeCharacteristics), for a question
+    -- Parun.Engine.Filter.readsCharacteristicsOnly says they answer: CR
+    -- 612.7's, which reads every card. A registry with no cheaper reading
+    -- answers `cards`.
+    characteristics :: m (Either InvalidCorpus.InvalidCorpus [Card.Card]),
     -- | The pool's cards' printings, which a deck list naming a printing
     -- reads (#4118). Data rather than a lookup in m: the table is read whole
     -- before the registry exists.
@@ -85,7 +92,7 @@ data Registry m = MkRegistry
 
 -- The same registry answering in another monad, each lookup carried over.
 hoist :: (forall a. m a -> n a) -> Registry m -> Registry n
-hoist lift registry = MkRegistry {fetchCard = lift . fetchCard registry, cards = lift (cards registry), printings = printings registry, firstPrinted = firstPrinted registry, stickerSheets = stickerSheets registry}
+hoist lift registry = MkRegistry {fetchCard = lift . fetchCard registry, cards = lift (cards registry), characteristics = lift (characteristics registry), printings = printings registry, firstPrinted = firstPrinted registry, stickerSheets = stickerSheets registry}
 
 -- A card by name ("Goblin Piker") or by slug ("goblin-piker") -- a file-backed
 -- registry slugifies, and slugify is idempotent, so both are the same lookup.
@@ -136,9 +143,18 @@ printingsPath :: DataRoot.DataRoot -> FilePath
 printingsPath dataRoot = DataRoot.unwrap dataRoot <> "/printings.json"
 
 -- The registry parun ships, its cards read from the data directory
--- ('defaultRegistry' over 'loadRoot').
+-- ('defaultRegistry' over 'loadRoot'), and their characteristics from the same
+-- bytes ('withCharacteristics').
 loadDefault :: (Stack.HasCallStack, Applicative m) => DataRoot.DataRoot -> IO (Registry m)
-loadDefault dataRoot = loadRoot (rootIn dataRoot) >>= defaultRegistry dataRoot
+loadDefault dataRoot = do
+  let root = rootIn dataRoot
+  files <- readRoot root
+  fmap (withCharacteristics root (fmap (fmap parseCharacteristics) files)) (defaultRegistry dataRoot (fmap (fmap parseCard) files))
+
+-- The registry answering `characteristics` from the files given, each parsed
+-- by 'parseCharacteristics', as 'registryOver' answers `cards` from its own.
+withCharacteristics :: (Applicative m) => FilePath -> [(FilePath, Either Text.Text Card.Card)] -> Registry m -> Registry m
+withCharacteristics root loaded registry = registry {characteristics = cards (registryOver root loaded)}
 
 -- The printing table a file holds.
 loadPrintings :: FilePath -> IO (Either Text.Text PrintingTable.PrintingTable)
@@ -194,7 +210,8 @@ registryOver root loaded =
         case Map.lookup slug near of
           Just card -> Right (Just card)
           Nothing -> fmap (Map.lookup slug) whole
-   in MkRegistry {fetchCard = pure . find, cards = pure (fmap (const (Maybe.mapMaybe referenceCard loaded)) whole), printings = PrintingTable.empty, firstPrinted = Map.empty, stickerSheets = Map.empty}
+      every = fmap (const (Maybe.mapMaybe referenceCard loaded)) whole
+   in MkRegistry {fetchCard = pure . find, cards = pure every, characteristics = pure every, printings = PrintingTable.empty, firstPrinted = Map.empty, stickerSheets = Map.empty}
 
 -- The slug a card file is named by: its file name, less the directory and the
 -- extension.
@@ -312,9 +329,17 @@ cardPath root slug = root <> "/" <> Text.unpack (Slug.unwrap slug) <> ".json"
 -- keeping the two apart is what lets a root be read without a filename deciding
 -- what any of it answers for.
 parseCard :: ByteString.ByteString -> Either Text.Text Card.Card
-parseCard bytes = do
+parseCard = parseWith (Codec.decode Card.codec)
+
+-- 'parseCard' read only as far as Card.decodeCharacteristics reads.
+parseCharacteristics :: ByteString.ByteString -> Either Text.Text Card.Card
+parseCharacteristics = parseWith Card.decodeCharacteristics
+
+-- A card file's bytes decoded as UTF-8, parsed as JSON and read by `decode`.
+parseWith :: (Value.Value -> Either Text.Text Card.Card) -> ByteString.ByteString -> Either Text.Text Card.Card
+parseWith decode bytes = do
   contents <- either (\err -> Left (Text.pack ("not valid UTF-8: " <> show err))) Right (Encoding.decodeUtf8' bytes)
-  Common.parse contents >>= Codec.decode Card.codec
+  Common.parse contents >>= decode
 
 -- The slug a card's file is named for: its face names joined, slugified.
 --
@@ -344,9 +369,13 @@ filedAs = Slug.fromText . CardName.unwrap . CardName.join . fmap Face.name . Car
 -- than about the order a directory happens to enumerate in. Non-.json entries
 -- are ignored outright -- a README is not a broken card.
 loadRoot :: FilePath -> IO [(FilePath, Either Text.Text Card.Card)]
-loadRoot root = do
+loadRoot = fmap (fmap (fmap parseCard)) . readRoot
+
+-- 'loadRoot''s files, their bytes not yet parsed.
+readRoot :: FilePath -> IO [(FilePath, ByteString.ByteString)]
+readRoot root = do
   paths <- listRoot root
-  mapM (\path -> fmap (\bytes -> (path, parseCard bytes)) (ByteString.readFile path)) paths
+  mapM (\path -> fmap ((,) path) (ByteString.readFile path)) paths
 
 -- 'loadRoot''s answer from a bundle of the root's card files rather than the
 -- directory: each file's name beneath the root and its bytes, each followed by
@@ -355,16 +384,24 @@ loadRoot root = do
 -- card. Files are parsed as lazily as 'loadRoot''s, and a trailing name with
 -- no contents is dropped.
 loadBundle :: FilePath -> ByteString.ByteString -> [(FilePath, Either Text.Text Card.Card)]
-loadBundle root =
+loadBundle root = fmap (fmap parseCard) . readBundle root
+
+-- 'loadBundle''s files, their bytes not yet parsed.
+readBundle :: FilePath -> ByteString.ByteString -> [(FilePath, ByteString.ByteString)]
+readBundle root =
   let pairs fields = case fields of
-        name : bytes : rest -> (root <> "/" <> Text.unpack (Encoding.decodeUtf8Lenient name), parseCard bytes) : pairs rest
+        name : bytes : rest -> (root <> "/" <> Text.unpack (Encoding.decodeUtf8Lenient name), bytes) : pairs rest
         _ -> []
    in List.sortOn fst . filter (List.isSuffixOf ".json" . fst) . pairs . ByteString.split 0
 
 -- | Several bundles' cards, ascending by path: the web client's four slices
 -- (script/build-web.sh) as one.
 loadBundles :: FilePath -> [ByteString.ByteString] -> [(FilePath, Either Text.Text Card.Card)]
-loadBundles root = List.sortOn fst . concatMap (loadBundle root)
+loadBundles root = fmap (fmap parseCard) . readBundles root
+
+-- | 'loadBundles''s files, their bytes not yet parsed.
+readBundles :: FilePath -> [ByteString.ByteString] -> [(FilePath, ByteString.ByteString)]
+readBundles root = List.sortOn fst . concatMap (readBundle root)
 
 -- Where the web client's bundles of the shipped cards are, 'loadBundles''s
 -- input, in order.

@@ -30,7 +30,7 @@
 module Parun.JsonCodec.Arm where
 
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
+import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Data.Typeable as Typeable
@@ -136,9 +136,15 @@ armEncode arm x = fmap (Common.tagged (tag arm)) (projectValue arm x)
 -- it, rather than writing a document that decodes to something else.
 tagged :: (Typeable.Typeable a) => (a -> String) -> [Arm a] -> Codec.Codec a
 tagged tagOf arms =
-  taggedWith
-    (\x -> Maybe.fromMaybe (Value.object []) (List.find ((== tagOf x) . tag) arms >>= (\y -> armEncode y x)))
-    arms
+  let byTag = armsByTag arms
+   in taggedWith
+        (\x -> Maybe.fromMaybe (Value.object []) (Map.lookup (Text.pack (tagOf x)) byTag >>= (\y -> armEncode y x)))
+        arms
+
+-- | Each tag's first arm, built once per codec rather than scanned for at
+-- every value.
+armsByTag :: [Arm a] -> Map.Map Text.Text (Arm a)
+armsByTag arms = Map.fromListWith (\_ earlier -> earlier) (fmap (\arm -> (Text.pack (tag arm), arm)) arms)
 
 -- | 'tagged' for a union that WRAPS a type rather than being that type's own
 -- wire format, so it is not filed in @$defs@; 'Common.maybe' declines one on the
@@ -169,8 +175,8 @@ anonymous arms =
 -- constructor, which for Parun.Types.Subtype is several hundred 'Eq' tests per
 -- value, where 'show' answers directly.
 --
--- Assumes distinct tags across @arms@: 'List.find' takes the first match on
--- decode, so a duplicate tag is dead code, and 'armSchema' does not dedupe
+-- Assumes distinct tags across @arms@: decoding takes the first arm under a
+-- tag, so a duplicate tag is dead code, and 'armSchema' does not dedupe
 -- either, so a duplicate emits two identical 'Schema.oneOf' branches that
 -- nothing (including the value the decoder accepts) validates against.
 --
@@ -184,12 +190,13 @@ taggedWith :: forall a. (Typeable.Typeable a) => (a -> Value.Value) -> [Arm a] -
 taggedWith enc arms =
   let proxy = Typeable.Proxy :: Typeable.Proxy a
       name = Text.unpack . Name.unwrap $ Name.typeName proxy
+      byTag = armsByTag arms
    in Codec.MkCodec
         { Codec.encode = enc,
           Codec.decode = \value -> do
-            (t, mv) <- Common.asTagged value
-            case List.find ((== t) . tag) arms of
-              Nothing -> Left . Text.pack $ "unknown " <> name <> ": " <> t
+            (t, mv) <- Common.asTaggedText value
+            case Map.lookup t byTag of
+              Nothing -> Left . Text.pack $ "unknown " <> name <> ": " <> Text.unpack t
               Just arm -> decodeValue arm mv,
           Codec.schema = Define.define (Name.typeName proxy) $ do
             schemas <- traverse armSchema arms
@@ -222,9 +229,11 @@ enum =
   let values = [minBound .. maxBound :: a]
       codec = taggedWith (Value.string . show) (fmap (\c -> nullary (show c) c) values)
       tags = fmap (Schema.constant . Text.pack . show) values
+      byTag = Map.fromList (fmap (\c -> (Text.pack (show c), c)) values)
+      name = Text.unpack . Name.unwrap $ Name.typeName (Typeable.Proxy :: Typeable.Proxy a)
    in codec
         { Codec.decode = \value -> case value of
-            Value.String _ -> Codec.decode codec . Common.nullary . Text.unpack =<< Common.asText value
+            Value.String s -> maybe (Left . Text.pack $ "unknown " <> name <> ": " <> Text.unpack (String.unwrap s)) Right (Map.lookup (String.unwrap s) byTag)
             _ -> Codec.decode codec value,
           Codec.schema =
             Define.define (Name.typeName (Typeable.Proxy :: Typeable.Proxy a)) . pure $
@@ -254,28 +263,29 @@ keyed tagOf arms =
 -- names are the caller.
 keyedAnonymous :: (a -> String) -> [Arm a] -> Codec.Codec a
 keyedAnonymous tagOf arms =
-  Codec.MkCodec
-    { Codec.encode = \x ->
-        let written = do
-              arm <- List.find ((== tagOf x) . tag) arms
-              mv <- projectValue arm x
-              pure $ case mv of
-                Nothing -> Value.string (tag arm)
-                Just v -> Value.object [Value.pair (tag arm) v]
-         in Maybe.fromMaybe (Value.object []) written,
-      Codec.decode = \value -> do
-        (t, mv) <- case value of
-          Value.String _ -> fmap (\t -> (Text.unpack t, Nothing)) (Common.asText value)
-          _ -> do
-            ps <- Common.asObject value
-            case ps of
-              [p] -> Right (Text.unpack (String.unwrap (Pair.name p)), Just (Pair.value p))
-              _ -> Left . Text.pack $ "expected a string or an object with one key but got " <> Text.unpack (Common.render value)
-        case List.find ((== t) . tag) arms of
-          Nothing -> Left . Text.pack $ "unknown tag: " <> t
-          Just arm -> decodeValue arm mv,
-      Codec.schema = fmap (Schema.oneOf . concat) (traverse keyedSchema arms)
-    }
+  let byTag = armsByTag arms
+   in Codec.MkCodec
+        { Codec.encode = \x ->
+            let written = do
+                  arm <- Map.lookup (Text.pack (tagOf x)) byTag
+                  mv <- projectValue arm x
+                  pure $ case mv of
+                    Nothing -> Value.string (tag arm)
+                    Just v -> Value.object [Value.pair (tag arm) v]
+             in Maybe.fromMaybe (Value.object []) written,
+          Codec.decode = \value -> do
+            (t, mv) <- case value of
+              Value.String _ -> fmap (\t -> (t, Nothing)) (Common.asText value)
+              _ -> do
+                ps <- Common.asObject value
+                case ps of
+                  [p] -> Right (String.unwrap (Pair.name p), Just (Pair.value p))
+                  _ -> Left . Text.pack $ "expected a string or an object with one key but got " <> Text.unpack (Common.render value)
+            case Map.lookup t byTag of
+              Nothing -> Left . Text.pack $ "unknown tag: " <> Text.unpack t
+              Just arm -> decodeValue arm mv,
+          Codec.schema = fmap (Schema.oneOf . concat) (traverse keyedSchema arms)
+        }
 
 keyedSchema :: Arm a -> Define.SchemaM [Schema.Schema]
 keyedSchema arm =

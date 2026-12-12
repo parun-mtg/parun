@@ -2370,6 +2370,22 @@ readsProducer predicate = case predicate of
   Filter.PaidWithManaFromSource -> True
   _ -> Monoid.getAny (Const.getConst (Children.filterChildren (Children.descending (Const.Const . Monoid.Any . readsProducer)) predicate))
 
+-- | Whether a printed face's name, types, subtypes and colours decide the
+-- filter, so a card read that far (Parun.Codec.Card.decodeCharacteristics)
+-- answers it as the whole card does: CR 612.7's "nonlegendary creature card".
+-- Any other atom answers False, which reads the whole card.
+readsCharacteristicsOnly :: Filter.Filter keyword -> Bool
+readsCharacteristicsOnly predicate = case predicate of
+  Filter.And fs -> all readsCharacteristicsOnly fs
+  Filter.Or fs -> all readsCharacteristicsOnly fs
+  Filter.Not f -> readsCharacteristicsOnly f
+  Filter.HasCardType _ -> True
+  Filter.HasSupertype _ -> True
+  Filter.HasSubtype _ -> True
+  Filter.HasColor _ -> True
+  Filter.HasName _ -> True
+  _ -> False
+
 -- CR 208.1 / 202.3: the number a Measure names on a view, Nothing where the
 -- object has none (CR 208.3's noncreature, a player).
 measureOf :: Measure.Measure -> View -> Maybe Integer

@@ -208,8 +208,14 @@ lookingUpCards ::
 lookingUpCards registry failed answer asked = case Asked.prompt asked of
   Prompt.LookUpCard name -> fetched failed (Registry.fetchCard registry name)
   Prompt.ReferenceCards predicate amount -> fmap (referenceCards (Asked.game asked) predicate amount) (fetched failed (Registry.cards registry))
-  Prompt.ReferenceNames reading predicate -> fmap (referenceNames (Asked.game asked) reading predicate) (fetched failed (Registry.cards registry))
+  Prompt.ReferenceNames reading predicate -> fmap (referenceNames (Asked.game asked) reading predicate) (fetched failed (referenceFor predicate registry))
   _ -> answer asked
+
+-- | CR 108.1: the reference's cards read as far as the filter judges them:
+-- their characteristics (Registry.characteristics) where
+-- Filter.readsCharacteristicsOnly says so, else whole.
+referenceFor :: Filter.Type.Filter Keyword.Keyword -> Registry.Registry m -> m (Either InvalidCorpus.InvalidCorpus [Card.Type.Card])
+referenceFor predicate = if Filter.readsCharacteristicsOnly predicate then Registry.characteristics else Registry.cards
 
 -- | CR 108.1: Prompt.ReferenceNames' answer over the reference's cards: every
 -- name the filter admits, each judged by the view the reading pairs it with --

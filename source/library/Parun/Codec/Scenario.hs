@@ -72,8 +72,8 @@ startFields =
           picked = Fields.defaulted "picked" Nothing (Common.maybe Label.codec) (pickedOf . Scenario.start)
           every = (,,,,,) <$> board <*> game <*> format <*> settings <*> first <*> picked
        in every
-            { Fields.decode = \pairs -> do
-                found <- Fields.decode every pairs
+            { Fields.decode = \members -> do
+                found <- Fields.decode every members
                 case found of
                   (Just b, Nothing, Nothing, Nothing, Nothing, Nothing) -> Right (Start.FromBoard b)
                   (Just _, Nothing, Just _, _, _, _) -> Left (Text.pack "a format is a game's, not a board's")
