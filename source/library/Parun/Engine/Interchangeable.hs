@@ -447,7 +447,7 @@ representatives pcs gs candidates =
 --     Underworld): lone follows each candidate back through the same log
 --     (Game.departures) and asks whether another object or a stored row names
 --     any earlier id. Nothing else reads them yet; a reader owes a line here.
---   * TurnRegisters.permanentsAsTurnBegan is keyed by every permanent, but no
+--   * TurnRegisters.asTurnBegan is keyed by every permanent and hand card, but no
 --     choice this turn can change it and it is read only by a Count over the
 --     whole record, so what two candidates' entries say cannot separate them.
 --   * GameState.outsideObjects (CR 730.4) is keyed by ids belonging to a game

@@ -1771,7 +1771,7 @@ quantity context value =
             Right (Quantity.Count Count.MkCount {Count.scope = Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = f, Count.aggregation = Aggregation.Members})
           "TheNumberOfPermanentsOnTheBattlefieldAtBeginningOfTurn" -> do
             f <- Node.argument n >>= permanents context
-            Right (Quantity.Count Count.MkCount {Count.scope = Scope.AsTurnBegan, Count.filter = f, Count.aggregation = Aggregation.Members})
+            Right (Quantity.Count Count.MkCount {Count.scope = Scope.AsTurnBegan (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = f, Count.aggregation = Aggregation.Members})
           "TheNumberOfCardsInPlayersHand" -> do
             whose <- Node.argument n >>= player context
             Right (Quantity.Count Count.MkCount {Count.scope = Scope.InZone (InZone.MkInZone Zone.Hand whose), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members})
