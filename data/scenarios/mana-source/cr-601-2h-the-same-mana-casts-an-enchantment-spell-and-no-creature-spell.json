@@ -1,0 +1,64 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Creeping Peeper",
+            "label": "peeper-1",
+            "ready": true
+          },
+          {
+            "card": "Creeping Peeper",
+            "label": "peeper-2",
+            "ready": true
+          },
+          {
+            "card": "Reliquary Tower",
+            "label": "tower-1",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Convincing Mirage",
+            "label": "mirage"
+          },
+          {
+            "card": "Kadena's Silencer",
+            "label": "silencer"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2h the same mana casts an enchantment spell and no creature spell",
+  "final": [],
+  "note": "Creeping Peeper's mana is for an enchantment spell, an unlock or a turn-up. Convincing Mirage and Kadena's Silencer both cost {1}{U}, and the lone Tower pays the {1} either way (too few for the Silencer's {3} morph), so the pair differs only in the card type the restriction names.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $mirage",
+            "ActivateManaAbility $peeper-1",
+            "ActivateManaAbility $peeper-2",
+            "ActivateManaAbility $tower-1"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

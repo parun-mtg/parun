@@ -9,7 +9,6 @@
 -- which keeps the machinery.
 module Parun.ManaSourceSpec where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -34,7 +33,6 @@ import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Damage as Event
-import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.FaceDown as FaceDown
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable as Interchangeable
@@ -121,13 +119,11 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
-import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Settle as Settle
-import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StoredEffects as StoredEffects
@@ -1157,378 +1153,8 @@ hawkerMana manaType =
       ManaUnit.producer = Nothing
     }
 
--- CR 106.6's SECOND shape, and the one no card in the pool reached before: a
--- mana-producing ability with "an additional effect that affects the spell or
--- ability that mana is spent on". Boseiju, Who Shelters All (Legendary Land,
--- "Boseiju enters tapped." / "{T}, Pay 2 life: Add {C}. If that mana is spent on
--- an instant or sorcery spell, that spell can't be countered.") is the printing
--- -- Champions of Kamigawa is the paper set.
---
--- Nothing is omitted from the card, so parun's Boseiju is neither stricter nor
--- weaker than printed.
---
--- THE producer for this rule rather than Delighted Halfling below, for two
--- reasons that are both about what the board can tell apart. Boseiju prints NO
--- CR 106.6 restriction, so an engine that read the restriction's filter as the
--- rider's predicate cannot come out right here by luck; and its rider carries a
--- real predicate -- "an instant or sorcery spell" -- where the Halfling's
--- narrows nothing, so the condition field is proven rather than merely present.
-boseijuSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-boseijuSpec s registry = Spec.describe s "Boseiju, Who Shelters All" $ do
-  -- The pair, one mana source apart. Divination ({2}{U} Sorcery, "Draw two
-  -- cards") is the victim, and alice's three lands are exactly its three mana --
-  -- so on the Boseiju board its colourless necessarily goes in, and no answerer
-  -- decides that.
-  --
-  -- The asserted quantity is alice's HAND once the stack is empty, which is
-  -- Divination's own effect and not the zone it ends in: CR 701.6a puts a
-  -- countered sorcery in the graveyard and CR 608.2n puts a resolved one there
-  -- too, so a zone read cannot tell the two apart for an instant or a sorcery --
-  -- which is exactly the class Boseiju's rider is about.
-  --
-  -- The stack is walked ALL the way down rather than resolved once: resolving
-  -- only the top object resolves Cancel, and PR #1806's counter case is the
-  -- recorded failure of reading the board at that moment.
-  Spec.it s "CR 106.6 the rider on the mana that paid stops the sorcery being countered" $ do
-    boseiju <- S.printingOf s registry "Boseiju, Who Shelters All"
-    island <- S.printingOf s registry "Island"
-    divination <- S.printingOf s registry "Divination"
-    cancel <- S.printingOf s registry "Cancel"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (_, withBoseiju) = counteredAfter piker cancel island (S.landsFor boseiju S.alice 1 (S.landsInPlay island 2)) divination
-        (_, allIslands) = counteredAfter piker cancel island (S.landsInPlay island 3) divination
-    Spec.assertEqWith s "CR 106.6 Cancel counters nothing, so Divination resolves and draws two" (S.handSize S.alice withBoseiju) 2
-    Spec.assertEqWith s "and one Island in Boseiju's place lets the same Cancel counter the same sorcery" (S.handSize S.alice allIslands) 0
-    -- Only now the proxies, both of them behind the assertion above.
-    Spec.assertBool s (not (any isSpellCountered (S.eventsOf withBoseiju))) "CR 701.6a nothing was countered"
-    Spec.assertBool s (any isSpellCountered (S.eventsOf allIslands)) "and on the control board something was"
-
--- alice casts `victim` off the lands `alicesLands` already gives her, bob
--- answers with Cancel, and the stack is then walked all the way down. bob's three
--- Islands are Cancel's {1}{U}{U} exactly, so the counter never fails for want of
--- mana; alice's library is stocked so that a drawing victim is not decked (CR
--- 104.3c) before the assertion runs.
---
--- S.cast and not S.spellOnStack: that helper bypasses cost payment, which leaves
--- Parun.Types.Object.manaSpent empty and makes every assertion here vacuous.
-counteredAfter ::
-  (Stack.HasCallStack) =>
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  GameState.GameState ->
-  Printing.Printing ->
-  (ObjectId.ObjectId, GameState.GameState)
-counteredAfter filler cancel island alicesLands victim =
-  let stocked = foldr (\p gs -> snd (S.addLibraryCard p S.alice gs)) alicesLands (replicate 3 filler)
-      withBob = S.landsFor island S.bob 3 stocked
-      (g1, victimId) = S.handOne victim withBob
-      (cancelId, board) = S.addHandCard cancel S.bob g1
-      cast_ :: GameState.GameState
-      cast_ = S.runPure S.identityAnswer board (S.cast S.alice victimId)
-      answered = S.runPure S.identityAnswer cast_ (S.cast S.bob cancelId)
-   in (victimId, List.foldl' (\gs _ -> S.runPure S.identityAnswer gs Stack.resolveTop) answered [1 .. 2 :: Int])
-
--- CR 106.6's second shape again, on the road Boseiju above cannot reach: a rider
--- whose payload EXISTS independently of the rule that asks about it, so the lazy
--- read-back off Parun.Types.Object.manaSpent is not equivalent and CR 106.6a's
--- "a separate effect is created once for each mana produced" has to be minted at
--- payment. Generator Servant ({1}{R} 2/1 Creature -- Elemental, Magic 2015, "{T},
--- Sacrifice this creature: Add {C}{C}. If that mana is spent on a creature
--- spell, it gains haste until end of turn.") is the printing. Nothing is omitted
--- from the card.
---
--- ONE board and one turn, with two Goblin Pikers cast off mana that differs in
--- exactly one thing -- whether the Servant made it. The Servant's {C} can never
--- pay a {R}, so the split is forced by the costs and not by the answerer: the
--- first Piker is paid from two Mountains with an empty pool, and the second from
--- the Servant's {C}{C} plus the third Mountain's {R}.
---
--- The assertion is bob's LIFE after a combat both Pikers are offered to, which
--- is three distinct numbers: 18 for the hasted one alone, 16 if summoning
--- sickness (CR 302.6) were not stopping the other, 20 if the grant never
--- happened. Parun.Support's aggressiveAnswer attacks with everything the engine
--- offers, so which creatures may attack is the engine's answer and not the
--- script's.
-generatorServantSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-generatorServantSpec s registry = Spec.describe s "Generator Servant" $ do
-  Spec.it s "CR 106.6a the creature the Servant's mana paid for attacks the turn it arrives" $ do
-    servant <- S.printingOf s registry "Generator Servant"
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (servantId, g1) = S.addPermanent servant S.alice (Setup.emptyGame S.bothPlayers)
-        (oneId, g2) = S.addPermanent mountain S.alice g1
-        (twoId, g3) = S.addPermanent mountain S.alice g2
-        (threeId, g4) = S.addPermanent mountain S.alice g3
-        (slowId, g5) = S.addHandCard piker S.alice g4
-        (hastyId, g6) = S.addHandCard piker S.alice g5
-        board =
-          g6
-            { GameState.turn =
-                (GameState.turn g6)
-                  { TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.remaining = S.phasesAfter Phase.PrecombatMain
-                  }
-            }
-        resolved gs = S.runPure S.identityAnswer gs Stack.resolveTop
-        -- The slow Piker FIRST and off the Mountains alone, so no Servant mana
-        -- is floating when it is paid for; the Servant is tapped only inside the
-        -- second payment's window (CR 605.3a).
-        slowCast = resolved (S.runPure (tapsOnly [oneId, twoId]) board (S.cast S.alice slowId))
-        hastyCast = resolved (S.runPure (tapsOnly [servantId, threeId]) slowCast (S.cast S.alice hastyId))
-        fought = S.runPure S.aggressiveAnswer hastyCast (Monad.replicateM_ 6 Engine.runStep)
-    Spec.assertEqWith s "CR 106.6a bob takes 2 from the Piker the Servant's mana paid for, and nothing from the one two Mountains paid for" (S.lifeOf S.bob fought) (Just 18)
-    -- Only now the proxy, behind the gameplay assertion: ONE of the two
-    -- otherwise identical Pikers carries the grant, which a board-wide grant
-    -- (two) and a missing one (zero) both fail. Read before combat, since CR
-    -- 514.2 ends the duration at cleanup.
-    Spec.assertEqWith s "CR 702.10 exactly one of the two Pikers carries the grant" (length (filter (\oid -> Projection.hasKeyword Keyword.Haste oid hastyCast) (Game.zoneMembers Zone.Battlefield S.alice hastyCast))) 1
-
--- CR 106.6's THIRD shape: a delayed triggered ability (CR 603.7a) that triggers
--- when the mana is spent. Pyromancer's Goggles ({5} Legendary Artifact, "{T}: Add
--- {R}. When that mana is spent to cast a red instant or sorcery spell, copy that
--- spell and you may choose new targets for the copy.") is the printing. Nothing
--- is omitted from the card.
---
--- Three casts that differ in one thing each: Lightning Bolt off the Goggles,
--- the same Bolt off a Mountain, and Goblin Piker (a red CREATURE spell) off the
--- Goggles and the Mountain. Every read is the spell's own effect once the stack
--- is empty -- bob's life, or how many Pikers alice has -- so a trigger that fired
--- and copied nothing, or copied the wrong spell, fails the same assertion as one
--- that never fired.
-pyromancersGogglesSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-pyromancersGogglesSpec s registry = Spec.describe s "Pyromancer's Goggles" $ do
-  Spec.it s "CR 106.6 / 603.7a the Goggles' mana copies the red instant it was spent on" $ do
-    goggles <- S.printingOf s registry "Pyromancer's Goggles"
-    mountain <- S.printingOf s registry "Mountain"
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gogglesId, g1) = S.addPermanent goggles S.alice (Setup.emptyGame S.bothPlayers)
-        (mountainId, g2) = S.addPermanent mountain S.alice g1
-        board =
-          g2
-            { GameState.turn =
-                (GameState.turn g2)
-                  { TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.remaining = S.phasesAfter Phase.PrecombatMain
-                  }
-            }
-        castOff printing sources =
-          let (cardId, inHand) = S.addHandCard printing S.alice board
-              cast_ = S.runPure (gogglesAnswer sources) inHand (S.cast S.alice cardId)
-           in drained (gogglesAnswer sources) (S.runPure (gogglesAnswer sources) cast_ (Engine.placePendingTriggers []))
-        boltedByGoggles = castOff bolt [gogglesId]
-        boltedByMountain = castOff bolt [mountainId]
-        pikerByGoggles = castOff piker [gogglesId, mountainId]
-        pikers gs = length (filter (\oid -> Set.member (CardName.MkCardName (Text.pack "Goblin Piker")) (Projection.namesOf oid gs)) (Set.toList (GameState.battlefield gs)))
-    Spec.assertEqWith s "CR 707.10 the Bolt and its copy both deal 3 to bob" (S.lifeOf S.bob boltedByGoggles) (Just 14)
-    Spec.assertEqWith s "and the same Bolt off a Mountain deals 3 once" (S.lifeOf S.bob boltedByMountain) (Just 17)
-    Spec.assertEqWith s "CR 106.6 the Goggles' mana spent on a red creature spell copies nothing" (pikers pikerByGoggles) 1
-
--- Resolves until the stack is empty, placing each trigger CR 603.3 puts up on the
--- way down.
-drained :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
-drained answer =
-  let go fuel gs
-        | fuel <= 0 || null (TurnRegisters.stack (GameState.turn gs)) = gs
-        | otherwise = go (fuel - 1 :: Int) (S.runPure answer (S.runPure answer gs Stack.resolveTop) (Engine.placePendingTriggers []))
-   in go 10
-
--- `tapsOnly`, with every target slot answered with bob, so a Bolt and its copy
--- both read off bob's life.
-gogglesAnswer :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
-gogglesAnswer wanted p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToPlayer S.bob))) sets
-  _ -> tapsOnly wanted p
-
--- Takes the first of `wanted` a window offers and declines everywhere else, so
--- WHICH sources pay each cost is pinned rather than searched: an answerer that
--- took any legal source would spend a Mountain on the payment this case needs the
--- Servant for, and one that searched for a payable line would find one again
--- after a mutation.
-tapsOnly :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
-tapsOnly wanted p = case p of
-  Prompt.ChooseManaSource _ _ _ candidates _ -> List.find (\x -> elem x (NonEmpty.toList candidates)) wanted
-  Prompt.ChooseExtraManaSource {} -> Nothing
-  _ -> S.identityAnswer p
-
--- Was anything countered at all? The proxy the cases above read only after the
--- gameplay-level assertion has already run.
-isSpellCountered :: GameEvent.GameEvent -> Bool
-isSpellCountered event = case event of
-  GameEvent.SpellCountered _ -> True
-  _ -> False
-
--- CR 106.6's two shapes on ONE instruction, which Boseiju cannot show: Delighted
--- Halfling ({G} 1/2 Creature -- Halfling Citizen, "{T}: Add {C}." / "{T}: Add
--- one mana of any color. Spend this mana only to cast a legendary spell, and
--- that spell can't be countered.") is the printing -- The Lord of the Rings:
--- Tales of Middle-earth is the paper set -- and its second ability writes a
--- restriction and a rider at once.
---
--- Nothing is omitted from the card, so parun's Halfling is neither stricter nor
--- weaker than printed.
---
--- Its rider narrows NOTHING -- "that spell" with no predicate, which is
--- Parun.Types.Filter's trivial @And []@ -- because the restriction beside it has
--- already forced the mana onto a legendary spell. That is why it cannot stand in
--- for Boseiju above: an implementation reading the RESTRICTION where the rider
--- belongs passes every case here.
-delightedHalflingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-delightedHalflingSpec s registry = Spec.describe s "Delighted Halfling" $ do
-  -- alice has the Halfling and NO LANDS, so its mana is the only mana in the
-  -- game and Tinybones Joins Up ({B} Legendary Enchantment) is paid off it and
-  -- off nothing else. An ENCHANTMENT and not an instant, so the countered and
-  -- the resolved boards put it in different zones.
-  --
-  -- The control twin is one Swamp in the Halfling's place: the same {B}, the
-  -- same spell, the same Cancel -- and no CR 106.6 clause on it at all.
-  Spec.it s "CR 106.6 a restriction and a rider on one instruction are both honoured" $ do
-    halfling <- S.printingOf s registry "Delighted Halfling"
-    swamp <- S.printingOf s registry "Swamp"
-    island <- S.printingOf s registry "Island"
-    tinybones <- S.printingOf s registry "Tinybones Joins Up"
-    cancel <- S.printingOf s registry "Cancel"
-    let withHalfling = snd (S.addPermanent halfling S.alice (Setup.emptyGame S.bothPlayers))
-        (_, offHalfling) = counteredWith blackYield tinybones cancel island withHalfling
-        (_, offSwamp) = counteredWith S.identityAnswer tinybones cancel island (S.landsInPlay swamp 1)
-    Spec.assertEqWith s "CR 106.6 the Halfling's mana casts the legendary spell and its rider stops the Cancel" (S.countOnBattlefieldByName (S.printingName tinybones) S.alice offHalfling) 1
-    Spec.assertEqWith s "and one Swamp in its place lets the same Cancel counter the same spell" (S.countOnBattlefieldByName (S.printingName tinybones) S.alice offSwamp) 0
-    Spec.assertEqWith s "CR 701.6a which put it in alice's graveyard instead" (length (Game.zoneMembers Zone.Graveyard S.alice offSwamp)) 1
-
-  -- The RESTRICTION half of the same instruction, which the case above cannot
-  -- separate from the rider: the Halfling's mana is refused to a spell that is
-  -- not legendary. Lightning Bolt ({R} Instant) is one mana as Tinybones is, so
-  -- what refuses is CR 106.6 and not the amount.
-  Spec.it s "CR 106.6 the same mana casts no spell that is not legendary" $ do
-    halfling <- S.printingOf s registry "Delighted Halfling"
-    tinybones <- S.printingOf s registry "Tinybones Joins Up"
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    let withHalfling = snd (S.addPermanent halfling S.alice (Setup.emptyGame S.bothPlayers))
-        (g1, tinybonesId) = S.handOne tinybones withHalfling
-        (boltId, board) = S.addHandCard bolt S.alice g1
-    Spec.assertBool s (S.castable S.alice tinybonesId board) "the legendary spell is castable off the Halfling"
-    Spec.assertBool s (not (S.castable S.alice boltId board)) "CR 106.6 and the one-mana instant beside it is not"
-
--- counteredAfter's shape for a PERMANENT victim: no library stocking, since
--- nothing draws, and the caster's answerer is the caller's -- the Halfling's
--- any-colour ability needs its colour pinned, a Swamp does not.
-counteredWith ::
-  (Stack.HasCallStack) =>
-  (forall r. Prompt.Prompt r -> r) ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  GameState.GameState ->
-  (ObjectId.ObjectId, GameState.GameState)
-counteredWith answer victim cancel island alicesBoard =
-  let withBob = S.landsFor island S.bob 3 alicesBoard
-      (g1, victimId) = S.handOne victim withBob
-      (cancelId, board) = S.addHandCard cancel S.bob g1
-      cast_ :: GameState.GameState
-      cast_ = S.runPure answer board (S.cast S.alice victimId)
-      answered = S.runPure S.identityAnswer cast_ (S.cast S.bob cancelId)
-   in (victimId, List.foldl' (\gs _ -> S.runPure S.identityAnswer gs Stack.resolveTop) answered [1 .. 2 :: Int])
-
--- Pins CR 105.4's colour choice on the Halfling's second ability to BLACK, by
--- the yield's TYPE alone. Deliberately not by the whole unit the way
--- S.optionYielding matches: the Halfling's units carry a restriction and a
--- rider, so an answerer spelling the expected unit out would have to be edited
--- to keep passing after a mutation dropped either -- which is an answerer
--- repairing the assertion.
-blackYield :: Prompt.Prompt r -> r
-blackYield p = case p of
-  Prompt.ChooseManaYield _ _ _ candidates ->
-    let isBlack option = fmap ManaUnit.manaType (Mana.yieldUnits option) == [ManaType.Colored Color.Black]
-     in Maybe.fromMaybe (NonEmpty.head candidates) (List.find isBlack (NonEmpty.toList candidates))
-  _ -> S.identityAnswer p
-
--- CR 105.4's half of the same arm: an ability that adds mana whose TYPE is not
--- settled. Quirion Sentinel ({1}{G} 2/1 Creature -- Elf Druid, "When this
--- creature enters, add one mana of any color") is the printing, and CR 605.1b
--- keeps it off the mana-ability path for Burning-Tree Emissary's reason -- it
--- triggers from neither a mana ability nor mana being added, so CR 603.3 puts it
--- on the stack and Resolve's Effect.AddMana arm adds the mana.
---
--- Nothing is omitted from the card, so parun's Sentinel is neither stricter nor
--- weaker than printed.
---
--- The answer is pinned to BLUE, which is not the head of CR 105.1's five (the
--- offer is white, blue, black, red, green): an implementation that picks for the
--- player, or a transcript that ran out and fell back to Replay.defaultAnswer,
--- adds white and fails here.
-quirionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-quirionSpec s registry = Spec.describe s "Quirion Sentinel" $ do
-  Spec.it s "CR 105.4 the resolving trigger offers the five colours and adds the one answered" $ do
-    quirion <- S.printingOf s registry "Quirion Sentinel"
-    spy <- S.printingOf s registry "Merfolk Spy"
-    let placed = snd (quirionPlaced quirion spy)
-        offers = State.execState (Engine.runGame (recordingManaTypes (ManaType.Colored Color.Blue)) placed Stack.resolveTop) []
-    Spec.assertEqWith s "asked once, with CR 105.1's five colours" offers [fmap ManaType.Colored [Color.White, Color.Blue, Color.Black, Color.Red, Color.Green]]
-    Spec.assertEqWith s "and alice's pool holds the blue that was answered" (ManaSpec.poolUnits (quirionResolved (ManaType.Colored Color.Blue) placed)) [fromCreature (plainColor Color.Blue)]
-
-  -- The pair that separates "the engine read the answer" from "the engine picked
-  -- something". Two boards differing in ONE thing -- the colour answered -- and a
-  -- third reading, the CR 105.4 elision, would leave both pools empty.
-  Spec.it s "CR 105.4 a different answer is a different pool" $ do
-    quirion <- S.printingOf s registry "Quirion Sentinel"
-    spy <- S.printingOf s registry "Merfolk Spy"
-    let placed = snd (quirionPlaced quirion spy)
-    Spec.assertEqWith s "answering red adds red" (ManaSpec.poolUnits (quirionResolved (ManaType.Colored Color.Red) placed)) [fromCreature (plainColor Color.Red)]
-    Spec.assertEqWith s "the stack is empty again" (length (TurnRegisters.stack (GameState.turn (quirionResolved (ManaType.Colored Color.Red) placed)))) 0
-
-  -- Gameplay level: the added mana is ordinary mana, and WHICH colour it is
-  -- decides what it pays for. Merfolk Spy costs {U} and the two boards share
-  -- seats, timing, priority and the Spy in alice's hand -- the answered colour is
-  -- the only difference, and there is no land and no other mana source anywhere.
-  Spec.it s "CR 106.4 the blue answer casts a {U} spell and the red one does not" $ do
-    quirion <- S.printingOf s registry "Quirion Sentinel"
-    spy <- S.printingOf s registry "Merfolk Spy"
-    let (spyId, placed) = quirionPlaced quirion spy
-        blue = quirionResolved (ManaType.Colored Color.Blue) placed
-        red = quirionResolved (ManaType.Colored Color.Red) placed
-    Spec.assertBool s (any (S.isCastOf spyId) (Action.legalActions S.alice blue)) "the Spy is castable off the blue"
-    Spec.assertBool s (not (any (S.isCastOf spyId) (Action.legalActions S.alice red))) "and is not castable off the red"
-
--- One Quirion Sentinel entering under alice with its CR 603.6a enters event and
--- that trigger placed on the stack, plus a Merfolk Spy in alice's hand -- alice
--- being active with priority in her precombat main phase (S.handOne). No land and
--- no other mana source is on the board, so the only mana anywhere is what the
--- trigger will add.
---
--- Stops BEFORE the resolution, unlike burningTreeResolved, so the cases below can
--- resolve the one board under several answers.
-quirionPlaced :: Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
-quirionPlaced quirion spy =
-  let (base, spyId) = S.handOne spy (Setup.emptyGame S.bothPlayers)
-      (_, entered) = S.entersWithTrigger quirion S.alice base
-   in (spyId, snd (Engine.runGamePure S.identityAnswer entered (Engine.placePendingTriggers [])))
-
--- That board with the trigger resolved, every Prompt.ChooseManaType answered
--- `manaType`.
-quirionResolved :: ManaType.ManaType -> GameState.GameState -> GameState.GameState
-quirionResolved manaType placed = snd (Engine.runGamePure (answeringManaType manaType) placed Stack.resolveTop)
-
--- Answers Prompt.ChooseManaType with a NAMED type, deferring everything else to
--- S.identityAnswer. PINNED BY NAME rather than picked out of the candidates, so a
--- mutation to the offer cannot quietly repair the answer.
-answeringManaType :: ManaType.ManaType -> Prompt.Prompt r -> r
-answeringManaType manaType p = case p of
-  Prompt.ChooseManaType {} -> manaType
-  _ -> S.identityAnswer p
-
--- answeringManaType, recording the candidates of every Prompt.ChooseManaType --
--- recordingManaSources' shape, and what tells "asked once with five options" from
--- "asked with one" and from "never asked".
-recordingManaTypes :: ManaType.ManaType -> Prompt.Prompt r -> State.State [[ManaType.ManaType]] r
-recordingManaTypes manaType p = case p of
-  Prompt.ChooseManaType _ _ _ candidates -> do
-    State.modify' (<> [NonEmpty.toList candidates])
-    pure manaType
-  _ -> pure (S.identityAnswer p)
-
 -- One mana of `color` carrying no production tag, plainRed's and plainGreen's
--- generalisation: CR 107.4h reads the SOURCE, and Quirion Sentinel is not snow.
+-- generalisation: CR 107.4h reads the SOURCE, and a nonsnow source adds no tag.
 plainColor :: Color.Color -> ManaUnit.ManaUnit
 plainColor color = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored color, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
 
@@ -1609,39 +1235,6 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         board = S.attach weapon (NonEmpty.head elves) armed
         (offers, paid, after) = greenWindow board
     Spec.assertEqWith s "asked once, with the equipped Elf beside the two that are alike" (fmap length offers) [2]
-    Spec.assertBool s paid "the {G} was paid"
-    Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
-
-  -- The Bonesplitter case above is caught twice over, and this is the one that is
-  -- caught ONLY by Object.attachedTo: Betrayal ({U} Enchantment -- Aura, "Enchant
-  -- creature an opponent controls / Whenever enchanted creature becomes tapped,
-  -- you draw a card.") has no static ability at all, so the Elf it enchants
-  -- projects exactly like the two beside it -- and tapping THAT one for mana hands
-  -- the Aura's controller a card.
-  --
-  -- Under BOB, which is where the printed enchant clause puts it: alice is his
-  -- opponent, and it is his card the tap would draw.
-  --
-  -- This is what turns Parun.Engine.Interchangeable.namedByAnother's attachment arm
-  -- from a regression fence into a proved behaviour. Until a trigger condition
-  -- watched a tap, every rider in data/cards changed what it was attached to and
-  -- the projection refused the pair before that line was reached.
-  Spec.it s "CR 601.2g an Elf enchanted by an Aura that changes nothing about it is still a candidate of its own" $ do
-    elf <- S.printingOf s registry "Llanowar Elves"
-    betrayal <- S.printingOf s registry "Betrayal"
-    let (elves, plain) = elfBoard elf 3
-        (aura, enchanted) = S.addPermanent betrayal S.bob plain
-        board = S.attach aura (NonEmpty.head elves) enchanted
-        (offers, paid, after) = greenWindow board
-    Spec.assertEqWith s "asked once, with the enchanted Elf beside the two that are alike" (fmap length offers) [2]
-    -- What makes this case the attachment arm's own: the projection cannot tell
-    -- the three apart, so nothing but Object.attachedTo separates them. AFTER the
-    -- assertion above, so it cannot absorb a mutation aimed at that arm.
-    Spec.assertEqWith
-      s
-      "and the three Elves project identically, power, toughness and abilities alike"
-      (fmap (\oid -> (S.powerToughnessOf oid board, length (Projection.triggeredAbilitiesOf oid board))) (NonEmpty.toList elves))
-      (replicate 3 (Just (1, 1), 0))
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -1949,48 +1542,6 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
-  -- CR 611.2c: Can't Stay Away ({W}{B} Sorcery, "Return target creature card
-  -- with mana value 3 or less from your graveyard to the battlefield. It gains
-  -- 'If this creature would die, exile it instead.'") stores a granted ability,
-  -- which the search reads through. Granted to the returned Bears, it says
-  -- nothing about the Elves.
-  Spec.it s "CR 611.2c a stored granted ability on another creature leaves the elision standing" $ do
-    elf <- S.printingOf s registry "Llanowar Elves"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    plains <- S.printingOf s registry "Plains"
-    swamp <- S.printingOf s registry "Swamp"
-    spell <- S.printingOf s registry "Can't Stay Away"
-    let (elves, plain) = elfBoard elf 3
-        (dead, buried) = S.addGraveyardCard bears S.alice plain
-        (white, one) = S.addPermanent plains S.alice buried
-        (black, board) = S.addPermanent swamp S.alice one
-        returned = castResolving (Set.fromList [white, black]) spell dead board
-        (offers, paid, after) = greenWindow returned
-    Spec.assertBool s (any (granted . ContinuousEffect.modification) (StoredEffects.continuousEffects (GameState.stored returned))) "the ability is granted"
-    Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap length offers) [1]
-    Spec.assertBool s paid "the {G} was paid"
-    Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
-
-  -- A granted ability's own target slot is read against the bindings of the
-  -- stack object it becomes, not the row's: Retraction Helix ({U} Instant,
-  -- "Until end of turn, target creature gains '{T}: Return target nonland
-  -- permanent to its owner's hand.'") on bob's Bears says nothing about the
-  -- Elves.
-  Spec.it s "CR 611.2c a granted ability with a target slot of its own leaves the elision standing" $ do
-    elf <- S.printingOf s registry "Llanowar Elves"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    island <- S.printingOf s registry "Island"
-    helix <- S.printingOf s registry "Retraction Helix"
-    let (elves, plain) = elfBoard elf 3
-        (bear, withBears) = S.addPermanent bears S.bob plain
-        (blue, board) = S.addPermanent island S.alice withBears
-        granting = castResolving (Set.singleton blue) helix bear board
-        (offers, paid, after) = greenWindow granting
-    Spec.assertBool s (any (granted . ContinuousEffect.modification) (StoredEffects.continuousEffects (GameState.stored granting))) "the ability is granted"
-    Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap length offers) [1]
-    Spec.assertBool s paid "the {G} was paid"
-    Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
-
   -- CR 701.19c: a "can't be regenerated" row is one of the flat rows namedByStored
   -- searches. On bob's Bears it says nothing about the Elves.
   Spec.it s "CR 701.19c a can't-be-regenerated row on another creature leaves the elision standing" $ do
@@ -2043,31 +1594,6 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
        in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.copyEffects = [ActiveCopy.MkActiveCopy bear ts Expiry.AtCleanup (CopyCoverage.These (Set.singleton elf)) (Projection.project elf gs) Nothing Nothing]}}
     Spec.assertEqWith s "asked once, with the named Elf beside the two that are alike" offers [2]
 
-  -- CR 509.1b / 611.2c: Veiling Oddity's "creatures can't be blocked this turn"
-  -- is stored as ONE row over a class, a Filter rather than a set of ids. The
-  -- class names no particular creature, so the Elves are still alike.
-  Spec.it s "CR 509.1b Veiling Oddity's stored evasion leaves the elision standing" $ do
-    elf <- S.printingOf s registry "Llanowar Elves"
-    oddity <- S.printingOf s registry "Veiling Oddity"
-    let (elves, plain) = elfBoard elf 3
-        (exiled, withOddity) = S.addExiledCard oddity S.alice plain
-        (offers, paid, after) = greenWindow (evasion exiled (Filter.HasCardType CardType.Creature) withOddity)
-    Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap length offers) [1]
-    Spec.assertBool s paid "the {G} was paid"
-    Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
-
-  -- The control: the same row with its class baked down to one Elf
-  -- (Filter.IsObject, the runtime-only atom Parun.Engine.Filter.bakeBound writes).
-  Spec.it s "CR 509.1b an Elf a stored evasion's class names is a candidate of its own" $ do
-    elf <- S.printingOf s registry "Llanowar Elves"
-    oddity <- S.printingOf s registry "Veiling Oddity"
-    let (elves, plain) = elfBoard elf 3
-        (exiled, withOddity) = S.addExiledCard oddity S.alice plain
-        (offers, paid, after) = greenWindow (evasion exiled (Filter.IsObject (NonEmpty.head elves)) withOddity)
-    Spec.assertEqWith s "asked once, with the named Elf beside the two that are alike" (fmap length offers) [2]
-    Spec.assertBool s paid "the {G} was paid"
-    Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
-
   -- CR 506.4: a combat in progress is searched rather than required empty. Bob's
   -- Bears attacking alice involves no Elf, so the three are still alike.
   Spec.it s "CR 506.4 a combat the Elves are not in leaves the elision standing" $ do
@@ -2118,89 +1644,6 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         (_, withBears) = S.addPermanent bears S.bob plain
         (offers, paid, after) = greenWindow (attacked (NonEmpty.head elves) S.alice S.bob withBears)
     Spec.assertEqWith s "asked once, with the Elf that attacked beside the two that are alike" (fmap length offers) [2]
-    Spec.assertBool s paid "the {G} was paid"
-    Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
-
-  -- CR 610.3 / 607.5: Banisher Priest's return links the Elf to the Priest
-  -- (GameState.enteredWith) only where something can read the link, and
-  -- nothing does: the Priest is dead and armed no delayed trigger. alice's
-  -- Priest exiles one of bob's three Elves, dies, and the Elf comes back.
-  -- Through bob's turn and into alice's next, nothing remembers it arriving
-  -- (not this turn, not since bob's last), and settling its sickness stands in
-  -- for CR 302.6 as S.addPermanent does for the other two, so the three are
-  -- alike and paying bob's {G} asks nothing of him.
-  Spec.it s "CR 610.3 an Elf Banisher Priest returned is no candidate of its own" $ do
-    elf <- S.printingOf s registry "Llanowar Elves"
-    priest <- S.printingOf s registry "Banisher Priest"
-    plains <- S.printingOf s registry "Plains"
-    let g0 = S.landsFor plains S.alice 3 (Setup.emptyGame S.bothPlayers)
-        (first, g1) = S.addPermanent elf S.bob g0
-        (second, g2) = S.addPermanent elf S.bob g1
-        (third, g3) = S.addPermanent elf S.bob g2
-        (withPriest, priestCard) = S.handOne priest g3
-        targeting :: Prompt.Prompt r -> r
-        targeting p = case p of
-          Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, legal) -> Set.filter ((== Just first) . Recipient.objectOf) legal) sets
-          _ -> S.identityAnswer p
-        cast = S.runPure targeting (S.runPure targeting withPriest (S.cast S.alice priestCard)) Engine.priorityLoop
-        priestOnField = List.find (\oid -> fmap S.nameOf (Game.cardOf oid cast) == Just (CardName.MkCardName (Text.pack "Banisher Priest"))) (Set.toList (GameState.battlefield cast))
-        killed = maybe cast (\oid -> S.runPure S.identityAnswer (S.runPure S.identityAnswer cast (Event.destroy Settle.none Regenerability.Regenerable [oid])) Engine.priorityLoop) priestOnField
-        settle oid gs = gs {GameState.objects = Map.adjust (\o -> o {Object.sickness = Sickness.Settled S.bob}) oid (GameState.objects gs)}
-        board = foldr settle (Engine.beginTurnOf S.alice (Engine.beginTurnOf S.bob killed)) (elvesOf killed)
-        elvesOf gs = filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just (CardName.MkCardName (Text.pack "Llanowar Elves"))) (Set.toList (GameState.battlefield gs))
-        (offers, paid, after) = greenWindowOf S.bob board
-    Spec.assertEqWith s "asked nothing, the three Elves one candidate" (fmap length offers) [1]
-    -- The premises, after the assertion above.
-    Spec.assertEqWith s "the Priest exiled the first Elf" (Set.member first (GameState.battlefield cast), fmap length (Just (elvesOf cast))) (False, Just 2)
-    Spec.assertBool s (Maybe.isJust priestOnField && maybe True (\z -> Set.notMember z (GameState.battlefield killed)) priestOnField) "the Priest died"
-    Spec.assertEqWith s "and the Elf came back to bob beside the other two" (length (elvesOf board), all (\z -> Set.member z (GameState.battlefield board)) [second, third]) (3, True)
-    Spec.assertBool s paid "the {G} was paid"
-    Spec.assertEqWith s "off exactly one Elf" (tappedCount (elvesOf board) after) 1
-
-  -- GameState.haunting (CR 702.55b) is one of the id-keyed relations
-  -- Parun.Engine.Interchangeable.namedByRelation SEARCHES rather than requires
-  -- empty. Here the row names bob's Piker, so it says nothing about any Elf and
-  -- the three are still one option -- where the board-wide gate would have
-  -- retired the elision for a haunt anywhere on the board.
-  --
-  -- The control below is the same board with the row's VALUE moved onto an Elf,
-  -- which is what makes this a pair differing in exactly one thing rather than a
-  -- board that happens to elide.
-  Spec.it s "CR 702.55b a haunt row that names no Elf leaves the elision standing" $ do
-    elf <- S.printingOf s registry "Llanowar Elves"
-    piker <- S.printingOf s registry "Goblin Piker"
-    hunter <- S.printingOf s registry "Blind Hunter"
-    let (elves, plain) = elfBoard elf 3
-        (pikerId, withPiker) = S.addPermanent piker S.bob plain
-        (hunterId, exiled) = S.addExiledCard hunter S.bob withPiker
-        board = haunts hunterId pikerId exiled
-        (offers, paid, after) = greenWindow board
-    Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap length offers) [1]
-    Spec.assertBool s paid "the {G} was paid"
-    Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
-
-  -- The control, and the load-bearing half: CR 702.55b's "creature it haunts"
-  -- names ONE Elf, and nothing about that Elf's own record or projection says so
-  -- -- the haunting card is in exile. Tapping it is a different act from tapping
-  -- either of the other two, so the prompt must still be asked, with the haunted
-  -- Elf beside the two that are alike.
-  Spec.it s "CR 702.55b an Elf a haunting card in exile haunts is a candidate of its own" $ do
-    elf <- S.printingOf s registry "Llanowar Elves"
-    piker <- S.printingOf s registry "Goblin Piker"
-    hunter <- S.printingOf s registry "Blind Hunter"
-    let (elves, plain) = elfBoard elf 3
-        (_, withPiker) = S.addPermanent piker S.bob plain
-        (hunterId, exiled) = S.addExiledCard hunter S.bob withPiker
-        board = haunts hunterId (NonEmpty.head elves) exiled
-        (offers, paid, after) = greenWindow board
-    Spec.assertEqWith s "asked once, with the haunted Elf beside the two that are alike" (fmap length offers) [2]
-    -- After the offer assertion, so it cannot absorb a mutation aimed at the
-    -- relation: nothing but GameState.haunting separates these three.
-    Spec.assertEqWith
-      s
-      "and the three Elves project identically, power, toughness and abilities alike"
-      (fmap (\oid -> (S.powerToughnessOf oid board, length (Projection.triggeredAbilitiesOf oid board))) (NonEmpty.toList elves))
-      (replicate 3 (Just (1, 1), 0))
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -2409,20 +1852,16 @@ plainRed = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Red, 
 --     the Zealot's two mana are exactly that.
 --   * the Zealot, added AFTER that cast so the cast's mana window cannot have
 --     tapped it.
---   * a SECOND Kadena's Silencer in hand, whose mana cost is the same {1}{U}.
---     The same price under a different payment kind is what makes the refusal CR
---     106.6 and not arithmetic -- one board, two payments, and only one of them
---     goes through.
 --
 -- The Zealot's FIRST ability is unrestricted and adds ONE mana, so there is no
 -- unrestricted route to {1}{U} on this board either way.
-overgrownZealotSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+overgrownZealotSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 overgrownZealotSpec s registry = Spec.describe s "Overgrown Zealot" $ do
   Spec.it s "CR 116.2b the Zealot's two mana turn a face-down creature face up" $ do
     board <- zealotBoard s registry
     case board of
       Nothing -> Spec.assertFailure s "the morph cast of Kadena's Silencer did not reach the battlefield"
-      Just (before, zealot, permanent, _) -> do
+      Just (before, zealot, permanent) -> do
         -- The controls on the fixture: it really is face down beforehand, and the
         -- three Islands really are spent, so nothing unrestricted is left to pay
         -- with.
@@ -2437,17 +1876,6 @@ overgrownZealotSpec s registry = Spec.describe s "Overgrown Zealot" $ do
         -- menued: this is the half Parun.Engine.Cost.canPay answers.
         Spec.assertEqWith s "CR 116.2b so the action is offered as well as payable" (FaceDown.turnableFaceUp S.alice before) [(permanent, TurnUpProcedure.Morph)]
 
-  Spec.it s "CR 106.6 the same two mana cast no spell" $ do
-    board <- zealotBoard s registry
-    case board of
-      Nothing -> Spec.assertFailure s "the morph cast of Kadena's Silencer did not reach the battlefield"
-      Just (before, _, _, spell) ->
-        -- {1}{U} in hand against {1}{U} of turn-up-only mana. The refusal is
-        -- neither the colour (the Zealot makes any) nor the amount (it makes
-        -- two), and the case above is the control that says this very board pays
-        -- that very price for the special action.
-        Spec.assertBool s (not (S.castable S.alice spell before)) "CR 601.2h a cast is not one of the payments the rider names"
-
 -- Answers the mana window with the Zealot's SECOND yield -- two blue -- wherever
 -- it is offered. `optionOfTypes` matches the whole yield, so the PAIR is what
 -- picks the restricted ability over the unrestricted one mana, and blue over the
@@ -2457,9 +1885,9 @@ zealotPaying p = case p of
   Prompt.ChooseManaYield _ _ _ candidates -> ManaSpec.optionOfTypes (replicate 2 (ManaType.Colored Color.Blue)) candidates
   _ -> S.identityAnswer p
 
--- The shared board: the face-down permanent, the Zealot, and a second Kadena's
--- Silencer in hand. Nothing else alice controls is untapped.
-zealotBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Maybe (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId))
+-- The board: the face-down permanent and the Zealot. Nothing else alice controls
+-- is untapped.
+zealotBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Maybe (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId))
 zealotBoard s registry = do
   island <- S.printingOf s registry "Island"
   silencer <- S.printingOf s registry "Kadena's Silencer"
@@ -2468,9 +1896,8 @@ zealotBoard s registry = do
       down = S.runPure S.identityAnswer handed (Cast.castSpell S.manaPerformer S.alice morphCard (S.printingName silencer) (Facing.faceDown FaceDownReason.Morphed) >> Stack.resolveTop)
       entered = Set.toList (Set.difference (GameState.battlefield down) (GameState.battlefield handed))
       build permanent =
-        let (zealotId, withZealot) = S.addPermanent zealot S.alice down
-            (spell, board) = S.addHandCard silencer S.alice withZealot
-         in (board, zealotId, permanent, spell)
+        let (zealotId, board) = S.addPermanent zealot S.alice down
+         in (board, zealotId, permanent)
   pure $ case entered of
     [permanent] -> Just (build permanent)
     _ -> Nothing
@@ -2490,7 +1917,7 @@ zealotBoard s registry = do
 -- half's mana cost), which the three Towers and the two Peepers pay exactly --
 -- and Roaring Furnace's {1}{R} is unpayable on it, so the offered list is one
 -- door rather than two.
-creepingPeeperSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+creepingPeeperSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 creepingPeeperSpec s registry = Spec.describe s "Creeping Peeper" $ do
   Spec.it s "CR 116.2m the Peeper's mana pays an unlock cost" $ do
     (roomId, before) <- peeperBoard s registry
@@ -2503,18 +1930,6 @@ creepingPeeperSpec s registry = Spec.describe s "Creeping Peeper" $ do
     Spec.assertEqWith s "CR 709.5e so the blue door is on offer and the red one is not" (Room.unlockable S.alice before) [(roomId, steamingSauna)]
     let after = S.runPure S.identityAnswer before (Room.unlock S.manaPerformer S.alice roomId steamingSauna)
     Spec.assertEqWith s "CR 709.5e and the restricted mana opened it" (fmap Object.unlockedHalves (Game.lookupObject roomId after)) (Just (Set.singleton RoomHalf.RightHalf))
-
-  Spec.it s "CR 601.2h the same mana casts an enchantment spell and no creature spell" $ do
-    (_, before) <- peeperBoard s registry
-    mirage <- S.printingOf s registry "Convincing Mirage"
-    silencer <- S.printingOf s registry "Kadena's Silencer"
-    let (mirageId, withMirage) = S.addHandCard mirage S.alice before
-        (silencerId, board) = S.addHandCard silencer S.alice withMirage
-    -- ONE board and two {1}{U} spells: the Towers pay the {1} either way and a
-    -- Peeper's {U} is the only blue in the game, so the pair differs in the card
-    -- type its restriction names and in nothing else.
-    Spec.assertBool s (S.castable S.alice mirageId board) "CR 106.6 the enchantment half of the clause"
-    Spec.assertBool s (not (S.castable S.alice silencerId board)) "and a creature spell of the same cost is refused"
 
 steamingSauna :: CardName.CardName
 steamingSauna = CardName.MkCardName (Text.pack "Steaming Sauna")
@@ -2559,11 +1974,6 @@ spec s registry = Spec.describe s "Parun.Engine.Mana" $ do
   workshopSpec s registry
   lastingSpringSpec s registry
   omenHawkerSpec s registry
-  boseijuSpec s registry
-  generatorServantSpec s registry
-  pyromancersGogglesSpec s registry
-  delightedHalflingSpec s registry
-  quirionSpec s registry
   overgrownZealotSpec s registry
   creepingPeeperSpec s registry
   interchangeableSourcesSpec s registry

@@ -766,11 +766,11 @@ affectedNames oid source gs affected = case affected of
 -- object" is the honest reading of the rule and requiring emptiness makes an
 -- unrelated phased-out permanent decide a pair it says nothing about.
 --
--- The haunting arm's VALUE side is the proved one: Parun.ManaSourceSpec's "an
--- Elf a haunting card in exile haunts is a candidate of its own" is a haunt row
--- naming one of three otherwise identical Elves, beside "a haunt row that names
--- none of them leaves the elision standing", which is the same board with the
--- row's value moved.
+-- The haunting arm's VALUE side is the proved one: the scenario "an Elf a
+-- haunting card in exile haunts is a candidate of its own" (data/scenarios/mana-source/) is a
+-- haunt row naming one of three otherwise identical Elves, beside "a haunt row
+-- that names no Elf leaves the elision standing", which is the same board with
+-- the row's value moved.
 --
 -- The KEY side is a regression fence rather than a proof, and so is exiledWith's
 -- value side, encoded's whole arm, exilePiles' whole arm and counteredWith's
@@ -991,9 +991,9 @@ attackedLastTurnNames oid entry = case entry of
 -- "Whenever enchanted creature becomes tapped, you draw a card") is what proves
 -- it: it changes nothing about its host, so the enchanted permanent projects
 -- exactly like the one beside it, and only this line tells the two apart.
--- Parun.ManaSourceSpec's "an Elf enchanted by an Aura that changes nothing about it is
--- still a candidate of its own" is the case, and it asserts the identical
--- projection alongside the offer so the reason is pinned as well as the answer.
+-- The scenario "an Elf enchanted by an Aura that changes nothing about it is
+-- still a candidate of its own" (data/scenarios/mana-source/) is the case: the
+-- three Elves project identically, so the offer of two sources is the attachment's.
 --
 -- The attachment of an object that has LEFT too: CR 608.2h hands an ability
 -- whose Aura is gone the host the Aura had (Parun.Types.LastKnown.host), so

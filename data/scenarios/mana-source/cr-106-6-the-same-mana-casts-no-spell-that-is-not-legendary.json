@@ -1,0 +1,52 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Delighted Halfling",
+            "label": "halfling",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Tinybones Joins Up",
+            "label": "tinybones"
+          },
+          {
+            "card": "Lightning Bolt",
+            "label": "bolt"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.6 the same mana casts no spell that is not legendary",
+  "final": [],
+  "note": "Lightning Bolt costs one mana as Tinybones Joins Up does, so only the Halfling's restriction refuses it: the legendary spell is offered and the instant is not.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $tinybones",
+            "ActivateManaAbility $halfling"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

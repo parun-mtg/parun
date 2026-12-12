@@ -54,9 +54,9 @@ stackedReads source gs oid =
 -- Filter.EnteredWithSource. Adds to the permanent's links rather than
 -- replacing them, and writes nothing where the source cannot read it
 -- (readsOwnLinks), so a row no reader reaches never parts two permanents
--- (Parun.Engine.Interchangeable.namedByRelation). Parun.ManaSourceSpec's
--- "CR 610.3 an Elf Banisher Priest returned is no candidate of its own"
--- proves it.
+-- (Parun.Engine.Interchangeable.namedByRelation). The scenario
+-- "CR 610.3 an Elf Banisher Priest returned is no candidate of its own" under
+-- data/scenarios/mana-source/ proves it.
 recordEntry :: EntryLink.EntryLink -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 recordEntry link entrant gs
   | readsOwnLinks gs (EntryLink.source link) = gs {GameState.enteredWith = Map.insertWith Set.union entrant (Set.singleton link) (GameState.enteredWith gs)}

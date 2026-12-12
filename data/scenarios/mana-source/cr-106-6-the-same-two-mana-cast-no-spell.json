@@ -1,0 +1,53 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Overgrown Zealot",
+            "label": "zealot",
+            "ready": true
+          },
+          {
+            "card": "Kadena's Silencer",
+            "faceDown": "Morphed",
+            "label": "facedown"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Kadena's Silencer",
+            "label": "silencer"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.6 the same two mana cast no spell",
+  "final": [],
+  "note": "A face-down Kadena's Silencer's turn-up cost and the Silencer in hand both cost {1}{U}, and the Zealot's two mana can be spent only to turn a permanent face up. The turn-up is offered and the cast is not, so the refusal is CR 106.6 and not the amount or the colour.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "TurnFaceUp $facedown",
+            "ActivateManaAbility $zealot"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

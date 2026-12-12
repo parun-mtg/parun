@@ -754,8 +754,8 @@ prefersColor wanted p = case p of
 -- choosing a COLOUR must not have to predict them: the same answerer serves Birds
 -- of Paradise and Chromatic Star, whose units carry different
 -- ProductionTag.CardType tags. S.optionYielding stays the whole-unit matcher, which is
--- what Parun.ManaSourceSpec's Halfling case needs to tell a restricted unit from
--- an unrestricted one.
+-- what the Delighted Halfling scenario's cast `yields` need to tell a restricted
+-- unit from an unrestricted one.
 optionOfTypes :: [ManaType.ManaType] -> NonEmpty.NonEmpty ManaOption.ManaOption -> ManaOption.ManaOption
 optionOfTypes wanted candidates =
   Maybe.fromMaybe
