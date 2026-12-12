@@ -46,7 +46,6 @@ import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.EndEffect as EndEffect
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
-import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -66,11 +65,7 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Action as Action.Type
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
-import qualified Parun.Types.AnyNumberOf as AnyNumberOf
 import qualified Parun.Types.AttachTarget as AttachTarget
-import qualified Parun.Types.AttackTarget as AttackTarget
-import qualified Parun.Types.AttackerDeclared as AttackerDeclared
-import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -97,18 +92,15 @@ import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Printing as Printing
-import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Recipient as Recipient
-import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.Subtype as Subtype
-import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TextWord as TextWord
@@ -1139,12 +1131,10 @@ spec s registry = Spec.describe s "Parun.Engine.Aura" $ do
   attachRestrictionSpec s registry
   bestowSpec s registry
   licidSpec s registry
-  auraTextChangeSpec s registry
   equipmentTokenSpec s registry
   auraTokenSpec s registry
   animateDeadSpec s registry
   groupAttachSpec s registry
-  groupAttachCardsSpec s registry
   auraSwapSpec s registry
 
 -- Answers every target slot with one fixed recipient, deferring everything else
@@ -2405,157 +2395,13 @@ licidBoard island piker licid =
               after = S.runPure (aimAtOffered host) activated Stack.resolveTop
            in Just (lic, host, after)
 
--- CR 400.7a through Parun.Engine.Stack's AURA branch, the other of the two
--- permanent-spell resolutions that carry a text change onto the permanent (the
--- creature-spell one is Parun.ReplacementSpec's Tidewalker case, and
--- Parun.ActivateSpec's Tidal Warrior is the same rule through an activated
--- ability).
---
--- Aspect of Wolf {1}{G} Enchantment -- Aura, whole text: "Enchant creature /
--- Enchanted creature gets +X/+Y, where X is half the number of Forests you
--- control, rounded down, and Y is half the number of Forests you control,
--- rounded up." (oracle checked on Scryfall 2026-08-26)
---
--- Magical Hack ({U}) swaps Forest -> Island on the Aura SPELL, so the static
--- ability the Aura PERMANENT ends up with counts Islands (CR 612.1, CR 613.1c).
--- The swap has to survive CR 400.7's new object, which is what CarryOver.Carried
--- on that branch is for.
---
--- THE TWO COUNTS ARE UNEQUAL AND ODD -- three Forests and seven Islands -- so
--- each leg exercises both roundings and no pair of numbers coincides: +1/+2 on a
--- 2/1 Piker is 3/3, and +3/+4 is 5/5.
-auraTextChangeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-auraTextChangeSpec s registry = Spec.describe s "AuraTextChange" $ do
-  -- The control for data/scenarios/aura/cr-400-7a-hacking-the-aura-spell-leaves-the-permanent.json:
-  -- the same board and the same Aura, no Magical Hack.
-  Spec.it s "unhacked, the Aura counts the Forests its printed text names" $ do
-    (creature, after) <- aspectChain s registry False
-    Spec.assertEqWith s "three Forests, so +1/+2 on the 2/1 Piker" (S.powerToughnessOf creature after) (Just (3, 3))
-
--- alice controls three Forests, seven Islands and a Goblin Piker (2/1), and holds
--- Aspect of Wolf and Magical Hack. The Aura is cast at the Piker and left ON THE
--- STACK; the Hack is then cast at the Aura SPELL and resolved; only then does the
--- Aura resolve and enter attached (CR 303.4). Returns the Piker's id and the
--- final state.
-aspectChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, GameState.GameState)
-aspectChain s registry hack = do
-  forest <- S.printingOf s registry "Forest"
-  island <- S.printingOf s registry "Island"
-  piker <- S.printingOf s registry "Goblin Piker"
-  aspect <- S.printingOf s registry "Aspect of Wolf"
-  magicalHack <- S.printingOf s registry "Magical Hack"
-  let base = S.landsFor island S.alice 7 (S.landsInPlay forest 3)
-      (creature, g1) = S.addPermanent piker S.alice base
-      (auraId, g2) = S.addHandCard aspect S.alice g1
-      (hackId, g3) = S.addHandCard magicalHack S.alice g2
-      onStack = S.runPure (targetingOnly creature) g3 (S.cast S.alice auraId)
-      hacked = case (hack, TurnRegisters.stack (GameState.turn onStack)) of
-        (True, spellId : _) -> S.runPure (hackAt spellId Subtype.Forest Subtype.Island) onStack (S.cast S.alice hackId >> Stack.resolveTop)
-        _ -> onStack
-      after = S.runPure S.identityAnswer hacked Stack.resolveTop
-  pure (creature, after)
-
--- Magical Hack aimed at one object, the Parun.ReplacementSpec helper of the same
--- name: the target is FILTERED out of the offered set rather than rebuilt, since
--- a hand-built recipient of the wrong shape would be dropped at CR 608.2b's
--- re-read with no error.
-hackAt :: ObjectId.ObjectId -> Subtype.Subtype -> Subtype.Subtype -> Prompt.Prompt r -> r
-hackAt oid from to p = case p of
-  Prompt.ChooseWordSwap {} -> (TextWord.SubtypeWord from, TextWord.SubtypeWord to)
-  _ -> targetingOnly oid p
-
--- hackAt's target half, which the Aura's own CR 303.4a enchant slot takes too:
--- the offered set is NARROWED rather than rebuilt, because the recipient's TAG is
--- the offer's (aimAt above hands back a ToObject, which a Pool.Creatures slot
--- never offered and CR 608.2b silently drops).
-targetingOnly :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-targetingOnly oid p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((==) (Just oid) . Recipient.objectOf) . snd) sets
-  _ -> S.identityAnswer p
-
--- CR 702.92a / 702.163a / 702.182a: living weapon, for Mirrodin! and job select
--- are one sentence three times over -- "When this Equipment enters, create a
--- [token], then attach this Equipment to it" -- so Parun.Engine.Keyword mints all
--- three from one builder and these cases differ only in the token the rule
--- names. They belong here rather than with the other keyword triggers because
--- what is new is the ATTACH: the create binds a slot and the attach in the same
--- clause reads it, which works only because Parun.Engine.Resolve re-reads the live
--- bindings per effect (CR 608.2c).
---
--- Each token's P/T is read AFTER state-based actions, which is what makes the
--- assertion non-vacuous in both directions: an attach that did not happen leaves
--- the Germ a 0/0 that CR 704.5f buries, and leaves the Rebel and the Hero at
--- their printed sizes rather than their equipped ones. The three rules print
--- three different sizes, so no case can pass on another's numbers.
-equipmentTokenSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+-- CR 301.5c: living weapon's create doubled by Doubling Season. The ordinary
+-- living-weapon cases (CR 702.92a, 702.163a, 702.182a, 701.3b, 707.5) are
+-- data/scenarios/aura's; this one stays because which of two identical Germs
+-- the Equipment took is told apart only by object id, and no scenario check
+-- (nor `View`) separates two tokens of one name by creation order.
+equipmentTokenSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 equipmentTokenSpec s registry = Spec.describe s "EquipmentToken" $ do
-  Spec.it s "CR 702.92a whole card: Flayer Husk mints a 0/0 black Phyrexian Germ and equips it in the same resolution, so a 1/1 lives" $ do
-    husk <- S.printingOf s registry "Flayer Husk"
-    let (equipmentId, minted, settled) = enterAndTrigger (Setup.emptyGame S.bothPlayers) husk
-    Spec.assertEqWith s "CR 702.92a: the 0/0 Germ is wearing the Husk, so it is a 1/1 and lives through CR 704.5f" (fmap (\oid -> S.powerToughnessOf oid settled) minted) [Just (1, 1)]
-    Spec.assertEqWith s "CR 702.92a: black" (fmap (\oid -> Projection.colorsOf oid settled) minted) [Set.singleton Color.Black]
-    Spec.assertEqWith s "CR 702.92a: a Phyrexian Germ" (fmap (\oid -> Projection.subtypesOf oid settled) minted) [Set.fromList [Subtype.Phyrexian, Subtype.Germ]]
-    Spec.assertEqWith s "CR 701.3a: the Husk really is attached to the token it made" (fmap Object.attachedTo (Game.lookupObject equipmentId settled)) (Just (fmap Recipient.ToCreature (Maybe.listToMaybe minted)))
-  Spec.it s "CR 702.163a whole card: Barbed Batterfist mints a 2/2 red Rebel and equips it, making it a 3/1" $ do
-    batterfist <- S.printingOf s registry "Barbed Batterfist"
-    let (equipmentId, minted, settled) = enterAndTrigger (Setup.emptyGame S.bothPlayers) batterfist
-    Spec.assertEqWith s "CR 702.163a: the 2/2 Rebel wearing the Batterfist's +1/-1 is a 3/1" (fmap (\oid -> S.powerToughnessOf oid settled) minted) [Just (3, 1)]
-    Spec.assertEqWith s "CR 702.163a: red" (fmap (\oid -> Projection.colorsOf oid settled) minted) [Set.singleton Color.Red]
-    Spec.assertEqWith s "CR 702.163a: a Rebel" (fmap (\oid -> Projection.subtypesOf oid settled) minted) [Set.singleton Subtype.Rebel]
-    Spec.assertEqWith s "CR 701.3a: the Batterfist really is attached to the token it made" (fmap Object.attachedTo (Game.lookupObject equipmentId settled)) (Just (fmap Recipient.ToCreature (Maybe.listToMaybe minted)))
-  Spec.it s "CR 702.182a whole card: Monk's Fist mints a 1/1 colorless Hero and equips it, making it a 2/1 Hero Monk" $ do
-    fist <- S.printingOf s registry "Monk's Fist"
-    let (equipmentId, minted, settled) = enterAndTrigger (Setup.emptyGame S.bothPlayers) fist
-    Spec.assertEqWith s "CR 702.182a: the 1/1 Hero wearing the Fist's +1/+0 is a 2/1" (fmap (\oid -> S.powerToughnessOf oid settled) minted) [Just (2, 1)]
-    -- The Monk is the FIST's own Subtype, so it is visible only while the
-    -- attach held; the Hero is the rule's.
-    Spec.assertEqWith s "CR 702.182a: a Hero, and a Monk because it is the equipped creature" (fmap (\oid -> Projection.subtypesOf oid settled) minted) [Set.fromList [Subtype.Hero, Subtype.Monk]]
-    Spec.assertEqWith s "CR 702.182a: colorless, which is the ABSENCE of a colour rather than a colour" (fmap (\oid -> Projection.colorsOf oid settled) minted) [Set.empty]
-    Spec.assertEqWith s "CR 701.3a: the Fist really is attached to the token it made" (fmap Object.attachedTo (Game.lookupObject equipmentId settled)) (Just (fmap Recipient.ToCreature (Maybe.listToMaybe minted)))
-  -- The trap the rule states and the shape the opcode is built around: CR 113.7a
-  -- keeps the ability resolving after its source has left, so the token is
-  -- created either way (CR 111.1) and only the ATTACH is refused -- CR 701.3b,
-  -- there being no Equipment on the battlefield to move. A pair of boards
-  -- differing in exactly one thing: whether the Husk was destroyed while its own
-  -- trigger was on the stack.
-  Spec.it s "CR 701.3b/113.7a whole card: destroying the Husk in response still makes the Germ, and the 0/0 then dies to CR 704.5f" $ do
-    husk <- S.printingOf s registry "Flayer Husk"
-    let (equipmentId, staged) = S.entersWithTrigger husk S.alice (Setup.emptyGame S.bothPlayers)
-        placed = S.runPure S.identityAnswer staged Engine.settleForPriority
-        -- One thing different: the Husk is gone before its own trigger resolves.
-        killed = S.runPure S.identityAnswer placed (Event.destroy Settle.none Regenerability.Regenerable [equipmentId])
-        run gs =
-          let resolved = S.runPure S.identityAnswer gs Stack.resolveTop
-           in (S.tokensOf resolved, S.runPure S.identityAnswer resolved Engine.settleForPriority)
-        (goneMinted, goneSettled) = run killed
-        (liveMinted, liveSettled) = run placed
-    -- The gameplay-level pair first: the token exists on both boards, and only
-    -- its survival differs.
-    Spec.assertEqWith s "CR 111.1: the Germ is created even though the Husk has left" (length goneMinted) 1
-    Spec.assertEqWith s "CR 701.3b/704.5f: nothing attached to it, so the 0/0 Germ is buried" (fmap (\oid -> S.powerToughnessOf oid goneSettled) goneMinted) [Nothing]
-    Spec.assertEqWith s "the same board with the Husk alive keeps a 1/1" (fmap (\oid -> S.powerToughnessOf oid liveSettled) liveMinted) [Just (1, 1)]
-    Spec.assertEqWith s "and the Husk was really gone before the trigger resolved" (Game.lookupObject equipmentId goneSettled) Nothing
-  -- CR 707.2: living weapon is printed rules text and so a copiable value, and
-  -- CR 707.5 gives the copy's own entry trigger its chance -- a permanent entering as a
-  -- COPY of the Husk mints its own Germ and equips that one. Phyrexian
-  -- Metamorph is the tripwire board: the keyword is read off the PROJECTION
-  -- (Projection.mintedTriggeredAbilitiesOf over PC.keywords), never off the
-  -- printed card, which here says "Phyrexian Metamorph".
-  Spec.it s "CR 707.2/707.5 whole cards: a Phyrexian Metamorph copying Flayer Husk mints a second Germ and equips that one" $ do
-    husk <- S.printingOf s registry "Flayer Husk"
-    metamorph <- S.printingOf s registry "Phyrexian Metamorph"
-    let (huskId, firstGerm, afterHusk) = enterAndTrigger (Setup.emptyGame S.bothPlayers) husk
-        (_, staged) = S.spellOnStack metamorph S.alice afterHusk
-        entered = S.runPure (copyOf huskId) staged Stack.resolveTop
-        placed = S.runPure (copyOf huskId) entered Engine.settleForPriority
-        triggered = S.runPure (copyOf huskId) placed Stack.resolveTop
-        settled = S.runPure (copyOf huskId) triggered Engine.settleForPriority
-        secondGerm = filter (\oid -> notElem oid firstGerm) (S.tokensOf triggered)
-        metamorphIds = printedOnBattlefield "Phyrexian Metamorph" settled
-    Spec.assertEqWith s "CR 707.5: the copy's own Germ is a 1/1, so the copied living weapon both minted and attached" (fmap (\oid -> S.powerToughnessOf oid settled) secondGerm) [Just (1, 1)]
-    Spec.assertEqWith s "CR 701.3a: the Metamorph equips its OWN Germ, not the Husk's" (fmap (\oid -> fmap Object.attachedTo (Game.lookupObject oid settled)) metamorphIds) [Just (fmap Recipient.ToCreature (Maybe.listToMaybe secondGerm))]
-    Spec.assertEqWith s "and the Husk's own Germ is still a 1/1 wearing the Husk" (fmap (\oid -> S.powerToughnessOf oid settled) firstGerm) [Just (1, 1)]
-    Spec.assertEqWith s "the copy really happened: it is a Flayer Husk by name (CR 707.2)" (fmap (\oid -> Projection.namesOf oid settled) metamorphIds) [Set.singleton (CardName.MkCardName (Text.pack "Flayer Husk"))]
   -- CR 614.16 doubles the create, so living weapon's "it" stands for two Germs
   -- -- Parun.Engine.Resolve.bindObjects binds BOTH, which is what the rulings on
   -- Anointed Procession and Flamerush Rider require of every rider a creating
@@ -2583,20 +2429,6 @@ equipmentTokenSpec s registry = Spec.describe s "EquipmentToken" $ do
     Spec.assertEqWith s "CR 301.5c: the SECOND Germ was named, so only it survives as a 1/1" (fmap (\oid -> S.powerToughnessOf oid settled) minted) [Nothing, Just (1, 1)]
     Spec.assertEqWith s "CR 701.3a: the Husk is attached to that same Germ" (fmap Object.attachedTo (Game.lookupObject equipmentId settled)) (Just (fmap Recipient.ToCreature (Maybe.listToMaybe (drop 1 minted))))
 
--- Put the Equipment onto the battlefield with its CR 603.6a entry event, let CR
--- 603.3 place the keyword trigger on the stack, resolve it, then settle
--- state-based actions. S.identityAnswer throughout: none of these three keywords
--- asks anything on an ordinary board, which is the point -- CR 111.2 names the
--- creator and the rule names the token, so there is no choice to make. A board
--- carrying a token doubler does pose one (CR 301.5c), which is why the doubled
--- case below builds its own run rather than going through here.
-enterAndTrigger :: GameState.GameState -> Printing.Printing -> (ObjectId.ObjectId, [ObjectId.ObjectId], GameState.GameState)
-enterAndTrigger gs printing =
-  let (equipmentId, staged) = S.entersWithTrigger printing S.alice gs
-      placed = S.runPure S.identityAnswer staged Engine.settleForPriority
-      resolved = S.runPure S.identityAnswer placed Stack.resolveTop
-   in (equipmentId, S.tokensOf resolved, S.runPure S.identityAnswer resolved Engine.settleForPriority)
-
 -- CR 301.5c's choice of which of several minted Germs the Equipment equips,
 -- pinned to the LAST candidate offered: the engine's own fallback is the first,
 -- so a mutation cannot be repaired into the same answer.
@@ -2605,21 +2437,6 @@ equipLastOffered p = case p of
   Prompt.ChooseAttachment _ _ _ offered -> NonEmpty.last offered
   _ -> S.identityAnswer p
 
--- CR 707.5's as-enters copy choice, pinned to ONE object rather than searched,
--- so a mutation cannot be repaired by the answerer finding another legal source
--- (Parun.CopySpec's copyNamed, the same posture).
-copyOf :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-copyOf wanted p = case p of
-  Prompt.ChooseCopyTarget {} -> Just wanted
-  _ -> S.identityAnswer p
-
--- The battlefield objects whose PRINTED face carries this name -- which is how a
--- copy is found, its projected name being the copied card's.
-printedOnBattlefield :: String -> GameState.GameState -> [ObjectId.ObjectId]
-printedOnBattlefield name gs =
-  let isIt oid = fmap Face.name (Game.faceOf oid gs) == Just (CardName.MkCardName (Text.pack name))
-   in filter isIt (Set.toList (GameState.battlefield gs))
-
 -- CR 601.2c then CR 115.6: announces ONE target for every slot and aims it at
 -- `oid`. Top level for aimedAtObject's reason -- the answerer must stay rank-1
 -- polymorphic in the prompt's result type.
@@ -2627,14 +2444,6 @@ announcingOneAt :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 announcingOneAt oid p = case p of
   Prompt.AnnounceTargets _ _ _ offers -> fmap (const 1) offers
   Prompt.ChooseTargets _ _ _ sets -> S.preferring ((==) (Just oid) . Recipient.objectOf) sets
-  _ -> S.identityAnswer p
-
--- CR 115.6: declines every optional slot, announcing zero targets. The ONE thing
--- that differs from announcingOneAt above, so the pair of boards below differ in
--- exactly one decision.
-announcingNone :: Prompt.Prompt r -> r
-announcingNone p = case p of
-  Prompt.AnnounceTargets _ _ _ offers -> fmap (const 0) offers
   _ -> S.identityAnswer p
 
 -- Preston Garvey, Minuteman {2}{R}{G}{W} Legendary Creature -- Human Soldier 4/4:
@@ -2661,7 +2470,7 @@ announcingNone p = case p of
 -- after that pass cannot tell "never created" from "created and buried". So the
 -- trigger is resolved with Stack.resolveTop alone and the tokens counted there;
 -- the settled board is read afterwards, where the attached token must still stand.
-auraTokenSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+auraTokenSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 auraTokenSpec s registry =
   let combatStep = Phase.Combat CombatStep.BeginningOfCombat
       -- CR 603.2b's record this trigger matches, written by hand rather than by
@@ -2710,17 +2519,6 @@ auraTokenSpec s registry =
               Spec.assertBool s (length (Projection.abilitiesOf mountainId settled) > length (Projection.abilitiesOf forestId settled)) "the enchanted land has an activated ability the other land has not"
               Spec.assertBool s (Set.member token (GameState.battlefield settled)) "CR 704.5m: legally attached, so the token survives the state-based actions"
             other -> Spec.assertFailure s ("expected exactly one Aura token, got " <> show (length other))
-        -- THE PROVING CASE. One decision different from the case above: the seat
-        -- announces zero targets for "up to one target land you control", which is
-        -- rule 303.4i's undefined object. CR 115.6 makes the trigger untargeted
-        -- rather than illegally targeted, so it resolves (Resolve.targetsAllIllegal
-        -- measures the targets CHOSEN) -- and creates nothing.
-        Spec.it s "CR 303.4i whole card: with no land named, the Aura token isn't created at all" $ do
-          (forestId, mountainId, staged) <- board
-          let resolved = resolveTop (settle announcingNone staged)
-          Spec.assertEqWith s "CR 303.4i: the Aura token isn't created" (auraTokens resolved) []
-          Spec.assertEqWith s "so nothing was minted at all, before any state-based action could bury it" (S.tokensOf resolved) []
-          Spec.assertEqWith s "and neither land gained the token's ability" (length (Projection.abilitiesOf mountainId resolved), length (Projection.abilitiesOf forestId resolved)) (length (Projection.abilitiesOf mountainId staged), length (Projection.abilitiesOf forestId staged))
 
 -- Animate Dead {1}{B} Enchantment -- Aura -- "Enchant creature card in a
 -- graveyard / When this Aura enters, if it's on the battlefield, it loses
@@ -2734,7 +2532,7 @@ auraTokenSpec s registry =
 -- owner's graveyard it is sacrificed into are two different players. Between
 -- the Aura entering and its trigger resolving it enchants a graveyard card,
 -- which CR 303.4c / 704.5m must not bury: settleSba runs in that window.
-animateDeadSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+animateDeadSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 animateDeadSpec s registry = Spec.describe s "Animate Dead" $ do
   let setUp = do
         swamp <- S.printingOf s registry "Swamp"
@@ -2767,15 +2565,6 @@ animateDeadSpec s registry = Spec.describe s "Animate Dead" $ do
       s
       "the leaves trigger sacrifices it into bob's graveyard"
       (named pikerName Zone.Battlefield S.bob sacrificed, length (named pikerName Zone.Graveyard S.bob sacrificed))
-      ([], 1)
-  Spec.it s "CR 608.3b: the Aura spell whose graveyard target left does not resolve" $ do
-    (pikerCard, cast) <- setUp
-    let exiled = step (Event.changeZone Settle.none pikerCard Zone.Exile) cast
-        resolved = S.settleSba (step Stack.resolveTop exiled)
-    Spec.assertEqWith
-      s
-      "Animate Dead is in alice's graveyard, not on the battlefield"
-      (named animateName Zone.Battlefield S.alice resolved, length (named animateName Zone.Graveyard S.alice resolved))
       ([], 1)
 
 -- Effect.AttachAll: every permanent an ObjectRef names moves to ONE destination
@@ -2866,226 +2655,6 @@ groupAttachSpec s registry =
           Spec.assertEqWith s "both Auras stay on the Brigade" (hostOf strength after, hostOf pacified after) (Just victim, Just victim)
           Spec.assertEqWith s "the Apostle took nothing" (S.powerToughnessOf warded after) (Just (2, 1))
           Spec.assertEqWith s "and the trigger did resolve" (length (TurnRegisters.stack (GameState.turn after))) 0
-        -- Heavenly Blademaster {5}{W} 3/6: "When this creature enters, you may
-        -- attach any number of Auras and Equipment you control to it. Other
-        -- creatures you control get +1/+1 for each Aura and Equipment attached to
-        -- this creature." Alice takes everything offered but Dunedain Blade, so
-        -- bob's Batterfist would move were it ever offered.
-        Spec.it s "CR 608.2d Heavenly Blademaster takes the Auras and Equipment alice chooses" $ do
-          blademaster <- S.printingOf s registry "Heavenly Blademaster"
-          piker <- S.printingOf s registry "Goblin Piker"
-          unholy <- S.printingOf s registry "Unholy Strength"
-          bonesplitter <- S.printingOf s registry "Bonesplitter"
-          blade <- S.printingOf s registry "Dúnedain Blade"
-          batterfist <- S.printingOf s registry "Barbed Batterfist"
-          let (carrier, g1) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
-              (strength, g2) = S.addPermanent unholy S.alice g1
-              (split, g3) = S.addPermanent bonesplitter S.alice g2
-              (left, g4) = S.addPermanent blade S.alice g3
-              (bobsGear, g5) = S.addPermanent batterfist S.bob g4
-              (angel, entered) = S.entersWithTrigger blademaster S.alice (S.attach strength carrier g5)
-              answer :: Prompt.Prompt r -> r
-              answer p = case p of
-                Prompt.ChooseAnyNumber _ _ _ AnyNumberOf.Permanents offered _ _ -> Set.fromList (filter (/= left) offered)
-                _ -> S.identityAnswer p
-              after = S.runPure answer (settle answer entered) Stack.resolveTop
-          Spec.assertEqWith s "Unholy Strength and Bonesplitter are on the Blademaster" (hostOf strength after, hostOf split after) (Just angel, Just angel)
-          Spec.assertEqWith s "the Blade alice left stays unattached" (hostOf left after) Nothing
-          Spec.assertEqWith s "bob's Batterfist was never offered" (hostOf bobsGear after) Nothing
-          Spec.assertEqWith s "the Blademaster is 3/6 + 2/+1 + 2/+0" (S.powerToughnessOf angel after) (Just (7, 7))
-          Spec.assertEqWith s "and the Piker gets +2/+2 for the two" (S.powerToughnessOf carrier after) (Just (4, 3))
-        -- Beatrix, Loyal General {4}{W}{W} 4/4 vigilance: "At the beginning of
-        -- combat on your turn, you may attach any number of Equipment you
-        -- control to target creature you control." The destination is the
-        -- TARGET, read through Filter.IsBound; Dunedain Blade starts on Beatrix.
-        Spec.it s "CR 701.3a Beatrix attaches the chosen Equipment to her target" $ do
-          beatrix <- S.printingOf s registry "Beatrix, Loyal General"
-          piker <- S.printingOf s registry "Goblin Piker"
-          bonesplitter <- S.printingOf s registry "Bonesplitter"
-          blade <- S.printingOf s registry "Dúnedain Blade"
-          let (general, g1) = S.addPermanent beatrix S.alice (Setup.emptyGame S.bothPlayers)
-              (carrier, g2) = S.addPermanent piker S.alice g1
-              (split, g3) = S.addPermanent bonesplitter S.alice g2
-              (worn, g4) = S.addPermanent blade S.alice g3
-              staged = S.withEvents [GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Combat CombatStep.BeginningOfCombat) S.alice)] (S.attach worn general g4)
-              answer :: Prompt.Prompt r -> r
-              answer p = case p of
-                Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((== Just carrier) . Recipient.objectOf) . snd) sets
-                Prompt.ChooseAnyNumber _ _ _ AnyNumberOf.Permanents offered _ _ -> Set.fromList offered
-                _ -> S.identityAnswer p
-              after = S.runPure answer (settle answer staged) Stack.resolveTop
-          Spec.assertEqWith s "both Equipment are on the Piker" (hostOf split after, hostOf worn after) (Just carrier, Just carrier)
-          Spec.assertEqWith s "which is 2/1 + 2/+0 + 2/+1" (S.powerToughnessOf carrier after) (Just (6, 2))
-          Spec.assertEqWith s "and Beatrix is a plain 4/4" (S.powerToughnessOf general after) (Just (4, 4))
-
--- Effect.AttachAll's printed producers past the five above: a TARGET group
--- (Armory Automaton, Thorin), a destination read off the trigger's event
--- (Super-Soldier Serum), and a gated clause (Battlefield Improvisation). Oracle
--- text re-fetched from Scryfall 2026-09-27 for all four.
-groupAttachCardsSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-groupAttachCardsSpec s registry =
-  let settle :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
-      settle answer gs = S.runPure answer gs Engine.settleForPriority
-      hostOf oid gs = Game.lookupObject oid gs >>= Object.attachedTo >>= Recipient.objectOf
-      slot = SlotName.MkSlotName . Text.pack
-   in Spec.describe s "AttachAll producers" $ do
-        -- Armory Automaton {3} 2/2: "Whenever this creature enters or attacks,
-        -- you may attach any number of target Equipment to it. (Control of the
-        -- Equipment doesn't change.)" Alice targets her Bonesplitter (on her
-        -- Piker) and bob's Barbed Batterfist (on his Giant), and not her Dunedain
-        -- Blade. The declining leg differs in the one answer.
-        Spec.it s "CR 701.3a Armory Automaton takes the Equipment it targeted, bob's among them" $ do
-          automaton <- S.printingOf s registry "Armory Automaton"
-          piker <- S.printingOf s registry "Goblin Piker"
-          giant <- S.printingOf s registry "Hill Giant"
-          bonesplitter <- S.printingOf s registry "Bonesplitter"
-          blade <- S.printingOf s registry "Dúnedain Blade"
-          batterfist <- S.printingOf s registry "Barbed Batterfist"
-          let (carrier, g1) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
-              (bobs, g2) = S.addPermanent giant S.bob g1
-              (split, g3) = S.addPermanent bonesplitter S.alice g2
-              (left, g4) = S.addPermanent blade S.alice g3
-              (bobsGear, g5) = S.addPermanent batterfist S.bob g4
-              (construct, entered) = S.entersWithTrigger automaton S.alice (S.attach bobsGear bobs (S.attach split carrier g5))
-              run decision =
-                let answer :: Prompt.Prompt r -> r
-                    answer p = case p of
-                      Prompt.AnnounceTargets {} -> fmap (const 2) (S.identityAnswer p)
-                      Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((/= Just left) . Recipient.objectOf) . snd) sets
-                      Prompt.ChooseOptional {} -> decision
-                      _ -> S.identityAnswer p
-                 in S.runPure answer (settle answer entered) Stack.resolveTop
-              taken = run OptionalDecision.Exercises
-              declined = run OptionalDecision.Declines
-          Spec.assertEqWith s "Bonesplitter and bob's Batterfist are on the Automaton" (hostOf split taken, hostOf bobsGear taken) (Just construct, Just construct)
-          Spec.assertEqWith s "declining moves neither" (hostOf split declined, hostOf bobsGear declined) (Just carrier, Just bobs)
-          Spec.assertEqWith s "the untargeted Blade stays unattached" (hostOf left taken) Nothing
-          Spec.assertEqWith s "the Automaton is 2/2 + 2/+0 + 1/-1" (S.powerToughnessOf construct taken) (Just (5, 1))
-          Spec.assertEqWith s "bob still controls his Batterfist" (Projection.controllerOf bobsGear taken) (Just S.bob)
-        -- Thorin, Mountain-king {3}{R} 3/4 trample: "When Thorin enters, attach
-        -- any number of target Equipment you control to target creature you
-        -- control. When one or more Equipment become attached to that creature
-        -- this way, that creature deals damage equal to its power to up to one
-        -- target creature." Alice's Hill Giant is the destination; bob's Hill
-        -- Giant the victim, its damage read before CR 704.5g can destroy it. The
-        -- empty leg differs only in how many Equipment are targeted.
-        Spec.it s "CR 603.12 Thorin's Equipment go to its target, which then deals damage equal to its power" $ do
-          thorin <- S.printingOf s registry "Thorin, Mountain-king"
-          piker <- S.printingOf s registry "Goblin Piker"
-          giant <- S.printingOf s registry "Hill Giant"
-          bonesplitter <- S.printingOf s registry "Bonesplitter"
-          blade <- S.printingOf s registry "Dúnedain Blade"
-          let (carrier, g1) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
-              (hitter, g2) = S.addPermanent giant S.alice g1
-              (victim, g3) = S.addPermanent giant S.bob g2
-              (split, g4) = S.addPermanent bonesplitter S.alice g3
-              (left, g5) = S.addPermanent blade S.alice g4
-              (_, entered) = S.entersWithTrigger thorin S.alice (S.attach split carrier g5)
-              run gear =
-                let wanted name oid
-                      | name == slot "equipment" = maybe False (\x -> elem x gear) oid
-                      | name == slot "creature" = oid == Just hitter
-                      | otherwise = oid == Just victim
-                    answer :: Prompt.Prompt r -> r
-                    answer p = case p of
-                      Prompt.AnnounceTargets {} -> Map.mapWithKey (\name n -> if name == slot "equipment" then List.genericLength gear else n) (S.identityAnswer p)
-                      Prompt.ChooseTargets _ _ _ sets -> Map.mapWithKey (\name (_, offered) -> Set.filter (wanted name . Recipient.objectOf) offered) sets
-                      _ -> S.identityAnswer p
-                    moved = S.runPure answer (settle answer entered) Stack.resolveTop
-                    reflexive = settle answer moved
-                 in (moved, reflexive, S.runPure answer reflexive Stack.resolveTop)
-              (attached, _, struck) = run [split, left]
-              (_, unarmed, unstruck) = run []
-          Spec.assertEqWith s "bob's Giant took 3 + 2 + 2 from alice's" (S.damageOf victim struck) (Just 7)
-          Spec.assertEqWith s "with no Equipment targeted, nothing attaches and no reflexive is created" (length (TurnRegisters.stack (GameState.turn unarmed)), S.damageOf victim unstruck) (0, Just 0)
-          Spec.assertEqWith s "both Equipment are on alice's Giant" (hostOf split attached, hostOf left attached) (Just hitter, Just hitter)
-          Spec.assertEqWith s "and it is 3/3 + 2/+0 + 2/+1" (S.powerToughnessOf hitter attached) (Just (7, 4))
-        -- Super-Soldier Serum {1}{W} Aura: "Enchanted creature gets +2/+2, has
-        -- first strike and vigilance, and is a legendary Soldier in addition to
-        -- its other types. Whenever enchanted creature attacks or blocks, attach
-        -- any number of target Equipment you control to it." The blocking half is
-        -- CR 509.3a's TriggerCondition.Blocks. The other leg differs in the one
-        -- blocker: alice's unenchanted Piker, which carries the Bonesplitter.
-        Spec.it s "CR 509.3a Super-Soldier Serum's creature blocks and takes alice's Equipment" $ do
-          serum <- S.printingOf s registry "Super-Soldier Serum"
-          piker <- S.printingOf s registry "Goblin Piker"
-          giant <- S.printingOf s registry "Hill Giant"
-          bonesplitter <- S.printingOf s registry "Bonesplitter"
-          blade <- S.printingOf s registry "Dúnedain Blade"
-          batterfist <- S.printingOf s registry "Barbed Batterfist"
-          let (soldier, g1) = S.addPermanent giant S.alice (Setup.emptyGame S.bothPlayers)
-              (other, g2) = S.addPermanent piker S.alice g1
-              (split, g3) = S.addPermanent bonesplitter S.alice g2
-              (left, g4) = S.addPermanent blade S.alice g3
-              (bobsGear, g5) = S.addPermanent batterfist S.bob g4
-              (aura, g6) = S.addPermanent serum S.alice g5
-              board = S.attach aura soldier (S.attach split other g6)
-              blocks blocker = settle S.identityAnswer (S.withEvents [GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker Set.empty)] board)
-              after = S.runPure S.identityAnswer (blocks soldier) Stack.resolveTop
-              bystander = blocks other
-          Spec.assertEqWith s "both of alice's Equipment are on the enchanted Giant" (hostOf split after, hostOf left after) (Just soldier, Just soldier)
-          Spec.assertEqWith s "the Piker blocking triggers nothing" (length (TurnRegisters.stack (GameState.turn bystander)), hostOf split bystander) (0, Just other)
-          Spec.assertEqWith s "bob's Batterfist was never offered" (hostOf bobsGear after) Nothing
-          Spec.assertEqWith s "the Giant is 3/3 + 2/+2 + 2/+0 + 2/+1" (S.powerToughnessOf soldier after) (Just (9, 6))
-          Spec.assertBool s (Projection.hasKeyword Keyword.FirstStrike soldier board && Projection.hasKeyword Keyword.Vigilance soldier board) "the Serum grants first strike and vigilance"
-          Spec.assertEqWith s "and makes it a legendary Giant Soldier" (PC.supertypes (Projection.project soldier board), Set.isSubsetOf (Set.fromList [Subtype.Giant, Subtype.Soldier]) (PC.subtypes (Projection.project soldier board))) (Set.singleton Supertype.Legendary, True)
-        -- Rhuk, Hexgold Nabber {2}{R} 2/2 trample haste: "Whenever an equipped
-        -- creature you control other than Rhuk attacks or dies, you may attach
-        -- all Equipment attached to that creature to Rhuk." Alice's Piker wears
-        -- Bonesplitter and Flayer Husk and takes lethal damage: CR 704.5g destroys
-        -- it and CR 704.5n unattaches both Equipment before the trigger resolves,
-        -- so only ObjectRef.AttachedToBound's CR 608.2h read still finds them.
-        -- Bob's Batterfist on bob's Giant is never "attached to that creature".
-        -- The declining leg differs in the one answer.
-        Spec.it s "CR 608.2h Rhuk takes the Equipment that were attached to the creature that died" $ do
-          rhuk <- S.printingOf s registry "Rhuk, Hexgold Nabber"
-          piker <- S.printingOf s registry "Goblin Piker"
-          giant <- S.printingOf s registry "Hill Giant"
-          bonesplitter <- S.printingOf s registry "Bonesplitter"
-          husk <- S.printingOf s registry "Flayer Husk"
-          batterfist <- S.printingOf s registry "Barbed Batterfist"
-          let (nabber, g1) = S.addPermanent rhuk S.alice (Setup.emptyGame S.bothPlayers)
-              (carrier, g2) = S.addPermanent piker S.alice g1
-              (bobs, g3) = S.addPermanent giant S.bob g2
-              (split, g4) = S.addPermanent bonesplitter S.alice g3
-              (worn, g5) = S.addPermanent husk S.alice g4
-              (bobsGear, g6) = S.addPermanent batterfist S.bob g5
-              equipped = S.attach bobsGear bobs (S.attach worn carrier (S.attach split carrier g6))
-              -- 2/1 + 1/+1 from the Husk: two damage is lethal.
-              wounded = equipped {GameState.objects = Map.adjust (\obj -> obj {Object.damage = 2}) carrier (GameState.objects equipped)}
-              run decision =
-                let answer :: Prompt.Prompt r -> r
-                    answer p = case p of
-                      Prompt.ChooseOptional {} -> decision
-                      _ -> S.identityAnswer p
-                    buried = settle answer wounded
-                 in (buried, S.runPure answer buried Stack.resolveTop)
-              (died, taken) = run OptionalDecision.Exercises
-              (_, declined) = run OptionalDecision.Declines
-          Spec.assertEqWith s "both of the Piker's Equipment are on Rhuk" (hostOf split taken, hostOf worn taken) (Just nabber, Just nabber)
-          Spec.assertEqWith s "declining leaves both unattached" (hostOf split declined, hostOf worn declined) (Nothing, Nothing)
-          Spec.assertEqWith s "the Piker died, and CR 704.5n had unattached both before the trigger resolved" (Set.member carrier (GameState.battlefield died), hostOf split died, hostOf worn died) (False, Nothing, Nothing)
-          Spec.assertEqWith s "Rhuk is 2/2 + 2/+0 + 1/+1" (S.powerToughnessOf nabber taken) (Just (5, 3))
-          Spec.assertEqWith s "bob's Batterfist stays on his Giant" (hostOf bobsGear taken) (Just bobs)
-        -- The attacks half, the same trigger: the Equipment are still attached
-        -- when it resolves, so AttachedToBound reads them live.
-        Spec.it s "CR 508.3a Rhuk takes the Equipment attached to the creature that attacked" $ do
-          rhuk <- S.printingOf s registry "Rhuk, Hexgold Nabber"
-          piker <- S.printingOf s registry "Goblin Piker"
-          bonesplitter <- S.printingOf s registry "Bonesplitter"
-          husk <- S.printingOf s registry "Flayer Husk"
-          let (nabber, g1) = S.addPermanent rhuk S.alice (Setup.emptyGame S.bothPlayers)
-              (carrier, g2) = S.addPermanent piker S.alice g1
-              (split, g3) = S.addPermanent bonesplitter S.alice g2
-              (worn, g4) = S.addPermanent husk S.alice g3
-              staged = S.withEvents [GameEvent.AttackerDeclared (AttackerDeclared.MkAttackerDeclared carrier S.bob (AttackTarget.OfPlayer S.bob) 1 S.alice (S.permanentSnapshot carrier S.alice 0))] (S.attach worn carrier (S.attach split carrier g4))
-              answer :: Prompt.Prompt r -> r
-              answer p = case p of
-                Prompt.ChooseOptional {} -> OptionalDecision.Exercises
-                _ -> S.identityAnswer p
-              after = S.runPure answer (settle answer staged) Stack.resolveTop
-          Spec.assertEqWith s "both Equipment moved from the Piker to Rhuk" (hostOf split after, hostOf worn after) (Just nabber, Just nabber)
-          Spec.assertEqWith s "the Piker is a plain 2/1" (S.powerToughnessOf carrier after) (Just (2, 1))
 
 -- CR 702.65 / 701.12d: aura swap. Arcanum Wings {1}{U} Enchantment -- Aura,
 -- "Enchant creature" / "Enchanted creature has flying." / "Aura swap {2}{U}"
@@ -3151,40 +2720,6 @@ auraSwapSpec s registry =
                   ((_, after), responses) = Replay.record (answer pacifismId wolvesId) gone Stack.resolveTop
               Spec.assertEqWith s "nobody was asked anything as the ability resolved" responses []
               Spec.assertEqWith s "Pacifism and Wild Growth are both still in alice's hand" (List.sort (handNames S.alice after)) (sorted ["Pacifism", "Wild Growth"])
-            _ -> Spec.assertFailure s "Arcanum Wings has not exactly one ability"
-        -- CR 702.26b: Clever Concealment ({2}{W}{W} instant, convoke, "Any
-        -- number of target nonland permanents you control phase out.") in
-        -- response, on the Wings alone. A phased-out permanent is treated as
-        -- though it doesn't exist, so there is no permanent to exchange, though
-        -- its host is still there to take Pacifism.
-        Spec.it s "CR 702.26b an aura swap whose Wings have phased out asks nothing and exchanges nothing" $ do
-          (pikerId, wolvesId, wingsId, pacifismId, _, board) <- auraSwapBoard s registry S.alice
-          plains <- S.printingOf s registry "Plains"
-          concealment <- S.printingOf s registry "Clever Concealment"
-          let (concealmentId, gs) = S.addHandCard concealment S.alice (S.landsFor plains S.alice 4 board)
-              concealing :: Prompt.Prompt r -> r
-              concealing p = case p of
-                Prompt.AnnounceTargets _ _ _ offers -> 1 <$ offers
-                Prompt.ChooseTargets _ _ _ offers -> fmap (Set.filter ((== Just wingsId) . Recipient.objectOf) . snd) offers
-                _ -> answer pacifismId wolvesId p
-          case Projection.abilitiesOf wingsId gs of
-            [ability] -> do
-              let activated = S.runPure concealing gs (Activate.activateAbility S.alice wingsId ability)
-                  phased =
-                    S.runPure
-                      concealing
-                      activated
-                        { GameState.turn =
-                            (GameState.turn activated)
-                              { TurnRegisters.priority = Just S.alice
-                              }
-                        }
-                      (S.cast S.alice concealmentId >> Stack.resolveTop)
-                  ((_, after), responses) = Replay.record (answer pacifismId wolvesId) phased Stack.resolveTop
-              Spec.assertEqWith s "Pacifism and Wild Growth are both still in alice's hand" (List.sort (handNames S.alice after)) (sorted ["Pacifism", "Wild Growth"])
-              Spec.assertEqWith s "the Wings, phased out, still enchant the Piker" (hostOf wingsId after) (Just pikerId)
-              Spec.assertEqWith s "nobody was asked anything as the ability resolved" responses []
-              Spec.assertBool s (Map.member wingsId (GameState.phasedOut phased) && Set.member pikerId (GameState.battlefield phased)) "the Wings alone had phased out before the swap resolved"
             _ -> Spec.assertFailure s "Arcanum Wings has not exactly one ability"
         -- CR 207.2a / 612.2: rule 702.65a's "an Aura card" is the rule's word,
         -- not the Wings', so Synthetic Enchanted Evolution's Aura -> Background

@@ -1,0 +1,94 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "land-0",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "land-1",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Barbed Batterfist",
+            "label": "weapon"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.163a / 701.3a whole card: Barbed Batterfist mints a 2/2 red Rebel and equips it, making it a 3/1",
+  "final": [
+    {
+      "PowerToughness": {
+        "object": "Rebel Token",
+        "power": 3,
+        "toughness": 1
+      }
+    },
+    {
+      "View": {
+        "is": [
+          "Red"
+        ],
+        "object": "Rebel Token",
+        "of": "Colors"
+      }
+    },
+    {
+      "Subtypes": {
+        "object": "Rebel Token",
+        "subtypes": [
+          "Rebel"
+        ]
+      }
+    },
+    {
+      "View": {
+        "is": "Rebel Token",
+        "object": "Barbed Batterfist",
+        "of": "AttachedTo"
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$land-0",
+            "$land-1"
+          ],
+          "object": "$weapon"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
