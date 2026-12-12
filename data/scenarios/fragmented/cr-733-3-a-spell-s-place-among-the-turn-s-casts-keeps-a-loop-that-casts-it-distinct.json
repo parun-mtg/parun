@@ -27,7 +27,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 733.3: with Second Guess in bob's library, which can counter only the turn's second spell (CR 601.2i), a spell's place among the turn's casts keeps the Blinking Spirit loop's states distinct, so the bounce and the cast stay offered through a third lap",
+  "description": "CR 733.3: with Second Guess in bob's library, which can counter only the turn's second spell, a spell's place among the turn's casts keeps the Blinking Spirit loop's states distinct, so the bounce and the cast stay offered through a third lap",
   "note": "Without a reader the same loop refuses the second lap's bounce.",
   "timeline": [
     {

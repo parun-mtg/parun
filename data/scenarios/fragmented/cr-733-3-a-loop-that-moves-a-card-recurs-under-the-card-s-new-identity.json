@@ -23,7 +23,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 733.3 with CR 400.7: alice casting her Blinking Spirit free under Omniscience and bouncing it with its {0} ability returns the game to a state, since a new object no card can tell from the old; the repeated bounce is refused",
-  "note": "The first lap writes the record of a Blinking Spirit resolving (CR 702.192a) that a placed board lacks, so the state recurs from the second lap.",
+  "note": "The first lap writes the record of a Blinking Spirit resolving that a placed board lacks, so the state recurs from the second lap.",
   "timeline": [
     {
       "do": {
