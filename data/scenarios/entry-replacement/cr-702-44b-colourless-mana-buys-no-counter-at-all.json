@@ -1,0 +1,83 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Radiant Fountain",
+            "label": "fountain1",
+            "ready": true
+          },
+          {
+            "card": "Radiant Fountain",
+            "label": "fountain2",
+            "ready": true
+          },
+          {
+            "card": "Radiant Fountain",
+            "label": "fountain3",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Suntouched Myr",
+            "label": "myr",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.44b colourless mana buys no counter at all",
+  "final": [
+    {
+      "Count": {
+        "card": "Suntouched Myr",
+        "count": 1,
+        "player": "alice",
+        "zone": "Graveyard"
+      }
+    },
+    {
+      "Count": {
+        "card": "Suntouched Myr",
+        "count": 0,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Suntouched Myr",
+        "count": 0,
+        "player": "alice",
+        "zone": "Hand"
+      }
+    }
+  ],
+  "note": "Three Radiant Fountains pay Suntouched Myr's {3} with colourless mana only, so no colour was spent and the printed 0/0 enters bare and is put into the graveyard by CR 704.5f. The same three mana of one colour (cr-702-44a-three-mana-of-one-colour-are-one-counter) leaves a 1/1.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$fountain1",
+            "$fountain2",
+            "$fountain3"
+          ],
+          "object": "$myr"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
