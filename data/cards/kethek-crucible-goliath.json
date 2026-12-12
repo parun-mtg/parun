@@ -154,8 +154,43 @@
                             "value": "Bottom"
                           },
                           "ref": {
-                            "type": "InSlot",
-                            "value": "revealed"
+                            "type": "EachCardFromAmong",
+                            "value": {
+                              "filter": {
+                                "type": "Not",
+                                "value": {
+                                  "type": "And",
+                                  "value": [
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Creature"
+                                    },
+                                    {
+                                      "type": "Not",
+                                      "value": {
+                                        "type": "HasSupertype",
+                                        "value": "Legendary"
+                                      }
+                                    },
+                                    {
+                                      "type": "Measures",
+                                      "value": {
+                                        "comparison": "LessThan",
+                                        "measure": "ManaValue",
+                                        "operand": {
+                                          "type": "OfBound",
+                                          "value": {
+                                            "measure": "ManaValue",
+                                            "slot": "thatSacrificedPermanent"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              "slot": "revealed"
+                            }
                           },
                           "zone": "Library"
                         }

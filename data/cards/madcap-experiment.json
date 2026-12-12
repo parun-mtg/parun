@@ -115,8 +115,17 @@
                         "value": "Bottom"
                       },
                       "ref": {
-                        "type": "InSlot",
-                        "value": "revealed"
+                        "type": "EachCardFromAmong",
+                        "value": {
+                          "filter": {
+                            "type": "Not",
+                            "value": {
+                              "type": "HasCardType",
+                              "value": "Artifact"
+                            }
+                          },
+                          "slot": "revealed"
+                        }
                       },
                       "zone": "Library"
                     }

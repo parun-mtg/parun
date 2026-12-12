@@ -242,8 +242,36 @@
                             "value": "Bottom"
                           },
                           "ref": {
-                            "type": "InSlot",
-                            "value": "revealed"
+                            "type": "EachCardFromAmong",
+                            "value": {
+                              "filter": {
+                                "type": "Not",
+                                "value": {
+                                  "type": "And",
+                                  "value": [
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Creature"
+                                    },
+                                    {
+                                      "type": "Measures",
+                                      "value": {
+                                        "comparison": "GreaterThan",
+                                        "measure": "ManaValue",
+                                        "operand": {
+                                          "type": "OfBound",
+                                          "value": {
+                                            "measure": "ManaValue",
+                                            "slot": "target"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              "slot": "revealed"
+                            }
                           },
                           "zone": "Library"
                         }
