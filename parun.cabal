@@ -1059,6 +1059,8 @@ library
     Parun.Codec.FlipCountSpec
     Parun.Codec.FlipOutcome
     Parun.Codec.FlipOutcomeSpec
+    Parun.Codec.FlipStop
+    Parun.Codec.FlipStopSpec
     Parun.Codec.FloatingCandidate
     Parun.Codec.FloatingCandidateSpec
     Parun.Codec.ForbidAttack
@@ -3229,6 +3231,7 @@ library
     Parun.Types.FlipCoin
     Parun.Types.FlipCount
     Parun.Types.FlipOutcome
+    Parun.Types.FlipStop
     Parun.Types.FloatingCandidate
     Parun.Types.ForageMode
     Parun.Types.ForbidAttack
