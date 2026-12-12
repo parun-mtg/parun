@@ -72,7 +72,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.9, 509.1b, 602.2, 122.8: Spincrusher's cost removes a +1/+1 counter, after which a creature that could block it cannot",
+  "description": "CR 509.1b, 602.2b: Spincrusher's cost removes a +1/+1 counter, after which a creature that could block it cannot",
   "note": "Same board, Spincrusher with two counters attacks bob's untapped Grizzly Bears. Activated, it loses one counter (1 left) and bob, with an untapped creature, is offered no block prompt (an unscripted prompt fails the run), so the attacker is unblocked and deals its 1 power.",
   "timeline": [
     {

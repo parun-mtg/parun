@@ -154,7 +154,7 @@ data ObjectRef
   | -- | CR 508.1b / 608.2h: the player, planeswalker or battle the creature a slot
     -- holds is attacking, or was attacking as it left (Scorch Spitter).
     AttackedBy SlotName.SlotName
-  | -- | CR 303.4b / 301.5a / 608.2h: the object the one a slot holds is attached to, or was as that one left, by that id (Spellweaver Volute, Oathkeeper, Takeno's Daisho).
+  | -- | CR 303.4b / 301.5a / 608.2h: the object the one a slot holds is attached to, or was as that one left, by that id (Spellweaver Volute, Oathkeeper, Takeno's Daisho, Unforge).
     HostOfBound SlotName.SlotName
   | -- | CR 120.1 / 608.2h: who controlled the latest source the Filter admits to damage you this turn, as it dealt it.
     LastDamagerController (Filter.Filter Keyword.Keyword)

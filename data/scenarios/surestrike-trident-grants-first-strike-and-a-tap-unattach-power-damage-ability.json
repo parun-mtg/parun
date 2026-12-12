@@ -69,7 +69,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.7a, 301.5c, 602.2: Surestrike Trident grants first strike and an ability that taps the creature and unattaches the Equipment to deal damage equal to the creature's power to a player or planeswalker",
+  "description": "CR 702.7a, 301.5, 602.2: Surestrike Trident grants first strike and an ability that taps the creature and unattaches the Equipment to deal damage equal to the creature's power to a player or planeswalker",
   "note": "Hill Giant (3 power) targets bob, the only player or planeswalker, rather than bob's Grizzly Bears; bob goes to 17 and the Trident stays on the battlefield, unattached, with Giant tapped.",
   "timeline": [
     {

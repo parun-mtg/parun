@@ -90,7 +90,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 601.2, 611.2c, 603.7, 506.4: Tears of Rage, cast in the declare attackers step, gives each attacking creature you control +X/+0 for the number of attackers and sacrifices exactly those creatures at the next end step",
+  "description": "CR 601.3, 611.2c, 603.7: Tears of Rage, cast in the declare attackers step, gives each attacking creature you control +X/+0 for the number of attackers and sacrifices exactly those creatures at the next end step",
   "note": "Hill Giant and Grizzly Bears attack (X=2): 5/3 and 4/2 deal 9 (bob 11). Alice's idle Craw Wurm is neither pumped nor sacrificed; at the end step the two attackers are in the graveyard.",
   "timeline": [
     {

@@ -83,7 +83,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.6a, 608.2c, 101.4: Vex counters the target spell and that spell's controller, not Vex's, may draw a card",
+  "description": "CR 701.6a, 608.2d: Vex counters the target spell and that spell's controller, not Vex's, may draw a card",
   "note": "Bob's Lightning Bolt at alice is countered (alice stays at 20) and bob draws the Plains on top of his library.",
   "timeline": [
     {
