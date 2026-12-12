@@ -1,0 +1,60 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashnod's Altar",
+            "label": "altar"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker0",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker1",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Jade Statue",
+            "label": "four"
+          },
+          {
+            "card": "Eon Hub",
+            "label": "five"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 an Altar beside two creatures supplies four mana",
+  "note": "Two Goblin Pikers are two activations of the Altar's {C}{C}, so the {4} Jade Statue is offered and the {5} Eon Hub is not; the Pikers make no mana.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $four",
+            "ActivateManaAbility $altar"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

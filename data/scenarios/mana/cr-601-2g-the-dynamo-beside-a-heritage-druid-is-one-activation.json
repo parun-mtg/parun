@@ -1,0 +1,77 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Synthetic Muster Dynamo",
+            "label": "dynamo",
+            "ready": true
+          },
+          {
+            "card": "Glistener Elf",
+            "label": "elf",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          },
+          {
+            "card": "Heritage Druid",
+            "label": "druid",
+            "ready": true
+          },
+          {
+            "card": "Bloodbraid Elf",
+            "label": "bb1",
+            "ready": true
+          },
+          {
+            "card": "Bloodbraid Elf",
+            "label": "bb2",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Eon Hub",
+            "label": "hub"
+          },
+          {
+            "card": "Jade Statue",
+            "label": "statue"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2g the Dynamo beside a Heritage Druid is one activation",
+  "note": "Two Bloodbraid Elves (3/2) would be two Dynamo activations alone, but the Druid taps three of its four Elves, a Bloodbraid among them, leaving the Dynamo one activation: {G}{G}{G} and {C} pay the {4} Jade Statue and not the {5} Eon Hub.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $statue",
+            "ActivateManaAbility $dynamo",
+            "ActivateManaAbility $druid"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

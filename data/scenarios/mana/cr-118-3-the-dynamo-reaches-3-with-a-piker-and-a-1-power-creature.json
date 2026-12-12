@@ -1,0 +1,77 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Synthetic Muster Dynamo",
+            "label": "dynamo",
+            "ready": true
+          },
+          {
+            "card": "Glistener Elf",
+            "label": "elf",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          },
+          {
+            "card": "Heritage Druid",
+            "label": "druid",
+            "ready": true
+          },
+          {
+            "card": "Bloodbraid Elf",
+            "label": "bb",
+            "ready": true
+          },
+          {
+            "card": "Sneaky Homunculus",
+            "label": "homunculus",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Eon Hub",
+            "label": "hub"
+          },
+          {
+            "card": "Jade Statue",
+            "label": "statue"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 the Dynamo reaches 3 with a Piker and a 1-power creature",
+  "note": "The board above and a Sneaky Homunculus: the Druid's three Elves leave the Piker's 2 and the Homunculus' 1, and only that mixed selection reaches 3, so the {4} Jade Statue is offered and the {5} Eon Hub is not.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $statue",
+            "ActivateManaAbility $dynamo",
+            "ActivateManaAbility $druid"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
