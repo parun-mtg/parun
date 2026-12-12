@@ -4374,8 +4374,7 @@ recipientInRange gs you recipient = case (Recipient.objectOf recipient, Recipien
 -- what it now is (CR 613.1d).
 --
 -- The rule's last sentence, a player destination who has left the game, is
--- Game.stillPlaying. Proven by Parun.DamageReplacementSpec's "CR 614.9 the
--- destination left the game". Its "from" half needs no guard: no damage is dealt
+-- Game.stillPlaying. Proven by data/scenarios/damage-replacement/cr-614-9-the-destination-left-the-game-all-5-stays-on-alice.json. Its "from" half needs no guard: no damage is dealt
 -- to a departed player (CR 102.1), so none is redirected away from one --
 -- Parun.DepartureSpec's Fanatic of Mogis proves it for each opponent.
 --
@@ -4685,8 +4684,8 @@ printedBy candidate = case candidate of
 -- events", whoever those events were addressed to. A shield over a player and
 -- the permanents they control is the producer that tells the two readings
 -- apart: one source's hits on both run CR 615.5's rider ONCE with that source's
--- total, which Parun.DamageReplacementSpec's Comeuppance "come back as ONE 5"
--- proves by counting the rider's damage events rather than summing them.
+-- total. No scenario check counts the rider's damage events, so nothing proves
+-- it (gap #12561).
 --
 -- The recipients survive as the KEYS of the collapsed amount rather than as part
 -- of the key, because a trigger scoped to one of them still has to read its own
@@ -4711,8 +4710,10 @@ printedBy candidate = case candidate of
 -- beside the recipients within it, so one application covering two sources --
 -- Comeuppance stopping two attackers in one combat damage step -- is still ONE
 -- prevention under rule 615.13, and keeps both sources and each one's share.
--- Parun.DamageReplacementSpec's Comeuppance group proves the rider's per-source
--- read and its Judgment of Alexander group the trigger's.
+-- data/scenarios/damage-replacement/cr-615-5-one-shield-stopping-two-attackers-deals-each-the-damage-prevented-from.json
+-- proves the rider's per-source read and
+-- data/scenarios/damage-replacement/cr-615-13-one-application-over-two-attackers-fires-once-naming-both.json
+-- the trigger's; one record holding both is not proven (gap #12561).
 groupPreventions :: [Prevention.Prevention] -> [Prevention.Prevention]
 groupPreventions ps =
   let merge (a1, r1) (a2, _) = (Map.unionWith (Map.unionWith (+)) a1 a2, r1)

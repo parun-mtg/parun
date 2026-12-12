@@ -448,15 +448,6 @@ mendingHandsSpec s registry = Spec.describe s "Mending Hands (CR 615.7)" $ do
     Spec.assertEqWith s "and the shield still prevented exactly 4" (S.lifeOf S.bob halved) (Just 16)
     Spec.assertEqWith s "and it is spent" (StoredEffects.replacements (GameState.stored halved)) []
 
--- Aim every target slot at `victim` and answer CR 609.7a's source choice with
--- `src`. FILTERED, not built: the id is taken from the offered set, so an answer
--- the prompt never offered cannot reach the engine.
-aimAndChoose :: ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-aimAndChoose victim src p = case p of
-  Prompt.ChooseDamageSource _ _ _ candidates ->
-    Maybe.fromMaybe (NonEmpty.head candidates) (List.find (== src) (NonEmpty.toList candidates))
-  _ -> aimCreature victim p
-
 -- Which sources CR 609.7a's prompt was answered with, in order. The proxy half
 -- of the group below: it says a choice was MADE, where the damage assertions say
 -- the shield watches what was chosen.
