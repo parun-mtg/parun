@@ -1,0 +1,73 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mana Confluence",
+            "label": "confluence",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Typhoid Rats",
+            "label": "rats",
+            "ready": true
+          }
+        ],
+        "life": 1,
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 704.5a a player at 1 life who taps their only Mana Confluence loses the game",
+  "final": [
+    {
+      "Life": {
+        "life": 0,
+        "player": "alice"
+      }
+    }
+  ],
+  "note": "The control of the declined cast: the same board, taking the offer, pays the last life and CR 704.5a takes the game.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$confluence"
+          ],
+          "object": "$rats",
+          "yields": [
+            [
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Black"
+                },
+                "restriction": null,
+                "retention": "Ordinary",
+                "rider": null,
+                "sourceChoices": null,
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

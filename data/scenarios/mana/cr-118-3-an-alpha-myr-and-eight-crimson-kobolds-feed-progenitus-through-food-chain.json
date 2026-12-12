@@ -1,0 +1,85 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Food Chain",
+            "label": "chain",
+            "ready": true
+          },
+          {
+            "card": "Alpha Myr",
+            "label": "myr",
+            "ready": true
+          },
+          {
+            "card": "Crimson Kobolds",
+            "ready": true
+          },
+          {
+            "card": "Crimson Kobolds",
+            "ready": true
+          },
+          {
+            "card": "Crimson Kobolds",
+            "ready": true
+          },
+          {
+            "card": "Crimson Kobolds",
+            "ready": true
+          },
+          {
+            "card": "Crimson Kobolds",
+            "ready": true
+          },
+          {
+            "card": "Crimson Kobolds",
+            "ready": true
+          },
+          {
+            "card": "Crimson Kobolds",
+            "ready": true
+          },
+          {
+            "card": "Crimson Kobolds",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Progenitus",
+            "label": "progenitus",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 an Alpha Myr and eight Crimson Kobolds feed Progenitus through Food Chain",
+  "note": "Crimson Kobolds' mana value is 0, so each exile adds one mana, and Alpha Myr's 2 makes three. Progenitus wants two of each colour: the Myr's three cover one colour, and the other four take two Kobolds each; eight are exactly enough and seven are not, the one difference between the two scenarios.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $progenitus",
+            "ActivateManaAbility $chain"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
