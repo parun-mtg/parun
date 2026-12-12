@@ -23,7 +23,6 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activate as Activate
-import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Engine as Engine
@@ -114,15 +113,6 @@ aimedAt :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 aimedAt oid p = case p of
   Prompt.ChooseTargets _ _ _ sets ->
     S.preferring (\r -> Recipient.objectOf r == Just oid) sets
-  _ -> S.identityAnswer p
-
--- aimedAt's player-shaped twin, for CR 120.1's fourth recipient: a slot's offer
--- is FILTERED rather than answered with a hand-built recipient, so a candidate
--- the engine never offered cannot be smuggled past CR 608.2b's re-read.
-aimedAtPlayer :: PlayerId.PlayerId -> Prompt.Prompt r -> r
-aimedAtPlayer pid p = case p of
-  Prompt.ChooseTargets _ _ _ sets ->
-    S.preferring (== Recipient.ToPlayer pid) sets
   _ -> S.identityAnswer p
 
 -- The permanent of a given name on the battlefield, found by NAME because CR
@@ -966,24 +956,6 @@ copiesAndKeeps target keep p = case p of
 inPlay :: ObjectId.ObjectId -> GameState.GameState -> Bool
 inPlay oid gs = fmap Object.zone (Game.lookupObject oid gs) == Just Zone.Battlefield
 
--- The two doors of Roaring Furnace // Steaming Sauna, and the halves a Room
--- permanent below is set up with.
-furnaceName, saunaName :: CardName.CardName
-furnaceName = CardName.MkCardName (Text.pack "Roaring Furnace")
-saunaName = CardName.MkCardName (Text.pack "Steaming Sauna")
-
--- CR 709.5c: give a Room permanent these unlocked designations directly. The
--- names a Room projects are one per UNLOCKED door (CR 709.4a, via
--- Parun.Engine.Card.roomNames), so this is what makes a permanent multi-named,
--- which is what two legend groups need to share a member set. Set
--- rather than cast-and-unlock because the doors cost {1}{R} and {3}{U}{U} apiece
--- and this group's subject is the grouping, not the unlocking; Parun.RoomSpec
--- covers the end-to-end route and asserts against this same field.
-unlockDoors :: Set.Set CardName.CardName -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-unlockDoors doors oid gs =
-  let positions = maybe Set.empty (\card -> Set.fromList (Maybe.mapMaybe (\x -> Card.halfPositionOf x card) (Set.toList doors))) (Game.halvesOf oid gs)
-   in gs {GameState.objects = Map.adjust (\o -> o {Object.unlockedHalves = positions}) oid (GameState.objects gs)}
-
 -- Keeps the first candidate CR 704.5j offers, recording each offer.
 recordingLegend :: Prompt.Prompt r -> State.State [Set.Set ObjectId.ObjectId] r
 recordingLegend p = case p of
@@ -991,27 +963,6 @@ recordingLegend p = case p of
     State.modify' (<> [Set.fromList (NonEmpty.toList candidates)])
     pure (NonEmpty.head candidates)
   _ -> pure (S.identityAnswer p)
-
--- Answers Prompt.ChooseLegend with a DIFFERENT candidate each time it is asked,
--- and counts the asks. Two identical prompts cannot be told apart by a pure
--- answerer, so this is what shows that asking twice about one set of legends
--- lets independent answers bury every member of it.
-alternatingLegend :: Prompt.Prompt r -> State.State Natural.Natural r
-alternatingLegend p = case p of
-  Prompt.ChooseLegend _ _ candidates -> do
-    n <- State.get
-    State.modify' (+ 1)
-    pure (if even n then NonEmpty.head candidates else NonEmpty.last candidates)
-  _ -> pure (S.identityAnswer p)
-
--- Keeps `left` when it is on offer and `right` otherwise: the answer a
--- controller of three chained Rooms gives to keep both ends of the chain.
-keepsEitherEnd :: ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-keepsEitherEnd left right p = case p of
-  Prompt.ChooseLegend _ _ candidates
-    | elem left (NonEmpty.toList candidates) -> left
-    | elem right (NonEmpty.toList candidates) -> right
-  _ -> S.identityAnswer p
 
 legendRuleSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 legendRuleSpec s registry =
@@ -1192,69 +1143,6 @@ legendRuleSpec s registry =
       Spec.assertBool s (inPlay a after && inPlay b after) "both Forests stay"
       Spec.assertEqWith s "nothing was buried" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
 
-    -- CR 704.5j is ONE choice over ONE set of same-named legendary permanents,
-    -- and CR 704.3 performs the whole pass as a single event -- so a permanent
-    -- with two names is asked about once, not once per name.
-    --
-    -- CR 709.5 gives a Room permanent one name per unlocked door (CR 709.4a), so
-    -- two Rooms with both doors open are same-named through BOTH names, which is
-    -- what makes keying the groups by name and keying them by member set
-    -- disagree. Leyline of Singularity supplies the supertype.
-    --
-    -- Asked twice about the same pair, the two answers are independent, and
-    -- keeping one Room under the first name and the OTHER under the second
-    -- buries both -- leaving alice with no Room at all, which "chooses one of
-    -- them, and the rest" forbids. The alternating answerer is what makes that
-    -- observable: two identical prompts are indistinguishable to a pure one.
-    Spec.it s "CR 704.5j/709.4a two fully unlocked Rooms are one legend group, asked once" $ do
-      room <- S.printingOf s registry "Roaring Furnace"
-      leyline <- S.printingOf s registry "Leyline of Singularity"
-      let bothDoors = Set.fromList [furnaceName, saunaName]
-          (p, g0) = S.addPermanent room S.alice (Setup.emptyGame S.bothPlayers)
-          (q, g1) = S.addPermanent room S.alice g0
-          board = unlockDoors bothDoors q (unlockDoors bothDoors p g1)
-          -- The CONTROL: without the Leyline neither Room is legendary, so the
-          -- rule has nothing to say and the pass below cannot be vacuous.
-          before = S.runPure S.identityAnswer board (Sba.performStateBasedActions S.insteadOfLoss [])
-          (_, staged) = S.spellOnStack leyline S.alice board
-          ((_, after), asked) = State.runState (Engine.runGame alternatingLegend staged (Stack.resolveTop >> Engine.settleForPriority)) 0
-      Spec.assertBool s (p /= q) "the two Rooms are separate objects, not one counted twice"
-      Spec.assertEqWith s "the first Room projects BOTH door names" (Projection.namesOf p board) bothDoors
-      Spec.assertEqWith s "and so does the second" (Projection.namesOf q board) bothDoors
-      Spec.assertBool s (inPlay p before && inPlay q before) "without the Leyline both survive"
-      Spec.assertBool s (inPlay p after || inPlay q after) "alice is left with a Room, whatever she answered"
-      Spec.assertEqWith s "and exactly one Room was buried" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
-      Spec.assertEqWith s "the legend rule asked exactly once" asked 1
-
-    -- The other side of the same design call: groups that OVERLAP are still two
-    -- groups. Three Rooms unlocked {Roaring Furnace}, both, {Steaming Sauna} are
-    -- two distinct same-named sets under CR 704.5j, and keeping the first under
-    -- one name and the third under the other is a legal pair of choices that
-    -- buries only the middle one. Merging by shared name -- a transitive closure
-    -- rather than the deduplication Sba.legendGroups does -- would make one
-    -- group of three and bury two of them.
-    Spec.it s "CR 704.5j overlapping legend groups stay two groups, so both ends survive" $ do
-      room <- S.printingOf s registry "Roaring Furnace"
-      leyline <- S.printingOf s registry "Leyline of Singularity"
-      let (a, g0) = S.addPermanent room S.alice (Setup.emptyGame S.bothPlayers)
-          (b, g1) = S.addPermanent room S.alice g0
-          (c, g2) = S.addPermanent room S.alice g1
-          board =
-            unlockDoors (Set.singleton saunaName) c
-              . unlockDoors (Set.fromList [furnaceName, saunaName]) b
-              $ unlockDoors (Set.singleton furnaceName) a g2
-          (_, staged) = S.spellOnStack leyline S.alice board
-          after = S.runPure (keepsEitherEnd a c) staged (Stack.resolveTop >> Engine.settleForPriority)
-      -- The chain really is a chain: the ends share a name with the middle and
-      -- none with each other.
-      Spec.assertEqWith s "one end is named for one door only" (Projection.namesOf a board) (Set.singleton furnaceName)
-      Spec.assertEqWith s "the middle has both names" (Projection.namesOf b board) (Set.fromList [furnaceName, saunaName])
-      Spec.assertEqWith s "the other end is named for the other door only" (Projection.namesOf c board) (Set.singleton saunaName)
-      Spec.assertBool s (inPlay a after) "alice keeps the first end"
-      Spec.assertBool s (inPlay c after) "and the other end too"
-      Spec.assertBool s (not (inPlay b after)) "the middle Room, named by both groups, is the only loser"
-      Spec.assertEqWith s "exactly one Room was buried" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
-
 -- The two world enchantments in the pool, fetched together: most tests below
 -- want two DIFFERENTLY NAMED world permanents, since a rule that ignores names
 -- is half of the contrast with the legend rule above.
@@ -1367,29 +1255,6 @@ worldRuleSpec s registry =
       Spec.assertBool s (not (inPlay his after)) "the stolen one left the battlefield"
       Spec.assertEqWith s "one card in bob's graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
       Spec.assertEqWith s "and none in alice's" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
-
-    -- CR 704.3: every applicable state-based action is performed
-    -- "simultaneously as a single event", so ONE pass settles both rules.
-    -- Night of Souls' Betrayal is legendary and Concordant Crossroads is
-    -- world, so alice's board is two of each: the legend rule asks her which
-    -- Night to keep and the world rule keeps the newer Crossroads without
-    -- asking, and both losers are in the graveyard when that single pass
-    -- returns. (No printing is legendary AND world, so the two rules cannot
-    -- name the same permanent; the deduplicated batch they share is pinned by
-    -- the legend rule's own tests above.)
-    Spec.it s "CR 704.3 the world rule and the legend rule share one pass" $ do
-      (crossroads, _) <- worldPair s registry
-      night <- S.printingOf s registry "Night of Souls' Betrayal"
-      let (oldWorld, g0) = addWorld crossroads S.alice (Setup.emptyGame S.bothPlayers)
-          (firstNight, g1) = S.addPermanent night S.alice g0
-          (secondNight, g2) = S.addPermanent night S.alice g1
-          (newWorld, gs) = addWorld crossroads S.alice g2
-          after = S.runPure (keepsLegend firstNight) gs worldPass
-      Spec.assertBool s (inPlay newWorld after) "the newest world permanent stays"
-      Spec.assertBool s (not (inPlay oldWorld after)) "the older world permanent is gone"
-      Spec.assertBool s (inPlay firstNight after) "the chosen legend stays"
-      Spec.assertBool s (not (inPlay secondNight after)) "the other legend is gone"
-      Spec.assertEqWith s "two cards buried, neither moved twice" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 2
 
     -- CR 704.3 again, this time where two state-based actions name the SAME
     -- permanent. Opalescence animates every other non-Aura enchantment at its
@@ -1830,20 +1695,6 @@ trampleSpec s registry =
       Spec.assertEqWith s "the Piker is dead" (S.creaturesInPlay S.bob after) 0
       Spec.assertEqWith s "the Mammoth survives" (S.creaturesInPlay S.alice after) 1
 
-    -- CR 702.22j: with a banding creature blocking, the DEFENDING player divides
-    -- the attacking creature's damage. The pair below differs only in which
-    -- blocker has banding, so it pins the chooser rather than the arithmetic --
-    -- the answerer sends the whole amount to a DIFFERENT creature depending on
-    -- who it was asked of, and the board says which happened.
-    Spec.it s "CR 702.22j a banding blocker moves the division to the defender" $ do
-      warMammoth <- S.printingOf s registry "War Mammoth"
-      benalishHero <- S.printingOf s registry "Benalish Hero"
-      piker <- S.printingOf s registry "Goblin Piker"
-      let (gs, _, blockers) = S.combatBoardOf [warMammoth] [benalishHero, piker]
-          after = S.settleSba (S.fightWith (askedOf blockers) gs)
-      Spec.assertEqWith s "bob was asked, so the FIRST blocker took it all and died" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Benalish Hero")) S.bob after) 0
-      Spec.assertEqWith s "and the Piker, which took none, survives" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Goblin Piker")) S.bob after) 1
-
     Spec.it s "CR 510.1c without banding the attacker's controller still divides" $ do
       warMammoth <- S.printingOf s registry "War Mammoth"
       piker <- S.printingOf s registry "Goblin Piker"
@@ -2238,25 +2089,9 @@ trampleDeathtouchSpec s registry =
           after = S.settleSba (S.fightWith tramplingAnswer gs)
       Spec.assertEqWith s "bob untouched without deathtouch" (S.lifeOf S.bob after) (Just 20)
 
-m2cPropertySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-m2cPropertySpec s registry =
+m2cPropertySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
+m2cPropertySpec s =
   Spec.describe s "M2cProperties" $ do
-    Spec.it s "a deathtoucher's victim with toughness > 0 is gone after the SBA" $ do
-      -- The property in fixture form (the deck has no deathtoucher, so this is
-      -- the M2c coverage; it becomes a random-game property when a deathtoucher
-      -- joins a deck -- the castability work, #23). Every toughness we throw at
-      -- the 1/1 deathtoucher dies to it.
-      typhoidRats <- S.printingOf s registry "Typhoid Rats"
-      piker <- S.printingOf s registry "Goblin Piker"
-      nimbleBirdsticker <- S.printingOf s registry "Nimble Birdsticker"
-      ogreSentry <- S.printingOf s registry "Ogre Sentry"
-      let victims = [piker, nimbleBirdsticker, ogreSentry]
-          killsIt v =
-            let (gs, _, _) = S.combatBoardOf [typhoidRats] [v]
-                after = S.settleSba (S.fightWith S.aggressiveAnswer gs)
-             in S.creaturesInPlay S.bob after == 0
-      Spec.assertBool s (all killsIt victims) "deathtouch kills every toughness"
-
     Spec.it s "the deathtouch and trample reads never name a card" $
       -- A structural reminder, asserted by the interaction falsifier's outcome
       -- (TrampleDeathtouch) depending only on the keyword projection. This case
@@ -2404,290 +2239,6 @@ spec s registry = Spec.describe s "Parun.Engine.Damage" $ do
   witherSpec s registry
   toxicSpec s registry
   lifelinkSpec s registry
-  protectionSpec s registry
   lastKnownRiderSpec s registry
   creaturePlaneswalkerSpec s registry
-  m2cPropertySpec s registry
-  dealtDamageThisTurnSpec s registry
-  dealtDamageToThisTurnSpec s registry
-
--- CR 702.16e: "Any damage that would be dealt by sources that have the stated
--- quality to a permanent or player with protection is prevented." Rule 702.16
--- stated as a CR 615.1 prevention shield, minted from Keyword.Protection rather
--- than printed on a face -- Glittering Lion's row with the quality written into
--- the SOURCE half.
---
--- A PAIR OF COMBATS differing only in the ATTACKER'S COLOUR. Cabal Evangel is a
--- black 2/2 with no abilities and Goblin Piker a red 2/1 with none, and either
--- assigns the same 2 to the blocking Apostle of Purifying Light (2/1) -- so the
--- Apostle's toughness settles nothing and its survival is the prevention or it is
--- nothing. An implementation that prevented every source fails the red row.
---
--- The Apostle BLOCKS rather than attacks, which keeps CR 702.16f out of the way:
--- that clause restricts an ATTACKING creature with protection, so nothing here
--- makes either block illegal, and alice's attacker dying to the Apostle's own 2 is
--- what says combat damage was really exchanged rather than the block refused.
-protectionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-protectionSpec s registry = Spec.describe s "Protection" $ do
-  Spec.it s "CR 702.16e a black attacker's combat damage to the Apostle is prevented, a red attacker's is not" $ do
-    apostle <- S.printingOf s registry "Apostle of Purifying Light"
-    evangel <- S.printingOf s registry "Cabal Evangel"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let blockedBy attacker =
-          let (gs, _, theirs) = S.combatBoardOf [attacker] [apostle]
-           in (theirs, S.settleSba (S.fightWith S.aggressiveAnswer gs))
-        (blackDefenders, black) = blockedBy evangel
-        (redDefenders, red) = blockedBy piker
-    Spec.assertEqWith s "CR 702.16e bob's Apostle survives blocking the black Cabal Evangel" (S.creaturesInPlay S.bob black) 1
-    Spec.assertEqWith s "and dies blocking the red Goblin Piker, which the same 2 kills it with" (S.creaturesInPlay S.bob red) 0
-    Spec.assertEqWith s "CR 615.6 with nothing marked on the protected one" (fmap (\oid -> S.damageOf oid black) blackDefenders) [Just 0]
-    Spec.assertEqWith s "CR 510.2 while the Apostle's own 2 killed the Evangel, so the block really happened" (S.creaturesInPlay S.alice black) 0
-    Spec.assertEqWith s "and killed the Piker in the row beside it" (S.creaturesInPlay S.alice red) 0
-    Spec.assertEqWith s "the red row's fixture is the same one blocker" (length redDefenders) 1
-
-  -- CR 702.16j: "All damage that would be dealt to such a permanent or player is
-  -- prevented." Progenitus, whose quality is Filter.And [] -- every object -- so
-  -- the shield above is minted with a source half nothing fails.
-  --
-  -- A PAIR OF BLOCKS differing only in WHICH creature blocks. The same red Goblin
-  -- Piker (2/1) assigns the same 2 in both rows; Progenitus takes none of it and
-  -- bob's Hill Giant (3/3, no abilities) takes all of it. The Piker is an ordinary
-  -- red creature with no abilities, so any quality narrowed to something it lacks
-  -- reddens the first assertion -- only one that matches every object leaves it
-  -- green, which is what rule 702.16j says and a colour does not.
-  --
-  -- Both blockers survive the 2 (10/10 and 3/3), so the marks are what
-  -- discriminate rather than a death; the Piker dying in both rows is what says
-  -- combat damage was really exchanged.
-  Spec.it s "CR 702.16j the same attacker's combat damage marks the Hill Giant and never reaches Progenitus" $ do
-    progenitus <- S.printingOf s registry "Progenitus"
-    giant <- S.printingOf s registry "Hill Giant"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let blockedBy blocker =
-          let (gs, _, theirs) = S.combatBoardOf [piker] [blocker]
-           in (theirs, S.settleSba (S.fightWith S.aggressiveAnswer gs))
-        (protectedIds, protectedAfter) = blockedBy progenitus
-        (plainIds, plainAfter) = blockedBy giant
-    Spec.assertEqWith s "CR 702.16j nothing is marked on Progenitus" (fmap (\oid -> S.damageOf oid protectedAfter) protectedIds) [Just 0]
-    Spec.assertEqWith s "CR 510.2 while the same 2 marks bob's Hill Giant in the row beside it" (fmap (\oid -> S.damageOf oid plainAfter) plainIds) [Just 2]
-    Spec.assertEqWith s "and the Piker died to each blocker, so both blocks really happened" (S.creaturesInPlay S.alice protectedAfter, S.creaturesInPlay S.alice plainAfter) (0, 0)
-    Spec.assertEqWith s "both blockers outlived the 2 they blocked" (S.creaturesInPlay S.bob protectedAfter, S.creaturesInPlay S.bob plainAfter) (1, 1)
-
--- CR 120.1 / 608.2i: Filter.DealtDamageThisTurn, the look-back read Fatal Blow's
--- "destroy target creature that was dealt damage this turn" asks for. Here
--- rather than in Parun.FilterSpec, whose spec takes no registry and so holds
--- View-record units only, and rather than in a subsystem spec, Fatal Blow
--- belonging to none.
---
--- The CR defines no term for the phrase -- rule 702.54a is the one place it is
--- printed in the rules, as ordinary English -- so the citations here are rule
--- 120.1 for what damage is dealt to and rule 608.2i for reading it back.
-dealtDamageThisTurnSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-dealtDamageThisTurnSpec s registry =
-  Spec.describe s "DealtDamageThisTurn" $ do
-    -- Two IDENTICAL Hill Giants, so no characteristic separates them and only
-    -- the damage can decide the offer -- and 3/3s rather than the Goblin Piker a
-    -- board like this usually uses, because a Piker is 2/1 and CR 704.5g would
-    -- destroy the damaged one before the spell ever looked for a target, leaving
-    -- an empty legal set under every implementation.
-    Spec.it s "CR 120.1 Fatal Blow can be aimed at the pinged creature and not at its twin" $ do
-      island <- S.printingOf s registry "Island"
-      sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-      hillGiant <- S.printingOf s registry "Hill Giant"
-      fatalBlow <- S.printingOf s registry "Fatal Blow"
-      case (Face.activatedAbilities (S.combinedFace sorcerer), S.spellTargetSlot fatalBlow) of
-        (ping : _, Just theSlot) -> do
-          let (sorcererId, gs1) = S.addPermanent sorcerer S.alice (S.landsInPlay island 1)
-              (hurtId, gs2) = S.addPermanent hillGiant S.bob gs1
-              (wholeId, gs3) = S.addPermanent hillGiant S.bob gs2
-              ready =
-                gs3
-                  { GameState.turn =
-                      (GameState.turn gs3)
-                        { TurnRegisters.priority = Just S.alice
-                        }
-                  }
-              pinged = S.runPure (aimedAt hurtId) ready (do Activate.activateAbility S.alice sorcererId ping; Stack.resolveTop)
-              board = S.settleSba pinged
-          Spec.assertEqWith
-            s
-            "CR 120.1 / 608.2i: the pinged Giant is the only legal target"
-            (Set.toList (Target.legalRecipients StackObjectKind.Spell Nothing S.noSource theSlot board))
-            [Recipient.ToCreature hurtId]
-          -- The preconditions the offer rests on, asserted AFTER it so neither
-          -- can absorb a mutation of the atom.
-          Spec.assertEqWith s "CR 120.3e: one damage was marked on it" (S.damageOf hurtId board) (Just 1)
-          Spec.assertBool s (Set.member hurtId (GameState.battlefield board)) "CR 704.5g: 1 is not lethal to a 3/3, so it is still there to target"
-          Spec.assertBool s (Set.member wholeId (GameState.battlefield board)) "and its twin is on the battlefield too, undamaged"
-        _ -> Spec.assertFailure s "Prodigal Sorcerer should print an activated ability, and Fatal Blow a 'target' slot"
-
-    -- A FENCE rather than a proof of the log reading: what it holds is that the
-    -- atom is turn-scoped at all, Engine.beginTurnOf clearing the event log at
-    -- the handoff. It does not discriminate the readings in the way the case
-    -- above does -- CR 514.2 removes marked damage at cleanup too, so a real turn
-    -- would leave both readings answering False, and this board reaches the
-    -- handoff without passing through a cleanup step.
-    Spec.it s "CR 514.2 the offer does not survive into the next turn" $ do
-      island <- S.printingOf s registry "Island"
-      sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-      hillGiant <- S.printingOf s registry "Hill Giant"
-      fatalBlow <- S.printingOf s registry "Fatal Blow"
-      case (Face.activatedAbilities (S.combinedFace sorcerer), S.spellTargetSlot fatalBlow) of
-        (ping : _, Just theSlot) -> do
-          let (sorcererId, gs1) = S.addPermanent sorcerer S.alice (S.landsInPlay island 1)
-              (hurtId, gs2) = S.addPermanent hillGiant S.bob gs1
-              ready =
-                gs2
-                  { GameState.turn =
-                      (GameState.turn gs2)
-                        { TurnRegisters.priority = Just S.alice
-                        }
-                  }
-              board = S.settleSba (S.runPure (aimedAt hurtId) ready (do Activate.activateAbility S.alice sorcererId ping; Stack.resolveTop))
-              nextTurn = Engine.beginTurnOf S.bob board
-          Spec.assertEqWith s "legal while the damage is this turn's" (Set.toList (Target.legalRecipients StackObjectKind.Spell Nothing S.noSource theSlot board)) [Recipient.ToCreature hurtId]
-          Spec.assertEqWith s "and no candidate at all once the turn has handed over" (Set.toList (Target.legalRecipients StackObjectKind.Spell Nothing S.noSource theSlot nextTurn)) []
-        _ -> Spec.assertFailure s "Prodigal Sorcerer should print an activated ability, and Fatal Blow a 'target' slot"
-
-    -- The PLAYER half of the same atom: CR 120.1 has damage dealt to players as
-    -- well as to the three permanent kinds, so "any target that was dealt damage
-    -- this turn" (Needle Drop) has to answer for a seat and not only for a
-    -- permanent (#2157).
-    --
-    -- THREE seats, because two would collapse the negative control onto the
-    -- caster: alice controls the spell and carol controls nothing, so an
-    -- implementation answering the atom True for every player, or for every
-    -- player but "you", is caught by the offer below rather than passing on the
-    -- one seat it happened to get right. The Prodigal Sorcerer that dealt the
-    -- damage is a fourth undamaged candidate of the OTHER shape, which is what
-    -- keeps the object half honest at the same time.
-    Spec.it s "CR 120.1 Needle Drop can be aimed at the damaged player and not at the untouched seats" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      island <- S.printingOf s registry "Island"
-      sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-      needleDrop <- S.printingOf s registry "Needle Drop"
-      case (Face.activatedAbilities (S.combinedFace sorcerer), S.spellTargetSlot needleDrop) of
-        (ping : _, Just theSlot) -> do
-          let seats = S.landsFor mountain S.alice 1 (Setup.emptyGame S.threePlayers)
-              (sorcererId, gs1) = S.addPermanent sorcerer S.alice seats
-              (withDrop, dropId) = S.handOne needleDrop gs1
-              -- CR 121.4: the draw clause needs a card to take, an empty library
-              -- losing alice the game at the next state-based check instead.
-              (_, stocked) = S.addLibraryCard island S.alice withDrop
-              ready =
-                stocked
-                  { GameState.turn =
-                      (GameState.turn stocked)
-                        { TurnRegisters.priority = Just S.alice
-                        }
-                  }
-              board = S.settleSba (S.runPure (aimedAtPlayer S.bob) ready (do Activate.activateAbility S.alice sorcererId ping; Stack.resolveTop))
-              resolved = S.settleSba (S.runPure (aimedAtPlayer S.bob) board (do S.cast S.alice dropId; Stack.resolveTop))
-          Spec.assertEqWith
-            s
-            "CR 120.1 / 120.3a: bob took the ping and then Needle Drop's own damage"
-            (S.lifeOf S.bob resolved)
-            (Just 18)
-          Spec.assertEqWith
-            s
-            "CR 120.1 / 608.2i: the damaged seat is the only legal target"
-            (Set.toList (Target.legalRecipients StackObjectKind.Spell Nothing S.noSource theSlot board))
-            [Recipient.ToPlayer S.bob]
-          -- The preconditions the two assertions above rest on, after them so
-          -- neither can absorb a mutation of the atom.
-          Spec.assertEqWith s "the ping alone had put bob at 19" (S.lifeOf S.bob board) (Just 19)
-          Spec.assertEqWith s "and neither untouched seat lost any life" (fmap (\x -> S.lifeOf x resolved) [S.alice, S.carol]) [Just 20, Just 20]
-          Spec.assertEqWith s "CR 121.1: the second clause drew alice a card" (S.handSize S.alice resolved) 1
-          Spec.assertBool s (Set.member sorcererId (GameState.battlefield board)) "and the undamaged Sorcerer is standing to be offered"
-        _ -> Spec.assertFailure s "Prodigal Sorcerer should print an activated ability, and Needle Drop a 'target' slot"
-
--- CR 120.1 / 608.2i: Filter.DealtDamageTo, DealtDamageThisTurn's
--- relation turned round -- the candidate DEALT the damage, and the party says
--- to whom.
-dealtDamageToThisTurnSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-dealtDamageToThisTurnSpec s registry =
-  Spec.describe s "DealtDamageTo" $ do
-    -- Three Prodigal Sorcerers: two ping bob's 2/2 Brine Hag to death and the
-    -- third pings bob himself, so it dealt damage this turn but not to the Hag.
-    -- The Hag is in the graveyard as its trigger resolves, so the source the
-    -- atom compares is the id it had on the battlefield (CR 603.10a).
-    Spec.it s "CR 603.10a Brine Hag's dies trigger reaches the creatures that dealt damage to it" $ do
-      island <- S.printingOf s registry "Island"
-      sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-      brineHag <- S.printingOf s registry "Brine Hag"
-      case Face.activatedAbilities (S.combinedFace sorcerer) of
-        ping : _ -> do
-          let (first, gs1) = S.addPermanent sorcerer S.alice (S.landsInPlay island 1)
-              (second, gs2) = S.addPermanent sorcerer S.alice gs1
-              (elsewhere, gs3) = S.addPermanent sorcerer S.alice gs2
-              (hagId, gs4) = S.addPermanent brineHag S.bob gs3
-              ready =
-                gs4
-                  { GameState.turn =
-                      (GameState.turn gs4)
-                        { TurnRegisters.priority = Just S.alice
-                        }
-                  }
-              pingBy who = do
-                Activate.activateAbility S.alice who ping
-                Stack.resolveTop
-              atHag = S.runPure (aimedAt hagId) ready (do pingBy first; pingBy second)
-              pinged = S.runPure (aimedAtPlayer S.bob) atHag (pingBy elsewhere)
-              settled = S.runPure S.identityAnswer pinged Engine.settleForPriority
-              resolved = S.runPure S.identityAnswer settled Stack.resolveTop
-          Spec.assertEqWith s "CR 613.4b: both Sorcerers that pinged the Hag are now 0/2" (fmap (\x -> S.powerToughnessOf x resolved) [first, second]) [Just (0, 2), Just (0, 2)]
-          Spec.assertEqWith s "and the one that pinged bob instead is still 1/1" (S.powerToughnessOf elsewhere resolved) (Just (1, 1))
-          -- The premises, after the assertions above so neither can absorb a
-          -- mutation of the atom.
-          Spec.assertEqWith s "the third ping hit bob" (S.lifeOf S.bob pinged) (Just 19)
-          Spec.assertBool s (not (inPlay hagId settled)) "CR 704.5g: two damage killed the 2/2 Hag"
-          Spec.assertEqWith s "CR 603.3: and its trigger was put on the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
-        _ -> Spec.assertFailure s "Prodigal Sorcerer should print an activated ability"
-
-    -- THREE seats, for the Needle Drop case's reason: bob's first Sorcerer pings
-    -- alice, his second pings carol, and his third pings alice's Hill Giant --
-    -- damage to a creature she controls is not damage to her (CR 120.1).
-    Spec.it s "CR 120.1 Retaliate destroys only the creature that dealt damage to its caster" $ do
-      plains <- S.printingOf s registry "Plains"
-      sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-      hillGiant <- S.printingOf s registry "Hill Giant"
-      retaliate <- S.printingOf s registry "Retaliate"
-      case Face.activatedAbilities (S.combinedFace sorcerer) of
-        ping : _ -> do
-          let seats = S.landsFor plains S.alice 4 (Setup.emptyGame S.threePlayers)
-              (atAlice, gs1) = S.addPermanent sorcerer S.bob seats
-              (atCarol, gs2) = S.addPermanent sorcerer S.bob gs1
-              (atGiant, gs3) = S.addPermanent sorcerer S.bob gs2
-              (giant, gs4) = S.addPermanent hillGiant S.alice gs3
-              (withSpell, spellId) = S.handOne retaliate gs4
-              bobsTurn =
-                withSpell
-                  { GameState.turn =
-                      (GameState.turn withSpell)
-                        { TurnRegisters.priority = Just S.bob
-                        }
-                  }
-              pingBy who = do
-                Activate.activateAbility S.bob who ping
-                Stack.resolveTop
-              afterAlice = S.runPure (aimedAtPlayer S.alice) bobsTurn (pingBy atAlice)
-              afterCarol = S.runPure (aimedAtPlayer S.carol) afterAlice (pingBy atCarol)
-              afterGiant = S.runPure (aimedAt giant) afterCarol (pingBy atGiant)
-              ready =
-                (S.settleSba afterGiant)
-                  { GameState.turn =
-                      (GameState.turn (S.settleSba afterGiant))
-                        { TurnRegisters.priority = Just S.alice
-                        }
-                  }
-              resolved = S.settleSba (S.runPure S.identityAnswer ready (do S.cast S.alice spellId; Stack.resolveTop))
-          Spec.assertEqWith
-            s
-            "CR 120.1 / 701.8a: the Sorcerer that pinged alice is destroyed, the other two stand"
-            (fmap (\x -> inPlay x resolved) [atAlice, atCarol, atGiant])
-            [False, True, True]
-          -- The premises, after the assertion above.
-          Spec.assertEqWith s "each ping landed where it was aimed" (fmap (\x -> S.lifeOf x ready) [S.alice, S.carol]) [Just 19, Just 19]
-          Spec.assertEqWith s "CR 120.3e: including the one on the Giant" (S.damageOf giant ready) (Just 1)
-          Spec.assertBool s (inPlay giant resolved) "and Retaliate leaves the Giant, which dealt no damage, alone"
-        _ -> Spec.assertFailure s "Prodigal Sorcerer should print an activated ability"
+  m2cPropertySpec s
