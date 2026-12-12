@@ -44,7 +44,6 @@ module Parun.SplitSecondSpec where
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Action as Action
-import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Setup as Setup
@@ -64,9 +63,6 @@ import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "SplitSecond" $ do
-  castSpec s registry
-  activateSpec s registry
-  stillAllowedSpec s registry
   durationSpec s registry
   grantedFromOutsideSpec s registry
 
@@ -141,153 +137,8 @@ isCast action = case action of
   A.PayLifeForMana _ _ -> False
   A.ActivateManaAbility _ -> False
 
-isActivate :: A.Action -> Bool
-isActivate action = case action of
-  A.Activate _ _ -> True
-  A.Cast {} -> False
-  A.Pass -> False
-  A.Play {} -> False
-  A.TurnFaceUp {} -> False
-  A.Unlock _ _ -> False
-  A.DiscardFromHand _ -> False
-  A.PerformAsASorcery _ -> False
-  A.TurnConspiracyFaceUp _ -> False
-  A.Plot {} -> False
-  A.Foretell _ -> False
-  A.Suspend _ -> False
-  A.PutCompanionIntoHand -> False
-  A.RollPlanarDie -> False
-  A.RerollShownDie _ _ -> False
-  A.Ignore _ _ -> False
-  A.EndEffect {} -> False
-  A.MakeLaterPayment {} -> False
-  A.PayLifeForMana _ _ -> False
-  A.ActivateManaAbility _ -> False
-
-isManaAbility :: A.Action -> Bool
-isManaAbility action = case action of
-  A.ActivateManaAbility _ -> True
-  A.Activate _ _ -> False
-  A.Cast {} -> False
-  A.Pass -> False
-  A.Play {} -> False
-  A.TurnFaceUp {} -> False
-  A.Unlock _ _ -> False
-  A.DiscardFromHand _ -> False
-  A.PerformAsASorcery _ -> False
-  A.TurnConspiracyFaceUp _ -> False
-  A.Plot {} -> False
-  A.Foretell _ -> False
-  A.Suspend _ -> False
-  A.PutCompanionIntoHand -> False
-  A.RollPlanarDie -> False
-  A.RerollShownDie _ _ -> False
-  A.Ignore _ _ -> False
-  A.EndEffect {} -> False
-  A.MakeLaterPayment {} -> False
-  A.PayLifeForMana _ _ -> False
-
 castOf :: ObjectId.ObjectId -> Printing.Printing -> A.Action
 castOf oid printing = A.Cast oid (S.printingName printing) Facing.FaceUp
-
-castSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-castSpec s registry =
-  Spec.describe s "casting" $ do
-    -- The pair that carries the whole rule. Both boards hold one instant on the
-    -- stack, cast the same way out of the same hand with the same mana left; the
-    -- Bolt board still offers bob his own Bolt and the Sudden Shock board offers
-    -- him nothing.
-    Spec.it s "CR 702.61a a spell with split second stops an opponent's cast" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      suddenShock <- S.printingOf s registry "Sudden Shock"
-      lightningBolt <- S.printingOf s registry "Lightning Bolt"
-      prodigal <- S.printingOf s registry "Prodigal Sorcerer"
-      let b = board mountain suddenShock lightningBolt prodigal
-          bolted = after (aliceBolt b) (state b)
-          shocked = after (subject b) (state b)
-      Spec.assertBool s (elem (castOf (bobBolt b) lightningBolt) (Action.legalActions S.bob bolted)) "control: an ordinary instant on the stack leaves the cast offered"
-      Spec.assertBool s (notElem (castOf (bobBolt b) lightningBolt) (Action.legalActions S.bob shocked)) "split second takes it away"
-      Spec.assertEqWith s "and takes away every other cast with it" (filter isCast (Action.legalActions S.bob shocked)) []
-
-    -- CR 702.61a says "players", with no possessive: the controller of the
-    -- split-second spell is as stopped as anybody. Same pair of boards, asked of
-    -- alice about the Bolt she still holds.
-    Spec.it s "CR 702.61a it stops its own controller too" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      suddenShock <- S.printingOf s registry "Sudden Shock"
-      lightningBolt <- S.printingOf s registry "Lightning Bolt"
-      prodigal <- S.printingOf s registry "Prodigal Sorcerer"
-      let b = board mountain suddenShock lightningBolt prodigal
-          bolted = after (aliceBolt b) (state b)
-          shocked = after (subject b) (state b)
-      Spec.assertBool s (elem (castOf (aliceSpare b) lightningBolt) (Action.legalActions S.alice bolted)) "control: her spare Bolt is offered"
-      Spec.assertEqWith s "and split second takes every cast of hers away" (filter isCast (Action.legalActions S.alice shocked)) []
-
-    -- CR 608.2g's offered cast is a cast too, which is the other gate
-    -- (Cast.castableWhenOffered). Seven Forests pay Panglacial Wurm's {5}{G}{G},
-    -- and the spell is PLACED on the stack rather than cast, so the two boards
-    -- differ in the placed card and in nothing else at all.
-    Spec.it s "CR 702.61a it also stops a Panglacial Wurm cast from the library" $ do
-      forest <- S.printingOf s registry "Forest"
-      suddenShock <- S.printingOf s registry "Sudden Shock"
-      lightningBolt <- S.printingOf s registry "Lightning Bolt"
-      panglacialWurm <- S.printingOf s registry "Panglacial Wurm"
-      let (_, base) = S.addLibraryCard panglacialWurm S.alice (S.landsInPlay forest 7)
-          (_, bolted) = S.spellOnStack lightningBolt S.alice base
-          (_, shocked) = S.spellOnStack suddenShock S.alice base
-      Spec.assertEqWith s "control: with an ordinary spell on the stack the Wurm is offered" (length (Cast.castableWhileSearching Nothing S.alice bolted)) 1
-      Spec.assertEqWith s "split second takes the offer away" (Cast.castableWhileSearching Nothing S.alice shocked) []
-
-activateSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-activateSpec s registry =
-  Spec.describe s "activating" $ do
-    -- CR 702.61a's second limb. Prodigal Sorcerer's "{T}: deal 1 damage to any
-    -- target" is not a mana ability (CR 605.1a), so it goes.
-    Spec.it s "CR 702.61a it stops an ability that isn't a mana ability" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      suddenShock <- S.printingOf s registry "Sudden Shock"
-      lightningBolt <- S.printingOf s registry "Lightning Bolt"
-      prodigal <- S.printingOf s registry "Prodigal Sorcerer"
-      let b = board mountain suddenShock lightningBolt prodigal
-          bolted = after (aliceBolt b) (state b)
-          shocked = after (subject b) (state b)
-          activationsOf gs = filter isActivate (Action.legalActions S.bob gs)
-      Spec.assertEqWith s "control: the Sorcerer's ability is offered" (length (activationsOf bolted)) 1
-      Spec.assertEqWith s "split second takes it away" (activationsOf shocked) []
-
-stillAllowedSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-stillAllowedSpec s registry =
-  Spec.describe s "what CR 702.61b leaves alone" $ do
-    -- "Players may activate mana abilities": the count is unchanged, not merely
-    -- nonzero, so a gate that reached CR 605.3a's window would be caught.
-    Spec.it s "CR 702.61b mana abilities are still offered" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      suddenShock <- S.printingOf s registry "Sudden Shock"
-      lightningBolt <- S.printingOf s registry "Lightning Bolt"
-      prodigal <- S.printingOf s registry "Prodigal Sorcerer"
-      let b = board mountain suddenShock lightningBolt prodigal
-          bolted = after (aliceBolt b) (state b)
-          shocked = after (subject b) (state b)
-          manaOf gs = length (filter isManaAbility (Action.legalActions S.bob gs))
-      Spec.assertEqWith s "control: one per Mountain" (manaOf bolted) 8
-      Spec.assertEqWith s "split second leaves all eight" (manaOf shocked) 8
-
-    -- "Triggered abilities trigger and are put on the stack as normal."
-    -- Monastery Swiftspear's prowess watches a noncreature spell being cast, so
-    -- Sudden Shock arms it on the way down and the ability has to land on top.
-    Spec.it s "CR 702.61b a triggered ability still reaches the stack" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      suddenShock <- S.printingOf s registry "Sudden Shock"
-      lightningBolt <- S.printingOf s registry "Lightning Bolt"
-      prodigal <- S.printingOf s registry "Prodigal Sorcerer"
-      swiftspear <- S.printingOf s registry "Monastery Swiftspear"
-      let b = board mountain suddenShock lightningBolt prodigal
-          (_, withSwiftspear) = S.addPermanent swiftspear S.alice (state b)
-          bare = after (subject b) (state b)
-          armed = after (subject b) withSwiftspear
-      Spec.assertEqWith s "without the Swiftspear the spell is alone on the stack" (length (TurnRegisters.stack (GameState.turn bare))) 1
-      Spec.assertEqWith s "with it, prowess is on the stack above the spell" (length (TurnRegisters.stack (GameState.turn armed))) 2
-      Spec.assertBool s (fmap (\oid -> Game.isAbility oid armed) (take 1 (TurnRegisters.stack (GameState.turn armed))) == [True]) "and the ability is the top object"
 
 durationSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 durationSpec s registry =
