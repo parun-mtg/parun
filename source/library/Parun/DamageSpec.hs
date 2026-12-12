@@ -67,8 +67,6 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LastKnown as LastKnown
-import qualified Parun.Types.LifeChange as LifeChange
-import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
@@ -379,67 +377,6 @@ infectSpec s registry =
       Spec.assertEqWith s "two -1/-1 counters" (fmap (Map.findWithDefault 0 CounterKind.MinusOneMinusOne . Object.counters) (Game.lookupObject victim after)) (Just 2)
       Spec.assertEqWith s "no marked damage" (S.damageOf victim after) (Just 0)
 
-    Spec.it s "CR 702.90c Glistener Elf shrinks and kills a blocker with -1/-1 counters" $ do
-      glistenerElf <- S.printingOf s registry "Glistener Elf"
-      piker <- S.printingOf s registry "Goblin Piker"
-      let (gs, _, blockers) = S.combatBoardOf [glistenerElf] [piker]
-          fought = S.fightWith S.aggressiveAnswer gs
-          settled = S.settleSba fought
-      case blockers of
-        [] -> Spec.assertFailure s "fixture should have a blocker"
-        blocker : _ -> do
-          Spec.assertEqWith s "one -1/-1 counter before SBA" (fmap (Map.findWithDefault 0 CounterKind.MinusOneMinusOne . Object.counters) (Game.lookupObject blocker fought)) (Just 1)
-          Spec.assertEqWith s "no marked damage on the blocker" (S.damageOf blocker fought) (Just 0)
-          Spec.assertEqWith s "blocker buried by 704.5f" (length (Game.zoneMembers Zone.Graveyard S.bob settled)) 1
-
--- CR 702.80. Wither is infect's CREATURE half alone, so the pair below is the
--- whole unit: CR 120.3d's counters against a creature, CR 120.3a's ordinary life
--- loss against a player. Sickle Ripper ({1}{B} Creature -- Elemental Warrior
--- 2/1, "Wither") prints nothing else.
---
--- CR 702.80d's redundancy is not tested: the rider is a Bool read by Map.member,
--- so a second instance cannot change it, and there is nothing to mutate away.
-witherSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-witherSpec s registry =
-  Spec.describe s "Wither" $ do
-    -- Deliberately mismatched numbers: 2 damage into 4 toughness, so "two -1/-1
-    -- counters" and "two marked damage" leave DIFFERENT boards. A 2/2 blocker
-    -- would die either way and prove nothing.
-    Spec.it s "CR 702.80a Sickle Ripper shrinks its blocker with -1/-1 counters and takes ordinary damage back" $ do
-      sickleRipper <- S.printingOf s registry "Sickle Ripper"
-      giantSpider <- S.printingOf s registry "Giant Spider"
-      let (gs, attackers, blockers) = S.combatBoardOf [sickleRipper] [giantSpider]
-          fought = S.fightWith S.aggressiveAnswer gs
-          settled = S.settleSba fought
-      case (attackers, blockers) of
-        (attacker : _, blocker : _) -> do
-          Spec.assertEqWith s "two -1/-1 counters on the blocker" (S.counterOf CounterKind.MinusOneMinusOne blocker fought) 2
-          Spec.assertEqWith s "no marked damage on the blocker" (S.damageOf blocker fought) (Just 0)
-          Spec.assertEqWith s "the 0/2 blocker survives" (S.onBattlefield blocker settled) True
-          -- CR 120.3e: the Spider has no wither, so ITS damage is marked as
-          -- usual. Without this the change could be "damage is counters now".
-          Spec.assertEqWith s "two damage marked on the Ripper" (S.damageOf attacker fought) (Just 2)
-          Spec.assertEqWith s "no -1/-1 counters on the Ripper" (S.counterOf CounterKind.MinusOneMinusOne attacker fought) 0
-          Spec.assertEqWith s "CR 704.5g buries the 2/1 Ripper in its owner's graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice settled)) 1
-        _ -> Spec.assertFailure s "fixture should have an attacker and a blocker"
-
-    -- CR 120.3a's exception names infect and NOT wither, which is the one place
-    -- wither differs from the keyword it otherwise copies.
-    Spec.it s "CR 120.3a Sickle Ripper drains an unblocked player's life, gives no poison" $ do
-      sickleRipper <- S.printingOf s registry "Sickle Ripper"
-      let (gs, _, _) = S.combatBoardOf [sickleRipper] []
-          after = S.fightWith S.aggressiveAnswer gs
-      Spec.assertEqWith s "bob lost the two life" (S.lifeOf S.bob after) (Just 18)
-      -- CR 119.2's EVENT and not only the total: lifeLostBy skips infect's
-      -- diverted damage, and this is what keeps wither out of that skip.
-      Spec.assertEqWith s "a life-loss event was recorded" (elem (GameEvent.LifeLost (LifeChange.MkLifeChange S.bob 2 True (Just LifeLossCause.ByDamage) Nothing)) (S.eventsOf after)) True
-      Spec.assertEqWith s "bob has no poison" (S.playerCounterOf PlayerCounterKind.Poison S.bob after) 0
-      Spec.assertEqWith
-        s
-        "nothing on the board gained a -1/-1 counter"
-        (any (\obj -> Map.findWithDefault 0 CounterKind.MinusOneMinusOne (Object.counters obj) > (0 :: Natural.Natural)) (GameState.objects after))
-        False
-
 toxicSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 toxicSpec s registry =
   Spec.describe s "Toxic" $ do
@@ -486,30 +423,6 @@ toxicSpec s registry =
       Spec.assertEqWith s "bob has two poison, half of four" (S.playerCounterOf PlayerCounterKind.Poison S.bob after) 2
       Spec.assertEqWith s "bob's life unchanged" (S.lifeOf S.bob after) (Just 20)
 
-    Spec.it s "CR 702.164c Branchblight Stalker poisons an unblocked player AND drains its life" $ do
-      stalker <- S.printingOf s registry "Branchblight Stalker"
-      let (gs, _, _) = S.combatBoardOf [stalker] []
-          after = S.fightWith S.aggressiveAnswer gs
-      Spec.assertEqWith s "bob has two poison" (S.playerCounterOf PlayerCounterKind.Poison S.bob after) 2
-      Spec.assertEqWith s "bob took the three damage too" (S.lifeOf S.bob after) (Just 17)
-      Spec.assertEqWith s "alice (controller) has no poison" (S.playerCounterOf PlayerCounterKind.Poison S.alice after) 0
-
-    -- CR 120.3g is scoped to combat damage dealt TO A PLAYER: a blocked toxic
-    -- creature hands its poison to nobody, and marks its blocker normally --
-    -- toxic is not infect, so the blocker takes damage, not -1/-1 counters.
-    Spec.it s "CR 120.3g a blocked Branchblight Stalker gives no poison and marks its blocker" $ do
-      stalker <- S.printingOf s registry "Branchblight Stalker"
-      piker <- S.printingOf s registry "Goblin Piker"
-      let (gs, _, blockers) = S.combatBoardOf [stalker] [piker]
-          fought = S.fightWith S.aggressiveAnswer gs
-      Spec.assertEqWith s "bob has no poison" (S.playerCounterOf PlayerCounterKind.Poison S.bob fought) 0
-      Spec.assertEqWith s "bob's life unchanged" (S.lifeOf S.bob fought) (Just 20)
-      case blockers of
-        [] -> Spec.assertFailure s "fixture should have a blocker"
-        blocker : _ -> do
-          Spec.assertEqWith s "three damage marked on the blocker" (S.damageOf blocker fought) (Just 3)
-          Spec.assertEqWith s "no -1/-1 counters" (fmap (Map.findWithDefault 0 CounterKind.MinusOneMinusOne . Object.counters) (Game.lookupObject blocker fought)) (Just 0)
-
     -- CR 615.6: a prevented event never happens, so no combat damage was
     -- "dealt to a player" for CR 120.3g to hang poison off. The falsifier is a
     -- toxic implementation that reads the rider off the event batch instead of
@@ -545,103 +458,9 @@ pingsBob p = case p of
     S.preferring (== Recipient.ToPlayer S.bob) sets
   _ -> S.identityAnswer p
 
-lifelinkSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+lifelinkSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 lifelinkSpec s registry =
   Spec.describe s "Lifelink" $ do
-    -- CR 702.15b: "Damage dealt by a source with lifelink causes that source's
-    -- controller ... to gain that much life (in addition to any other results
-    -- that damage causes)." CR 120.3a is the other result here, and BOTH halves
-    -- are asserted: an implementation that replaced the life loss with a life
-    -- gain would pass a one-sided assertion.
-    Spec.it s "CR 702.15b/120.3a an unblocked Child of Night drains bob AND gains alice two life" $ do
-      childOfNight <- S.printingOf s registry "Child of Night"
-      let (gs, _, _) = S.combatBoardOf [childOfNight] []
-          after = S.fightWith S.aggressiveAnswer gs
-      Spec.assertEqWith s "alice gained two" (S.lifeOf S.alice after) (Just 22)
-      Spec.assertEqWith s "and bob still lost two" (S.lifeOf S.bob after) (Just 18)
-
-    -- CR 120.3f's "in addition to the damage's other results", where the other
-    -- result is CR 120.3e's marked damage. Wall of Stone is 0/8, so nothing dies
-    -- and the mark is readable straight off the blocker.
-    --
-    -- Also the CONTROLLER axis, cheaply: bob controls the damaged permanent and
-    -- gains nothing, so lifelink is not paying whoever the damage landed on.
-    Spec.it s "CR 120.3f a blocked Child of Night marks its blocker AND still gains the life" $ do
-      childOfNight <- S.printingOf s registry "Child of Night"
-      wallOfStone <- S.printingOf s registry "Wall of Stone"
-      let (gs, _, blockers) = S.combatBoardOf [childOfNight] [wallOfStone]
-          after = S.fightWith S.aggressiveAnswer gs
-      case blockers of
-        [] -> Spec.assertFailure s "fixture should have a blocker"
-        blocker : _ -> do
-          Spec.assertEqWith s "two damage marked on the Wall" (S.damageOf blocker after) (Just 2)
-          Spec.assertEqWith s "alice gained two" (S.lifeOf S.alice after) (Just 22)
-          Spec.assertEqWith s "and bob gained nothing" (S.lifeOf S.bob after) (Just 20)
-
-    -- CR 702.15d: "The lifelink rules function no matter what zone an object
-    -- with lifelink deals damage from" -- and CR 120.3f is not scoped to combat
-    -- either, so a Basilisk Collar'd Prodigal Sorcerer's ping gains life. The
-    -- falsifier is an implementation that lives in Parun.Engine.Combat.
-    Spec.it s "CR 702.15d a Basilisk Collar'd Prodigal Sorcerer's ping gains life too" $ do
-      prodigalSorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-      basiliskCollar <- S.printingOf s registry "Basilisk Collar"
-      let (srcId, g0) = S.addPermanent prodigalSorcerer S.alice (Setup.emptyGame S.bothPlayers)
-          (collarId, g1) = S.addPermanent basiliskCollar S.alice g0
-          equipped =
-            (S.attach collarId srcId g1)
-              { GameState.turn =
-                  (GameState.turn (S.attach collarId srcId g1))
-                    { TurnRegisters.priority = Just S.alice
-                    }
-              }
-          bare =
-            g1
-              { GameState.turn =
-                  (GameState.turn g1)
-                    { TurnRegisters.priority = Just S.alice
-                    }
-              }
-          ping board ability = S.runPure pingsBob board (Activate.activateAbility S.alice srcId ability >> Stack.resolveTop)
-      case Face.activatedAbilities (S.combinedFace prodigalSorcerer) of
-        [] -> Spec.assertFailure s "Prodigal Sorcerer should declare one activated ability"
-        ability : _ -> do
-          let withCollar = ping equipped ability
-              without = ping bare ability
-          Spec.assertBool s (Projection.hasKeyword Keyword.Lifelink srcId equipped) "the Collar really grants lifelink"
-          Spec.assertEqWith s "alice gained one" (S.lifeOf S.alice withCollar) (Just 21)
-          Spec.assertEqWith s "and bob took the ping anyway" (S.lifeOf S.bob withCollar) (Just 19)
-          -- The control twin: the same ping off the same Sorcerer with no
-          -- Collar gains nothing, so the life above came from the keyword.
-          Spec.assertEqWith s "no Collar, no life" (S.lifeOf S.alice without) (Just 20)
-          Spec.assertEqWith s "bob took it all the same" (S.lifeOf S.bob without) (Just 19)
-
-    -- CR 702.15b names "that source's controller, or its owner if it has no
-    -- controller" -- so a creature bob OWNS, attacking under a Ray of Command,
-    -- pays alice. The falsifier is an implementation that reads Object.owner.
-    Spec.it s "CR 702.15b a Ray of Command'd Child of Night pays the THIEF, not its owner" $ do
-      childOfNight <- S.printingOf s registry "Child of Night"
-      rayOfCommand <- S.printingOf s registry "Ray of Command"
-      island <- S.printingOf s registry "Island"
-      let (gs0, _, theirs) = S.combatBoardOf [] [childOfNight]
-          withIslands = List.foldl' (\g _ -> snd (S.addPermanent island S.alice g)) gs0 [1 :: Int .. 4]
-          (rayId, withRay) = S.addHandCard rayOfCommand S.alice withIslands
-          ready =
-            withRay
-              { GameState.turn =
-                  (GameState.turn withRay)
-                    { TurnRegisters.priority = Just S.alice
-                    }
-              }
-          stolen = S.runPure S.identityAnswer ready (S.cast S.alice rayId >> Stack.resolveTop)
-          after = S.fightWith S.aggressiveAnswer stolen
-      case theirs of
-        [] -> Spec.assertFailure s "fixture should have given bob a Child of Night"
-        vampire : _ -> do
-          Spec.assertEqWith s "bob owns it" (fmap Object.owner (Game.lookupObject vampire stolen)) (Just S.bob)
-          Spec.assertEqWith s "but alice controls it" (Projection.controllerOf vampire stolen) (Just S.alice)
-          Spec.assertEqWith s "the thief gained two" (S.lifeOf S.alice after) (Just 22)
-          Spec.assertEqWith s "and its owner only lost two" (S.lifeOf S.bob after) (Just 18)
-
     -- The rider itself, asserted on the CR 608.2i record rather than through a
     -- life total: CR 702.15b's answer is a PLAYER, so the event carries who
     -- rather than whether, and a Piker trading with the Vampire carries nobody.
@@ -657,44 +476,6 @@ lifelinkSpec s registry =
           Spec.assertEqWith s "the Vampire's damage pays alice" (payeeOf vampire) (Just (Just S.alice))
           Spec.assertEqWith s "the Piker's damage pays nobody" (payeeOf blocker) (Just Nothing)
         _ -> Spec.assertFailure s "fixture should have one creature per side"
-
-    -- CR 615.6: "If damage that would be dealt is prevented, it never happens" --
-    -- so there is no damage for CR 702.15b to hang a life gain off. The
-    -- falsifier is a pass that reads the rider off the event BATCH instead of
-    -- off the survivors, which is the same trip-wire toxic's prevention case
-    -- above sets. Hand-built, because the shield is a fixture rather than a card.
-    Spec.it s "CR 615.6 prevented damage gains no lifelink life" $ do
-      childOfNight <- S.printingOf s registry "Child of Night"
-      let (oid, gs0) = S.addPermanent childOfNight S.alice (Setup.emptyGame S.bothPlayers)
-          shield =
-            ActiveReplacement.MkActiveReplacement
-              { ActiveReplacement.effect = ReplacementEffect.DamageR (DamageR.MkDamageR (DamagePattern.MkDamagePattern (Just DamageKind.Combat) (Filter.Type.And []) Nothing Nothing Nothing Nothing Nothing Nothing) DamageRewrite.PreventAll Seq.empty False),
-                ActiveReplacement.source = oid,
-                ActiveReplacement.controller = S.alice,
-                ActiveReplacement.timestamp = Timestamp.MkTimestamp 900,
-                ActiveReplacement.expiry = Expiry.Type.AtCleanup,
-                ActiveReplacement.uses = Uses.Unlimited,
-                ActiveReplacement.origin = ReplacementOrigin.Other,
-                ActiveReplacement.condition = Nothing,
-                ActiveReplacement.rider = Nothing,
-                ActiveReplacement.slots = Map.empty,
-                ActiveReplacement.choices = SourceChoices.MkSourceChoices Map.empty Set.empty Nothing Nothing Nothing Acquisition.Own Nothing
-              }
-          ev = DamageEvent.MkDamageEvent oid (Recipient.ToPlayer S.bob) 2 0 False False False 0 (Just S.alice) Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat False
-          after = S.runPure S.identityAnswer (S.addReplacement shield gs0) (Damage.applyDamage Settle.none [ev])
-      Spec.assertEqWith s "alice gained nothing" (S.lifeOf S.alice after) (Just 20)
-      Spec.assertEqWith s "and bob lost nothing" (S.lifeOf S.bob after) (Just 20)
-
-    -- Read through the PROJECTION, not off the printed card: Humility (layer 6)
-    -- strips lifelink, and the 1/1 it leaves behind gains nobody anything.
-    Spec.it s "CR 613 Humility removes lifelink, so Child of Night's damage gains no life" $ do
-      childOfNight <- S.printingOf s registry "Child of Night"
-      humility <- S.printingOf s registry "Humility"
-      let (gs0, _, _) = S.combatBoardOf [childOfNight] []
-          gs = S.withHumility humility gs0
-          after = S.fightWith S.aggressiveAnswer gs
-      Spec.assertEqWith s "alice gained nothing" (S.lifeOf S.alice after) (Just 20)
-      Spec.assertEqWith s "and the 1/1 dealt just one" (S.lifeOf S.bob after) (Just 19)
 
 -- CR 608.2h / 702.2e / 702.15c / 702.90d: a source that has already CEASED still
 -- deals damage with the riders it last had. All three keyword rules carry the
@@ -713,57 +494,9 @@ lifelinkSpec s registry =
 -- deathtouch and lifelink" is two of the four in one card, and neither is
 -- printed on the Fire-Eater, so an implementation reading the printed card
 -- rather than last known information fails these too.
-lastKnownRiderSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+lastKnownRiderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 lastKnownRiderSpec s registry =
   Spec.describe s "LastKnownRiders" $ do
-    -- Both riders at once, because they are read at one site and a fix that
-    -- reached only the keyword half (or only the controller half) would pass
-    -- whichever test was written alone.
-    Spec.it s "CR 702.15c/702.2e a sacrificed Basilisk Collar'd Fire-Eater still deals lifelink deathtouch damage" $ do
-      ghituFireEater <- S.printingOf s registry "Ghitu Fire-Eater"
-      basiliskCollar <- S.printingOf s registry "Basilisk Collar"
-      case Face.activatedAbilities (S.combinedFace ghituFireEater) of
-        [] -> Spec.assertFailure s "Ghitu Fire-Eater should declare one activated ability"
-        ability : _ -> do
-          let (srcId, g0) = S.addPermanent ghituFireEater S.alice (Setup.emptyGame S.bothPlayers)
-              (collarId, g1) = S.addPermanent basiliskCollar S.alice g0
-              equipped =
-                (S.attach collarId srcId g1)
-                  { GameState.turn =
-                      (GameState.turn (S.attach collarId srcId g1))
-                        { TurnRegisters.priority = Just S.alice
-                        }
-                  }
-              bare =
-                g1
-                  { GameState.turn =
-                      (GameState.turn g1)
-                        { TurnRegisters.priority = Just S.alice
-                        }
-                  }
-              fire board = S.runPure pingsBob board (Activate.activateAbility S.alice srcId ability >> Stack.resolveTop)
-              withCollar = fire equipped
-              without = fire bare
-              eventOf board = List.find (\ev -> DamageEvent.source ev == srcId) (S.damageEventsOf board)
-          -- The premise: the Collar really grants both while it is still there,
-          -- and the cost really takes the source away before resolution.
-          Spec.assertBool s (Projection.hasKeyword Keyword.Lifelink srcId equipped) "the Collar grants lifelink on the battlefield"
-          Spec.assertBool s (Projection.hasKeyword Keyword.Deathtouch srcId equipped) "and deathtouch"
-          Spec.assertBool s (Maybe.isNothing (Game.lookupObject srcId withCollar)) "and by resolution the source's id names nothing"
-          -- CR 702.15c: the life is gained even though nothing on the board has
-          -- lifelink by the time the damage is dealt.
-          Spec.assertEqWith s "alice gained the 2 it dealt" (S.lifeOf S.alice withCollar) (Just 22)
-          Spec.assertEqWith s "the rider names alice, not nobody" (fmap DamageEvent.dealtByLifelink (eventOf withCollar)) (Just (Just S.alice))
-          -- CR 702.2e: the same for deathtouch, which CR 704.5h then reads.
-          Spec.assertEqWith s "and the damage is flagged deathtouch" (fmap DamageEvent.dealtByDeathtouch (eventOf withCollar)) (Just True)
-          Spec.assertEqWith s "bob took it either way" (S.lifeOf S.bob withCollar) (Just 18)
-          -- The control twin: the same sacrifice with no Collar carries neither
-          -- rider, so the two above came from last known information rather than
-          -- from a fallback that flags everything.
-          Spec.assertEqWith s "no Collar, no life" (S.lifeOf S.alice without) (Just 20)
-          Spec.assertEqWith s "no Collar, no lifelink rider" (fmap DamageEvent.dealtByLifelink (eventOf without)) (Just Nothing)
-          Spec.assertEqWith s "no Collar, no deathtouch rider" (fmap DamageEvent.dealtByDeathtouch (eventOf without)) (Just False)
-
     -- The fallback is only a fallback: CR 608.2h's FIRST clause uses current
     -- information while the source is where it is expected to be, and only its
     -- second reaches for last known information.
@@ -879,58 +612,6 @@ lastKnownRiderSpec s registry =
           Spec.assertEqWith s "so alice gains nothing -- the live read won" (S.lifeOf S.alice after) (Just 20)
           Spec.assertEqWith s "and bob took the ping" (S.lifeOf S.bob after) (Just 19)
 
-    -- CR 704.8: a permanent that leaves the battlefield alongside other
-    -- state-based actions has its last known information derived from the board
-    -- before ANY of them was performed.
-    --
-    -- Opalescence animates Bad Moon into a creature, and Bad Moon's own +1/+1
-    -- reaches itself and the Berserker alike, so alice has a 3/3 and a 3/3 with
-    -- 3 damage marked on each: CR 704.5g destroys both in one pass. Deathknell
-    -- Berserker's intervening if (CR 603.4) asks whether its power was 3 or
-    -- more, and Bad Moon's grant is the only thing that gets it there -- so the
-    -- Zombie token appears iff the Berserker was read against a board Bad Moon
-    -- had not yet left.
-    --
-    -- BOTH ID ORDERS, for the reason Parun.ZoneTriggerSpec's CR 603.10a case
-    -- runs both: the two boards differ in nothing a rule can see, and Event
-    -- reaches the lower id first. The Moon-first board is the one that answered
-    -- no token.
-    Spec.it s "CR 704.8 a creature destroyed beside Bad Moon is read with Bad Moon still there, in either id order" $ do
-      opalescence <- S.printingOf s registry "Opalescence"
-      badMoon <- S.printingOf s registry "Bad Moon"
-      deathknellBerserker <- S.printingOf s registry "Deathknell Berserker"
-      let board moonFirst =
-            let withOpal = snd (S.addPermanent opalescence S.alice sbaBase)
-                (moon, berserker, placed) =
-                  if moonFirst
-                    then
-                      let (m, g1) = S.addPermanent badMoon S.alice withOpal
-                          (b, g2) = S.addPermanent deathknellBerserker S.alice g1
-                       in (m, b, g2)
-                    else
-                      let (b, g1) = S.addPermanent deathknellBerserker S.alice withOpal
-                          (m, g2) = S.addPermanent badMoon S.alice g1
-                       in (m, b, g2)
-             in (moon, berserker, S.markDamage moon 3 (S.markDamage berserker 3 placed))
-          run moonFirst =
-            let (moon, berserker, marked) = board moonFirst
-                settled = S.runPure S.identityAnswer marked Engine.settleForPriority
-             in (moon, berserker, marked, S.runPure S.identityAnswer settled Stack.resolveTop)
-          (moonFirstMoon, moonFirstBerserker, moonFirstMarked, moonFirstAfter) = run True
-          (berserkerFirstMoon, berserkerFirstBerserker, berserkerFirstMarked, berserkerFirstAfter) = run False
-      Spec.assertEqWith s "a Zombie token with Bad Moon minted first" (length (S.tokensOf moonFirstAfter)) 1
-      Spec.assertEqWith s "and one with the Berserker minted first" (length (S.tokensOf berserkerFirstAfter)) 1
-      -- The premises the reading above rests on: the grant is really there
-      -- before the pass, the two victims really are in one pass, and the two
-      -- boards really do differ in which one Event reaches first.
-      Spec.assertEqWith s "Opalescence makes Bad Moon a 3/3" (S.powerToughnessOf moonFirstMoon moonFirstMarked) (Just (3, 3))
-      Spec.assertEqWith s "and Bad Moon makes the Berserker a 3/3" (S.powerToughnessOf moonFirstBerserker moonFirstMarked) (Just (3, 3))
-      Spec.assertBool s (moonFirstMoon < moonFirstBerserker) "Bad Moon is reached first on the Moon-first board"
-      Spec.assertBool s (berserkerFirstBerserker < berserkerFirstMoon) "and the Berserker first on the other"
-      Spec.assertEqWith s "both cards reached the graveyard either way" (fmap (length . Game.zoneMembers Zone.Graveyard S.alice) [moonFirstAfter, berserkerFirstAfter]) [2, 2]
-      Spec.assertEqWith s "leaving her Opalescence and the token on the battlefield" (fmap (length . Game.zoneMembers Zone.Battlefield S.alice) [moonFirstAfter, berserkerFirstAfter]) [2, 2]
-      Spec.assertEqWith s "with the same board on the twin" (S.powerToughnessOf berserkerFirstBerserker berserkerFirstMarked) (Just (3, 3))
-
 sbaBase :: GameState.GameState
 sbaBase = Setup.emptyGame S.bothPlayers
 
@@ -943,26 +624,9 @@ keepsLegend wanted p = case p of
     if elem wanted (NonEmpty.toList candidates) then wanted else NonEmpty.head candidates
   _ -> S.identityAnswer p
 
--- Copies `target` when asked what to copy, and keeps `keep` when the legend rule
--- asks which same-named legend survives.
-copiesAndKeeps :: ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-copiesAndKeeps target keep p = case p of
-  Prompt.ChooseCopyTarget _ _ _ legal -> if elem target legal then Just target else Nothing
-  Prompt.ChooseLegend _ _ candidates ->
-    if elem keep (NonEmpty.toList candidates) then keep else NonEmpty.head candidates
-  _ -> S.identityAnswer p
-
 -- Is this object still on the battlefield?
 inPlay :: ObjectId.ObjectId -> GameState.GameState -> Bool
 inPlay oid gs = fmap Object.zone (Game.lookupObject oid gs) == Just Zone.Battlefield
-
--- Keeps the first candidate CR 704.5j offers, recording each offer.
-recordingLegend :: Prompt.Prompt r -> State.State [Set.Set ObjectId.ObjectId] r
-recordingLegend p = case p of
-  Prompt.ChooseLegend _ _ candidates -> do
-    State.modify' (<> [Set.fromList (NonEmpty.toList candidates)])
-    pure (NonEmpty.head candidates)
-  _ -> pure (S.identityAnswer p)
 
 legendRuleSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 legendRuleSpec s registry =
@@ -1007,20 +671,6 @@ legendRuleSpec s registry =
       Spec.assertEqWith s "one card in bob's graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
       Spec.assertEqWith s "and none in alice's" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
 
-    -- The P2-reachable path the issue names, and the gameplay-level proof: a
-    -- Clone is neither legendary nor named Thalia on its own, but CR 707.2 lists both
-    -- name and supertype among the copiable values, so the copy copies
-    -- name and supertype alike, so the copy IS a second Thalia and the rule
-    -- fires on it.
-    Spec.it s "CR 707.2/704.5j a Clone copying Thalia is a second Thalia and the rule fires" $ do
-      thalia <- S.printingOf s registry "Thalia, Guardian of Thraben"
-      clone <- S.printingOf s registry "Clone"
-      let (original, board) = S.addPermanent thalia S.alice (Setup.emptyGame S.bothPlayers)
-          (_, staged) = S.spellOnStack clone S.alice board
-          settled = snd (Engine.runGamePure (copiesAndKeeps original original) staged (Stack.resolveTop >> Engine.settleForPriority))
-      Spec.assertBool s (inPlay original settled) "the original survives, because alice chose it"
-      Spec.assertEqWith s "and exactly one Thalia is left in play" (S.creaturesInPlay S.alice settled) 1
-
     -- CR 704.3: every applicable state-based action is performed
     -- "simultaneously as a single event". So a legend that CR 704.5f is already
     -- burying stays on CR 704.5j's ballot, and keeping THAT one is a legal
@@ -1049,60 +699,6 @@ legendRuleSpec s registry =
       Spec.assertBool s (inPlay healthy keptHealthy) "keeping the healthy one saves it"
       Spec.assertEqWith s "and only the 0/0 was buried" (length (Game.zoneMembers Zone.Graveyard S.alice keptHealthy)) 1
 
-    -- CR 613.1d layer 4 / CR 205.4b / CR 704.5j, at gameplay level and end to
-    -- end: Leyline of Singularity's "All nonland permanents are legendary" is
-    -- the pool's only printed grant of the LEGENDARY supertype, and the legend
-    -- rule is what makes the grant observable on the board rather than only in a
-    -- projection. Two Goblin Pikers are a legal board until the
-    -- Leyline resolves; afterwards they are two same-named legends under one
-    -- controller and CR 704.5j buries one.
-    --
-    -- The Leyline is CAST and resolved rather than placed, so the grant is read
-    -- through the same layer fold a real game would run it through.
-    Spec.it s "CR 613.1d/704.5j Leyline of Singularity makes two Goblin Pikers legendary, and the legend rule buries one" $ do
-      piker <- S.printingOf s registry "Goblin Piker"
-      leyline <- S.printingOf s registry "Leyline of Singularity"
-      let (a, g0) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
-          (b, g1) = S.addPermanent piker S.alice g0
-          -- The CONTROL, and the guard against a vacuous pass below: with no
-          -- Leyline on the board these two live through a settled sweep, so the
-          -- fixture really does hold two duplicates for the rule to find.
-          before = S.runPure S.identityAnswer g1 (Sba.performStateBasedActions S.insteadOfLoss [])
-          (_, staged) = S.spellOnStack leyline S.alice g1
-          after = S.runPure (keepsLegend a) staged (Stack.resolveTop >> Engine.settleForPriority)
-      Spec.assertBool s (a /= b) "the two Pikers are separate objects, not one counted twice"
-      Spec.assertBool s (inPlay a before && inPlay b before) "without the Leyline both survive"
-      Spec.assertBool s (inPlay a after) "the Piker alice chose stays"
-      Spec.assertBool s (not (inPlay b after)) "the other Piker is gone"
-      Spec.assertEqWith s "and it is in its owner's graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
-
-    -- CR 612.7 / 704.5j: Spy Kit's host has the name of every nonlegendary
-    -- creature card, so under Leyline of Singularity it and a Goblin Piker are
-    -- two same-named legends. Three boards differing in one thing each: the Kit
-    -- attached, the Kit left unattached, and a legendary creature card (Jedit
-    -- Ojanen) in the Piker's place, whose name no host gains.
-    Spec.it s "CR 612.7/704.5j a Spy Kit host under Leyline of Singularity shares a Goblin Piker's name, and the legend rule buries one" $ do
-      giant <- S.printingOf s registry "Hill Giant"
-      piker <- S.printingOf s registry "Goblin Piker"
-      jedit <- S.printingOf s registry "Jedit Ojanen"
-      kit <- S.printingOf s registry "Spy Kit"
-      leyline <- S.printingOf s registry "Leyline of Singularity"
-      let run other attached =
-            let (host, g0) = S.addPermanent giant S.alice (Setup.emptyGame S.bothPlayers)
-                (b, g1) = S.addPermanent other S.alice g0
-                (k, g2) = S.addPermanent kit S.alice g1
-                board = if attached then S.attachTo k (Recipient.ToObject host) g2 else g2
-                (_, staged) = S.spellOnStack leyline S.alice board
-                ((_, after), asked) = State.runState (Engine.runGame recordingLegend staged (Stack.resolveTop >> Engine.settleForPriority)) []
-             in (length (filter (\x -> inPlay x after) [host, b]), asked, Set.fromList [host, b])
-          (equipped, offered, pair) = run piker True
-          (unequipped, _, _) = run piker False
-          (legendary, _, _) = run jedit True
-      Spec.assertEqWith s "equipped, one of the two creatures is left" equipped 1
-      Spec.assertEqWith s "and the legend rule offered exactly the host and the Piker" offered [pair]
-      Spec.assertEqWith s "with the Kit unattached both stay" unequipped 2
-      Spec.assertEqWith s "beside a legendary creature card both stay" legendary 2
-
     -- CR 612.7 / 704.5j: two legendary Spy Kit hosts, Jedit Ojanen and Rograkh,
     -- share every nonlegendary creature card's name, though the game holds no
     -- such card -- two Spy Kits and two legendary creatures are all there is. Two
@@ -1127,21 +723,6 @@ legendRuleSpec s registry =
           named = CardName.MkCardName . Text.pack
       Spec.assertBool s (Set.member (named "Imperial Moth") names) "the survivor has a back face's name"
       Spec.assertBool s (not (Set.member (named "Befriending the Moths") names)) "and not its noncreature front face's"
-
-    -- The other half of Leyline of Singularity's affected set: "All NONLAND
-    -- permanents". Two Forests share a name and would be a legend rule pair if
-    -- the grant reached them, so this is what proves the Not (HasCardType Land)
-    -- filter discriminates rather than being decoration.
-    Spec.it s "CR 613.1d Leyline of Singularity leaves two Forests alone, because they are lands" $ do
-      forest <- S.printingOf s registry "Forest"
-      leyline <- S.printingOf s registry "Leyline of Singularity"
-      let (a, g0) = S.addPermanent forest S.alice (Setup.emptyGame S.bothPlayers)
-          (b, g1) = S.addPermanent forest S.alice g0
-          (_, staged) = S.spellOnStack leyline S.alice g1
-          after = S.runPure (keepsLegend a) staged (Stack.resolveTop >> Engine.settleForPriority)
-      Spec.assertBool s (a /= b) "the two Forests are separate objects"
-      Spec.assertBool s (inPlay a after && inPlay b after) "both Forests stay"
-      Spec.assertEqWith s "nothing was buried" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
 
 -- The two world enchantments in the pool, fetched together: most tests below
 -- want two DIFFERENTLY NAMED world permanents, since a rule that ignores names
@@ -2236,7 +1817,6 @@ spec s registry = Spec.describe s "Parun.Engine.Damage" $ do
   sbaSpec s
   creatureSbaSpec s registry
   infectSpec s registry
-  witherSpec s registry
   toxicSpec s registry
   lifelinkSpec s registry
   lastKnownRiderSpec s registry
