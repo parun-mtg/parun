@@ -1064,7 +1064,7 @@ rejoin :: (Stack.HasCallStack) => Shell -> Int -> Rejoin.Rejoin -> IO Bool
 rejoin shell n initial =
   let hosting = Rejoin.side initial /= Rejoin.MkGuest
    in do
-        before <- fmap snd <$> IORef.readIORef (Browser.shown (page shell))
+        before <- Browser.showing (page shell)
         Monad.when hosting (Browser.linkHost n Route.MkUnderWay)
         let go shown = do
               Browser.display (page shell) (fmap Screen.MkRejoin (Rejoin.view shown))
