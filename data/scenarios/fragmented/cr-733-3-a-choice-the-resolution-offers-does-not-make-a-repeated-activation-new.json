@@ -1,23 +1,132 @@
 {
-  "description": "CR 733.3: two Fatestitchers untapping each other return the game to a state, and alice may not activate hers at bob's again, though the activation asked her to choose whether to untap as it resolved (CR 608.2d)",
   "board": {
     "active": "alice",
     "seats": [
       {
-        "name": "alice",
-        "battlefield": [{ "card": "Fatestitcher", "label": "a" }]
+        "battlefield": [
+          {
+            "card": "Fatestitcher",
+            "label": "a",
+            "ready": true
+          }
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "battlefield": [{ "card": "Fatestitcher", "label": "b", "tapped": true }]
+        "battlefield": [
+          {
+            "card": "Fatestitcher",
+            "label": "b",
+            "ready": true,
+            "tapped": true
+          }
+        ],
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
   },
+  "description": "CR 733.3: two Fatestitchers untapping each other return the game to a state, and alice may not activate hers at bob's again, though the activation asked her to choose whether to untap as it resolved (CR 608.2d)",
   "timeline": [
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$a", "targets": ["$b"] } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
-    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass" },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Tapped": { "object": "$b", "tapped": false } } }
+    {
+      "do": {
+        "Activate": {
+          "object": "$a"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "source": "$a",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$b",
+          "tapped": false
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "object": "$b"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "bob",
+      "source": "$b",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$a",
+          "tapped": false
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Activate": {
+          "object": "$a"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    }
   ]
 }
