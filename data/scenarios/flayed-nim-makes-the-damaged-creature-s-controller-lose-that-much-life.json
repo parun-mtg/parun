@@ -1,0 +1,17 @@
+{
+  "description": "CR 510.2 / 603.2 whole card: Flayed Nim's combat damage to a creature costs that creature's controller as much life",
+  "note": "Bob blocks with Craw Wurm; Nim deals 2 combat damage to it, so bob loses 2 and alice loses nothing (the Wurm's 6 damage kills Nim, which still triggers).",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "battlefield": [{"card": "Flayed Nim", "label": "nim", "ready": true}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "battlefield": [{"card": "Craw Wurm", "label": "wurm"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$nim"]}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "DeclareAttackers", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "do": {"Block": {"$wurm": ["$nim"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "CombatDamage", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "CombatDamage", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "CombatDamage", "player": "alice", "check": {"Life": {"player": "bob", "life": 18}}},
+    {"turn": 1, "step": "CombatDamage", "player": "alice", "check": {"Life": {"player": "alice", "life": 20}}}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "description": "CR 614.10 / 506.1 whole card: choosing the combat phase skips every step of it",
+  "note": "Bob's ready Grizzly Bears would be asked to attack in combat; no prompt arrives, and an unscheduled one would fail the scenario.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "battlefield": [{"card": "Fatespinner"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "battlefield": [{"card": "Grizzly Bears", "label": "bears", "ready": true}]}]},
+  "timeline": [
+    {"turn": 2, "step": "Upkeep", "player": "bob", "do": {"Answer": {"prompt": "ChooseWord", "with": "combat phase"}}},
+    {"turn": 2, "step": "EndStep", "player": "bob", "check": {"Damage": {"object": "$bears", "damage": 0}}}
+  ]
+}

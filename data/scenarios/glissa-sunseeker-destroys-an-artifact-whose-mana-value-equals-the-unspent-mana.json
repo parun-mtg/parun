@@ -1,0 +1,10 @@
+{
+  "description": "CR 602.2 / 608.2c whole card: Glissa Sunseeker destroys target artifact only if its mana value equals the unspent mana its controller has",
+  "note": "Alice has 1 unspent mana matches Sol Ring (mana value 1), so it is destroyed; Juggernaut is a second legal target so the target is chosen.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "manaPool": "C", "battlefield": [{"card": "Glissa Sunseeker", "label": "glissa", "ready": true}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "battlefield": [{"card": "Sol Ring", "label": "sol"}, {"card": "Juggernaut", "label": "jug"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$glissa", "targets": ["$sol"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Battlefield", "card": "Sol Ring", "count": 0}}}
+  ]
+}
