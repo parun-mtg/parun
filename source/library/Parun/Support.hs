@@ -656,8 +656,9 @@ isCreatureRecipient r = case r of
 --
 -- RECIPIENT-BLIND (Mana.Engine.yieldUnits): a fixture says which mana it wants
 -- the source tapped for, not whose pool it lands in. A fixture that cares about
--- the recipient asserts on the pools afterwards -- ManaSpec's Yurlok group is
--- the one that does.
+-- the recipient asserts on the pools afterwards -- the scenario
+-- data/scenarios/mana/cr-106-4-a-mana-ability-s-named-recipient-may-spend-what-it-adds-mid-payment.json
+-- is the one that does.
 optionYielding :: Mana.Mana -> NonEmpty.NonEmpty ManaOption.ManaOption -> ManaOption.ManaOption
 optionYielding wanted candidates =
   Maybe.fromMaybe

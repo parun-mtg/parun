@@ -4494,7 +4494,7 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
         --
         -- CR 109.4a and CR 113.8 make `pid` the rider's "you": a mana ability's
         -- controller is the player activating it, which Mana Cache's "during
-        -- their turn" reads (Parun.ManaSpec's Mana Cache group). CR 602.1b's
+        -- their turn" reads (data/scenarios/mana/cr-605-3a-bob-pays-for-his-spell-from-alice-s-cache-and-not-from-her-workhorse.json). CR 602.1b's
         -- other instruction, who may activate at all, is Mana.routeAccess.
         --
         -- Relaxed by the grants reaching it as Parun.Engine.Activatable's is:
@@ -5891,7 +5891,8 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- PutCountersOnThis below: CR 122 qualifies a counter by the object it
   -- sits on and by nothing else, and CR 602.1a already fixes the payer as the
   -- player activating the ability. Mana Cache pairs this component with an
-  -- Activator.AnyPlayer clause, and Parun.ManaSpec's Mana Cache group is what
+  -- Activator.AnyPlayer clause, and the scenario
+  -- data/scenarios/mana/cr-605-3a-bob-pays-for-his-spell-from-alice-s-cache-and-not-from-her-workhorse.json
   -- proves an opponent's activation spends its counter.
   CostComponent.RemoveCountersFromThis removal -> payableAnnounced (CountersOnThis.count removal) $ \n -> case counterHolder slots oid removal of
     Nothing -> False
@@ -8351,8 +8352,7 @@ tapForManaWith perform window inFlight refused activator oid = do
                   -- CR 608.2c: the clauses in printed order, each decided as it is
                   -- reached, on the board the cost and the earlier clauses left --
                   -- Hickory Woodlot's "if there are no depletion counters" reads the
-                  -- counter its own cost removed (Parun.ManaSpec's Hickory Woodlot
-                  -- group). The source stands in for the ability object CR 605.3b
+                  -- counter its own cost removed (data/scenarios/mana/cr-608-2c-the-sacrifice-reads-the-counter-its-own-cost-removed.json). The source stands in for the ability object CR 605.3b
                   -- leaves uncreated, and CR 608.2h's last-known information answers
                   -- for a source the cost sacrificed.
                   --
@@ -8370,7 +8370,7 @@ tapForManaWith perform window inFlight refused activator oid = do
                   -- Mana.manaSuppliesGiven keeps the payer's share by, so the offer
                   -- and the payment cannot disagree about whose pool a route fills.
                   -- Yurlok of Scorch Thrash is the printing that observes it, and
-                  -- Parun.ManaSpec's Yurlok group is what proves it. ORDER across
+                  -- data/scenarios/mana/cr-106-4-a-mana-ability-s-named-recipient-may-spend-what-it-adds-mid-payment.json proves it. ORDER across
                   -- recipients is unobservable: a pool is a multiset
                   -- (Parun.Types.Mana) and CR 101.4's ordering rule is about CHOICES,
                   -- of which the addition itself makes none.
@@ -8395,7 +8395,7 @@ tapForManaWith perform window inFlight refused activator oid = do
                   -- no ability object to hold them. A share under any reference but
                   -- @Relative You@ is then picked by each RECIPIENT among the routes
                   -- alike in the activator's own part: Spectral Searchlight's "any
-                  -- color they choose" (Parun.ManaSpec's Spectral Searchlight group).
+                  -- color they choose" (data/scenarios/mana/cr-608-2d-the-chosen-player-picks-the-colour-of-the-mana-they-add.json).
                   let shareAt i ref option = Map.lookup ref . snd =<< Maybe.listToMaybe (drop i (ManaOption.steps option))
                       pickShare shares i ref recipient mana = case ListUtils.nubOrdOn (shareAt i ref) shares of
                         representative : more@(_ : _) | ref /= you -> do

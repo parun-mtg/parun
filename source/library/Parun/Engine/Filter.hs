@@ -2989,8 +2989,7 @@ matches context view predicate = case predicate of
   -- CR 603.2's "that player controls" and "target player owns". `bakeBound`
   -- below replaces the atom before either of CR 115's moments judges the slot; a
   -- COUNT is matched unbaked, so the atom reads the Context's slotPlayers there --
-  -- Mana Cache's "for each untapped land that player controls" (Parun.ManaSpec's
-  -- Mana Cache group). False unless the slot names exactly one player, bakeBound's
+  -- Mana Cache's "for each untapped land that player controls" (data/scenarios/mana/cr-122-1-at-bob-s-end-step-the-cache-gets-a-counter-per-untapped-land-bob.json). False unless the slot names exactly one player, bakeBound's
   -- own posture and the vacuous one every player-referencing atom takes.
   Filter.HeldByBound holder slot -> case fmap Set.toList (Map.lookup slot (slotPlayers context)) of
     Just [pid] -> heldBy holder view == Just pid
