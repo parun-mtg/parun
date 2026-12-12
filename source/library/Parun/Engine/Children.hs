@@ -4331,10 +4331,10 @@ traverseCounters c =
     . traverse (\(kind, amount) -> (,) <$> copyCounterKind c kind <*> copyQuantity c amount)
     . Map.toList
 
--- | An entry's riders (CR 614.1c). Whether it enters tapped or transformed,
--- exiled face down or noted are left as they are.
+-- | An entry's riders (CR 614.1c). Whether it enters tapped, transformed or
+-- flipped, exiled face down or noted are left as they are.
 entryRidersChildren :: (Applicative f) => CopyChildren ability effect f -> EntryRiders.EntryRiders Quantity.Quantity ability -> f (EntryRiders.EntryRiders Quantity.Quantity ability)
-entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking transformed counters under exiledFaceDown attachedTo faceDown noted characteristics) =
+entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking transformed counters under exiledFaceDown attachedTo faceDown flipped noted characteristics) =
   let -- Kind and gate (CR 614.12) alike; traverseCounters' merge on collision.
       traverseEntryCounters =
         fmap (Map.fromListWith (\greater lesser -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus lesser greater))))
@@ -4360,6 +4360,7 @@ entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking trans
         <*> pure exiledFaceDown
         <*> traverse host attachedTo
         <*> traverse (faceDownStateChildren c) faceDown
+        <*> pure flipped
         <*> pure noted
         <*> traverse (copyModification c) characteristics
 

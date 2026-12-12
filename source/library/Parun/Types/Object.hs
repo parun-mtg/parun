@@ -121,7 +121,8 @@ data Object = MkObject
     -- ONE WAY (CR 710.4): nothing writes False here. Per-incarnation all the
     -- same, which is the rest of that rule -- "if a flipped permanent leaves the
     -- battlefield, it retains no memory of its status" -- so newIncarnation
-    -- clears it and no move writes it back.
+    -- clears it, and only a move whose effect says the permanent enters
+    -- flipped (CR 110.5b, EntryRiders.flipped) sets it on arrival.
     --
     -- Takes NO new timestamp when it is set, unlike `facing` and Object.face: CR
     -- 613.7 lists a new timestamp for a permanent that turns face up or down
@@ -1071,9 +1072,10 @@ new o s z t =
       facing = Facing.FaceUp,
       -- CR 710.4: "if a flipped permanent leaves the battlefield, it retains no
       -- memory of its status", which is CR 110.5b's default said one status
-      -- category over. Written back by nothing: the alternative characteristics
+      -- category over. Not carried across: the alternative characteristics
       -- belong to the permanent that flipped, and CR 400.7's new object is not
-      -- that permanent.
+      -- that permanent. An effect saying it enters flipped sets it anew (CR
+      -- 110.5b, EntryRiders.flipped).
       flipped = False,
       -- CR 406.3: exiled cards are kept face up by default, and every other zone
       -- is face up outright. Event.changeZoneEntering is the "exiled face down".

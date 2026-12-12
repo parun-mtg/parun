@@ -1814,7 +1814,8 @@ resolveFaceFor mObj card = case mObj of
   --
   -- No battlefield gate of its own, where the Room arm above needs one: CR 110.5d
   -- gives only permanents status, and Object.flipped is written only by
-  -- `flipPermanent` below (which gates on the battlefield) and cleared by CR
+  -- `flipPermanent` below (which gates on the battlefield) and by a battlefield
+  -- arrival entering flipped (CR 110.5b, Event.changeZoneEntering), and cleared by CR
   -- 400.7's new incarnation, so no object outside the battlefield carries it --
   -- except on `withFlipped`'s counterfactual board, where Parun.Engine.Event's
   -- copiedSnapshot asks what a copy of a flip card in a graveyard would flip to.
