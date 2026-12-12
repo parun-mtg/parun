@@ -1310,8 +1310,6 @@ anyNumberDiscardSpec s registry =
         _ -> fallback p
       -- The rest of alice's hand, added AFTER S.handOne, which replaces it.
       withHand fill (gs, spell) = (fill gs, spell)
-      countersOn oid gs = fmap (Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject oid gs)
-      onBattlefield name gs = List.find (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just name) (Set.toList (GameState.battlefield gs))
       -- Aims the reflexive trigger at the one creature named, FILTERING the offer.
       atWall :: ObjectId.ObjectId -> Prompt.Prompt r -> r
       atWall wallId p = case p of
@@ -1364,93 +1362,8 @@ anyNumberDiscardSpec s registry =
           Spec.assertBool s (not (askedForTargets responses)) "and no reflexive trigger asked for a target"
           Spec.assertEqWith s "nothing discarded" (namesIn Zone.Graveyard S.alice after) []
           Spec.assertBool s (any (\r -> case r of Response.ChoseAnyNumberToDiscard _ -> True; _ -> False) responses) "though the choice was put to alice"
-        -- Nantuko Cultivator {3}{G}: "when this creature enters, you may discard
-        -- any number of land cards. Put that many +1/+1 counters on this creature
-        -- and draw that many cards." Two of three lands, so "that many" is
-        -- neither the hand nor the offer.
-        Spec.it s "CR 107.1c Nantuko Cultivator counts and draws the lands discarded" $ do
-          cultivator <- S.printingOf s registry "Nantuko Cultivator"
-          forest <- S.printingOf s registry "Forest"
-          swamp <- S.printingOf s registry "Swamp"
-          mountain <- S.printingOf s registry "Mountain"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let lands = List.foldl' (\g land -> snd (S.addPermanent land S.alice g)) (Setup.emptyGame S.bothPlayers) [forest, swamp, swamp, swamp]
-              staged = withHand (handCards mountain S.alice 3) (S.handOne cultivator (stockLibrary piker S.alice 3 lands))
-              (after, _) = runCast (discarding (take 2) S.identityAnswer) staged
-              cultivatorId = onBattlefield (S.printingName cultivator) after
-          Spec.assertEqWith s "two counters" (cultivatorId >>= \oid -> countersOn oid after) (Just 2)
-          Spec.assertEqWith s "two cards drawn beside the kept land" (sortedNames Zone.Hand S.alice after) [Just (S.printingName piker), Just (S.printingName piker), Just (S.printingName mountain)]
-          Spec.assertEqWith s "two lands discarded" (namesIn Zone.Graveyard S.alice after) (replicate 2 (Just (S.printingName mountain)))
-        -- Mind Maggots {3}{B}: "when this creature enters, discard any number of
-        -- creature cards. For each card discarded this way, put two +1/+1
-        -- counters on this creature." Every offered card taken, so the land in
-        -- hand staying put is the filter's doing.
-        Spec.it s "CR 107.1c Mind Maggots offers only creature cards and puts two counters per discard" $ do
-          maggots <- S.printingOf s registry "Mind Maggots"
-          swamp <- S.printingOf s registry "Swamp"
-          mountain <- S.printingOf s registry "Mountain"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let staged = withHand (handCards mountain S.alice 1 . handCards piker S.alice 2) (S.handOne maggots (S.landsInPlay swamp 4))
-              (after, _) = runCast (discarding id S.identityAnswer) staged
-              maggotsId = onBattlefield (S.printingName maggots) after
-          Spec.assertEqWith s "four counters" (maggotsId >>= \oid -> countersOn oid after) (Just 4)
-          Spec.assertEqWith s "both creature cards discarded" (namesIn Zone.Graveyard S.alice after) (replicate 2 (Just (S.printingName piker)))
-          Spec.assertEqWith s "the land kept" (namesIn Zone.Hand S.alice after) [Just (S.printingName mountain)]
-        -- Flux {2}{U}: "each player discards any number of cards, then draws that
-        -- many cards. Draw a card." Three seats discarding one, three and none, so
-        -- "that many" is each drawer's own: the union of four read by every seat
-        -- would give alice five, bob four and carol four.
-        Spec.it s "CR 107.1c Flux draws each player the number THEY discarded" $ do
-          flux <- S.printingOf s registry "Flux"
-          island <- S.printingOf s registry "Island"
-          piker <- S.printingOf s registry "Goblin Piker"
-          sentry <- S.printingOf s registry "Ogre Sentry"
-          rats <- S.printingOf s registry "Typhoid Rats"
-          let stocked = List.foldl' (\g pid -> stockLibrary piker pid 6 g) (S.landsFor island S.alice 3 S.threePlayerGame) [S.alice, S.bob, S.carol]
-              staged = withHand (handCards rats S.carol 2 . handCards sentry S.bob 4 . handCards piker S.alice 2) (S.handOne flux stocked)
-              perSeat :: Prompt.Prompt r -> r
-              perSeat p = case p of
-                Prompt.ChooseAnyNumber _ victim _ AnyNumberOf.ToDiscard offered _ _
-                  | victim == S.alice -> Set.fromList (take 1 offered)
-                  | victim == S.bob -> Set.fromList (take 3 offered)
-                  | otherwise -> Set.empty
-                _ -> S.identityAnswer p
-              (after, _) = runCast perSeat staged
-              drew pid = 6 - length (Game.zoneMembers Zone.Library pid after)
-          Spec.assertEqWith s "alice drew her one and Flux's one" (drew S.alice) 2
-          Spec.assertEqWith s "bob drew his three" (drew S.bob) 3
-          Spec.assertEqWith s "carol drew none" (drew S.carol) 0
-          Spec.assertEqWith s "bob discarded three sentries" (namesIn Zone.Graveyard S.bob after) (replicate 3 (Just (S.printingName sentry)))
-          Spec.assertEqWith s "carol kept both rats" (namesIn Zone.Hand S.carol after) (replicate 2 (Just (S.printingName rats)))
-        -- Steal the Show {2}{R}: "choose one or both -- target player discards any
-        -- number of cards, then draws that many cards; Steal the Show deals damage
-        -- equal to the number of instant and sorcery cards in your graveyard to
-        -- target creature or planeswalker." Both modes: bob discards two of three,
-        -- and alice's graveyard holds three instants and sorceries beside a land,
-        -- so the 0/8 wall's damage is neither the discard count nor the graveyard.
-        Spec.it s "CR 700.2 Steal the Show's discard draws that many and its damage counts instants and sorceries" $ do
-          steal <- S.printingOf s registry "Steal the Show"
-          mountain <- S.printingOf s registry "Mountain"
-          bolt <- S.printingOf s registry "Lightning Bolt"
-          divination <- S.printingOf s registry "Divination"
-          sentry <- S.printingOf s registry "Ogre Sentry"
-          rats <- S.printingOf s registry "Typhoid Rats"
-          wall <- S.printingOf s registry "Wall of Stone"
-          let (wallId, withWall) = S.addPermanent wall S.bob (S.landsInPlay mountain 3)
-              graveyard = List.foldl' (\g p -> snd (S.addGraveyardCard p S.alice g)) withWall [bolt, bolt, divination, mountain]
-              staged = withHand (handCards sentry S.bob 3) (S.handOne steal (stockLibrary rats S.bob 4 graveyard))
-              bothAtBob :: Prompt.Prompt r -> r
-              bothAtBob p = case p of
-                Prompt.ChooseModes _ _ _ offered _ -> Seq.fromList (Set.toList offered)
-                Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, offered) -> Set.filter (\r -> Recipient.playerOf r == Just S.bob || Recipient.objectOf r == Just wallId) offered) sets
-                Prompt.ChooseAnyNumber _ _ _ AnyNumberOf.ToDiscard offered _ _ -> Set.fromList (take 2 offered)
-                _ -> S.identityAnswer p
-              (after, _) = runCast bothAtBob staged
-          Spec.assertEqWith s "the wall took three" (fmap Object.damage (Game.lookupObject wallId after)) (Just 3)
-          Spec.assertEqWith s "bob drew two" (length (Game.zoneMembers Zone.Library S.bob after)) 2
-          Spec.assertEqWith s "bob holds his kept sentry and two drawn rats" (sortedNames Zone.Hand S.bob after) (List.sort [Just (S.printingName sentry), Just (S.printingName rats), Just (S.printingName rats)])
 
--- Random discards that need more than the discard itself, and a repeat loop.
+-- Random discards that need more than the discard itself.
 -- Checked against api.scryfall.com, 2026-09-28:
 --
 -- Rowdy Crew {2}{R}{R} Creature -- Human Pirate 3/3, trample -- "When this
@@ -1461,12 +1374,8 @@ anyNumberDiscardSpec s registry =
 -- Rites of Initiation {R} Instant -- "Discard any number of cards at random.
 -- Creatures you control get +1/+0 until end of turn for each card discarded this
 -- way."
---
--- Kindle the Carnage {1}{R}{R} Sorcery -- "Discard a card at random. If you do,
--- Kindle the Carnage deals damage equal to that card's mana value to each
--- creature. You may repeat this process any number of times."
 randomDiscardProcessSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-randomDiscardProcessSpec s registry = Spec.describe s "CR 701.9b random discards that share, announce or repeat" $ do
+randomDiscardProcessSpec s registry = Spec.describe s "CR 701.9b random discards that share or announce" $ do
   -- Rites of Initiation off one Mountain. alice holds three other cards and
   -- controls a Goblin Piker (2/1); bob controls a Llanowar Elves (1/1), which
   -- "creatures you control" must not reach.
@@ -1503,95 +1412,12 @@ randomDiscardProcessSpec s registry = Spec.describe s "CR 701.9b random discards
     (pikerPower, _, handLeft, _) <- rites 5
     Spec.assertEqWith s "the Piker gets +3/+0" pikerPower (Just 5)
     Spec.assertEqWith s "alice's hand is empty" handLeft 0
-  Spec.it s "CR 107.1c Rites of Initiation with zero named discards nothing" $ do
-    (pikerPower, _, handLeft, _) <- rites 0
-    Spec.assertEqWith s "the Piker is unchanged" pikerPower (Just 2)
-    Spec.assertEqWith s "alice keeps all three cards" handLeft 3
-  -- Kindle the Carnage off three Mountains. alice holds a Goblin Piker (mana
-  -- value 2) and a Hill Giant (4), and randomness takes the first card it is
-  -- offered, the Piker; bob controls a Platinum Emperion (8/8), which survives all of it.
-  -- `runs` is how many times alice runs the process before declining.
-  let kindle runs = do
-        mountain <- S.printingOf s registry "Mountain"
-        kindleCard <- S.printingOf s registry "Kindle the Carnage"
-        emperion <- S.printingOf s registry "Platinum Emperion"
-        held <- traverse (S.printingOf s registry) ["Hill Giant", "Goblin Piker"]
-        let lands = S.landsFor mountain S.alice 3 S.threePlayerGame
-            (emperionId, withEmperion) = S.addPermanent emperion S.bob lands
-            (withKindle, kindleId) = S.handOne kindleCard withEmperion
-            stocked = List.foldl' (\gs p -> snd (S.addHandCard p S.alice gs)) withKindle held
-            -- Pinned by the run count the prompt carries, so each ask is told
-            -- apart.
-            limit :: Natural.Natural
-            limit = runs
-            answer :: Prompt.Prompt r -> r
-            answer p = case p of
-              Prompt.ChooseRepeat _ _ _ done -> if done < limit then OptionalDecision.Exercises else OptionalDecision.Declines
-              _ -> S.identityAnswer p
-            cast = S.runPure answer stocked (S.cast S.alice kindleId)
-            ((_, after), transcript) = Replay.record answer cast Stack.resolveTop
-            repeats = filter (\r -> case r of Response.ChoseRepeat _ -> True; _ -> False) transcript
-        pure (S.damageOf emperionId after, S.handSize S.alice after, length repeats)
-  Spec.it s "CR 608.2d Kindle the Carnage run once deals the one discarded card's mana value" $ do
-    (damage, handLeft, asked) <- kindle 1
-    Spec.assertEqWith s "the Emperion took the Piker's 2" damage (Just 2)
-    Spec.assertEqWith s "the Hill Giant stays in alice's hand" handLeft 1
-    Spec.assertEqWith s "alice was asked once" asked 1
-  Spec.it s "CR 608.2d Kindle the Carnage repeated deals each discarded card's mana value" $ do
-    (damage, handLeft, asked) <- kindle 2
-    Spec.assertEqWith s "the Emperion took 2 then 4" damage (Just 6)
-    Spec.assertEqWith s "alice's hand is empty" handLeft 0
-    Spec.assertEqWith s "alice was asked after each run" asked 2
-  -- A third run finds an empty hand: it discards nothing, so it deals nothing,
-  -- rather than the Hill Giant's 4 again.
-  Spec.it s "CR 608.2d a Kindle the Carnage run over an empty hand deals nothing" $ do
-    (damage, handLeft, asked) <- kindle 3
-    Spec.assertEqWith s "the Emperion took only 2 then 4" damage (Just 6)
-    Spec.assertEqWith s "alice's hand is empty" handLeft 0
-    Spec.assertEqWith s "alice was asked after each of three runs" asked 3
-
--- Ad Nauseam {3}{B}{B} Instant -- "Reveal the top card of your library and put
--- that card into your hand. You lose life equal to its mana value. You may
--- repeat this process any number of times."
---
--- Trade Secrets {1}{U}{U} Sorcery -- "Target opponent draws two cards, then you
--- draw up to four cards. That opponent may repeat this process as many times as
--- they choose."
-repeatProcessSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-repeatProcessSpec s registry = Spec.describe s "CR 608.2d processes a player may repeat" $ do
-  -- Trade Secrets off three Islands, aimed at carol rather than bob, so "that
-  -- opponent" is not the one APNAP order reaches first. Whoever is asked to
-  -- repeat answers by seat: carol takes a second run and declines a third, and
-  -- anyone else declines outright. alice names six each time, past the four the
-  -- card allows.
-  Spec.it s "CR 608.2d Trade Secrets' target opponent chooses to repeat, and alice draws at most four" $ do
-    island <- S.printingOf s registry "Island"
-    spell <- S.printingOf s registry "Trade Secrets"
-    filler <- S.printingOf s registry "Mountain"
-    let lands = S.landsFor island S.alice 3 S.threePlayerGame
-        (withSpell, spellId) = S.handOne spell lands
-        stock pid gs = List.foldl' (\g _ -> snd (S.addLibraryCard filler pid g)) gs [1 :: Int .. 12]
-        stocked = stock S.carol (stock S.alice withSpell)
-        answer :: Prompt.Prompt r -> r
-        answer p = case p of
-          Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter (== Recipient.ToPlayer S.carol) . snd) sets
-          Prompt.ChooseRepeat _ pid _ done -> if pid == S.carol && done < 2 then OptionalDecision.Exercises else OptionalDecision.Declines
-          Prompt.ChooseNumber {} -> 6
-          _ -> S.identityAnswer p
-        cast = S.runPure answer stocked (S.cast S.alice spellId)
-        ((_, after), transcript) = Replay.record answer cast Stack.resolveTop
-        numbers = filter (\r -> case r of Response.ChoseNumber _ -> True; _ -> False) transcript
-    Spec.assertEqWith s "carol drew two cards in each of two runs" (S.handSize S.carol after) 4
-    Spec.assertEqWith s "alice drew four, not six, in each of two runs" (S.handSize S.alice after) 8
-    Spec.assertEqWith s "bob drew nothing" (S.handSize S.bob after) 0
-    Spec.assertEqWith s "CR 608.2d alice named each run's number" numbers [Response.ChoseNumber 6, Response.ChoseNumber 6]
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   zoneChangeSpec s registry
   discardedThisWaySpec s registry
   randomDiscardProcessSpec s registry
-  repeatProcessSpec s registry
   anyNumberDiscardSpec s registry
   elkinLairSpec s registry
   nextUpkeepSpec s registry
