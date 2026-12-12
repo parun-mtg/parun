@@ -1,0 +1,216 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "mountain1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain2",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain3",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain4",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain5",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain6",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain7",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain8",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain9",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain10",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain11",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain12",
+            "ready": true
+          },
+          {
+            "card": "Leyline of Anticipation",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Bygone Colossus",
+            "label": "colossus"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.185a: warped for {3} the Colossus enters and is exiled at the next end step, where it cannot be cast this turn; on a later turn it is cast from exile for the printed {9}, never the warp {3}",
+  "final": [
+    {
+      "Count": {
+        "card": "Bygone Colossus",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Bygone Colossus",
+        "count": 0,
+        "player": "alice",
+        "zone": "Exile"
+      }
+    }
+  ],
+  "note": "Bygone Colossus {9}, Warp {3}. Leyline of Anticipation lets alice cast it at instant speed, so only warp's own timing keeps it out of her hands.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "cost": [
+            {
+              "type": "Generic",
+              "value": 3
+            }
+          ],
+          "mana": [
+            "$mountain1",
+            "$mountain2",
+            "$mountain3",
+            null
+          ],
+          "object": "$colossus"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Bygone Colossus",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Bygone Colossus",
+          "count": 1,
+          "player": "alice",
+          "zone": "Exile"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "mana": [
+            "$mountain4",
+            "$mountain5",
+            "$mountain6",
+            "$mountain7",
+            "$mountain8",
+            "$mountain9",
+            "$mountain10",
+            "$mountain11",
+            "$mountain12"
+          ],
+          "object": "Bygone Colossus"
+        }
+      },
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$mountain4",
+            "$mountain5",
+            "$mountain6",
+            "$mountain7",
+            "$mountain8",
+            "$mountain9",
+            "$mountain10",
+            "$mountain11",
+            "$mountain12"
+          ],
+          "object": "Bygone Colossus"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
+    }
+  ]
+}
