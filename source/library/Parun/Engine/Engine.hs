@@ -2041,8 +2041,8 @@ priorityDecision handed trail = do
                           -- already completed it so here -- the
                           -- ActivateManaAbility arm's shape, and its
                           -- exclusion of a cast that touched a library.
-                          -- Parun.FragmentedSpec's Blinking Spirit case
-                          -- proves the refusal.
+                          -- data/scenarios/fragmented's Blinking Spirit
+                          -- scenarios prove the refusal.
                           pre <- State.get
                           Game.byStackObject (Cast.castSpell performManaAbility p oid name facing)
                           post <- State.get
@@ -2168,8 +2168,8 @@ priorityDecision handed trail = do
                         -- refused either, a deliberate under-detection: the
                         -- loop is caught a step later. Both exclusions are
                         -- a REGRESSION FENCE: no test loops such a mana
-                        -- ability. Parun.FragmentedSpec's Freed from the
-                        -- Real cases prove the refusal.
+                        -- ability. data/scenarios/fragmented's Freed from
+                        -- the Real scenarios prove the refusal.
                         --
                         -- Compared by the state it leaves, so a tap for
                         -- another colour is not refused, though CR 605.3b
