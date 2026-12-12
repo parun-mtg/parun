@@ -1,0 +1,129 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Damping Engine",
+            "label": "engine",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "a1",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "a2",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "a3",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Forest",
+            "label": "hand-forest"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "b1",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "b2",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "c1",
+            "ready": true
+          }
+        ],
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 116.2d the action is offered to the player the ability is affecting, and to no other",
+  "note": "Damping Engine on a three-seat board: alice controls the Engine and three Forests (4 permanents), bob two, carol one, so she alone controls more permanents than each other player. Her Ignore is offered and bob's and carol's are not, though each controls permanents to sacrifice; her hand Forest is not offered as a land play. The sacrifice cost is payable by every seat, so a seat left out is left out by who the ability affects.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Ignore $engine",
+            "ActivateManaAbility $a1",
+            "ActivateManaAbility $a2",
+            "ActivateManaAbility $a3"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $b1",
+            "ActivateManaAbility $b2"
+          ],
+          "of": "Offered",
+          "player": "bob"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $c1"
+          ],
+          "of": "Offered",
+          "player": "carol"
+        }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

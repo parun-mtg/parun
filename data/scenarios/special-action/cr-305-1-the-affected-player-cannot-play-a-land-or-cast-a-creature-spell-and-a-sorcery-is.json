@@ -1,0 +1,80 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Damping Engine",
+            "label": "engine",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "a1",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "a2",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "a3",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Forest",
+            "label": "hand-forest"
+          },
+          {
+            "card": "Woodland Changeling",
+            "label": "changeling"
+          },
+          {
+            "card": "Rampant Growth",
+            "label": "growth"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "b1",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 305.1 / CR 601.3a the affected player can't play a land or cast a creature spell, and a sorcery is untouched",
+  "note": "Damping Engine's one sentence declares two prohibitions. alice leads (4 permanents to bob's 1), so her hand Forest has no land play and Woodland Changeling no cast, while Rampant Growth, a sorcery of the same {1}{G}, is still offered: the creature/artifact/enchantment filter is not 'every spell'. ",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $growth",
+            "Ignore $engine",
+            "ActivateManaAbility $a1",
+            "ActivateManaAbility $a2",
+            "ActivateManaAbility $a3"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

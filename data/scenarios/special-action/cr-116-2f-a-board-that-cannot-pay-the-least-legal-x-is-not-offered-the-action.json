@@ -1,0 +1,52 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "plains",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "plains-2",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Benalish Commander",
+            "label": "commander"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 116.2f a Benalish Commander is offered its suspend only where {1}{W}{W}, the least legal X, can be paid",
+  "note": "Two Plains cannot pay {1}{W}{W} (X can't be 0), so no Suspend is offered; the control holds three, and Cast is offered on neither as {3}{W} is out of reach.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $plains",
+            "ActivateManaAbility $plains-2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

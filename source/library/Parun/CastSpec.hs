@@ -3660,7 +3660,7 @@ namesIn :: (Stack.HasCallStack) => Zone.Zone -> GameState.GameState -> [CardName
 namesIn zone gs = fmap (\oid -> S.soleFaceName oid gs) (Game.zoneMembers zone S.alice gs)
 
 -- Run whole steps until the board reaches `stop`, or the game ends. Bounded so a
--- bug cannot loop forever; Parun.SpecialActionSpec's runUntil is the same shape.
+-- bug cannot loop forever; Parun.TurnSpec's runTurn is the same shape.
 reboundRunUntil :: (forall r. Prompt.Prompt r -> r) -> (GameState.GameState -> Bool) -> GameState.GameState -> GameState.GameState
 reboundRunUntil answer stop gs0 =
   let go n g =

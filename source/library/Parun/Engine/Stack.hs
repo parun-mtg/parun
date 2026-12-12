@@ -352,7 +352,7 @@ afterMadness condition exiled before = case condition of
 --
 -- Named rather than inlined so a test can ask the resolution's own question
 -- without driving a board that cannot tell the two answers apart --
--- Parun.SpecialActionSpec's Rift Bolt pair is the caller that needs it, CR
+-- Parun.Engine.Keyword.stillExiled is the caller that needs it, CR
 -- 702.62a's "if it's exiled" being a clause whose two readings agree on today's
 -- board (see Parun.Engine.Keyword.stillExiled).
 interveningStillHolds :: GameState.GameState -> Object.Object -> ObjectId.ObjectId -> TriggerCondition.TriggerCondition -> Condition.Type.Condition -> Bool
@@ -508,7 +508,7 @@ resolveCardBacked runSubgame oid rest printingId = do
           -- effect on the wrong side of that line (see Parun.Types.Object).
           -- A stolen spell's thief controls the permanent through the layer-2
           -- effect CarryOver.Carried re-keys onto it (below), not through
-          -- this field; Parun.SpecialActionSpec's Aethersnatch pair observes it.
+          -- this field; data/scenarios/special-action/cr-702-62a-the-baloth-*.json observe it.
           --
           -- PROVED by Parun.CastRestrictionSpec's HostageTaker group: alice casts
           -- bob's Goblin Piker out of the Taker's exile and the permanent
@@ -827,7 +827,7 @@ armBecame oid obj gs1 arrivals = do
   -- a spell's control changes only by a resolved effect over a fixed id set
   -- (installControl, CR 611.2c), and one taken back is still in the list. A
   -- caster who kept the spell but not the permanent is grantHaste's never-started
-  -- duration. Parun.SpecialActionSpec's Aethersnatch pair proves the scan; the
+  -- duration. data/scenarios/special-action/cr-702-62a-the-baloth-*.json prove the scan; the
   -- caster argument is a REGRESSION FENCE behind it, since a board where it
   -- differs from the resolving controller fails the scan too.
   let caster = Projection.defaultControllerOf obj
