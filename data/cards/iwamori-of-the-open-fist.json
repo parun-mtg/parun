@@ -68,8 +68,8 @@
                                 ]
                               },
                               "player": {
-                                "type": "Relative",
-                                "value": "Opponent"
+                                "type": "EachInSlot",
+                                "value": "thoseWhoMay"
                               }
                             }
                           },
