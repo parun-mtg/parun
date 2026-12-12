@@ -27,6 +27,7 @@
         }
       ],
       "name": "Mephidross Vampire",
+      "oracleText": "Flying\nEach creature you control is a Vampire in addition to its other creature types and has \"Whenever this creature deals damage to a creature, put a +1/+1 counter on this creature.\"",
       "power": {
         "type": "Literal",
         "value": 3

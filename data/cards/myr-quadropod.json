@@ -47,6 +47,7 @@
         }
       ],
       "name": "Myr Quadropod",
+      "oracleText": "{3}: Switch this creature's power and toughness until end of turn.",
       "power": {
         "type": "Literal",
         "value": 1

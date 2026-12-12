@@ -3,14 +3,14 @@
     {
       "keywords": [
         {
+          "type": "Flying"
+        },
+        {
           "type": "Affinity",
           "value": {
             "type": "HasCardType",
             "value": "Artifact"
           }
-        },
-        {
-          "type": "Flying"
         }
       ],
       "manaCost": [
@@ -34,6 +34,7 @@
         }
       ],
       "name": "Qumulox",
+      "oracleText": "Affinity for artifacts (This spell costs {1} less to cast for each artifact you control.)\nFlying",
       "power": {
         "type": "Literal",
         "value": 5

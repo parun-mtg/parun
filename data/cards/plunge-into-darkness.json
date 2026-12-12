@@ -31,6 +31,7 @@
         }
       ],
       "name": "Plunge into Darkness",
+      "oracleText": "Choose one —\n• Sacrifice any number of creatures. You gain 3 life for each creature sacrificed this way.\n• Pay any amount of life, then look at that many cards from the top of your library. Put one of those cards into your hand and exile the rest.\nEntwine {B} (Choose both if you pay the entwine cost.)",
       "spell": {
         "modes": [
           {
@@ -82,7 +83,7 @@
                             "value": 3
                           },
                           "quantity": {
-                            "type": "BoundCount",
+                            "type": "InSlot",
                             "value": "sacrificed"
                           }
                         }

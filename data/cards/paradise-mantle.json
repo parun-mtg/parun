@@ -24,6 +24,7 @@
         }
       ],
       "name": "Paradise Mantle",
+      "oracleText": "Equipped creature has \"{T}: Add one mana of any color.\"\nEquip {1}",
       "staticAbilities": [
         {
           "affected": {

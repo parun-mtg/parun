@@ -49,6 +49,7 @@
         }
       ],
       "name": "Lantern of Insight",
+      "oracleText": "Players play with the top card of their libraries revealed.\n{T}, Sacrifice this artifact: Target player shuffles.",
       "playerAbilities": [
         {
           "effect": {

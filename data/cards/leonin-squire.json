@@ -15,6 +15,7 @@
         }
       ],
       "name": "Leonin Squire",
+      "oracleText": "When this creature enters, return target artifact card with mana value 1 or less from your graveyard to your hand.",
       "power": {
         "type": "Literal",
         "value": 2

@@ -42,6 +42,7 @@
         }
       ],
       "name": "Rain of Rust",
+      "oracleText": "Choose one —\n• Destroy target artifact.\n• Destroy target land.\nEntwine {3}{R} (Choose both if you pay the entwine cost.)",
       "spell": {
         "modes": [
           {

@@ -27,6 +27,7 @@
         }
       ],
       "name": "Raksha Golden Cub",
+      "oracleText": "Vigilance\nAs long as Raksha Golden Cub is equipped, Cat creatures you control get +2/+2 and have double strike.",
       "power": {
         "type": "Literal",
         "value": 3
