@@ -1,0 +1,132 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "island1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island2",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island3",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island4",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island5",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest1",
+            "ready": true
+          },
+          {
+            "card": "Aven Interrupter",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Winged Portent",
+            "label": "portent"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island",
+            "label": "lib0"
+          },
+          {
+            "card": "Island",
+            "label": "lib1"
+          },
+          {
+            "card": "Island",
+            "label": "lib2"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.148a: cast for {1}{U}{U}, the bracketed 'with flying' stands, so alice draws one card, for the Aven alone",
+  "final": [
+    {
+      "Count": {
+        "card": "Island",
+        "count": 1,
+        "player": "alice",
+        "zone": "Hand"
+      }
+    },
+    {
+      "Count": {
+        "card": "Island",
+        "count": 2,
+        "player": "alice",
+        "zone": "Library"
+      }
+    }
+  ],
+  "note": "Winged Portent {1}{U}{U}, Cleave {4}{G}{U}: 'Draw a card for each creature you control [with flying].' alice controls a flying Aven Interrupter and a Grizzly Bears.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "cost": [
+            {
+              "type": "Generic",
+              "value": 1
+            },
+            {
+              "type": "OfType",
+              "value": {
+                "type": "Colored",
+                "value": "Blue"
+              }
+            },
+            {
+              "type": "OfType",
+              "value": {
+                "type": "Colored",
+                "value": "Blue"
+              }
+            }
+          ],
+          "mana": [
+            "$island1",
+            "$island2",
+            "$island3",
+            null
+          ],
+          "object": "$portent"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "mountain1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain2",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain3",
+            "ready": true
+          },
+          {
+            "card": "Leyline of Anticipation",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Bygone Colossus",
+            "label": "colossus"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.185a: warped for {3} and exiled, the Colossus is cast from exile only for its printed {9}, so with only three Mountains it is not offered on alice's next turn",
+  "final": [
+    {
+      "Count": {
+        "card": "Bygone Colossus",
+        "count": 1,
+        "player": "alice",
+        "zone": "Exile"
+      }
+    }
+  ],
+  "note": "Bygone Colossus {9}, Warp {3}. Leyline of Anticipation lets alice cast it at instant speed, so only warp's own timing keeps it out of her hands.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$mountain1",
+            "$mountain2",
+            "$mountain3"
+          ],
+          "object": "$colossus"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $mountain1",
+            "ActivateManaAbility $mountain2",
+            "ActivateManaAbility $mountain3"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 3
+    }
+  ]
+}

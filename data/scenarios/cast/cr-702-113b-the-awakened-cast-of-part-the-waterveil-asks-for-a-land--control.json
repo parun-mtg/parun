@@ -1,0 +1,162 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "island1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island2",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island3",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island4",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island5",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island6",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island7",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island8",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island9",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Part the Waterveil",
+            "label": "veil"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.113b, 702.113a: cast for the awaken cost {6}{U}{U}{U}, the awaken target is chosen (the Forest of ten lands) and it becomes a 6/6 Elemental land creature",
+  "final": [
+    {
+      "Count": {
+        "card": "Part the Waterveil",
+        "count": 1,
+        "player": "alice",
+        "zone": "Exile"
+      }
+    },
+    {
+      "Types": {
+        "object": "$forest",
+        "types": [
+          "Creature",
+          "Land"
+        ]
+      }
+    },
+    {
+      "Counters": {
+        "count": 6,
+        "kind": {
+          "type": "PlusOnePlusOne"
+        },
+        "object": "$forest"
+      }
+    }
+  ],
+  "note": "Part the Waterveil {4}{U}{U}, Awaken 3 -- {6}{U}{U}{U}: 'Exile Part the Waterveil. Take an extra turn after this one. Awaken 3 target land you control.' alice has nine Islands and a Forest: ten lands, so the awaken slot is a real choice when it is asked.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "cost": [
+            {
+              "type": "Generic",
+              "value": 6
+            },
+            {
+              "type": "OfType",
+              "value": {
+                "type": "Colored",
+                "value": "Blue"
+              }
+            },
+            {
+              "type": "OfType",
+              "value": {
+                "type": "Colored",
+                "value": "Blue"
+              }
+            },
+            {
+              "type": "OfType",
+              "value": {
+                "type": "Colored",
+                "value": "Blue"
+              }
+            }
+          ],
+          "mana": [
+            "$island1",
+            "$island2",
+            "$island3",
+            "$island4",
+            "$island5",
+            "$island6",
+            "$island7",
+            "$island8",
+            "$island9",
+            null
+          ],
+          "object": "$veil",
+          "targets": [
+            "$forest"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

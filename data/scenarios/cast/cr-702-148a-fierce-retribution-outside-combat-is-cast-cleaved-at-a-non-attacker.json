@@ -1,0 +1,99 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "plains1",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "plains2",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "plains3",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "plains4",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "plains5",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "plains6",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Fierce Retribution",
+            "label": "ret"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.148a: with six Plains and bob's Piker not attacking, the cleave cost {5}{W} removes the bracketed 'attacking', so the Retribution is cast and destroys the Piker",
+  "final": [
+    {
+      "Count": {
+        "card": "Goblin Piker",
+        "count": 1,
+        "player": "bob",
+        "zone": "Graveyard"
+      }
+    },
+    {
+      "Count": {
+        "card": "Goblin Piker",
+        "count": 0,
+        "player": "bob",
+        "zone": "Battlefield"
+      }
+    }
+  ],
+  "note": "Fierce Retribution {1}{W}, Cleave {5}{W}: 'Destroy target [attacking] creature.' Outside combat only the cleaved reading has a target.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$plains1",
+            "$plains2",
+            "$plains3",
+            "$plains4",
+            "$plains5",
+            "$plains6"
+          ],
+          "object": "$ret"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
