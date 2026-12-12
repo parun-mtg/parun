@@ -1,0 +1,146 @@
+{
+  "description": "CR 103.5b / CR 103.5 / CR 704.5b: Serum Powder's action exiles alice's whole seven-card deck and redraws from an empty library, so her hand is empty, she is not asked to declare, and she loses when the game begins",
+  "final": [
+    {
+      "View": {
+        "is": {
+          "won": "bob"
+        },
+        "of": "Result"
+      }
+    },
+    {
+      "View": {
+        "is": [
+          [
+            null,
+            "Shuffle"
+          ],
+          [
+            null,
+            "Shuffle"
+          ],
+          [
+            "alice",
+            "MulliganAction"
+          ],
+          [
+            "bob",
+            "DeclareMulligan"
+          ]
+        ],
+        "of": "Asked"
+      }
+    },
+    {
+      "Count": {
+        "card": "Mountain",
+        "count": 0,
+        "player": "alice",
+        "zone": "Hand"
+      }
+    },
+    {
+      "Count": {
+        "card": "Mountain",
+        "count": 6,
+        "player": "alice",
+        "zone": "Exile"
+      }
+    }
+  ],
+  "game": [
+    {
+      "deck": [
+        "Serum Powder",
+        "6 Mountain"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "21 Mountain"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Serum Powder",
+            "Mountain",
+            "Mountain#2",
+            "Mountain#3",
+            "Mountain#4",
+            "Mountain#5",
+            "Mountain#6"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Mountain#7",
+            "Mountain#8",
+            "Mountain#9",
+            "Mountain#10",
+            "Mountain#11",
+            "Mountain#12",
+            "Mountain#13",
+            "Mountain#14",
+            "Mountain#15",
+            "Mountain#16",
+            "Mountain#17",
+            "Mountain#18",
+            "Mountain#19",
+            "Mountain#20",
+            "Mountain#21",
+            "Mountain#22",
+            "Mountain#23",
+            "Mountain#24",
+            "Mountain#25",
+            "Mountain#26",
+            "Mountain#27"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "MulliganAction",
+          "with": [
+            "Serum Powder",
+            0
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    }
+  ]
+}
