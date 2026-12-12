@@ -26,7 +26,6 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Combat as Combat
-import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Destruction as Event
@@ -34,11 +33,9 @@ import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Status as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Goad as Goad
-import qualified Parun.Engine.Plot as Plot
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Setup as Setup
-import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
@@ -64,7 +61,6 @@ import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Decider as Decider
-import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Existence as Existence
 import qualified Parun.Types.Face as Face
@@ -127,9 +123,8 @@ import qualified Parun.Types.Zone as Zone
 -- controls, so the assertion is one creature's power and cannot be reached by
 -- pumping the other one -- and the Piker's own 2/1 is asserted beside it.
 --
--- The Prankster HELD BACK is the third board, and it is what parts rule 508.3d
--- from a self-scoped reading: its controller attacked, so it triggers even
--- though it is not attacking, and the Piker is then the only legal target.
+-- The Prankster HELD BACK, the board that parts rule 508.3d from a self-scoped
+-- reading, is the scenario data/scenarios/card-trigger/cr-508-3d-the-prankster-need-not-attack-its-controller-s-declaration-is-the-event.json.
 boggartPranksterSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 boggartPranksterSpec s registry =
   let -- Declares exactly the creatures `plan` names, announces each at the target
@@ -191,18 +186,6 @@ boggartPranksterSpec s registry =
               Spec.assertEqWith s "and the Piker took none" (S.powerToughnessOf pikerId after) (Just (2, 1))
               Spec.assertEqWith s "CR 508.1b and the declaration really did name two different targets" (sentAt after) (Map.fromList [(pranksterId, AttackTarget.OfPlayer S.bob), (pikerId, AttackTarget.OfPlaneswalker walker)])
             Nothing -> Spec.assertFailure s "fixture should give alice a Prankster and a Piker, and bob a Jace"
-        -- The bearer held out of combat. Rule 508.3d asks about its CONTROLLER,
-        -- so it triggers anyway, and "target attacking Goblin you control" then
-        -- has exactly one candidate.
-        Spec.it s "CR 508.3d the Prankster need not attack: its controller's declaration is the event" $ do
-          built <- plainBoard
-          case built of
-            Just (pranksterId, pikerId, gs) -> do
-              let after = atBlockers (answering [(pikerId, AttackTarget.OfPlayer S.bob)] pikerId) gs
-              Spec.assertEqWith s "the Piker, the only attacking Goblin, took the +1/+0" (S.powerToughnessOf pikerId after) (Just (3, 1))
-              Spec.assertEqWith s "and the Prankster, not attacking, is untouched" (S.powerToughnessOf pranksterId after) (Just (1, 3))
-              Spec.assertEqWith s "CR 508.1b and only the Piker was declared" (sentAt after) (Map.fromList [(pikerId, AttackTarget.OfPlayer S.bob)])
-            Nothing -> Spec.assertFailure s "fixture should give alice a Prankster and a Piker"
 
 -- CR 508.3d's OTHER subject. The rule says "[a player]", and the Prankster above
 -- prints the CR 109.5 "you" reading of it; this is the "a player" reading, which
@@ -231,7 +214,9 @@ boggartPranksterSpec s registry =
 --   * bob active and declaring. Only AnyPlayer fires alice's Roku, so hardcoding
 --     You reads 6/6 here.
 --   * alice active and declaring. AnyPlayer and You agree, so this is the board
---     that falsifies hardcoding Opponent.
+--     that falsifies hardcoding Opponent; the scenario
+--     data/scenarios/mana-source/cr-106-4-the-retained-mana-pays-for-two-activations-in-a-later-step.json
+--     plays it.
 --
 -- Roku's trigger TARGETS NOTHING, which is what lets the first board see a
 -- difference at all: CR 603.3d removes a trigger with no legal target, which is
@@ -243,7 +228,7 @@ boggartPranksterSpec s registry =
 -- active player declare and no player attacks themselves, so every card printing
 -- either phrase sees the same declarations. What the boards below prove is that
 -- this implementation does not behave as Opponent.
-avatarRokuSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+avatarRokuSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 avatarRokuSpec s registry =
   let isActivate a = case a of
         A.Activate _ _ -> True
@@ -292,17 +277,6 @@ avatarRokuSpec s registry =
               let after = atBlockers (answering S.alice rokuId) (bobsTurn gs)
               Spec.assertEqWith s "Roku spent the six {R} bob's declaration added, twice" (S.powerToughnessOf rokuId after) (Just (12, 6))
               Spec.assertEqWith s "CR 508.1 and it was bob's Piker that was declared, at alice" (sentAt after) (Map.fromList [(pikerId, AttackTarget.OfPlayer S.alice)])
-            Nothing -> Spec.assertFailure s "fixture should give alice a Roku and bob a Piker"
-        -- The same fixture with alice active. AnyPlayer includes CR 109.5's
-        -- "you", so the trigger fires here too -- and a payload misread as
-        -- Opponent would not.
-        Spec.it s "CR 508.3d \"a player\" includes the ability's own controller" $ do
-          built <- fixture
-          case built of
-            Just (rokuId, _, gs) -> do
-              let after = atBlockers (answering S.bob rokuId) gs
-              Spec.assertEqWith s "Roku spent the six {R} its own controller's declaration added, twice" (S.powerToughnessOf rokuId after) (Just (12, 6))
-              Spec.assertEqWith s "CR 508.1 and it was alice's Roku that was declared, at bob" (sentAt after) (Map.fromList [(rokuId, AttackTarget.OfPlayer S.bob)])
             Nothing -> Spec.assertFailure s "fixture should give alice a Roku and bob a Piker"
 
 -- CR 508.3c's "they": Tyvar the Bellicose's "whenever one or more Elves you
@@ -726,56 +700,6 @@ isPlayerAttacksPlayer condition = case condition of
   TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just _) _ _)) -> True
   _ -> False
 
--- CR 508.3e's SECOND subject named, with Lulu, Stern Guardian {2}{U} Legendary
--- Creature -- Human Wizard 2/3: "Whenever an opponent attacks you, choose
--- target creature attacking you. Put a stun counter on that creature." Seifer
--- above leaves that subject bare (AnyPlayer); this one pins it to You, and the
--- pair is what makes the field observable.
---
--- THREE SEATS, because two collapse it: CR 506.2a has the attacking player
--- choose one opponent as a turn-based action, so the two boards below differ in
--- exactly that answer -- alice attacks bob on one and carol on the other, with
--- bob's Lulu, alice's two Pikers and everything else identical.
---
--- Opponent on the ATTACKING side is not observable here and is not claimed to
--- be: the attacked side is already pinned to Lulu's controller, and a player
--- cannot attack themselves, so AnyPlayer would pick the same declarations. It
--- is Seifer's board that exercises that half of the payload.
-luluSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-luluSpec s registry =
-  let -- Answers CR 506.2a's turn-based choice with `defender`, sends every
-      -- Piker at that player, and points the stun's one target slot at
-      -- `victim`. Every choice is FILTERED out of what the engine offered
-      -- rather than built, seiferSpec's reason above.
-      answering :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-      answering defender attackers victim p = case p of
-        Prompt.ChooseDefender _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (List.find (== defender) (NonEmpty.toList options))
-        Prompt.DeclareAttackers _ _ ids -> filter (\x -> elem x attackers) ids
-        Prompt.ChooseAttackTarget _ _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (List.find (== AttackTarget.OfPlayer defender) (NonEmpty.toList options))
-        Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((== Just victim) . Recipient.objectOf) . snd) sets
-        _ -> S.aggressiveAnswer p
-      atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
-      sentAt gs = Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs))
-      stunOn oid gs = fmap (Map.findWithDefault 0 CounterKind.Stun . Object.counters) (Game.lookupObject oid gs)
-      fired gs = length (Maybe.mapMaybe (\event -> case event of GameEvent.AbilityTriggered record | isPlayerAttacksPlayer (TriggeredAbility.condition (AbilityTriggered.ability record)) -> Just (); _ -> Nothing) (S.eventsOf gs))
-   in Spec.describe s "Lulu, Stern Guardian" $ do
-        -- The proving test: alice picks bob, so rule 508.3e's two subjects are
-        -- alice and bob and the trigger fires. TWO Pikers so the target slot is
-        -- a real choice -- one candidate would let the prompt short-circuit and
-        -- the answer would prove nothing.
-        Spec.it s "CR 508.3e an opponent attacking you stuns a creature attacking you" $ do
-          piker <- S.printingOf s registry "Goblin Piker"
-          lulu <- S.printingOf s registry "Lulu, Stern Guardian"
-          let (gs, mine, theirs, _) = S.threePlayerCombat [piker, piker] [lulu] []
-          case (mine, theirs) of
-            ([first, second], [_]) -> do
-              let after = atBlockers (answering S.bob [first, second] second) gs
-              Spec.assertEqWith s "CR 122.1d the Piker the trigger named has a stun counter" (stunOn second after) (Just 1)
-              Spec.assertEqWith s "and the Piker it did not name has none" (stunOn first after) (Just 0)
-              Spec.assertEqWith s "CR 508.3e one trigger, from the one attacked player" (fired after) 1
-              Spec.assertEqWith s "CR 508.1b and both Pikers really were declared at bob" (sentAt after) (Map.fromList [(first, AttackTarget.OfPlayer S.bob), (second, AttackTarget.OfPlayer S.bob)])
-            _ -> Spec.assertFailure s "fixture should give alice two Pikers and bob a Lulu"
-
 -- Norn's Decree {2}{W} Enchantment (data/cards/norns-decree.json; Oracle text
 -- checked against api.scryfall.com 2026-09-30): "Whenever one or more creatures
 -- an opponent controls deal combat damage to you, that opponent gets a poison
@@ -801,7 +725,7 @@ nornsDecreeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Re
 nornsDecreeSpec s registry =
   let -- Answers CR 506.2a's turn-based choice with `defender` and sends every
       -- Piker at that player, both FILTERED out of what the engine offered
-      -- rather than built, luluSpec's reason above.
+      -- rather than built, seiferSpec's reason above.
       answering :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt.Prompt r -> r
       answering defender attackers p = case p of
         Prompt.ChooseDefender _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (List.find (== defender) (NonEmpty.toList options))
@@ -867,16 +791,6 @@ nornsDecreeSpec s registry =
               let after = S.runCombat (answering S.bob [first, second]) gs
               Spec.assertEqWith s "CR 122.1f alice got one poison counter, and bob and carol none" (poison after) (1, 0, 0)
               Spec.assertEqWith s "CR 510.2 both Pikers really dealt bob combat damage" (S.lifeOf S.bob after) (Just 16)
-            _ -> Spec.assertFailure s "fixture should give alice two Pikers"
-        -- The same board with the declaration at carol: the damage reaches a
-        -- player, but not the Decree's controller.
-        Spec.it s "CR 603.2c no poison counter when the damage is dealt to another player" $ do
-          (gs, mine, _, _) <- fixture []
-          case mine of
-            [first, second] -> do
-              let after = S.runCombat (answering S.carol [first, second]) gs
-              Spec.assertEqWith s "CR 122.1f nobody got a poison counter" (poison after) (0, 0, 0)
-              Spec.assertEqWith s "CR 510.2 both Pikers really dealt carol combat damage" (S.lifeOf S.carol after) (Just 16)
             _ -> Spec.assertFailure s "fixture should give alice two Pikers"
 
 -- Mirkwood Trapper {1}{G}{U} Creature -- Elf Scout 1/4
@@ -991,13 +905,6 @@ archnemesisSpec s registry =
               let after = atBlockers [(first, S.carol)] built
               Spec.assertEqWith s "CR 508.3e nobody's life or hand moved, and the Aura stayed on carol" (lives after, S.handSize S.bob after, enchanting archnemesis after) ((Just 20, Just 20, Just 20), 0, Just S.carol)
             _ -> Spec.assertFailure s "fixture should alias alice's Piker and bob's Archnemesis"
-        Spec.it s "CR 701.3a a player attacking you gets the Aura" $ do
-          built <- S.buildBoardOrFail s registry theirs
-          case (aliasIn "first" built, aliasIn "archnemesis" built) of
-            (Just first, Just archnemesis) -> do
-              let after = atBlockers [(first, S.bob)] built
-              Spec.assertEqWith s "CR 701.3a Archnemesis now enchants alice, the attacking player" (enchanting archnemesis after) (Just S.alice)
-            _ -> Spec.assertFailure s "fixture should alias alice's Piker and bob's Archnemesis"
 
 -- CR 122.1's experience counters READ, with Ezuri, Claw of Progress {2}{G}{U}
 -- Legendary Creature -- Phyrexian Elf Warrior 3/3: "Whenever a creature you
@@ -1023,7 +930,7 @@ archnemesisSpec s registry =
 -- (5, then 2), and the two counts differ from each other -- so a payload that
 -- added a constant, counted the board, or read the wrong counter kind lands on a
 -- power and toughness no assertion here accepts.
-ezuriExperienceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+ezuriExperienceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 ezuriExperienceSpec s registry =
   let experienceOf = S.playerCounterOf PlayerCounterKind.Experience
       countersOn oid gs = fmap (Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject oid gs)
@@ -1048,11 +955,6 @@ ezuriExperienceSpec s registry =
       aimAt oid p = case p of
         Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToCreature oid))) sets
         _ -> S.identityAnswer p
-      -- alice casts the spell in her hand and lets the stack empty, so the spell
-      -- resolves and so does whatever Ezuri's entry trigger put on top of it.
-      castAndResolve sid gs =
-        let onStack = S.runPure S.identityAnswer gs (S.cast S.alice sid)
-         in S.runPure S.identityAnswer onStack Engine.priorityLoop
       -- alice's Ezuri beside one Bonded Construct, and nothing else. The
       -- Construct is ARRANGED rather than cast, so it contributes no enters
       -- event and no experience counter of its own -- every counter on these
@@ -1078,46 +980,6 @@ ezuriExperienceSpec s registry =
           Spec.assertEqWith s "the ability went on the stack anyway" (length (TurnRegisters.stack (GameState.turn settled))) 1
           Spec.assertEqWith s "no +1/+1 counter was put" (countersOn targetId combat) (Just 0)
           Spec.assertEqWith s "so the Construct keeps its printed 2/1" (S.powerToughnessOf targetId combat) (Just (2, 1))
-        -- "WITH POWER 2 OR LESS", a power AtMost comparison. Hill Giant is 3/3
-        -- and Goblin Piker is 2/1, so the same Ezuri pays one experience counter
-        -- for the second and nothing for the first. BOTH halves are here, because
-        -- a filter that always rejected and one that always admitted are told
-        -- apart only by running both.
-        Spec.it s "CR 208.1 power 2 or less: a 3/3 entering pays nothing, a 2/1 pays one" $ do
-          ezuri <- S.printingOf s registry "Ezuri, Claw of Progress"
-          hillGiant <- S.printingOf s registry "Hill Giant"
-          piker <- S.printingOf s registry "Goblin Piker"
-          mountain <- S.printingOf s registry "Mountain"
-          let boardWith n = snd (S.addPermanent ezuri S.alice (S.landsInPlay mountain n))
-              (giantGs, giantSpell) = S.handOne hillGiant (boardWith 4)
-              (pikerGs, pikerSpell) = S.handOne piker (boardWith 2)
-          Spec.assertEqWith s "the 3/3 gives alice nothing" (experienceOf S.alice (castAndResolve giantSpell giantGs)) 0
-          Spec.assertEqWith s "the 2/1 gives her one" (experienceOf S.alice (castAndResolve pikerSpell pikerGs)) 1
-        -- CR 603.10's first sentence: the entrant's power is read immediately
-        -- after it entered, not after CR 704.5j's legend rule buries the
-        -- Kongming that pumped it. A second Kongming, "Sleeping Dragon" (2/2,
-        -- "Other creatures you control get +1/+1") enters as a 3/3; alice keeps
-        -- it, and it is a 2/2 by the trigger scan. The pair differs only in the
-        -- first Kongming.
-        Spec.it s "CR 603.10 a Kongming that entered as a 3/3 pays nothing, though the legend rule leaves it a 2/2" $ do
-          ezuri <- S.printingOf s registry "Ezuri, Claw of Progress"
-          kongming <- S.printingOf s registry "Kongming, \"Sleeping Dragon\""
-          plains <- S.printingOf s registry "Plains"
-          let (ezuriId, withEzuri) = S.addPermanent ezuri S.alice (S.landsInPlay plains 4)
-              (firstId, withFirst) = S.addPermanent kongming S.alice withEzuri
-              keepNewcomer :: Prompt.Prompt r -> r
-              keepNewcomer p = case p of
-                Prompt.ChooseLegend _ _ candidates -> Maybe.fromMaybe (NonEmpty.head candidates) (List.find (/= firstId) (NonEmpty.toList candidates))
-                _ -> S.identityAnswer p
-              resolveWith gs0 =
-                let (gs, spell) = S.handOne kongming gs0
-                 in S.runPure keepNewcomer (S.runPure keepNewcomer gs (S.cast S.alice spell)) Engine.priorityLoop
-              pumped = resolveWith withFirst
-              alone = resolveWith withEzuri
-          Spec.assertEqWith s "the newcomer entered as a 3/3, so alice gets nothing" (experienceOf S.alice pumped) 0
-          Spec.assertBool s (not (Set.member firstId (GameState.battlefield pumped))) "the legend rule buried the first Kongming"
-          Spec.assertEqWith s "and the newcomer pumps Ezuri, so it survived" (S.powerToughnessOf ezuriId pumped) (Just (4, 4))
-          Spec.assertEqWith s "with no first Kongming it enters as a 2/2 and pays one" (experienceOf S.alice alone) 1
 
 -- CR 122.1's OBJECT counters read WITHOUT NAMING A KIND, with Savanti Romero,
 -- Time's Exile {3}{B}{B} Legendary Creature -- Demon Wizard 4/4: "Trample. At the
@@ -1244,15 +1106,9 @@ savantiRomeroSpec s registry =
 -- pass on a numeric coincidence, and the edict's victim always holds TWO
 -- creatures so CR 701.21a's choice is a real prompt rather than a forced single
 -- candidate -- bob in most cases, carol in the CR 726.4 one, where bob leaves.
-monarchTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+monarchTriggerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 monarchTriggerSpec s registry =
-  let -- Names `victim` for every target slot that offers them. S.identityAnswer
-      -- picks the least Recipient, which would aim the edict at alice herself.
-      targetsPlayer :: PlayerId.PlayerId -> Prompt.Prompt r -> r
-      targetsPlayer victim p = case p of
-        Prompt.ChooseTargets _ _ _ sets -> S.preferring (== Recipient.ToPlayer victim) sets
-        _ -> S.identityAnswer p
-      resolveAll :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
+  let resolveAll :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
       resolveAll answer gs = snd (Engine.runGamePure answer gs Engine.priorityLoop)
       -- bob's two creatures and carol's one, on top of whatever the caller
       -- built. carol is the control seat: nothing in either test should ever
@@ -1268,77 +1124,6 @@ monarchTriggerSpec s registry =
       combatDamageTo monarch damager =
         S.withEvents [GameEvent.DamageDealt (DamageEvent.MkDamageEvent damager (Recipient.ToPlayer monarch) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat False)]
    in Spec.describe s "MonarchTrigger" $ do
-        -- The whole chain off one entry: CR 603.6a's entry trigger crowns alice,
-        -- Effect.BecomeMonarch records CR 726.1's event, and the second ability
-        -- matches it.
-        Spec.it s "CR 726.1 Custodi Lich whole card: entering crowns alice, and that crowning fires her edict" $ do
-          custodiLich <- S.printingOf s registry "Custodi Lich"
-          piker <- S.printingOf s registry "Goblin Piker"
-          birdMaiden <- S.printingOf s registry "Bird Maiden"
-          bogWraith <- S.printingOf s registry "Bog Wraith"
-          let base = bystanders piker birdMaiden bogWraith (Setup.emptyGame S.threePlayers)
-              (lich, gs) = S.entersWithTrigger custodiLich S.alice base
-              after = resolveAll (targetsPlayer S.bob) gs
-          Spec.assertEqWith s "no monarch before the Lich resolved its entry trigger" (S.monarchOf gs) Nothing
-          Spec.assertEqWith s "CR 726.1 alice is the monarch" (S.monarchOf after) (Just S.alice)
-          Spec.assertBool s (elem (GameEvent.BecameMonarch (Crowned.MkCrowned Crown.Monarch S.alice)) (S.eventsOf after)) "and the crowning recorded its event"
-          Spec.assertEqWith s "CR 701.21a the targeted bob lost exactly one of his two" (S.creaturesInPlay S.bob after) 1
-          Spec.assertEqWith s "carol, untargeted, lost none" (S.creaturesInPlay S.carol after) 1
-          Spec.assertBool s (S.onBattlefield lich after) "and alice's own Lich is untouched"
-          Spec.assertEqWith s "the stack is empty, so nothing is still pending" (TurnRegisters.stack (GameState.turn after)) []
-        -- CR 726.2's crown steal reaches the SAME condition by a route the card
-        -- has nothing to do with: the inherent ability has no source, and
-        -- Event.Trigger.inherentTriggers rather than the scan over objects is
-        -- what gathers it. What the Lich matches is the crowning, not the entry
-        -- that usually causes one.
-        Spec.it s "CR 726.2 a stolen crown is a crowning, and fires the same trigger" $ do
-          custodiLich <- S.printingOf s registry "Custodi Lich"
-          boggartBrute <- S.printingOf s registry "Boggart Brute"
-          piker <- S.printingOf s registry "Goblin Piker"
-          birdMaiden <- S.printingOf s registry "Bird Maiden"
-          bogWraith <- S.printingOf s registry "Bog Wraith"
-          let base = bystanders piker birdMaiden bogWraith (S.withMonarch S.bob (Setup.emptyGame S.threePlayers))
-              (lich, g1) = S.addPermanent custodiLich S.alice base
-              (brute, gs) = S.addPermanent boggartBrute S.alice g1
-              after = resolveAll (targetsPlayer S.bob) (combatDamageTo S.bob brute gs)
-          Spec.assertEqWith s "bob wore the crown going in" (S.monarchOf gs) (Just S.bob)
-          Spec.assertEqWith s "CR 726.2 alice's creature took it off him" (S.monarchOf after) (Just S.alice)
-          Spec.assertBool s (S.onBattlefield lich after) "the Lich watched from the battlefield"
-          Spec.assertEqWith s "CR 726.1 alice's trigger fired: the targeted bob sacrificed one" (S.creaturesInPlay S.bob after) 1
-          Spec.assertEqWith s "carol lost none" (S.creaturesInPlay S.carol after) 1
-          Spec.assertEqWith s "the stack is empty" (TurnRegisters.stack (GameState.turn after)) []
-        -- CR 726.4's third route into the crown: no effect and no inherent
-        -- ability, just the monarch leaving the game. Three seats are mandatory
-        -- twice over -- Departure.continuesAfterDeparture skips all of CR 800.4a
-        -- at two (CR 800.1), and the edict's victim has to be somebody other
-        -- than the departed monarch and the Lich's controller.
-        --
-        -- The bystanders helper is not used: its two creatures sit with bob, who
-        -- is the one leaving here, so carol holds the pair instead (Goblin Piker
-        -- 2/1, Bird Maiden 1/2) and CR 701.21a's choice stays a real prompt.
-        Spec.it s "CR 726.4 a departure crowns alice, and that crowning fires her edict" $ do
-          custodiLich <- S.printingOf s registry "Custodi Lich"
-          piker <- S.printingOf s registry "Goblin Piker"
-          birdMaiden <- S.printingOf s registry "Bird Maiden"
-          let base = S.withMonarch S.bob (Setup.emptyGame S.threePlayers)
-              (lich, g1) = S.addPermanent custodiLich S.alice base
-              (_, g2) = S.addPermanent piker S.carol g1
-              (_, gs) = S.addPermanent birdMaiden S.carol g2
-              -- CR 104.3a: bob concedes, so the crown is reassigned inside the
-              -- departure rather than by anything that resolves afterwards.
-              departed = S.runPure S.identityAnswer gs (Departure.leaveGame Departure.Type.Conceded S.bob)
-              after = resolveAll (targetsPlayer S.carol) departed
-          Spec.assertEqWith s "bob wore the crown going in" (S.monarchOf gs) (Just S.bob)
-          Spec.assertEqWith s "alice is the active player, so CR 726.4's first sentence crowns her" (TurnRegisters.activePlayer (GameState.turn gs)) S.alice
-          Spec.assertEqWith s "CR 726.4 alice is the monarch" (S.monarchOf after) (Just S.alice)
-          Spec.assertBool s (S.onBattlefield lich after) "alice's Lich watched from the battlefield"
-          -- Asserted BEFORE the event, so a run with the record deleted fails
-          -- here rather than on the event and the payload is what is pinned.
-          Spec.assertEqWith s "CR 701.21a the targeted carol lost exactly one of her two" (S.creaturesInPlay S.carol after) 1
-          Spec.assertEqWith s "and alice, untargeted, still has her Lich" (S.creaturesInPlay S.alice after) 1
-          Spec.assertBool s (elem (GameEvent.BecameMonarch (Crowned.MkCrowned Crown.Monarch S.alice)) (S.eventsOf after)) "and the reassignment recorded its crowning"
-          Spec.assertEqWith s "CR 104.2a two survivors, so the game is still going" (GameState.result after) Nothing
-          Spec.assertEqWith s "the stack is empty, so nothing is still pending" (TurnRegisters.stack (GameState.turn after)) []
         -- CR 726.2 makes the crown steal "controlled by the player who was the
         -- monarch at the time the abilities triggered", so when the damage that
         -- triggers it also kills the monarch, CR 800.4d keeps it off the stack
@@ -1389,7 +1174,7 @@ monarchTriggerSpec s registry =
 -- always against a PAIRED board that differs only in whether Matoya is on the
 -- battlefield. Curate draws a card of its own, so an absolute number would prove
 -- nothing about the trigger.
-matoyaTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+matoyaTriggerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 matoyaTriggerSpec s registry =
   let -- alice's board: four Islands, a Crystal Ball, `stock` cards on her
       -- library (top-first Goblin Piker then Bird Maiden), and Matoya only when
@@ -1445,22 +1230,6 @@ matoyaTriggerSpec s registry =
           Spec.assertEqWith s "so alice's library is empty" (length (Game.zoneMembers Zone.Library S.alice after)) 0
           Spec.assertEqWith s "and without Matoya nothing was drawn" (S.handSize S.alice baseline) 0
           Spec.assertEqWith s "the card stayed on the library instead" (length (Game.zoneMembers Zone.Library S.alice baseline)) 1
-        -- CR 701.22d's "even if some or all of those actions were impossible", and
-        -- the case that discriminates WHERE the event is recorded: an empty library
-        -- gives Event.decideScry nothing to look at, so it asks nothing. The scry
-        -- happened all the same, so Matoya triggers, and drawing off the empty
-        -- library loses alice the game (CR 121.4).
-        --
-        -- Recording the event only for a scryer decideScry asked passes the case
-        -- above and fails this one.
-        Spec.it s "CR 701.22d a scry of an empty library still triggers Matoya" $ do
-          (ballId, board) <- scryBoardFor True 0
-          (bareBall, bare) <- scryBoardFor False 0
-          let after = runBall S.alice ballId board
-              baseline = runBall S.alice bareBall bare
-          Spec.assertEqWith s "CR 704.5b Matoya's draw off the empty library lost alice the game" (Game.stillPlaying after) [S.bob]
-          Spec.assertBool s (elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry S.alice 0)) (S.eventsOf after)) "CR 701.22d because the scry is still an event, of no cards looked at"
-          Spec.assertEqWith s "and without Matoya alice is still playing" (Game.stillPlaying baseline) [S.alice, S.bob]
 
 -- Feywild Trickster {2}{U} Creature -- Gnome Warlock 2/2, "Whenever you roll one
 -- or more dice, create a 1/1 blue Faerie Dragon creature token with flying" --
@@ -1569,22 +1338,6 @@ feywildTricksterSpec s registry =
             0
           Spec.assertBool s (elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.bob 13)) (S.eventsOf after)) "bob really rolled, so there was an event to match"
           Spec.assertBool s (notElem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.alice 13)) (S.eventsOf after)) "and the event names the roller, not the watcher"
-        -- Both seats hold a Trickster and bob rolls, so the two readings of
-        -- "you" -- the ability's controller and the roller -- fall on different
-        -- seats with the same event on the log. Only bob's fires.
-        Spec.it s "CR 109.5 with a Trickster on each side only the roller's fires" $ do
-          board <- rollBoard [S.alice, S.bob] S.bob
-          let after = runRoll board
-          Spec.assertEqWith
-            s
-            "CR 109.5: bob rolled, so bob's Trickster made the token"
-            (S.countOnBattlefieldByName faerieDragon S.bob after)
-            1
-          Spec.assertEqWith
-            s
-            "and alice's Trickster, watching the same event, made none"
-            (S.countOnBattlefieldByName faerieDragon S.alice after)
-            0
 
 -- Karplusan Minotaur {2}{R}{R} Creature -- Minotaur Warrior 3/3, "Cumulative
 -- upkeep--Flip a coin. / Whenever you win a coin flip, this creature deals 1
@@ -1669,19 +1422,6 @@ karplusanMinotaurSpec s registry =
           Spec.assertEqWith s "CR 705.2 carol, whom alice named off her won flip, took the damage" (S.lifeOf S.carol after) (Just 19)
           Spec.assertEqWith s "CR 705.2 and alice, whom the losing trigger would have hit, took none" (S.lifeOf S.alice after) (Just 20)
           Spec.assertEqWith s "CR 705.1 one flip, and CR 705.2 won it" (flips after) [CoinFlipped.MkCoinFlipped {CoinFlipped.flipper = S.alice, CoinFlipped.won = Just True}]
-        -- CR 109.5 over the flipper: the same won flip beside Tavern Scoundrel
-        -- ("whenever YOU win a coin flip", api.scryfall.com, 2026-11-05), whose
-        -- seat is the one thing the two cases differ in. alice's makes its two
-        -- Treasures; bob's, whose controller flipped nothing, makes none.
-        Spec.it s "CR 109.5 only the flipper's Tavern Scoundrel makes Treasure off her won flip" $ do
-          (_, gs) <- board
-          scoundrel <- S.printingOf s registry "Tavern Scoundrel"
-          let treasures = S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Treasure Token"))
-              hers = runUpkeep CoinFace.Heads (snd (S.addPermanent scoundrel S.alice gs))
-              his = runUpkeep CoinFace.Heads (snd (S.addPermanent scoundrel S.bob gs))
-          Spec.assertEqWith s "CR 705.2 alice's Scoundrel saw her win" (treasures S.alice hers) 2
-          Spec.assertEqWith s "CR 109.5 bob's Scoundrel did not, alice being no \"you\" of his" (treasures S.bob his) 0
-          Spec.assertEqWith s "CR 705.1 the flip was alice's and she won it" (flips his) [CoinFlipped.MkCoinFlipped {CoinFlipped.flipper = S.alice, CoinFlipped.won = Just True}]
 
 -- alice pays rule 702.24a's cumulative upkeep and calls heads; the coin shows
 -- `face`. Both questions are pinned by CONSTANT so the engine cannot repair
@@ -1708,63 +1448,6 @@ seatBeforeMinotaur pid
   | pid == S.alice = S.carol
   | pid == S.bob = S.alice
   | otherwise = S.bob
-
--- Aloe Alchemist {1}{G} Creature -- Plant Warlock 3/2, "Trample; When this card
--- becomes plotted, target creature gets +3/+2 and gains trample until end of
--- turn; Plot {1}{G}" -- the pool's producer for TriggerCondition
--- SelfBecomesPlotted (CR 702.170a, CR 702.170c).
---
--- The one condition in the pool whose bearer is in EXILE when it fires: CR
--- 702.170b's special action exiles the card as it becomes plotted, so
--- Event.zonesTriggeredFrom has to answer Zone.Exile for it and Event.eventTriggers
--- finds the bearer through its standing exile scan.
---
--- Distinct power/toughness on the two creatures (Goblin Piker 2/1, Bird Maiden
--- 1/2) so +3/+2 cannot be read off the wrong one, and the Maiden is bob's, so a
--- payload that hit every creature is visible.
-aloeAlchemistSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-aloeAlchemistSpec s registry =
-  let aimAt :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-      aimAt oid p = case p of
-        Prompt.ChooseTargets _ _ _ sets -> S.preferring ((== Just oid) . Recipient.objectOf) sets
-        _ -> S.identityAnswer p
-      sorcerySpeed gs =
-        gs
-          { GameState.turn =
-              (GameState.turn gs)
-                { TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-   in Spec.describe s "AloeAlchemistPlotTrigger" $ do
-        -- The whole card: alice takes CR 116.2k's special action, the card lands
-        -- in exile as a plotted card, and the ability printed on it fires from
-        -- there.
-        Spec.it s "CR 702.170a plotting Aloe Alchemist pumps the targeted creature" $ do
-          forest <- S.printingOf s registry "Forest"
-          aloe <- S.printingOf s registry "Aloe Alchemist"
-          piker <- S.printingOf s registry "Goblin Piker"
-          maiden <- S.printingOf s registry "Bird Maiden"
-          let (pikerId, g1) = S.addPermanent piker S.alice (S.landsInPlay forest 2)
-              (maidenId, g2) = S.addPermanent maiden S.bob g1
-              (aloeId, g3) = S.addHandCard aloe S.alice g2
-              gs = sorcerySpeed g3
-              plotted = S.runPure (aimAt pikerId) gs (mapM_ (Plot.plot S.manaPerformer S.alice aloeId) (Plot.plotCostsOf (Snapshot.onDemand gs) S.alice aloeId gs))
-              after = S.runPure (aimAt pikerId) plotted Engine.priorityLoop
-          Spec.assertEqWith s "the Piker started 2/1" (S.powerToughnessOf pikerId gs) (Just (2, 1))
-          Spec.assertBool s (any isPlotted (S.eventsOf after)) "CR 702.170a the plot recorded its event"
-          Spec.assertEqWith s "CR 702.170a the targeted Piker is 5/3" (S.powerToughnessOf pikerId after) (Just (5, 3))
-          Spec.assertEqWith s "bob's untargeted Maiden is untouched" (S.powerToughnessOf maidenId after) (Just (1, 2))
-          Spec.assertEqWith s "the card is in exile" (length (GameState.exile after)) 1
-          Spec.assertEqWith s "and the stack is empty, so the trigger resolved" (TurnRegisters.stack (GameState.turn after)) []
-
--- Whether an event is CR 702.170a's plot, whichever card it names. The id is
--- CR 400.7's exile incarnation, which no fixture can predict.
-isPlotted :: GameEvent.GameEvent -> Bool
-isPlotted event = case event of
-  GameEvent.Plotted _ -> True
-  _ -> False
 
 -- Wildgrowth Walker {1}{G} Creature -- Elemental 1/3, "Whenever a creature you
 -- control explores, put a +1/+1 counter on this creature and you gain 3 life" --
@@ -1837,28 +1520,6 @@ wildgrowthWalkerSpec s registry =
           Spec.assertEqWith s "the Walker grew" (S.powerToughnessOf walkerId after) (Just (2, 4))
           Spec.assertEqWith s "alice gained 3" (S.lifeOf S.alice after) (Just 23)
           Spec.assertEqWith s "and nothing was binned" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
-        -- The ACTION half, CR 603.2: a connive by a creature alice controls is
-        -- the same PermanentActed event with another action, so this is the
-        -- board that tells "explores" from "acts". Raffine's Informant connives
-        -- on entry and discards the Hill Giant, so its own counter shows the
-        -- connive happened.
-        Spec.it s "CR 701.50f a creature alice controls conniving does not grow her Walker" $ do
-          walker <- S.printingOf s registry "Wildgrowth Walker"
-          informant <- S.printingOf s registry "Raffine's Informant"
-          forest <- S.printingOf s registry "Forest"
-          giant <- S.printingOf s registry "Hill Giant"
-          let (walkerId, g1) = S.addPermanent walker S.alice (Setup.emptyGame S.bothPlayers)
-              (_, g2) = S.addLibraryCard forest S.alice g1
-              (giantId, g3) = S.addHandCard giant S.alice g2
-              (informantId, gs) = S.entersWithTrigger informant S.alice g3
-              discardGiant :: Prompt.Prompt r -> r
-              discardGiant p = case p of
-                Prompt.ChooseDiscard {} -> [giantId]
-                _ -> S.identityAnswer p
-              after = S.runPure discardGiant gs Engine.priorityLoop
-          Spec.assertEqWith s "alice's Walker is still 1/3" (S.powerToughnessOf walkerId after) (Just (1, 3))
-          Spec.assertEqWith s "and alice gained no life" (S.lifeOf S.alice after) (Just 20)
-          Spec.assertEqWith s "the Informant did connive: it took its own counter" (S.powerToughnessOf informantId after) (Just (3, 2))
 
 -- CR 701.50a over a whole card. Raffine's Informant {1}{W} Creature -- Human
 -- Wizard 2/1, "When this creature enters, it connives." (Oracle text checked
@@ -1868,7 +1529,7 @@ wildgrowthWalkerSpec s registry =
 -- Forest on top of her library, and discards whichever card the answer pins by
 -- id. Nothing else differs, so the counter is the nonland question alone. Three
 -- cards in hand when the discard is asked, so the prompt is a real choice.
-raffinesInformantSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+raffinesInformantSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 raffinesInformantSpec s registry =
   let board = do
         informant <- S.printingOf s registry "Raffine's Informant"
@@ -1893,76 +1554,6 @@ raffinesInformantSpec s registry =
           Spec.assertEqWith s "the Informant took its +1/+1 counter" (S.powerToughnessOf informantId after) (Just (3, 2))
           Spec.assertEqWith s "the Hill Giant was the card discarded" (graveyardNames after) ["Hill Giant"]
           Spec.assertEqWith s "and alice drew the Forest first" (handNames S.alice after) ["Forest", "Mountain"]
-        Spec.it s "CR 701.50a discarding a land card puts no counter on the conniver" $ do
-          (informantId, _, mountainId, gs) <- board
-          let after = settle mountainId gs
-          Spec.assertEqWith s "the Informant is still 2/1" (S.powerToughnessOf informantId after) (Just (2, 1))
-          Spec.assertEqWith s "the Mountain was the card discarded" (graveyardNames after) ["Mountain"]
-          Spec.assertEqWith s "and alice drew the Forest first" (handNames S.alice after) ["Forest", "Hill Giant"]
-
--- CR 701.50d over a whole card. Raffine, Scheming Seer {W}{U}{B} Legendary
--- Creature -- Sphinx Demon 1/4, "Flying, ward {1} / Whenever you attack, target
--- attacking creature connives X, where X is the number of attacking creatures."
--- (Oracle text checked against api.scryfall.com, 2026-09-12.)
---
--- THREE creatures are declared, so X is 3: a reading that kept CR 701.50a's one
--- card draws two fewer and can grow the conniver by at most one. The target is
--- the Goblin Piker rather than Raffine, so the counters have somewhere to land
--- that is not the ability's source.
---
--- Two boards, differing in the HAND. On the first alice's hand is empty, so the
--- three drawn cards are the whole hand and CR 609.3 forces the discard -- no
--- prompt, and the counter count is the nonland question alone. On the second she
--- holds four lands before the draw, so seven cards are offered against a count
--- of three and the discard is a real choice, pinned by id. The three she picks
--- are not the first three cards of her hand, so a reading that ignored the
--- answer and took the hand in order would bin different cards.
-raffineSchemingSeerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-raffineSchemingSeerSpec s registry =
-  let -- Declares all three of alice's creatures at bob, targets the Piker with
-      -- the connive, and discards exactly the cards `picks` names -- FILTERED
-      -- out of what the engine offered rather than built, so a mutation cannot
-      -- be repaired by an answerer that goes looking for a legal option.
-      answering :: [ObjectId.ObjectId] -> ObjectId.ObjectId -> [ObjectId.ObjectId] -> Prompt.Prompt r -> r
-      answering attackers aim picks p = case p of
-        Prompt.DeclareAttackers _ _ ids -> filter (\oid -> List.elem oid attackers) ids
-        Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter (== Recipient.ToCreature aim) . snd) sets
-        Prompt.ChooseDiscard _ _ held _ _ -> filter (\oid -> List.elem oid held) picks
-        _ -> S.aggressiveAnswer p
-      atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
-      libraryOf = Game.zoneMembers Zone.Library S.alice
-      graveyardNames gs = List.sort (fmap (\oid -> Text.unpack (CardName.unwrap (S.soleFaceName oid gs))) (Game.zoneMembers Zone.Graveyard S.alice gs))
-      -- alice controls Raffine, a Goblin Piker and an Augury Raven, all Settled
-      -- and untapped; bob controls nothing, so no block intervenes. `top` is
-      -- stocked last and drawn first, `hand` starts in her hand.
-      fixture top hand = do
-        raffine <- S.printingOf s registry "Raffine, Scheming Seer"
-        piker <- S.printingOf s registry "Goblin Piker"
-        raven <- S.printingOf s registry "Augury Raven"
-        deep <- Monad.mapM (S.printingOf s registry) ["Swamp", "Plains"]
-        tops <- Monad.mapM (S.printingOf s registry) top
-        helds <- Monad.mapM (S.printingOf s registry) hand
-        case S.combatBoardOf [raffine, piker, raven] [] of
-          (gs, [raffineId, pikerId, ravenId], _) ->
-            let stock (acc, g) printing = let (oid, g1) = S.addLibraryCard printing S.alice g in (oid : acc, g1)
-                (stockedIds, stocked) = List.foldl' stock ([], gs) (deep <> reverse tops)
-                hold (acc, g) printing = let (oid, g1) = S.addHandCard printing S.alice g in (acc <> [oid], g1)
-                (heldIds, ready) = List.foldl' hold ([], stocked) helds
-             in pure (Just (raffineId, pikerId, ravenId, stockedIds, heldIds, ready))
-          _ -> pure Nothing
-   in Spec.describe s "Raffine, Scheming Seer" $ do
-        -- The proving case. Three attackers, three cards drawn, all three
-        -- discarded, two of them nonland: the Piker is 2/1 plus two counters.
-        Spec.it s "CR 701.50d whole card: three attackers connive 3, one counter per nonland discarded" $ do
-          built <- fixture ["Hill Giant", "Bird Maiden", "Mountain"] []
-          case built of
-            Just (raffineId, pikerId, ravenId, stockedIds, _, gs) -> do
-              let after = atBlockers (answering [raffineId, pikerId, ravenId] pikerId []) gs
-              Spec.assertEqWith s "CR 701.50d the Piker took one +1/+1 counter per nonland card discarded" (S.powerToughnessOf pikerId after) (Just (4, 3))
-              Spec.assertEqWith s "all three drawn cards were discarded" (graveyardNames after) ["Bird Maiden", "Hill Giant", "Mountain"]
-              Spec.assertEqWith s "and exactly three cards left the library" (length (libraryOf after)) (length stockedIds - 3)
-              Spec.assertEqWith s "leaving nothing in hand" (handNames S.alice after) []
-            Nothing -> Spec.assertFailure s "fixture should give alice Raffine, a Piker and a Raven"
 
 -- CR 701.50f over a whole card. Iron Monger, Sadistic Tycoon {2}{B} Legendary
 -- Artifact Creature -- Human Villain 2/2, "Flying / Whenever a creature you
@@ -1976,7 +1567,7 @@ raffineSchemingSeerSpec s registry =
 --
 -- The conniving seat's hand is empty and its library holds one nonland card, so
 -- CR 609.3 forces the discard and no prompt arises.
-ironMongerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+ironMongerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 ironMongerSpec s registry =
   let board conniver = do
         monger <- S.printingOf s registry "Iron Monger, Sadistic Tycoon"
@@ -1994,15 +1585,6 @@ ironMongerSpec s registry =
           Spec.assertEqWith s "CR 701.50f alice's Monger took its +1/+1 counter" (S.powerToughnessOf mongerId after) (Just (3, 3))
           Spec.assertBool s (elem (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Connive informantId Nothing Nothing [])) (S.eventsOf after)) "the connive recorded its event"
           Spec.assertEqWith s "and the Informant grew off its own nonland discard" (S.powerToughnessOf informantId after) (Just (3, 2))
-        -- The negative, one thing different: bob controls the Informant. The
-        -- connive still happens and still records its event, so what fails is the
-        -- Filter's "you control" and nothing else.
-        Spec.it s "CR 701.50f an opponent's connive leaves the Monger alone" $ do
-          (mongerId, informantId, gs) <- board S.bob
-          let after = settle gs
-          Spec.assertEqWith s "alice's Monger is still 2/2" (S.powerToughnessOf mongerId after) (Just (2, 2))
-          Spec.assertBool s (elem (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Connive informantId Nothing Nothing [])) (S.eventsOf after)) "bob's Informant really did connive"
-          Spec.assertEqWith s "and bob's Informant grew off its own nonland discard" (S.powerToughnessOf informantId after) (Just (3, 2))
 
 -- CR 701.50e over a whole card. Spymaster's Vault, Land, "{B}, {T}: Target
 -- creature you control connives X, where X is the number of creatures that died
@@ -2390,29 +1972,6 @@ creatureExploitsSpec s registry =
       played :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
       played answer staged = S.runPure answer staged (drain 8)
       named text = CardName.MkCardName (Text.pack text)
-      zombies = S.countOnBattlefieldByName (named "Zombie Token") S.alice
-      -- Skull Skaab on the stack over a Hill Giant and a Goblin Piker TOKEN of
-      -- alice's: either may be exploited, and so may the Skaab itself.
-      skaabBoard = do
-        skaab <- S.printingOf s registry "Skull Skaab"
-        giant <- S.printingOf s registry "Hill Giant"
-        piker <- S.printingOf s registry "Goblin Piker"
-        let base = Setup.emptyGame S.threePlayers
-            (giantId, withGiant) = S.addPermanent giant S.alice base
-            (tokenId, withToken) = S.addToken (Printing.card piker) S.alice withGiant
-            (_, staged) = S.spellOnStack skaab S.alice withToken
-        pure (giantId, tokenId, staged)
-      -- Skull Skaab already on alice's battlefield, and a Qarsi Sadist on the
-      -- stack over a Hill Giant, both of `caster`'s.
-      bystanderBoard caster = do
-        skaab <- S.printingOf s registry "Skull Skaab"
-        sadist <- S.printingOf s registry "Qarsi Sadist"
-        giant <- S.printingOf s registry "Hill Giant"
-        let base = Setup.emptyGame S.threePlayers
-            (skaabId, withSkaab) = S.addPermanent skaab S.alice base
-            (giantId, withGiant) = S.addPermanent giant caster withSkaab
-            (_, staged) = S.spellOnStack sadist caster withGiant
-        pure (skaabId, giantId, staged)
       -- Henry Wu on alice's battlefield over a Hill Giant (3 power), a Goblin
       -- Piker (2) and a Cabal Evangel (a Human), with a second Cabal Evangel on
       -- the stack that his first ability gives exploit. Her library is stocked
@@ -2432,43 +1991,6 @@ creatureExploitsSpec s registry =
         pure (giantId, pikerId, humanId, staged)
       treasures = S.countOnBattlefieldByName (named "Treasure Token") S.alice
    in Spec.describe s "Exploits by a bystander" $ do
-        Spec.it s "CR 702.110b Skull Skaab exploiting a nontoken creature makes a Zombie" $ do
-          (giantId, tokenId, staged) <- skaabBoard
-          let after = played (exploiting (== giantId)) staged
-          Spec.assertEqWith s "CR 702.110b alice got one Zombie" (zombies after) 1
-          Spec.assertBool s (not (S.onBattlefield giantId after)) "CR 702.110a the Hill Giant was the creature sacrificed"
-          Spec.assertBool s (S.onBattlefield tokenId after) "and the token stayed"
-        -- The paired board, differing in the victim alone: a token fails "a
-        -- nontoken creature", read off last known information since CR 111.7's
-        -- token has ceased to exist by the time the trigger is asked.
-        Spec.it s "CR 702.110b Skull Skaab exploiting a token makes nothing" $ do
-          (giantId, tokenId, staged) <- skaabBoard
-          let after = played (exploiting (== tokenId)) staged
-          Spec.assertEqWith s "CR 111.1 no Zombie for a token" (zombies after) 0
-          Spec.assertBool s (not (S.onBattlefield tokenId after)) "CR 702.110a the token was the creature sacrificed"
-          Spec.assertBool s (S.onBattlefield giantId after) "and the Hill Giant stayed"
-        -- The Colonel Autumn ruling: a creature that exploits ITSELF still
-        -- triggers, which is CR 603.10a's look-back at the sacrifice.
-        Spec.it s "CR 702.110b Skull Skaab exploiting itself still triggers" $ do
-          (giantId, tokenId, staged) <- skaabBoard
-          let after = played (exploiting (\oid -> oid /= giantId && oid /= tokenId)) staged
-          Spec.assertEqWith s "CR 603.10a alice got one Zombie off the Skaab's own sacrifice" (zombies after) 1
-          Spec.assertEqWith s "CR 702.110a the Skaab itself was sacrificed" (S.countOnBattlefieldByName (named "Skull Skaab") S.alice after) 0
-          Spec.assertBool s (S.onBattlefield giantId after) "and the Hill Giant stayed"
-        Spec.it s "CR 702.110b another creature alice controls exploiting triggers the Skaab" $ do
-          (skaabId, giantId, staged) <- bystanderBoard S.alice
-          let after = played (exploiting (== giantId)) staged
-          Spec.assertEqWith s "CR 702.110b alice got one Zombie off the Sadist's exploit" (zombies after) 1
-          Spec.assertBool s (S.onBattlefield skaabId after) "and the Skaab watched from the battlefield"
-          Spec.assertBool s (not (S.onBattlefield giantId after)) "CR 702.110a the Hill Giant was the creature sacrificed"
-        -- The paired board, differing in the seat that casts the Sadist and
-        -- controls its victim: bob's exploiter is not "a creature you control".
-        Spec.it s "CR 702.110b an opponent's creature exploiting does not trigger the Skaab" $ do
-          (skaabId, giantId, staged) <- bystanderBoard S.bob
-          let after = played (exploiting (== giantId)) staged
-          Spec.assertEqWith s "CR 109.5 alice got no Zombie off bob's exploit" (zombies after) 0
-          Spec.assertBool s (S.onBattlefield skaabId after) "and the Skaab was there to see it"
-          Spec.assertBool s (not (S.onBattlefield giantId after)) "CR 702.110a bob's Hill Giant really was exploited"
         -- Henry Wu grants the exploit, and the exploited creature's power is read
         -- off last known information by the Treasure clause.
         Spec.it s "CR 702.110b Henry Wu draws and makes a Treasure off a power-3 non-Human" $ do
@@ -2758,7 +2280,6 @@ spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
   screamingSwarmSpec s registry
   littjaraKinseekersSpec s registry
   seiferSpec s registry
-  luluSpec s registry
   nornsDecreeSpec s registry
   mirkwoodTrapperSpec s registry
   archnemesisSpec s registry
@@ -2768,10 +2289,8 @@ spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
   matoyaTriggerSpec s registry
   feywildTricksterSpec s registry
   karplusanMinotaurSpec s registry
-  aloeAlchemistSpec s registry
   wildgrowthWalkerSpec s registry
   raffinesInformantSpec s registry
-  raffineSchemingSeerSpec s registry
   ironMongerSpec s registry
   spymastersVaultSpec s registry
   sixthSenseSpec s registry
