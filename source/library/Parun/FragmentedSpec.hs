@@ -27,11 +27,9 @@
 --
 -- The cases that drive a whole game through a loop on a printed card (Grim Poppet,
 -- Freed from the Real, Fatestitcher, Mist Dragon, Blinking Spirit) are the
--- scenarios under data/scenarios/fragmented. A scenario cannot read why a move
--- was undone (Bookkeeping.undone, Undoing.RepeatedLoop): no check kind or View
--- names it. The Animate Dead loop stays here: a scenario's Viscera Seer
--- activation after the Auramancer returns asks no ChooseSacrifices and sacrifices
--- the Seer itself, so the lap cannot be scripted there.
+-- scenarios under data/scenarios/fragmented, the Animate Dead loop among them.
+-- A scenario cannot read why a move was undone (Bookkeeping.undone,
+-- Undoing.RepeatedLoop): no check kind or View names it.
 --
 -- Two seats, so alice -- active, and involved -- is the named player by
 -- construction. The answerer is test-local: it sequences two players through
@@ -55,7 +53,6 @@ import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Fragmented as Fragmented
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Setup as Setup
-import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Word64 as Word64
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
@@ -101,7 +98,6 @@ import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.StateDigest as StateDigest
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
-import qualified Parun.Types.Undoing as Undoing
 import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -306,19 +302,6 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
     -- the log the loop writes, though the card spells only the keyword. So
     -- the answerer's budget is what stops alice.
     Spec.assertEqWith s "CR 733.3 Bloodrage Vampire keeps every attempt" (pingAttempts sorcerer collar rouser vampire) (replicate budget True)
-
-  Spec.it s "a loop through an entry-link reader recurs once the entrant has left" $ do
-    animate <- S.printingOf s registry "Animate Dead"
-    auramancer <- S.printingOf s registry "Auramancer"
-    seer <- S.printingOf s registry "Viscera Seer"
-    omniscience <- S.printingOf s registry "Omniscience"
-    -- alice casts one Animate Dead free under Omniscience on her Auramancer,
-    -- which returns her other Animate Dead to her hand, and sacrifices the
-    -- Auramancer to her Viscera Seer, and so on. Each lap links an Auramancer that then
-    -- leaves (CR 400.7, 607.2c), and Animate Dead's own enchant rows (CR
-    -- 611.2c) stay behind naming an Aura that left, which no card can read, so
-    -- the laps recur and her third sacrifice is refused.
-    Spec.assertEqWith s "CR 733.3 alice's repeated action is refused" (reanimateAttempts animate auramancer seer omniscience) (replicate 5 Nothing <> [Just Undoing.RepeatedLoop])
 
   Spec.it s "a state's fingerprint ignores its ids and stamps, and alike objects do not cancel" $ do
     island <- S.printingOf s registry "Island"
@@ -577,58 +560,3 @@ losesFrom spearId action = case action of
             )
         )
   _ -> False
-
--- alice, under Omniscience with a Viscera Seer and an empty library, holds an
--- Animate Dead, and her graveyard holds another and an Auramancer. She casts
--- an Animate Dead whenever she can, sacrifices the Auramancer to the Seer
--- otherwise, and accepts the Auramancer's return, `reanimateBudget` times.
--- Answers, for each attempt, why it was undone, if it was.
-reanimateAttempts :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> [Maybe Undoing.Undoing]
-reanimateAttempts animate auramancer seer omniscience =
-  let (_, gs1) = S.addPermanent omniscience S.alice (Setup.emptyGame S.bothPlayers)
-      (seerId, gs2) = S.addPermanent seer S.alice gs1
-      (_, gs3) = S.addHandCard animate S.alice gs2
-      (_, gs4) = S.addGraveyardCard animate S.alice gs3
-      (_, gs5) = S.addGraveyardCard auramancer S.alice gs4
-      ((_, _), (_, _, made)) = State.runState (Engine.runGameAsked (reanimating seerId) (inMain gs5) Engine.priorityLoop) (reanimateBudget, False, [])
-   in made
-
--- Three laps: the third's sacrifice returns the game to the state the second's
--- left.
-reanimateBudget :: Int
-reanimateBudget = 6
-
--- The attempts alice has left, whether she has just made one, and how each
--- so far ended.
-type Reanimating = (Int, Bool, [Maybe Undoing.Undoing])
-
-reanimating :: ObjectId.ObjectId -> Asked.Asked GameState.GameState r -> State.State Reanimating r
-reanimating seerId asked =
-  let casts action = case action of
-        Action.Cast {} -> True
-        _ -> False
-   in case Asked.prompt asked of
-        Prompt.ChooseAction _ pid actions | pid == S.alice -> do
-          (left, attempted, made) <- State.get
-          let gs = Asked.game asked
-              stacked = not (null (TurnRegisters.stack (GameState.turn gs)))
-              recorded = if attempted then made <> [undoneFor gs] else made
-              cast = List.find casts actions
-              -- Only with the Auramancer, and its Aura, beside the Seer.
-              sacrifice = if length (GameState.battlefield gs) > 2 then List.find (activates seerId) actions else Nothing
-          case Foldable.asum [cast, sacrifice] of
-            Just action | not stacked && left > 0 -> do
-              State.put (left - 1, True, recorded)
-              pure action
-            _ -> do
-              State.put (left, False, recorded)
-              pure Action.Pass
-        Prompt.ChooseAction {} -> pure Action.Pass
-        Prompt.ChooseSacrifices _ _ _ candidates n _ -> pure (Set.fromList (take (Natural.toIntSaturating n) (filter (/= seerId) candidates)))
-        Prompt.ChooseOptional {} -> pure OptionalDecision.Exercises
-        prompt -> pure (S.identityAnswer prompt)
-
--- Why alice's last action was undone, as her view of the game says
--- (Bookkeeping.undone).
-undoneFor :: GameState.GameState -> Maybe Undoing.Undoing
-undoneFor = Map.lookup S.alice . (Bookkeeping.undone . GameState.bookkeeping)
