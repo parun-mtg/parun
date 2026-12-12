@@ -173,8 +173,9 @@ exhumeCase s registry = do
 -- green Forest Dryad LAND creature token.
 --
 -- Both cards carry their whole text box. The Willow's third sentence, which adds
--- mana when a land creature is tapped, is proved in Parun.ManaSpec's "Autumn
--- Willow, Harmony" group and adds nothing here, no land creature being tapped
+-- mana when a land creature is tapped, is proved by the scenario
+-- mana/cr-106-12a-tapping-alice-s-own-land-creature-for-mana-adds-the-willow-s-additional-g
+-- and adds nothing here, no land creature being tapped
 -- for mana. Worms of the Earth's each-upkeep offer is
 -- Parun.ResolveSpec's "an either-or announced by each player" group.
 tokenCase :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
