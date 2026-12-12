@@ -72,6 +72,27 @@ spec s = Spec.describe s "Parun.Codec.CostModifier" $ do
       s
       (Either.isLeft (Codec.decode CostModifier.codec =<< Common.parse (Text.pack "{\"subject\":{\"type\":\"Spells\"},\"matching\":{\"type\":\"IsSource\"},\"perEach\":{\"type\":\"CommanderCasts\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"change\":{\"type\":\"AtLeast\",\"value\":3}}")))
       "expected a decode failure"
+  -- Unprinted: a floor on anything but every spell it matches, so refused.
+  Spec.it s "refuses a floor on an activation" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode CostModifier.codec =<< Common.parse (Text.pack "{\"subject\":{\"type\":\"Activations\",\"value\":{}},\"matching\":{\"type\":\"And\",\"value\":[]},\"change\":{\"type\":\"AtLeast\",\"value\":3}}")))
+      "expected a decode failure"
+  Spec.it s "refuses a floor on a special action" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode CostModifier.codec =<< Common.parse (Text.pack "{\"subject\":{\"type\":\"SpecialActions\",\"value\":{\"type\":\"Unlock\"}},\"matching\":{\"type\":\"And\",\"value\":[]},\"change\":{\"type\":\"AtLeast\",\"value\":3}}")))
+      "expected a decode failure"
+  Spec.it s "refuses a floor beside a target criterion" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode CostModifier.codec =<< Common.parse (Text.pack "{\"subject\":{\"type\":\"Spells\"},\"matching\":{\"type\":\"And\",\"value\":[]},\"whichTargets\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"change\":{\"type\":\"AtLeast\",\"value\":3}}")))
+      "expected a decode failure"
+  Spec.it s "refuses a floor beside an ordinal" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode CostModifier.codec =<< Common.parse (Text.pack "{\"subject\":{\"type\":\"Spells\"},\"matching\":{\"type\":\"And\",\"value\":[]},\"onlyNth\":{\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"ordinal\":2},\"change\":{\"type\":\"AtLeast\",\"value\":3}}")))
+      "expected a decode failure"
   Spec.it s "refuses countedAgainst beside no perEach" $
     Spec.assertBool
       s
