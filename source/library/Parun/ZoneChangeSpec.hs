@@ -1412,7 +1412,6 @@ randomDiscardProcessSpec s registry = Spec.describe s "CR 701.9b random discards
     (pikerPower, _, handLeft, _) <- rites 5
     Spec.assertEqWith s "the Piker gets +3/+0" pikerPower (Just 5)
     Spec.assertEqWith s "alice's hand is empty" handLeft 0
-    Spec.assertEqWith s "alice keeps all three cards" handLeft 3
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
