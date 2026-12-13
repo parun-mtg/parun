@@ -88,7 +88,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 608.2f a returned Aura cannot enchant a permanent returned beside it (master first)",
-  "note": "Replenish returns Master of the Feast, a creature, together with Unholy Strength (enchant creature), with no other creature on the battlefield. The return is one event (CR 608.2f), so the Aura finds no host, nobody is asked and it stays in the graveyard; the graveyard order changes nothing. Historian's Boon makes a Soldier per other nontoken enchantment alice's side puts onto the battlefield, so an Aura that entered and was then buried by CR 704.5m would add a Soldier; one that never entered makes none.",
+  "note": "Replenish returns Master of the Feast, a creature, together with Unholy Strength (enchant creature), with no other creature on the battlefield. The return is one event (CR 608.2f), so the Aura finds no host, nobody is asked and it stays in the graveyard; the graveyard order changes nothing. Historian's Boon makes a Soldier per other nontoken enchantment that enters under alice's control, so an Aura that entered and was then buried by CR 704.5m would add a Soldier; only Master of the Feast, an enchantment creature that really enters, makes one.",
   "timeline": [
     {
       "do": {
@@ -161,7 +161,7 @@
       "check": {
         "Count": {
           "card": "Soldier Token",
-          "count": 0,
+          "count": 1,
           "player": "alice",
           "zone": "Battlefield"
         }

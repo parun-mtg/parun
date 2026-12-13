@@ -18,7 +18,7 @@
             "label": "march"
           },
           {
-            "card": "Bonesplitter",
+            "card": "Enormous Energy Blade",
             "label": "bone"
           }
         ],
@@ -80,7 +80,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 301.5c: under March of the Machines Brass Squire cannot attach an Equipment that is a creature",
-  "note": "March makes alice's Bonesplitter an artifact creature (CR 301.5c: an Equipment that's a creature can't equip a creature), so the Squire's attachment does nothing: the Bonesplitter stays unattached while the Squire still taps for its cost.",
+  "note": "March makes alice's Enormous Energy Blade an artifact creature (CR 301.5c: an Equipment that's a creature can't equip a creature), so the Squire's attachment does nothing: the Blade stays unattached and its \"becomes attached\" trigger never goes on the stack, while the Squire still taps for its cost.",
   "timeline": [
     {
       "do": {
@@ -133,9 +133,20 @@
     {
       "check": {
         "PowerToughness": {
-          "object": "Bonesplitter",
-          "power": 1,
-          "toughness": 1
+          "object": "Enormous Energy Blade",
+          "power": 3,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
         }
       },
       "player": "alice",
