@@ -1,0 +1,84 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "swamp1"
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp2"
+          },
+          {
+            "card": "Reassembling Skeleton",
+            "label": "bfskel",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Reassembling Skeleton",
+            "label": "gyskel"
+          }
+        ],
+        "library": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 113.6m the Skeleton's ability is offered from the graveyard, on its effect's word alone",
+  "note": "The ability's cost is mana alone, so only what it does (return this card from your graveyard) puts it in that zone: $gyskel is offered and the twin on the battlefield, same two Swamps, is not.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Activate $gyskel",
+            "ActivateManaAbility $swamp1",
+            "ActivateManaAbility $swamp2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
