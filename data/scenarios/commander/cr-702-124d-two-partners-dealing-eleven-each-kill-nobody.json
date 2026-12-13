@@ -1,0 +1,249 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Rograkh, Son of Rohgahh",
+            "commander": true,
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 13
+              }
+            ],
+            "label": "rograkh",
+            "ready": true
+          },
+          {
+            "card": "Akiri, Line-Slinger",
+            "commander": true,
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 11
+              }
+            ],
+            "label": "akiri",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Savannah Lions",
+            "label": "lion1",
+            "ready": true
+          },
+          {
+            "card": "Savannah Lions",
+            "label": "lion2",
+            "ready": true
+          },
+          {
+            "card": "Savannah Lions",
+            "label": "lion3",
+            "ready": true
+          },
+          {
+            "card": "Savannah Lions",
+            "label": "lion4",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 40,
+        "name": "bob"
+      }
+    ],
+    "step": "DeclareAttackers"
+  },
+  "description": "CR 702.124d: two partner commanders dealing eleven combat damage each kill nobody, since CR 903.10a counts each commander separately; Rograkh's second eleven reaches 22 and bob loses",
+  "final": [
+    {
+      "Life": {
+        "life": 7,
+        "player": "bob"
+      }
+    },
+    {
+      "View": {
+        "is": {
+          "won": "alice"
+        },
+        "of": "Result"
+      }
+    }
+  ],
+  "note": "bob starts at 40 so CR 704.5a is not what spares or kills him. Rograkh (first strike, menace, trample, 13/14) is double-blocked by two Savannah Lions and assigns 11 to bob; Akiri (11/14) is unblocked. A tally shared by the pair would read 22 after the first combat.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$rograkh",
+          "$akiri"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$lion1": [
+            "$rograkh"
+          ],
+          "$lion2": [
+            "$rograkh"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "AssignDamage": {
+          "$bob": 11,
+          "$lion1": 1,
+          "$lion2": 1
+        }
+      },
+      "player": "alice",
+      "source": "$rograkh",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              "Rograkh, Son of Rohgahh",
+              11
+            ],
+            [
+              "Akiri, Line-Slinger",
+              11
+            ]
+          ],
+          "of": "CommanderDamage",
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 18,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": null,
+          "of": "Result"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Attack": []
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 2
+    },
+    {
+      "do": {
+        "Attack": [
+          "$rograkh"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 3
+    },
+    {
+      "do": {
+        "Block": {
+          "$lion3": [
+            "$rograkh"
+          ],
+          "$lion4": [
+            "$rograkh"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 3
+    },
+    {
+      "do": {
+        "AssignDamage": {
+          "$bob": 11,
+          "$lion3": 1,
+          "$lion4": 1
+        }
+      },
+      "player": "alice",
+      "source": "$rograkh",
+      "step": "CombatDamage",
+      "turn": 3
+    }
+  ]
+}

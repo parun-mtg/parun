@@ -1,0 +1,187 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mirror Gallery"
+          },
+          {
+            "card": "Cryptolith Rite"
+          },
+          {
+            "card": "Cid, Timeless Artificer",
+            "commander": true,
+            "label": "cid1",
+            "ready": true
+          },
+          {
+            "card": "Cid, Timeless Artificer",
+            "label": "cid2",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Opt",
+            "label": "opt"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 903.3: with one of two ready Cids on the battlefield the commander, casting Opt asks which of them pays, since a commander is not interchangeable with another copy of its card",
+  "final": [],
+  "note": "Mirror Gallery lifts the legend rule for two Cids and Cryptolith Rite makes each a mana source. Where both are offered the engine's choice of which taps is real; where one is, the pair was collapsed as interchangeable (Parun.Engine.Interchangeable).",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$cid1",
+            null
+          ],
+          "object": "$opt",
+          "yields": [
+            [
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Blue"
+                },
+                "tags": [
+                  {
+                    "CardType": "Creature"
+                  }
+                ],
+                "retention": "Ordinary",
+                "restriction": null,
+                "rider": null,
+                "sourceChoices": null
+              }
+            ]
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "ChooseManaSource",
+            "offer": {
+              "payer": "alice",
+              "cost": [
+                {
+                  "type": "OfType",
+                  "value": {
+                    "type": "Colored",
+                    "value": "Blue"
+                  }
+                }
+              ],
+              "sources": [
+                {
+                  "source": "$cid1",
+                  "makes": [
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "White"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Blue"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Red"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Green"
+                      }
+                    ]
+                  ]
+                },
+                {
+                  "source": "$cid2",
+                  "makes": [
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "White"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Blue"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Red"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Green"
+                      }
+                    ]
+                  ]
+                }
+              ]
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Stack",
+          "is": [
+            "Opt"
+          ]
+        }
+      }
+    }
+  ]
+}

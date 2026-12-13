@@ -1,0 +1,383 @@
+{
+  "description": "CR 903.4b: alice's The Prismatic Piper, chosen blue, is blue on the stack, on the battlefield and in the graveyard, while bob's Clone copying it and bob's undesignated Piper are colorless",
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "name": "alice",
+      "deck": [
+        "Commander",
+        "The Prismatic Piper {color: U}",
+        "Deck",
+        "30 Mountain"
+      ]
+    },
+    {
+      "name": "bob",
+      "deck": [
+        "Commander",
+        "Shimatsu the Bloodcloaked",
+        "Deck",
+        "Clone",
+        "28 Island",
+        "The Prismatic Piper"
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Mountain",
+            "Mountain#2",
+            "Mountain#3",
+            "Mountain#4",
+            "Mountain#5",
+            "Mountain#6",
+            "Mountain#7",
+            "Mountain#8",
+            "Mountain#9",
+            "Mountain#10",
+            "Mountain#11",
+            "Mountain#12",
+            "Mountain#13",
+            "Mountain#14",
+            "Mountain#15",
+            "Mountain#16",
+            "Mountain#17",
+            "Mountain#18",
+            "Mountain#19",
+            "Mountain#20",
+            "Mountain#21",
+            "Mountain#22",
+            "Mountain#23",
+            "Mountain#24",
+            "Mountain#25",
+            "Mountain#26",
+            "Mountain#27",
+            "Mountain#28",
+            "Mountain#29",
+            "Mountain#30"
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Clone",
+            "Island",
+            "Island#2",
+            "Island#3",
+            "Island#4",
+            "Island#5",
+            "Island#6",
+            "Island#7",
+            "Island#8",
+            "Island#9",
+            "Island#10",
+            "Island#11",
+            "Island#12",
+            "Island#13",
+            "Island#14",
+            "Island#15",
+            "Island#16",
+            "Island#17",
+            "Island#18",
+            "Island#19",
+            "Island#20",
+            "Island#21",
+            "Island#22",
+            "Island#23",
+            "Island#24",
+            "Island#25",
+            "Island#26",
+            "Island#27",
+            "Island#28",
+            "The Prismatic Piper#2"
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      }
+    },
+    {
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": {
+        "PlayLand": "Mountain#24"
+      }
+    },
+    {
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2,
+      "do": {
+        "PlayLand": "Island#22"
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3,
+      "do": {
+        "PlayLand": "Mountain#23"
+      }
+    },
+    {
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 4,
+      "do": {
+        "PlayLand": "Island#21"
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 5,
+      "do": {
+        "PlayLand": "Mountain#22"
+      }
+    },
+    {
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 6,
+      "do": {
+        "PlayLand": "Island#20"
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 7,
+      "do": {
+        "PlayLand": "Mountain#21"
+      }
+    },
+    {
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 8,
+      "do": {
+        "PlayLand": "Island#19"
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 9,
+      "do": {
+        "PlayLand": "Mountain#20"
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 9,
+      "do": {
+        "Cast": {
+          "object": "The Prismatic Piper",
+          "mana": [
+            "Mountain#22",
+            "Mountain#24",
+            "Mountain#26",
+            "Mountain#28",
+            "Mountain#30"
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 9,
+      "check": {
+        "View": {
+          "of": "Colors",
+          "object": "The Prismatic Piper#2",
+          "is": [
+            "Blue"
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 9,
+      "do": "Pass"
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 9,
+      "check": {
+        "View": {
+          "of": "Colors",
+          "object": "The Prismatic Piper#2",
+          "is": [
+            "Blue"
+          ]
+        }
+      }
+    },
+    {
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 10,
+      "do": {
+        "PlayLand": "Island#18"
+      }
+    },
+    {
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 10,
+      "do": {
+        "Cast": {
+          "object": "Clone",
+          "mana": [
+            "Island#20",
+            "Island#22",
+            "Island#24",
+            "Island#26",
+            "Island#28"
+          ]
+        }
+      }
+    },
+    {
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 10,
+      "do": "Pass"
+    },
+    {
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 10,
+      "do": {
+        "ChooseCopyTarget": "The Prismatic Piper#2"
+      }
+    },
+    {
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 10,
+      "check": {
+        "Names": {
+          "object": "Clone",
+          "names": [
+            "The Prismatic Piper"
+          ]
+        }
+      }
+    },
+    {
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 10,
+      "check": {
+        "View": {
+          "of": "Colors",
+          "object": "Clone",
+          "is": []
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 11,
+      "do": {
+        "Attack": [
+          "The Prismatic Piper#2"
+        ]
+      }
+    },
+    {
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 11,
+      "do": {
+        "Block": {
+          "Clone": [
+            "The Prismatic Piper#2"
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 11,
+      "do": {
+        "Answer": {
+          "prompt": "ReturnCommander",
+          "with": "Leaves"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 11,
+      "check": {
+        "View": {
+          "of": "Colors",
+          "object": "The Prismatic Piper#2",
+          "is": [
+            "Blue"
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 11,
+      "check": {
+        "View": {
+          "of": "Colors",
+          "object": "The Prismatic Piper",
+          "is": []
+        }
+      }
+    }
+  ],
+  "note": "alice casts her commander with five Mountains on turn 9 and bob's Clone copies it on turn 10; a copy copies the ability, not the choice (CR 607.5a), so it is colorless. On turn 11 they trade in combat and alice leaves her Piper in the graveyard. The Piper named bare is bob's library card, which is no commander; the one cast from the command zone is the second."
+}

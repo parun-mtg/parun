@@ -37,13 +37,7 @@
 -- Its printed cost is {3}{R}, so the tax is directly readable in the mana spent:
 -- four the first time, six the second (CR 903.8's {2}), eight the third.
 --
--- The Partner group is the one that needs a second commander, and takes a second
--- pool for it: Rograkh, Son of Rohgahh ({0} Legendary Creature -- Kobold Warrior
--- 0/1, "First strike, menace, trample / Partner") and Akiri, Line-Slinger
--- ({R}{W} Legendary Creature -- Kor Soldier Ally 0/3, "First strike, vigilance /
--- Akiri gets +1\/+0 for each artifact you control. / Partner").
---
--- The Partner text group takes that same fixture and the "partner—Friends
+-- The Partner text group takes the "partner—Friends
 -- forever" pair Bjorna, Nightfall Alchemist ({U}{R} Legendary Creature -- Human
 -- 1\/3) and Hargilde, Kindly Runechanter ({2}{W}{U} Legendary Creature -- Human
 -- 2\/3), beside April O'Neil, Live on the Scene ({1}{U} Legendary Creature --
@@ -84,16 +78,12 @@ import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Damage as Event
 import qualified Parun.Engine.Game as Game
-import qualified Parun.Engine.Interchangeable as Interchangeable
-import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
-import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Action as A
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.CommandZoneDecision as CommandZoneDecision
 import qualified Parun.Types.DamageKind as DamageKind
@@ -101,9 +91,7 @@ import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.DraftBooster as DraftBooster
 import qualified Parun.Types.Format as Format
-import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
@@ -166,56 +154,10 @@ spec s registry = Spec.describe s "Parun.Engine.Commander" $ do
   castSpec s registry
   taxSpec s registry
   taxPerCardSpec s registry
-  partnerSpec s registry
   commanderDamageSpec s registry
   subgameSpec s registry
   restartSpec s registry
   ninjutsuSpec s registry
-  chosenColorSpec s registry
-
--- The objects named as `printing` is in `zone`, in id order.
-namedIn :: Printing.Printing -> Zone.Zone -> GameState.GameState -> [ObjectId.ObjectId]
-namedIn printing zone gs =
-  filter (\oid -> (Game.zoneOf oid gs == Just zone) && (fmap S.nameOf (Game.cardOf oid gs) == Just (S.nameOf (Printing.card printing)))) (Map.keys (GameState.objects gs))
-
--- CR 903.4b / 607.2p: the colour chosen for a commander before the game.
-chosenColorSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-chosenColorSpec s registry = Spec.describe s "Chosen color" $ do
-  -- Alice designates a Piper chosen blue and bob's library holds the same
-  -- printing undesignated, so only the designation can tell them apart. Hers
-  -- is cast, resolves, is copied by bob's Clone (his, so CR 704.5j spares it)
-  -- and is put into her graveyard, unsettled so CR 903.9a asks nothing.
-  -- Stays in Haskell for the stack, battlefield, Clone and graveyard legs:
-  -- a deck-list start casts nothing without mana. The command-zone and
-  -- undesignated legs are scenarios/commander/cr-903-4b-the-prismatic-piper-is-its-chosen-color-only-as-a-designated-commander.json.
-  Spec.it s "CR 903.4b The Prismatic Piper is its chosen color in every zone, and no copy or undesignated Piper is" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piper <- S.printingOf s registry "The Prismatic Piper"
-    clone <- S.printingOf s registry "Clone"
-    let blue = piper {Printing.chosenColor = Just Color.Blue}
-        built = S.runPure S.identityAnswer (commanderBoard mountain blue 5) (Setup.createDeck S.bob (Deck.fromCards (Map.singleton blue 1)))
-        colorsIn zone gs = fmap (\x -> Projection.colorsOf x gs) (namedIn piper zone gs)
-        cast = List.foldl' (\g oid -> S.runPure S.identityAnswer g (S.cast S.alice oid)) built (namedIn piper Zone.Command built)
-        resolved = S.runPure S.identityAnswer cast Stack.resolveTop
-        (_, cloning) = S.spellOnStack clone S.bob resolved
-        copying p = case p of
-          Prompt.ChooseCopyTarget _ _ _ legal -> Maybe.listToMaybe legal
-          _ -> S.identityAnswer p
-        cloned = S.runPure copying cloning (Stack.resolveTop >> Engine.settleForPriority)
-        clones = filter (\oid -> fmap S.nameOf (Game.cardOf oid cloned) == Just (S.nameOf (Printing.card clone))) (Set.toList (GameState.battlefield cloned))
-        binned = List.foldl' (\g oid -> S.runPure S.identityAnswer g (Event.changeZone Settle.none oid Zone.Graveyard)) cloned (namedIn piper Zone.Battlefield cloned)
-    Spec.assertEqWith s "in the command zone" (colorsIn Zone.Command built) [Set.singleton Color.Blue]
-    Spec.assertEqWith s "a blue spell" (colorsIn Zone.Stack cast) [Set.singleton Color.Blue]
-    Spec.assertEqWith s "a blue permanent" (colorsIn Zone.Battlefield resolved) [Set.singleton Color.Blue]
-    Spec.assertEqWith s "CR 607.5a its Clone copies the ability but not the choice" (fmap (\x -> Projection.colorsOf x cloned) clones, fmap (\x -> Projection.namesOf x cloned) clones) ([Set.empty], [Set.singleton (S.printingName piper)])
-    Spec.assertEqWith s "blue in her graveyard" (colorsIn Zone.Graveyard binned) [Set.singleton Color.Blue]
-    Spec.assertEqWith s "bob's undesignated Piper is colorless" (colorsIn Zone.Library binned) [Set.empty]
-    Spec.assertEqWith s "CR 903.4b her commanders' colour identity is blue" (Commander.commanderColorIdentity S.alice binned) (Just (Set.singleton Color.Blue))
-  -- Stays in Haskell: a unit call on Commander.colorIdentity, which no check kind reads.
-  Spec.it s "CR 903.4b the chosen color is in the commander's colour identity" $ do
-    piper <- S.printingOf s registry "The Prismatic Piper"
-    Spec.assertEqWith s "no choice, no colour" (Commander.colorIdentity piper) Set.empty
-    Spec.assertEqWith s "chosen green" (Commander.colorIdentity piper {Printing.chosenColor = Just Color.Green}) (Set.singleton Color.Green)
 
 designationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 designationSpec s registry = Spec.describe s "Designation" $ do
@@ -231,26 +173,6 @@ designationSpec s registry = Spec.describe s "Designation" $ do
     Spec.assertEqWith s "alice is designated it" (fmap (commanderPrintingsOf gs) (Map.lookup S.alice (GameState.players gs))) (Just [shimatsu])
     Spec.assertEqWith s "and it is her commander" (fmap (\oid -> Commander.isCommander oid gs) (inCommandZone gs)) [True]
     Spec.assertEqWith s "having cast it no times yet" (commanderCastsOf gs) []
-  -- CR 903.3 against the engine's own choices: the commander Cid and a second
-  -- Cid project alike, but which of them a cost taps or an effect takes is a
-  -- real choice, so they are not interchangeable. Two Cids neither of which is
-  -- the commander are the control leg, and are. All three are put into her
-  -- graveyard the same way, unsettled, so CR 903.9a asks nothing yet.
-  -- Stays in Haskell: no check kind reads Interchangeable.objects.
-  Spec.it s "CR 903.3 a commander is not interchangeable with another copy of its card" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    cid <- S.printingOf s registry "Cid, Timeless Artificer"
-    let deck = Deck.MkDeck {Deck.cards = Map.fromList [(cid, 2), (mountain, 3)], Deck.commander = Map.singleton cid 1, Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty}
-        built = S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.createDeck S.alice deck)
-        named gs = filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just (S.printingName cid))
-        cids = named built (Game.zoneMembers Zone.Library S.alice built <> inCommandZone built)
-        inPlay = List.foldl' (\g oid -> S.runPure S.identityAnswer g (Event.changeZone Settle.none oid Zone.Graveyard)) built cids
-        alike = Interchangeable.objects (Projection.projectAll inPlay) inPlay
-    case List.partition (\x -> Commander.isCommander x inPlay) (named inPlay (Game.zoneMembers Zone.Graveyard S.alice inPlay)) of
-      ([commander], [first, second]) -> do
-        Spec.assertEqWith s "CR 903.3 the commander is not alike with another Cid" (alike commander first, alike first commander) (False, False)
-        Spec.assertEqWith s "control leg: two Cids that are not the commander are alike" (alike first second) True
-      _ -> Spec.assertFailure s "expected three Cids in her graveyard, one of them the commander"
   -- The falsifier for a commander smuggled into the library: CR 903.6 puts it in
   -- the command zone and shuffles "the REMAINING cards of their deck" into the
   -- library, so the commander is in exactly one of the two.
@@ -361,57 +283,9 @@ taxSpec s registry = Spec.describe s "Tax" $ do
         Spec.assertEqWith s "and the cast is counted" (commanderCastsOf after) [1]
       _ -> Spec.assertBool s False "expected one commander"
 
--- Alice's board with TWO commanders designated (CR 702.124h), built through
--- Setup.createDeck like commanderBoard above -- the designation is what these
--- cases are about, so nothing is placed by hand.
---
--- `format` is the format the game says its decks were built for (CR 100.2).
---
--- `lands` Mountains and as many Plains, since Akiri's {R}{W} needs both colours.
-partnerBoard :: Maybe Format.Format -> Printing.Printing -> Printing.Printing -> Int -> [Printing.Printing] -> GameState.GameState
-partnerBoard format mountain plains lands commanders =
-  let deck = Deck.MkDeck {Deck.cards = Map.empty, Deck.commander = Map.fromListWith (+) (fmap (\printing -> (printing, 1)) commanders), Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty}
-      board =
-        Game.overTurn
-          ( \registers ->
-              registers
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          )
-          (S.landsFor plains S.alice lands (S.landsInPlay mountain lands))
-
-      settings = (MatchScope.settings (GameState.match board)) {GameSettings.format = format}
-   in S.runPure S.identityAnswer board {GameState.match = (GameState.match board) {MatchScope.settings = settings}} (Setup.createDeck S.alice deck)
-
 -- CR 903.13a: a Commander Draft of Commander Legends boosters, the default.
 commanderDraft :: Format.Format
 commanderDraft = Format.MkFormat RuleFamily.CommanderDraft Nothing (Set.singleton DraftBooster.CommanderLegends)
-
--- The command-zone object representing one printing, which is how a case tells
--- alice's two commanders apart: CR 400.7 gives each a fresh id, and the printed
--- name is what survives.
-inCommandZoneNamed :: Printing.Printing -> GameState.GameState -> [ObjectId.ObjectId]
-inCommandZoneNamed printing gs =
-  filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just (S.nameOf (Printing.card printing))) (inCommandZone gs)
-
--- The card `printing` names, taken out of alice's command zone and put where
--- `place` puts a fresh object of it, keeping the card's identity -- so it is
--- still the commander (CR 903.3). Where no such card is in the command zone the
--- fresh object is placed as it is, and is no commander.
-asCommanderCard :: Printing.Printing -> (GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)) -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
-asCommanderCard printing place gs =
-  let carried =
-        Maybe.listToMaybe
-          ( do
-              cid <- inCommandZoneNamed printing gs
-              Just identity <- [Game.lookupObject cid gs >>= Object.identity]
-              pure (cid, identity)
-          )
-      (oid, placed) = place (maybe gs (\(cid, _) -> Game.deleteObject cid gs) carried)
-      keep obj = maybe obj (\(_, identity) -> obj {Object.identity = Just identity}) carried
-   in (oid, placed {GameState.objects = Map.adjust keep oid (GameState.objects placed)})
 
 -- CR 903.8: "each previous time the player casting it has cast IT". alice and
 -- bob each command a Jedit Ojanen; she has cast hers once, and then comes to own
@@ -429,42 +303,6 @@ taxPerCardSpec s registry = Spec.describe s "Tax" $ do
         Spec.assertEqWith s "CR 903.8 bob's Jedit, hers now, is untaxed" (Commander.tax S.alice his after) 0
         Spec.assertEqWith s "and her own still costs {2} more" (Commander.tax S.alice hers after) 2
       _ -> Spec.assertFailure s "expected a Jedit in each command zone"
-
-partnerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-partnerSpec s registry = Spec.describe s "Partner" $ do
-  -- CR 702.124d against CR 903.10a: "consider damage from each of your two
-  -- commanders separately". Eleven from each is twenty-two between them and
-  -- eleven apiece, so nobody has been dealt 21 by the SAME commander. One tally
-  -- shared by the pair reads 22 and takes the game off bob.
-  --
-  -- Both commanders are taken out of the command zone CR 903.6 started them in
-  -- and put onto the battlefield (`asCommanderCard`), which is the cheapest
-  -- board that has two commanders dealing damage.
-  -- Stays in Haskell: a deck-list start cannot deal 22 combat damage from a partner pair, and a board's `commander` placement designates no pair.
-  Spec.it s "CR 702.124d two partners dealing eleven each kill nobody" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    plains <- S.printingOf s registry "Plains"
-    rograkh <- S.printingOf s registry "Rograkh, Son of Rohgahh"
-    akiri <- S.printingOf s registry "Akiri, Line-Slinger"
-    let gs = partnerBoard Nothing mountain plains 1 [rograkh, akiri]
-        -- CR 903.7: bob is in the same Commander game, and the fixture builds
-        -- only alice's deck, so his forty is set here. Without it CR 704.5a's
-        -- zero life would decide every case below before rule 903.10a could.
-        seated = gs {GameState.players = Map.adjust (\p -> p {Player.life = 40}) S.bob (GameState.players gs)}
-        (rogOid, withRograkh) = asCommanderCard rograkh (S.addPermanent rograkh S.alice) seated
-        (akiriOid, both) = asCommanderCard akiri (S.addPermanent akiri S.alice) withRograkh
-        hit n oid g = S.settleSba (S.runPure S.identityAnswer g (Damage.applyDamage Settle.none [Event.damageEvent g DamageKind.Combat oid (Recipient.ToPlayer S.bob) n]))
-        eleven = hit 11 akiriOid (hit 11 rogOid both)
-    Spec.assertEqWith s "CR 702.124d: eleven from each leaves bob in the game" (statusOf S.bob eleven) (Just Status.Playing)
-    Spec.assertEqWith s "the two tallies stand apart at eleven each" (tallyFrom S.alice S.bob eleven) [11, 11]
-    Spec.assertEqWith s "and he took all 22 life, so CR 704.5a is not what spared him" (S.lifeOf S.bob eleven) (Just 18)
-    -- The positive leg, on that same board one swing further: eleven more from
-    -- Rograkh alone takes HIS tally to 22, which is rule 903.10a's "21 or more
-    -- by the same commander". The two boards differ in that one hit.
-    let lethal = hit 11 rogOid eleven
-    Spec.assertEqWith s "CR 903.10a: twenty-two from Rograkh alone loses bob the game" (statusOf S.bob lethal) (Just (Status.Departed Departure.Type.Lost))
-    Spec.assertEqWith s "at 7 life, so CR 704.5a is not what killed him either" (S.lifeOf S.bob lethal) (Just 7)
-    Spec.assertEqWith s "and it was his tally that reached it, not Akiri's" (List.sort (tallyFrom S.alice S.bob lethal)) [11, 22]
 
 -- CR 702.49d's pool: Yuriko, the Tiger's Shadow -- {1}{U}{B} Legendary Creature
 -- -- Human Ninja 1/3, "Commander ninjutsu {U}{B}" and "Whenever a Ninja you
