@@ -14,6 +14,7 @@
           },
           {
             "card": "Goblin Piker",
+            "faceDown": "Manifested",
             "label": "piker"
           },
           {
@@ -96,7 +97,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Cryptic Gateway: a tapped creature that dies before the ability resolves still counts, by its last known creature types, so an Elf Druid sharing a type with only the surviving Elf is not offered",
+  "description": "Cryptic Gateway: a tapped face-down creature that dies before the ability resolves still counts, by its last known characteristics, which have no creature type, so no card is offered, though the Goblin Warrior card it was shares a type with the Elf Warrior in hand",
   "timeline": [
     {
       "do": {
@@ -183,42 +184,12 @@
       "turn": 1
     },
     {
-      "do": {
-        "ChooseOptional": "Exercises"
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "player": "alice",
-      "refuse": {
-        "Answer": {
-          "prompt": "ChooseCardInHand",
-          "with": "$mystic"
-        }
-      },
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseCardInHand",
-          "with": "$warrior"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
       "check": {
         "Count": {
           "card": "Elvish Warrior",
           "count": 1,
           "player": "alice",
-          "zone": "Battlefield"
+          "zone": "Hand"
         }
       },
       "player": "alice",
@@ -229,6 +200,19 @@
       "check": {
         "Count": {
           "card": "Elvish Mystic",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Avian Changeling",
           "count": 1,
           "player": "alice",
           "zone": "Hand"

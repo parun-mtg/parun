@@ -2679,13 +2679,15 @@ sharesAnchored trait anchor =
                 AnchorPool.LibraryTops -> libraryTopViews context
                 AnchorPool.SpellsCastThisTurn -> castViews context
                 AnchorPool.BoundAt slot -> Map.findWithDefault Seq.empty slot (slotViews context)
-              sweep :: Maybe ((View -> Bool) -> Seq.Seq View -> Bool)
+              -- AnyMember stops at the first admitted member sharing, never filtering
+              -- the whole pool first.
+              sweep :: Maybe ((View -> Bool) -> (View -> Bool) -> Seq.Seq View -> Bool)
               sweep = case (quantifier, pool) of
-                (GroupQuantifier.AnyMember, _) -> Just any
-                (GroupQuantifier.EachMember, AnchorPool.BoundAt _) -> Just (\holds members -> not (null members) && all holds members)
+                (GroupQuantifier.AnyMember, _) -> Just (\admits holds -> any (\member -> admits member && holds member))
+                (GroupQuantifier.EachMember, AnchorPool.BoundAt _) -> Just (\admits holds members -> let admitted = Seq.filter admits members in not (null admitted) && all holds admitted)
                 (GroupQuantifier.EachMember, _) -> Nothing
-              admitted context view = Seq.filter (\permanent -> eligible view permanent && matches context permanent group) (pooled context)
-              peerShares traitOf = fmap (\quantified context view -> quantified (meets (traitOf view) . traitOf) (admitted context view)) sweep
+              admittedBy context view permanent = eligible view permanent && matches context permanent group
+              peerShares traitOf = fmap (\quantified context view -> quantified (admittedBy context view) (meets (traitOf view) . traitOf) (pooled context)) sweep
               eligible view permanent = case inclusion of
                 SelfInclusion.IncludesCandidate -> True
                 SelfInclusion.ExcludesCandidate -> case identity view of
