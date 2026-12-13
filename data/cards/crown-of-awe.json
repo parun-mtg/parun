@@ -1,0 +1,244 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "SacrificeThis"
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ForEach",
+                        "value": {
+                          "body": [
+                            {
+                              "type": "ModifyTarget",
+                              "value": {
+                                "duration": {
+                                  "type": "UntilEndOfTurn"
+                                },
+                                "modification": {
+                                  "type": "GainKeyword",
+                                  "value": {
+                                    "type": "Protection",
+                                    "value": {
+                                      "quality": {
+                                        "type": "HasColor",
+                                        "value": "Black"
+                                      },
+                                      "spares": null
+                                    }
+                                  }
+                                },
+                                "ref": {
+                                  "type": "EachMatching",
+                                  "value": {
+                                    "type": "Or",
+                                    "value": [
+                                      {
+                                        "type": "IsBound",
+                                        "value": "host"
+                                      },
+                                      {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Creature"
+                                          },
+                                          {
+                                            "type": "IsInZone",
+                                            "value": "Battlefield"
+                                          },
+                                          {
+                                            "type": "Shares",
+                                            "value": {
+                                              "anchor": {
+                                                "type": "Bound",
+                                                "value": {
+                                                  "slot": "host"
+                                                }
+                                              },
+                                              "trait": {
+                                                "type": "CreatureType"
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "type": "ModifyTarget",
+                              "value": {
+                                "duration": {
+                                  "type": "UntilEndOfTurn"
+                                },
+                                "modification": {
+                                  "type": "GainKeyword",
+                                  "value": {
+                                    "type": "Protection",
+                                    "value": {
+                                      "quality": {
+                                        "type": "HasColor",
+                                        "value": "Red"
+                                      },
+                                      "spares": null
+                                    }
+                                  }
+                                },
+                                "ref": {
+                                  "type": "EachMatching",
+                                  "value": {
+                                    "type": "Or",
+                                    "value": [
+                                      {
+                                        "type": "IsBound",
+                                        "value": "host"
+                                      },
+                                      {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Creature"
+                                          },
+                                          {
+                                            "type": "IsInZone",
+                                            "value": "Battlefield"
+                                          },
+                                          {
+                                            "type": "Shares",
+                                            "value": {
+                                              "anchor": {
+                                                "type": "Bound",
+                                                "value": {
+                                                  "slot": "host"
+                                                }
+                                              },
+                                              "trait": {
+                                                "type": "CreatureType"
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          ],
+                          "ref": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "IsHostOfSource"
+                            }
+                          },
+                          "slot": "host"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "enchant": [
+        {
+          "pool": {
+            "type": "Creatures"
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Crown of Awe",
+      "oracleText": "Enchant creature\nEnchanted creature has protection from black and from red.\nSacrifice this Aura: Enchanted creature and other creatures that share a creature type with it gain protection from black and from red until end of turn.",
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                {
+                  "type": "HasAttached",
+                  "value": {
+                    "type": "IsSource"
+                  }
+                }
+              ]
+            }
+          },
+          "modifications": [
+            {
+              "type": "GainKeyword",
+              "value": {
+                "type": "Protection",
+                "value": {
+                  "quality": {
+                    "type": "HasColor",
+                    "value": "Black"
+                  },
+                  "spares": null
+                }
+              }
+            },
+            {
+              "type": "GainKeyword",
+              "value": {
+                "type": "Protection",
+                "value": {
+                  "quality": {
+                    "type": "HasColor",
+                    "value": "Red"
+                  },
+                  "spares": null
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Aura"
+        ],
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}
