@@ -1,0 +1,48 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Villainous Ogre",
+            "label": "ogre"
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp",
+            "ready": true
+          },
+          {
+            "card": "Maskwood Nexus"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.1d a layer-4 subtype grant satisfies Villainous Ogre's 'as long as you control a Demon' clause",
+  "note": "Maskwood Nexus is the only Demon source: it makes the Ogre every creature type, so the Ogre is its own Demon and is offered the regenerate ability.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Activate $ogre",
+            "ActivateManaAbility $swamp"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

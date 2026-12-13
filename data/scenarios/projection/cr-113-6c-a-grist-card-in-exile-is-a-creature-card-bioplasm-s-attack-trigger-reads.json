@@ -1,0 +1,84 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Bioplasm",
+            "label": "bioplasm",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Grist, the Hunger Tide"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "DeclareAttackers"
+  },
+  "description": "CR 113.6c a Grist card in exile is a 1/1 creature card, so Bioplasm's attack trigger pumps by it",
+  "note": "Bioplasm exiles the top card of the library and, if it is a creature card, gets +X/+Y by its power and toughness. The pair differs in which legendary planeswalker card is on top; Grist functions from exile as a 1/1 Insect creature.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$bioplasm"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bioplasm",
+          "power": 5,
+          "toughness": 5
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 15,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Grist, the Hunger Tide"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Exile"
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    }
+  ]
+}
