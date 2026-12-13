@@ -445,12 +445,8 @@ spec s dataRoot reference corpus = do
   Parun.PhasingSpec.spec s registry
   Parun.PlanechaseSpec.spec s registry
   Parun.PlaneswalkerCombatSpec.spec s registry
-  Parun.PlaneswalkerSpec.countersRemovedSpec s registry
-  Parun.PlaneswalkerSpec.gristLoyaltySpec s registry
   Parun.PlaneswalkerSpec.spec s registry
   Parun.PlaneswalkerSpec.tamiyoMinusXSpec s registry
-  Parun.PlaneswalkerSpec.tamiyoNotebookSpec s registry
-  Parun.PlaneswalkerSpec.variableLoyaltySpec s registry
   Parun.PlayerViewSpec.spec s registry
   Parun.PlayerEffectSpec.spec s registry
   Parun.PowerToughnessSpec.spec s registry

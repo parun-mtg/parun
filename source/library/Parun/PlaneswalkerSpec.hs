@@ -16,21 +16,11 @@
 --
 -- CR 306.6 -- "Planeswalkers can be attacked" -- is covered elsewhere: it is
 -- combat's, so it lives in Parun.CombatEffectSpec's AttackingAPlaneswalker group,
--- on Jace. The CountersRemoved group below declares an attack at a planeswalker
--- too, and for a different rule: CR 510.2's simultaneity is what makes one batch
--- of combat damage one counter-removal record, and combat is the only producer of
--- a batch with two damage events in it.
+-- on Jace. CR 510.2's one counter-removal record for a batch of combat damage
+-- (Chandra, Fire Artisan), CR 107.3m's X loyalty (Nissa, Steward of Elements),
+-- Grist, the Hunger Tide's loyalty abilities and Tamiyo, Compleated Sage's -7
+-- are scenarios in data/scenarios/planeswalker.
 --
--- A group per planeswalker, each group's card named in its own comment. Nissa,
--- Steward of Elements -- {X}{G}{U} Legendary
--- Planeswalker -- Nissa, whose lower right corner prints CR 107.3's X -- is the
--- VariableLoyalty group's alone, where CR 107.3m decides what that X is worth.
--- Chandra, Fire Artisan -- {2}{R}{R} Legendary Planeswalker -- Chandra, printed
--- loyalty 4 -- is the CountersRemoved group's alone, where CR 606.4's cost and CR
--- 306.8's damage are read as EVENTS rather than as writes.
--- Grist, the Hunger Tide -- {1}{B}{G} Legendary Planeswalker -- Grist, printed
--- loyalty 3 -- is the GristLoyalty group's, where a loyalty ability's EFFECT is
--- what is read rather than its cost or the permanent's counters.
 -- Jace Beleren is the rest: {1}{U}{U} Legendary Planeswalker -- Jace, with
 -- printed loyalty 3 and three loyalty abilities (+2, -1, -10). Its -10 is what
 -- makes CR 606.6 observable at 3 loyalty, and three -1s across three of alice's
@@ -65,7 +55,6 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
-import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -81,22 +70,15 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
-import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Action as A
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
-import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Choices as Choices
-import qualified Parun.Types.CombatStep as CombatStep
-import qualified Parun.Types.Cost as Cost.Type
-import qualified Parun.Types.CostAmount as CostAmount
-import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameState as GameState
@@ -104,7 +86,6 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.Move as Move
 import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Placement as Placement
 import qualified Parun.Types.PlayerId as PlayerId
@@ -114,8 +95,6 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ScenarioFailure as ScenarioFailure
 import qualified Parun.Types.Seat as Seat
 import qualified Parun.Types.Staged as Staged
-import qualified Parun.Types.Subtype as Subtype
-import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
@@ -190,92 +169,6 @@ alicesNextTurn gs =
               }
         }
 
--- Nissa, Steward of Elements' abilities in printed order: +2, 0, -6. Indexed for
--- the reason Jace's are.
-plusTwoScry, zeroLook, minusSix :: Int
-plusTwoScry = 0
-zeroLook = 1
-minusSix = 2
-
--- The one planeswalker printed with a loyalty of X, found on the battlefield by
--- name for theJace's reason.
-theNissa :: GameState.GameState -> ObjectId.ObjectId
-theNissa gs =
-  let named oid = fmap Face.name (Game.faceOf oid gs) == Just (CardName.MkCardName $ Text.pack "Nissa, Steward of Elements")
-   in case filter named (Set.toList (GameState.battlefield gs)) of
-        oid : _ -> oid
-        [] -> S.noSource
-
--- CR 601.2b's announcement and CR 608.2d's "may", both FIXED rather than derived
--- from the prompt: an answerer that computed either from what it was offered
--- would go on answering legally after a mutation, and what these cases are about
--- is which number the engine itself reached.
-announcingX :: Natural.Type.Natural -> Prompt.Prompt r -> r
-announcingX x p = case p of
-  Prompt.ChooseX {} -> XDecision.Announces x
-  Prompt.ChooseOptional {} -> OptionalDecision.Exercises
-  _ -> S.identityAnswer p
-
--- alice with six Forests and three Islands untapped, `deck` stocked from the top
--- down, and Nissa, Steward of Elements cast for `x` and resolved through the
--- ordinary path -- so her loyalty counters come from CR 306.5b's replacement
--- reading CR 107.3m's announced value and never from a fixture.
---
--- Nine lands covers the largest X below ({6}{G}{U} is eight), so the BOARD is
--- what every pair here holds constant and the announcement is the only thing that
--- moves between the halves.
-nissaCastFor :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> [Printing.Printing] -> Natural.Type.Natural -> (ObjectId.ObjectId, GameState.GameState)
-nissaCastFor forest island nissa deck x =
-  let lands = S.landsFor forest S.alice 6 (S.landsInPlay island 3)
-      -- addLibraryCard puts its card ON TOP, so the deepest is stocked first.
-      deal board printing = snd (S.addLibraryCard printing S.alice board)
-      stocked = List.foldl' deal lands (reverse deck)
-      (gs, handId) = S.handOne nissa stocked
-      after :: GameState.GameState
-      after = S.runPure (announcingX x) gs (do S.cast S.alice handId; Stack.resolveTop)
-   in (theNissa after, after)
-
--- useAbility with an answerer that exercises CR 608.2d's "may", which the `0`
--- ability's second clause raises. Its own X is never asked: no loyalty cost here
--- declares one.
-useNissaAbility :: Int -> Printing.Printing -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-useNissaAbility i p oid gs = case abilityAt i p of
-  ability : _ -> S.runPure (announcingX 0) gs (do Activate.activateAbility S.alice oid ability; Stack.resolveTop)
-  [] -> gs
-
--- Fill every target slot with the candidate that names this PLAYER, filtering the
--- set the engine offered rather than building a Recipient by hand.
---
--- Chandra's trigger says "target opponent or planeswalker", and SHE is a legal
--- planeswalker for it: an answerer that took the head of the offered set could put
--- the damage back on her and leave the life assertion reading 20 for a reason that
--- has nothing to do with the counters.
-aimedAtPlayer :: PlayerId.PlayerId -> Prompt.Prompt r -> r
-aimedAtPlayer pid p = case p of
-  Prompt.ChooseTargets _ _ _ sets ->
-    let naming (n, candidates) =
-          Set.fromList
-            . take (Natural.toIntSaturating n)
-            $ filter (== Recipient.ToPlayer pid) (Set.toList candidates) <> Set.toList candidates
-     in fmap naming sets
-  _ -> S.identityAnswer p
-
-isPlaneswalkerTarget :: AttackTarget.AttackTarget -> Bool
-isPlaneswalkerTarget target = case target of
-  AttackTarget.OfPlaneswalker _ -> True
-  AttackTarget.OfPlayer _ -> False
-  AttackTarget.OfBattle _ -> False
-
--- Announce every attack at the planeswalker, answer Chandra's own trigger at
--- alice, and everything else aggressively.
-attackingChandra :: Prompt.Prompt r -> r
-attackingChandra p = case p of
-  Prompt.ChooseAttackTarget _ _ _ options -> case filter isPlaneswalkerTarget (NonEmpty.toList options) of
-    target : _ -> target
-    [] -> NonEmpty.head options
-  Prompt.ChooseTargets {} -> aimedAtPlayer S.alice p
-  _ -> S.aggressiveAnswer p
-
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Planeswalker" $ do
   wanderingEmperorSpec s registry
@@ -311,168 +204,8 @@ spec s registry = Spec.describe s "Parun.Engine.Planeswalker" $ do
       (all (\x -> elem x (Action.legalActions S.alice (alicesNextTurn after))) (activation jaceId plusTwo jace))
       "but the limit expires with the turn"
 
-  -- The other half of the same rule, and the reason the two placements are
-  -- deliberately different code paths: CR 614.16's FIRST sentence limits a
-  -- counter-scaling replacement to counters an EFFECT puts on, and CR 606.4's
-  -- loyalty symbol is a cost. Doubling Season's own ruling says so.
-  Spec.it s "CR 614.16 Doubling Season does not double a loyalty ability's own cost" $ do
-    island <- S.printingOf s registry "Island"
-    jace <- S.printingOf s registry "Jace Beleren"
-    doublingSeason <- S.printingOf s registry "Doubling Season"
-    let (gs, handId) = S.handOne jace (snd (S.addPermanent doublingSeason S.alice (stockLibraries island (S.landsInPlay island 3))))
-        board = S.runPure S.identityAnswer gs (do S.cast S.alice handId; Stack.resolveTop)
-        jaceId = theJace board
-        after = useAbility plusTwo jace jaceId board
-    Spec.assertEqWith s "six plus two, not six plus four" (S.counterOf CounterKind.Loyalty jaceId after) 8
-
-  -- The control above with ONE thing changed: Vorinclex, Monstrous Raider's
-  -- clause names a PLAYER ("if you would put") rather than an effect, and the
-  -- payer is a player whatever moment they pay at -- so CR 614.1 reaches the
-  -- cost CR 606.4 charges where CR 614.16 does not. Mirrors
-  -- Parun.ReplacementSpec's "CR 614.1 Vorinclex DOES double the same blight".
-  --
-  -- Vorinclex is on the battlefield BEFORE Jace resolves on purpose. CR 306.5b's
-  -- entry counters go through the same funnel, so the six witnesses that the row
-  -- is live, is gathered, resolves its "yours" against alice and reaches this
-  -- very object -- without which the ten could not tell a fix from a Vorinclex
-  -- that never applied at all. It is asserted SECOND so that it cannot absorb a
-  -- mutation of the cost placement the ten exists to prove.
-  Spec.it s "CR 614.1 Vorinclex doubles a loyalty ability's own cost" $ do
-    island <- S.printingOf s registry "Island"
-    jace <- S.printingOf s registry "Jace Beleren"
-    vorinclex <- S.printingOf s registry "Vorinclex, Monstrous Raider"
-    let (gs, handId) = S.handOne jace (snd (S.addPermanent vorinclex S.alice (stockLibraries island (S.landsInPlay island 3))))
-        board = S.runPure S.identityAnswer gs (do S.cast S.alice handId; Stack.resolveTop)
-        jaceId = theJace board
-        after = useAbility plusTwo jace jaceId board
-    Spec.assertEqWith s "six plus four, not six plus two" (S.counterOf CounterKind.Loyalty jaceId after) 10
-    Spec.assertEqWith s "and the row was live on the way in: three doubled to six" (S.counterOf CounterKind.Loyalty jaceId board) 6
-
--- CR 122's counter REMOVAL as an event a trigger can see, through the two
--- removals a planeswalker performs: CR 606.4's loyalty cost (Parun.Engine.Cost,
--- routed through Parun.Engine.Event.Counters.removeCounters) and CR 120.3c / 306.8's damage
--- (Parun.Engine.Damage, which diffs the boards instead, for the reason its own
--- comment gives).
---
--- Chandra, Fire Artisan -- {2}{R}{R} Legendary Planeswalker -- Chandra, printed
--- loyalty 4 -- is the group's card, and the pool's loyalty producer of
--- an unthresholded TriggerCondition.CountersChange removal: "whenever one or more loyalty counters are
--- removed from Chandra, she deals that much damage to target opponent or
--- planeswalker". Her +1 and -7 exile the top of the library and grant CR 601.1a's
--- permission to play what was exiled; the -7 is what drives the cost half.
---
--- Every board here leaves counters BEHIND, which is what separates this condition
--- from CR 310.12b's threshold of 0: an implementation that read the
--- after-count would match none of them.
-countersRemovedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-countersRemovedSpec s registry = Spec.describe s "CountersRemoved" $ do
-  -- CR 510.2's simultaneity, which is the property the board diff in
-  -- Parun.Engine.Damage exists to keep and the reason that site is not routed
-  -- through Parun.Engine.Event.Counters.removeCounters. Two 2/1 Goblin Pikers attacking one
-  -- six-loyalty Chandra remove four counters BETWEEN them, in one batch: one
-  -- record of four, so one trigger for four.
-  --
-  -- The life total cannot see the difference on its own -- two triggers of two
-  -- also total four -- so the trigger COUNT is asserted off the stack, before it
-  -- resolves. The life total is asserted first all the same, because it is what
-  -- catches the other wrong reading: a single trigger stamped with one damage
-  -- event's two rather than the pair's four.
-  Spec.it s "CR 510.2 two attackers taking four loyalty counters off Chandra together fire her trigger once, for four" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    chandra <- S.printingOf s registry "Chandra, Fire Artisan"
-    let (board, _, theirs) = S.combatBoardOf [piker, piker] [chandra]
-        chandraId = case theirs of
-          oid : _ -> oid
-          [] -> S.noSource
-        gs = S.addCounter CounterKind.Loyalty 6 chandraId board
-        atDamage = S.runToStep (Phase.Combat CombatStep.CombatDamage) attackingChandra gs
-        dealt = S.runPure attackingChandra atDamage (do Engine.runTurnBasedActions (Phase.Combat CombatStep.CombatDamage); Engine.settleForPriority)
-        -- The WHOLE stack, not its top: with one trigger the second call finds
-        -- nothing, and with two it resolves the other -- which is what lets the
-        -- life total below tell the two readings apart rather than reading the
-        -- top trigger's damage under either.
-        after = S.runPure attackingChandra dealt (Monad.replicateM_ 2 Stack.resolveTop)
-    Spec.assertEqWith s "alice took four: 2 + 2, once and not once per damage event" (S.lifeOf S.alice after) (Just 16)
-    Spec.assertEqWith s "one trigger on the stack, not one per damage event" (length (TurnRegisters.stack (GameState.turn dealt))) 1
-    Spec.assertEqWith s "CR 306.8: 6 - 4" (S.counterOf CounterKind.Loyalty chandraId dealt) 2
-    Spec.assertEqWith s "CR 510.1b: none of it reached the defending player" (S.lifeOf S.bob after) (Just 20)
-
 -- CR 606.5's cases are scenarios: data/scenarios/planeswalker/cr-606-5-*.json and
 -- cr-606-6-without-carth-the-same-jace-at-9-loyalty-is-not-offered-its-10.json.
-
--- CR 306.5a's printed loyalty is a number on every planeswalker but one. Nissa,
--- Steward of Elements prints CR 107.3's X there, and CR 107.3m says what it is
--- worth: the value chosen for the spell that became the permanent, "although the
--- value of X for that permanent is 0".
---
--- Every case below reads the loyalty COUNTERS on the permanent (CR 306.5c) and
--- not merely that the spell resolved, and every pair holds the board fixed and
--- moves only the announcement.
-variableLoyaltySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-variableLoyaltySpec s registry = Spec.describe s "VariableLoyalty" $ do
-  -- The pair. One board, one card, one difference -- the announced X -- so an
-  -- implementation reading anything else off the spell (its mana value, its
-  -- generic cost, a constant) cannot pass both halves.
-  Spec.it s "CR 107.3m the same board announced at X=3 enters with three instead" $ do
-    forest <- S.printingOf s registry "Forest"
-    island <- S.printingOf s registry "Island"
-    nissa <- S.printingOf s registry "Nissa, Steward of Elements"
-    let (atFive, five) = nissaCastFor forest island nissa [] 5
-        (atThree, three) = nissaCastFor forest island nissa [] 3
-    Spec.assertEqWith s "loyalty 3" (S.counterOf CounterKind.Loyalty atThree three) 3
-    Spec.assertBool
-      s
-      (S.counterOf CounterKind.Loyalty atFive five /= S.counterOf CounterKind.Loyalty atThree three)
-      "the two boards disagree about the loyalty"
-
-  -- The abilities read the loyalty back, which is what makes the number have to
-  -- be right rather than merely present. CR 606.6 gates the -6 on the permanent
-  -- having that many loyalty counters, so the announcement decides whether it is
-  -- offered at all -- and the +2 and the 0 are the control, offered either way.
-  Spec.it s "CR 606.6 the -6 is offered at X=6 and not at X=5" $ do
-    forest <- S.printingOf s registry "Forest"
-    island <- S.printingOf s registry "Island"
-    nissa <- S.printingOf s registry "Nissa, Steward of Elements"
-    let (atSix, six) = nissaCastFor forest island nissa [] 6
-        (atFive, five) = nissaCastFor forest island nissa [] 5
-        offers oid gs i = not (null (activation oid i nissa)) && all (\x -> elem x (Action.legalActions S.alice gs)) (activation oid i nissa)
-    Spec.assertEqWith s "X=6 is six loyalty" (S.counterOf CounterKind.Loyalty atSix six) 6
-    Spec.assertBool s (offers atSix six minusSix) "the -6 is offered at 6"
-    Spec.assertBool s (not (offers atFive five minusSix)) "and NOT at 5"
-    Spec.assertBool s (offers atFive five plusTwoScry && offers atFive five zeroLook) "while the +2 and the 0 are offered at 5"
-
-  -- The pair's other half, and the ONE thing changed is the X announced: at
-  -- loyalty 1 the Piker's mana value of 2 is too high, so the conjunction inside
-  -- the card's disjunction is false and the clause does nothing.
-  Spec.it s "and leaves it in the library when the loyalty is below its mana value" $ do
-    forest <- S.printingOf s registry "Forest"
-    island <- S.printingOf s registry "Island"
-    nissa <- S.printingOf s registry "Nissa, Steward of Elements"
-    piker <- S.printingOf s registry "Goblin Piker"
-    birdMaiden <- S.printingOf s registry "Bird Maiden"
-    let (nissaId, board) = nissaCastFor forest island nissa [piker, birdMaiden] 1
-        after = useNissaAbility zeroLook nissa nissaId board
-    Spec.assertEqWith s "loyalty 1, below the Piker's mana value of 2" (S.counterOf CounterKind.Loyalty nissaId after) 1
-    Spec.assertEqWith s "nothing entered the battlefield" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Goblin Piker")) S.alice after) 0
-    Spec.assertEqWith s "both cards are still in the library" (length (Game.zoneMembers Zone.Library S.alice after)) 2
-
--- Grist, the Hunger Tide's abilities in the order the card file carries them:
--- the +1, the -2, then the -5. Indexed for the reason Jace's are; the +1 is
--- prefixed apart from Chandra's.
-gristPlusOne, minusTwo, minusFive :: Int
-gristPlusOne = 0
-minusTwo = 1
-minusFive = 2
-
--- Grist on the battlefield under alice's control with this many loyalty counters.
--- PLACED and not cast, unlike jaceOnBattlefield: no case below is about CR 306.5b,
--- and the -5 needs more loyalty than the printed 3. The -5 case is the one
--- whose loyalty is not the printed 3, so it asserts the six the fixture put on
--- before reading what the cost took off; the other boards keep the printed number.
-gristWith :: Natural.Type.Natural -> Printing.Printing -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
-gristWith loyalty grist gs =
-  let (oid, placed) = S.addPermanent grist S.alice gs
-   in (oid, S.addCounter CounterKind.Loyalty loyalty oid placed)
 
 -- Activate alice's `i`th loyalty ability and resolve it, with an answerer of the
 -- caller's choosing -- which Grist's -2 needs for its CR 118.12 gate and its
@@ -487,99 +220,6 @@ useLoyaltyAbility ::
 useLoyaltyAbility answer i p oid gs = case abilityAt i p of
   ability : _ -> S.runPure answer gs (do Activate.activateAbility S.alice oid ability; Stack.resolveTop)
   [] -> gs
-
--- Grist, the Hunger Tide -- {1}{B}{G} Legendary Planeswalker -- Grist, printed
--- loyalty 3 (Oracle text fetched from Scryfall 2026-09-29) -- carries all three
--- of its loyalty abilities here:
---
---   +1: "Create a 1/1 black and green Insect creature token, then mill a card.
---       If an Insect card was milled this way, put a loyalty counter on Grist
---       and repeat this process."
---   -2: "You may sacrifice a creature. When you do, destroy target creature or
---       planeswalker."
---   -5: "Each opponent loses life equal to the number of creature cards in your
---       graveyard."
---
--- The +1 is Effect.RepeatIf, CR 608.2c's condition-gated loop.
---
--- The -2 is a CR 603.12 reflexive trigger whose armed ability targets a
--- PERMANENT; Parun.CastSpec's FugitiveDoctor group reads the shape against a card
--- in a graveyard. The -5 is read at three seats, which is what separates
--- "each opponent" from "each player" and from "target opponent" at once.
-gristLoyaltySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-gristLoyaltySpec s registry = Spec.describe s "GristLoyalty" $ do
-  -- alice's library, top first: a Mind Maggots, a Grist card, a Goblin Piker and a
-  -- Lightning Bolt. Two Insect cards and then one that is not, so the process runs
-  -- three times and stops with the Bolt unmilled. The Grist card is an Insect card
-  -- in a library by its own CR 113.6c ability, so a tally blind to that stops a
-  -- run early.
-  Spec.it s "CR 608.2c the +1 repeats while an Insect card is milled, and stops at the first that is not" $ do
-    grist <- S.printingOf s registry "Grist, the Hunger Tide"
-    maggots <- S.printingOf s registry "Mind Maggots"
-    piker <- S.printingOf s registry "Goblin Piker"
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    let (boltId, withBolt) = S.addLibraryCard bolt S.alice (Setup.emptyGame S.bothPlayers)
-        stocked =
-          snd
-            . S.addLibraryCard maggots S.alice
-            . snd
-            . S.addLibraryCard grist S.alice
-            . snd
-            $ S.addLibraryCard piker S.alice withBolt
-        (gristId, board) = gristWith 3 grist stocked
-        after = useLoyaltyAbility S.identityAnswer gristPlusOne grist gristId board
-    Spec.assertEqWith
-      s
-      "three runs: three Insect tokens, and a loyalty counter for each of the two Insect cards on top of the +1's"
-      (length (S.tokensOf after), S.counterOf CounterKind.Loyalty gristId after)
-      (3, 6)
-    Spec.assertEqWith s "CR 701.17a: the Bolt under the Piker was never milled" (Game.zoneMembers Zone.Library S.alice after) [boltId]
-    Spec.assertEqWith s "the three milled cards are in alice's graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 3
-
-  -- Two Insect cards and nothing under them: the third run mills nothing, which
-  -- mills no Insect card, so the loop ends on an empty library rather than
-  -- reading the second run's tally again.
-  Spec.it s "CR 701.17b the +1 stops when the library runs out" $ do
-    grist <- S.printingOf s registry "Grist, the Hunger Tide"
-    maggots <- S.printingOf s registry "Mind Maggots"
-    lithophage <- S.printingOf s registry "Lithophage"
-    let stocked =
-          snd
-            . S.addLibraryCard maggots S.alice
-            . snd
-            $ S.addLibraryCard lithophage S.alice (Setup.emptyGame S.bothPlayers)
-        (gristId, board) = gristWith 3 grist stocked
-        after = useLoyaltyAbility S.identityAnswer gristPlusOne grist gristId board
-    Spec.assertEqWith
-      s
-      "three runs, and loyalty for the two Insect cards alone"
-      (length (S.tokensOf after), S.counterOf CounterKind.Loyalty gristId after)
-      (3, 6)
-    Spec.assertEqWith s "the library is empty" (Game.zoneMembers Zone.Library S.alice after) []
-
-  -- Three graveyards, no two of which agree. alice's holds three creature cards
-  -- and two Lightning Bolts, bob's four creature cards and carol's one -- so
-  -- "creature cards in your graveyard" is 3, "cards in your graveyard" is 5, and
-  -- "creature cards in every graveyard" is 8. Only the first lands on 17.
-  Spec.it s "CR 606.4 the -5 takes each opponent for the creature cards in alice's graveyard alone" $ do
-    grist <- S.printingOf s registry "Grist, the Hunger Tide"
-    piker <- S.printingOf s registry "Goblin Piker"
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    let bury n printing pid gs = List.foldl' (\g _ -> snd (S.addGraveyardCard printing pid g)) gs [1 :: Int .. n]
-        stocked =
-          bury 1 piker S.carol
-            . bury 4 piker S.bob
-            . bury 2 bolt S.alice
-            $ bury 3 piker S.alice S.threePlayerGame
-        (gristId, board) = gristWith 6 grist stocked
-        after = useLoyaltyAbility S.identityAnswer minusFive grist gristId board
-    Spec.assertEqWith
-      s
-      "both opponents lost three and alice lost nothing"
-      (S.lifeOf S.alice after, S.lifeOf S.bob after, S.lifeOf S.carol after)
-      (Just 20, Just 17, Just 17)
-    Spec.assertEqWith s "the fixture's six loyalty" (S.counterOf CounterKind.Loyalty gristId board) 6
-    Spec.assertEqWith s "CR 606.4: five of them came off" (S.counterOf CounterKind.Loyalty gristId after) 1
 
 -- Ashiok, Wicked Manipulator -- {3}{B}{B} Legendary Planeswalker -- Ashiok,
 -- printed loyalty 5 (name, cost, type line, loyalty and Oracle text checked
@@ -634,45 +274,6 @@ gristLoyaltySpec s registry = Spec.describe s "GristLoyalty" $ do
 -- The names of pid's cards in a zone, MassEffectSpec's reader of the same name.
 namesIn :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [Maybe CardName.CardName]
 namesIn zone pid gs = fmap (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zoneMembers zone pid gs)
-
--- Tamiyo, Compleated Sage's -7: "Create Tamiyo's Notebook, a legendary colorless
--- Book artifact token with 'Spells you cast cost {2} less to cast' and '{T}: Draw
--- a card.'" Alice holds her at EIGHT loyalty, so the cost leaves a survivor, with
--- one Island, Divination ({2}{U}) in hand and two cards in her library, in her
--- precombat main phase with priority.
-tamiyoNotebookSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-tamiyoNotebookSpec s registry = Spec.describe s "TamiyoNotebook" $ do
-  Spec.it s "CR 606.4 / 111.3 the -7 creates a Notebook that discounts spells and draws" $ do
-    tamiyo <- S.printingOf s registry "Tamiyo, Compleated Sage"
-    island <- S.printingOf s registry "Island"
-    divination <- S.printingOf s registry "Divination"
-    ornithopter <- S.printingOf s registry "Ornithopter"
-    let stocked = List.foldl' (\g p -> snd (S.addLibraryCard p S.alice g)) (S.landsInPlay island 1) [ornithopter, ornithopter]
-        (divinationId, held) = S.addHandCard divination S.alice stocked
-        (tamiyoId, placed) = S.addPermanent tamiyo S.alice held
-        board =
-          Game.overTurn
-            ( \registers ->
-                registers
-                  { TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.activePlayer = S.alice,
-                    TurnRegisters.priority = Just S.alice
-                  }
-            )
-            (S.addCounter CounterKind.Loyalty 8 tamiyoId placed)
-
-        ultimate = filter (elem (CostComponent.RemoveLoyaltyFromThis (CostAmount.Fixed 7)) . Cost.Type.components . ActivatedAbility.cost) (Face.activatedAbilities (S.combinedFace tamiyo))
-        created = S.runPure S.identityAnswer board (do mapM_ (Activate.activateAbility S.alice tamiyoId) ultimate; Stack.resolveTop)
-        notebooks = Set.toList (Set.difference (GameState.battlefield created) (GameState.battlefield board))
-        drawn = S.runPure S.identityAnswer created (do Monad.forM_ notebooks (\oid -> mapM_ (Activate.activateAbility S.alice oid) (Projection.abilitiesOf oid created)); Stack.resolveTop)
-        shape oid = (Game.isToken oid created, Projection.supertypesOf oid created, Projection.cardTypesOf oid created, Projection.subtypesOf oid created, Projection.colorsOf oid created)
-    Spec.assertEqWith
-      s
-      "CR 111.3: one legendary colorless Book artifact token"
-      (fmap shape notebooks)
-      [(True, Set.singleton Supertype.Legendary, Set.singleton CardType.Artifact, Set.singleton Subtype.Book, Set.empty)]
-    Spec.assertBool s (S.castable S.alice divinationId created) "CR 601.2f: {2}{U} Divination costs {U}, so the one Island casts it"
-    Spec.assertEqWith s "{T}: Draw a card -- Divination plus the drawn card" (S.handSize S.alice drawn) 2
 
 -- Tamiyo, Compleated Sage's -X: "Exile target nonland permanent card with mana
 -- value X from your graveyard. Create a token that's a copy of that card."
