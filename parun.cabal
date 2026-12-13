@@ -2231,7 +2231,6 @@ library
     Parun.ConditionSpec
     Parun.ConjureSpec
     Parun.ConspiracySpec
-    Parun.ContraptionSpec
     Parun.CopySpec
     Parun.CoreSpec
     Parun.CostSpec

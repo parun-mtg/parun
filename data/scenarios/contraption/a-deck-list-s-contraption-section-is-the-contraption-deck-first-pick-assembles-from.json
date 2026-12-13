@@ -36,8 +36,108 @@
       "name": "bob"
     }
   ],
-  "note": "Only the first prompt past the last entry stops the game, so the timeline answers every setup prompt; the Contraption deck's Shuffle is keyed by the active player.",
+  "note": "Only the first prompt past the last entry stops the game, so the timeline answers each setup prompt: both libraries' Shuffles, then the Contraption deck's (CR 103.3a).",
   "timeline": [
-    {"do": {"Answer": {"prompt": "Shuffle", "with": []}}, "player": "alice", "step": "Untap", "turn": 1}
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "First Pick",
+            "Forest",
+            "Forest#2",
+            "Forest#3",
+            "Forest#4",
+            "Forest#5",
+            "Forest#6",
+            "Forest#7",
+            "Forest#8",
+            "Forest#9",
+            "Forest#10",
+            "Forest#11",
+            "Forest#12",
+            "Forest#13",
+            "Forest#14",
+            "Forest#15",
+            "Forest#16",
+            "Forest#17",
+            "Forest#18",
+            "Forest#19",
+            "Forest#20"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Arms Depot"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Forest#21",
+            "Forest#22",
+            "Forest#23",
+            "Forest#24",
+            "Forest#25",
+            "Forest#26",
+            "Forest#27",
+            "Forest#28",
+            "Forest#29",
+            "Forest#30",
+            "Forest#31",
+            "Forest#32",
+            "Forest#33",
+            "Forest#34",
+            "Forest#35",
+            "Forest#36",
+            "Forest#37",
+            "Forest#38",
+            "Forest#39",
+            "Forest#40",
+            "Forest#41"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    }
   ]
 }
