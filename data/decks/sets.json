@@ -15,6 +15,10 @@
     "name": "Fourth Edition",
     "releaseDate": "1995-04-01"
   },
+  "5DN": {
+    "name": "Fifth Dawn",
+    "releaseDate": "2004-06-04"
+  },
   "5ED": {
     "name": "Fifth Edition",
     "releaseDate": "1997-03-24"
@@ -47,6 +51,10 @@
     "name": "Amonkhet",
     "releaseDate": "2017-04-28"
   },
+  "ALA": {
+    "name": "Shards of Alara",
+    "releaseDate": "2008-10-03"
+  },
   "ARB": {
     "name": "Alara Reborn",
     "releaseDate": "2009-04-30"
@@ -71,9 +79,25 @@
     "name": "Born of the Gods",
     "releaseDate": "2014-02-07"
   },
+  "BOK": {
+    "name": "Betrayers of Kamigawa",
+    "releaseDate": "2005-02-04"
+  },
   "BRO": {
     "name": "The Brothers' War",
     "releaseDate": "2022-11-18"
+  },
+  "CHK": {
+    "name": "Champions of Kamigawa",
+    "releaseDate": "2004-10-01"
+  },
+  "CON": {
+    "name": "Conflux",
+    "releaseDate": "2009-02-06"
+  },
+  "CSP": {
+    "name": "Coldsnap",
+    "releaseDate": "2006-07-21"
   },
   "DFT": {
     "name": "Aetherdrift",
@@ -126,6 +150,10 @@
   "EOE": {
     "name": "Edge of Eternities",
     "releaseDate": "2025-08-01"
+  },
+  "EVE": {
+    "name": "Eventide",
+    "releaseDate": "2008-07-25"
   },
   "FDC": {
     "name": "Foundations Commander",
@@ -215,6 +243,10 @@
     "name": "The Lost Caverns of Ixalan",
     "releaseDate": "2023-11-17"
   },
+  "LRW": {
+    "name": "Lorwyn",
+    "releaseDate": "2007-10-12"
+  },
   "M10": {
     "name": "Magic 2010",
     "releaseDate": "2009-07-17"
@@ -270,6 +302,14 @@
   "MOM": {
     "name": "March of the Machine",
     "releaseDate": "2023-04-21"
+  },
+  "MOR": {
+    "name": "Morningtide",
+    "releaseDate": "2008-02-01"
+  },
+  "MRD": {
+    "name": "Mirrodin",
+    "releaseDate": "2003-10-02"
   },
   "MSH": {
     "name": "Marvel Super Heroes",
@@ -375,6 +415,10 @@
     "name": "Pioneer Challenger Decks 2022",
     "releaseDate": "2022-11-04"
   },
+  "RAV": {
+    "name": "Ravnica: City of Guilds",
+    "releaseDate": "2005-10-07"
+  },
   "RIX": {
     "name": "Rivals of Ixalan",
     "releaseDate": "2018-01-19"
@@ -399,9 +443,17 @@
     "name": "Starter 1999",
     "releaseDate": "1999-07-01"
   },
+  "SCG": {
+    "name": "Scourge",
+    "releaseDate": "2003-05-26"
+  },
   "SDS": {
     "name": "Stardates",
     "releaseDate": "2026-11-13"
+  },
+  "SHM": {
+    "name": "Shadowmoor",
+    "releaseDate": "2008-05-02"
   },
   "SNC": {
     "name": "Streets of New Capenna",
@@ -410,6 +462,10 @@
   "SOI": {
     "name": "Shadows over Innistrad",
     "releaseDate": "2016-04-08"
+  },
+  "SOK": {
+    "name": "Saviors of Kamigawa",
+    "releaseDate": "2005-06-03"
   },
   "SOM": {
     "name": "Scars of Mirrodin",
@@ -494,57 +550,5 @@
   "ZNR": {
     "name": "Zendikar Rising",
     "releaseDate": "2020-09-25"
-  },
-  "CON": {
-    "name": "Conflux",
-    "releaseDate": "2009-02-06"
-  },
-  "CSP": {
-    "name": "Coldsnap",
-    "releaseDate": "2006-07-21"
-  },
-  "5DN": {
-    "name": "Fifth Dawn",
-    "releaseDate": "2004-06-04"
-  },
-  "CHK": {
-    "name": "Champions of Kamigawa",
-    "releaseDate": "2004-10-01"
-  },
-  "BOK": {
-    "name": "Betrayers of Kamigawa",
-    "releaseDate": "2005-02-04"
-  },
-  "SOK": {
-    "name": "Saviors of Kamigawa",
-    "releaseDate": "2005-06-03"
-  },
-  "ALA": {
-    "name": "Shards of Alara",
-    "releaseDate": "2008-10-03"
-  },
-  "EVE": {
-    "name": "Eventide",
-    "releaseDate": "2008-07-25"
-  },
-  "SHM": {
-    "name": "Shadowmoor",
-    "releaseDate": "2008-05-02"
-  },
-  "MOR": {
-    "name": "Morningtide",
-    "releaseDate": "2008-02-01"
-  },
-  "LRW": {
-    "name": "Lorwyn",
-    "releaseDate": "2007-10-12"
-  },
-  "RAV": {
-    "name": "Ravnica: City of Guilds",
-    "releaseDate": "2005-10-07"
-  },
-  "MRD": {
-    "name": "Mirrodin",
-    "releaseDate": "2003-10-02"
   }
 }
