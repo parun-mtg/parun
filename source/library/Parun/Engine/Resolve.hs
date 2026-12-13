@@ -1576,7 +1576,7 @@ villainousPass resolving source controller idx legal orElse limbs performLimb ac
 -- Declined silently, so recordTaken stays False and the draw is skipped. The
 -- second gate is asked again per seat, with `thoseWhoMay` holding that seat
 -- alone, so a seat that cannot carry the clause out is not asked;
--- Parun.AnteSpec's Rebirth case proves it.
+-- data/scenarios/ante's Rebirth scenario with an empty-library seat proves it.
 --
 -- `couldnt` marks the "[do something]" of an "If you can't" (namedByCouldnt):
 -- CR 118.12 makes it a cost and CR 118.3 forbids starting one that cannot be
