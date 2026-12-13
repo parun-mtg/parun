@@ -59,7 +59,6 @@ import qualified Parun.Types.Choices as Choices
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
-import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.Existence as Existence
 import qualified Parun.Types.Expiry as Expiry
@@ -1080,15 +1079,8 @@ blockRequirementSpec s registry = Spec.describe s "BlockRequirements" $ do
 cursing :: Printing.Printing -> PlayerId.PlayerId -> [Printing.Printing] -> [Printing.Printing] -> (GameState.GameState, [ObjectId.ObjectId], [ObjectId.ObjectId])
 cursing curse who mine theirs =
   let (gs, ours, yours) = S.combatBoardOf mine theirs
-   in (cursingBoard curse who gs, ours, yours)
-
--- The same Curse, attached to a board that already exists. What `cursing` is
--- built from, and what a board `cursing` cannot build -- one whose planeswalker
--- needs its loyalty counters placed first -- reaches for instead.
-cursingBoard :: Printing.Printing -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
-cursingBoard curse who gs =
-  let (aura, withAura) = S.addPermanent curse S.alice gs
-   in S.attachTo aura (Recipient.ToPlayer who) withAura
+      (aura, withAura) = S.addPermanent curse S.alice gs
+   in (S.attachTo aura (Recipient.ToPlayer who) withAura, ours, yours)
 
 -- CR 508.1d, proved by Curse of the Nightly Hunt ("Creatures enchanted player
 -- controls attack each combat if able") -- the pool's first attacking REQUIREMENT,
@@ -1122,63 +1114,6 @@ attackRequirementSpec s registry = Spec.describe s "AttackRequirements" $ do
     case mine of
       a : _ -> Spec.assertBool s (Combat.legalAttackDeclaration S.alice [a] gs) "attacking is legal"
       _ -> Spec.assertFailure s "fixture should have a creature"
-  Spec.it s "CR 303.4m the Curse requires the ENCHANTED player's creatures, not the active player's" $ do
-    -- Affected.AttachedPlayerControls read for the wrong player is the bug
-    -- this catches: with the Curse on bob, alice's creatures are outside its
-    -- set entirely and she may still decline. bob's own creatures are not a
-    -- second requirement either -- CR 508.1a's candidates are the ACTIVE
-    -- player's, so a nonactive player's creature is never "able" to attack.
-    curse <- S.printingOf s registry "Curse of the Nightly Hunt"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, _, _) = cursing curse S.bob [piker] [piker]
-    Spec.assertBool s (Combat.legalAttackDeclaration S.alice [] gs) "no attack is legal"
-  Spec.it s "CR 508.1a a TAPPED creature is not able to attack, so the Curse does not require it" $ do
-    -- "If able" doing its work, on the clause CR 508.1a states first: the
-    -- chosen creatures "must be untapped", so a tapped one is never a
-    -- candidate and carries no requirement.
-    curse <- S.printingOf s registry "Curse of the Nightly Hunt"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, _) = cursing curse S.alice [piker] []
-    case mine of
-      a : _ -> Spec.assertBool s (Combat.legalAttackDeclaration S.alice [] (S.tapObject a gs)) "no attack is legal"
-      _ -> Spec.assertFailure s "fixture should have a creature"
-  Spec.it s "CR 302.6 a summoning sick creature is not able to attack, so the Curse does not require it" $ do
-    curse <- S.printingOf s registry "Curse of the Nightly Hunt"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, _) = cursing curse S.alice [piker] []
-    case mine of
-      a : _ ->
-        let sick = gs {GameState.objects = Map.adjust (\o -> o {Object.sickness = Sickness.Sick}) a (GameState.objects gs)}
-         in Spec.assertBool s (Combat.legalAttackDeclaration S.alice [] sick) "no attack is legal"
-      _ -> Spec.assertFailure s "fixture should have a creature"
-  Spec.it s "CR 702.3b a Wall of Stone is not required to attack, but the Piker beside it is" $ do
-    -- Defender is the one printed CR 508.1c restriction in the pool, and it
-    -- reaches the requirement through the same candidate list. Both creatures
-    -- on ONE board, so a blanket "nothing is required" bug cannot pass: the
-    -- Piker alone attains the maximum, and the Wall neither adds to it nor is
-    -- allowed to attack.
-    curse <- S.printingOf s registry "Curse of the Nightly Hunt"
-    wallOfStone <- S.printingOf s registry "Wall of Stone"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, _) = cursing curse S.alice [wallOfStone, piker] []
-    case mine of
-      [wall, p] -> do
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] gs)) "no attack is illegal"
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [p] gs) "the Piker alone is legal"
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [wall, p] gs)) "the Wall may not attack at all"
-      _ -> Spec.assertFailure s "fixture should have a Wall and a Piker"
-  Spec.it s "CR 508.1d with two able creatures BOTH are required to attack" $ do
-    -- One Curse over two creatures is TWO requirements, not one -- CR 508.1d
-    -- checks "each creature they control". Attacking with one obeys one of
-    -- two and is illegal; attacking with both attains the maximum.
-    curse <- S.printingOf s registry "Curse of the Nightly Hunt"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, _) = cursing curse S.alice [piker, piker] []
-    case mine of
-      [first, second] -> do
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [first] gs)) "one attacker is not enough"
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [first, second] gs) "both attackers is legal"
-      _ -> Spec.assertFailure s "fixture should have two creatures"
   Spec.it s "CR 303.4m a Curse that is not attached to anything requires nothing" $ do
     -- CR 303.4m reads the SOURCE's attachment, so an unattached Curse names no
     -- player and mints no requirement. The Aura stays ON the battlefield
@@ -1189,55 +1124,6 @@ attackRequirementSpec s registry = Spec.describe s "AttackRequirements" $ do
     let (gs, _, _) = S.combatBoardOf [piker] []
         withAura = snd (S.addPermanent curse S.alice gs)
     Spec.assertBool s (Combat.legalAttackDeclaration S.alice [] withAura) "no attack is legal"
-  Spec.it s "CR 508.1d a Seeker of Slaanesh requires ONE attacker from the opponent whose turn it is" $ do
-    -- The attacking twin of the Gaea's Protector case: "each opponent must
-    -- attack with at least one creature each combat if able" is ONE requirement
-    -- over every creature that opponent controls, obeyed by attacking with any
-    -- one of them, where Curse of the Nightly Hunt beside it is one per
-    -- creature and obeyed only by attacking with all of them.
-    --
-    -- THREE SEATS, because "each opponent" collapses onto one in a two-player
-    -- game. bob prints the Seeker; alice is the opponent declaring attackers,
-    -- and carol is the second opponent, whose Piker matches the Seeker's
-    -- subject clause and could attack on HER turn. CR 508.1a's candidates are
-    -- the ACTIVE player's, so carol's creature is outside the group and cannot
-    -- obey alice's requirement -- which is what the vacuous board below
-    -- asserts, carol's Piker being untouched between the two.
-    --
-    -- TWO creatures for alice, and that is what tells the arities apart: the
-    -- per-creature reading makes attacking with exactly one of them illegal,
-    -- where this one makes it the maximum. Declining is illegal under both, so
-    -- it proves only that a requirement exists.
-    --
-    -- The pair of boards differs in ONE thing: whether alice's two creatures
-    -- are Goblin Pikers or Walls of Stone, whose CR 702.3b defender keeps them
-    -- off the candidate list entirely. That is the "if able", and with no
-    -- member the group raises CR 508.1d's maximum by nothing.
-    seeker <- S.printingOf s registry "Seeker of Slaanesh"
-    piker <- S.printingOf s registry "Goblin Piker"
-    wallOfStone <- S.printingOf s registry "Wall of Stone"
-    let reach = S.runToStep (Phase.Combat CombatStep.DeclareAttackers) S.identityAnswer
-        (bound, mine, _, _) = S.threePlayerCombat [piker, piker] [seeker] [piker]
-        (vacuous, _, _, _) = S.threePlayerCombat [wallOfStone, wallOfStone] [seeker] [piker]
-        boundAt = reach bound
-        vacuousAt = reach vacuous
-    case mine of
-      [first, second] -> do
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [first] boundAt) "ONE attacker attains CR 508.1d's maximum"
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] boundAt)) "declining to attack is illegal"
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [first, second] boundAt) "and attacking with both is legal too, the maximum being one"
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [] vacuousAt) "with nothing able to attack, declining is legal again"
-        -- The other reader of the ceiling, and the one an interpreter that
-        -- repeats a rewound declaration lands on: the witness declaration keeps
-        -- the pinned announcement the group's maximum was measured through, so
-        -- it names ONE of the two Pikers rather than both or neither.
-        let offered = Combat.legalAttackers S.alice boundAt
-        Spec.assertEqWith
-          s
-          "and the forced declaration names one of them"
-          (length (Combat.forcedAttackDeclaration (Combat.attackCeiling offered boundAt) offered))
-          1
-      _ -> Spec.assertFailure s "fixture should have two creatures for alice"
 
 -- Put a Pacifism onto the battlefield under alice's control and attach it to
 -- `host`. Attaching directly is `luring`'s state-fixture posture, for the same
@@ -1301,54 +1187,6 @@ combatRestrictionSpec s registry = Spec.describe s "CombatRestrictions" $ do
         Spec.assertBool s (not (Combat.canBlock S.alice creature board)) "under the Aura it cannot block"
         Spec.assertBool s (Combat.canBlock S.alice creature gone) "with the Aura in the graveyard it can again"
       _ -> Spec.assertFailure s "fixture should have a creature"
-  Spec.it s "CR 508.1d a creature under BOTH a Curse and a Pacifism is not forced to attack" $ do
-    -- THE INTERACTION CASE. Curse of the Nightly Hunt requires the creature to
-    -- attack and Pacifism says it can't, and CR 508.1d settles it: the maximum is
-    -- over the requirements obeyable "without disobeying any restrictions", so a
-    -- creature that cannot attack carries no requirement instance and declining
-    -- becomes legal again. The third assertion is what discriminates that from
-    -- "the requirement was satisfied somehow" -- attacking with the creature is
-    -- still illegal, so it left the candidate list rather than obeying anything.
-    curse <- S.printingOf s registry "Curse of the Nightly Hunt"
-    pacifism <- S.printingOf s registry "Pacifism"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, _) = cursing curse S.alice [piker] []
-    case mine of
-      [creature] -> do
-        let board = snd (pacifying pacifism creature gs)
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] gs)) "without the Pacifism, declining is illegal"
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [] board) "with it, declining is legal"
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [creature] board)) "and attacking with it is illegal, requirement or no requirement"
-      _ -> Spec.assertFailure s "fixture should have a creature"
-  Spec.it s "CR 508.1d the same Curse still forces the creature the Pacifism does not touch" $ do
-    -- The control for the case above, and the reason it is not "requirements
-    -- stopped working": one Curse over two creatures is two requirements, the
-    -- Pacifism removes exactly one of them, and the maximum drops from two to
-    -- one rather than to zero.
-    curse <- S.printingOf s registry "Curse of the Nightly Hunt"
-    pacifism <- S.printingOf s registry "Pacifism"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, _) = cursing curse S.alice [piker, piker] []
-    case mine of
-      [pacified, other] -> do
-        let board = snd (pacifying pacifism pacified gs)
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] board)) "declining is still illegal"
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [other] board) "the unenchanted creature alone attains the maximum"
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [pacified, other] board)) "and the enchanted one may not attack even to obey"
-      _ -> Spec.assertFailure s "fixture should have two creatures"
-  Spec.it s "CR 509.1c a Lure does not require a Pacifism'd creature to block" $ do
-    -- The blocking-side twin of the interaction case, on CR 509.1c's identically
-    -- worded maximization. Both worlds on ONE board.
-    lure <- S.printingOf s registry "Lure"
-    pacifism <- S.printingOf s registry "Pacifism"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, _, theirs) = luring lure [piker] [piker]
-    case theirs of
-      [blocker] -> do
-        let board = snd (pacifying pacifism blocker gs)
-        Spec.assertBool s (not (Combat.legalBlockDeclaration S.bob Map.empty gs)) "without the Pacifism, declining to block is illegal"
-        Spec.assertBool s (Combat.legalBlockDeclaration S.bob Map.empty board) "with it, declining is legal"
-      _ -> Spec.assertFailure s "fixture should have one blocker"
   Spec.it s "CR 303.4m a Pacifism that is not attached to anything restricts nothing" $ do
     -- CR 303.4m reads the SOURCE's attachment, so an unattached Pacifism names no
     -- creature and restricts none. The Aura stays ON the battlefield throughout,
@@ -1361,42 +1199,6 @@ combatRestrictionSpec s registry = Spec.describe s "CombatRestrictions" $ do
     case mine of
       [creature] -> Spec.assertBool s (Combat.canAttack S.alice creature withAura) "it may still attack"
       _ -> Spec.assertFailure s "fixture should have a creature"
-  Spec.it s "CR 508.1c whole cards: a Pacifism'd creature sits out a real declare attackers step" $ do
-    -- The gameplay-level case, run through Engine.runStep -- the priority loop and
-    -- the CR 703.4i turn-based action, not a direct call -- with the interpreter
-    -- that attacks with everything it is offered. Both worlds asserted: without
-    -- the Aura both 2/1 Pikers connect for 4, with it only one connects for 2.
-    pacifism <- S.printingOf s registry "Pacifism"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, _) = S.combatBoardOf [piker, piker] []
-    case mine of
-      [pacified, other] -> do
-        let board = snd (pacifying pacifism pacified gs)
-            after = S.runCombat S.aggressiveAnswer board
-            control = S.runCombat S.aggressiveAnswer gs
-        Spec.assertEqWith s "without the Aura, bob takes four" (S.lifeOf S.bob control) (Just 16)
-        Spec.assertEqWith s "with it, bob takes two" (S.lifeOf S.bob after) (Just 18)
-        Spec.assertEqWith s "and only the unenchanted Piker was ever declared" (S.attackerDeclarationsOf after) [other]
-      _ -> Spec.assertFailure s "fixture should have two creatures"
-  -- CR 509.1b narrowed by a MANA VALUE rather than by an attachment, and pointed
-  -- at the OTHER seat: Void Winnower's "your opponents can't block with creatures
-  -- with even mana values". The two blockers differ in parity alone -- a Goblin
-  -- Piker ({1}{R}, 2) and an Uthden Troll ({1}{R}{R}, 3) -- and the Winnower
-  -- controller's own Goblin Piker is the possessive control: same card, same even
-  -- mana value, other side of "your opponents", and it may still block.
-  Spec.it s "CR 509.1b Void Winnower stops an opponent blocking with an even mana value creature" $ do
-    winnower <- S.printingOf s registry "Void Winnower"
-    piker <- S.printingOf s registry "Goblin Piker"
-    troll <- S.printingOf s registry "Uthden Troll"
-    let (gs, mine, theirs) = S.combatBoardOf [piker, winnower] [piker, troll]
-    case (mine, theirs) of
-      ([alicesPiker, winnowerId], [evenBlocker, oddBlocker]) -> do
-        let bare = S.runPure S.identityAnswer gs (Event.changeZone Settle.none winnowerId Zone.Graveyard)
-        Spec.assertBool s (not (Combat.canBlock S.bob evenBlocker gs)) "the mana value 2 creature cannot block"
-        Spec.assertBool s (Combat.canBlock S.bob oddBlocker gs) "the mana value 3 creature beside it can"
-        Spec.assertBool s (Combat.canBlock S.alice alicesPiker gs) "and the same card under the Winnower's own controller may block"
-        Spec.assertBool s (Combat.canBlock S.bob evenBlocker bare) "the pair: with the Winnower gone the even creature may block again"
-      _ -> Spec.assertFailure s "fixture should have two creatures a side"
 
 -- CR 508.1c's and CR 509.1b's SECOND clause -- "or that it can't attack unless
 -- some condition is met" -- proved by Blind-Spot Giant ("This creature can't
@@ -1407,7 +1209,7 @@ combatRestrictionSpec s registry = Spec.describe s "CombatRestrictions" $ do
 --
 -- The card is the right prover on three counts. Its condition reads YOUR OWN
 -- board rather than the defending player's, which is the other reading and is
--- defendingPlayerRestrictionSpec's below, and it gates on a FACT rather than on a
+-- the Armored Galleon's scenarios' (data/scenarios/combat/), and it gates on a FACT rather than on a
 -- cost, which rides Parun.Types.AttackCost instead for the reason CR 508.1d's
 -- third sentence gives. It prints BOTH arms from one line, as Pacifism does. And "ANOTHER
 -- Giant" makes it self-excluding, which the two directions below are about: a
@@ -1415,48 +1217,6 @@ combatRestrictionSpec s registry = Spec.describe s "CombatRestrictions" $ do
 -- first.
 conditionalCombatRestrictionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 conditionalCombatRestrictionSpec s registry = Spec.describe s "Conditional CombatRestrictions" $ do
-  Spec.it s "CR 508.1c a lone Blind-Spot Giant can't attack: 'another Giant' does not count itself" $ do
-    -- Direction one of the self-exclusion. The Goblin Piker beside it is the
-    -- control on two axes at once: it is not a Giant, so it does not satisfy the
-    -- condition, and it carries no restriction, so a blanket "nothing may attack"
-    -- bug cannot pass.
-    blindSpotGiant <- S.printingOf s registry "Blind-Spot Giant"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, _) = S.combatBoardOf [blindSpotGiant, piker] []
-    case mine of
-      [giant, other] -> do
-        Spec.assertBool s (not (Combat.canAttack S.alice giant gs)) "the Giant cannot attack"
-        Spec.assertBool s (Combat.canAttack S.alice other gs) "the Piker beside it can"
-        Spec.assertEqWith s "and only the Piker is offered" (Combat.legalAttackers S.alice gs) [other]
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [giant] gs)) "declaring the Giant is illegal"
-      _ -> Spec.assertFailure s "fixture should have two creatures"
-  Spec.it s "CR 508.1c a Hill Giant beside it meets the condition and the restriction does not apply" $ do
-    -- The other side of the same board. Hill Giant is a vanilla Giant, so the
-    -- only thing that changed between this case and the one above is whether the
-    -- condition holds.
-    blindSpotGiant <- S.printingOf s registry "Blind-Spot Giant"
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    let (gs, mine, _) = S.combatBoardOf [blindSpotGiant, hillGiant] []
-    case mine of
-      [giant, hill] -> do
-        Spec.assertBool s (Combat.canAttack S.alice giant gs) "the Blind-Spot Giant may attack"
-        Spec.assertEqWith s "and both are offered" (Combat.legalAttackers S.alice gs) [giant, hill]
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [giant, hill] gs) "declaring both is legal"
-      _ -> Spec.assertFailure s "fixture should have two creatures"
-  Spec.it s "CR 508.1c two Blind-Spot Giants each count as the other's 'another Giant'" $ do
-    -- Direction two of the self-exclusion, and the case that discriminates
-    -- "another" from "no Blind-Spot Giant counts". The condition is read once per
-    -- SOURCE, so `Not IsSource` excludes a different creature for each of them and
-    -- both are freed.
-    blindSpotGiant <- S.printingOf s registry "Blind-Spot Giant"
-    let (gs, mine, _) = S.combatBoardOf [blindSpotGiant, blindSpotGiant] []
-        (lone, _, _) = S.combatBoardOf [blindSpotGiant] []
-    case (mine, Combat.legalAttackers S.alice lone) of
-      ([first, second], []) -> do
-        Spec.assertBool s (Combat.canAttack S.alice first gs) "the first may attack"
-        Spec.assertBool s (Combat.canAttack S.alice second gs) "so may the second"
-        Spec.assertEqWith s "and both are offered" (Combat.legalAttackers S.alice gs) [first, second]
-      (_, offered) -> Spec.assertFailure s ("fixture should have two Giants and a restricted lone one, got " <> show offered)
   Spec.it s "CR 508.1c the condition reads YOUR board: an opponent's Giant does not free it" $ do
     -- "you control another Giant" -- CR 109.5's "you" is the ability's
     -- controller, so bob's Hill Giant is not one of yours. Without this the
@@ -1482,202 +1242,6 @@ conditionalCombatRestrictionSpec s registry = Spec.describe s "Conditional Comba
         Spec.assertEqWith s "and is not offered" (Combat.legalBlockers S.bob alone) []
         Spec.assertBool s (Combat.canBlock S.bob giant freed) "with a Hill Giant beside it, it can"
       _ -> Spec.assertFailure s "fixture should have the Giants on bob's side"
-  Spec.it s "CR 508.1c the gate is re-read: the Hill Giant leaving re-imposes the restriction" $ do
-    -- The gather is LIVE and re-derived on every read, the posture every carrier
-    -- of a CR 613.11 effect takes, so a condition that stops holding re-imposes
-    -- the restriction with nothing to unwind -- and one that starts holding lifts
-    -- it. Both worlds on ONE board, so the pair cannot drift.
-    blindSpotGiant <- S.printingOf s registry "Blind-Spot Giant"
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    let (gs, mine, _) = S.combatBoardOf [blindSpotGiant, hillGiant] []
-    case mine of
-      [giant, hill] -> do
-        let gone = S.runPure S.identityAnswer gs (Event.changeZone Settle.none hill Zone.Graveyard)
-        Spec.assertBool s (Combat.canAttack S.alice giant gs) "with the Hill Giant it may attack"
-        Spec.assertBool s (not (Combat.canAttack S.alice giant gone)) "with the Hill Giant in the graveyard it may not"
-        Spec.assertBool s (not (Combat.canBlock S.alice giant gone)) "nor block"
-      _ -> Spec.assertFailure s "fixture should have two creatures"
-
--- CR 508.1c's gate naming the DEFENDING PLAYER (CR 508.5). Armored Galleon
--- ({4}{U} Creature -- Human Pirate 5/4, "This creature can't attack unless
--- defending player controls an Island." -- checked against Scryfall, 2026-08-16)
--- is the pool's first card whose "unless" clause is about the player being
--- attacked rather than about the source's controller;
--- conditionalCombatRestrictionSpec's Blind-Spot Giant is the other reading.
---
--- Three seats in the last case but two in the rest, and the split is deliberate:
--- a two-player board cannot tell "the defending player" from "an opponent", so
--- the discriminator lives on the three-seat board while the cheaper cases prove
--- the gate is read at all.
-defendingPlayerRestrictionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-defendingPlayerRestrictionSpec s registry = Spec.describe s "DefendingPlayerCombatRestriction" $ do
-  Spec.it s "CR 508.1c the Galleon can't attack a defender with no Island" $ do
-    -- The NEGATIVE, paired with the positive below on a board differing only in
-    -- who controls the Island. The Piker beside it is the control on the other
-    -- axis: it carries no restriction, so a blanket "nothing may attack" bug
-    -- cannot pass here.
-    galleon <- S.printingOf s registry "Armored Galleon"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, _) = S.combatBoardOf [galleon, piker] []
-    case mine of
-      [ship, other] -> do
-        Spec.assertBool s (not (Combat.canAttack S.alice ship gs)) "the Galleon cannot attack"
-        Spec.assertBool s (Combat.canAttack S.alice other gs) "the Piker beside it can"
-        Spec.assertEqWith s "and only the Piker is offered" (Combat.legalAttackers S.alice gs) [other]
-      _ -> Spec.assertFailure s "fixture should have two creatures"
-  Spec.it s "CR 508.1c an Island the DEFENDER controls lifts it" $ do
-    -- THE POSITIVE. Without it the negative above passes on any board at all --
-    -- a combat restriction assertion is false for summoning sickness, for
-    -- tapped-ness and for five other conjuncts of canAttackGiven.
-    galleon <- S.printingOf s registry "Armored Galleon"
-    island <- S.printingOf s registry "Island"
-    let (gs, mine, _) = S.combatBoardOf [galleon] []
-        defended = withPermanents S.bob [island] gs
-    case mine of
-      [ship] -> do
-        Spec.assertBool s (not (Combat.canAttack S.alice ship gs)) "without an Island it may not"
-        Spec.assertBool s (Combat.canAttack S.alice ship defended) "with bob's Island it may"
-        Spec.assertEqWith s "and it is offered" (Combat.legalAttackers S.alice defended) [ship]
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [ship] defended) "declaring it is legal"
-      _ -> Spec.assertFailure s "fixture should have one creature"
-  Spec.it s "CR 508.5 the Island must be the DEFENDING player's, not the attacker's" $ do
-    -- Discriminates ControlledByRole Defending from a bare "an Island is on the
-    -- battlefield" (Glacial Crasher's actual shape, already in the pool) and from
-    -- CR 109.5's "you". Same card count as the positive above.
-    galleon <- S.printingOf s registry "Armored Galleon"
-    island <- S.printingOf s registry "Island"
-    let (gs, mine, _) = S.combatBoardOf [galleon] []
-        mineOnly = withPermanents S.alice [island] gs
-    case mine of
-      [ship] -> Spec.assertBool s (not (Combat.canAttack S.alice ship mineOnly)) "alice's own Island does not free it"
-      _ -> Spec.assertFailure s "fixture should have one creature"
-  Spec.it s "CR 508.5a three seats: a NON-defending opponent's Island does not free it" $ do
-    -- CR 508.5a names ONE defending player, so "an opponent controls an Island"
-    -- is the wrong reading, and a two-player board cannot tell the two apart.
-    -- threePlayerCombat sits at the beginning of combat with no defender, so the
-    -- step is stated here rather than derived: one board, two seats defending in
-    -- turn, and carol holds the only Island.
-    galleon <- S.printingOf s registry "Armored Galleon"
-    island <- S.printingOf s registry "Island"
-    let (gs, mine, _, _) = S.threePlayerCombat [galleon] [] [island]
-        defendedBy who =
-          gs
-            { GameState.turn =
-                (GameState.turn gs)
-                  { TurnRegisters.phase = Phase.Combat CombatStep.DeclareAttackers,
-                    TurnRegisters.combat = (TurnRegisters.combat (GameState.turn gs)) {Combat.Type.defenders = [who]}
-                  }
-            }
-    case mine of
-      [ship] -> do
-        Spec.assertBool s (not (Combat.canAttack S.alice ship (defendedBy S.bob))) "carol's Island does not free an attack on bob"
-        Spec.assertBool s (Combat.canAttack S.alice ship (defendedBy S.carol)) "but it does free an attack on carol"
-      _ -> Spec.assertFailure s "fixture should have one creature"
-
--- CR 508.1c's PAIRWISE attacking restriction: one naming WHAT the attack is aimed
--- at rather than which creatures may attack. Blazing Archon ({6}{W}{W}{W}
--- Creature -- Archon 5/6, "Flying / Creatures can't attack you." -- checked
--- against Scryfall, 2026-09-01) is one, and CR 802.3a is the rule
--- that says such a restriction reaches only the creatures attacking that player.
--- Vow of Flight, at the foot of the group, names two of CR 506.3's three
--- attackable things where the Archon names one.
---
--- Two seats throughout, deliberately: this is not a multiplayer rule. CR 508.1b
--- makes a planeswalker its controller controls a SECOND announcement at two
--- seats, so "can't attack you" and a blanket "can't attack" already come apart
--- there, and the Jace case below is what tells them apart.
---
--- Every pair of boards differs in exactly one thing -- who controls the Archon,
--- or whether it is on the board at all -- because "the Piker did not attack" is
--- equally true of summoning sickness and of six other conjuncts of
--- canAttackGiven.
-aimedAttackRestrictionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-aimedAttackRestrictionSpec s registry = Spec.describe s "AimedAttackRestriction" $ do
-  Spec.it s "CR 508.1c the Archon's controller can't be attacked, and CR 109.5 fixes who that is" $ do
-    archon <- S.printingOf s registry "Blazing Archon"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, theirs) = S.combatBoardOf [piker] [archon]
-    case (mine, theirs) of
-      ([pikerId], [archonId]) -> do
-        -- The PAIRED positive, on the same permanents: the Archon under alice's
-        -- control protects alice, who is not being attacked, so bob is fair game
-        -- again. Discriminates PlayerScope.Related You from AnyPlayer, which would bar
-        -- the attack on either board.
-        let freed = S.giveControl archonId S.alice gs
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [pikerId] gs)) "CR 802.3a: the Piker may not be declared attacking bob"
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [pikerId] freed) "and may once the Archon is alice's instead"
-        -- CR 508.1a is untouched: the restriction is about the ANNOUNCEMENT, so
-        -- the Piker stays a candidate on both boards and it is the declaration
-        -- that is refused.
-        Spec.assertBool s (Combat.canAttack S.alice pikerId gs) "the Piker is still a CR 508.1a candidate"
-        Spec.assertEqWith s "and still offered" (Combat.legalAttackers S.alice gs) [pikerId]
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [] gs) "declining stays legal"
-      _ -> Spec.assertFailure s "fixture should give alice a Piker and bob an Archon"
-  Spec.it s "CR 508.1b a planeswalker that player controls is a different announcement" $ do
-    -- THE DISCRIMINATOR against a blanket CantAttack, which would refuse both
-    -- announcements below. One board, two declarations of the same creature.
-    archon <- S.printingOf s registry "Blazing Archon"
-    jace <- S.printingOf s registry "Jace Beleren"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, theirs) = S.combatBoardOf [piker] [archon, jace]
-    case (mine, theirs) of
-      ([pikerId], [_, jaceId]) -> do
-        let board = S.addCounter CounterKind.Loyalty 3 jaceId gs
-        Spec.assertBool s (Combat.legalAttackDeclarationAs S.alice [(pikerId, AttackTarget.OfPlaneswalker jaceId)] board) "CR 508.1b: attacking bob's planeswalker is legal"
-        Spec.assertBool s (not (Combat.legalAttackDeclarationAs S.alice [(pikerId, AttackTarget.OfPlayer S.bob)] board)) "attacking bob himself is not"
-        -- The fixture pin: without the loyalty the planeswalker is a CR 704.5i
-        -- casualty and the case above would be about a board that cannot exist.
-        Spec.assertEqWith s "and Jace really is on the board with loyalty" (S.counterOf CounterKind.Loyalty jaceId board) 3
-      _ -> Spec.assertFailure s "fixture should give alice a Piker and bob an Archon and a Jace"
-  Spec.it s "CR 508.1d a creature with nobody it may attack is not able, so the Curse excuses it" $ do
-    -- CR 508.1d counts the requirements obeyable "without disobeying any
-    -- restrictions", so an announcement this restriction forbids is worth
-    -- nothing to the maximization. Without that, the Curse would demand an
-    -- attack the restriction refuses and no declaration at all would be legal.
-    archon <- S.printingOf s registry "Blazing Archon"
-    curse <- S.printingOf s registry "Curse of the Nightly Hunt"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, _) = cursing curse S.alice [piker] [archon]
-    case mine of
-      [pikerId] -> do
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [] gs) "CR 508.1d: declining is legal, the Curse having nothing it can require"
-        -- The PIN, and the reason the assertion above is not vacuous: on the
-        -- same board without the Archon the Curse does forbid declining, so it
-        -- really is in force and really does reach this creature.
-        let (uncursed, _, _) = cursing curse S.alice [piker] []
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] uncursed)) "and it does forbid declining with no Archon on the board"
-        Spec.assertEqWith s "the Piker is a candidate on both boards, so the Curse reaches it" (Combat.legalAttackers S.alice gs) [pikerId]
-      _ -> Spec.assertFailure s "fixture should give alice a Piker"
-
-  -- CR 506.3's OTHER attackable things. Vow of Flight ({2}{U} Enchantment --
-  -- Aura, "Enchant creature / Enchanted creature gets +2/+2, has flying, and
-  -- can't attack you or planeswalkers you control." -- checked against Scryfall,
-  -- 2026-09-01) names two of the three where Blazing Archon names one, so the
-  -- pair of cards is what tells the `kinds` field from a hardcoded OfPlayer.
-  --
-  -- Both boards carry a Jace with loyalty on them, since a planeswalker at zero
-  -- is a CR 704.5i casualty and the announcement would be about a board that
-  -- cannot exist.
-  Spec.it s "CR 506.3 the Vow bars bob's planeswalker too, where the Archon leaves it attackable" $ do
-    vow <- S.printingOf s registry "Vow of Flight"
-    archon <- S.printingOf s registry "Blazing Archon"
-    jace <- S.printingOf s registry "Jace Beleren"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (vowed, mine, theirs) = S.combatBoardOf [piker] [vow, jace]
-        (guarded, mineGuarded, theirsGuarded) = S.combatBoardOf [piker] [archon, jace]
-    case (mine, theirs, mineGuarded, theirsGuarded) of
-      ([pikerId], [vowId, jaceId], [otherPiker], [_, otherJace]) -> do
-        let board = S.attach vowId pikerId (S.addCounter CounterKind.Loyalty 3 jaceId vowed)
-            control = S.addCounter CounterKind.Loyalty 3 otherJace guarded
-        Spec.assertBool s (not (Combat.legalAttackDeclarationAs S.alice [(pikerId, AttackTarget.OfPlaneswalker jaceId)] board)) "CR 506.3: bob's planeswalker is off limits under the Vow"
-        Spec.assertBool s (Combat.legalAttackDeclarationAs S.alice [(otherPiker, AttackTarget.OfPlaneswalker otherJace)] control) "and attackable under the Archon, whose sentence names only the seat"
-        Spec.assertBool s (not (Combat.legalAttackDeclarationAs S.alice [(pikerId, AttackTarget.OfPlayer S.bob)] board)) "CR 508.1b: bob himself is off limits under the Vow"
-        Spec.assertBool s (not (Combat.legalAttackDeclarationAs S.alice [(otherPiker, AttackTarget.OfPlayer S.bob)] control)) "and under the Archon, which is the half the two cards share"
-        -- The fixture pin: the Aura has to be ON the Piker for its affected set
-        -- to reach it, and its +2/+2 is the only thing on either board that says
-        -- so.
-        Spec.assertEqWith s "the Vow really is attached, so the 2/1 Piker is a 4/3" (S.powerToughnessOf pikerId board) (Just (4, 3))
-      _ -> Spec.assertFailure s "fixture should give alice a Piker and bob a Vow and a Jace on one board, an Archon and a Jace on the other"
 
 -- CR 508.5a / 802.3a: a restriction judged against the WHOLE declaration --
 -- "can't attack alone", and an unscoped "no more than N creatures can attack" --
@@ -1923,8 +1487,6 @@ spec s registry = Spec.describe s "Parun.Engine.Combat" $ do
   combatRestrictionSpec s registry
   storedAttackRestrictionSpec s registry
   conditionalCombatRestrictionSpec s registry
-  defendingPlayerRestrictionSpec s registry
-  aimedAttackRestrictionSpec s registry
   perDefenderWholeRestrictionSpec s registry
   crossingAttackBoundsSpec s registry
   controlChangeSicknessSpec s registry
