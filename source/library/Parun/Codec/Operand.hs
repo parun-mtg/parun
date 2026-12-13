@@ -3,6 +3,7 @@
 module Parun.Codec.Operand where
 
 import qualified Parun.Codec.BoundMeasure as BoundMeasure
+import qualified Parun.Codec.CounterName as CounterName
 import qualified Parun.Codec.Measure as Measure
 import qualified Parun.Codec.OtherCandidates as OtherCandidates
 import qualified Parun.Codec.PlayerMeasure as PlayerMeasure
@@ -18,6 +19,7 @@ codec =
     tagOf
     [ Arm.payload "Literal" Common.integer Operand.Literal (\x -> case x of Operand.Literal y -> Just y; _ -> Nothing),
       Arm.payload "OfSource" Measure.codec Operand.OfSource (\x -> case x of Operand.OfSource y -> Just y; _ -> Nothing),
+      Arm.payload "OfSourceCounters" CounterName.codec Operand.OfSourceCounters (\x -> case x of Operand.OfSourceCounters y -> Just y; _ -> Nothing),
       Arm.payload "Own" Measure.codec Operand.Own (\x -> case x of Operand.Own y -> Just y; _ -> Nothing),
       Arm.payload "OfBound" BoundMeasure.codec Operand.OfBound (\x -> case x of Operand.OfBound y -> Just y; _ -> Nothing),
       Arm.payload "AmountInSlot" SlotName.codec Operand.AmountInSlot (\x -> case x of Operand.AmountInSlot y -> Just y; _ -> Nothing),
@@ -31,6 +33,7 @@ tagOf :: Operand.Operand -> String
 tagOf x = case x of
   Operand.Literal {} -> "Literal"
   Operand.OfSource {} -> "OfSource"
+  Operand.OfSourceCounters {} -> "OfSourceCounters"
   Operand.Own {} -> "Own"
   Operand.OfBound {} -> "OfBound"
   Operand.AmountInSlot {} -> "AmountInSlot"

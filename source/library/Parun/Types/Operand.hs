@@ -3,6 +3,7 @@
 module Parun.Types.Operand where
 
 import qualified Parun.Types.BoundMeasure as BoundMeasure
+import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.OtherCandidates as OtherCandidates
 import qualified Parun.Types.PlayerMeasure as PlayerMeasure
@@ -17,6 +18,8 @@ data Operand
     Literal Integer
   | -- | CR 113.7: the source's measure (CR 702.134a's mentor).
     OfSource Measure.Measure
+  | -- | CR 122.1: how many counters of this name the source has (Chalice of the Void).
+    OfSourceCounters CounterName.CounterName
   | -- | CR 208.1: the candidate's own other measure.
     Own Measure.Measure
   | -- | CR 608.2c: a measure of the one object an earlier clause bound at a slot.

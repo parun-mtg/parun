@@ -1655,14 +1655,14 @@ affectsFramed frame grants peers source oid a partial gs =
 -- leaves a copy to make its own choice, so two permanents of the one printing
 -- answer differently.
 --
--- The source's measures ride `peers`, the reader at the candidate's depth: in
--- the layer fold, the layers before the effect's own (projectUpTo), so the read
--- cannot reach the effect it frames. Baeloth Barrityl, Entertainer's goad (CR
+-- The source's measures and counters ride `peers`, the reader at the
+-- candidate's depth: in the layer fold, the layers before the effect's own
+-- (projectUpTo), so the read cannot reach the effect it frames. Baeloth Barrityl, Entertainer's goad (CR
 -- 613.11, after every layer) is the one writer, which
 -- data/scenarios/goad/baeloth-barrityl-entertainer-makes-a-treasure-only-for-the-goaded-creature-that-dies.json
 -- proves.
 affectedContext :: Count.ViewOf -> ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> GameState.GameState -> Filter.Context
-affectedContext peers source perspective gs = (SourceContext.sourceContext peers gs perspective source) {Filter.sourceMeasures = sourceMeasuresOf (peers source)}
+affectedContext peers source perspective gs = (SourceContext.sourceContext peers gs perspective source) {Filter.sourceMeasures = sourceMeasuresOf (peers source), Filter.sourceCounters = Filter.counters <$> peers source}
 
 -- The characteristics view of an object: its CR 613 projection and its projected
 -- controller (CR 613.1b; Nothing when the id is unknown). Rule 613.1 names no
@@ -1955,11 +1955,11 @@ readsCastBoard pc =
    in (Monoid.getAny (inClauses (PC.spell pc) <> uncounterable), Monoid.getAny onPermanent)
 
 -- `context` with `object`'s projected power, toughness, mana value, colours and
--- names as the source's (CR 613), through its last known information once it
--- has left (viewWithLastKnownAnywhere): CR 608.2b's re-check and CR 608.2h's
--- effects alike: the fields the source-comparison atoms read (Filter.Measures'
--- OfSource operand and Filter.Shares Source's colours, names, sectors and
--- creature types).
+-- names, and its counters, as the source's (CR 613), through its last known
+-- information once it has left (viewWithLastKnownAnywhere): CR 608.2b's
+-- re-check and CR 608.2h's effects alike: the fields the source-comparison
+-- atoms read (Filter.Measures' OfSource and OfSourceCounters operands and
+-- Filter.Shares Source's colours, names, sectors and creature types).
 -- Leaves every other field alone, so CR 509.1b's pairwise restrictions, framed
 -- by the creature being compared rather than by an ability's source, take these
 -- and not its choices.
@@ -1971,6 +1971,7 @@ withCharacteristicsOf object gs context =
   let view = viewWithLastKnownAnywhere gs object
    in context
         { Filter.sourceMeasures = sourceMeasuresOf view,
+          Filter.sourceCounters = Filter.counters <$> view,
           Filter.sourceColors = foldMap Filter.colors view,
           Filter.sourceSectors = foldMap (Sector.sectorsIn . Filter.designations) view,
           Filter.sourceNames = foldMap Filter.names view,
@@ -5055,6 +5056,8 @@ holderReads holder = case holder of
 operandReads :: Operand.Operand -> Set.Set Aspect
 operandReads operand = case operand of
   Operand.OfSource measure -> measureReads measure
+  -- Counters, which no layer writes (CR 122.1).
+  Operand.OfSourceCounters _ -> Set.empty
   Operand.Own measure -> measureReads measure
   Operand.OfBound _ -> Set.empty
   Operand.Literal _ -> Set.empty
@@ -5077,6 +5080,7 @@ operandReadsOthers operand = case operand of
   Operand.OfEachOtherCandidate _ -> True
   Operand.Literal _ -> False
   Operand.OfSource _ -> False
+  Operand.OfSourceCounters _ -> False
   Operand.Own _ -> False
   Operand.OfBound _ -> False
   Operand.AmountInSlot _ -> False

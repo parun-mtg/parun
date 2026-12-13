@@ -1048,6 +1048,8 @@ operandNames :: (Monoid r) => Asking r -> Operand.Operand -> r
 operandNames asking x = case x of
   Operand.Literal _integer -> mempty
   Operand.OfSource measure -> measureNames asking measure
+  -- The source's number, the same for every candidate.
+  Operand.OfSourceCounters _name -> mempty
   Operand.Own measure -> measureNames asking measure
   Operand.OfBound bound -> boundMeasureNames asking bound
   Operand.AmountInSlot slot -> slotNames asking slot
