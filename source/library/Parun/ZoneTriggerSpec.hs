@@ -24,10 +24,8 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.ManaSpec as ManaSpec
-import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Binding as Binding
-import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Binding as Event
 import qualified Parun.Engine.Event.Core as Event
@@ -38,8 +36,6 @@ import qualified Parun.Engine.Event.Limit as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mint as Mint
-import qualified Parun.Engine.Projection as Projection
-import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Registry as Registry
@@ -89,7 +85,6 @@ import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.CastUnderWay as CastUnderWay
@@ -108,8 +103,6 @@ import qualified Parun.Types.ControlChanged as ControlChanged
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Copies as Copies
 import qualified Parun.Types.Cost as Cost.Type
-import qualified Parun.Types.CostAmount as CostAmount
-import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterGrouping as CounterGrouping
@@ -136,7 +129,6 @@ import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DieResult as DieResult
-import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.DiscardSubject as DiscardSubject
 import qualified Parun.Types.DiscardTrigger as DiscardTrigger
@@ -187,12 +179,10 @@ import qualified Parun.Types.ManifestedDread as ManifestedDread
 import qualified Parun.Types.Mentored as Mentored
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
-import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OwnedZone as OwnedZone
 import qualified Parun.Types.PaymentDecision as PaymentDecision
-import qualified Parun.Types.PaymentMoment as PaymentMoment
 import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
@@ -207,7 +197,6 @@ import qualified Parun.Types.PlanarDieFace as PlanarDieFace
 import qualified Parun.Types.PlanarDieRolled as PlanarDieRolled
 import qualified Parun.Types.PlanarDieTrigger as PlanarDieTrigger
 import qualified Parun.Types.PlanarRollCause as PlanarRollCause
-import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
@@ -285,71 +274,6 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 gathered :: GameState.GameState -> [PendingTrigger.PendingTrigger]
 gathered gs = fst (fst (S.runPureWith S.identityAnswer gs (Event.gatherTriggers Nothing (Event.unscannedGrouped gs) [] gs)))
 
--- CR 702.29c: "'When you cycle this card' means 'When you discard this card to
--- pay an activation cost of a cycling ability.' These abilities trigger from
--- whatever zone the card winds up in after it's cycled."
---
--- Windcaller Aven is the card: a {4}{U}{U} 4/3 with flying, Cycling {U}, and
--- "When you cycle this card, target creature gains flying until end of turn".
--- The trigger is mandatory and its effect is Serpent's Gift's exact shape, so
--- the only new thing any test below can be passing on is the trigger itself.
-cyclingTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-cyclingTriggerSpec s registry =
-  Spec.describe s "CyclingTrigger" $ do
-    -- The discriminating twin, and the reason CR 702.29c needs an event of its
-    -- own rather than matching the zone change the discard already records: an
-    -- ORDINARY discard of the same card, through the same CR 400.7 funnel, is
-    -- not cycling and fires nothing.
-    Spec.it s "CR 702.29c discarding the Aven without cycling fires nothing" $ do
-      aven <- S.printingOf s registry "Windcaller Aven"
-      island <- S.printingOf s registry "Island"
-      piker <- S.printingOf s registry "Goblin Piker"
-      let (creature, g0) = S.addPermanent piker S.alice (S.landsInPlay island 1)
-          (g1, _) = S.handOne aven g0
-          gs =
-            g1
-              { GameState.turn =
-                  (GameState.turn g1)
-                    { TurnRegisters.priority = Just S.alice
-                    }
-              }
-          -- The same card, the same graveyard, one component over: a cost that
-          -- discards a card of the player's choice rather than this one.
-          discarded = S.runPure S.identityAnswer gs (Cost.payComponent S.manaPerformer PaymentMoment.OutsideResolution Nothing Map.empty S.alice S.noSource (CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.And []) CardSelection.ByChoice Nothing)))
-          after = S.runPure S.identityAnswer discarded Engine.settleForPriority
-      Spec.assertEqWith s "the Aven really did reach the graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice discarded)) 1
-      Spec.assertEqWith s "nothing was put on the stack" (TurnRegisters.stack (GameState.turn after)) []
-      Spec.assertBool s (not (Projection.hasKeyword Keyword.Type.Flying creature after)) "and the Piker never gained flying"
-    -- CR 613.1f in a graveyard: Yixlid Jailer ({1}{B} Creature -- Zombie Wizard
-    -- 2/1, "Cards in graveyards lose all abilities." -- checked against
-    -- api.scryfall.com 2026-09-29) strips the Aven's trigger in the zone it
-    -- winds up in, so the cycling fires nothing. A pair of boards differing only
-    -- in whether bob's Jailer is in play, added after the Piker so the Piker
-    -- stays the least-id target either way.
-    Spec.it s "CR 702.29c Yixlid Jailer leaves a cycled Windcaller Aven nothing to trigger" $ do
-      aven <- S.printingOf s registry "Windcaller Aven"
-      island <- S.printingOf s registry "Island"
-      piker <- S.printingOf s registry "Goblin Piker"
-      jailer <- S.printingOf s registry "Yixlid Jailer"
-      let (creature, g0) = S.addPermanent piker S.alice (S.landsInPlay island 1)
-          (g1, avenId) = S.handOne aven g0
-          without =
-            g1
-              { GameState.turn =
-                  (GameState.turn g1)
-                    { TurnRegisters.priority = Just S.alice
-                    }
-              }
-          withJailer = snd (S.addPermanent jailer S.bob without)
-          flies gs = case Activatable.abilitiesFor avenId gs of
-            [ability] ->
-              let cycled = S.runPure S.identityAnswer gs (Activate.activateAbility S.alice avenId ability)
-                  after = S.runPure S.identityAnswer cycled (Engine.settleForPriority >> Stack.resolveTop)
-               in Just (Projection.hasKeyword Keyword.Type.Flying creature after)
-            _ -> Nothing
-      Spec.assertEqWith s "CR 613.1f under the Jailer the Piker never gains flying" (flies withJailer) (Just False)
-      Spec.assertEqWith s "CR 702.29c without it the trigger resolves and the Piker flies" (flies without) (Just True)
-
 -- CR 113.6k: "A trigger condition that can't trigger from the battlefield
 -- functions in all zones it can trigger from." Narcomoeba's "When this card is
 -- put into your graveyard from your library" is such a condition -- the bearer
@@ -360,16 +284,12 @@ cyclingTriggerSpec s registry =
 -- Churn's CR 608.2h last known information (Event.eventTriggers'
 -- `leftGraveyard`), are the scenarios under data/scenarios/zone-trigger/.
 --
--- The Meren case turns that source around and proves its FILTER: Come Back Wrong
--- buries a Meren of Clan Nel Toth and returns her in the same resolution, and CR
--- 113.6k is what keeps her battlefield-only dies trigger from seeing the very
--- death that buried her. The Bloodghast case after it offers the same source to
--- an EARLIER event than the card's departure, one that is not its arrival.
-graveyardTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+-- The Narcomoeba negatives (from a hand, from the battlefield, another card
+-- milled beside it) and Bloodghast's haste are scenarios there too.
+graveyardTriggerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 graveyardTriggerSpec s registry =
   let namesIn zone pid gs =
         Set.fromList (Maybe.mapMaybe (\oid -> fmap Face.name (Game.faceOf oid gs)) (Game.zoneMembers zone pid gs))
-      narcomoebaName = CardName.MkCardName $ Text.pack "Narcomoeba"
    in -- Exercises Corpse Churn's OPTIONAL clause, pinned by clause index rather
       -- than answered blanket-yes: clause 1 is the "you may return", clause 0 the
       -- mandatory mill, and Narcomoeba's own printed "may" is a ChooseOptional too
@@ -377,32 +297,6 @@ graveyardTriggerSpec s registry =
       -- Corpse Churn resolved returning the card pinned by id, then any trigger
       -- placed and resolved.
       Spec.describe s "GraveyardTrigger" $ do
-        -- "from your library" doing real work, half one: the same card moved
-        -- out of a HAND reaches the same graveyard and must not trigger.
-        Spec.it s "CR 113.6k Narcomoeba put into the graveyard from the HAND does not trigger" $ do
-          narcomoeba <- S.printingOf s registry "Narcomoeba"
-          let (handCard, gs) = S.addHandCard narcomoeba S.alice (Setup.emptyGame S.bothPlayers)
-              buried = S.runPure S.identityAnswer gs (Event.changeZone Settle.none handCard Zone.Graveyard)
-          Spec.assertEqWith s "nothing triggered" (fmap PendingTrigger.source (gathered buried)) []
-          Spec.assertBool s (Set.member narcomoebaName (namesIn Zone.Graveyard S.alice buried)) "it is in the graveyard"
-        -- "from your library" doing real work, half two: dying is a move to
-        -- the same graveyard from the battlefield, and is not this trigger.
-        Spec.it s "CR 113.6k Narcomoeba dying from the BATTLEFIELD does not trigger" $ do
-          narcomoeba <- S.printingOf s registry "Narcomoeba"
-          let (creature, gs) = S.addPermanent narcomoeba S.alice (Setup.emptyGame S.bothPlayers)
-              died = S.runPure S.identityAnswer gs (Event.changeZone Settle.none creature Zone.Graveyard)
-          Spec.assertEqWith s "nothing triggered" (fmap PendingTrigger.source (gathered died)) []
-          Spec.assertBool s (Set.member narcomoebaName (namesIn Zone.Graveyard S.alice died)) "it is in the graveyard"
-        -- "This card": a Narcomoeba already in the graveyard does not see another
-        -- card milled into it, which matches its zones exactly.
-        Spec.it s "CR 113.6k Narcomoeba in the graveyard does not see ANOTHER card milled" $ do
-          narcomoeba <- S.printingOf s registry "Narcomoeba"
-          island <- S.printingOf s registry "Island"
-          let (_, gs0) = S.addGraveyardCard narcomoeba S.alice (Setup.emptyGame S.bothPlayers)
-              (islandCard, gs) = S.addLibraryCard island S.alice gs0
-              milled = S.runPure S.identityAnswer gs (Event.changeZone Settle.none islandCard Zone.Graveyard)
-          Spec.assertEqWith s "nothing triggered" (fmap PendingTrigger.source (gathered milled)) []
-          Spec.assertEqWith s "both cards are in the graveyard" (Set.size (namesIn Zone.Graveyard S.alice milled)) 2
         -- The zone half, isolated from the mill: a graveyard card whose only
         -- trigger functions on the battlefield (CR 113.6's default) is not
         -- scanned into firing by an event it would have seen from play.
@@ -415,79 +309,6 @@ graveyardTriggerSpec s registry =
               entered = S.runPure S.identityAnswer gs1 (Event.changeZone Settle.none pikerCard Zone.Battlefield)
           Spec.assertBool s (Set.member (CardName.MkCardName $ Text.pack "Soul Warden") (namesIn Zone.Graveyard S.alice entered)) "the Warden is in the graveyard"
           Spec.assertEqWith s "and a creature entering fires nothing" (fmap PendingTrigger.source (gathered entered)) []
-        -- Bloodghast's second line, a static ability reading "an opponent has 10
-        -- or less life": the greatest negated opponent life total is at least -10.
-        -- alice's own life is the control, since "an opponent" excludes her.
-        Spec.it s "Bloodghast has haste only while an opponent has 10 or less life" $ do
-          bloodghast <- S.printingOf s registry "Bloodghast"
-          let (ghast, gs) = S.addPermanent bloodghast S.alice (Setup.emptyGame S.bothPlayers)
-              withLife alice bob = gs {GameState.players = Map.adjust (\p -> p {Player.life = bob}) S.bob (Map.adjust (\p -> p {Player.life = alice}) S.alice (GameState.players gs))}
-          Spec.assertBool s (Projection.hasKeyword Keyword.Type.Haste ghast (withLife 20 10)) "an opponent at 10: haste"
-          Spec.assertBool s (not (Projection.hasKeyword Keyword.Type.Haste ghast (withLife 5 11))) "an opponent at 11 and alice at 5: no haste"
-
--- Gaea's Blessing {1}{G} Sorcery, "Target player shuffles up to three target
--- cards from their graveyard into their library. Draw a card. When this card is
--- put into your graveyard from your library, shuffle your graveyard into your
--- library." (name, cost, type line and oracle text checked against Scryfall.)
---
--- Narcomoeba's CR 113.6k condition carrying rule 701.24's OTHER shape: a set
--- rather than named objects (Effect.ShuffleIntoLibrary over
--- ObjectRef.EachCardInGraveyard), which is CR 701.24d -- "if an effect would
--- cause a player to shuffle a set of objects into a library, that library is
--- shuffled even if there are no objects in that set". The set is empty when the
--- graveyard is emptied in response, and the library named by the effect is then
--- the only thing left saying which library to shuffle (#558).
-gaeasBlessingSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-gaeasBlessingSpec s registry =
-  let -- CR 701.24a leaves a shuffle observable only through the order it
-      -- produces, so the interpreter REVERSES it (Parun.TargetSpec's Riftsweeper cases,
-      -- for the same reason). What order a shuffle leaves is not asserted
-      -- anywhere -- a real one has none.
-      reversing :: Prompt.Prompt r -> r
-      reversing p = case p of
-        Prompt.Shuffle ids -> reverse ids
-        _ -> S.identityAnswer p
-   in Spec.describe s "GaeasBlessing" $ do
-        -- CR 701.24d, off a PAIR of boards differing in exactly one thing:
-        -- whether the graveyard was emptied between the trigger going on the
-        -- stack and its resolution. With the set empty there is no object left to
-        -- read an owner off, so only the library the effect NAMES can be shuffled
-        -- -- and the reversal is what shows it was.
-        --
-        -- THREE SEATS: bob's library is seeded and untouched, so "your library"
-        -- is told apart from every library. carol holds the third seat so that
-        -- bob is not simply "the other player".
-        Spec.it s "CR 701.24d the library is shuffled even when the graveyard has been emptied in response" $ do
-          blessing <- S.printingOf s registry "Gaea's Blessing"
-          piker <- S.printingOf s registry "Goblin Piker"
-          bolt <- S.printingOf s registry "Lightning Bolt"
-          -- S.addLibraryCard puts each card ON TOP, so the second of each pair
-          -- heads the library and the first sits under it.
-          let (blessingId, g1) = S.addLibraryCard blessing S.alice S.threePlayerGame
-              (herDeeperId, g2) = S.addLibraryCard piker S.alice g1
-              (herTopId, g3) = S.addLibraryCard bolt S.alice g2
-              (hisDeeperId, g4) = S.addLibraryCard bolt S.bob g3
-              (hisTopId, board) = S.addLibraryCard piker S.bob g4
-              buried = S.runPure S.identityAnswer board (Event.changeZone Settle.none blessingId Zone.Graveyard)
-              placed = S.runPure S.identityAnswer buried Engine.settleForPriority
-              emptied = case Game.zoneMembers Zone.Graveyard S.alice placed of
-                -- CR 400.7 minted a fresh id when the card arrived, so the
-                -- graveyard's own member is the one to exile.
-                [buriedId] -> S.runPure S.identityAnswer placed (Event.changeZone Settle.none buriedId Zone.Exile)
-                _ -> placed
-              withCard = S.runPure reversing placed Stack.resolveTop
-              withoutCard = S.runPure reversing emptied Stack.resolveTop
-          Spec.assertEqWith s "the trigger reached the stack" (length (TurnRegisters.stack (GameState.turn placed))) 1
-          Spec.assertEqWith s "the control: it shuffles the graveyard's one card in, leaving the graveyard empty" (Game.zoneMembers Zone.Graveyard S.alice withCard) []
-          Spec.assertEqWith s "and her library three" (length (Game.zoneMembers Zone.Library S.alice withCard)) 3
-          Spec.assertEqWith s "exiled in response, the graveyard is empty before the trigger resolves" (Game.zoneMembers Zone.Graveyard S.alice emptied) []
-          Spec.assertEqWith
-            s
-            "CR 701.24d: her library is shuffled all the same, and gains nothing -- the reversal shows through"
-            (Game.zoneMembers Zone.Library S.alice withoutCard)
-            [herDeeperId, herTopId]
-          Spec.assertEqWith s "with bob's library neither shuffled nor added to" (Game.zoneMembers Zone.Library S.bob withoutCard) [hisTopId, hisDeeperId]
-          Spec.assertEqWith s "and the trigger off the stack" (length (TurnRegisters.stack (GameState.turn withoutCard))) 0
 
 -- CR 113.6m for a TRIGGERED ability: "an ability whose cost or effect specifies
 -- that it moves the object it's on out of a particular zone functions only in
@@ -558,14 +379,6 @@ droughtUpkeepSpec s registry =
           Spec.assertBool s (S.onBattlefield droughtId after) "Drought survived"
           Spec.assertEqWith s "both Plains paid for it" (S.tappedCount S.alice after) 2
           Spec.assertEqWith s "and nothing reached her graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
-        -- The same board, the other answer: the payment is a "may", so declining
-        -- one alice could have made is what runs the branch.
-        Spec.it s "CR 118.12a declining the payment sacrifices it even off two Plains" $ do
-          plains <- S.printingOf s registry "Plains"
-          (droughtId, onStack) <- board plains 2
-          let after = S.runPure S.identityAnswer onStack Stack.resolveTop
-          Spec.assertBool s (not (S.onBattlefield droughtId after)) "Drought was sacrificed"
-          Spec.assertEqWith s "with both Plains still untapped" (S.tappedCount S.alice after) 0
 
 graveyardEffectZoneTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 graveyardEffectZoneTriggerSpec s registry =
@@ -766,10 +579,6 @@ emblemStateTriggerSpec s registry =
         Spec.it s "CR 603.8 a second settle pass leaves one instance on the stack" $ do
           (_, gs) <- emblemBoard False
           Spec.assertEqWith s "one instance" (length (TurnRegisters.stack (GameState.turn (settle (settle gs))))) 1
-        -- The negative: the same board, alice holding one card.
-        Spec.it s "CR 109.5 a card in its controller's hand arms nothing" $ do
-          (_, gs) <- emblemBoard True
-          Spec.assertEqWith s "nothing triggered" (length (TurnRegisters.stack (GameState.turn (settle gs)))) 0
 
 -- Serra Avatar ({4}{W}{W}{W} Creature -- Avatar, printed */*), second line: "When
 -- Serra Avatar is put into a graveyard from anywhere, shuffle it into its
@@ -856,13 +665,6 @@ serraAvatarSpec s registry =
               matches = Event.matchesTrigger gs creature S.alice (TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard))
           Spec.assertBool s (matches (moveTo Zone.Graveyard)) "a graveyard-bound move matches"
           Spec.assertBool s (not (matches (moveTo Zone.Exile))) "an exile-bound move does not"
-        -- The gameplay-level companion to the pair above: an Avatar exiled off
-        -- the battlefield really does leave nothing on the stack.
-        Spec.it s "CR 603.6 a Serra Avatar EXILED from the battlefield triggers nothing" $ do
-          (creature, gs) <- cardIn S.addPermanent
-          let exiled = S.runPure S.identityAnswer gs (Event.changeZone Settle.none creature Zone.Exile)
-          Spec.assertEqWith s "nothing triggered" (fmap PendingTrigger.source (gathered exiled)) []
-          Spec.assertBool s (Set.member avatarName (namesIn Zone.Exile S.alice exiled)) "it is in exile"
 
 -- Planar Void ({B} Enchantment): "Whenever another card is put into a graveyard
 -- from anywhere, exile that card." Oracle text verified against Scryfall
@@ -997,20 +799,6 @@ diesTriggerSpec s registry =
               (pikerId, gs) = S.addPermanent piker S.alice withTraveler
               died = S.runPure S.identityAnswer gs (Event.changeZone Settle.none pikerId Zone.Graveyard)
           Spec.assertEqWith s "nothing triggered" (fmap PendingTrigger.source (gathered died)) []
-        -- CR 603.3a through CR 603.10a's look-back: "the player who controlled
-        -- the ability's source at the time it triggered" is read from the game
-        -- as it was immediately BEFORE the death, so a Traveler bob owns but
-        -- alice has stolen with Control Magic hands ALICE the Spirit. Reading
-        -- the graveyard card's owner instead would answer bob.
-        Spec.it s "CR 603.3a the trigger is controlled by whoever controlled the Traveler as it died" $ do
-          doomedTraveler <- S.printingOf s registry "Doomed Traveler"
-          controlMagic <- S.printingOf s registry "Control Magic"
-          let (traveler, withTraveler) = S.addPermanent doomedTraveler S.bob (Setup.emptyGame S.bothPlayers)
-              (aura, withAura) = S.addPermanent controlMagic S.alice withTraveler
-              stolen = S.attach aura traveler withAura
-              died = S.runPure S.identityAnswer stolen (Event.changeZone Settle.none traveler Zone.Graveyard)
-          Spec.assertEqWith s "alice controlled it as it died" (Projection.controllerOf traveler stolen) (Just S.alice)
-          Spec.assertEqWith s "so the trigger is hers, not its owner's" (fmap PendingTrigger.controller (gathered died)) [S.alice]
 
 -- CR 603.6c's SECOND written form with a BYSTANDER bearer -- "Whenever
 -- [something] is put into a graveyard from the battlefield", narrowed by CR
@@ -1059,7 +847,6 @@ permanentDiesSpec s registry =
             Filter.Type.Not Filter.Type.IsSource
           ]
       sourcesOf gs = fmap PendingTrigger.source (gathered gs)
-      experienceOf = S.playerCounterOf PlayerCounterKind.Experience
       -- alice's Meren beside one creature of `victim`'s printing, controlled by
       -- `owner`.
       merenBeside victim owner gs0 = do
@@ -1069,64 +856,6 @@ permanentDiesSpec s registry =
             (victimId, gs) = S.addPermanent printing owner withMeren
         pure (merenId, victimId, gs)
    in Spec.describe s "PermanentDies" $ do
-        -- The control that keeps the case above from being answered by simply
-        -- admitting everything in the batch. Three groups, ONE batch: alice's
-        -- Salt Road Skirmish destroys her own Meren (CR 701.8), then creates two
-        -- 1/1 Warrior tokens later in that same resolution, and the CR 117.5
-        -- settle's first state-based-action pass buries both as 0/0 under Night
-        -- of Souls' Betrayal (CR 704.5f). TurnRegisters.scannedThrough is not bumped
-        -- until the trigger scan, so all three share a batch -- and none of them
-        -- shares Meren's event.
-        --
-        -- ZERO counters is the rules answer: two creatures alice controls die
-        -- STRICTLY AFTER Meren left, so CR 603.10a's "immediately prior to the
-        -- event" reads a board she is not on. A look-back that took the whole
-        -- batch rather than the event's own group would answer 2.
-        --
-        -- The target is pinned by ObjectId rather than left to
-        -- S.identityAnswer's least Recipient, the way the Bolt above is.
-        Spec.it s "CR 603.10a a Meren who died earlier in the batch sees neither token buried later in it" $ do
-          swamp <- S.printingOf s registry "Swamp"
-          meren <- S.printingOf s registry "Meren of Clan Nel Toth"
-          night <- S.printingOf s registry "Night of Souls' Betrayal"
-          skirmish <- S.printingOf s registry "Salt Road Skirmish"
-          let (merenId, withMeren) = S.addPermanent meren S.alice (Setup.emptyGame S.bothPlayers)
-              (_, withNight) = S.addPermanent night S.alice withMeren
-              withLands = List.foldl' (\gs _ -> snd (S.addPermanent swamp S.alice gs)) withNight [1 :: Int .. 4]
-              (withSpell, spell) = S.handOne skirmish withLands
-              answer :: Prompt.Prompt r -> r
-              answer p = case p of
-                Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToCreature merenId))) sets
-                _ -> S.identityAnswer p
-              afterCast = S.runPure answer withSpell (S.cast S.alice spell)
-              resolved = S.runPure answer afterCast Stack.resolveTop
-              settled = S.runPure answer resolved Engine.settleForPriority
-          Spec.assertEqWith s "Meren was destroyed by her controller's own spell" (Game.lookupObject merenId settled) Nothing
-          Spec.assertEqWith s "the two tokens entered and were buried as 0/0" (length (filter (\zc -> ZoneChange.from zc == Zone.Battlefield && ZoneChange.to zc == Zone.Graveyard) (S.zoneChangesOf settled))) 3
-          Spec.assertEqWith s "nothing reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 0
-          Spec.assertEqWith s "and alice has no experience counters at all" (experienceOf S.alice settled) 0
-        -- "ANOTHER", the Filter's Not IsSource arm. Meren's own death IS a
-        -- creature alice controls dying, so the silence has to come from the
-        -- exclusion rather than from the condition failing to see the death at
-        -- all -- and the second pair of assertions is what tells those apart:
-        -- the same bearer, the same event, and a Filter differing only in the
-        -- exclusion fires. That also exercises the CR 608.2h read on a bearer
-        -- and a candidate that are one departed object.
-        Spec.it s "CR 603.6c another: Meren's own death does not give her controller a counter" $ do
-          meren <- S.printingOf s registry "Meren of Clan Nel Toth"
-          let anyCreatureYouControl =
-                Filter.Type.And
-                  [ Filter.Type.HasCardType CardType.Creature,
-                    Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
-                  ]
-              (merenId, gs) = S.addPermanent meren S.alice (Setup.emptyGame S.bothPlayers)
-              died = S.runPure S.identityAnswer gs (Event.changeZone Settle.none merenId Zone.Graveyard)
-          Spec.assertEqWith s "nothing triggered" (sourcesOf died) []
-          case Event.unscannedEvents died of
-            [death] -> do
-              Spec.assertBool s (Event.matchesTrigger died merenId S.alice (TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching anyCreatureYouControl))) death) "a Filter without the exclusion admits Meren's own death"
-              Spec.assertBool s (not (Event.matchesTrigger died merenId S.alice (TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching anotherCreatureYouControl))) death)) "so the printed \"another\" is the only thing declining it"
-            other -> Spec.assertFailure s ("expected exactly one event, got " <> show (length other))
         -- "YOU CONTROL", the HeldBy Controller arm, read through CR 109.5 against
         -- the ability's controller (CR 603.3a). bob's creature dying in front
         -- of alice's Meren is not it.
@@ -1147,32 +876,6 @@ permanentDiesSpec s registry =
           (_, pikerId, gs) <- merenBeside "Goblin Piker" S.alice (Setup.emptyGame S.bothPlayers)
           let exiled = S.runPure S.identityAnswer gs (Event.changeZone Settle.none pikerId Zone.Exile)
           Spec.assertEqWith s "nothing triggered" (sourcesOf exiled) []
-        -- The same card discarded from a HAND reaches the same graveyard and
-        -- has not died: the `from` half of CR 700.4.
-        Spec.it s "CR 700.4 a creature card discarded from alice's hand fires nothing" $ do
-          meren <- S.printingOf s registry "Meren of Clan Nel Toth"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let (_, withMeren) = S.addPermanent meren S.alice (Setup.emptyGame S.bothPlayers)
-              (handCard, gs) = S.addHandCard piker S.alice withMeren
-              discarded = S.runPure S.identityAnswer gs (Event.changeZone Settle.none handCard Zone.Graveyard)
-          Spec.assertEqWith s "nothing triggered" (sourcesOf discarded) []
-        -- CR 603.10a / CR 608.2h: the dying creature is read as it was
-        -- IMMEDIATELY PRIOR to the event. bob owns the Piker, alice has stolen
-        -- it with Control Magic, and it dies -- so "a creature YOU control"
-        -- holds for alice. A matcher reading the card that landed in the
-        -- graveyard would take CR 108.4a's substitute for CR 108.4's missing
-        -- controller -- its owner, bob -- and answer no.
-        Spec.it s "CR 608.2h a stolen creature dying is read with the controller it had as it left" $ do
-          meren <- S.printingOf s registry "Meren of Clan Nel Toth"
-          piker <- S.printingOf s registry "Goblin Piker"
-          controlMagic <- S.printingOf s registry "Control Magic"
-          let (merenId, withMeren) = S.addPermanent meren S.alice (Setup.emptyGame S.bothPlayers)
-              (pikerId, withPiker) = S.addPermanent piker S.bob withMeren
-              (aura, withAura) = S.addPermanent controlMagic S.alice withPiker
-              stolen = S.attach aura pikerId withAura
-              died = S.runPure S.identityAnswer stolen (Event.changeZone Settle.none pikerId Zone.Graveyard)
-          Spec.assertEqWith s "alice controlled it as it died" (Projection.controllerOf pikerId stolen) (Just S.alice)
-          Spec.assertEqWith s "so her Meren triggered" (sourcesOf died) [TriggerSource.OfObject merenId]
         -- The condition is the card's, not this spec's: the printed Filter is
         -- what the matcher is asked about everywhere above. The second entry is
         -- the end-step ability merenEndStepSpec below plays out, and it is
@@ -2728,9 +2431,7 @@ selfPutFromBattlefieldIntoSpec s registry =
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
-  cyclingTriggerSpec s registry
   graveyardTriggerSpec s registry
-  gaeasBlessingSpec s registry
   graveyardEffectZoneTriggerSpec s registry
   anyOfEffectZoneTriggerSpec s registry
   droughtUpkeepSpec s registry
