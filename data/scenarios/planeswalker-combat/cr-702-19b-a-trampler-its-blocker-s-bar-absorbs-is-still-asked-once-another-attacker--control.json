@@ -1,0 +1,83 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Rhox Maulers",
+            "label": "maulers",
+            "ready": true
+          },
+          {
+            "card": "Panglacial Wurm",
+            "label": "wurm",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Palace Guard",
+            "label": "guard"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "DeclareAttackers"
+  },
+  "description": "CR 702.19b blocked alone, the Maulers' trampling is not offered any division",
+  "note": "The control for the shared-blocker Maulers scenario, differing only in the Guard blocking the Maulers alone. Nothing else can pay the Guard's bar, the rules leave nothing to ask, and no division is offered (an unscheduled prompt would fail this scenario): the Maulers' whole 4 lands on the Guard and the unblocked Wurm's 9 reaches bob (20 - 9 = 11).",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$maulers",
+          "$wurm"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$guard": [
+            "$maulers"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 11,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Palace Guard",
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}

@@ -279,8 +279,8 @@ lethalRemaining gs oid =
 -- lookup is Projection.viewWithLastKnownAnywhere, CR 608.2h's last known
 -- information, the same reader attackerAssignment's `defending` passes so the CR
 -- 702.19c threshold map and this recipient cannot name different seats.
--- Parun.CombatEffectSpec's "CR 802.2a the removed planeswalker's trampler drains
--- ITS controller" is the three-seat board that proves it.
+-- data/scenarios/planeswalker-combat/cr-802-2a-the-removed-planeswalker-* is the
+-- three-seat board that proves it.
 --
 -- Read at ASSIGNMENT and at every place assignment can name a recipient (the
 -- unblocked/trample-through event and the CR 702.19b threshold map the prompt

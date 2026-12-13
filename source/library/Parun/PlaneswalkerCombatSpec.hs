@@ -21,27 +21,18 @@ import qualified Parun.CombatEffectSpec as CombatEffectSpec
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
-import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
-import qualified Parun.Types.Action as A
-import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AttackTarget as AttackTarget
-import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.CounterKind as CounterKind
-import qualified Parun.Types.DamageEvent as DamageEvent
-import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
@@ -51,117 +42,6 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TurnRegisters as TurnRegisters
-
--- CR 506.4d: "A permanent that's both a blocking creature and a planeswalker
--- that's being attacked is removed from combat if it stops being both a creature
--- and a planeswalker. If it stops being one of those card types but continues to
--- be the other, it continues to be either a blocking creature or a planeswalker
--- that's being attacked, whichever is appropriate."
---
--- The combat POSITION #981 said no board could reach. It is reachable, and nothing
--- in the engine stood in the way: both roles belong to the DEFENDING player -- CR
--- 508.1b's attacked planeswalker is one they control (CR 306.6) and CR 509.1a's
--- blockers are theirs too -- and canBlockGiven gates on controller, battlefield
--- membership, tap state, creature-ness and CR 509.1b's restrictions, none of which
--- excludes a permanent that is itself being attacked.
---
--- Four pool cards carry the rule, every oracle text checked against Scryfall (two
--- Llanowar Elves and a Plains are scaffolding -- see creaturePlaneswalkerBoard):
---
---   * Jace Beleren ({1}{U}{U} Legendary Planeswalker -- Jace) is bob's, and the
---     permanent that holds both roles.
---   * Liquimetal Coating ({2} Artifact, "{T}: Target permanent becomes an artifact
---     in addition to its other types until end of turn") is alice's; its target
---     slot carries no filter, so it reaches an opponent's planeswalker.
---   * March of the Machines ({3}{U} Enchantment, "Each noncreature artifact is an
---     artifact creature with power and toughness each equal to its mana value")
---     animates the coated Jace. CR 613.8's dependency is what makes the pair work:
---     March is the older effect, so timestamp order alone would ask it about a
---     Jace that is not yet an artifact. Parun.ProjectionSpec's "CR 613.8b whole
---     cards" case pins that on this very pair, and Jace's mana value 3 is why a
---     planeswalker survives where that case's land -- mana value 0 -- is buried by
---     CR 704.5f.
---   * Wane ({W} Instant, "Destroy target enchantment", the right half of
---     Wax // Wane) kills March after blockers are declared. Liquimetal's effect is
---     UntilEndOfTurn and outlives its source, so Jace stops being a CREATURE while
---     staying an artifact PLANESWALKER (CR 611.3b for the animation ending, CR
---     613.1d for card types being a layer-4 read) -- exactly CR 506.4d's "stops
---     being one of those card types but continues to be the other".
---
--- Every leg hands over at the declare blockers step, so the block is declared before the type change lands, and stops at the
--- end of combat step where CR 511.3 leaves the record live.
-creaturePlaneswalkerCombatSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-creaturePlaneswalkerCombatSpec s registry = Spec.describe s "CreaturePlaneswalkerInCombat" $ do
-  Spec.it s "CR 506.4d whole cards: a blocking Jace that stops being a creature is still a planeswalker that's being attacked" $ do
-    jace <- S.printingOf s registry "Jace Beleren"
-    elves <- S.printingOf s registry "Llanowar Elves"
-    coating <- S.printingOf s registry "Liquimetal Coating"
-    march <- S.printingOf s registry "March of the Machines"
-    plains <- S.printingOf s registry "Plains"
-    waxWane <- S.printingOf s registry "Wane"
-    case CombatEffectSpec.creaturePlaneswalkerBoard jace elves coating march plains waxWane of
-      Nothing -> Spec.assertFailure s "fixture should give alice two Llanowar Elves and a Coating with one activated ability, and bob a Jace"
-      Just (gs, atJace, atBob, jaceId, marchId) -> do
-        -- The fixture pins. Without these the discriminating assertions below can
-        -- pass for the wrong reason: a Jace that was never animated is never a
-        -- blocking creature, and every later reading is about a different rule.
-        Spec.assertBool s (Set.member CardType.Artifact (Projection.cardTypesOf jaceId gs)) "CR 205.1b: the Coating made Jace an artifact"
-        Spec.assertBool s (Projection.isCreatureOf jaceId gs) "CR 613.8: so March animates him"
-        Spec.assertEqWith s "a 3/3, his mana value" (S.powerToughnessOf jaceId gs) (Just (3, 3))
-        let atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers) (CombatEffectSpec.attackJaceAndBob atJace atBob) gs
-            atEnd = CombatEffectSpec.runToEndOfCombat (CombatEffectSpec.blockAndWane jaceId atBob marchId) atBlockers
-            attackers = Combat.Type.attackers (TurnRegisters.combat (GameState.turn atEnd))
-        Spec.assertEqWith s "the leg hands over at the declare blockers step, so the block is declared before the kill" (TurnRegisters.phase (GameState.turn atBlockers)) (Phase.Combat CombatStep.DeclareBlockers)
-        Spec.assertEqWith s "one attacker really was announced at the planeswalker (CR 508.1b)" (Map.lookup atJace (Combat.Type.attackers (TurnRegisters.combat (GameState.turn atBlockers)))) (Just (AttackTarget.OfPlaneswalker jaceId))
-        Spec.assertEqWith s "and the other at bob" (Map.lookup atBob (Combat.Type.attackers (TurnRegisters.combat (GameState.turn atBlockers)))) (Just (AttackTarget.OfPlayer S.bob))
-        Spec.assertEqWith s "the leg reached the end of combat step, where the record still reads live (CR 511.3)" (TurnRegisters.phase (GameState.turn atEnd)) (Phase.Combat CombatStep.EndOfCombat)
-        Spec.assertBool s (not (S.onBattlefield marchId atEnd)) "the Wane really did destroy March of the Machines"
-        Spec.assertBool s (not (Projection.isCreatureOf jaceId atEnd)) "CR 611.3b: so Jace stopped being a creature"
-        Spec.assertBool s (Projection.isPlaneswalkerOf jaceId atEnd) "and is still a planeswalker"
-        Spec.assertBool s (S.onBattlefield jaceId atEnd) "and still on the battlefield, so this is the card-types clause and not the leaves-the-battlefield one"
-        -- CR 506.4d's first half: he "continues to be a planeswalker that's being
-        -- attacked". The record is keyed by the ATTACKER -- Jace is an attack
-        -- TARGET, never an attacker -- so this is the entry an engine that treated
-        -- removal from combat as removing attacked-ness too would have deleted.
-        Spec.assertEqWith s "CR 506.4d: he continues to be a planeswalker that's being attacked" (Map.lookup atJace attackers) (Just (AttackTarget.OfPlaneswalker jaceId))
-        -- CR 506.4d's second half: he stopped being a creature, so he stops being
-        -- a blocking one. Asserted BEFORE the loyalty reading below, which is the
-        -- shared gameplay consequence both halves land in: a sampler that never
-        -- swept him out of the blocker set would show up there too, and the
-        -- failure a reader wants to see first is the one about blocking.
-        Spec.assertEqWith s "CR 506.4: Jace is blocking nothing" (Combat.blockersOf atBob atEnd) Set.empty
-        Spec.assertBool s (Combat.isBlocked atBob atEnd) "CR 509.1h: but that attacker remains blocked"
-        Spec.assertEqWith s "CR 510.1c: so it assigns no combat damage, and nothing was marked on Jace" (S.damageOf jaceId atEnd) (Just 0)
-        Spec.assertEqWith s "CR 306.8 / 120.3c: only the attacker aimed at him took loyalty, 5 - 1" (S.counterOf CounterKind.Loyalty jaceId atEnd) 4
-        Spec.assertEqWith s "and bob takes nothing from it" (S.lifeOf S.bob atEnd) (Just 20)
-  Spec.it s "CR 506.4d the control leg: with March left alone Jace blocks, survives, and is attacked too" $ do
-    -- The same board, the same block, differing in exactly one thing: alice never
-    -- casts the Wane. Without it an engine that swept Jace out of combat on any
-    -- resolution -- or that never let him block at all -- would pass the case
-    -- above.
-    jace <- S.printingOf s registry "Jace Beleren"
-    elves <- S.printingOf s registry "Llanowar Elves"
-    coating <- S.printingOf s registry "Liquimetal Coating"
-    march <- S.printingOf s registry "March of the Machines"
-    plains <- S.printingOf s registry "Plains"
-    waxWane <- S.printingOf s registry "Wane"
-    case CombatEffectSpec.creaturePlaneswalkerBoard jace elves coating march plains waxWane of
-      Nothing -> Spec.assertFailure s "fixture should give alice two Llanowar Elves and a Coating with one activated ability, and bob a Jace"
-      Just (gs, atJace, atBob, jaceId, marchId) -> do
-        let atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers) (CombatEffectSpec.attackJaceAndBob atJace atBob) gs
-            atEnd = CombatEffectSpec.runToEndOfCombat (CombatEffectSpec.blockWithJace jaceId atBob) atBlockers
-        Spec.assertBool s (S.onBattlefield marchId atEnd) "March of the Machines survives"
-        Spec.assertBool s (Projection.isCreatureOf jaceId atEnd) "so Jace is still a creature"
-        Spec.assertEqWith s "and still blocking the attacker aimed at bob" (Combat.blockersOf atBob atEnd) (Set.singleton jaceId)
-        Spec.assertBool s (not (S.onBattlefield atBob atEnd)) "which his 3 power kills"
-        Spec.assertEqWith s "CR 120.3e: both attackers' damage is marked on him as a creature" (S.damageOf jaceId atEnd) (Just 2)
-        -- CR 120.3c AND CR 120.3e off each damage event, which is the reading
-        -- Parun.DamageSpec's CreatureAndPlaneswalker group proves: 5 - 1 (the
-        -- attacker aimed at him) - 1 (the attacker he blocks) = 3, where the leg
-        -- above reads 4 because only the first of those two ever lands.
-        Spec.assertEqWith s "and both attackers' 1 came off his loyalty" (S.counterOf CounterKind.Loyalty jaceId atEnd) 3
-        Spec.assertBool s (S.onBattlefield jaceId atEnd) "CR 704.5g and CR 704.5i: 2 marked on a 3-toughness creature and 3 loyalty left, so neither is lethal"
-        Spec.assertEqWith s "and he is being attacked all along (CR 508.1b)" (Map.lookup atJace (Combat.Type.attackers (TurnRegisters.combat (GameState.turn atEnd)))) (Just (AttackTarget.OfPlaneswalker jaceId))
 
 -- CR 508.4: "If a creature is put onto the battlefield attacking, its controller
 -- chooses which defending player ... it's attacking ... Such creatures are
@@ -254,47 +134,6 @@ planeswalkerAttackSpec s registry = Spec.describe s "AttackingAPlaneswalker" $ d
     let (gs, _, _) = S.combatBoardOf [piker, piker] []
     Spec.assertEqWith s "nothing was asked" (announcementsFor gs) []
     Spec.assertEqWith s "and the two Pikers still connect for 4" (S.lifeOf S.bob (S.runCombat CombatEffectSpec.attackThePlaneswalker gs)) (Just 16)
-  -- CR 506.4 / CR 506.4c / CR 510.1b, at gameplay level and without an
-  -- instant: two first strikers kill Jace in the FIRST combat damage step
-  -- (CR 510.4), and the Piker attacking the same planeswalker then has nothing
-  -- to assign in the second -- "If it isn't currently attacking anything (if,
-  -- for example, it was attacking a planeswalker that has left the
-  -- battlefield), it assigns no combat damage."
-  --
-  -- The control is the same board attacked the other way: 2 + 2 + 2 is bob at
-  -- 14, so the missing 2 here is the rule and not a board that never dealt it.
-  Spec.it s "CR 510.1b whole cards: a planeswalker killed by first strike leaves its attacker assigning nothing" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    tiger <- S.printingOf s registry "Sabretooth Tiger"
-    jace <- S.printingOf s registry "Jace Beleren"
-    let (gs, mine, jaceId) = jaceBoard jace [tiger, tiger, piker]
-        atFirstStrike = S.runToStep (Phase.Combat CombatStep.CombatDamage) CombatEffectSpec.attackThePlaneswalker gs
-        atSecond = snd (Engine.runGamePure CombatEffectSpec.attackThePlaneswalker atFirstStrike Engine.runStep)
-        after = S.runCombat CombatEffectSpec.attackThePlaneswalker gs
-        control = S.runCombat S.aggressiveAnswer gs
-    Spec.assertBool s (not (Set.member jaceId (GameState.battlefield atSecond))) "the two 2/1 first strikers buried Jace (CR 704.5i)"
-    case reverse mine of
-      thePiker : _ -> do
-        -- CR 506.4c: the Piker is still an attacking creature, though it is
-        -- attacking nothing. Removing it from combat instead is the bug this
-        -- pins.
-        Spec.assertBool
-          s
-          (Map.member thePiker (Combat.Type.attackers (TurnRegisters.combat (GameState.turn atSecond))))
-          "CR 506.4c: the Piker remains an attacking creature"
-        -- "It assigns no combat damage" is a claim about ASSIGNMENT, so it is
-        -- asserted on the CR 608.2i damage log and not only on bob's life total:
-        -- the planeswalker's id still names an object in the graveyard, so an
-        -- engine that skipped CR 506.4 would deal the Piker's 2 to a permanent
-        -- that is not there and leave every life total looking right.
-        Spec.assertEqWith
-          s
-          "the Piker assigned no combat damage (CR 510.1b)"
-          (filter (\ev -> DamageEvent.source ev == thePiker) (S.damageEventsOf after))
-          []
-      _ -> Spec.assertFailure s "fixture should have three attackers"
-    Spec.assertEqWith s "so bob is untouched" (S.lifeOf S.bob after) (Just 20)
-    Spec.assertEqWith s "the same board attacked at bob is 2 + 2 + 2" (S.lifeOf S.bob control) (Just 14)
 
 -- Run whole combat steps under a MONADIC interpreter, so an assignment prompt can
 -- be recorded as well as answered. S.runCombat's interpreter is pure and cannot
@@ -353,7 +192,7 @@ pinnedAssignments recorded base answers p = case p of
 -- S.combatBoardOf puts Thrasta onto the battlefield without a zone change, so
 -- Quantity.EnteredThisTurn reads 0 and the CR 604.2 gate is shut. Parun.ConditionSpec
 -- is where the clause is proved.
-trampleOverPlaneswalkersSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+trampleOverPlaneswalkersSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 trampleOverPlaneswalkersSpec s registry = Spec.describe s "TrampleOverPlaneswalkers" $ do
   -- Replay.defaultAnswer with no blocker offered: all 7 onto Jace, the first
   -- gate, which is well formed and clears it, so nothing is asked again and
@@ -369,126 +208,6 @@ trampleOverPlaneswalkersSpec s registry = Spec.describe s "TrampleOverPlaneswalk
         after = S.runCombat defaulting gs
     Spec.assertBool s (not (Set.member jaceId (GameState.battlefield after))) "Jace took the default's 7 and is buried"
     Spec.assertEqWith s "and bob took none of it" (S.lifeOf S.bob after) (Just 20)
-  -- CR 702.19c's LAST sentence: "when checking for assigned damage equal to a
-  -- planeswalker's loyalty, take into account damage from other creatures that's
-  -- being assigned during the same combat damage step". A 2/1 Goblin Piker
-  -- attacking Jace beside Thrasta covers 2 of the 3 loyalty, so Thrasta owes it 1
-  -- and 6 reaches bob -- where a threshold read per attacker makes Thrasta owe the
-  -- whole 3 and rejects this division outright.
-  --
-  -- The pair below is ONE difference: whether the Piker is announced attacking
-  -- Jace or attacking bob. Same cards, same seats, same pinned division for
-  -- Thrasta -- and the same offer, asserted in both, so what moved is the CHECK
-  -- and not what Thrasta was asked.
-  --
-  -- Every number distinct: 7 power over 3 loyalty, split 1 + 6, with the Piker's 2
-  -- the only way the loyalty is covered. No two readings of the rule agree here --
-  -- per attacker, Thrasta assigns nothing at all.
-  Spec.it s "CR 702.19c another attacker's damage pays down the loyalty Thrasta must cover" $ do
-    thrasta <- S.printingOf s registry "Thrasta, Tempest's Roar"
-    piker <- S.printingOf s registry "Goblin Piker"
-    jace <- S.printingOf s registry "Jace Beleren"
-    let (gs, mine, jaceId) = jaceBoard jace [piker, thrasta]
-        thrastaId = case mine of [_, t] -> t; _ -> S.noSource
-        pikerId = case mine of [p, _] -> p; _ -> S.noSource
-        answer = Map.fromList [(Recipient.ToPlaneswalker jaceId, 1), (Recipient.ToPlayer S.bob, 6)]
-        offer = [Map.fromList [(Recipient.ToPlaneswalker jaceId, 3), (Recipient.ToPlayer S.bob, 0)]]
-        -- One offer either way: the Piker's own assignment is forced (CR 510.1b,
-        -- one recipient), so the only division asked for is Thrasta's.
-        --
-        -- CR 508.1b: the defending player heads the options (Combat.attackTargets
-        -- orders them), so this announces the Piker at bob and Thrasta at Jace.
-        pikerAtBob :: Prompt.Prompt a -> a
-        pikerAtBob p = case p of
-          Prompt.ChooseAttackTarget _ _ oid options | oid == pikerId -> NonEmpty.head options
-          _ -> CombatEffectSpec.attackThePlaneswalker p
-        (shared, sharedOffer) = runCombatLogging (pinnedAssignments const CombatEffectSpec.attackThePlaneswalker [(thrastaId, answer)]) gs
-        (alone, aloneOffer) = runCombatLogging (pinnedAssignments const pikerAtBob [(thrastaId, answer)]) gs
-    Spec.assertEqWith s "CR 702.19c: Jace is offered at his LOYALTY either way" sharedOffer offer
-    Spec.assertEqWith s "CR 510.1e: with the Piker elsewhere, the same offer is asked again" aloneOffer (offer <> offer)
-    Spec.assertEqWith s "the Piker's 2 plus Thrasta's 1 is Jace's whole loyalty, so 6 reaches bob" (S.lifeOf S.bob shared) (Just 14)
-    Spec.assertBool s (not (Set.member jaceId (GameState.battlefield shared))) "CR 704.5i: Jace took 3 between them"
-    -- The Piker at bob instead: nothing else is assigning to Jace, so Thrasta's 1
-    -- leaves him short and the division is illegal. CR 510.1e asks again; the
-    -- same answer repeated is kept and dropped, so only the Piker's 2 lands.
-    Spec.assertEqWith s "with the Piker at bob, only its own 2 reaches him" (S.lifeOf S.bob alone) (Just 18)
-    Spec.assertBool s (Set.member jaceId (GameState.battlefield alone)) "and Jace is untouched"
-  -- CR 702.2c is about a CREATURE: "any nonzero amount of combat damage assigned
-  -- to a creature by a source with deathtouch". A planeswalker's bar is CR
-  -- 702.19c's count of loyalty counters, which deathtouch says nothing about, so
-  -- Typhoid Rats' 1 in the Piker's seat pays 1 of Jace's 3 and no more -- leaving
-  -- Thrasta's 1 + 6 short, and rejected.
-  --
-  -- The Rats stand where the 2/1 Piker stood in the case above, so the board is
-  -- that one with a smaller, deathtouch attacker: an engine that read CR 702.2c on
-  -- every recipient rather than on creatures alone lets the whole 6 through here.
-  -- The Piker's 2 covered the loyalty between them and this 1 leaves it one short,
-  -- so the two cases land on different boards for the reason the rule gives.
-  Spec.it s "CR 702.2c does not clear a planeswalker's loyalty bar" $ do
-    thrasta <- S.printingOf s registry "Thrasta, Tempest's Roar"
-    rats <- S.printingOf s registry "Typhoid Rats"
-    jace <- S.printingOf s registry "Jace Beleren"
-    let (gs, mine, jaceId) = jaceBoard jace [rats, thrasta]
-        thrastaId = case mine of [_, t] -> t; _ -> S.noSource
-        answer = Map.fromList [(Recipient.ToPlaneswalker jaceId, 1), (Recipient.ToPlayer S.bob, 6)]
-        (after, offered) = runCombatLogging (pinnedAssignments const CombatEffectSpec.attackThePlaneswalker [(thrastaId, answer)]) gs
-    Spec.assertEqWith s "Jace is offered at his loyalty, and asked again (CR 510.1e)" offered (replicate 2 (Map.fromList [(Recipient.ToPlaneswalker jaceId, 3), (Recipient.ToPlayer S.bob, 0)]))
-    Spec.assertEqWith s "the Rats' deathtouch 1 counts as 1, so Thrasta's division is rejected" (S.lifeOf S.bob after) (Just 20)
-    Spec.assertEqWith s "CR 306.8: only the Rats' 1 came off Jace" (S.counterOf CounterKind.Loyalty jaceId after) 2
-  -- CR 702.19e, the exception to CR 506.4c: two 2/1 first strikers bury Jace in the
-  -- FIRST combat damage step (CR 510.4), and Thrasta -- still recorded as attacking
-  -- it -- assigns to the defending player in the second. The control is the same
-  -- board with War Mammoth in Thrasta's seat, where CR 506.4c stands and the
-  -- attacker assigns nothing (the existing CR 510.1b case above is that rule).
-  Spec.it s "CR 702.19e whole cards: a planeswalker killed by first strike does not stop the trampler" $ do
-    thrasta <- S.printingOf s registry "Thrasta, Tempest's Roar"
-    warMammoth <- S.printingOf s registry "War Mammoth"
-    tiger <- S.printingOf s registry "Sabretooth Tiger"
-    jace <- S.printingOf s registry "Jace Beleren"
-    let (gs, _, jaceId) = jaceBoard jace [tiger, tiger, thrasta]
-        (control, _, _) = jaceBoard jace [tiger, tiger, warMammoth]
-        after = S.runCombat CombatEffectSpec.attackThePlaneswalker gs
-    Spec.assertBool s (not (Set.member jaceId (GameState.battlefield after))) "the two first strikers buried Jace"
-    Spec.assertEqWith s "CR 702.19e: Thrasta's 7 reached bob anyway" (S.lifeOf S.bob after) (Just 13)
-    Spec.assertEqWith
-      s
-      "CR 506.4c / CR 510.1b: a plain trampler in the same seat assigns nothing"
-      (S.lifeOf S.bob (S.runCombat CombatEffectSpec.attackThePlaneswalker control))
-      (Just 20)
-  -- The case above at THREE seats, where CR 802.2a is what picks the seat: alice
-  -- attacks CAROL's Jace with Thrasta and the same two first strikers, both
-  -- opponents defend (CR 802.2, the default option), and bob heads CR 802.4's
-  -- APNAP order. So the two readings of rule 702.19e's "the defending player"
-  -- name different players and the board tells them apart -- carol, who
-  -- controlled the planeswalker, against bob, who merely comes first.
-  --
-  -- Nothing is on either opponent's battlefield, so Thrasta is unblocked and its
-  -- whole 7 is forced (CR 510.1b): what the case reads is WHO took it, not how it
-  -- was divided, which the two-seat cases above already prove.
-  Spec.it s "CR 802.2a the removed planeswalker's trampler drains ITS controller, not the first defender" $ do
-    thrasta <- S.printingOf s registry "Thrasta, Tempest's Roar"
-    tiger <- S.printingOf s registry "Sabretooth Tiger"
-    jace <- S.printingOf s registry "Jace Beleren"
-    let (gs0, ours, _, hers) = S.threePlayerCombat [thrasta, tiger, tiger] [] [jace]
-        thrastaId = case ours of t : _ -> t; _ -> S.noSource
-        jaceId = case hers of [j] -> j; _ -> S.noSource
-        staged = S.addCounter CounterKind.Loyalty 3 jaceId gs0
-        after = S.runCombat CombatEffectSpec.attackThePlaneswalker staged
-        -- The same run stopped before blockers, which is where CR 511.3 has not
-        -- yet cleared the combat record the premises below read.
-        declared = S.runToStep (Phase.Combat CombatStep.DeclareBlockers) CombatEffectSpec.attackThePlaneswalker staged
-    Spec.assertEqWith s "CR 702.19e / CR 802.2a: Thrasta's 7 reached carol, who controlled the Jace" (S.lifeOf S.carol after) (Just 13)
-    Spec.assertEqWith s "and bob, who merely heads the defending players, is untouched" (S.lifeOf S.bob after) (Just 20)
-    -- The premises, after the gameplay assertions so neither can absorb a
-    -- mutation of them.
-    Spec.assertBool s (not (Set.member jaceId (GameState.battlefield after))) "the two first strikers buried carol's Jace"
-    Spec.assertEqWith s "CR 802.2 both opponents defend, bob first" (Combat.Type.defenders (TurnRegisters.combat (GameState.turn declared))) [S.bob, S.carol]
-    Spec.assertEqWith
-      s
-      "and Thrasta really was announced at carol's Jace"
-      (Map.lookup thrastaId (Combat.Type.attackers (TurnRegisters.combat (GameState.turn declared))))
-      (Just (AttackTarget.OfPlaneswalker jaceId))
-    Spec.assertEqWith s "which carol controls" (Projection.controllerOf jaceId declared) (Just S.carol)
 
 -- CR 702.19b's last sentence, the twin of CR 702.19c's above: "when checking for
 -- assigned lethal damage, take into account damage already marked on the creature
@@ -508,90 +227,8 @@ blockingAs blocks p = case p of
   Prompt.DeclareBlockers _ _ blockers _ -> Map.fromList (fmap (\(b, _) -> (b, blocks b)) blockers)
   _ -> S.aggressiveAnswer p
 
-sharedBlockerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+sharedBlockerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 sharedBlockerSpec s registry = Spec.describe s "SharedBlocker" $ do
-  -- Panglacial Wurm (9/5 trample) and Thrasta (7/7 trample) into the 1/4 Guard, so
-  -- both are past its bar and both are asked to divide -- a creature whose power
-  -- the bar absorbs is forced instead, which is the case after this one. Between
-  -- them they owe the Guard 4 once, and the division here pays it 1 + 3: read per
-  -- attacker, both are short and BOTH assign nothing, so no two readings of the
-  -- rule land on the same board.
-  Spec.it s "CR 702.19b two tramplers owe one shared blocker a single lethal bar" $ do
-    wurm <- S.printingOf s registry "Panglacial Wurm"
-    thrasta <- S.printingOf s registry "Thrasta, Tempest's Roar"
-    guard <- S.printingOf s registry "Palace Guard"
-    let (gs, mine, theirs) = S.combatBoardOf [wurm, thrasta] [guard]
-        (wurmId, thrastaId) = case mine of [w, t] -> (w, t); _ -> (S.noSource, S.noSource)
-        guardId = case theirs of [g] -> g; _ -> S.noSource
-        -- 1 + 3 onto the Guard is its whole toughness between them, and each
-        -- trampler spills the rest.
-        answers =
-          [ (wurmId, Map.fromList [(Recipient.ToCreature guardId, 1), (Recipient.ToPlayer S.bob, 8)]),
-            (thrastaId, Map.fromList [(Recipient.ToCreature guardId, 3), (Recipient.ToPlayer S.bob, 4)]),
-            -- CR 510.1d: the Guard divides its own 1 power among the creatures it
-            -- blocks. Pinned onto the Wurm so the board says which.
-            (guardId, Map.singleton (Recipient.ToCreature wurmId) 1)
-          ]
-        (both, bothOffered) = runCombatLogging (pinnedAssignments const (blockingAll [wurmId, thrastaId]) answers) gs
-        (one, oneOffered) = runCombatLogging (pinnedAssignments const (blockingAll [wurmId]) answers) gs
-    Spec.assertEqWith
-      s
-      "CR 702.19b: each trampler is offered the Guard's WHOLE bar, and the defending player behind it"
-      bothOffered
-      [ Map.fromList [(Recipient.ToCreature guardId, 4), (Recipient.ToPlayer S.bob, 0)],
-        Map.fromList [(Recipient.ToCreature guardId, 4), (Recipient.ToPlayer S.bob, 0)],
-        Map.fromList [(Recipient.ToCreature wurmId, 0), (Recipient.ToCreature thrastaId, 0)]
-      ]
-    Spec.assertEqWith s "8 + 4 spilled past the Guard" (S.lifeOf S.bob both) (Just 8)
-    Spec.assertBool s (not (Set.member guardId (GameState.battlefield both))) "CR 704.5g: the Guard took its 4"
-    -- The same board with the Guard declared against the Wurm alone: nothing else
-    -- is assigning to it, so the Wurm's 1 leaves it short and that division is
-    -- illegal, asked again, and dropped on the repeat. Thrasta is unblocked and
-    -- its 7 is forced (CR 510.1b).
-    Spec.assertEqWith s "only the Wurm is asked once it is blocked alone, and asked again (CR 510.1e)" oneOffered (replicate 2 (Map.fromList [(Recipient.ToCreature guardId, 4), (Recipient.ToPlayer S.bob, 0)]))
-    Spec.assertEqWith s "so bob takes Thrasta's 7 and nothing of the Wurm's" (S.lifeOf S.bob one) (Just 13)
-    Spec.assertBool s (Set.member guardId (GameState.battlefield one)) "and the Guard is untouched"
-  -- The same rule reaching the PROMPT rather than the check. Rhox Maulers is a 4/4
-  -- trampler into a 1/4 Guard: its whole power is the Guard's bar, so on its own
-  -- there is nothing to ask and Damage.attackerAssignment forces all 4 onto the
-  -- Guard. Beside the Wurm there IS something to ask -- the Wurm can pay part of
-  -- that bar -- and the division below spends 1 on the Guard and 3 on bob.
-  --
-  -- The pair is one difference again: whether the Guard is declared against the
-  -- Wurm as well. With the Maulers blocked ALONE nothing else can pay the bar, the
-  -- rules leave nothing to ask, and no division is offered at all -- so an engine
-  -- that kept the elision unconditionally passes the negative and fails this
-  -- positive.
-  Spec.it s "CR 702.19b a trampler its blocker's bar absorbs is still asked once another attacker shares that blocker" $ do
-    maulers <- S.printingOf s registry "Rhox Maulers"
-    wurm <- S.printingOf s registry "Panglacial Wurm"
-    guard <- S.printingOf s registry "Palace Guard"
-    let (gs, mine, theirs) = S.combatBoardOf [maulers, wurm] [guard]
-        (maulersId, wurmId) = case mine of [m, w] -> (m, w); _ -> (S.noSource, S.noSource)
-        guardId = case theirs of [g] -> g; _ -> S.noSource
-        -- 1 + 4 is past the Guard's bar of 4 on purpose: "at least" (CR 702.19b),
-        -- so the two boards below cannot land on the same life total by paying it
-        -- exactly.
-        answers =
-          [ (maulersId, Map.fromList [(Recipient.ToCreature guardId, 1), (Recipient.ToPlayer S.bob, 3)]),
-            (wurmId, Map.fromList [(Recipient.ToCreature guardId, 4), (Recipient.ToPlayer S.bob, 5)]),
-            (guardId, Map.singleton (Recipient.ToCreature wurmId) 1)
-          ]
-        (both, bothOffered) = runCombatLogging (pinnedAssignments const (blockingAll [maulersId, wurmId]) answers) gs
-        (alone, aloneOffered) = runCombatLogging (pinnedAssignments const (blockingAll [maulersId]) answers) gs
-    Spec.assertEqWith
-      s
-      "the Maulers are asked to divide, and offered the same bar the Wurm is"
-      (fmap Map.keys bothOffered)
-      [ [Recipient.ToCreature guardId, Recipient.ToPlayer S.bob],
-        [Recipient.ToCreature guardId, Recipient.ToPlayer S.bob],
-        [Recipient.ToCreature maulersId, Recipient.ToCreature wurmId]
-      ]
-    Spec.assertEqWith s "3 of the Maulers' 4 and 5 of the Wurm's 9 spill past the Guard" (S.lifeOf S.bob both) (Just 12)
-    -- Blocked alone, the Maulers have nowhere their 4 could go but the Guard, and
-    -- the unblocked Wurm has nothing to divide either (CR 510.1b).
-    Spec.assertEqWith s "blocked alone, no division is asked for at all" aloneOffered []
-    Spec.assertEqWith s "so bob takes the Wurm's whole 9 and none of the Maulers' 4" (S.lifeOf S.bob alone) (Just 11)
   -- CR 702.2c inside CR 702.19b's last sentence: the OTHER creature's damage is
   -- deathtouch damage, so it counts toward the shared Guard's bar as LETHAL and
   -- not as its face value of 1. Typhoid Rats (1/1 deathtouch) and Panglacial Wurm
@@ -673,30 +310,6 @@ sharedBlockerSpec s registry = Spec.describe s "SharedBlocker" $ do
     -- The same board paying that 3: the most that can reach bob without deathtouch.
     Spec.assertEqWith s "paying the bar by the numbers costs the Wurm exactly 3" (S.lifeOf S.bob paid) (Just 14)
     Spec.assertBool s (not (Set.member plainGuard (GameState.battlefield paid))) "CR 704.5g: 1 + 3 is the Guard's whole toughness"
-  -- CR 510.1e asks an illegal division again with the step's other
-  -- announcements standing, a later one included. Panglacial Wurm (9/5 trample)
-  -- and Llanowar Elves (1/1) attack; Palace Guard blocks both, Shield Bearer
-  -- (banding) the Wurm, so bob divides the Wurm's damage (CR 702.22j) and alice
-  -- the Elves' forced 1 onto the Guard, announced after the Wurm's. bob's empty
-  -- division is no division and is asked again, now offered the Elves' 1 as paid
-  -- -- and again with the Guard's own division once bob's group has announced.
-  Spec.it s "CR 510.1e an assignment asked again is offered what a later attacker announced" $ do
-    wurm <- S.printingOf s registry "Panglacial Wurm"
-    elves <- S.printingOf s registry "Llanowar Elves"
-    guard <- S.printingOf s registry "Palace Guard"
-    bearer <- S.printingOf s registry "Shield Bearer"
-    let (gs, mine, theirs) = S.combatBoardOf [wurm, elves] [guard, bearer]
-    case (mine, theirs) of
-      ([wurmId, elvesId], [guardId, bearerId]) -> do
-        let blocks b = Set.fromList (if b == bearerId then [wurmId] else [wurmId, elvesId])
-            answers = [(guardId, Map.singleton (Recipient.ToCreature elvesId) 1)]
-            (_, offered) = runCombatLogging (pinnedAssignments (const id) (blockingAs blocks) answers) gs
-        Spec.assertEqWith
-          s
-          "the Wurm is offered nothing paid, then the Elves' 1 on the Guard each time it is asked again"
-          offered
-          [Map.empty, Map.singleton (Recipient.ToCreature guardId) 1, Map.empty, Map.singleton (Recipient.ToCreature guardId) 1, Map.empty]
-      _ -> Spec.assertFailure s "fixture should have two attackers and two blockers"
 
 -- Aim a spell's every target slot at one object, whatever Recipient arm names it.
 -- The filter rather than a built Recipient, so the answer is drawn from what the
@@ -787,15 +400,6 @@ splitDefenderSpec s registry = Spec.describe s "SplitDefendingPlayer" $ do
     Spec.assertBool s (Map.member attacker (Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs)))) "CR 506.4c: still an attacking creature"
     Spec.assertEqWith s "CR 802.2 both opponents defend, bob first" (Combat.Type.defenders (TurnRegisters.combat (GameState.turn gs))) [S.bob, S.carol]
     Spec.assertEqWith s "CR 802.4b: the Piker is on carol's list alone" (fmap (\d -> Combat.attackersOn d gs) [S.bob, S.carol]) [[], [attacker]]
-  Spec.it s "CR 802.4a the same two blocks judge the same way while the planeswalker is still attacked" $ do
-    -- The pair, differing in whether the Bolt was cast: the removal changes
-    -- nothing about who may block, which is what CR 506.4c's "It may be blocked"
-    -- asks of it.
-    (gs, attacker, bobs, carols, jaceId) <- removedJaceBlockBoard s registry False
-    Spec.assertBool s (not (blockOf S.bob bobs attacker gs)) "CR 802.4a: bob's block is illegal while the Piker attacks carol's Jace"
-    Spec.assertBool s (blockOf S.carol carols attacker gs) "CR 802.4a: carol's is legal, the Piker attacking a planeswalker she controls"
-    Spec.assertBool s (S.onBattlefield jaceId gs) "Jace is still on the battlefield"
-    Spec.assertEqWith s "and carol controls him" (Projection.controllerOf jaceId gs) (Just S.carol)
 
 -- CR 506.4c at three seats: alice attacks CAROL's Jace Beleren with a Goblin
 -- Piker, both opponents defend (CR 802.2, the default option), and each holds a
@@ -837,125 +441,6 @@ removedJaceBlockBoard s registry bolted = do
       pure (if bolted then burned else declared, attacker, bobs, carols, jaceId)
     _ -> Spec.assertFailure s "fixture should give alice a Piker and a Mountain, bob a Piker, and carol a Jace and a Piker"
 
--- Soul Snare's only activated ability -- "{W}, Sacrifice this enchantment: Exile
--- target creature that's attacking you or a planeswalker you control" -- read off
--- the JSON-loaded printing for removalAbility's reason, so every leg below
--- exercises the codec's parse of the committed card data.
-soulSnareAbility :: Printing.Printing -> Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
-soulSnareAbility printing = case Face.activatedAbilities (S.combinedFace printing) of
-  [ability] -> Just ability
-  _ -> Nothing
-
--- Fire ONE Soul Snare at `victim`, pinning bob as the defending player (CR
--- 506.2a) and announcing every attack at a planeswalker.
---
--- STATEFUL for mazeAnswer's reason. The target set is FILTERED rather than
--- replaced, so a leg whose slot does not admit the victim takes no target at all
--- instead of quietly succeeding on a hand-built recipient -- and the activation
--- is simply never offered on such a leg, CR 602.2b's target choice being part of
--- what makes the ability activatable.
-soulSnareAnswer ::
-  ObjectId.ObjectId ->
-  ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) ->
-  ObjectId.ObjectId ->
-  Prompt.Prompt r ->
-  State.State Bool r
-soulSnareAnswer snareId ability victim p = case p of
-  Prompt.ChooseAction _ _ actions -> do
-    tried <- State.get
-    if tried || notElem (A.Activate snareId ability) actions
-      then pure A.Pass
-      else do
-        State.put True
-        pure (A.Activate snareId ability)
-  Prompt.ChooseTargets _ _ _ sets -> pure (fmap (\(_, rs) -> Set.filter (== Recipient.ToCreature victim) rs) sets)
-  Prompt.ChooseDefender {} -> pure S.bob
-  _ -> pure (CombatEffectSpec.attackThePlaneswalker p)
-
--- THREE seats and a stolen planeswalker, stolenJaceLandwalkBoard's shape: alice
--- attacks with one Goblin Piker, bob is the defending player and controls carol's
--- Jace Beleren through a Confiscate, and bob and carol hold ONE Soul Snare and
--- ONE Plains each.
---
--- Every element is load-bearing. The two Snares are the same card with the same
--- {W} available at the same seat count, so a leg that fails cannot fail for want
--- of mana -- the only difference between them is who holds one. Jace's OWNER is
--- carol and his CONTROLLER is bob, so reading CR 508.1b's controller and reading
--- CR 108.3's owner name different seats and answer the pair the opposite way
--- round.
--- Loyalty 5 against a 2/1 leaves 3, so the damaged and undamaged readings differ.
---
--- Positioned at the BEGINNING of combat with the defender unchosen, so the
--- engine's own declare attackers step builds the combat record: the fixture
--- declares nothing by hand.
---
--- Returns the state, the Piker, Jace, bob's Snare and carol's Snare.
-soulSnareBoard ::
-  (Stack.HasCallStack, Monad m) =>
-  Spec.Spec m n ->
-  Registry.Registry m ->
-  m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
-soulSnareBoard s registry = do
-  piker <- S.printingOf s registry "Goblin Piker"
-  plains <- S.printingOf s registry "Plains"
-  jace <- S.printingOf s registry "Jace Beleren"
-  confiscate <- S.printingOf s registry "Confiscate"
-  snare <- S.printingOf s registry "Soul Snare"
-  let (gs0, ours, _, hers) = S.threePlayerCombat [piker] [plains] [jace, plains]
-  case (ours, hers) of
-    ([pikerId], jaceId : _) -> do
-      let (confiscateId, gs1) = S.addPermanent confiscate S.bob gs0
-          gs2 = S.addCounter CounterKind.Loyalty 5 jaceId (S.attachTo confiscateId (Recipient.ToObject jaceId) gs1)
-          (bobSnare, gs3) = S.addPermanent snare S.bob gs2
-          (carolSnare, gs4) = S.addPermanent snare S.carol gs3
-      pure (gs4, pikerId, jaceId, bobSnare, carolSnare)
-    _ -> Spec.assertFailure s "fixture should have one Piker and one Jace"
-
--- CR 508.1b's SECOND subject -- "a planeswalker they control", the middle of CR
--- 509.1a's and CR 802.4a's three-way list -- through the pool's cleanest
--- producer: Soul Snare {W} -- Enchantment, "{W}, Sacrifice this enchantment:
--- Exile target creature that's attacking you or a planeswalker you control."
--- (Murders at Karlov Manor Commander; oracle text checked against Scryfall.) Its
--- target slot is Or [IsAttackingPlayer You, IsAttackingPlaneswalker You], and the
--- second atom is the whole of what this board pays for -- the Piker attacks a
--- planeswalker and never a player, so the first atom answers False on every leg.
---
--- A PAIR of legs off ONE board differing in exactly one thing: which seat's Soul
--- Snare is fired. CR 508.1b reads the attacked planeswalker's CONTROLLER, so bob's
--- admits the Piker and carol's does not. An engine reading the OWNER answers both
--- the other way round; one dropping the PlayerRelation answers both yes.
-soulSnareSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-soulSnareSpec s registry = Spec.describe s "SoulSnare" $ do
-  Spec.it s "CR 508.1b whole card: Soul Snare reaches a creature attacking a planeswalker you CONTROL" $ do
-    snare <- S.printingOf s registry "Soul Snare"
-    (gs, pikerId, jaceId, bobSnare, carolSnare) <- soulSnareBoard s registry
-    case soulSnareAbility snare of
-      Just ability -> do
-        let defended = CombatEffectSpec.runToEndOfCombatWith (soulSnareAnswer bobSnare ability pikerId) gs
-            -- The control leg: the same board, the same answerer, the same {W}
-            -- and the same ability -- fired from carol's seat instead of bob's.
-            bystander = CombatEffectSpec.runToEndOfCombatWith (soulSnareAnswer carolSnare ability pikerId) gs
-        -- GAMEPLAY FIRST, on the quantity the two readings differ on: the Piker's
-        -- 2 never reached Jace, because bob exiled it before combat damage.
-        Spec.assertEqWith s "CR 306.8: bob's Snare exiled the attacker, so Jace's loyalty is untouched" (S.counterOf CounterKind.Loyalty jaceId defended) 5
-        Spec.assertEqWith s "control: carol's Snare cannot name it, so the Piker's 2 comes off Jace's loyalty" (S.counterOf CounterKind.Loyalty jaceId bystander) 3
-        Spec.assertBool s (not (S.onBattlefield pikerId defended)) "the Piker was exiled"
-        Spec.assertBool s (S.onBattlefield pikerId bystander) "control: on carol's leg it is untouched"
-        Spec.assertBool s (not (S.onBattlefield bobSnare defended)) "bob's Snare paid its own sacrifice, so the ability really was activated"
-        Spec.assertBool s (S.onBattlefield carolSnare bystander) "control: carol's Snare is unsacrificed, so hers was never activated"
-        -- Anti-vacuity, read on the leg where nothing was exiled: the Piker IS an
-        -- attacking creature, and what it is attacking is Jace rather than bob.
-        Spec.assertEqWith
-          s
-          "CR 508.1b: the Piker really was announced at Jace and not at bob"
-          (Map.lookup pikerId (Combat.Type.attackers (TurnRegisters.combat (GameState.turn bystander))))
-          (Just (AttackTarget.OfPlaneswalker jaceId))
-        -- The two seats the pair tells apart: CR 508.1b's controller is bob, CR
-        -- 108.3's owner is carol, and the Confiscate is what separates them.
-        Spec.assertEqWith s "CR 613.1b: bob controls Jace through the Confiscate" (Projection.controllerOf jaceId bystander) (Just S.bob)
-        Spec.assertEqWith s "CR 108.3: carol owns him" (fmap Object.owner (Game.lookupObject jaceId bystander)) (Just S.carol)
-      Nothing -> Spec.assertFailure s "Soul Snare should have exactly one activated ability"
-
 -- CR 508.4 / CR 508.3a / CR 508.8, through the one card in the pool that puts a
 -- creature onto the battlefield attacking WITHOUT anything having been declared.
 --
@@ -971,7 +456,7 @@ soulSnareSpec s registry = Spec.describe s "SoulSnare" $ do
 -- own triggered ability" has no falsifier there either. The Towershell is both:
 -- it returns on a turn its controller declares nothing, and the ability that
 -- must not fire is its own.
-towershellSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+towershellSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 towershellSpec s registry = Spec.describe s "MeanderingTowershell" $ do
   let boardWith theirs = do
         towershell <- S.printingOf s registry "Meandering Towershell"
@@ -996,39 +481,6 @@ towershellSpec s registry = Spec.describe s "MeanderingTowershell" $ do
     -- combat-damage read filters it out by zone instead (Damage.onBattlefield).
     let afterDamage = runToTurnStep 1 Phase.PostcombatMain S.aggressiveAnswer gs
     Spec.assertEqWith s "a 5/9 that left combat deals nobody 5" (S.lifeOf S.bob afterDamage) (Just 20)
-
-  -- CR 508.4's CHOICE, which this card is the pool's only producer of: the
-  -- Towershell returns attacking on a turn nothing is declared, and its
-  -- controller says what it is attacking as it enters. Its own ruling is the
-  -- one being obeyed -- "you choose which opponent or opposing planeswalker
-  -- it's attacking. It doesn't have to attack the same opponent ... that it was
-  -- when it was exiled."
-  --
-  -- Both answers are asserted on ONE board, which is what makes this a choice
-  -- and not a default: aimed at Jace, its 5 damage buries a 3-loyalty
-  -- planeswalker (CR 306.8, CR 704.5i) and bob keeps his 20; aimed at bob, he
-  -- takes 5 and Jace keeps all three counters.
-  Spec.it s "CR 508.4 whole card: the returned Towershell chooses the planeswalker" $ do
-    towershell <- S.printingOf s registry "Meandering Towershell"
-    island <- S.printingOf s registry "Island"
-    jace <- S.printingOf s registry "Jace Beleren"
-    let (base, _) = towershellBoard towershell island [jace]
-        jaceId = case filter (\oid -> Projection.isPlaneswalkerOf oid base) (Set.toList (GameState.battlefield base)) of
-          oid : _ -> oid
-          [] -> S.noSource
-        gs = S.addCounter CounterKind.Loyalty 3 jaceId base
-        atReturn = runToTurnStep 3 (Phase.Combat CombatStep.DeclareBlockers) CombatEffectSpec.attackThePlaneswalker gs
-        after = runToTurnStep 3 Phase.PostcombatMain CombatEffectSpec.attackThePlaneswalker gs
-        control = runToTurnStep 3 Phase.PostcombatMain S.aggressiveAnswer gs
-    Spec.assertEqWith
-      s
-      "it entered attacking the planeswalker (CR 508.4)"
-      (Map.elems (Combat.Type.attackers (TurnRegisters.combat (GameState.turn atReturn))))
-      [AttackTarget.OfPlaneswalker jaceId]
-    Spec.assertBool s (not (Set.member jaceId (GameState.battlefield after))) "a 5/9 buried a 3-loyalty Jace"
-    Spec.assertEqWith s "and bob took none of it" (S.lifeOf S.bob after) (Just 20)
-    Spec.assertEqWith s "aimed at bob instead, he takes 5" (S.lifeOf S.bob control) (Just 15)
-    Spec.assertEqWith s "and Jace keeps all three counters" (S.counterOf CounterKind.Loyalty jaceId control) 3
 
 -- alice at her declare attackers step with one Meandering Towershell and bob
 -- defending, both players holding a small library so the draw steps of the turns
@@ -1081,11 +533,9 @@ atLife pid n gs =
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Combat" $ do
-  creaturePlaneswalkerCombatSpec s registry
   putOntoBattlefieldAttackingSpec s registry
   towershellSpec s registry
   planeswalkerAttackSpec s registry
   trampleOverPlaneswalkersSpec s registry
   sharedBlockerSpec s registry
   splitDefenderSpec s registry
-  soulSnareSpec s registry

@@ -1,0 +1,222 @@
+{
+  "description": "CR 702.19c with the Piker at bob instead, Thrasta's 1 on Jace leaves him short and the division is refused",
+  "note": "The control for the Piker-at-Jace scenario, differing only in whom the Piker attacks. Nothing else assigns to Jace, so Thrasta's 1 falls short of his loyalty 3 and the division is illegal (CR 510.1e): the engine asks again, and the same answer repeated is dropped, so only the Piker's 2 reaches bob (20 - 2 = 18) and Jace keeps all three counters.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          },
+          {
+            "card": "Thrasta, Tempest's Roar",
+            "label": "thrasta",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Jace Beleren",
+            "label": "jace",
+            "counters": [
+              {
+                "key": {
+                  "type": "Loyalty"
+                },
+                "value": 3
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "DeclareAttackers"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "$piker",
+          "$thrasta"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "source": "$piker",
+      "do": {
+        "ChooseAttackTarget": "$bob"
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "source": "$thrasta",
+      "do": {
+        "ChooseAttackTarget": "$jace"
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "AssignCombatDamage",
+            "offer": {
+              "source": "$thrasta",
+              "lethal": [
+                [
+                  [
+                    "Planeswalker",
+                    "$jace"
+                  ],
+                  3
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "paid": [],
+              "hint": [
+                [
+                  [
+                    "Planeswalker",
+                    "$jace"
+                  ],
+                  3
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "total": 7
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "source": "$thrasta",
+      "refuse": {
+        "AssignDamage": {
+          "$jace": 1,
+          "$bob": 6
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "AssignCombatDamage",
+            "offer": {
+              "source": "$thrasta",
+              "lethal": [
+                [
+                  [
+                    "Planeswalker",
+                    "$jace"
+                  ],
+                  3
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "paid": [],
+              "hint": [
+                [
+                  [
+                    "Planeswalker",
+                    "$jace"
+                  ],
+                  3
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "total": 7
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "source": "$thrasta",
+      "do": {
+        "AssignDamage": {
+          "$jace": 1,
+          "$bob": 6
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "EndOfCombat",
+      "player": "alice",
+      "check": {
+        "Life": {
+          "player": "bob",
+          "life": 18
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "EndOfCombat",
+      "player": "alice",
+      "check": {
+        "Counters": {
+          "object": "$jace",
+          "kind": {
+            "type": "Loyalty"
+          },
+          "count": 3
+        }
+      }
+    }
+  ]
+}

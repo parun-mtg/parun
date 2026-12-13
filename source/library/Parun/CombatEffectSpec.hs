@@ -23,7 +23,6 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
@@ -40,7 +39,6 @@ import qualified Parun.Types.Action as A
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Card as Card.Type
-import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.CounterKind as CounterKind
@@ -1210,123 +1208,6 @@ effectRemovalSpec s registry = Spec.describe s "EffectRemoval" $ do
         Spec.assertEqWith s "and bob takes its 2" (S.lifeOf S.bob quiet) (Just 18)
       _ -> Spec.assertFailure s "fixture should give bob a Labyrinth with two abilities and alice one Piker"
 
--- Aims every target slot at one object. Liquimetal Coating's "target permanent"
--- and Wane's "target enchantment" both draw from Pool.Permanents, so the offered
--- recipients are Recipient.ToObject and the choice has to be answered rather than
--- forced by construction (Parun.ProjectionSpec.aimAtObject's shape).
-aimAtObject :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-aimAtObject oid p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToObject oid))) sets
-  _ -> S.identityAnswer p
-
--- The right half of Wax // Wane (CR 709.4a), which is the half the cast has to
--- name: {W} "Destroy target enchantment".
-waneName :: CardName.CardName
-waneName = CardName.MkCardName (Text.pack "Wane")
-
-isWaneCast :: A.Action -> Bool
-isWaneCast a = case a of
-  A.Cast _ name _ -> name == waneName
-  _ -> False
-
--- alice attacks with two Llanowar Elves -- one announced at bob's Jace Beleren
--- (CR 508.1b), one at bob himself -- while holding a Plains and a Wax // Wane;
--- her Liquimetal Coating has already been activated on Jace and her March of the
--- Machines has animated him into a 3/3 artifact creature planeswalker. Returns
--- the state, the attacker aimed at Jace, the attacker aimed at bob, Jace, and
--- March.
---
--- The Coating is activated through the WHOLE-CARD path -- Activate.activateAbility
--- and Stack.resolveTop, Parun.ProjectionSpec's "CR 613.8b whole cards" machinery --
--- rather than through a state fixture, because the activation is reachable: the
--- Coating is seated Settled and its only cost is {T}.
---
--- ONE-POWER attackers, and the choice is forced by the control leg. There Jace is
--- dealt damage TWICE -- once as the blocker of the attacker he blocks, once as the
--- planeswalker the other attacker is aimed at -- and CR 120.3c and CR 120.3e both
--- apply to each event, because he holds both card types (Parun.DamageSpec's
--- CreatureAndPlaneswalker group). So the marks accumulate on a 3/3: two Goblin
--- Pikers would mark 4 and CR 704.5g would destroy him, turning the control leg
--- into a leaves-the-battlefield test. Llanowar Elves' mana ability is never
--- activated -- both answerers pass, and an attacking Elf is tapped anyway.
---
--- FIVE loyalty counters, where jaceBoard places three: the legs then read 4, 3
--- and 5, and none reaches CR 704.5i's zero. The two legs that end his
--- planeswalker-ness both read the untouched 5, since the attacker aimed at him
--- assigns nothing there; the marked damage separates them -- 0 where both types
--- go, 1 where only the planeswalker type does and his block survives -- and 2 on
--- the control leg. Each leg's (loyalty, damage) pair is distinct from the others.
-creaturePlaneswalkerBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Maybe (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
-creaturePlaneswalkerBoard jace elves coating march plains waxWane =
-  let (gs0, mine, theirs) = S.combatBoardOf [elves, elves] [jace]
-      (marchId, gs1) = S.addPermanent march S.alice gs0
-      (coatingId, gs2) = S.addPermanent coating S.alice gs1
-      (_, gs3) = S.addPermanent plains S.alice gs2
-      (_, gs4) = S.addHandCard waxWane S.alice gs3
-   in case (mine, theirs, Face.activatedAbilities (S.combinedFace coating)) of
-        ([atJace, atBob], [jaceId], coat : _) ->
-          let ready =
-                Game.overTurn
-                  ( \registers ->
-                      registers
-                        { TurnRegisters.priority = Just S.alice
-                        }
-                  )
-                  (S.addCounter CounterKind.Loyalty 5 jaceId gs4)
-
-              coated =
-                S.runPure (aimAtObject jaceId) ready $ do
-                  Activate.activateAbility S.alice coatingId coat
-                  Stack.resolveTop
-           in Just (coated, atJace, atBob, jaceId, marchId)
-        _ -> Nothing
-
--- Declare both attackers and announce CR 508.1b's targets by attacker: `atJace` at
--- the planeswalker, `atBob` at the defending player. Casts nothing, so the declare
--- attackers step played under this leaves the Wane for a later step.
-attackJaceAndBob :: ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-attackJaceAndBob atJace atBob p = case p of
-  Prompt.DeclareAttackers _ _ ids -> filter (\oid -> oid == atJace || oid == atBob) ids
-  Prompt.ChooseAttackTarget _ _ oid options ->
-    if oid == atJace
-      then attackThePlaneswalker p
-      else case filter (not . isPlaneswalkerTarget) (NonEmpty.toList options) of
-        target : _ -> target
-        [] -> NonEmpty.head options
-  Prompt.ChooseAction {} -> A.Pass
-  _ -> S.aggressiveAnswer p
-
--- Block the attacker aimed at bob with Jace, and cast nothing: the control leg,
--- where March of the Machines is left alone and Jace stays a creature.
---
--- The PLAYER-directed attacker and not the one aimed at Jace, so the two roles CR
--- 506.4d names are held against two different attackers -- which is what makes the
--- blocking half and the attacked half separately observable.
-blockWithJace :: ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-blockWithJace jaceId atBob p = case p of
-  Prompt.DeclareBlockers {} -> Map.singleton jaceId (Set.singleton atBob)
-  Prompt.ChooseAction {} -> A.Pass
-  _ -> S.aggressiveAnswer p
-
--- blockWithJace, plus: whoever is offered the cast takes Wane and aims it at
--- March of the Machines. The Wax half is never offered -- a lone Plains cannot pay
--- its {G} -- but the filter names the half anyway, since CR 709.3 makes which half
--- is cast a choice rather than a consequence of the board.
-blockAndWane :: ObjectId.ObjectId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-blockAndWane jaceId atBob marchId p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToObject marchId))) sets
-  Prompt.ChooseAction _ _ actions -> case filter isWaneCast actions of
-    a : _ -> a
-    [] -> A.Pass
-  _ -> blockWithJace jaceId atBob p
-
 isPlaneswalkerTarget :: AttackTarget.AttackTarget -> Bool
 isPlaneswalkerTarget target = case target of
   AttackTarget.OfPlaneswalker _ -> True
@@ -1374,7 +1255,7 @@ addForests forest n gs =
 
 -- Declare every creature as an attacker and announce CR 508.1b's target by
 -- attacker: `atJace` at the planeswalker, every other at the defending player.
--- attackJaceAndBob's shape, widened past two attackers, which is what a COUNT
+-- Widened past two attackers, which is what a COUNT
 -- needs. Passes priority, so the spell under test is cast by the test itself and
 -- not by the walk that reaches the step.
 attackJaceAndTheRest :: ObjectId.ObjectId -> Prompt.Prompt r -> r
