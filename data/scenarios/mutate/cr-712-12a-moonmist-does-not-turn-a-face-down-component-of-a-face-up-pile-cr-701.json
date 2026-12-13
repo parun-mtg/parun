@@ -131,7 +131,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 712.12a Moonmist does not turn a face-down component of a face-up pile (CR 701.27a)",
-  "note": "Maskwood Nexus makes every creature alice controls a Human, and a Cubwarden merges over a manifested Blightreaper Thallid and over a face-up one. Moonmist transforms all Humans: the pile over the face-up Thallid transforms it, so its 'transforms into Blightsower Thallid' trigger leaves one Saproling as it dies, while the face-down Thallid component, double-faced but face down, cannot transform and leaves none (CR 712.12a).",
+  "note": "Maskwood Nexus makes every creature alice controls a Human, and a Cubwarden merges over a manifested Blightreaper Thallid and over a face-up one. Moonmist transforms all Humans and Murder then destroys both piles. Only the face-up Thallid component turned into Blightsower Thallid, so only its dies trigger fires and leaves a Saproling; the face-down component, double-faced but face down, cannot transform (CR 712.12a) and leaves none.",
   "timeline": [
     {
       "do": {
