@@ -43,6 +43,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.History as History
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana
@@ -96,13 +97,23 @@ viewFor pid gs =
           PlayerView.blockers = Combat.blockers (TurnRegisters.combat (GameState.turn gs)),
           PlayerView.parkedStacks = fmap (Maybe.mapMaybe (objectView pid gs) . TurnRegisters.stack) (GameState.parkedTurns gs),
           PlayerView.witnessed = witnessedIn (Turn.eventsThisTurn gs),
-          PlayerView.witnessedLastTurn = witnessedIn (Game.turnLog WhichTurn.LastTurn Nothing gs),
+          PlayerView.witnessedLastTurn = witnessedIn (lastTurnLog gs),
           PlayerView.crowns = GameState.crowns gs,
           PlayerView.initiative = GameState.initiative gs,
           PlayerView.daytime = GameState.daytime gs,
           PlayerView.result = GameState.result gs,
           PlayerView.undone = Map.lookup pid (Bookkeeping.undone (GameState.bookkeeping gs))
         }
+
+-- | The log of the turn before this one: this game's last (Game.turnLog), or
+-- before this game has finished one, the final turn of the game it restarted
+-- (CR 728.1, History.restartedLastTurn), whose end-of-game reveals (CR 708.9)
+-- no seat would otherwise be shown. Parun.ConspiracySpec's "CR 728.1 / 702.106e
+-- a restart shows every seat the face-down conspiracy it revealed" proves it.
+lastTurnLog :: GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
+lastTurnLog gs
+  | Seq.null (History.pastTurns (GameState.history gs)) = History.restartedLastTurn (GameState.history gs)
+  | otherwise = Game.turnLog WhichTurn.LastTurn Nothing gs
 
 -- | CR 500.8 / 500.9: whether the step under way is an extra one: begun after
 -- a step no earlier in the turn's order (Turn.turnRank) began this turn, the

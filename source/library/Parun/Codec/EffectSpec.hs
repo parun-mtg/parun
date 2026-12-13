@@ -52,6 +52,7 @@ import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseGroup as ChooseGroup
@@ -267,6 +268,7 @@ import qualified Parun.Types.SlotStep as SlotStep
 import qualified Parun.Types.SpeedDecrease as SpeedDecrease
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Surveil as Surveil
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.Tap as Tap
@@ -2737,6 +2739,19 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Word (Text.pack "a" :| [Text.pack "b"])) True False (QualityChooser.EachPlayer ChoiceDistinct.MayRepeat)))
       " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":\"MayRepeat\"},\"linked\":true,\"quality\":{\"type\":\"Word\",\"value\":[\"a\",\"b\"]}}} "
+  -- Harsh Mercy: each player chooses a creature type.
+  Spec.it s "ChooseQuality of a subtype by each player" $
+    Common.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType Nothing) False False (QualityChooser.EachPlayer ChoiceDistinct.MayRepeat)))
+      " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":\"MayRepeat\"},\"quality\":{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\"}}}} "
+  Spec.it s "ChooseQuality refuses each player choosing a second subtype" $
+    Spec.assertBool
+      s
+      (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":\"MayRepeat\"},\"quality\":{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\",\"ordinal\":\"Second\"}}}} ")))
+      "expected a decode failure"
   -- Menacing Ogre: each player secretly chooses a number.
   Spec.it s "ChooseQuality by each player in secret" $
     Common.assertJsonCodec

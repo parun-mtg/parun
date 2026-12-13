@@ -15,6 +15,7 @@ import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.ChoiceReading as ChoiceReading
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControlMargin as ControlMargin
@@ -284,15 +285,15 @@ data Filter keyword
     -- read off the source instead of written on the card, and vacuously False
     -- where the source has chosen none.
     HasChosenColor
-  | -- | CR 205.3: the candidate's subtypes include the one the SOURCE chose,
-    -- the ordinal saying which of its choices, as it entered (CR 614.1c), the
+  | -- | CR 205.3: the candidate's subtypes include one the SOURCE chose,
+    -- the reading saying which of its choices, as it entered (CR 614.1c), the
     -- two abilities linked by CR 607.2d -- Obelisk of
     -- Urd's "creatures you control of the chosen type" and Pillar of Origins'
     -- "creature spell of the chosen type" -- or earlier in the same resolution
-    -- (CR 608.2d, Kindred Judgment). HasSubtype above with the subtype read
+    -- (CR 608.2d, Kindred Judgment, and Harsh Mercy's any player's). HasSubtype above with the subtype read
     -- off the source instead of written on the card, and vacuously False where the
     -- source has chosen none.
-    HasChosenSubtype ChoiceOrdinal.ChoiceOrdinal
+    HasChosenSubtype ChoiceReading.ChoiceReading
   | -- | CR 205.2a: the candidate's card types include the one the SOURCE chose,
     -- the ordinal saying which of its choices, as it entered (CR 614.1c, 607.2d;
     -- Umori, the Collector's "spells you cast of the chosen type") or earlier in

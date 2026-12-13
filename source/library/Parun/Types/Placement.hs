@@ -8,6 +8,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Label as Label
@@ -43,6 +44,8 @@ data Placement = MkPlacement
     circled :: Set.Set Color.Color,
     -- | CR 607.2n: the name of the cards its owner exiled it with before the
     -- game, in exile only.
-    exiledWith :: Maybe CardName.CardName
+    exiledWith :: Maybe CardName.CardName,
+    -- | The marks it carries on entering the scenario: a Contraption's sprocket (the Unstable FAQ).
+    designations :: Set.Set Designation.Designation
   }
   deriving (Eq, Ord, Show)

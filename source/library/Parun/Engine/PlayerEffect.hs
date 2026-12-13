@@ -346,9 +346,8 @@ rowsOf gs changes oid controller stamped =
       -- the source is a planar card (CR 801.18, Plane.exemptFromRange).
       -- Parun.RangeOfInfluenceSpec's "CR 801.10 a player ability does
       -- not reach a player outside its controller's range" proves the
-      -- cut, and Parun.PlanechaseSpec's "CR 801.18 a face-up plane's
-      -- player ability reaches a player outside the planar controller's
-      -- range" the exemption.
+      -- cut, and data/scenarios/planechase/cr-801-18-a-face-up-plane-s-player-ability-reaches-a-player-outside-the-planar-range.json
+      -- the exemption.
       reaches ability pid =
         (Plane.exemptFromRange oid gs || Game.inRangeOf controller pid gs)
           && inScopeWithin (Just oid) (Plane.rangePerspective oid controller gs) pid controller gs (PlayerStaticAbility.scope ability)

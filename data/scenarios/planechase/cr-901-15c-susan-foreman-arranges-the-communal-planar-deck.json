@@ -1,0 +1,260 @@
+{
+  "description": "CR 901.15c Susan Foreman arranges the communal planar deck",
+  "first": "bob",
+  "game": [
+    {
+      "deck": [
+        "20 Forest",
+        "Planar Deck",
+        "Academy at Tolaria West",
+        "Tazeem",
+        "Naya"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Susan Foreman",
+        "19 Forest"
+      ],
+      "name": "bob"
+    }
+  ],
+  "settings": {
+    "alternatingTeams": false,
+    "ante": false,
+    "attackOption": "MultiplePlayers",
+    "brawl": false,
+    "deployCreatures": false,
+    "emperors": {},
+    "format": null,
+    "grandMelee": false,
+    "rangeOfInfluence": {},
+    "sharedTeamLife": false,
+    "sharedTeamTurns": false,
+    "singlePlanarDeck": true,
+    "teams": {},
+    "twoHeadedGiant": false
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "Untap",
+      "player": "bob",
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Susan Foreman",
+            "Forest",
+            "Forest#2",
+            "Forest#3",
+            "Forest#4",
+            "Forest#5",
+            "Forest#6",
+            "Forest#7",
+            "Forest#8",
+            "Forest#9",
+            "Forest#10",
+            "Forest#11",
+            "Forest#12",
+            "Forest#13",
+            "Forest#14",
+            "Forest#15",
+            "Forest#16",
+            "Forest#17",
+            "Forest#18",
+            "Forest#19"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "Untap",
+      "player": "bob",
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Forest#20",
+            "Forest#21",
+            "Forest#22",
+            "Forest#23",
+            "Forest#24",
+            "Forest#25",
+            "Forest#26",
+            "Forest#27",
+            "Forest#28",
+            "Forest#29",
+            "Forest#30",
+            "Forest#31",
+            "Forest#32",
+            "Forest#33",
+            "Forest#34",
+            "Forest#35",
+            "Forest#36",
+            "Forest#37",
+            "Forest#38",
+            "Forest#39"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "Untap",
+      "player": "bob",
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Academy at Tolaria West",
+            "Tazeem",
+            "Naya"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "Untap",
+      "player": "bob",
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "Untap",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": {
+        "PlayLand": "Forest#27"
+      }
+    },
+    {
+      "turn": 2,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "PlayLand": "Forest#31"
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": {
+        "PlayLand": "Forest#28"
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": {
+        "Cast": {
+          "object": "Susan Foreman",
+          "mana": [
+            "Forest#35",
+            "Forest#39"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": "Pass"
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": {
+        "Take": {
+          "action": "RollPlanarDie"
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": {
+        "Answer": {
+          "prompt": "RollDie",
+          "with": 6
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseCardFromAmong",
+            "offer": {
+              "source": "Susan Foreman",
+              "options": [
+                "Tazeem",
+                "Naya"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardFromAmong",
+          "with": "Naya"
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Zone",
+          "is": [
+            "Naya"
+          ],
+          "player": "bob",
+          "zone": "Command"
+        }
+      }
+    },
+    {
+      "turn": 4,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Concede"
+    }
+  ],
+  "note": "Under the single planar deck option alice's three planes are one deck. bob, who brought none, is first: he turns up the top card, Academy at Tolaria West, and on turn 3 rolls the Planeswalker symbol with Susan Foreman ('your planar deck') in play. She offers him the communal deck's top two, Tazeem and Naya; he keeps Naya on top and planeswalks to it. Alice then concedes (CR 901.15b), which ends the run."
+}

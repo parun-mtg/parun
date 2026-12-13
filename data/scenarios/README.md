@@ -1,6 +1,6 @@
 # Scenarios
 
-Each `.json` file here, in any subdirectory, is one gameplay test: a board, a
+Each `.json` file here, in any subdirectory, is one gameplay test: a board or a game's decks, a
 timeline of decisions and checks, and optional final checks. The test suite
 runs every one, and `parun scenario FILE...` runs any (from the repository
 root, or with `--data` naming this directory's parent). `parun
@@ -35,8 +35,9 @@ subdirectory named for that spec.
   shows (CR 712.6d, `"Nightfall Predator"`), `faceDown` with the reason it is
   (CR 708.2a / 708.6, `"Manifested"`), a battle's `protector`
   seat (CR 310.9), the numbers its printing has `lights` up on, an
-  Attraction's (CR 718.1, `[2, 3, 6]`), and the colours `circled` on it, a
-  Cryptic Spires' (CR 207.5, `["Blue", "Black"]`). `stack` lists the
+  Attraction's (CR 718.1, `[2, 3, 6]`), the colours `circled` on it, a
+  Cryptic Spires' (CR 207.5, `["Blue", "Black"]`), and the `designations` it
+  carries, a battlefield Contraption's sprocket (`["Sprocket1"]`). `stack` lists the
   spells on the stack, top first, each a placement with its `owner` seat
   (CR 112.1, `{ "owner": "alice", "card": "Divination" }`); a placed spell was
   never cast (CR 601.2i) and holds only the modes its selection forces (CR
@@ -51,6 +52,47 @@ subdirectory named for that spec.
   (CR 810, which wants every teammate's poison `counters` equal),
   `alternatingTeams` (CR 811) and `ante` (CR 407.1) are off unless given. Setup is a
   state, not a history: nothing placed triggers anything.
+- **Game.** In place of `board`, a scenario may start a new game from deck
+  lists (`Parun.Codec.Scenario`'s `startFields`; exactly one of the two).
+  `game` lists the seats in turn order, each with a `name`, its `deck` as
+  lines of a deck list, and an optional `graveyardOrder` (CR 404.3,
+  `Indifferent` unless given). A deck line is a count and a name (a bare name
+  is one copy), optionally a printing's `(SET) NUMBER`; a header line starts
+  a section (`Parun.DeckList`'s `heading`): `Deck`, `Sideboard`, `Companion`,
+  `Commander`, `Attraction Deck`, `Contraption Deck`, `Planar Deck`, `Scheme
+  Deck`, `Conspiracies`, `Dungeons`, `Vanguard`, `Stickers`, `Draft Notes`
+  and `Exiled with NAME`. A list's own `Format:` header sets nothing: the
+  game's format is the optional top-level `format`, a `data/formats` file's
+  object inline. `settings` is a `GameSettings` object, the CR 800.2 options
+  played with, and every field must be spelled out: `plain`'s are `{ "brawl":
+  false, "attackOption": "MultiplePlayers", "teams": {}, "sharedTeamTurns":
+  false, "sharedTeamLife": false, "rangeOfInfluence": {}, "deployCreatures":
+  false, "emperors": {}, "twoHeadedGiant": false, "alternatingTeams": false,
+  "grandMelee": false, "ante": false, "singlePlanarDeck": false, "format":
+  null }`, its `format` always `null`; leave `settings` out for `plain`.
+  `first` names the starting player (CR 103.1, the first seat unless given),
+  and the turn order is rotated to begin with them; `picked` names the player
+  picked at random to choose them, which only the log records. A board
+  refuses all four. The run plays `Setup.newGame`, whose prompts the timeline
+  answers at turn 1 `Untap`: `Shuffle` once per library, an empty one
+  included, and once per nonempty supplementary deck (CR 103.3, 103.3a),
+  each keyed by the active player and answered with `Answer`, `"with"`
+  naming every card in the order wanted; `RandomFirstPlayer` (CR 103.1c,
+  808.4, 809.4, likewise keyed); `ChooseCardName` for a hidden agenda (CR
+  702.106a); `KeepHand` by index (CR 315.5a); `DeclareMulligan` (CR 103.5,
+  `"Keep"`), and
+  `OpeningHandAction`, `null` declining. A game started this way ends where
+  its timeline does: the first prompt past the last entry stops it, and the
+  rest of that step is answered quietly; `final` checks the state that
+  prompt was asked in. `data/scenarios/mulligan/` starts this way;
+  `the-starting-player-s-window-comes-before-the-other-player-s.json` is the
+  example.
+- **Restart and concession.** A restart (CR 728.1) is driven by Karn
+  Liberated's last ability from a board, as
+  `conjure/cr-728-2-707-2-a-duplicate-of-a-clone-rebuilt-out-of-a-merge-by-a-restart.json`
+  does: the new game's setup prompts come at its own turn 1 `Untap`, the
+  same keys a game start uses. `"Concede"` is a move (CR 104.3a), taken
+  where its player would act at priority.
 - **Note.** An optional `note` says in prose what the scenario rules out and
   why its board is built the way it is. It is free text: nothing reads it, and
   the decoder ignores it like any other unknown key.
@@ -200,6 +242,8 @@ subdirectory named for that spec.
   the timeline does not; a check at a prompt sees only those before it), and `Protector`,
   `RingBearer` and `Supertypes` (of an `object`), `Designations` (of an
   `object`, or of a `player`: CR 702.131c's and CR 702.195b's marks),
+  `CrankCounter` (a `player`'s: the sprocket it is on) and `ContraptionDeck`
+  (a `player`'s, top first),
   `CommanderDamage` (a `player`'s, as `[name, amount]` pairs), `OwnershipChanges`
   (each card whose owner changed, as `[card, starting owner, owner]`, a merged
   or melded permanent's cards each by name), `Seers`

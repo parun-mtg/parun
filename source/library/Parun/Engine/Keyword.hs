@@ -4843,7 +4843,7 @@ mintedStaticAbilitiesOf =
 --
 -- Blitz asks of its OWN instance, CR 702.152b's "each one refers only to
 -- payments made for that blitz ability", so of two blitz abilities only the one
--- paid grants haste and the draw (Parun.PlanechaseSpec's "CR 400.7b" group,
+-- paid grants haste and the draw (data/scenarios/planechase/cr-702-152b-sabin-under-the-caldaia-*,
 -- Sabin under The Caldaia). Dash asks of its family: rule 702.109 states no such
 -- partition, and a second haste is redundant whichever instance grants it.
 --
@@ -5172,7 +5172,9 @@ grantedBy granter chosen colorless subtype cardType number you already shared ke
 withChoices :: Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Keyword.Keyword -> Keyword.Keyword
 withChoices chosen colorless subtype cardType number keyword =
   let subtypeWritten criterion = case criterion of
-        Filter.HasChosenSubtype ordinal -> maybe (Filter.Or []) Filter.HasSubtype (ChoiceOrdinal.chosenAt ordinal =<< subtype)
+        Filter.HasChosenSubtype reading -> case foldMap (ChoiceOrdinal.chosenBy reading) subtype of
+          [written] -> Filter.HasSubtype written
+          written -> Filter.Or (fmap Filter.HasSubtype written)
         Filter.And filters -> Filter.And (fmap subtypeWritten filters)
         _ -> criterion
       readsChosenSubtype criterion = case criterion of

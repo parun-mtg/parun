@@ -55,9 +55,7 @@ import qualified Parun.CommandLineSpec
 import qualified Parun.CommanderSpec
 import qualified Parun.CompanionSpec
 import qualified Parun.ConditionSpec
-import qualified Parun.ConjureSpec
 import qualified Parun.ConspiracySpec
-import qualified Parun.ContraptionSpec
 import qualified Parun.CopySpec
 import qualified Parun.CoreSpec
 import qualified Parun.CostSpec
@@ -330,9 +328,7 @@ spec s dataRoot reference corpus = do
   Parun.CommanderSpec.spec s registry
   Parun.CompanionSpec.spec s registry
   Parun.ConditionSpec.spec s registry
-  Parun.ConjureSpec.spec s registry
   Parun.ConspiracySpec.spec s registry
-  Parun.ContraptionSpec.spec s registry
   Parun.CopySpec.copySpellSpec s registry
   Parun.CopySpec.garthSpec s registry
   Parun.CopySpec.leylineOfResonanceSpec s registry

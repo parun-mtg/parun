@@ -1,0 +1,314 @@
+{
+  "description": "CR 613.7j: turned face up, Immediate Action takes a new timestamp, so its haste grant is later than an earlier Humility's loss of abilities and the named creature attacks the turn it arrives",
+  "game": [
+    {
+      "deck": [
+        "Llanowar Elves",
+        "29 Forest",
+        "Conspiracies",
+        "Immediate Action"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Humility",
+        "29 Plains"
+      ],
+      "name": "bob"
+    }
+  ],
+  "note": "Bob casts Humility on turn 8; alice turns Immediate Action face up on turn 9 and casts the named Llanowar Elves, a 1/1 under Humility.",
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardName",
+          "with": "Llanowar Elves"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Llanowar Elves",
+            "Forest",
+            "Forest#2",
+            "Forest#3",
+            "Forest#4",
+            "Forest#5",
+            "Forest#6",
+            "Forest#7",
+            "Forest#8",
+            "Forest#9",
+            "Forest#10",
+            "Forest#11",
+            "Forest#12",
+            "Forest#13",
+            "Forest#14",
+            "Forest#15",
+            "Forest#16",
+            "Forest#17",
+            "Forest#18",
+            "Forest#19",
+            "Forest#20",
+            "Forest#21",
+            "Forest#22",
+            "Forest#23",
+            "Forest#24",
+            "Forest#25",
+            "Forest#26",
+            "Forest#27",
+            "Forest#28",
+            "Forest#29"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Humility",
+            "Plains",
+            "Plains#2",
+            "Plains#3",
+            "Plains#4",
+            "Plains#5",
+            "Plains#6",
+            "Plains#7",
+            "Plains#8",
+            "Plains#9",
+            "Plains#10",
+            "Plains#11",
+            "Plains#12",
+            "Plains#13",
+            "Plains#14",
+            "Plains#15",
+            "Plains#16",
+            "Plains#17",
+            "Plains#18",
+            "Plains#19",
+            "Plains#20",
+            "Plains#21",
+            "Plains#22",
+            "Plains#23",
+            "Plains#24",
+            "Plains#25",
+            "Plains#26",
+            "Plains#27",
+            "Plains#28",
+            "Plains#29"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "PlayLand": "Forest#24"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "PlayLand": "Plains#23"
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": {
+        "PlayLand": "Forest#23"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "do": {
+        "PlayLand": "Plains#22"
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 4
+    },
+    {
+      "do": {
+        "PlayLand": "Forest#22"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 5
+    },
+    {
+      "do": {
+        "PlayLand": "Plains#21"
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 6
+    },
+    {
+      "do": {
+        "PlayLand": "Forest#21"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 7
+    },
+    {
+      "do": {
+        "PlayLand": "Plains#20"
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 8
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "Plains#23",
+            "Plains#25",
+            "Plains#27",
+            "Plains#29"
+          ],
+          "object": "Humility"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 8
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 8
+    },
+    {
+      "do": {
+        "PlayLand": "Forest#20"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 9
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "Forest#21",
+            null
+          ],
+          "object": "Llanowar Elves"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 9
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 9
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Haste"
+          },
+          "object": "Llanowar Elves"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 9
+    },
+    {
+      "do": {
+        "Take": {
+          "action": "TurnConspiracyFaceUp Immediate Action"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 9
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "Haste"
+          },
+          "object": "Llanowar Elves"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 9
+    },
+    {
+      "do": {
+        "Attack": [
+          "Llanowar Elves"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 9
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 19,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 9
+    }
+  ]
+}

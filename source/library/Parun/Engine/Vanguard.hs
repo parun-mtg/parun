@@ -81,9 +81,8 @@ isVanguard oid gs = maybe False isVanguardFace (Game.faceOf oid gs)
 -- this command-zone object is? An emblem's does (CR 114.4), a face-up vanguard
 -- card's does (CR 902.7 \/ 313.4) and a face-up conspiracy card's does (CR
 -- 315.5); everything else falls back on CR 113.6's own default, which leaves a card's abilities functioning on the battlefield -- so a
--- commander's unstated row does nothing here, and Parun.CommanderSpec's "CR 113.6
--- a commander's static ability does not function from the command zone" is what
--- proves it.
+-- commander's unstated row does nothing here, and data/scenarios/commander's pair of Walls
+-- of Ba Sing Se scenarios prove it.
 --
 -- ONLY the unstated ones. CR 113.6b is a limb of rule 113.6's list beside 113.6p
 -- rather than under it, so a row that names the command zone functions there
@@ -105,7 +104,7 @@ isVanguard oid gs = maybe False isVanguardFace (Game.faceOf oid gs)
 -- no rule parun implements can turn one over. CR 315.5's is asked, since CR
 -- 702.106a puts a conspiracy here face down. A regression fence: CR 315.5b
 -- already leaves a face-down one no ability to function (Card.faceDownFace).
--- Parun.ConspiracySpec's Sentinel Dispatch case proves the conspiracy arm.
+-- `data/scenarios/conspiracy/`'s Sentinel Dispatch scenario proves the conspiracy arm.
 --
 -- A plane, phenomenon or scheme card's do only while it is face up (CR 901.7,
 -- CR 904.8), which is membership in GameState.command rather than in a planar

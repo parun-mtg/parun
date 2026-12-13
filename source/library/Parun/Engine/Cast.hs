@@ -1911,7 +1911,7 @@ permitsPlayUnderPermission pid oid gs = not (null (Expiry.openPermissions pid oi
 -- verb is Cast lets a spell be cast and never lets a land be played (Ragavan,
 -- Nimble Pilferer's "you may cast that card"), while one whose verb is PlayLand
 -- lets a land be played by any land face (CR 712.9) and nothing be cast.
--- Parun.ConjureSpec's Kari Zev case proves the first, and
+-- The scenario cr-305-9-ragavan-s-exiled-mountain-may-not-be-played proves the first, and
 -- the-omenkeel-plays-an-exiled-mdfc-by-its-land-face-and-casts-none-of-the-cards
 -- the second.
 permitsLandPlayUnderPermission :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
@@ -2565,8 +2565,8 @@ lookedWays looks ways = if looks then ways else filter Maybe.isNothing ways
 -- 702.37a and 702.168a function in any zone the card could be played from). So a
 -- layer-6 wipe takes a printed one away -- Parun.CastSpec's "CR 702.37a an Ainok
 -- Tracker that perpetually lost all abilities cannot be cast face down" -- and a
--- grant adds one: Parun.CommanderSpec's "CR 702.168a Disguise Agent's disguise
--- casts a commander face down and turns it up for its mana cost".
+-- grant adds one: data/scenarios/commander's Disguise Agent
+-- scenario.
 --
 -- `up` is the card's Projection.project on `asProposed oid (Face.name face)
 -- Facing.FaceUp`, the face-up proposal's own reads sharing it.

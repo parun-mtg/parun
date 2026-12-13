@@ -1,0 +1,96 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Arms Depot",
+            "designations": [
+              "Sprocket1"
+            ],
+            "label": "a"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Oblivion Ring",
+            "label": "oring"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "manaPool": "CCW",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "The Unstable FAQ (CR 701.45a leaves Contraptions out): only a move to the graveyard sends a Contraption to the scrapyard, so one exiled stays in exile",
+  "final": [
+    {
+      "Count": {
+        "card": "Arms Depot",
+        "count": 1,
+        "player": "alice",
+        "zone": "Exile"
+      }
+    },
+    {
+      "Count": {
+        "card": "Arms Depot",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "note": "The control of the scrapyard scenario: Oblivion Ring exiles alice's Arms Depot, which stays in exile and not the command zone.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$oring"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

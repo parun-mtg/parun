@@ -1,0 +1,46 @@
+{
+  "description": "CR 903.12c / 903.3: in a Brawl game a legendary planeswalker that says it can be your commander is designated and starts in the command zone",
+  "final": [
+    {
+      "Count": {
+        "card": "Serra the Benevolent",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Serra the Benevolent"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    }
+  ],
+  "settings": {
+    "alternatingTeams": false,
+    "ante": false,
+    "attackOption": "MultiplePlayers",
+    "brawl": true,
+    "deployCreatures": false,
+    "emperors": {},
+    "format": null,
+    "grandMelee": false,
+    "rangeOfInfluence": {},
+    "sharedTeamLife": false,
+    "sharedTeamTurns": false,
+    "singlePlanarDeck": false,
+    "teams": {},
+    "twoHeadedGiant": false
+  },
+  "timeline": []
+}

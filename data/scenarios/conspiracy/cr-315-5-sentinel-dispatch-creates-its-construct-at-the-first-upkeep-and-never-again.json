@@ -59,7 +59,7 @@
   },
   "description": "CR 315.5, 113.6p: Sentinel Dispatch, face up in the command zone, triggers at the game's first upkeep (alice's) for its owner bob, and at no later upkeep",
   "final": [],
-  "note": "Setup (CR 315.2's placement) is a state here, so the placement itself and the restart case stay in ConspiracySpec.",
+  "note": "Setup (CR 315.2's placement) is a state here; the game-start scenarios beside it cover the placement and the restart.",
   "timeline": [
     {
       "do": "Pass",

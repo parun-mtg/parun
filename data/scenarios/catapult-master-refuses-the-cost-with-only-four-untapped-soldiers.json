@@ -1,0 +1,102 @@
+{
+  "description": "CR 118.3 / 701.13: Catapult Master's cost taps five untapped Soldiers you control and exiles target creature",
+  "note": "Four other Soldiers make five with the Master. With one of them already tapped there are only four untapped, so the ability is refused; then it is untapped and the Giant is exiled.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Catapult Master",
+            "label": "master"
+          },
+          {
+            "card": "Elite Vanguard",
+            "label": "v1",
+            "tapped": true
+          },
+          {
+            "card": "Elite Vanguard",
+            "label": "v2"
+          },
+          {
+            "card": "Elite Vanguard",
+            "label": "v3"
+          },
+          {
+            "card": "Elite Vanguard",
+            "label": "v4"
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
+        "Activate": {
+          "object": "$master",
+          "targets": [
+            "$giant"
+          ]
+        }
+      }
+    }
+  ]
+}

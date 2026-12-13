@@ -3569,10 +3569,8 @@ gatherGiven stripped waited functioning seed gs =
             -- it's a 1/1 Insect creature" arrives as a stated set holding this zone
             -- (CR 113.6c's negative form, exactly as fromGraveyardCard's comment
             -- describes), and a Grist that is somebody's commander is a 1/1 Insect
-            -- in the command zone. Parun.CommanderSpec's "CR 113.6b/113.6c a
-            -- commander's ability that states the command zone functions from
-            -- there" proves both limbs on one board: Grist is a creature there and
-            -- The Walls of Ba Sing Se's unstated row still is not.
+            -- in the command zone. data/scenarios/commander's Grist scenario
+            -- proves the stated limb, and its Walls pair the unstated one.
             --
             -- Never stripped: the pool's CR 613.1f removers reach creatures, which
             -- CR 114.5 says an emblem is not and CR 313.2 and CR 315.3 keep a

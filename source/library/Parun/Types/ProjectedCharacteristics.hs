@@ -372,7 +372,7 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     textChangedKeywords :: Map.Map Keyword.Keyword Natural.Natural,
     -- | CR 510.1a: the amount this creature assigns rather than its power's.
     combatDamageAmount :: Maybe CombatDamageAmount.CombatDamageAmount,
-    -- | CR 510.1b-c: where this creature assigns all its combat damage instead,
+    -- | CR 510.1b-c: where this creature assigns its combat damage instead,
     -- and whether its controller may decline.
     combatDamageOptions :: Map.Map CombatDamageOption.CombatDamageOption CombatDamageObligation.CombatDamageObligation,
     -- | CR 702.184c / 702.179d: what this object gives its controller;

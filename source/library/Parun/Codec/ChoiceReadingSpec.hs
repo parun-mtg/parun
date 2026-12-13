@@ -1,0 +1,33 @@
+{-# LANGUAGE Safe #-}
+
+module Parun.Codec.ChoiceReadingSpec where
+
+import qualified GHC.Stack as Stack
+import qualified Parun.Codec.ChoiceReading as ChoiceReading
+import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.Spec as Spec
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.ChoiceReading as ChoiceReading
+
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec s = Spec.describe s "Parun.Codec.ChoiceReading" $ do
+  Spec.it s "At First" $
+    Common.assertCodec
+      s
+      ChoiceReading.codec
+      (ChoiceReading.At ChoiceOrdinal.First)
+      " \"First\" "
+  Spec.it s "At Third" $
+    Common.assertCodec
+      s
+      ChoiceReading.codec
+      (ChoiceReading.At ChoiceOrdinal.Third)
+      " \"Third\" "
+  Spec.it s "AnyChoice" $
+    Common.assertCodec
+      s
+      ChoiceReading.codec
+      ChoiceReading.AnyChoice
+      " \"AnyChoice\" "
+  Spec.it s "has a schema" $
+    Common.assertHasSchema s ChoiceReading.codec

@@ -688,9 +688,9 @@ decidersOf legal resolving source controller gs ref =
 
 -- decidersOf in CR 101.4's APNAP order, apnapPlayersOf's ordering. CR 801.5c: a
 -- named decider outside the range is still the one asked.
--- Parun.RangeOfInfluenceSpec's "CR 801.10 a payer outside the controller's range is
--- still offered the payment" (Cut the Tethers) drives this road, but its payer has
--- no mana, so it asserts no offer.
+-- The scenario
+-- range-of-influence/cr-801-10-a-payer-outside-the-controller-s-range-is-still-offered-the-payment
+-- (Cut the Tethers) proves it: the owner outside the range pays.
 apnapDecidersOf :: PlayerRef.PlayerRef -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 apnapDecidersOf ref legal resolving source controller gs =
   let named = decidersOf legal resolving source controller gs ref
@@ -816,8 +816,9 @@ withinTotal weighs amount (TotalCap.MkTotalCap weight most) taken oid =
 -- offered only where its controller is within the chooser's range (CR 801.2d).
 -- A card nobody controls stays offered, CR 801.5c's own Fact or Fiction
 -- example. Under an unlimited range the seat is asked only where a real choice
--- remains. Parun.RangeOfInfluenceSpec's "CR 801.5a a chooser handed the choice
--- names only permanents in their own range" proves the cut.
+-- remains. The scenario
+-- range-of-influence/cr-801-5a-a-chooser-handed-the-choice-names-only-permanents-in-their-own-range
+-- proves the cut.
 --
 -- CR 733.3 inside a RepeatIf (Bookkeeping.repeatPicks): the seat is settled first
 -- here too, and offered nothing it is refused; what an asked seat picks is
@@ -1375,8 +1376,8 @@ objectRefRecipients legal resolving controller source gs ref = case ref of
   -- HolderOfBound -- in APNAP order (CR 608.2f), so CR 801.10's range and CR 102.1's departed seat are cut
   -- where every other reference cuts them. Parun.RangeOfInfluenceSpec's and
   -- Parun.DepartureSpec's Fanatic of Mogis prove both, and
-  -- Parun.RangeOfInfluenceSpec's "CR 801.10 a chosen player outside the
-  -- controller's range is dealt no damage" the chosen seat. The player Filter
+  -- the scenario
+  -- range-of-influence/cr-801-10-a-chosen-player-outside-the-controller-s-range-is-dealt-no-damage the chosen seat. The player Filter
   -- narrows them as the sweep beside it is read, as the effect executes (CR
   -- 608.2h): Disorder's "each player who controls a white creature", proved by
   -- the scenario
@@ -5617,7 +5618,7 @@ gateCostOf resolving source controller legal gate gs =
       -- effectContext's slot map, so a component's criterion reads what every
       -- other filter of this resolution reads -- CR 608.2b's legal targets, the
       -- reserved cost slots among them (Binding.discardedCard), and the groups.
-      -- Parun.ConjureSpec's Calim's Breath cases prove it, and the scenario
+      -- the cr-400-7j Calim's Breath scenarios prove it, and the scenario
       -- cr-205-2a-braids-arisen-nightmare-offers-each-opponent-only-permanents-sharing-a-card-type
       -- the earlier clause's payment.
       slots = Binding.recipientsBySlot bound live

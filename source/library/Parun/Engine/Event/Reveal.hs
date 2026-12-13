@@ -231,8 +231,8 @@ forgetAllShown reordered gs = Foldable.foldl' (\g oid -> snd (forgetShown oid g)
 -- phased-out permanent (CR 702.26b, GameState.battlefield membership).
 -- Parun.FaceDownSpec's "CR 708.9 a face-down spell is revealed when its owner
 -- leaves the game", Parun.ExileSpec's "CR 702.143f a face-down foretold card is
--- revealed when its owner leaves the game" and Parun.ConspiracySpec's "CR
--- 702.106e" case prove the halves past permanents.
+-- revealed when its owner leaves the game" and the cr-702-106e scenarios in
+-- data/scenarios/conspiracy/ prove the halves past permanents.
 --
 -- A face-up merged permanent's face-down components are `componentReveals`'.
 leavingReveals :: GameState.GameState -> ObjectId.ObjectId -> [GameEvent.GameEvent]

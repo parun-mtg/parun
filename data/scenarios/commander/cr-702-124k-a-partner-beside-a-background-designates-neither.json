@@ -1,0 +1,42 @@
+{
+  "description": "CR 702.124k / 702.124f: Akiri's partner ability is not choose a Background, so Akiri beside Raised by Giants designates neither",
+  "final": [
+    {
+      "Count": {
+        "card": "Akiri, Line-Slinger",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Raised by Giants",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Akiri, Line-Slinger",
+        "Raised by Giants"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

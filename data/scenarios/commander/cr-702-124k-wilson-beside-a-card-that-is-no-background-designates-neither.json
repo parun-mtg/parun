@@ -1,0 +1,42 @@
+{
+  "description": "CR 702.124k: Wilson, Refined Grizzly named beside a card that is no Background designates neither",
+  "final": [
+    {
+      "Count": {
+        "card": "Wilson, Refined Grizzly",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Shimatsu the Bloodcloaked",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Wilson, Refined Grizzly",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

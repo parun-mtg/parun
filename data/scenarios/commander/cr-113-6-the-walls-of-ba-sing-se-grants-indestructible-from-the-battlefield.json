@@ -1,0 +1,49 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "piker"
+          },
+          {
+            "card": "The Walls of Ba Sing Se",
+            "label": "onfield"
+          }
+        ],
+        "command": [
+          {
+            "card": "The Walls of Ba Sing Se",
+            "commander": true,
+            "label": "walls"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 113.6 the same Walls grants indestructible once one is on the battlefield",
+  "note": "Control for the command-zone scenario: only a Walls on the battlefield differs.",
+  "timeline": [
+    {
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "Indestructible"
+          },
+          "object": "$piker"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -55,6 +55,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GraveyardOrder as GraveyardOrder
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.HandActionPerformer as HandActionPerformer
+import qualified Parun.Types.History as History
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Limits as Limits
@@ -454,7 +455,7 @@ createDeck pid deck = do
   -- from their sideboard go into the command zone, face up unless CR
   -- 702.106a's hidden agenda turns one face down and asks its secret name --
   -- here, before the shuffle and so before any opening hand. CR 315.6 makes them
-  -- this player's to own and control. Parun.ConspiracySpec proves it.
+  -- this player's to own and control. `data/scenarios/conspiracy/`'s cr-315-2 and cr-702-106a scenarios prove it.
   conspiracyIds <- Monad.mapM (\(printing, n) -> fmap (\i -> (i, n)) (State.state (Game.intern printing))) (Map.toAscList (Deck.conspiracies deck))
   Monad.forM_ conspiracyIds $ \(printingId, n) ->
     Monad.replicateM_ (Natural.toIntSaturating n) (createInCommandZone pid printingId >>= Conspiracy.hideAgenda pid)
@@ -887,7 +888,7 @@ startGameFromCards perform exemptions = do
   -- before decks are shuffled, so CR 702.106a turns each hidden agenda face
   -- down and asks a fresh name. Nothing done in the restarted game carries over:
   -- a conspiracy turned face up there goes back face down.
-  -- Parun.ConspiracySpec's restart case proves it. Then each player may add
+  -- `data/scenarios/conspiracy/`'s cr-728-1-702-106a scenario proves it. Then each player may add
   -- more from their sideboard (chooseConspiracies), and exile again before
   -- shuffling (exileBeforeShuffling).
   Monad.forM_ owners $ \pid -> do
@@ -1037,7 +1038,7 @@ countFirstTurn =
 -- random -- the card's own text, so randomness and not a choice -- drawn from
 -- exactly those players, in turn order. A rotation, not a reseat: the cyclic
 -- order is unchanged (Power Play's 2014-05-29 ruling).
--- Parun.ConspiracySpec's Power Play group proves it.
+-- `data/scenarios/conspiracy/`'s cr-103-1c scenarios prove it.
 claimStartingPlayer :: Game.Type.Game ()
 claimStartingPlayer = do
   gs <- State.get
@@ -1252,8 +1253,8 @@ resetPlayers settings seats lifeModifier players =
 restartGame :: HandActionPerformer.HandActionPerformer -> Set.Set ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 restartGame perform exempt starter = do
   -- CR 728.1 / 104.1: the restarted game ends, so CR 708.9's end-of-game reveal
-  -- is owed. A regression fence: the new game's log starts empty below, so no
-  -- reader sees it.
+  -- is owed. The new game's log starts empty below, so the ended turn's log,
+  -- these reveals included, is kept for the seats as History.restartedLastTurn.
   State.modify' Event.endOfGameReveals
   State.modify' $ \gs ->
     -- CR 728.1: the rebuilt seating order is the players who were still in the
@@ -1283,7 +1284,8 @@ restartGame perform exempt starter = do
             -- game is still using. startGameFromCards numbers the new game.
             (blankGame (GameState.match gs) order first)
         )
-          { -- CR 728.2: every card, startGameFromCards funnels them into the
+          { GameState.history = Game.blankHistory {History.restartedLastTurn = Turn.eventsThisTurn gs},
+            -- CR 728.2: every card, startGameFromCards funnels them into the
             -- new libraries from here.
             GameState.objects = GameState.objects gs,
             GameState.library = GameState.library gs,

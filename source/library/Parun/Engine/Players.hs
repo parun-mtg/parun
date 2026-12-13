@@ -93,8 +93,9 @@ data Reads = MkReads
 -- every answer is cut to the controller's 'table', so a player the clause
 -- names through an object or a choice --
 -- Stuffy Doll's chosen player under another controller -- is not affected
--- from out of range. Parun.RangeOfInfluenceSpec's "CR 801.10 a chosen player
--- outside the controller's range is dealt no damage" proves it. The range is
+-- from out of range. The scenario
+-- range-of-influence/cr-801-10-a-chosen-player-outside-the-controller-s-range-is-dealt-no-damage
+-- proves it. The range is
 -- the caller's @reach@ (Plane.rangePerspective), so CR 801.18's planar source
 -- cuts nobody.
 resolution :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Acquisition.Acquisition) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Reads
@@ -160,8 +161,9 @@ offer you gs = Maybe.fromMaybe [] . related (Just you) gs
 -- nobody in the game stands in the relation. Not for a player who is the
 -- choice's ANSWER ("choose an opponent"), whom @you@ choose and 'offer' cuts.
 --
--- Parun.RangeOfInfluenceSpec's "CR 801.5c a choice no opponent in range can make
--- goes to the nearest opponent to the controller's left" proves it.
+-- The scenario
+-- range-of-influence/cr-801-5c-a-choice-no-opponent-in-range-can-make-goes-to-the-nearest-opponent
+-- proves it.
 chooserOffer :: PlayerId.PlayerId -> GameState.GameState -> PlayerRelation.PlayerRelation -> [PlayerId.PlayerId]
 chooserOffer you gs relation = case offer you gs relation of
   [] ->
