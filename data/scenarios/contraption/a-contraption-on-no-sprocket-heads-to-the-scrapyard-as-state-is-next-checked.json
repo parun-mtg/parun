@@ -1,0 +1,94 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Arms Depot",
+            "label": "loose"
+          },
+          {
+            "card": "Arms Depot",
+            "designations": [
+              "Sprocket1"
+            ],
+            "label": "placed"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "The Unstable FAQ (CR 701.45a leaves Contraptions out) and CR 704.3: a Contraption on no sprocket is put into the scrapyard as state-based actions are next checked, one on a sprocket stays",
+  "final": [],
+  "note": "alice has two Arms Depots, one on no sprocket and one on the first; the former goes to the command zone as alice next gets priority.",
+  "timeline": [
+    {
+      "check": {
+        "Count": {
+          "card": "Arms Depot",
+          "count": 1,
+          "player": "alice",
+          "zone": "Command"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Arms Depot",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Sprocket1"
+          ],
+          "object": "Arms Depot",
+          "of": "Designations"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

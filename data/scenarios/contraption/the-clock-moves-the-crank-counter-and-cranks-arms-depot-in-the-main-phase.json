@@ -1,0 +1,128 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Clock of DOOOOOOOOOOOOM!",
+            "label": "clock",
+            "ready": true
+          },
+          {
+            "card": "Arms Depot",
+            "designations": [
+              "Sprocket1"
+            ],
+            "label": "depot"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "manaPool": "CCCC",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "The Unstable FAQ (CR 701.45a leaves Contraptions out) and Clock of DOOOOOOOOOOOOM!'s rulings: its ability moves the CRANK! counter to the next sprocket and cranks that sprocket's Contraptions outside the upkeep, so Arms Depot's trigger puts two +1/+1 counters on a creature",
+  "final": [
+    {
+      "Tapped": {
+        "object": "$clock",
+        "tapped": true
+      }
+    }
+  ],
+  "note": "alice's Arms Depot is on the first sprocket; the Clock moves the counter there from the third and she cranks the one Contraption offered.",
+  "timeline": [
+    {
+      "do": {
+        "Take": {
+          "action": "Activate $clock"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseAnyNumberToCrank",
+          "with": [
+            "$depot"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "Sprocket1",
+          "of": "CrankCounter",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 2,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          },
+          "object": "$piker"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

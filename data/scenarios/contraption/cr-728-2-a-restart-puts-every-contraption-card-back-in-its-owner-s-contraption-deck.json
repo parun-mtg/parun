@@ -1,0 +1,160 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Karn Liberated",
+            "counters": [
+              {
+                "key": {
+                  "type": "Loyalty"
+                },
+                "value": 14
+              }
+            ],
+            "label": "karn"
+          },
+          {
+            "card": "Arms Depot",
+            "designations": [
+              "Sprocket1"
+            ]
+          }
+        ],
+        "library": [],
+        "name": "alice",
+        "sideDecks": [
+          {
+            "key": "Contraption",
+            "value": [
+              {
+                "card": "Arms Depot"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "library": [],
+        "name": "bob"
+      }
+    ],
+    "step": "Untap"
+  },
+  "description": "CR 728.2 (read as for the Attraction deck, the Unstable FAQ leaving Contraptions out of CR 701.45a): a restart puts every Contraption card back in its owner's Contraption deck and starts the CRANK! counter on the third sprocket again",
+  "final": [
+    {
+      "View": {
+        "is": "Sprocket3",
+        "of": "CrankCounter",
+        "player": "alice"
+      }
+    },
+    {
+      "View": {
+        "is": [
+          "Arms Depot",
+          "Arms Depot#2"
+        ],
+        "of": "ContraptionDeck",
+        "player": "alice"
+      }
+    },
+    {
+      "Count": {
+        "card": "Arms Depot",
+        "count": 0,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    }
+  ],
+  "note": "alice cranks nothing at her upkeep, moving the counter to the first sprocket, then Karn Liberated restarts the game: both Arms Depots, the assembled and the one in her deck, are in her Contraption deck and the counter is back on the third sprocket.",
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseAnyNumberToCrank",
+          "with": []
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "Sprocket1",
+          "of": "CrankCounter",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "ability": 2,
+          "object": "$karn"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Karn Liberated"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": []
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Arms Depot",
+            "Arms Depot#2"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    }
+  ]
+}

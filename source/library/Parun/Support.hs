@@ -221,7 +221,8 @@ objectSetup name =
       Placement.protector = Nothing,
       Placement.lights = Set.empty,
       Placement.circled = Set.empty,
-      Placement.exiledWith = Nothing
+      Placement.exiledWith = Nothing,
+      Placement.designations = Set.empty
     }
 
 -- Test-source spelling of objectSetup: a Magic card name, never a corpus slug.
