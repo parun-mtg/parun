@@ -545,12 +545,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.ChosenNumber (Just PlayerRef.Candidate))
       " {\"type\":\"ChosenNumber\",\"value\":{\"type\":\"Candidate\"}} "
-  Spec.it s "NotedLifeTotal" $
+  Spec.it s "NotedNumber" $
     Common.assertCodec
       s
       Quantity.codec
-      Quantity.NotedLifeTotal
-      " {\"type\":\"NotedLifeTotal\"} "
+      Quantity.NotedNumber
+      " {\"type\":\"NotedNumber\"} "
   Spec.it s "ChosenColorsItIs" $
     Common.assertCodec
       s

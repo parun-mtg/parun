@@ -133,7 +133,6 @@ import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.PastRoll as PastRoll
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
-import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerChoice as PlayerChoice
@@ -1424,15 +1423,18 @@ exileHandThenDraw settle controller = do
 -- back. ManaSpent's is the ACTIVATION's CR 602.2b payment, recorded on the
 -- ability object as Object.manaSpent (ManaProduction.Noted); Ice Cauldron's
 -- ruling counts the mana spent and not X, so a cost reduction changes nothing.
--- LifeTotal's is the resolving controller's (Quantity.NotedLifeTotal), read
--- live (CR 119.3).
-noteFor :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> NoteKind.NoteKind -> Game.Type.Game ()
-noteFor resolving source controller kind = do
+-- Number's is its quantity evaluated now (Quantity.NotedNumber): Sigarda's
+-- Splendor's live life total (CR 119.3), Soulgorger Orgg's LoseLife tally. An
+-- undetermined number notes nothing, leaving the earlier note.
+noteFor :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> NoteKind.NoteKind -> Game.Type.Game ()
+noteFor resolving source controller legal kind = do
   noted <- case kind of
     NoteKind.ManaSpent -> do
       spent <- State.gets (foldMap (Mana.Type.unwrap . Object.manaSpent) . Game.lookupObject resolving)
       pure (Just (Noted.NotedMana (Seq.fromList (fmap ManaUnit.manaType spent))))
-    NoteKind.LifeTotal -> State.gets (fmap (Noted.NotedLifeTotal . Player.life) . Map.lookup controller . GameState.players)
+    NoteKind.Number quantity -> do
+      gs <- State.get
+      pure (Noted.NotedNumber <$> Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs) (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) gs resolving source quantity)
   Foldable.for_ noted $ \value -> State.modify' (\gs -> gs {GameState.notes = Map.insert source value (GameState.notes gs)})
 
 -- CR 728.1/728.1a: restart the game, with this ability's controller as the new

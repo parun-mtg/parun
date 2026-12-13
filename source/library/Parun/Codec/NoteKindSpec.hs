@@ -7,14 +7,22 @@ import qualified Parun.Codec.NoteKind as NoteKind
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.NoteKind as NoteKind
+import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Quantity as Quantity
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.NoteKind" $ do
-  Spec.it s "LifeTotal" $
+  Spec.it s "ManaSpent" $
     Common.assertCodec
       s
       NoteKind.codec
-      NoteKind.LifeTotal
-      " \"LifeTotal\" "
-  Spec.it s "round trips every constructor" $ Common.assertEnumCodec s NoteKind.codec
+      NoteKind.ManaSpent
+      " {\"type\":\"ManaSpent\"} "
+  Spec.it s "Number" $
+    Common.assertCodec
+      s
+      NoteKind.codec
+      (NoteKind.Number (Quantity.LifeTotal (PlayerRef.Relative PlayerRelation.You)))
+      " {\"type\":\"Number\",\"value\":{\"type\":\"LifeTotal\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s NoteKind.codec

@@ -426,6 +426,7 @@ import qualified Parun.Types.NamedCopySource as NamedCopySource
 import qualified Parun.Types.NewX as NewX
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.Ninjutsu as Ninjutsu
+import qualified Parun.Types.NoteKind as NoteKind
 import qualified Parun.Types.ObjectDamage as ObjectDamage
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -4161,7 +4162,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.TagWasSpentOfOwnColor {} -> []
   Quantity.Type.ChosenColorsItIs -> []
   Quantity.Type.ChosenNumber _ -> []
-  Quantity.Type.NotedLifeTotal -> []
+  Quantity.Type.NotedNumber -> []
   Quantity.Type.ManaSpent _ -> []
   Quantity.Type.WasToken -> []
   Quantity.Type.WasAttacking -> []
@@ -6045,7 +6046,8 @@ effectFilters effect = case effect of
   Effect.ManifestDread (ManifestDread.MkManifestDread _ quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Venture {} -> []
   Effect.ExileHandThenDraw -> []
-  Effect.Note {} -> []
+  Effect.Note (NoteKind.Number quantity) -> frame Unframed (quantityFilters quantity)
+  Effect.Note NoteKind.ManaSpent -> []
   -- The edict's pool is Replacement.sacrificeCandidates', matched over the
   -- resolution's slots (Fatal Grudge).
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ who f quantity _ _) -> unframed (Foldable.toList who) <> [(SlotPoolFramed, f)] <> frame Unframed (quantityFilters quantity)
@@ -8669,7 +8671,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- Illusionary Mask's offer reads the same thing (CastOffer's
         -- payableFromSpent: "the mana you spent on {X}").
         readsSpent effect = case effect of
-          Effect.Note {} -> True
+          Effect.Note NoteKind.ManaSpent -> True
           Effect.OfferCast offer -> CastOffer.payableFromSpent (OfferCast.offer offer)
           _ -> False
         notesSpent ab = any readsSpent (Modal.allEffects (ActivatedAbility.modal ab))

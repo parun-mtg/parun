@@ -233,6 +233,7 @@ import qualified Parun.Types.NewX as NewX
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.NextStepOf as NextStepOf
 import qualified Parun.Types.NextWindowOf as NextWindowOf
+import qualified Parun.Types.NoteKind as NoteKind
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -1339,7 +1340,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> quantitySlots quantity
   Effect.Venture {} -> Map.empty
   Effect.ExileHandThenDraw -> Map.empty
-  Effect.Note {} -> Map.empty
+  Effect.Note (NoteKind.Number quantity) -> quantitySlots quantity
+  Effect.Note NoteKind.ManaSpent -> Map.empty
   -- The players are effectPlayerRefs' half, joined at the head above.
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ quantity _ _) -> quantitySlots quantity
   -- The object vote's listed choices are a Filter and nothing else: the starter
@@ -2354,7 +2356,8 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Venture {} -> True
   Effect.ExileHandThenDraw -> True
-  Effect.Note {} -> True
+  Effect.Note (NoteKind.Number quantity) -> Quantity.slotsAreExhaustive quantity
+  Effect.Note NoteKind.ManaSpent -> True
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ quantity _ _) -> Quantity.slotsAreExhaustive quantity
   Effect.Vote {} -> True
   Effect.Bid bid -> Quantity.slotsAreExhaustive (Bid.opening bid)
@@ -2681,7 +2684,8 @@ hasRead wanted =
         Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> Quantity.hasRead wanted quantity
         Effect.Venture {} -> False
         Effect.ExileHandThenDraw -> False
-        Effect.Note {} -> False
+        Effect.Note (NoteKind.Number quantity) -> Quantity.hasRead wanted quantity
+        Effect.Note NoteKind.ManaSpent -> False
         Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ quantity _ _) -> Quantity.hasRead wanted quantity
         Effect.Vote {} -> False
         Effect.Bid bid -> Quantity.hasRead wanted (Bid.opening bid)

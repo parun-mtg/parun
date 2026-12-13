@@ -379,6 +379,7 @@ import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.NextStepOf as NextStepOf
 import qualified Parun.Types.NextWindowOf as NextWindowOf
 import qualified Parun.Types.Ninjutsu as Ninjutsu
+import qualified Parun.Types.NoteKind as NoteKind
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectDamage as ObjectDamage
 import qualified Parun.Types.ObjectId as ObjectId
@@ -944,7 +945,7 @@ quantityChildren children quantity =
         Quantity.TagWasSpentOfOwnColor _ -> pure quantity
         Quantity.ChosenColorsItIs -> pure quantity
         Quantity.ChosenNumber chooser -> fmap Quantity.ChosenNumber (traverse (player children) chooser)
-        Quantity.NotedLifeTotal -> pure quantity
+        Quantity.NotedNumber -> pure quantity
         Quantity.ManaSpent _ -> pure quantity
         Quantity.WasToken -> pure quantity
         Quantity.WasAttacking -> pure quantity
@@ -1422,7 +1423,13 @@ effectChildren c effect = case effect of
   Effect.Guess (Guess.MkGuess subject over named guesser proposition right) ->
     fmap Effect.Guess (Guess.MkGuess <$> onObjectRef c subject <*> pure over <*> onSlot c named <*> onPlayer c guesser <*> onFilter c proposition <*> onSlot c right)
   Effect.ExileHandThenDraw -> pure effect
-  Effect.Note {} -> pure effect
+  Effect.Note kind ->
+    fmap
+      Effect.Note
+      ( case kind of
+          NoteKind.ManaSpent -> pure kind
+          NoteKind.Number quantity -> NoteKind.Number <$> onQuantity c quantity
+      )
   Effect.Proliferate targeted ->
     let onSlotStep (SlotStep.MkSlotStep named step) = (\y -> SlotStep.MkSlotStep y step) <$> onSlot c named
         anotherCounter x = case x of

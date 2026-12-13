@@ -13,10 +13,10 @@ codec =
   Arm.tagged
     tagOf
     [ Arm.payload "NotedMana" (Common.seq ManaType.codec) Noted.NotedMana (\x -> case x of Noted.NotedMana y -> Just y; _ -> Nothing),
-      Arm.payload "NotedLifeTotal" Common.integer Noted.NotedLifeTotal (\x -> case x of Noted.NotedLifeTotal y -> Just y; _ -> Nothing)
+      Arm.payload "NotedNumber" Common.integer Noted.NotedNumber (\x -> case x of Noted.NotedNumber y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: Noted.Noted -> String
 tagOf x = case x of
   Noted.NotedMana {} -> "NotedMana"
-  Noted.NotedLifeTotal {} -> "NotedLifeTotal"
+  Noted.NotedNumber {} -> "NotedNumber"
