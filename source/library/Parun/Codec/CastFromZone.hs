@@ -28,6 +28,7 @@ import qualified Parun.Types.ManaSpending as ManaSpending.Type
 import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PermissionPool as PermissionPool
 import qualified Parun.Types.PermissionVerb as PermissionVerb
+import qualified Parun.Types.PlayerRelation as PlayerRelation.Type
 import qualified Parun.Types.Zone as Zone
 
 -- | A bare object keyed by the record's field names. The zone reference is
@@ -44,9 +45,11 @@ import qualified Parun.Types.Zone as Zone
 -- The zone defaults to none, which only a permission opening outside the game
 -- may write (Wish): one opening neither opens nothing, and is refused.
 --
--- Unprinted: a permission to cast cards as an Adventure. It is refused, and
--- Parun.Codec.CastFromZoneSpec's "rejects casting as an Adventure" proves the
--- refusal.
+-- Unprinted: a permission to cast cards as an Adventure, and an exile rider
+-- watching any graveyard but "your" or "a" one (an opponent's, say). Each is
+-- refused, and Parun.Codec.CastFromZoneSpec's "rejects casting as an
+-- Adventure" and "rejects an exile rider watching an opponent's graveyard"
+-- prove the refusals.
 codec :: Codec.Codec CastFromZone.CastFromZone
 codec = Fields.objectWith verbIsPrinted $ do
   from <- Fields.defaulted "from" Nothing (Common.maybe InZone.codec) CastFromZone.from
@@ -72,4 +75,5 @@ verbIsPrinted grant
   | CastFromZone.verb grant == PermissionVerb.PlayLand = Left (Text.pack "CastFromZone: a permission to play lands alone from a zone is PlayerEffect.PlayLandsFrom")
   | Maybe.isNothing (CastFromZone.from grant) && not (CastFromZone.outsideTheGame grant) = Left (Text.pack "CastFromZone: a permission opening no zone must open outside the game")
   | CastFromZone.asThoughYours grant && fmap InZone.Type.zone (CastFromZone.from grant) /= Just Zone.Graveyard = Left (Text.pack "CastFromZone: \"as though those cards were in your graveyard\" is unprinted outside a graveyard")
+  | not (all (\relation -> elem relation [PlayerRelation.Type.You, PlayerRelation.Type.AnyPlayer]) (CastFromZone.exiledInstead grant)) = Left (Text.pack "CastFromZone: an exile rider watching a graveyard other than \"your\" or \"a\" graveyard is unprinted and not supported")
   | otherwise = Right grant

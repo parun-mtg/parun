@@ -427,6 +427,11 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
       s
       (Either.isLeft (Codec.decode CastFromZone.codec =<< Common.parse (Text.pack "{\"from\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"And\",\"value\":[]},\"verb\":\"CastAsAdventure\"}")))
       "expected a decode failure"
+  Spec.it s "rejects an exile rider watching an opponent's graveyard" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode CastFromZone.codec =<< Common.parse (Text.pack "{\"from\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"matching\":{\"type\":\"And\",\"value\":[]},\"exiledInstead\":\"Opponent\"}")))
+      "expected a decode failure"
   -- PlayerEffect.PlayLandsFrom is the land-only permission over a zone.
   Spec.it s "rejects a land-only verb" $
     Spec.assertBool

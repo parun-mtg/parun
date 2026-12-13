@@ -19,6 +19,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.CastingPermission as CastingPermission
+import qualified Parun.Types.PlayerRelation as PlayerRelation.Type
 import qualified Parun.Types.Zone as Zone.Type
 
 codec :: Codec.Codec CastingPermission.CastingPermission
@@ -58,13 +59,16 @@ tagOf x = case x of
 
 -- Unprinted: a CastFrom naming a zone other than a graveyard or exile, or exile
 -- beside a condition, a family, a cost, an alternative cost, counters or an
--- exile rider, none of which the cast gate or pricing reads outside a graveyard.
+-- exile rider, none of which the cast gate or pricing reads outside a graveyard;
+-- and an exile rider watching any graveyard but "your" one, which a card's own
+-- permission cannot mean (Glimpse the Cosmos).
 -- Parun.Codec.CastingPermissionSpec's "rejects" cases prove the refusal.
 printedZone ::
-  (Zone.Type.Zone, Maybe a, Maybe b, [c], Maybe d, Maybe e, Maybe f) ->
-  Either Text.Text (Zone.Type.Zone, Maybe a, Maybe b, [c], Maybe d, Maybe e, Maybe f)
+  (Zone.Type.Zone, Maybe a, Maybe b, [c], Maybe d, Maybe e, Maybe PlayerRelation.Type.PlayerRelation) ->
+  Either Text.Text (Zone.Type.Zone, Maybe a, Maybe b, [c], Maybe d, Maybe e, Maybe PlayerRelation.Type.PlayerRelation)
 printedZone permission@(zone, condition, family, costs, entersWith, alternative, exiled) = case zone of
-  Zone.Type.Graveyard -> Right permission
+  Zone.Type.Graveyard
+    | all (== PlayerRelation.Type.You) exiled -> Right permission
   Zone.Type.Exile
     | Maybe.isNothing condition && Maybe.isNothing family && null costs && Maybe.isNothing entersWith && Maybe.isNothing alternative && Maybe.isNothing exiled -> Right permission
-  _ -> Left (Text.pack "CastFrom: a zone other than a graveyard or exile, or exile beside a condition, family, cost, alternative cost, counters or exile rider, is unprinted and not supported")
+  _ -> Left (Text.pack "CastFrom: a zone other than a graveyard or exile, exile beside a condition, family, cost, alternative cost, counters or exile rider, or an exile rider watching another graveyard than yours, is unprinted and not supported")

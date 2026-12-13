@@ -72,6 +72,9 @@ data CastFromZone = MkCastFromZone
     -- being put into, its owner in this relation to the caster: The Great
     -- Work's "a graveyard", Maestros Ascendancy's "your graveyard" (CR 400.3).
     -- Nothing where it states no exile rider.
+    --
+    -- Unprinted: any other relation ("an opponent's graveyard");
+    -- Parun.Codec.CastFromZone refuses it.
     exiledInstead :: Maybe PlayerRelation.PlayerRelation,
     -- | CR 109.5: the number `matching`'s EnclosingAmount operand compares
     -- against, read for the permission's SOURCE as Parun.Types.FreeCast's

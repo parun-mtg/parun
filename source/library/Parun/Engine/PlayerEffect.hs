@@ -3319,8 +3319,9 @@ unspentPermission pid source grant gs =
 -- (Parun.Engine.Cast.ownPayingWays).
 castPermissionOptions :: (ObjectId.ObjectId -> Bool) -> Bool -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)] -> PlayerId.PlayerId -> CastOrigin.CastOrigin -> ObjectId.ObjectId -> GameState.GameState -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
 castPermissionOptions rides open own pid origin oid gs =
-  let owned = fmap Object.owner (Game.lookupObject oid gs) == Just pid
-   in permissionOptions rides (open || (origin == CastOrigin.FromZone Zone.Hand && owned)) (castPermissionsFrom pid origin oid gs <> own)
+  let owner = fmap Object.owner (Game.lookupObject oid gs)
+      exiles relation = PlayerRelation.holdsFor (Game.teams gs) relation (Just pid) owner
+   in permissionOptions rides exiles (open || (origin == CastOrigin.FromZone Zone.Hand && owner == Just pid)) (castPermissionsFrom pid origin oid gs <> own)
 
 -- CR 601.3 / 305.1: the ways a play admitted by `usable` can be made, one per
 -- distinguishable outcome -- Nothing, where `open` says the play needs none of
@@ -3330,21 +3331,24 @@ castPermissionOptions rides open own pid origin oid gs =
 -- gives one, Parun.Engine.Event.Leave.permissionRiders), add the same costs (CR
 -- 118.8), take off the same reduction (CR 601.2f), offer the same alternative
 -- cost (CR 118.9), let mana be spent alike (CR 118.14) and give the same entry
--- counters (CR 614.1d), exile rider (CR 614.1a) and creature types (CR
--- 205.1b), and the first is kept:
+-- counters (CR 614.1d) and creature types (CR 205.1b), and an exile rider (CR
+-- 614.1a) to both or neither -- `exiles` answers whether a rider's relation
+-- reaches the card's owner from the player (CR 400.3), so Jaya Ballard's
+-- emblem and The Great Work are one way for the caster's own card -- and the
+-- first is kept:
 -- a riderless, costless unlimited permission beside an open zone changes
 -- nothing.
 -- So the head spends nothing wherever something admits the play for free.
 --
 -- Every budgeted permission is a way of its own, two copies of one card
 -- included: whose use is spent shows once the other leaves the battlefield.
-permissionOptions :: (ObjectId.ObjectId -> Bool) -> Bool -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)] -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
-permissionOptions rides open usable =
+permissionOptions :: (ObjectId.ObjectId -> Bool) -> (PlayerRelation.PlayerRelation -> Bool) -> Bool -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)] -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
+permissionOptions rides exiles open usable =
   let rows = do
         (Just sid, grant) <- usable
         pure (sid, grant)
       (unlimited, limited) = List.partition ((== PermissionLimit.Unlimited) . CastFromZone.limit . snd) rows
-      key option = (permissionSpent option, option >>= \(sid, _) -> if rides sid then Just sid else Nothing, permissionCosts option, permissionReductions option, permissionAlternative option, permissionSpending option, option >>= CastFromZone.entersWith . snd, option >>= CastFromZone.exiledInstead . snd, foldMap (CastFromZone.creatureTypes . snd) option)
+      key option = (permissionSpent option, option >>= \(sid, _) -> if rides sid then Just sid else Nothing, permissionCosts option, permissionReductions option, permissionAlternative option, permissionSpending option, option >>= CastFromZone.entersWith . snd, any exiles (option >>= CastFromZone.exiledInstead . snd), foldMap (CastFromZone.creatureTypes . snd) option)
    in ListUtils.nubOrdOn
         key
         ( ( do
@@ -3456,7 +3460,7 @@ landPermissionOptions rides pid oid gs = case Game.lookupObject oid gs of
         free = case origin of
           CastOrigin.OutsideTheGame -> False
           CastOrigin.FromZone zone -> (zone == Zone.Hand && Object.owner obj == pid) || elem (zone, Object.owner obj) (playLandPiles (applying pid gs) pid gs) || mayPlayByMayhem pid oid gs || mayPlayFromOwnGraveyard Map.empty PermissionVerb.Play pid oid gs
-     in permissionOptions rides free (landPermissionsFrom pid origin oid gs)
+     in permissionOptions rides (\relation -> PlayerRelation.holds (Game.teams gs) relation pid (Object.owner obj)) free (landPermissionsFrom pid origin oid gs)
 
 -- CR 702.187c: may `pid` play `oid` out of their graveyard under the card's own
 -- costless mayhem? It is in `pid`'s graveyard (rule 702.187c's "your
