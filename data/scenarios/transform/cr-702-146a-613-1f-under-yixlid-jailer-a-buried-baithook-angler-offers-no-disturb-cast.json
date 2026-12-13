@@ -1,0 +1,55 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "i1"
+          },
+          {
+            "card": "Island",
+            "label": "i2"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Baithook Angler",
+            "label": "buried"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Yixlid Jailer"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.146a / 613.1f under Yixlid Jailer a buried Baithook Angler offers no disturb cast",
+  "note": "CR 613.1f in a graveyard: Yixlid Jailer's \"cards in graveyards lose all abilities\" takes disturb off the buried front face, so CR 601.3 leaves nothing allowing the cast; the printed front face cannot be cast from a graveyard at all. The pair to this is the previous scenario, whose board differs only in the Jailer: there the graveyard offers the transformed cast.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $i1",
+            "ActivateManaAbility $i2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

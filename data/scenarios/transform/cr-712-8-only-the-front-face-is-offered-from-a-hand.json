@@ -1,0 +1,46 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "i1"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Thraben Gargoyle",
+            "label": "gargoyle"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 712.8 only the front face is offered from a hand",
+  "note": "CR 712.8: a double-faced spell is cast with its front face up by default, so a Gargoyle in hand offers one cast, where an adventurer or split card offers two. The Gargoyle has no more-than-meets-the-eye, which is what would be CR 712.8d's printed exception (the Ratchet scenarios).",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $gargoyle",
+            "ActivateManaAbility $i1"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
