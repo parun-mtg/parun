@@ -1,0 +1,115 @@
+{
+  "description": "CR 118.9d a third, untapped Mountain pays Thalia's {1} on Fireblast's alternative cost",
+  "note": "Thalia taxes noncreature spells {1}, and the alternative's mana part is a real {0} that tax raises (CR 118.9d); the only difference between this and its pair is a third, untapped Mountain.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "m",
+            "ready": true,
+            "tapped": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m-2",
+            "ready": true,
+            "tapped": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m-3",
+            "ready": true
+          },
+          {
+            "card": "Thalia, Guardian of Thraben",
+            "label": "thalia",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Fireblast",
+            "label": "blast"
+          }
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$blast",
+          "targets": [
+            "$bob"
+          ],
+          "mana": [
+            "$m-3"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$m",
+            "$m-2"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "player": "alice",
+          "zone": "Stack",
+          "card": "Fireblast",
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Tapped": {
+          "object": "$m-3",
+          "tapped": true
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "player": "alice",
+          "zone": "Graveyard",
+          "card": "Mountain",
+          "count": 2
+        }
+      }
+    }
+  ]
+}

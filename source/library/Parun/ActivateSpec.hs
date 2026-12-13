@@ -3772,7 +3772,7 @@ activationCostAdditionSpec s registry = Spec.describe s "ActivationCostAddition"
 -- Sacrifice this artifact: You gain 3 life." The pool's first permanent with CR
 -- 205.3g's Food artifact type, added so that
 -- Asmoranomardicadaistinaculdacar's "Sacrifice two Foods" has something to pay
--- with -- Parun.CostSpec's asmorFoodSpec is where that cost is exercised, and
+-- with -- data/scenarios/cost's Asmoranomardicadaistinaculdacar Food scenarios exercise that cost, and
 -- this group is the Egg's own three clauses, so a transcription short of the
 -- printing fails here rather than passing unnoticed.
 -- CR 613.1f layer 6, the ability-GRANTING half: Presence of Gond ({2}{G}

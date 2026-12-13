@@ -1,0 +1,58 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Asmoranomardicadaistinaculdacar",
+            "label": "asmor",
+            "ready": true
+          },
+          {
+            "card": "Golden Egg",
+            "label": "egg0"
+          },
+          {
+            "card": "Golden Egg",
+            "label": "egg1"
+          },
+          {
+            "card": "Golden Egg",
+            "label": "egg2"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Child of Night",
+            "label": "child"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 three Foods can pay 'Sacrifice two Foods'",
+  "note": "\"Sacrifice two Foods: Target creature deals 6 damage to itself.\" Golden Egg is a Food (CR 205.3g) and Chromatic Sphere is an artifact with no subtype; the cost has no mana part, so mana cannot be what gates it.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Activate $asmor"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

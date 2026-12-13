@@ -1,0 +1,212 @@
+{
+  "description": "CR 118.9b both costs payable raises ChooseCost for Fireblast",
+  "note": "Six untapped Mountains pay the printed {4}{R}{R} and also two Mountains for the alternative: an alternative cost is optional, so the caster is really choosing (CR 118.9a lists the printed cost first, but the printed cost is index 0). Choosing the alternative sacrifices two of the six.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "m",
+            "ready": true,
+            "tapped": false
+          },
+          {
+            "card": "Mountain",
+            "label": "m-2",
+            "ready": true,
+            "tapped": false
+          },
+          {
+            "card": "Mountain",
+            "label": "m-3",
+            "ready": true,
+            "tapped": false
+          },
+          {
+            "card": "Mountain",
+            "label": "m-4",
+            "ready": true,
+            "tapped": false
+          },
+          {
+            "card": "Mountain",
+            "label": "m-5",
+            "ready": true,
+            "tapped": false
+          },
+          {
+            "card": "Mountain",
+            "label": "m-6",
+            "ready": true,
+            "tapped": false
+          }
+        ],
+        "hand": [
+          {
+            "card": "Fireblast",
+            "label": "blast"
+          }
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$blast",
+          "targets": [
+            "$bob"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseCost",
+            "offer": {
+              "source": "Fireblast",
+              "costs": [
+                {
+                  "mana": [
+                    {
+                      "type": "Generic",
+                      "value": 4
+                    },
+                    {
+                      "type": "OfType",
+                      "value": {
+                        "type": "Colored",
+                        "value": "Red"
+                      }
+                    },
+                    {
+                      "type": "OfType",
+                      "value": {
+                        "type": "Colored",
+                        "value": "Red"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "mana": [],
+                  "components": [
+                    {
+                      "type": "Sacrifice",
+                      "value": {
+                        "count": {
+                          "type": "Fixed",
+                          "value": 2
+                        },
+                        "whichPermanents": {
+                          "type": "HasSubtype",
+                          "value": "Mountain"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "keywords": [
+                null,
+                null
+              ],
+              "earlier": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCost",
+          "with": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$m",
+            "$m-2"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Life": {
+          "player": "bob",
+          "life": 16
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "player": "alice",
+          "zone": "Battlefield",
+          "card": "Mountain",
+          "count": 4
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "player": "alice",
+          "zone": "Graveyard",
+          "card": "Mountain",
+          "count": 2
+        }
+      }
+    }
+  ]
+}
