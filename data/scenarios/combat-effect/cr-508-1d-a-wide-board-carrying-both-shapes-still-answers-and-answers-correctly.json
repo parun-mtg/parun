@@ -1,0 +1,255 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Bonded Construct",
+            "label": "construct",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p0",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p1",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p2",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p3",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p4",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p5",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p6",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p7",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p8",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p9",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p10",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p11",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p12",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p13",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p14",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p15",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p16",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p17",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p18",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p19",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p20",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p21",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p22",
+            "ready": true
+          },
+          {
+            "attached": "alice",
+            "card": "Curse of the Nightly Hunt",
+            "label": "curse"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 508.1d a wide board carrying both shapes still answers, and answers correctly",
+  "note": "Twenty-four candidates under a Curse with a set-shaped restriction in force (the Construct's), which once forced CR 508.1d's maximum through an enumeration of every declaration and never finished. Leaving one Piker home obeys one requirement fewer and the Construct alone is illegal on its restriction; only the whole board stands.",
+  "timeline": [
+    {
+      "player": "alice",
+      "refuse": {
+        "Attack": [
+          "$construct"
+        ]
+      },
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Attack": [
+          "$construct",
+          "$p0",
+          "$p1",
+          "$p2",
+          "$p3",
+          "$p4",
+          "$p5",
+          "$p6",
+          "$p7",
+          "$p8",
+          "$p9",
+          "$p10",
+          "$p11",
+          "$p12",
+          "$p13",
+          "$p14",
+          "$p15",
+          "$p16",
+          "$p17",
+          "$p18",
+          "$p19",
+          "$p20",
+          "$p21"
+        ]
+      },
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Attack": [
+          "$construct",
+          "$p0",
+          "$p1",
+          "$p2",
+          "$p3",
+          "$p4",
+          "$p5",
+          "$p6",
+          "$p7",
+          "$p8",
+          "$p9",
+          "$p10",
+          "$p11",
+          "$p12",
+          "$p13",
+          "$p14",
+          "$p15",
+          "$p16",
+          "$p17",
+          "$p18",
+          "$p19",
+          "$p20",
+          "$p21",
+          "$p22"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Attackers": {
+          "attackers": {
+            "$construct": "$bob",
+            "$p0": "$bob",
+            "$p1": "$bob",
+            "$p10": "$bob",
+            "$p11": "$bob",
+            "$p12": "$bob",
+            "$p13": "$bob",
+            "$p14": "$bob",
+            "$p15": "$bob",
+            "$p16": "$bob",
+            "$p17": "$bob",
+            "$p18": "$bob",
+            "$p19": "$bob",
+            "$p2": "$bob",
+            "$p20": "$bob",
+            "$p21": "$bob",
+            "$p22": "$bob",
+            "$p3": "$bob",
+            "$p4": "$bob",
+            "$p5": "$bob",
+            "$p6": "$bob",
+            "$p7": "$bob",
+            "$p8": "$bob",
+            "$p9": "$bob"
+          }
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    }
+  ]
+}
