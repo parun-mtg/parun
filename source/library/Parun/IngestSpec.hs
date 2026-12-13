@@ -9,6 +9,7 @@ module Parun.IngestSpec where
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Char as Char
+import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -194,8 +195,22 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
         json = "[{\"card\":\"Eiganjo Dynastorian // Replenish\",\"name\":\"Replenish\",\"text\":\"Return all enchantment cards from your graveyard to the battlefield.\"},{\"card\":\"Replenish\",\"name\":\"Replenish\",\"text\":\"" <> own <> "\"}]"
         unstamped c = c {Card.faces = fmap (\f -> f {Face.oracleText = Nothing}) (Card.faces c)}
     case (Common.parse (Text.pack json) >>= Ingest.texts, replenish) of
-      (Right known, Right (Just card)) -> Spec.assertEq s (Face.oracleText (NonEmpty.head (Card.faces (Ingest.stamp known (unstamped card))))) (Just (Text.pack own))
+      (Right known, Right (Just card)) -> Spec.assertEq s (fmap (Face.oracleText . NonEmpty.head . Card.faces) (Ingest.stamp known (unstamped card))) (Right (Just (Text.pack own)))
       _ -> Spec.assertFailure s "Replenish: no texts or no card"
+
+  -- MTGJSON files Red Herring's playtest printing under the real card's name;
+  -- two texts under one card and face name fail the stamp rather than the
+  -- later one winning, and the same text twice is one.
+  Spec.it s "stamp rejects two texts under one card and face name" $ do
+    herring <- Registry.named registry "Red Herring"
+    let entry text = "{\"card\":\"Red Herring\",\"name\":\"Red Herring\",\"text\":\"" <> text <> "\"}"
+        stamped entries card = Common.parse (Text.pack ("[" <> List.intercalate "," (fmap entry entries) <> "]")) >>= Ingest.texts >>= \known -> Ingest.stamp known card
+        unstamped c = c {Card.faces = fmap (\f -> f {Face.oracleText = Nothing}) (Card.faces c)}
+    case herring of
+      Right (Just card) -> do
+        Spec.assertEq s (stamped ["A", "B", "B"] card) (Left (Text.pack "texts: more than one for Red Herring (Red Herring)"))
+        Spec.assertEq s (fmap (Face.oracleText . NonEmpty.head . Card.faces) (stamped ["B", "B"] (unstamped card))) (Right (Just (Text.pack "B")))
+      _ -> Spec.assertFailure s "Red Herring: no card"
 
   -- `parun ingest` rewrites a pool file its stamp changes, so a hand-written
   -- text must be MTGJSON's verbatim: Blue Mage's Cane's prints Job select
@@ -205,7 +220,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
     cane <- Registry.named registry "Blue Mage's Cane"
     let json = "[{\"card\":\"Blue Mage's Cane\",\"name\":\"Blue Mage's Cane\",\"text\":\"Job select\\nEquipped creature gets +0/+2, is a Wizard in addition to its other types, and has \\\"Whenever this creature attacks, exile up to one target instant or sorcery card from defending player's graveyard. If you do, copy it. You may cast the copy by paying {3} rather than paying its mana cost.\\\"\\nSpirit of the Whalaqee \8212 Equip {2}\"}]"
     case (Common.parse (Text.pack json) >>= Ingest.texts, cane) of
-      (Right known, Right (Just card)) -> Spec.assertEq s (Ingest.stamp known card) card
+      (Right known, Right (Just card)) -> Spec.assertEq s (Ingest.stamp known card) (Right card)
       _ -> Spec.assertFailure s "Blue Mage's Cane: no texts or no card"
 
   -- mtgish's AST for Dragon Engine predates its Dragon subtype; Maro's star

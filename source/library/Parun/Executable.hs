@@ -262,21 +262,21 @@ ingest dataRoot path = do
       outcomes <- mapM (ingestOne root) records
       loaded <- Registry.loadRoot root
       let pool = Maybe.mapMaybe (\entry@(file, _) -> fmap ((,) file) (Registry.referenceCard entry)) loaded
-      stamped <- fmap length . Monad.filterM (stampOne known) $ pool
+      sheets <- StickerSheets.loadRoot (StickerSheets.rootIn dataRoot)
+      let stamping = do
+            cards <- traverse (\(file, card) -> fmap ((,,) file card) (Ingest.stamp known card)) pool
+            stickers <- sequence (do (file, Right sheet) <- sheets; pure (fmap ((,,) file sheet) (stampSheet known sheet)))
+            pure (cards, stickers)
+      (cards, stickers) <- case stamping of
+        Left problem -> do
+          TextIO.hPutStrLn IO.stderr (Text.pack (path <> ": ") <> problem)
+          Exit.exitFailure
+        Right both -> pure both
+      stamped <- fmap length (Monad.filterM (\(file, card, new) -> if new == card then pure False else True <$ writeCard file new) cards)
       let tableFile = Legality.tablePath dataRoot
           table = everyCard {LegalityTable.cards = Map.restrictKeys (LegalityTable.cards everyCard) (Set.fromList (fmap (Ingest.cardKey . snd) pool))}
       ByteString.writeFile tableFile (Encoding.encodeUtf8 (Legality.renderTable table))
-      sheets <- StickerSheets.loadRoot (StickerSheets.rootIn dataRoot)
-      sheetsStamped <-
-        fmap
-          length
-          ( Monad.filterM
-              (stampSheet known)
-              ( do
-                  (file, Right sheet) <- sheets
-                  pure (file, sheet)
-              )
-          )
+      sheetsStamped <- fmap length (Monad.filterM (\(file, sheet, new) -> if new == sheet then pure False else True <$ ByteString.writeFile file (Encoding.encodeUtf8 (Common.render (Codec.encode StickerSheet.codec new)))) stickers)
       markers <- syncUnrendered dataRoot (fmap snd pool)
       let reasons =
             Map.fromListWith
@@ -475,10 +475,10 @@ sharing pool card =
 
 -- What became of one card: Right with what was done and the card, or Left
 -- with why not.
-translateOne :: FilePath -> Maybe FilePath -> (Map.Map (Text.Text, Text.Text) Text.Text, Map.Map Text.Text Text.Text) -> Map.Map Text.Text (Either Text.Text [(Face.Face Card.Type.Card, Maybe Text.Text, Maybe Text.Text)]) -> Map.Map Text.Text [Text.Text] -> Text.Text -> IO (Either Text.Text (String, Card.Type.Card))
+translateOne :: FilePath -> Maybe FilePath -> (Map.Map (Text.Text, Text.Text) (Set.Set Text.Text), Map.Map Text.Text Text.Text) -> Map.Map Text.Text (Either Text.Text [(Face.Face Card.Type.Card, Maybe Text.Text, Maybe Text.Text)]) -> Map.Map Text.Text [Text.Text] -> Text.Text -> IO (Either Text.Text (String, Card.Type.Card))
 translateOne root out known records asts name = do
   let result = case (Map.findWithDefault [] name asts, Map.lookup name records) of
-        ([line], Just record) -> Common.parse line >>= Mtgish.card >>= \card -> record >>= Mtgish.accepted . Ingest.stamp known . flip Ingest.reprint card
+        ([line], Just record) -> Common.parse line >>= Mtgish.card >>= \card -> record >>= Ingest.stamp known . flip Ingest.reprint card >>= Mtgish.accepted
         ([_], Nothing) -> Left (Text.pack "not in CANDIDATES")
         ([], _) -> Left (Text.pack "not in mtgish")
         _ -> Left (Text.pack "several mtgish cards")
@@ -517,26 +517,18 @@ ingestOne root record =
           if exists
             then do
               existing <- fmap Registry.parseCard (ByteString.readFile file)
-              Monad.unless (fmap (Ingest.stamp (Map.empty, texts card)) existing == Right card) $
+              Monad.unless ((existing >>= Ingest.stamp (Map.empty, texts card)) == Right card) $
                 IO.hPutStrLn IO.stderr (file <> ": disagrees with MTGJSON; the pool's file is kept")
             else writeCard file card
           pure (Right (not exists))
 
--- True when the card's file changed.
-stampOne :: (Map.Map (Text.Text, Text.Text) Text.Text, Map.Map Text.Text Text.Text) -> (FilePath, Card.Type.Card) -> IO Bool
-stampOne known (file, card) =
-  let stamped = Ingest.stamp known card
-   in if stamped == card then pure False else True <$ writeCard file stamped
-
--- True when the sheet's file changed: CR 123.2's sheet given MTGJSON's text,
--- stampOne's posture for a sheet. A sheet has one face, its own name.
-stampSheet :: (Map.Map (Text.Text, Text.Text) Text.Text, Map.Map Text.Text Text.Text) -> (FilePath, StickerSheet.Type.StickerSheet) -> IO Bool
-stampSheet (exact, _) (file, sheet) =
+-- A sticker sheet given MTGJSON's text (CR 123.2), as 'Ingest.stamp' gives a
+-- card its: a sheet has one face, its own name, and a sheet MTGJSON has no
+-- text for keeps the pool's.
+stampSheet :: (Map.Map (Text.Text, Text.Text) (Set.Set Text.Text), Map.Map Text.Text Text.Text) -> StickerSheet.Type.StickerSheet -> Either Text.Text StickerSheet.Type.StickerSheet
+stampSheet (exact, _) sheet =
   let name = StickerSheet.Type.name sheet
-      stamped = sheet {StickerSheet.Type.oracleText = Map.lookup (name, name) exact}
-   in if stamped == sheet || Maybe.isNothing (StickerSheet.Type.oracleText stamped)
-        then pure False
-        else True <$ ByteString.writeFile file (Encoding.encodeUtf8 (Common.render (Codec.encode StickerSheet.codec stamped)))
+   in fmap (maybe sheet (\text -> sheet {StickerSheet.Type.oracleText = Just text})) (Ingest.exactText exact (name, name))
 
 -- | Makes data/oracle-unrendered hold exactly one empty SLUG.txt per card
 -- Parun.Oracle does not render, the list Parun.IngestSpec checks: a card that
