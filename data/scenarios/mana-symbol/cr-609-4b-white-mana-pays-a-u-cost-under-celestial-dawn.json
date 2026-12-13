@@ -1,0 +1,67 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Celestial Dawn"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Delver of Secrets",
+            "label": "opt"
+          }
+        ],
+        "manaPool": "W",
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 609.4b white mana pays a {U} cost under Celestial Dawn",
+  "note": "Celestial Dawn lets alice spend white mana as any colour (CR 609.4b), so one white mana casts Delver of Secrets; the cast spends the unit. The --control file has no Celestial Dawn: the same white mana does not offer the cast.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $opt"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$opt"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "ManaPool",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

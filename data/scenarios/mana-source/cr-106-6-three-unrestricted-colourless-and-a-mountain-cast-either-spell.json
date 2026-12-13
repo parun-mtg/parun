@@ -1,0 +1,70 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "mtn",
+            "ready": true
+          },
+          {
+            "card": "Reliquary Tower",
+            "label": "t1",
+            "ready": true
+          },
+          {
+            "card": "Reliquary Tower",
+            "label": "t2",
+            "ready": true
+          },
+          {
+            "card": "Reliquary Tower",
+            "label": "t3",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Sol Ring",
+            "label": "ring"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.6 three unrestricted colourless and a Mountain cast either spell",
+  "note": "Control: three Reliquary Towers make the same three colourless with nothing said about spending them, so the {1}{R} Goblin Piker is offered beside the {1} Sol Ring; the Mountain pays its {R} either way.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $ring",
+            "Cast $piker",
+            "ActivateManaAbility $mtn",
+            "ActivateManaAbility $t1",
+            "ActivateManaAbility $t2",
+            "ActivateManaAbility $t3"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

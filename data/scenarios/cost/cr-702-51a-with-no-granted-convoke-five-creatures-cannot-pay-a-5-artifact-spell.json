@@ -1,0 +1,65 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "piker1",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker2",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker3",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker4",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker5",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Venser's Sliver",
+            "label": "spell"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.51a with no granted convoke five creatures cannot pay a {5} artifact spell",
+  "note": "Control for the Chief Engineer case: five creatures and no land, and Venser's Sliver has no convoke of its own.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

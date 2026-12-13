@@ -1,0 +1,75 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "piker1",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker2",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker3",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker4",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker5",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker6",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker7",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Siege Wurm",
+            "label": "spell"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.51a seven red creatures cannot convoke a Siege Wurm's two green symbols",
+  "note": "Control: data/scenarios/cost/cr-702-51a-convoke-pays-a-siege-wurm-s-whole-cost-by-tapping-seven-creatures.json casts it with five Pikers and two Giant Spiders. No land on either board, so only creatures could pay.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

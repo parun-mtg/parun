@@ -34,8 +34,8 @@ import qualified Parun.Types.Zone as Zone
 -- "no destination" destination would be observably wrong rather than merely
 -- misfiled: a redirect is a zone change, so CR 400.7 mints a fresh object with no
 -- memory of its previous existence, where a refusal leaves the card in its
--- previous zone as the SAME object. Parun.EntryRestrictionSpec's "each card
--- remains in its previous zone, as the same object" is what separates the two.
+-- previous zone as the SAME object. data/scenarios/entry-restriction's "CR 101.2 no
+-- creature card in a graveyard can enter the battlefield" is what separates the two.
 -- Building it as a replacement would also put a prohibition inside CR 616.1's
 -- ordering loop, where CR 101.2 has no "choose which applies" step.
 --

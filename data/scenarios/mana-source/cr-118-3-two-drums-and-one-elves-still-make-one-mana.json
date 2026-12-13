@@ -1,0 +1,63 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Springleaf Drum",
+            "label": "drum",
+            "ready": true
+          },
+          {
+            "card": "Springleaf Drum",
+            "label": "drum2",
+            "ready": true
+          },
+          {
+            "card": "Llanowar Elves",
+            "label": "elves",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Mindcrank",
+            "label": "crank"
+          },
+          {
+            "card": "Sol Ring",
+            "label": "ring"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 two Drums and one Elves still make one mana",
+  "note": "Each Drum's tap claim is on the one creature pool, not the whole battlefield: whichever of the three is activated, the other two are left without an untapped creature, so Mindcrank is not offered.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $ring",
+            "ActivateManaAbility $drum",
+            "ActivateManaAbility $drum2",
+            "ActivateManaAbility $elves"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

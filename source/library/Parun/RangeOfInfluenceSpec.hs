@@ -128,7 +128,7 @@ spec s registry =
       erin = PlayerId.MkPlayerId 4
       frank = PlayerId.MkPlayerId 5
       resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
-      -- Parun.LifeTriggerSpec's entry staging: the permanent is placed, its Moved
+      -- The entry staging: the permanent is placed, its Moved
       -- event recorded, and the CR 603.6a scan runs at the next settle.
       entering oid gs =
         let moved = ZoneChange.MkZoneChange oid oid Zone.Stack Zone.Battlefield

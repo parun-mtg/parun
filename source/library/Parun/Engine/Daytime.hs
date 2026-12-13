@@ -132,8 +132,8 @@ dueToTurn pcs gs = case GameState.daytime gs of
 -- ranked by CR 616.1d (EntryRewrite.EntersTransformed, minted by
 -- Parun.Engine.Keyword.mintedReplacementsFor), applied as the permanent enters.
 -- This sweep is CR 702.145c and CR 702.145f, and reaches only permanents already
--- on the battlefield. Parun.DaytimeSpec's entrySpec proves the pair apart, on the
--- face the permanent shows when its spell finishes resolving.
+-- on the battlefield. data/scenarios/daytime's cr-701-27j-702-145b scenario proves the pair apart,
+-- by the back face's trigger the permanent entered with.
 --
 -- This is the ONE turn CR 702.145b's and CR 702.145e's transform restriction
 -- permits, and it reaches Game.turnFaceOver DIRECTLY for exactly that reason:

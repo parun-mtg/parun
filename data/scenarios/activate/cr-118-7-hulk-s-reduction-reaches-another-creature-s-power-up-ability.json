@@ -1,0 +1,150 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Hulk, Gamma Goliath",
+            "label": "hulk",
+            "ready": true
+          },
+          {
+            "card": "Kang the Conqueror",
+            "label": "kang",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island1"
+          },
+          {
+            "card": "Island",
+            "label": "island2"
+          },
+          {
+            "card": "Island",
+            "label": "island3"
+          },
+          {
+            "card": "Island",
+            "label": "island4"
+          },
+          {
+            "card": "Island",
+            "label": "island5"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Kang the Conqueror",
+            "label": "bobkang",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "bi1"
+          },
+          {
+            "card": "Island",
+            "label": "bi2"
+          },
+          {
+            "card": "Island",
+            "label": "bi3"
+          },
+          {
+            "card": "Island",
+            "label": "bi4"
+          },
+          {
+            "card": "Island",
+            "label": "bi5"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.7 Hulk's reduction reaches another creature's power-up ability",
+  "note": "Kang's {5}{U}{U}{U} less {3} is {2}{U}{U}{U}, which alice's five Islands pay; Kang did not enter this turn, so the reduction is Hulk's alone; bob's own Kang with five Islands is the control, which Hulk's 'you control' does not reach.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Activate $kang",
+            "ActivateManaAbility $island1",
+            "ActivateManaAbility $island2",
+            "ActivateManaAbility $island3",
+            "ActivateManaAbility $island4",
+            "ActivateManaAbility $island5"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $bi1",
+            "ActivateManaAbility $bi2",
+            "ActivateManaAbility $bi3",
+            "ActivateManaAbility $bi4",
+            "ActivateManaAbility $bi5"
+          ],
+          "of": "Offered",
+          "player": "bob"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

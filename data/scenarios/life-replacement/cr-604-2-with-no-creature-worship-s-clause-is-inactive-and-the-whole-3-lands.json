@@ -1,0 +1,83 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Worship",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "ready": true
+          }
+        ],
+        "life": 2,
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Celestine, the Living Saint",
+            "label": "cel",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "name": "carol"
+      }
+    ],
+    "step": "DeclareAttackers"
+  },
+  "description": "CR 604.2 Worship's static ability is active only while its condition holds: with no creature alice controls, the floor does not apply and the whole 3 lands",
+  "note": "The control for cr-614-1a: the same board without alice's Piker. alice at 2 takes 3 from lifelinking Celestine and ends at -1; bob gains the 3.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$cel"
+        ]
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseAttackTarget": "$alice"
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": -1,
+          "player": "alice"
+        }
+      },
+      "player": "carol",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 23,
+          "player": "bob"
+        }
+      },
+      "player": "carol",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}

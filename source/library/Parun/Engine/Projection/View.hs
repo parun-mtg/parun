@@ -546,7 +546,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.manaValue = PC.manaValue pc,
       -- CR 202.1 / 707.2 off the PROJECTION beside the value it totals, so CR
       -- 700.5's devotion counts a Clone's copied symbols rather than its printed
-      -- ones (Parun.DevotionSpec).
+      -- ones (data/scenarios/devotion/).
       Filter.manaCost = PC.manaCost pc,
       Filter.controller = controller,
       -- CR 108.3 / 110.2 / 111.2: read off the OBJECT rather than through the

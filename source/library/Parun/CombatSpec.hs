@@ -27,7 +27,6 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Combat as Combat
@@ -53,8 +52,6 @@ import qualified Parun.Types.AnyNumberOf as AnyNumberOf
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.CardType as CardType
-import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.Choices as Choices
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
@@ -65,7 +62,6 @@ import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
-import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
@@ -81,7 +77,6 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Seat as Seat
 import qualified Parun.Types.Settle as Settle
-import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
@@ -172,7 +167,7 @@ choosesDefender who p = case p of
 -- blocking ONE attacker, so a one-block board raises no AssignCombatDamage prompt
 -- to put in an order. Two attackers apiece is what makes each guard's division a
 -- real choice.
-attackMultiplePlayersSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+attackMultiplePlayersSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 attackMultiplePlayersSpec s registry = Spec.describe s "AttackMultiplePlayers" $ do
   Spec.it s "CR 802.2/802.3/802.4/802.5 alice attacks both opponents, each blocks in turn order, and damage is announced in turn order" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -253,48 +248,6 @@ attackMultiplePlayersSpec s registry = Spec.describe s "AttackMultiplePlayers" $
           "CR 802.5 bob's Guard announces before carol's, whose id is lower"
           announced
           [bobsGuard, carolsGuard]
-      _ -> Spec.assertFailure s "fixture should give alice four Pikers and carol one Palace Guard"
-  Spec.it s "CR 802.4b a requirement on a creature attacking bob does not reach carol's blocker" $ do
-    -- CR 802.4b's other half: not which blocks are ALLOWED, but which
-    -- requirements CR 509.1c makes carol maximize. Lure ("All creatures able to
-    -- block enchanted creature do so") on a creature attacking BOB is the
-    -- producer -- carol's Guard is not able to block it at all, so no instance
-    -- is minted for her, and her own declaration stays legal.
-    --
-    -- Its own case rather than another assertion on the board above, because
-    -- the Lure changes what BOB may legally declare and that board asserts the
-    -- offer he was given.
-    piker <- S.printingOf s registry "Goblin Piker"
-    guard <- S.printingOf s registry "Palace Guard"
-    lure <- S.printingOf s registry "Lure"
-    let (board, mine, _, hers) = S.threePlayerCombat [piker, piker, piker, piker] [] [guard]
-        (bobsGuard, staged) = S.addPermanent guard S.bob board
-    case (mine, hers) of
-      ([atBob1, atBob2, atCarol1, atCarol2], [carolsGuard]) -> do
-        let aimed oid = if List.elem oid [atBob1, atBob2] then S.bob else S.carol
-            declaring :: Prompt.Prompt r -> r
-            declaring p = case p of
-              Prompt.ChooseAttackTarget _ _ oid options ->
-                Maybe.fromMaybe (NonEmpty.head options) (List.find (== AttackTarget.OfPlayer (aimed oid)) (NonEmpty.toList options))
-              _ -> S.aggressiveAnswer p
-            settled = S.runPure S.identityAnswer staged (Engine.runTurnBasedActions (Phase.Combat CombatStep.BeginningOfCombat))
-            declared = S.runPure declaring settled (Combat.declareAttackers S.manaPerformer S.alice)
-            (aura, withAura) = S.addPermanent lure S.alice declared
-            lured = S.attach aura atBob1 withAura
-        -- THE GAMEPLAY ASSERTION, and first so nothing ahead of it can absorb a
-        -- mutation: the Lured creature is attacking bob, so CR 802.4b has carol
-        -- judge her blocks as though it were not there.
-        Spec.assertBool
-          s
-          (Combat.legalBlockDeclaration S.carol (Map.singleton carolsGuard (Set.fromList [atCarol1, atCarol2])) lured)
-          "CR 802.4b carol's own blocks are legal though a Lured creature goes unblocked"
-        -- The control, and the anti-vacuity check: the same Lure DOES bind bob,
-        -- whose Guard is able to block it, so a board where the Lure never took
-        -- effect fails here rather than passing the assertion above for free.
-        Spec.assertBool
-          s
-          (not (Combat.legalBlockDeclaration S.bob (Map.singleton bobsGuard (Set.singleton atBob2)) lured))
-          "CR 509.1c bob, who can block it, may not leave the Lured creature unblocked"
       _ -> Spec.assertFailure s "fixture should give alice four Pikers and carol one Palace Guard"
 
 -- CR 506.2/506.2a/507.1/703.4h: WHO is being attacked. Distinct from
@@ -440,116 +393,6 @@ attacking mine theirs =
 -- S.addPermanent is any-printing rather than creature-only.
 withPermanents :: PlayerId.PlayerId -> [Printing.Printing] -> GameState.GameState -> GameState.GameState
 withPermanents who ps gs = List.foldl' (\g p -> snd (S.addPermanent p who g)) gs ps
-
--- Prison Barricade {1}{W} Creature -- Wall 1/3, whole text: "Defender / Kicker
--- {1}{W} / If this creature was kicked, it enters with a +1/+1 counter on it and
--- with 'This creature can attack as though it didn't have defender.'" (Oracle
--- checked on Scryfall). Cast off four Plains with `kicks` as the kicker answer,
--- then settled (CR 302.6, a fixture precondition both boards share) and run
--- through a combat aimed at bob. Returns the board after combat and the Wall.
-barricadeCombat :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Natural.Natural -> (GameState.GameState, Maybe ObjectId.ObjectId)
-barricadeCombat plains barricade kicks =
-  let (board, cardId) = S.handOne barricade (S.landsInPlay plains 4)
-      cast :: GameState.GameState
-      cast = S.runPure (kickWith kicks) board (S.cast S.alice cardId >> Stack.resolveTop >> Engine.settleForPriority)
-      wall = List.find (\o -> Projection.hasName (CardName.MkCardName (Text.pack "Prison Barricade")) o cast) (Set.toList (GameState.battlefield cast))
-      settle o = o {Object.sickness = Sickness.Settled S.alice}
-      ready =
-        cast
-          { GameState.objects = maybe id (Map.adjust settle) wall (GameState.objects cast),
-            GameState.turn =
-              (GameState.turn cast)
-                { TurnRegisters.phase = Phase.Combat CombatStep.DeclareAttackers,
-                  TurnRegisters.combat = Combat.emptyCombat {Combat.Type.defenders = [S.bob]},
-                  TurnRegisters.remaining = S.phasesAfter (Phase.Combat CombatStep.DeclareAttackers)
-                }
-          }
-   in (S.runCombat (S.attackTo S.bob) ready, wall)
-
--- CR 702.33a's answer, and S.identityAnswer's to everything else.
-kickWith :: Natural.Natural -> Prompt.Prompt r -> r
-kickWith kicks p = case p of
-  Prompt.ChooseKicker {} -> KickerDecision.Pays kicks
-  _ -> S.identityAnswer p
-
-evasionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-evasionSpec s registry = Spec.describe s "Evasion" $ do
-  -- The same Aura's other half, so the card is proved whole rather than in the
-  -- clause this unit needed: CR 702.3b's defender stops the host attacking. On
-  -- ALICE's creatures, since CR 508.1a asks the active player, and again as a
-  -- pair on one board.
-  Spec.it s "CR 702.3b Sky Tether's other half gives the host defender" $ do
-    birdMaiden <- S.printingOf s registry "Bird Maiden"
-    skyTether <- S.printingOf s registry "Sky Tether"
-    let (gs, mine, _) = S.combatBoardOf [birdMaiden, birdMaiden] []
-    case mine of
-      [tethered, other] -> do
-        let (aura, withAura) = S.addPermanent skyTether S.alice gs
-            board = S.attach aura tethered withAura
-        Spec.assertBool s (not (Combat.canAttack S.alice tethered board)) "the tethered creature cannot attack"
-        Spec.assertBool s (Combat.canAttack S.alice other board) "the one beside it can"
-        Spec.assertBool s (Projection.hasKeyword Keyword.Defender tethered board) "defender is what stops it"
-      _ -> Spec.assertFailure s "fixture should have two creatures"
-  -- CR 702.3b lifted: the pair of boards differs only in the kicker answer, so
-  -- the kicked entry's quoted ability is what lets the Wall attack. Declared
-  -- through the turn-based action, not asked of Combat.canAttack.
-  Spec.it s "CR 702.3b a kicked Prison Barricade attacks as though it didn't have defender" $ do
-    plains <- S.printingOf s registry "Plains"
-    barricade <- S.printingOf s registry "Prison Barricade"
-    case (barricadeCombat plains barricade 1, barricadeCombat plains barricade 0) of
-      ((kicked, Just wall), (unkicked, Just _)) -> do
-        Spec.assertEqWith s "CR 702.3b kicked, the Wall is declared as an attacker" (S.attackerDeclarationsOf kicked) [wall]
-        Spec.assertBool s (Projection.hasKeyword Keyword.Defender wall kicked) "and it still has defender"
-        Spec.assertEqWith s "CR 702.3b unkicked, defender keeps it home" (S.attackerDeclarationsOf unkicked) []
-      _ -> Spec.assertFailure s "the Barricade should be on the battlefield after each cast"
-  -- CR 509.1b's "unless" gate read against CR 205.3m: Graxiplon "can't be blocked
-  -- unless defending player controls three or more creatures that share a
-  -- creature type". Every board declares the same Hill Giant of bob's blocking;
-  -- they differ only in bob's third creature, and the last in alice's.
-  Spec.it s "CR 205.3m Graxiplon can be blocked only when bob controls three creatures sharing a creature type" $ do
-    graxiplon <- S.printingOf s registry "Graxiplon"
-    giant <- S.printingOf s registry "Hill Giant"
-    piker <- S.printingOf s registry "Goblin Piker"
-    changeling <- S.printingOf s registry "Woodland Changeling"
-    let blockable mine third = case attacking (graxiplon : mine) [giant, giant, third] of
-          (gs, a : _, b : _) -> Just (Combat.legalBlockDeclaration S.bob (Map.singleton b (Set.singleton a)) gs)
-          _ -> Nothing
-    Spec.assertEqWith s "three Giants: the block is legal" (blockable [] giant) (Just True)
-    Spec.assertEqWith s "two Giants and a Goblin share no type three ways: illegal" (blockable [] piker) (Just False)
-    Spec.assertEqWith s "CR 702.73a two Giants and a changeling: legal" (blockable [] changeling) (Just True)
-    Spec.assertEqWith s "alice's Goblin is not the defending player's: still illegal" (blockable [piker] piker) (Just False)
-    -- Forest is a land type, not a creature type: a Dryad Arbor beside two
-    -- Forests made creatures (layer 4, a stored continuous effect) holds Forest
-    -- three ways and a creature type only once.
-    arbor <- S.printingOf s registry "Dryad Arbor"
-    forest <- S.printingOf s registry "Forest"
-    let animate oid gs =
-          let (ts, gs1) = Game.freshTimestamp gs
-              eff = ContinuousEffect.MkContinuousEffect oid ts Expiry.AtCleanup (Modification.CardType ChangeMode.InAddition CardType.Creature) (Affected.TheseObjects (Set.singleton oid))
-           in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored gs1)}}
-    case attacking [graxiplon] [arbor, forest, forest] of
-      (gs, a : _, [b, f1, f2]) ->
-        Spec.assertBool s (not (Combat.legalBlockDeclaration S.bob (Map.singleton b (Set.singleton a)) (animate f2 (animate f1 gs)))) "CR 205.3m three creatures sharing only Forest: illegal"
-      _ -> Spec.assertFailure s "fixture should give bob a Dryad Arbor and two Forests"
-  Spec.it s "CR 702.118b a skulker may block an attacker of any power" $ do
-    -- THE ASYMMETRY, 702.9b's for skulk: 702.118b restricts being BLOCKED and
-    -- says nothing about blocking. The SMALLER attacker is the falsifier -- an
-    -- implementation that reads skulk off the blocker bars the 2/1 skulker from
-    -- the 1/1 Elves, and a blocker-read cannot be told from an attacker-read on
-    -- the 3/3 Giant, where 2 <= 3 either way.
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    elves <- S.printingOf s registry "Llanowar Elves"
-    homunculus <- S.printingOf s registry "Furtive Homunculus"
-    let blocks attacker =
-          let (gs, mine, theirs) = attacking [attacker] [homunculus]
-           in case (mine, theirs) of
-                (a : _, b : _) -> Just (Combat.legalBlockDeclaration S.bob (Map.singleton b (Set.singleton a)) gs)
-                _ -> Nothing
-    Spec.assertEqWith
-      s
-      "the skulker blocks a 3/3 and a 1/1 alike"
-      (blocks hillGiant, blocks elves)
-      (Just True, Just True)
 
 -- CR 612.1's word swap, cast for real: alice pays {U} out of her own Island and
 -- resolves a Magical Hack aimed at `target`, replacing `from` with `to`.
@@ -700,7 +543,7 @@ withMenace oid gs =
 --
 -- Every case here blocks with BOB's creatures, CR 509.1 giving the declaration
 -- to the defending player.
-blockPermissionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+blockPermissionSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 blockPermissionSpec s registry = Spec.describe s "BlockPermission" $ do
   Spec.it s "CR 509.1h / 509.3e a real declare blockers step puts the Guard on all three attackers" $ do
     -- Not a claim about legalBlockDeclaration alone: the step runs, and CR
@@ -726,39 +569,6 @@ blockPermissionSpec s registry = Spec.describe s "BlockPermission" $ do
           )
           (Set.singleton guard, Set.singleton guard, Set.singleton guard, [3])
       _ -> Spec.assertFailure s "fixture should have three attackers and one blocker"
-  Spec.it s "CR 509.1c the maximization enumerates an unbounded blocker's whole power set" $ do
-    -- The only path that reads choicesUpTo's unbounded case: blockCeiling's
-    -- search runs only with a requirement in force (#342). Three Lured attackers
-    -- and one blocker, so the maximum is three -- which the Guard can attain and
-    -- the Brigade, capped at two, cannot. Blocking two is legal for the Brigade
-    -- for exactly that reason, and illegal for the Guard, which is what a search
-    -- that stopped at two would get backwards.
-    lure <- S.printingOf s registry "Lure"
-    palaceGuard <- S.printingOf s registry "Palace Guard"
-    brigade <- S.printingOf s registry "Foriysian Brigade"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, theirs) = luringAll lure [piker, piker, piker] [palaceGuard]
-        (control, ours, yours) = luringAll lure [piker, piker, piker] [brigade]
-    case (mine, theirs, ours, yours) of
-      ([first, second, third], [guard], [a, b, _], [c]) ->
-        Spec.assertEqWith
-          s
-          "three is attainable for the Guard and not for the Brigade"
-          ( Combat.legalBlockDeclaration S.bob (Map.singleton guard (Set.fromList [first, second, third])) gs,
-            Combat.legalBlockDeclaration S.bob (Map.singleton guard (Set.fromList [first, second])) gs,
-            Combat.legalBlockDeclaration S.bob (Map.singleton c (Set.fromList [a, b])) control
-          )
-          (True, False, True)
-      _ -> Spec.assertFailure s "fixture should have three attackers and one blocker"
-
--- `luring`, but a Lure on EVERY attacker: one requirement instance per attacker,
--- which is what makes CR 509.1c's maximum bigger than one blocker's ordinary
--- arity.
-luringAll :: Printing.Printing -> [Printing.Printing] -> [Printing.Printing] -> (GameState.GameState, [ObjectId.ObjectId], [ObjectId.ObjectId])
-luringAll lure mine theirs =
-  let (gs, ours, yours) = attacking mine theirs
-      enchant g attacker = let (aura, withAura) = S.addPermanent lure S.alice g in S.attach aura attacker withAura
-   in (List.foldl' enchant gs ours, ours, yours)
 
 -- Blocks every attacker in `attackers` with every creature offered, which is
 -- what aggressiveAnswer cannot do: it puts them all on the first attacker.
@@ -778,66 +588,11 @@ blockAll attackers p = case p of
 -- landwalk are all the second kind, so they are checked in
 -- Parun.Engine.Combat.pairAllowed; menace is the first of the first kind, and is
 -- checked in blockDeclarationAllowed, which sees the whole map at once. The
--- zero-blockers case below is what separates 702.111b's "can't be blocked EXCEPT
--- BY two or more" from the naive "at least two creatures must block it".
-menaceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+-- zero-blockers case, in data/scenarios/combat, is what separates 702.111b's
+-- "can't be blocked EXCEPT BY two or more" from the naive "at least two
+-- creatures must block it".
+menaceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 menaceSpec s registry = Spec.describe s "Menace" $ do
-  Spec.it s "CR 702.111b a declaration in which TWO creatures block a menace attacker is legal" $ do
-    -- THE FALSIFIER for reading 702.111b as "can't be blocked": the same
-    -- attacker, blocked by two of the very creature that could not block it
-    -- alone. The block also survives a real declare blockers step, so this is
-    -- not a claim about legalBlockDeclaration alone.
-    boggartBrute <- S.printingOf s registry "Boggart Brute"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, theirs) = attacking [boggartBrute] [piker, piker]
-    case (mine, theirs) of
-      (a : _, [b, c]) -> do
-        Spec.assertBool s (Combat.legalBlockDeclaration S.bob (Map.fromList [(b, Set.singleton a), (c, Set.singleton a)]) gs) "legal"
-        let after = S.runPure S.aggressiveAnswer gs (Combat.declareBlockers S.manaPerformer)
-        Spec.assertEqWith s "both block" (Combat.blockersOf a after) (Set.fromList [b, c])
-      _ -> Spec.assertFailure s "fixture should have an attacker and two blockers"
-  Spec.it s "CR 702.111b declining to block a menace attacker is legal, on the very board where one blocker is not" $ do
-    -- 702.111b says "can't be blocked EXCEPT BY two or more creatures", not
-    -- "must be blocked by two or more creatures". A naive "count the blockers
-    -- of each attacker and demand two" rejects the empty declaration, which is
-    -- always legal under restrictions alone. Both halves are asserted on ONE
-    -- board so neither can be satisfied by a different fixture.
-    boggartBrute <- S.printingOf s registry "Boggart Brute"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, theirs) = attacking [boggartBrute] [piker]
-    case (mine, theirs) of
-      (a : _, b : _) -> do
-        Spec.assertBool s (Combat.legalBlockDeclaration S.bob Map.empty gs) "declining is legal"
-        Spec.assertBool s (not (Combat.legalBlockDeclaration S.bob (Map.singleton b (Set.singleton a)) gs)) "one blocker is not"
-        -- And the engine reaches that legal answer for itself: S.aggressiveAnswer
-        -- blocks with everything, which here is the illegal single block, so
-        -- declareBlockers falls back to the forced declaration -- which is the
-        -- empty one, not "block with two" and not a repaired partial block.
-        let after = S.runPure S.aggressiveAnswer gs (Combat.declareBlockers S.manaPerformer)
-        Spec.assertEqWith s "nobody blocks" (Combat.blockersOf a after) Set.empty
-      _ -> Spec.assertFailure s "fixture should have an attacker and a blocker"
-  Spec.it s "CR 702.111b menace restricts being blocked, never attacking or blocking" $ do
-    -- The asymmetry every evasion gate here has (see evasionAllows), stated for
-    -- menace on both sides at once: the Brute attacks alone, and the Brute
-    -- blocks alone.
-    boggartBrute <- S.printingOf s registry "Boggart Brute"
-    piker <- S.printingOf s registry "Goblin Piker"
-    -- canAttack is asked BEFORE the declaration, since attacking taps the
-    -- attacker (CR 508.1f) and a tapped creature fails CR 508.1a for a reason
-    -- that has nothing to do with menace.
-    let (before, mine, theirs) = S.combatBoardOf [boggartBrute] [boggartBrute]
-        gs = snd (Engine.runGamePure S.aggressiveAnswer before (Combat.declareAttackers S.manaPerformer S.alice))
-    case (mine, theirs) of
-      (a : _, b : _) -> do
-        Spec.assertBool s (Combat.canAttack S.alice a before) "a menace creature may attack"
-        Spec.assertEqWith s "and it does" (Map.keys (Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs)))) [a]
-        Spec.assertBool s (not (Combat.legalBlockDeclaration S.bob (Map.singleton b (Set.singleton a)) gs)) "but one creature may not block it"
-      _ -> Spec.assertFailure s "fixture should have an attacker and a blocker"
-    let (gs2, mine2, theirs2) = attacking [piker] [boggartBrute]
-    case (mine2, theirs2) of
-      (a : _, b : _) ->
-        Spec.assertBool s (Combat.legalBlockDeclaration S.bob (Map.singleton b (Set.singleton a)) gs2) "a menace creature blocking alone is legal"
-      _ -> Spec.assertFailure s "fixture should have an attacker and a blocker"
   Spec.it s "CR 509.1b gaining menace AFTER a legal block has been declared doesn't affect that block" $ do
     -- "If an attacking creature gains or loses an evasion ability after a legal
     -- block has been declared, it doesn't affect that block." One Piker blocks
@@ -857,133 +612,6 @@ menaceSpec s registry = Spec.describe s "Menace" $ do
         Spec.assertEqWith s "and is still blocked by the one creature" (Combat.blockersOf a after) (Set.singleton b)
       _ -> Spec.assertFailure s "fixture should have an attacker and a blocker"
 
--- Every Prompt.DeclareBlockers a declare blockers step raises on this board,
--- as the candidates it offered with the attackers each may block, each answered
--- by blocking every attacker with every candidate (an illegal answer is asked
--- again once, then degrades).
-blockOffers :: GameState.GameState -> [[(ObjectId.ObjectId, [ObjectId.ObjectId])]]
-blockOffers gs =
-  let asking :: Prompt.Prompt r -> State.State [[(ObjectId.ObjectId, [ObjectId.ObjectId])]] r
-      asking p = case p of
-        Prompt.DeclareBlockers _ _ candidates attackers -> do
-          State.modify' (<> [candidates])
-          pure (Map.fromList (fmap (\(b, _) -> (b, Set.fromList attackers)) candidates))
-        _ -> pure (S.identityAnswer p)
-   in State.execState (Engine.runGame asking gs (Combat.declareBlockers S.manaPerformer)) []
-
--- CR 509.1a-c: the declare blockers prompt offers only creatures some legal
--- declaration contains, and is not raised when none is (Combat.declarableBlockers).
-blockOfferSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-blockOfferSpec s registry = Spec.describe s "BlockOffer" $ do
-  Spec.it s "CR 702.9b bob is not asked to block a Wind Drake with Balduvian Barbarians" $ do
-    drake <- S.printingOf s registry "Wind Drake"
-    barbarians <- S.printingOf s registry "Balduvian Barbarians"
-    crow <- S.printingOf s registry "Storm Crow"
-    let (alone, _, _) = attacking [drake] [barbarians]
-    Spec.assertEqWith s "no creature can block the flier: no prompt" (blockOffers alone) []
-    case attacking [drake] [barbarians, crow] of
-      (gs, [drakeId], [_, crowId]) -> Spec.assertEqWith s "a Storm Crow beside them is offered alone" (blockOffers gs) [[(crowId, [drakeId])]]
-      _ -> Spec.assertFailure s "fixture should give bob two creatures"
-  Spec.it s "CR 702.9b Balduvian Barbarians is offered the Goblin Piker but not the Wind Drake" $ do
-    drake <- S.printingOf s registry "Wind Drake"
-    piker <- S.printingOf s registry "Goblin Piker"
-    barbarians <- S.printingOf s registry "Balduvian Barbarians"
-    crow <- S.printingOf s registry "Storm Crow"
-    case attacking [drake, piker] [barbarians, crow] of
-      (gs, [drakeId, pikerId], [barbariansId, crowId]) -> Spec.assertEqWith s "each blocker beside its own attackers" (take 1 (blockOffers gs)) [[(barbariansId, [pikerId]), (crowId, [drakeId, pikerId])]]
-      _ -> Spec.assertFailure s "fixture should give alice two attackers and bob two creatures"
-  Spec.it s "CR 702.111b one creature is not asked to block a menace attacker, two are" $ do
-    brute <- S.printingOf s registry "Boggart Brute"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (one, _, _) = attacking [brute] [piker]
-    Spec.assertEqWith s "a lone Piker: no prompt" (blockOffers one) []
-    let (two, _, pikers) = attacking [brute] [piker, piker]
-    Spec.assertEqWith s "two Pikers block it together: both offered" (fmap (fmap fst) (blockOffers two)) [pikers]
-  Spec.it s "CR 506.5 Mogg Flunkies is not asked to block alone" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    flunkies <- S.printingOf s registry "Mogg Flunkies"
-    let (lone, _, _) = attacking [piker] [flunkies]
-    Spec.assertEqWith s "Flunkies alone: no prompt" (blockOffers lone) []
-    let (paired, _, theirs) = attacking [piker] [flunkies, piker]
-    Spec.assertEqWith s "beside a Piker: both offered" (fmap (fmap fst) (blockOffers paired)) [theirs]
-  -- The Crow must block the Lured Drake (CR 509.1c), so it is never the
-  -- Barbarians' company against the menace Brute: the Barbarians' one block
-  -- is in no declaration obeying the maximum.
-  Spec.it s "CR 509.1c a creature whose only block costs a Lure requirement is not offered" $ do
-    lure <- S.printingOf s registry "Lure"
-    drake <- S.printingOf s registry "Wind Drake"
-    brute <- S.printingOf s registry "Boggart Brute"
-    crow <- S.printingOf s registry "Storm Crow"
-    barbarians <- S.printingOf s registry "Balduvian Barbarians"
-    case luring lure [drake, brute] [crow, barbarians] of
-      (gs, _, [crowId, _]) -> Spec.assertEqWith s "only the Crow is offered" (fmap (fmap fst) (take 1 (blockOffers gs))) [[crowId]]
-      _ -> Spec.assertFailure s "fixture should give bob two creatures"
-  Spec.it s "CR 509.1d a creature whose every block costs more than its controller can pay is not offered" $ do
-    archangel <- S.printingOf s registry "Archangel of Tithes"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    piker <- S.printingOf s registry "Goblin Piker"
-    forest <- S.printingOf s registry "Forest"
-    let (broke, _, _) = attacking [archangel, bears] [piker]
-    Spec.assertEqWith s "no mana for the Archangel's {1}: no prompt" (blockOffers broke) []
-    case attacking [archangel, bears] [piker] of
-      (gs, _, pikers) -> Spec.assertEqWith s "with a Forest the Piker is offered" (fmap (fmap fst) (take 1 (blockOffers (withPermanents S.bob [forest] gs)))) [pikers]
-  -- Boggart Brute's menace needs both Bears, each owing the Archangel's {1}
-  -- (CR 509.1d): every legal declaration holding a Bears owes {2} together.
-  Spec.it s "CR 509.1d a creature whose every declaration costs more together than its controller can pay is not offered" $ do
-    archangel <- S.printingOf s registry "Archangel of Tithes"
-    brute <- S.printingOf s registry "Boggart Brute"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    forest <- S.printingOf s registry "Forest"
-    let (gs, _, both) = attacking [archangel, brute] [bears, bears]
-    Spec.assertEqWith s "one Forest pays one Bears' {1}, not both: no prompt" (blockOffers (withPermanents S.bob [forest] gs)) []
-    Spec.assertEqWith s "two Forests pay both: both offered" (fmap (fmap fst) (take 1 (blockOffers (withPermanents S.bob [forest, forest] gs)))) [both]
-
--- Every Prompt.DeclareAttackers a declare attackers step raises on this board,
--- as the candidates it offered, each answered by attacking with every candidate
--- (an illegal answer is asked again once, then degrades).
-attackOffers :: GameState.GameState -> [[ObjectId.ObjectId]]
-attackOffers gs =
-  let asking :: Prompt.Prompt r -> State.State [[ObjectId.ObjectId]] r
-      asking p = case p of
-        Prompt.DeclareAttackers _ _ candidates -> do
-          State.modify' (<> [candidates])
-          pure candidates
-        _ -> pure (S.identityAnswer p)
-   in State.execState (Engine.runGame asking gs (Combat.declareAttackers S.manaPerformer S.alice)) []
-
--- CR 508.1a-d: the declare attackers prompt offers only creatures some legal
--- declaration contains, and is not raised when none is (Combat.couldAttack).
-attackOfferSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-attackOfferSpec s registry = Spec.describe s "AttackOffer" $ do
-  Spec.it s "CR 506.5 Mogg Flunkies is not asked to attack alone" $ do
-    flunkies <- S.printingOf s registry "Mogg Flunkies"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (lone, _, _) = S.combatBoardOf [flunkies] []
-    Spec.assertEqWith s "Flunkies alone: no prompt" (attackOffers lone) []
-    let (paired, ours, _) = S.combatBoardOf [flunkies, piker] []
-    Spec.assertEqWith s "beside a Piker: both offered" (attackOffers paired) [ours]
-  Spec.it s "CR 508.1c under Silent Arbiter Mogg Flunkies is not offered beside a Piker" $ do
-    flunkies <- S.printingOf s registry "Mogg Flunkies"
-    piker <- S.printingOf s registry "Goblin Piker"
-    arbiter <- S.printingOf s registry "Silent Arbiter"
-    case S.combatBoardOf [flunkies, piker] [arbiter] of
-      (gs, [_, pikerId], _) -> Spec.assertEqWith s "only the Piker is offered" (attackOffers gs) [[pikerId]]
-      _ -> Spec.assertFailure s "fixture should give alice two creatures"
-
--- Declare attackers with everything, then put a Lure on the first attacker.
--- Attaching directly is S.attach's state-fixture posture -- Parun.Engine.Cast can cast
--- the Aura, but a combat fixture cannot reach a sorcery-speed cast mid-step --
--- and the printing is the real Lure, never a synthetic.
-luring :: Printing.Printing -> [Printing.Printing] -> [Printing.Printing] -> (GameState.GameState, [ObjectId.ObjectId], [ObjectId.ObjectId])
-luring lure mine theirs =
-  let (gs, ours, yours) = attacking mine theirs
-   in case ours of
-        -- Unreachable: every caller passes at least one attacking printing.
-        [] -> (gs, ours, yours)
-        attacker : _ ->
-          let (aura, withAura) = S.addPermanent lure S.alice gs
-           in (S.attach aura attacker withAura, ours, yours)
-
 -- CR 509.1c, proved by Lure ("All creatures able to block enchanted creature do
 -- so") -- the pool's first blocking REQUIREMENT, and the first board on which
 -- declining to block is not a legal answer.
@@ -992,61 +620,8 @@ luring lure mine theirs =
 -- carrier, and the one CR 604.2's layer-6 strip needs: it is a CREATURE, so
 -- Humility's "each creature loses all abilities" reaches its requirement with no
 -- animator in between.
-blockRequirementSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+blockRequirementSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 blockRequirementSpec s registry = Spec.describe s "BlockRequirements" $ do
-  Spec.it s "CR 509.1a a TAPPED creature is not able to block, so a Lure does not require it" $ do
-    -- The other half of "able": CR 509.1a's chosen creatures "must be
-    -- untapped", so a tapped creature is never a candidate and carries no
-    -- requirement.
-    lure <- S.printingOf s registry "Lure"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, _, theirs) = luring lure [piker] [piker]
-    case theirs of
-      b : _ -> Spec.assertBool s (Combat.legalBlockDeclaration S.bob Map.empty (S.tapObject b gs)) "no blocks is legal"
-      _ -> Spec.assertFailure s "fixture should have a blocker"
-  Spec.it s "CR 509.1c a Gaea's Protector is one requirement over three able blockers, not three" $ do
-    -- THE DISCRIMINATOR between the two readings of a sentence naming several
-    -- creatures. "This creature must be blocked if able" is ONE requirement,
-    -- obeyed by any single blocker; Lure's is one PER creature, obeyed only by
-    -- all of them. Three able blockers is what tells them apart -- with one
-    -- able blocker both readings force the same declaration.
-    --
-    -- The one-blocker declaration's LEGALITY is the quantity that separates
-    -- them: the Lure reading makes it illegal. Declining is illegal under both,
-    -- so it proves only that a requirement exists.
-    --
-    -- The control is the same board with a plain Goblin Piker attacking, which
-    -- is what keeps "declining is illegal" from passing for a reason other than
-    -- the requirement.
-    gaeasProtector <- S.printingOf s registry "Gaea's Protector"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, theirs) = attacking [gaeasProtector] [piker, piker, piker]
-        (control, _, _) = attacking [piker] [piker, piker, piker]
-    case (mine, theirs) of
-      (a : _, [first, second, third]) -> do
-        Spec.assertBool s (Combat.legalBlockDeclaration S.bob (Map.singleton first (Set.singleton a)) gs) "ONE blocker attains CR 509.1c's maximum"
-        Spec.assertBool s (not (Combat.legalBlockDeclaration S.bob Map.empty gs)) "declining is illegal"
-        Spec.assertBool
-          s
-          (Combat.legalBlockDeclaration S.bob (Map.fromList [(first, Set.singleton a), (second, Set.singleton a), (third, Set.singleton a)]) gs)
-          "and blocking with all three is legal too, the maximum being one"
-        Spec.assertBool s (Combat.legalBlockDeclaration S.bob Map.empty control) "without the requirement, declining is legal"
-      _ -> Spec.assertFailure s "fixture should have an attacker and three blockers"
-  Spec.it s "CR 509.1c a Gaea's Protector nobody is able to block requires nothing" $ do
-    -- The "if able" of "must be blocked if able", on the clause CR 509.1a
-    -- states first: a tapped creature is never a candidate, so the group has no
-    -- member and raises the maximum by nothing. A REGRESSION FENCE rather than
-    -- a proof -- the mechanism is the `candidates` list every requirement above
-    -- is already narrowed by -- and the pair of boards is here because the
-    -- group is a new reader of it.
-    gaeasProtector <- S.printingOf s registry "Gaea's Protector"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, _, theirs) = attacking [gaeasProtector] [piker]
-    case theirs of
-      b : _ -> do
-        Spec.assertBool s (not (Combat.legalBlockDeclaration S.bob Map.empty gs)) "untapped, declining is illegal"
-        Spec.assertBool s (Combat.legalBlockDeclaration S.bob Map.empty (S.tapObject b gs)) "tapped, declining is legal"
-      _ -> Spec.assertFailure s "fixture should have a blocker"
   Spec.it s "CR 303.4m a Lure that is not attached to anything requires nothing" $ do
     -- CR 303.4m reads the SOURCE's attachment, so an unattached Lure names no
     -- attacker and mints no requirement. The Aura stays ON the battlefield
@@ -1057,30 +632,6 @@ blockRequirementSpec s registry = Spec.describe s "BlockRequirements" $ do
     let (gs, _, _) = attacking [piker] [piker]
         withAura = snd (S.addPermanent lure S.alice gs)
     Spec.assertBool s (Combat.legalBlockDeclaration S.bob Map.empty withAura) "no blocks is legal"
-  Spec.it s "CR 702.3b the Screen still can't attack" $ do
-    -- The card's other line, and the control that keeps the new axis from being
-    -- read as a permission to attack.
-    screen <- S.printingOf s registry "Razorgrass Screen"
-    let (gs, mine, _) = S.combatBoardOf [screen] []
-    case mine of
-      [wall] -> Spec.assertBool s (not (Combat.canAttack S.alice wall gs)) "defender forbids the attack"
-      _ -> Spec.assertFailure s "fixture should have one creature"
-
--- A combat board that has NOT yet declared attackers, with Curse of the Nightly
--- Hunt on the battlefield attached to `who`. The attacking twin of `luring`, and
--- the two differ exactly where the rules do: a blocking requirement is checked
--- after attackers exist, an attacking one before.
---
--- The Curse goes on the ACTIVE player, which is where it bites: "creatures
--- enchanted player controls attack each combat if able" says nothing until the
--- enchanted player has a declare attackers step of their own. Its controller is
--- alice in every case below and never matters -- CR 508.1d asks the active player
--- about their own creatures, not about whose ability is talking.
-cursing :: Printing.Printing -> PlayerId.PlayerId -> [Printing.Printing] -> [Printing.Printing] -> (GameState.GameState, [ObjectId.ObjectId], [ObjectId.ObjectId])
-cursing curse who mine theirs =
-  let (gs, ours, yours) = S.combatBoardOf mine theirs
-      (aura, withAura) = S.addPermanent curse S.alice gs
-   in (S.attachTo aura (Recipient.ToPlayer who) withAura, ours, yours)
 
 -- CR 508.1d, proved by Curse of the Nightly Hunt ("Creatures enchanted player
 -- controls attack each combat if able") -- the pool's first attacking REQUIREMENT,
@@ -1090,30 +641,8 @@ cursing curse who mine theirs =
 -- Parun.Engine.Combat.legalAttackers, so a creature that could not have attacked anyway
 -- carries no requirement and cannot make declining illegal. Half the group is
 -- that half.
-attackRequirementSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+attackRequirementSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 attackRequirementSpec s registry = Spec.describe s "AttackRequirements" $ do
-  Spec.it s "CR 508.1d declining to attack under a Curse of the Nightly Hunt is illegal" $ do
-    -- THE FALSIFIER for a restrictions-only reading of CR 508.1: the empty
-    -- declaration disobeys no restriction, which is exactly why 508.1d is a
-    -- maximization and not a per-creature check.
-    curse <- S.printingOf s registry "Curse of the Nightly Hunt"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, _, _) = cursing curse S.alice [piker] []
-    Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] gs)) "no attack is illegal"
-  Spec.it s "CR 508.1 the same board WITHOUT the Curse lets the active player decline" $ do
-    -- The control for the test above, and the reason it is not vacuous:
-    -- attacking is optional by default (CR 508.1a chooses "which creatures,
-    -- IF ANY"), so the Curse is what changed the answer.
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, _, _) = S.combatBoardOf [piker] []
-    Spec.assertBool s (Combat.legalAttackDeclaration S.alice [] gs) "no attack is legal"
-  Spec.it s "CR 508.1d attacking with the required creature is legal" $ do
-    curse <- S.printingOf s registry "Curse of the Nightly Hunt"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, _) = cursing curse S.alice [piker] []
-    case mine of
-      a : _ -> Spec.assertBool s (Combat.legalAttackDeclaration S.alice [a] gs) "attacking is legal"
-      _ -> Spec.assertFailure s "fixture should have a creature"
   Spec.it s "CR 303.4m a Curse that is not attached to anything requires nothing" $ do
     -- CR 303.4m reads the SOURCE's attachment, so an unattached Curse names no
     -- player and mints no requirement. The Aura stays ON the battlefield
@@ -1126,12 +655,12 @@ attackRequirementSpec s registry = Spec.describe s "AttackRequirements" $ do
     Spec.assertBool s (Combat.legalAttackDeclaration S.alice [] withAura) "no attack is legal"
 
 -- Put a Pacifism onto the battlefield under alice's control and attach it to
--- `host`. Attaching directly is `luring`'s state-fixture posture, for the same
--- reason -- Parun.Engine.Cast can cast the Aura, but a combat fixture cannot reach a
--- sorcery-speed cast mid-step -- and the printing is the real Pacifism.
+-- `host`. Attaching directly is a state fixture --- Parun.Engine.Cast can cast the
+-- Aura, but a combat fixture cannot reach a sorcery-speed cast mid-step --- and
+-- the printing is the real Pacifism.
 --
--- The Aura's id comes back alongside the board, which `luring` and `cursing` do
--- not need: one case below removes it to watch the restriction lift. alice
+-- The Aura's id comes back alongside the board: one case below removes it to
+-- watch the restriction lift. alice
 -- controls it in every case, even when it sits on bob's blocker, and that never
 -- matters -- CR 508.1c and CR 509.1b ask the declaring player about their own
 -- creatures, not about whose ability is talking.
@@ -1476,11 +1005,8 @@ spec s registry = Spec.describe s "Parun.Engine.Combat" $ do
   defenderSpec s registry
   defendingPlayerSpec s registry
   attackMultiplePlayersSpec s registry
-  evasionSpec s registry
   textChangedLandwalkSpec s registry
   menaceSpec s registry
-  blockOfferSpec s registry
-  attackOfferSpec s registry
   blockPermissionSpec s registry
   blockRequirementSpec s registry
   attackRequirementSpec s registry

@@ -2252,11 +2252,9 @@ library
     Parun.DecksSpec
     Parun.DepartureSpec
     Parun.DetainSpec
-    Parun.DevotionSpec
     Parun.DiceSpec
     Parun.DriverSpec
     Parun.DungeonSpec
-    Parun.EarthbendSpec
     Parun.EffectLintSpec
     Parun.EmperorSpec
     Parun.Engine.AbilityZone
@@ -2514,7 +2512,6 @@ library
     Parun.FilterPositionLintSpec
     Parun.FilterSpec
     Parun.FlipSpec
-    Parun.ForageSpec
     Parun.FragmentedSpec
     Parun.GameSpec
     Parun.GoadSpec
@@ -2565,13 +2562,11 @@ library
     Parun.JsonSchema.Validate
     Parun.JsonSchema.ValidateSpec
     Parun.KeywordTriggerSpec
-    Parun.LearnSpec
     Parun.LeavesTriggerSpec
     Parun.LedgerSpec
     Parun.Legality
     Parun.LegalitySpec
     Parun.LibraryOrderSpec
-    Parun.LifeReplacementSpec
     Parun.LifeTriggerSpec
     Parun.LimitSpec
     Parun.ManaSourceSpec
@@ -2581,7 +2576,6 @@ library
     Parun.MatchSpec
     Parun.MeldSpec
     Parun.MetaSpec
-    Parun.ModalDoubleFacedSpec
     Parun.ModalSpec
     Parun.MoveCounterSpec
     Parun.Mtgish

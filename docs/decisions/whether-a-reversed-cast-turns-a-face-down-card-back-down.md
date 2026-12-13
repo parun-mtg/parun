@@ -9,6 +9,6 @@
   reversed", whose list of the irreversible omits the turn: the turn precedes
   the announcement that begins the action (CR 601.2), so it is no part of it.
 - **Site**: `Parun.Engine.Cast.castSpellWith`, the `turnedUpForPlay` step ahead of
-  `before`, proved by `Parun.CastPermissionSpec`'s "CR 406.3a / 734.1 a reversed
-  cast leaves the card Urianger exiled face down face up".
+  `before`, proved by the scenario
+  `data/scenarios/cast-permission/cr-406-3a-a-reversed-cast-leaves-the-card-urianger-exiled-face-down-face-up.json`.
 - **Issue**: none.

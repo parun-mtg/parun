@@ -75,11 +75,9 @@ import qualified Parun.DeckListSpec
 import qualified Parun.DecksSpec
 import qualified Parun.DepartureSpec
 import qualified Parun.DetainSpec
-import qualified Parun.DevotionSpec
 import qualified Parun.DiceSpec
 import qualified Parun.DriverSpec
 import qualified Parun.DungeonSpec
-import qualified Parun.EarthbendSpec
 import qualified Parun.EffectLintSpec
 import qualified Parun.EmperorSpec
 import qualified Parun.EngineSpec
@@ -108,7 +106,6 @@ import qualified Parun.FaceDownSpec
 import qualified Parun.FilterPositionLintSpec
 import qualified Parun.FilterSpec
 import qualified Parun.FlipSpec
-import qualified Parun.ForageSpec
 import qualified Parun.FragmentedSpec
 import qualified Parun.GameSpec
 import qualified Parun.GoadSpec
@@ -137,12 +134,10 @@ import qualified Parun.JsonSchema.PatternSpec
 import qualified Parun.JsonSchema.SchemaSpec
 import qualified Parun.JsonSchema.ValidateSpec
 import qualified Parun.KeywordTriggerSpec
-import qualified Parun.LearnSpec
 import qualified Parun.LeavesTriggerSpec
 import qualified Parun.LedgerSpec
 import qualified Parun.LegalitySpec
 import qualified Parun.LibraryOrderSpec
-import qualified Parun.LifeReplacementSpec
 import qualified Parun.LifeTriggerSpec
 import qualified Parun.LimitSpec
 import qualified Parun.ManaSourceSpec
@@ -152,7 +147,6 @@ import qualified Parun.MassEffectSpec
 import qualified Parun.MatchSpec
 import qualified Parun.MeldSpec
 import qualified Parun.MetaSpec
-import qualified Parun.ModalDoubleFacedSpec
 import qualified Parun.ModalSpec
 import qualified Parun.MoveCounterSpec
 import qualified Parun.MtgishSpec
@@ -339,7 +333,6 @@ spec s dataRoot reference corpus = do
   Parun.ConjureSpec.spec s registry
   Parun.ConspiracySpec.spec s registry
   Parun.ContraptionSpec.spec s registry
-  Parun.CopySpec.copiedAbilitySpec s registry
   Parun.CopySpec.copySpellSpec s registry
   Parun.CopySpec.garthSpec s registry
   Parun.CopySpec.leylineOfResonanceSpec s registry
@@ -360,11 +353,9 @@ spec s dataRoot reference corpus = do
   Parun.DeckListSpec.spec s dataRoot
   Parun.DepartureSpec.spec s registry
   Parun.DetainSpec.spec s registry
-  Parun.DevotionSpec.spec s registry
   Parun.DiceSpec.spec s registry
   Parun.DriverSpec.spec s registry
   Parun.DungeonSpec.spec s registry
-  Parun.EarthbendSpec.spec s registry
   Parun.EffectLintSpec.spec s registry corpus pool
   Parun.EmperorSpec.spec s registry
   Parun.EngineSpec.spec s registry
@@ -401,7 +392,6 @@ spec s dataRoot reference corpus = do
   Parun.FilterPositionLintSpec.spec s registry corpus pool
   Parun.FilterSpec.spec s
   Parun.FlipSpec.spec s registry
-  Parun.ForageSpec.spec s registry
   Parun.FragmentedSpec.spec s registry
   Parun.GameSpec.spec s registry
   Parun.GoadSpec.spec s registry
@@ -430,18 +420,15 @@ spec s dataRoot reference corpus = do
   Parun.JsonSchema.SchemaSpec.spec s
   Parun.JsonSchema.ValidateSpec.spec s
   Parun.KeywordTriggerSpec.spec s registry
-  Parun.LearnSpec.spec s registry
   Parun.LeavesTriggerSpec.spec s registry
   Parun.LedgerSpec.spec s registry
   Parun.LibraryOrderSpec.spec s registry
-  Parun.LifeReplacementSpec.spec s registry
   Parun.LifeTriggerSpec.spec s registry
   Parun.ManaSourceSpec.spec s registry
   Parun.ManaSpec.spec s registry
   Parun.ManaSymbolSpec.spec s registry
   Parun.MassEffectSpec.spec s registry
   Parun.MeldSpec.spec s registry
-  Parun.ModalDoubleFacedSpec.spec s registry
   Parun.ModalSpec.spec s registry
   Parun.MoveCounterSpec.spec s registry
   Parun.MulliganSpec.spec s registry

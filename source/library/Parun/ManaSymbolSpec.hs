@@ -16,8 +16,6 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import qualified Parun.Engine.Activatable as Activatable
-import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
@@ -27,7 +25,6 @@ import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
-import qualified Parun.Extra.Int as Int
 import qualified Parun.ManaSourceSpec as ManaSourceSpec
 import qualified Parun.ManaSpec as ManaSpec
 import qualified Parun.Registry as Registry
@@ -36,11 +33,9 @@ import qualified Parun.Support as S
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
-import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Hybrid as Hybrid
-import qualified Parun.Types.HybridPayment as HybridPayment
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaCost as ManaCost
@@ -51,145 +46,16 @@ import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
-import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PhyrexianPayment as PhyrexianPayment
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Prompt as Prompt
-import qualified Parun.Types.Recipient as Recipient
-import qualified Parun.Types.ReplacementEntry as ReplacementEntry
 import qualified Parun.Types.Response as Response
-import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
-
--- CR 609.4b: "If an effect allows a player to spend mana 'as though it were mana
--- of any [type or color],' this affects only how the player may pay a cost. It
--- doesn't change that cost, and it doesn't change what mana was actually spent to
--- pay that cost."
---
--- Celestial Dawn's third sentence prints that rule as a CR 613.11 continuous
--- effect on a PLAYER: "You may spend white mana as though it were mana of any
--- color. You may spend other mana only as though it were colorless mana." Both halves are here because they land together -- the
--- permission alone would leave the card more permissive than printed, which is
--- what parun's Celestial Dawn used to be.
---
--- Every case is a PAIR of boards differing only in whether the enchantment is
--- out, because a payability answer on one board passes for reasons nobody chose.
--- The pool is seated directly rather than tapped for: Celestial Dawn's own first
--- clause makes every land alice controls a Plains, so a non-white mana cannot
--- come off a land she controls at all, and a fixture that forgot it would assert
--- about white mana twice.
-celestialDawnSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-celestialDawnSpec s registry = Spec.describe s "Celestial Dawn" $ do
-  -- The permission, at the level a player sees it: the mana is spent and the
-  -- pool is one unit shorter. Payability is asserted beside it, because
-  -- Parun.Engine.Mana keeps `canPay`'s Hall condition and `spend`'s exact search
-  -- in agreement through one `serves`, and a supply rewrite applied to only one
-  -- of them would offer a cast it then could not pay.
-  Spec.it s "CR 609.4b white mana pays a {U} cost" $ do
-    dawn <- S.printingOf s registry "Celestial Dawn"
-    let (with, without) = ManaSourceSpec.dawnBoards dawn [ManaSourceSpec.plainOf (ManaType.Colored Color.White)]
-        blue = ManaSourceSpec.oneSymbol (ManaSymbol.OfType (ManaType.Colored Color.Blue))
-    Spec.assertBool s (ManaSourceSpec.payable S.alice blue with) "under Celestial Dawn the {U} cost is payable"
-    Spec.assertBool s (not (ManaSourceSpec.payable S.alice blue without)) "and without it the same white mana cannot"
-    let (paid, after) = S.runPureWith S.identityAnswer with (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice blue)
-    Spec.assertBool s paid "the payment goes through, not merely the gate"
-    Spec.assertEqWith s "and it spent the white unit" (ManaSpec.poolUnits after) []
-
-  -- The half that makes the issue rules-correctness rather than a gap: before
-  -- this, alice's red mana paid a {R} cost, which the card forbids. The generic
-  -- leg is the control -- "other mana" is still mana, so {1} is still payable --
-  -- and the seated unit's own type is asserted so the case cannot pass by having
-  -- seated white mana after all.
-  Spec.it s "CR 609.4b non-white mana is spendable only as colorless" $ do
-    dawn <- S.printingOf s registry "Celestial Dawn"
-    let red = ManaSourceSpec.plainOf (ManaType.Colored Color.Red)
-        (with, without) = ManaSourceSpec.dawnBoards dawn [red]
-        redCost = ManaSourceSpec.oneSymbol (ManaSymbol.OfType (ManaType.Colored Color.Red))
-        colorless = ManaSourceSpec.oneSymbol (ManaSymbol.OfType ManaType.Colorless)
-    Spec.assertEqWith s "the seated unit really is red" (ManaSpec.poolUnits with) [red]
-    Spec.assertBool s (not (ManaSourceSpec.payable S.alice redCost with)) "under Celestial Dawn the {R} cost is not payable"
-    Spec.assertBool s (ManaSourceSpec.payable S.alice redCost without) "and without it the same mana pays it"
-    Spec.assertBool s (ManaSourceSpec.payable S.alice colorless with) "the same red mana pays {C}, which is what it may be spent as"
-    Spec.assertBool s (ManaSourceSpec.payable S.alice (ManaSourceSpec.oneSymbol (ManaSymbol.Generic 1)) with) "and {1}, which CR 107.4b lets any mana pay"
-    let (paid, _) = S.runPureWith S.identityAnswer with (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice redCost)
-    Spec.assertBool s (not paid) "the payment fails too, not only the gate"
-
-  -- CR 609.4b's wording is "mana of any COLOR", which is CR 106.1a's five and not
-  -- CR 106.1b's six. The white mana that pays any coloured cost still cannot pay
-  -- CR 107.4c's {C}.
-  Spec.it s "CR 106.1a any COLOR is five types, so white mana still cannot pay {C}" $ do
-    dawn <- S.printingOf s registry "Celestial Dawn"
-    let (with, _) = ManaSourceSpec.dawnBoards dawn [ManaSourceSpec.plainOf (ManaType.Colored Color.White)]
-        colorless = ManaSourceSpec.oneSymbol (ManaSymbol.OfType ManaType.Colorless)
-        green = ManaSourceSpec.oneSymbol (ManaSymbol.OfType (ManaType.Colored Color.Green))
-    Spec.assertBool s (ManaSourceSpec.payable S.alice green with) "the fifth colour is payable"
-    Spec.assertBool s (not (ManaSourceSpec.payable S.alice colorless with)) "and {C} is not"
-
-  -- CR 107.4h: the {S} symbol constrains where a mana came from, and CR 609.4b
-  -- speaks only of types and colors. So the clause widens what a mana may be
-  -- spent AS without making a nonsnow mana snow.
-  Spec.it s "CR 107.4h the clause does not make a nonsnow white mana pay {S}" $ do
-    dawn <- S.printingOf s registry "Celestial Dawn"
-    let snowWhite = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.White, ManaUnit.tags = Set.singleton (ProductionTag.Supertype Supertype.Snow), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
-        (plainBoard, _) = ManaSourceSpec.dawnBoards dawn [ManaSourceSpec.plainOf (ManaType.Colored Color.White)]
-        (snowBoard, _) = ManaSourceSpec.dawnBoards dawn [snowWhite]
-    Spec.assertBool s (not (ManaSourceSpec.payable S.alice snowCost plainBoard)) "the nonsnow white mana does not pay {S}"
-    Spec.assertBool s (ManaSourceSpec.payable S.alice snowCost snowBoard) "and the snow one does, so the tags rode through"
-
-  -- CR 613.11 through the carrier's PlayerScope.Related You: "you may spend" is one
-  -- player's permission, and a rewrite applied to the table would be invisible on
-  -- a one-seat board. Bob's board is alice's with the pool seated under him
-  -- instead, so the two differ only in whose mana it is.
-  Spec.it s "CR 613.11 only Celestial Dawn's controller spends mana that way" $ do
-    dawn <- S.printingOf s registry "Celestial Dawn"
-    let red = ManaSourceSpec.plainOf (ManaType.Colored Color.Red)
-        white = ManaSourceSpec.plainOf (ManaType.Colored Color.White)
-        seat pid units = snd (S.addPermanent dawn S.alice (Mana.setPool pid (Mana.Type.MkMana units) (Setup.emptyGame S.bothPlayers)))
-        redCost = ManaSourceSpec.oneSymbol (ManaSymbol.OfType (ManaType.Colored Color.Red))
-        blue = ManaSourceSpec.oneSymbol (ManaSymbol.OfType (ManaType.Colored Color.Blue))
-    Spec.assertBool s (ManaSourceSpec.payable S.bob redCost (seat S.bob [red])) "bob's red mana still pays {R}"
-    Spec.assertBool s (not (ManaSourceSpec.payable S.alice redCost (seat S.alice [red]))) "where alice's does not"
-    Spec.assertBool s (not (ManaSourceSpec.payable S.bob blue (seat S.bob [white]))) "and bob's white mana does not pay {U}"
-    Spec.assertBool s (ManaSourceSpec.payable S.alice blue (seat S.alice [white])) "where alice's does"
-
-  -- CR 613.11 covers every cost this player pays, not only a spell's. Nothing in
-  -- Parun.Engine.Activate threads the clause -- the rewrite is read off the board
-  -- inside the payability and payment funnels -- so an activation is covered by
-  -- construction, and this is the case that says so rather than the PR body.
-  -- Nessian Asp's monstrosity costs {6}{G}, which seven white mana pay only under
-  -- the enchantment.
-  Spec.it s "CR 613.11 the clause reaches an activated ability's cost" $ do
-    dawn <- S.printingOf s registry "Celestial Dawn"
-    asp <- S.printingOf s registry "Nessian Asp"
-    let seated = Mana.setPool S.alice (Mana.Type.MkMana (replicate 7 (ManaSourceSpec.plainOf (ManaType.Colored Color.White)))) (Setup.emptyGame S.bothPlayers)
-        (aspId, without) = S.addPermanent asp S.alice seated
-        with = snd (S.addPermanent dawn S.alice without)
-        canActivate gs = any (\ability -> Activatable.activatable S.alice aspId ability gs) (Activatable.abilitiesFor aspId gs)
-    Spec.assertBool s (canActivate with) "under Celestial Dawn seven white mana pay the {6}{G}"
-    Spec.assertBool s (not (canActivate without)) "and without it the same seven cannot"
-
-  -- The BOARD side of the same question. Parun.Engine.Mana models an untapped
-  -- source as a supply of what it could produce, on a path that never touches the
-  -- pool, so a rewrite applied to the pool alone answers this one wrongly -- and
-  -- the symptom would be a cast offered and then unpayable. Celestial Dawn's own
-  -- first clause supplies the fixture: alice's Forest is a Plains and taps for
-  -- white.
-  Spec.it s "CR 609.4b an untapped land alice controls pays a {U} cost too" $ do
-    dawn <- S.printingOf s registry "Celestial Dawn"
-    forest <- S.printingOf s registry "Forest"
-    let land = S.landsInPlay forest 1
-        with = snd (S.addPermanent dawn S.alice land)
-        blue = ManaSourceSpec.oneSymbol (ManaSymbol.OfType (ManaType.Colored Color.Blue))
-    Spec.assertBool s (ManaSourceSpec.payable S.alice blue with) "the Forest-turned-Plains pays {U}"
-    Spec.assertBool s (not (ManaSourceSpec.payable S.alice blue land)) "and without the enchantment it pays neither {U} nor, being a Forest, white"
-    let (paid, after) = S.runPureWith S.identityAnswer with (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice blue)
-    Spec.assertBool s paid "and the payment really taps it"
-    Spec.assertEqWith s "with nothing left floating" (ManaSpec.poolSize S.alice after) 0
 
 ruinousPowersSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 ruinousPowersSpec s = Spec.describe s "The Ruinous Powers" $ do
@@ -206,47 +72,8 @@ ruinousPowersSpec s = Spec.describe s "The Ruinous Powers" $ do
     Spec.assertEqWith s "{R} pays {C} under any type" (spentUnder ManaSpending.AnyType ManaType.Colorless (ManaType.Colored Color.Red)) (Just (Mana.Type.MkMana []))
     Spec.assertEqWith s "{C} does not pay {U} as produced" (spentUnder ManaSpending.AsProduced (ManaType.Colored Color.Blue) ManaType.Colorless) Nothing
 
--- CR 609.4b's non-"only" clause ADDS a way to spend the mana rather than
--- replacing what it is. Sunglasses of Urza ({3} Artifact, "You may spend white
--- mana as though it were red mana.") names red and not white, so the two readings
--- diverge: a replace reading would stop white mana paying {W}.
---
--- Celestial Dawn's permission cannot tell them apart, since "any color" contains
--- white; these cases are what prove Parun.Engine.Mana.spendableAs keeps the
--- mana's own type.
-sunglassesOfUrzaSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-sunglassesOfUrzaSpec s registry = Spec.describe s "Sunglasses of Urza" $ do
-  -- Two Plains and Deflecting Palm's {R}{W}: one white mana is spent as red and
-  -- the other as itself. The board side, through the untapped lands' supply. An
-  -- instant, so the cast is not gated on the empty game's step.
-  Spec.it s "CR 609.4b two Plains cast a {R}{W} spell, white paying both {R} and {W}" $ do
-    sunglasses <- S.printingOf s registry "Sunglasses of Urza"
-    plains <- S.printingOf s registry "Plains"
-    palm <- S.printingOf s registry "Deflecting Palm"
-    let (spell, without) = S.addHandCard palm S.alice (S.landsInPlay plains 2)
-        with = snd (S.addPermanent sunglasses S.alice without)
-        after = S.runPure S.identityAnswer with (S.cast S.alice spell)
-    Spec.assertEqWith s "under Sunglasses of Urza the two Plains cast Deflecting Palm" (length (TurnRegisters.stack (GameState.turn after)), Game.zoneMembers Zone.Hand S.alice after) (1, [])
-    Spec.assertEqWith s "and both Plains tapped for it" (S.tappedCount S.alice after) 2
-    Spec.assertBool s (not (S.castable S.alice spell without)) "and without it the same Plains cannot pay {R}"
-
-  -- The pool side, one symbol at a time. {U} is the control: the clause names red
-  -- only, so white mana is not spendable as any other colour.
-  Spec.it s "CR 609.4b a white mana still pays {W}, and also {R} but not {U}" $ do
-    sunglasses <- S.printingOf s registry "Sunglasses of Urza"
-    let (with, without) = ManaSourceSpec.dawnBoards sunglasses [ManaSourceSpec.plainOf (ManaType.Colored Color.White)]
-        white = ManaSourceSpec.oneSymbol (ManaSymbol.OfType (ManaType.Colored Color.White))
-        red = ManaSourceSpec.oneSymbol (ManaSymbol.OfType (ManaType.Colored Color.Red))
-        blue = ManaSourceSpec.oneSymbol (ManaSymbol.OfType (ManaType.Colored Color.Blue))
-        (paid, after) = S.runPureWith S.identityAnswer with (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice white)
-    Spec.assertBool s paid "under Sunglasses of Urza the white mana pays {W}"
-    Spec.assertEqWith s "and it spent the white unit" (ManaSpec.poolUnits after) []
-    Spec.assertBool s (ManaSourceSpec.payable S.alice red with) "the same white mana pays {R}"
-    Spec.assertBool s (not (ManaSourceSpec.payable S.alice red without)) "which it cannot without the artifact"
-    Spec.assertBool s (not (ManaSourceSpec.payable S.alice blue with)) "and it still cannot pay {U}"
-
 -- Icehide Golem's whole printed cost. Restated rather than read off the card,
--- for the reason javelinCost gives; Parun.CardsSpec pins it against
+-- as a literal cost keeps the assertions saying what they mean; Parun.CardsSpec pins it against
 -- data/cards/icehide-golem.json.
 snowCost :: ManaCost.ManaCost
 snowCost = ManaCost.MkManaCost [ManaSymbol.Snow]
@@ -278,60 +105,10 @@ basicRed =
 -- 106.3). Effects that reduce the amount of generic mana you pay don't affect
 -- {S} costs. ... Snow is neither a color nor a type of mana."
 --
--- Icehide Golem's entire content is that cost -- its oracle text is nothing but
--- the reminder text for it -- so every test here is about the symbol. The pair
--- that carries the rule is the first two: the same card cast off the same
--- {R}-producing Mountain, differing only in CR 205.4g's supertype.
-snowSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-snowSpec s registry = Spec.describe s "Snow" $ do
-  -- The negative half, and it must fail for the RIGHT reason: the board is a
-  -- mana source, it is untapped, and it produces exactly the red mana the snow
-  -- one does. CR 205.4g's supertype is the only difference, and CR 107.4h asks
-  -- for nothing else.
-  Spec.it s "CR 107.4h an ordinary Mountain's mana does not pay {S}" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    icehideGolem <- S.printingOf s registry "Icehide Golem"
-    let board = S.landsInPlay mountain 1
-        (g, spellId) = S.handOne icehideGolem board
-    Spec.assertBool s (not (null (Mana.manaSources Cost.manaActivations S.alice board))) "the Mountain IS a mana source"
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [redSymbol]) board) "and it pays {R}"
-    Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice snowCost board)) "but it does not pay {S}"
-    Spec.assertBool s (not (S.castable S.alice spellId g)) "so the Golem cannot be cast"
-
-  -- CR 107.4h's second sentence, from the other end: "Effects that reduce the
-  -- amount of generic mana you pay don't affect {S} costs." An {S} that were
-  -- Generic 1 would be paid by any one mana, so a board that pays {1} six times
-  -- over and still cannot pay {S} is what says the two are different symbols.
-  Spec.it s "CR 107.4h {S} is not generic: no number of nonsnow Mountains pays it" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    let board = S.landsInPlay mountain 6
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [ManaSymbol.Generic 6]) board) "six Mountains pay {6}"
-    Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice snowCost board)) "and none of them pays {S}"
-
-  -- The tag narrows nothing ELSE. CR 107.4h's last sentence -- "Snow is neither
-  -- a color nor a type of mana" -- cuts both ways: a Snow-Covered Mountain's
-  -- mana is red mana, so Skred's {R} is paid by it exactly as a Mountain's is.
-  Spec.it s "CR 107.4h a snow source's mana is still its own type, and pays {R}" $ do
-    snowMountain <- S.printingOf s registry "Snow-Covered Mountain"
-    Spec.assertBool
-      s
-      (Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [redSymbol]) (S.landsInPlay snowMountain 1))
-      "a Snow-Covered Mountain pays {R}"
-
-  -- CR 106.3: "If mana is produced by an ability, the source of that mana is the
-  -- source of that ability." The tag is on the MANA, put there when it was
-  -- produced -- which is why this is asked of the pool and not of the land.
-  Spec.it s "CR 106.3 the mana a Snow-Covered Mountain adds is tagged snow; a Mountain's is not" $ do
-    snowMountain <- S.printingOf s registry "Snow-Covered Mountain"
-    mountain <- S.printingOf s registry "Mountain"
-    let tapFirst land =
-          let board = S.landsInPlay land 1
-           in case Game.zoneMembers Zone.Battlefield S.alice board of
-                [] -> []
-                oid : _ -> ManaSpec.poolUnits (S.runPure S.identityAnswer board (S.tapForMana oid))
-    Spec.assertEqWith s "the snow one" (tapFirst snowMountain) [snowRed]
-    Spec.assertEqWith s "the plain one" (tapFirst mountain) [basicRed]
-
+-- The gameplay cases are scenarios (data/scenarios/mana-symbol); this is the
+-- unit call on `Mana.spend`.
+snowSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
+snowSpec s = Spec.describe s "Snow" $ do
   -- The assignment, not merely the count. Both units are red and only one is
   -- snow, so a payment that took the head of the pool would be right half the
   -- time -- hence both orders.
@@ -346,17 +123,6 @@ snowSpec s registry = Spec.describe s "Snow" $ do
       "snow last"
       (Mana.spend [] ManaSpending.AsProduced 0 snowCost (Mana.Type.MkMana [basicRed, snowRed]))
       (Just (Mana.Type.MkMana [basicRed], 0))
-
-  -- CR 202.2d's colour-granting list names the hybrid and Phyrexian symbols and
-  -- not this one, because of CR 107.4h's last sentence: "Snow is neither a color
-  -- nor a type of mana." So a card whose whole mana cost is {S} is colorless (CR
-  -- 202.2b) -- the sibling of the scenario "CR 107.4e a monocolored hybrid
-  -- symbol is its coloured half, and only that" (data/scenarios/mana-symbol),
-  -- which is the same read taken of a symbol that DOES grant one.
-  Spec.it s "CR 202.2b Icehide Golem is colorless: its {S} grants no colour" $ do
-    icehideGolem <- S.printingOf s registry "Icehide Golem"
-    let (oid, gs) = S.addPermanent icehideGolem S.alice (Setup.emptyGame S.bothPlayers)
-    Spec.assertEqWith s "colorless" (Projection.colorsOf oid gs) Set.empty
 
 -- One colorless mana carrying no production tag: what CR 106.11 turns an "add
 -- {S}" into when the source is not snow, and the unit every assertion below
@@ -440,7 +206,7 @@ redSymbol = ManaSymbol.OfType (ManaType.Colored Color.Red)
 -- CR 107.4e: "A hybrid symbol such as {W/U} can be paid with either white or blue
 -- mana." Its example is exactly this shape: "{G/W}{G/W} can be paid by spending
 -- {G}{G}, {G}{W}, or {W}{W}."
-hybridSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+hybridSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 hybridSpec s registry = Spec.describe s "Hybrid" $ do
   Spec.it s "CR 107.4e one {R/G} is payable from either half, and from neither otherwise" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -451,41 +217,6 @@ hybridSpec s registry = Spec.describe s "Hybrid" $ do
     Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice cost (mixedLands mountain forest 0 1)) "a Forest pays it"
     Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice cost (S.landsInPlay island 1))) "an Island does not"
     Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice cost (S.landsInPlay mountain 0))) "and nothing does not"
-
-  -- THE case a greedy left-to-right match gets wrong, and the reason
-  -- Mana.spendDemands searches instead of folding. One Mountain and one
-  -- Forest pay {R/G}{R} only if the hybrid takes the GREEN; handing it the
-  -- red first strands the {R} with a Forest still untapped.
-  Spec.it s "CR 107.4e {R/G}{R} off one Mountain and one Forest: the hybrid must take the GREEN" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    forest <- S.printingOf s registry "Forest"
-    let cost = ManaCost.MkManaCost [redGreen, redSymbol]
-        gs = mixedLands mountain forest 1 1
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice cost gs) "canPay says yes"
-    let (paid, after) = S.runPureWith S.identityAnswer gs (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice cost)
-    Spec.assertBool s paid "and it really is paid"
-    Spec.assertEqWith s "both lands tapped" (S.tappedCount S.alice after) 2
-    Spec.assertEqWith s "nothing left floating" (ManaSpec.poolSize S.alice after) 0
-
-  -- The twin: the same cost with no red anywhere is unpayable, so the case
-  -- above is not "hybrids always succeed".
-  Spec.it s "CR 107.4e {R/G}{R} off two Forests is unpayable -- the {R} has no source" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    forest <- S.printingOf s registry "Forest"
-    let cost = ManaCost.MkManaCost [redGreen, redSymbol]
-        gs = mixedLands mountain forest 0 2
-    Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice cost gs)) "canPay says no"
-    Spec.assertBool s (not (fst (S.runPureWith S.identityAnswer gs (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice cost)))) "and paying fails"
-    Spec.assertEqWith s "two {R/G} alone WOULD be payable from them" (Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [redGreen, redGreen]) gs) True
-
-  Spec.it s "CR 107.4e a hybrid symbol is ALL of its component colours" $ do
-    burningTreeEmissary <- S.printingOf s registry "Burning-Tree Emissary"
-    let (oid, gs) = S.addPermanent burningTreeEmissary S.alice (Setup.emptyGame S.bothPlayers)
-    Spec.assertEqWith
-      s
-      "red AND green, not one or the other"
-      (Projection.colorsOf oid gs)
-      (Set.fromList [Color.Red, Color.Green])
 
 greenMana, blueMana :: ManaType.ManaType
 greenMana = ManaType.Colored Color.Green
@@ -512,64 +243,14 @@ halfAnnouncements responses =
 twoOrRed :: ManaSymbol.ManaSymbol
 twoOrRed = ManaSymbol.MonocoloredHybrid (ManaType.Colored Color.Red)
 
--- Flame Javelin's printed cost. Restated rather than read off the card so that
--- the payment assertions below say what they mean; CardSpec is what pins this
--- against data/cards/flame-javelin.json.
-javelinCost :: ManaCost.ManaCost
-javelinCost = ManaCost.MkManaCost [twoOrRed, twoOrRed, twoOrRed]
-
 -- CR 107.4e's other half: "a monocolored hybrid symbol such as {2/B} can be paid
 -- with either one black mana or two mana of any type."
 --
 -- Flame Javelin ({2/R}{2/R}{2/R}) throughout, because the symbol only becomes
 -- interesting in bulk: one of them is barely distinguishable from {R}, three of
 -- them span {R}{R}{R} to {6}.
-monocoloredHybridSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-monocoloredHybridSpec s registry = Spec.describe s "MonocoloredHybrid" $ do
-  let -- How many objects the stack holds after alice tries to cast the Javelin
-      -- with `gs` already on the battlefield: 1 when the cost was paid, 0 when
-      -- CR 601.2h rolled the whole attempt back.
-      castsOff javelin gs =
-        let (g, spellId) = S.handOne javelin gs
-         in length (TurnRegisters.stack (GameState.turn (snd (Engine.runGamePure S.identityAnswer g (S.cast S.alice spellId)))))
-
-  Spec.it s "CR 107.4e one {2/R} takes one Mountain OR two Islands, and one Island is not enough" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    island <- S.printingOf s registry "Island"
-    let cost = ManaCost.MkManaCost [twoOrRed]
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice cost (S.landsInPlay mountain 1)) "one Mountain pays it"
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice cost (S.landsInPlay island 2)) "two Islands pay it"
-    Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice cost (S.landsInPlay island 1))) "one Island does not"
-    Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice cost (S.landsInPlay island 0))) "and nothing does not"
-
-  -- The coloured route, end to end. Three lands for three symbols is the
-  -- reading a payment path that charged every symbol one mana would also
-  -- get right, so this is the control the cases below discriminate
-  -- against -- and the tap count is what says the route was really taken:
-  -- six Mountains would still be three taps, because Cost.payMana stops
-  -- as soon as the cost is payable.
-  Spec.it s "CR 107.4e whole card: Flame Javelin casts off three Mountains, {R} per symbol" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    flameJavelin <- S.printingOf s registry "Flame Javelin"
-    let gs = S.landsInPlay mountain 3
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice javelinCost gs) "canPay says yes"
-    Spec.assertEqWith s "and it casts" (castsOff flameJavelin gs) 1
-    let (paid, after) = S.runPureWith S.identityAnswer (S.landsInPlay mountain 6) (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice javelinCost)
-    Spec.assertBool s paid "six Mountains pay it too"
-    Spec.assertEqWith s "and only three of them are tapped" (S.tappedCount S.alice after) 3
-    Spec.assertEqWith s "with nothing left floating" (ManaSpec.poolSize S.alice after) 0
-
-  -- THE discriminating negative. Five Islands is one short of the {6} the
-  -- all-generic route needs, and a payment path that charged one mana per
-  -- {2/R} would call three of them sufficient, let alone five.
-  Spec.it s "CR 107.4e five Islands cannot cast Flame Javelin -- {6} is one mana away" $ do
-    island <- S.printingOf s registry "Island"
-    flameJavelin <- S.printingOf s registry "Flame Javelin"
-    let gs = S.landsInPlay island 5
-    Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice javelinCost gs)) "canPay says no"
-    Spec.assertEqWith s "and it does not cast" (castsOff flameJavelin gs) 0
-    Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice javelinCost (S.landsInPlay island 3))) "three Islands are nowhere near"
-
+monocoloredHybridSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
+monocoloredHybridSpec s = Spec.describe s "MonocoloredHybrid" $ do
   -- What CR 118.13a's announcement leaves behind. Both halves are payable
   -- out of this pool and they leave DIFFERENT pools behind, so the choice
   -- is observable and `spend` makes it: it takes the fewest units. No gameplay
@@ -586,84 +267,8 @@ monocoloredHybridSpec s registry = Spec.describe s "MonocoloredHybrid" $ do
           (Mana.spend [] ManaSpending.AsProduced 0 (ManaCost.MkManaCost [twoOrRed]) (Mana.Type.MkMana [red, colorless, colorless]))
           (Just (Mana.Type.MkMana [colorless, colorless], 0))
 
-  -- CR 601.2b: "If a cost that will be paid as the spell is being cast
-  -- includes hybrid mana symbols, the player announces the nonhybrid
-  -- equivalent cost they intend to pay." CR 118.13a places that as the
-  -- controller PROPOSES the spell.
-  --
-  -- THE proving pair, and both legs are needed: SIX Mountains, so either
-  -- route is payable and "the Javelin was cast" is true under both. What
-  -- discriminates is the mana actually SPENT -- three taps against six.
-  Spec.it s "CR 118.13a Flame Javelin announced as {R}{R}{R} spends three of six Mountains" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    flameJavelin <- S.printingOf s registry "Flame Javelin"
-    let (gs, spellId) = S.handOne flameJavelin (S.landsInPlay mountain 6)
-        (asked, resolved) = castAndResolve (announcesHybrid HybridPayment.PaysTyped) gs spellId
-    Spec.assertEqWith s "one announcement per symbol, all coloured" (hybridAnnouncements asked) (replicate 3 HybridPayment.PaysTyped)
-    Spec.assertEqWith s "the Javelin resolved" (length (TurnRegisters.stack (GameState.turn resolved))) 0
-    Spec.assertEqWith s "three Mountains paid for it" (S.tappedCount S.alice resolved) 3
-    Spec.assertEqWith s "with nothing left floating" (ManaSpec.poolSize S.alice resolved) 0
-
-  Spec.it s "CR 118.13a the same Javelin announced as {6} spends all six" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    flameJavelin <- S.printingOf s registry "Flame Javelin"
-    let (gs, spellId) = S.handOne flameJavelin (S.landsInPlay mountain 6)
-        (asked, resolved) = castAndResolve (announcesHybrid HybridPayment.PaysGeneric) gs spellId
-    Spec.assertEqWith s "one announcement per symbol, all generic" (hybridAnnouncements asked) (replicate 3 HybridPayment.PaysGeneric)
-    Spec.assertEqWith s "the Javelin resolved" (length (TurnRegisters.stack (GameState.turn resolved))) 0
-    Spec.assertEqWith s "all six Mountains paid for it" (S.tappedCount S.alice resolved) 6
-    Spec.assertEqWith s "with nothing left floating" (ManaSpec.poolSize S.alice resolved) 0
-
-  -- CR 601.2f's reduction meeting CR 601.2b's announcement, which is Flame
-  -- Javelin's own ruling: "a generic cost reduction applies to a
-  -- monocolored hybrid spell only if you've chosen a method of paying for
-  -- it that includes generic mana." Baral, Chief of Compliance is the
-  -- reducer -- "Instant and sorcery spells you cast cost {1} less to
-  -- cast" -- and Flame Javelin is an Instant.
-  --
-  -- The announcement is what makes the ruling expressible: CR 118.7a's
-  -- reduction comes off the GENERIC component, and a symbol still spelled
-  -- {2/R} has none. Announced as {2}{2}{2} it is {6}, which Baral takes to
-  -- {5}; announced as {R}{R}{R} there is nothing generic for Baral to
-  -- bite, and the ruling says so.
-  Spec.it s "CR 118.7a Baral takes the announced {6} to {5}, and leaves {R}{R}{R} alone" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    baral <- S.printingOf s registry "Baral, Chief of Compliance"
-    flameJavelin <- S.printingOf s registry "Flame Javelin"
-    let (_, board) = S.addPermanent baral S.alice (S.landsInPlay mountain 6)
-        (gs, spellId) = S.handOne flameJavelin board
-        (askedGeneric, afterGeneric) = castAndResolve (announcesHybrid HybridPayment.PaysGeneric) gs spellId
-        (askedTyped, afterTyped) = castAndResolve (announcesHybrid HybridPayment.PaysTyped) gs spellId
-    Spec.assertEqWith s "the generic route was announced three times" (hybridAnnouncements askedGeneric) (replicate 3 HybridPayment.PaysGeneric)
-    Spec.assertEqWith s "and cost FIVE Mountains, not six" (S.tappedCount S.alice afterGeneric) 5
-    Spec.assertEqWith s "the coloured route was announced three times" (hybridAnnouncements askedTyped) (replicate 3 HybridPayment.PaysTyped)
-    Spec.assertEqWith s "and still cost three -- Baral has nothing generic to reduce" (S.tappedCount S.alice afterTyped) 3
-    Spec.assertEqWith s "both resolved" (length (TurnRegisters.stack (GameState.turn afterGeneric)), length (TurnRegisters.stack (GameState.turn afterTyped))) (0, 0)
-
-  -- The elision, both directions. Where only ONE route is payable there is
-  -- nothing to ask, and the interpreter asking for the other route does
-  -- not get it -- CR 601.2b's "previously made choices ... may restrict
-  -- the player's options" arriving as a board that offers one option.
-  Spec.it s "CR 118.13a six Islands offer no coloured route, so nothing is asked" $ do
-    island <- S.printingOf s registry "Island"
-    flameJavelin <- S.printingOf s registry "Flame Javelin"
-    let (gs, spellId) = S.handOne flameJavelin (S.landsInPlay island 6)
-        (asked, resolved) = castAndResolve (announcesHybrid HybridPayment.PaysTyped) gs spellId
-    Spec.assertEqWith s "no choice existed, so none was asked" (hybridAnnouncements asked) []
-    Spec.assertEqWith s "the Javelin resolved" (length (TurnRegisters.stack (GameState.turn resolved))) 0
-    Spec.assertEqWith s "off all six Islands" (S.tappedCount S.alice resolved) 6
-
-  Spec.it s "CR 118.13a three Mountains cannot afford any {2} half, so nothing is asked" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    flameJavelin <- S.printingOf s registry "Flame Javelin"
-    let (gs, spellId) = S.handOne flameJavelin (S.landsInPlay mountain 3)
-        (asked, resolved) = castAndResolve (announcesHybrid HybridPayment.PaysGeneric) gs spellId
-    Spec.assertEqWith s "no choice existed, so none was asked" (hybridAnnouncements asked) []
-    Spec.assertEqWith s "the Javelin resolved" (length (TurnRegisters.stack (GameState.turn resolved))) 0
-    Spec.assertEqWith s "off all three Mountains" (S.tappedCount S.alice resolved) 3
-
 -- Mutagenic Growth's printed cost. Restated rather than read off the card, for
--- the reason javelinCost gives; CardSpec pins it against
+-- as a literal cost keeps the assertions saying what they mean; CardSpec pins it against
 -- data/cards/mutagenic-growth.json.
 phyrexianCost :: ManaCost.ManaCost
 phyrexianCost = ManaCost.MkManaCost [ManaSymbol.Phyrexian Color.Green]
@@ -678,27 +283,6 @@ announces way p = case p of
   Prompt.AnnouncePhyrexianPayment _ _ _ _ offers ->
     if elem way (NonEmpty.toList offers) then way else NonEmpty.head offers
   _ -> S.identityAnswer p
-
--- The `announces` shape for CR 107.4e's monocolored hybrid: answers
--- Prompt.AnnounceHybridPayment with `way` whenever it is on offer, and defers
--- everything else to S.identityAnswer. The "whenever it is on offer" is what
--- makes the elision cases discriminating -- an interpreter asking for a route the
--- board does not offer must not get it.
-announcesHybrid :: HybridPayment.HybridPayment -> Prompt.Prompt r -> r
-announcesHybrid way p = case p of
-  Prompt.AnnounceHybridPayment _ _ _ _ offers ->
-    if elem way (NonEmpty.toList offers) then way else NonEmpty.head offers
-  _ -> S.identityAnswer p
-
--- Every monocolored hybrid announcement the engine asked for, in the order it
--- asked -- CR 601.2b's "for each of those symbols", so the LENGTH is how many of
--- a cost's {2/X} symbols were a real choice and how many were forced.
-hybridAnnouncements :: [Response.Response] -> [HybridPayment.HybridPayment]
-hybridAnnouncements responses =
-  let announcement r = case r of
-        Response.AnnouncedHybridPayment way -> Just way
-        _ -> Nothing
-   in Maybe.mapMaybe announcement responses
 
 -- Every announcement the engine asked for, in the order it asked -- which is CR
 -- 601.2b's "for each of those symbols", so the LENGTH is how many of a cost's
@@ -948,142 +532,6 @@ phyrexianTollSpec s registry = Spec.describe s "SyntheticPhyrexianToll" $ do
     Spec.assertEqWith s "and 4 life paid the whole cost" (S.lifeOf S.alice resolved) (Just 1)
     Spec.assertEqWith s "the Toll resolved" (length (TurnRegisters.stack (GameState.turn resolved))) 0
 
--- CR 107.4f's second half: "There are also ten hybrid Phyrexian mana symbols. A
--- hybrid Phyrexian mana symbol represents a cost that can be paid with one mana
--- of either of its component colors or by paying 2 life. A hybrid Phyrexian mana
--- symbol is both of its component colors."
---
--- Tamiyo, Compleated Sage ({2}{G}{G/U/P}{U} Legendary Planeswalker) is the
--- producer, and the pool's only kind: every printed hybrid Phyrexian symbol is on
--- one of the four compleated planeswalkers (Scryfall `mana:{G/U/P}` and its nine
--- siblings, 2026-08-20 -- Ajani, Sleeper Agent, Lukka, Bound to Ruin and Nahiri,
--- the Unforgiving are the other three, and any of them would refute a claim that
--- this symbol reaches some other card type).
---
--- THREE WAYS, so two prompts: Prompt.AnnouncePhyrexianPayment settles mana
--- against life and Prompt.AnnounceHybridHalf then settles which colour, each
--- elided where the board leaves one answer. The pair is what
--- Parun.Engine.Mana.announce's HybridPhyrexian arm builds; before it existed the
--- symbol would have ridden that function's `other` catch-all straight into
--- Parun.Engine.Cost.payMana and been resolved by the least-life rule with no
--- prompt at all -- the behaviour #361 removed for the monocoloured symbol.
---
--- The loyalty assertions are CR 702.150a's compleated, which is why this group
--- and not a spec of its own carries them: the keyword reads what CR 601.2b
--- announced about this symbol, so the two rules are only observable together.
-tamiyoSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-tamiyoSpec s registry = Spec.describe s "Tamiyo, Compleated Sage" $ do
-  -- The blue half, on the board that admits it: two Islands pay the {U} and the
-  -- symbol, and the three Forests cover {G} and the {2}. Same total, other
-  -- colour -- which is what makes the half a choice rather than a label.
-  Spec.it s "CR 107.4f the OTHER component colour pays it just as well" $ do
-    forest <- S.printingOf s registry "Forest"
-    island <- S.printingOf s registry "Island"
-    tamiyo <- S.printingOf s registry "Tamiyo, Compleated Sage"
-    let (gs, tamiyoId) = S.handOne tamiyo (mixedLands forest island 3 2)
-        (asked, resolved) = castAndResolve (announcesBoth PhyrexianPayment.PaysMana blueMana) gs tamiyoId
-    Spec.assertEqWith s "the blue half was announced" (halfAnnouncements asked) [blueMana]
-    Spec.assertEqWith s "CR 702.150a: still no life, still 5" (S.counterOf CounterKind.Loyalty (tamiyoOn resolved) resolved) 5
-    Spec.assertEqWith s "five lands again" (S.tappedCount S.alice resolved) 5
-    Spec.assertEqWith s "and no life" (S.lifeOf S.alice resolved) (Just 20)
-
-  -- The elision, and it DISCRIMINATES: one Forest and four Islands leave the
-  -- green half unpayable -- {G} takes the Forest and there is no second one --
-  -- so the half prompt is not raised at all and the blue half is forced. An
-  -- offer built from the printed symbol rather than from the board would ask.
-  Spec.it s "CR 601.2b a half the board cannot pay is not offered" $ do
-    forest <- S.printingOf s registry "Forest"
-    island <- S.printingOf s registry "Island"
-    tamiyo <- S.printingOf s registry "Tamiyo, Compleated Sage"
-    let (gs, tamiyoId) = S.handOne tamiyo (mixedLands forest island 1 4)
-        (asked, resolved) = castAndResolve (announcesBoth PhyrexianPayment.PaysMana greenMana) gs tamiyoId
-    Spec.assertEqWith s "no half was a choice, so none was asked" (halfAnnouncements asked) []
-    Spec.assertEqWith s "the cast completed off the blue one anyway" (length (TurnRegisters.stack (GameState.turn resolved))) 0
-    Spec.assertEqWith s "five lands paid it" (S.tappedCount S.alice resolved) 5
-    Spec.assertEqWith s "and no life" (S.lifeOf S.alice resolved) (Just 20)
-
-  -- The other elision: four lands cannot reach {2}{G}{G/U/P}{U} through any
-  -- mana route, so CR 107.4f's life route is forced and neither prompt is
-  -- raised. Rule 702.150a still applies -- the reduction is not a consequence of
-  -- being ASKED.
-  Spec.it s "CR 107.4f/702.150a with no mana route the life route is forced, and still compleats her" $ do
-    forest <- S.printingOf s registry "Forest"
-    island <- S.printingOf s registry "Island"
-    tamiyo <- S.printingOf s registry "Tamiyo, Compleated Sage"
-    let (gs, tamiyoId) = S.handOne tamiyo (mixedLands forest island 2 2)
-        (asked, resolved) = castAndResolve (announcesBoth PhyrexianPayment.PaysMana greenMana) gs tamiyoId
-    Spec.assertEqWith s "CR 702.150a: 3, life having paid the symbol" (S.counterOf CounterKind.Loyalty (tamiyoOn resolved) resolved) 3
-    Spec.assertEqWith s "no route existed, so nothing was asked" (phyrexianAnnouncements asked) []
-    Spec.assertEqWith s "nor about a half" (halfAnnouncements asked) []
-    Spec.assertEqWith s "all four lands paid {2}{G}{U}" (S.tappedCount S.alice resolved) 4
-    Spec.assertEqWith s "and 2 life paid the symbol" (S.lifeOf S.alice resolved) (Just 18)
-
-  -- CR 616.1e: compleated and CR 614.16's multiplier are SIBLINGS on one event,
-  -- not CR 616.1g's nesting -- Tamiyo, Compleated Sage's third Gatherer ruling
-  -- says so outright: "Any other replacement effect that would apply to the
-  -- number of loyalty counters it enters the battlefield with will apply as
-  -- normal." So the controller picks, and the two orders are two boards.
-  --
-  -- ONE prompt, and CR 616.2 is why: on the loop's first pass nothing is pending,
-  -- so neither compleated nor Doubling Season's entry-level row is applicable and
-  -- CR 306.5b's is the lone candidate, applied unprompted. The other two become
-  -- applicable together only once it has placed something.
-  --
-  -- The mana route is the SAME BOARD with one answer different, and is the
-  -- negative that proves rule 702.150a's "chose to pay life": no compleated row
-  -- is minted at all, so the multiplier races nothing and no order is asked. A
-  -- row minted for zero symbols would subtract nothing and still cost the
-  -- controller a prompt the rules do not owe.
-  Spec.it s "CR 616.1e compleated and Doubling Season are ordered against each other" $ do
-    forest <- S.printingOf s registry "Forest"
-    island <- S.printingOf s registry "Island"
-    tamiyo <- S.printingOf s registry "Tamiyo, Compleated Sage"
-    doublingSeason <- S.printingOf s registry "Doubling Season"
-    let (seasonId, board) = S.addPermanent doublingSeason S.alice (mixedLands forest island 3 2)
-        (gs, tamiyoId) = S.handOne tamiyo board
-        (askedFirst, compleatedFirst) = castAndResolveRecording (racesCompleated True seasonId) gs tamiyoId
-        (_, doubledFirst) = castAndResolveRecording (racesCompleated False seasonId) gs tamiyoId
-        (askedMana, manaRoute) = castAndResolveRecording (announcesBoth PhyrexianPayment.PaysMana greenMana) gs tamiyoId
-    Spec.assertEqWith s "CR 702.150a then CR 614.16: 5 less two is 3, doubled is 6" (S.counterOf CounterKind.Loyalty (tamiyoOn compleatedFirst) compleatedFirst) 6
-    Spec.assertEqWith s "CR 614.16 then CR 702.150a: 5 doubled is 10, less two is 8" (S.counterOf CounterKind.Loyalty (tamiyoOn doubledFirst) doubledFirst) 8
-    Spec.assertEqWith s "CR 306.5b's row had no rival on the first pass, so exactly one order was asked" (length (filter wasReplacementChoice askedFirst)) 1
-    Spec.assertEqWith s "the same board paying MANA: rule 702.150a never applies, so 5 doubled is 10" (S.counterOf CounterKind.Loyalty (tamiyoOn manaRoute) manaRoute) 10
-    Spec.assertEqWith s "and nothing raced the multiplier, so no order was asked at all" (length (filter wasReplacementChoice askedMana)) 0
-
--- castAndResolve with the RESOLUTION recorded too. The entry loop runs while the
--- permanent spell resolves (CR 608.3), which is after the transcript
--- castAndResolve keeps has ended, so a CR 616.1 order asked there is invisible to
--- it. AuraSpec records the pair the same way.
-castAndResolveRecording ::
-  (Stack.HasCallStack) =>
-  (forall r. Prompt.Prompt r -> r) ->
-  GameState.GameState ->
-  ObjectId.ObjectId ->
-  ([Response.Response], GameState.GameState)
-castAndResolveRecording answer gs oid =
-  let ((_, resolved), asked) = Replay.record answer gs (S.cast S.alice oid >> Stack.resolveTop)
-   in (asked, resolved)
-
--- Pay the {G/U/P} with life, and answer the CR 616.1e race by SOURCE -- Doubling
--- Season's row names the enchantment, compleated's names Tamiyo -- so the
--- assertion does not rest on the engine's canonical candidate order.
-racesCompleated :: (Stack.HasCallStack) => Bool -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-racesCompleated wantCompleated seasonId p = case p of
-  Prompt.ChooseReplacement _ _ entries ->
-    maybe
-      (error "Parun.ManaSymbolSpec.racesCompleated: no matching row offered")
-      Int.toNaturalSaturating
-      (List.findIndex ((== wantCompleated) . (/= seasonId) . ReplacementEntry.source) entries)
-  _ -> announcesBoth PhyrexianPayment.PaysLife greenMana p
-
--- Was this recorded answer a CR 616.1 ordering choice?
--- Parun.PreventionSpec.wasAskedToReplace as a per-response predicate, so the
--- case above can COUNT the orders asked rather than only notice one.
-wasReplacementChoice :: Response.Response -> Bool
-wasReplacementChoice r = case r of
-  Response.ChoseReplacement _ -> True
-  _ -> False
-
 -- Answers BOTH of a hybrid Phyrexian symbol's announcements -- `way` for
 -- Prompt.AnnouncePhyrexianPayment and `half` for Prompt.AnnounceHybridHalf --
 -- whenever each is on offer, deferring everything else to S.identityAnswer.
@@ -1184,15 +632,6 @@ sigilSpec s registry = Spec.describe s "SyntheticHybridPhyrexianSigil" $ do
 hybridPhyrexianCost :: ManaCost.ManaCost
 hybridPhyrexianCost = ManaCost.MkManaCost [ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian Color.Green Color.Blue)]
 
--- Tamiyo on the battlefield, `dragonOn`'s shape: the permanent the resolved
--- spell became, which is a fresh object and so not the id that was cast.
-tamiyoOn :: GameState.GameState -> ObjectId.ObjectId
-tamiyoOn gs =
-  let isTamiyo oid = fmap Face.name (Game.faceOf oid gs) == Just (CardName.MkCardName $ Text.pack "Tamiyo, Compleated Sage")
-   in case filter isTamiyo (Set.toAscList (GameState.battlefield gs)) of
-        oid : _ -> oid
-        [] -> ObjectId.MkObjectId 0
-
 -- CR 601.2h: "The player pays the total cost." Which mana leaves their pool is
 -- part of that payment, and CR 107.4b makes a generic symbol one of the same
 -- choices, since any type pays it.
@@ -1201,30 +640,8 @@ tamiyoOn gs =
 -- The board has both axes: a Snow-Covered Mountain and a Mountain each add one
 -- red mana and CR 107.4h reads the difference, while CR 106.4's retention --
 -- Shizuko, Caller of Autumn's -- separates two green.
-spendChoiceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-spendChoiceSpec s registry = Spec.describe s "Choosing which mana to spend" $ do
-  -- Gameplay level, and the assertion that can DIFFER is the second payment:
-  -- the pool is two red mana, {R} takes one, and only a pool that still holds
-  -- the snow one pays {S}. Both lands are tapped before the payment, so CR
-  -- 601.2g's window has nothing to offer and the only question asked is which
-  -- mana to spend.
-  Spec.it s "CR 601.2h paying {R} out of a snow and a nonsnow red spends the one the payer names" $ do
-    snowMountain <- S.printingOf s registry "Snow-Covered Mountain"
-    mountain <- S.printingOf s registry "Mountain"
-    let floated = twoRedFloated snowMountain mountain
-        spends :: ManaUnit.ManaUnit -> (forall r. Prompt.Prompt r -> r)
-        spends unit p = case p of
-          Prompt.ChooseManaToSpend {} -> unit
-          _ -> S.identityAnswer p
-        payRed unit = S.runPureWith (spends unit) floated (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice redOnly)
-        thenSnow gs = fst (S.runPureWith S.identityAnswer gs (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice snowCost))
-        (sparedPaid, spared) = payRed basicRed
-        (spentPaid, spent) = payRed snowRed
-    Spec.assertBool s (thenSnow spared) "sparing the snow mana, {S} is still paid out of what is left"
-    Spec.assertBool s (not (thenSnow spent)) "spending it, {S} cannot be paid"
-    Spec.assertBool s (sparedPaid && spentPaid) "both boards paid the {R}"
-    Spec.assertEqWith s "and the pools say which unit went" (ManaSourceSpec.poolOf S.alice spared, ManaSourceSpec.poolOf S.alice spent) ([snowRed], [basicRed])
-
+spendChoiceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spendChoiceSpec s = Spec.describe s "Choosing which mana to spend" $ do
   -- The other axis, same shape: CR 106.4's retention rides one unit, so the
   -- mana the payer spares is the mana CR 500.5's sweep does or does not take.
   Spec.it s "CR 601.2h paying {G} out of a retained and an ordinary green spends the one the payer names" $ do
@@ -1278,15 +695,6 @@ spendChoiceSpec s registry = Spec.describe s "Choosing which mana to spend" $ do
 seededPool :: [ManaUnit.ManaUnit] -> GameState.GameState
 seededPool units = Mana.addMana S.alice units (Setup.emptyGame S.bothPlayers)
 
--- Both lands tapped for their one red each, so the pool holds CR 107.4h's pair
--- as production really makes it.
-twoRedFloated :: Printing.Printing -> Printing.Printing -> GameState.GameState
-twoRedFloated snowMountain mountain =
-  let base = Setup.emptyGame S.bothPlayers
-      (snowId, withSnow) = S.addPermanent snowMountain S.alice base
-      (plainId, withBoth) = S.addPermanent mountain S.alice withSnow
-   in S.runPure S.identityAnswer withBoth (S.tapForMana snowId *> S.tapForMana plainId)
-
 -- Pay `cost` out of `units`, counting the questions asked about which mana goes.
 payCounting :: [ManaUnit.ManaUnit] -> ManaCost.ManaCost -> (Bool, Int)
 payCounting units cost =
@@ -1305,71 +713,6 @@ redOnly = ManaCost.MkManaCost [redSymbol]
 
 greenOnly :: ManaCost.ManaCost
 greenOnly = ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Green)]
-
--- CR 107.4h's THIRD sentence: "The {S} symbol can also be used to refer to mana
--- of any type produced by a snow source spent to pay a cost." A retrospective
--- reading, where the first sentence's is a payability one -- so what it needs is
--- a record of the payment, which is Parun.Types.Object.manaSpent, written by
--- Parun.Engine.Cost's mana window and read back through
--- Parun.Engine.Filter.View.manaSpentTagColors by Quantity.TagWasSpent.
---
--- Berg Strider is the card: "When this creature enters, tap target artifact or
--- creature an opponent controls. If {S} was spent to cast this spell, that
--- permanent doesn't untap during its controller's next untap step." Two clauses,
--- and only the second is conditioned -- so the tap happens on both boards and
--- the untap step is where they part.
---
--- CR 400.7d is load-bearing here and not incidental: the clause is an ability of
--- the PERMANENT, and what it asks about is the spell that became it, so the
--- record has to survive the one zone change CR 400.7 otherwise forgets
--- everything across.
-bergStriderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-bergStriderSpec s registry = Spec.describe s "BergStrider" $ do
-  -- The record itself, off the PERMANENT rather than off the spell -- CR 400.7d's
-  -- exception, which data/scenarios/mana-symbol/cr-107-4h-whole-card-berg-*.json
-  -- read only through its consequence. The
-  -- nonsnow board is the control: it spends five mana too, so a non-empty record
-  -- carrying only the basic and land tags is what says the tags come from the sources and not from
-  -- the fact that something was spent.
-  Spec.it s "CR 400.7d the permanent carries the mana its spell was paid with" $ do
-    snowBoard <- bergBoard s registry True
-    plainBoard <- bergBoard s registry False
-    Spec.assertEqWith s "the snow board's Berg Strider remembers a snow tag" (bergSpentTags snowBoard) (Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.Supertype Supertype.Snow, ProductionTag.CardType CardType.Land])
-    Spec.assertEqWith s "the nonsnow board's remembers the payment with no snow tag on it" (bergSpentTags plainBoard) (Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.CardType CardType.Land])
-    Spec.assertEqWith s "and both spent five mana" (bergSpentCount snowBoard, bergSpentCount plainBoard) (5, 5)
-
--- Alice casts Berg Strider off five untapped lands and its CR 603.6a trigger
--- resolves against bob's Goblin Piker, the only artifact or creature an opponent
--- controls. `snowy` picks what the four lands paying the {4} are and decides
--- NOTHING else; the Island paying the {U} is on both boards.
-bergBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m GameState.GameState
-bergBoard s registry snowy = do
-  island <- S.printingOf s registry "Island"
-  filler <- S.printingOf s registry (if snowy then "Snow-Covered Mountain" else "Mountain")
-  strider <- S.printingOf s registry "Berg Strider"
-  piker <- S.printingOf s registry "Goblin Piker"
-  let (_, board) = S.addPermanent piker S.bob (S.landsFor filler S.alice 4 (S.landsInPlay island 1))
-      (gs, spellId) = S.handOne strider board
-  pure (S.runPure S.identityAnswer gs (S.cast S.alice spellId *> Stack.resolveTop *> Engine.placePendingTriggers [] *> Stack.resolveTop))
-
--- Alice's Berg Strider on the battlefield, or a placeholder id that reads as
--- nothing -- so a board where the spell never resolved answers empty rather than
--- throwing.
-bergStriderOn :: GameState.GameState -> ObjectId.ObjectId
-bergStriderOn gs =
-  let isBerg oid = fmap Face.name (Game.faceOf oid gs) == Just (CardName.MkCardName $ Text.pack "Berg Strider")
-   in case filter isBerg (Set.toAscList (GameState.battlefield gs)) of
-        oid : _ -> oid
-        [] -> ObjectId.MkObjectId 0
-
-bergSpent :: GameState.GameState -> [ManaUnit.ManaUnit]
-bergSpent gs = foldMap (Mana.Type.unwrap . Object.manaSpent) (Game.lookupObject (bergStriderOn gs) gs)
-
-bergSpentTags :: GameState.GameState -> Set.Set ProductionTag.ProductionTag
-bergSpentTags = foldMap ManaUnit.tags . bergSpent
-
-bergSpentCount :: GameState.GameState -> Int
-bergSpentCount = length . bergSpent
 
 -- CR 107.4h's third sentence conjoined with CR 202.2: a card may ask not only
 -- whether snow mana was spent but what COLOR it was. That is one question about
@@ -1394,7 +737,7 @@ bergSpentCount = length . bergSpent
 -- pays the same spell's generic on the second, which satisfies TagWasSpent Snow
 -- and this clause not at all; neither land is snow on the third; both are on the
 -- fourth. Same seats, same Outrider, same spell, two mana spent every time.
-borealOutriderSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+borealOutriderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 borealOutriderSpec s registry = Spec.describe s "BorealOutrider" $ do
   -- The behavioural assertions first, and each can differ: an implementation that
   -- never reads the colors leaves the first Honor Guard a 3/1, one that reads
@@ -1416,15 +759,6 @@ borealOutriderSpec s registry = Spec.describe s "BorealOutrider" $ do
     -- resolves on all four boards whatever the "if" said, so this cannot be what
     -- the assertions above are reading.
     Spec.assertEqWith s "and every spell resolved" (fmap (S.countOnBattlefieldByName (CardName.MkCardName $ Text.pack "Tomakul Honor Guard") S.alice) [matchingBoard, offColorBoard, noSnowBoard, bothSnowBoard]) [1, 1, 1, 1]
-
-  -- The control on the discriminator: both snow boards record the SAME tag on the
-  -- spell, so what tells them apart is the color beside it and nothing else.
-  Spec.it s "CR 107.4h both snow boards spend one snow mana, and the clause parts them on color" $ do
-    matchingBoard <- outriderBoard s registry "Snow-Covered Forest" "Mountain"
-    offColorBoard <- outriderBoard s registry "Forest" "Snow-Covered Mountain"
-    Spec.assertEqWith s "the matching board's spell remembers a snow tag" (guardSpentTags matchingBoard) (Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.Supertype Supertype.Snow, ProductionTag.CardType CardType.Land])
-    Spec.assertEqWith s "and so does the off-color board's" (guardSpentTags offColorBoard) (Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.Supertype Supertype.Snow, ProductionTag.CardType CardType.Land])
-    Spec.assertEqWith s "and both spent two mana" (guardSpentCount matchingBoard, guardSpentCount offColorBoard) (2, 2)
 
 -- Alice casts Tomakul Honor Guard, a green 3/1 costing {1}{G}, off exactly two
 -- lands while her Boreal Outrider watches. `greenLand` pays the {G} and
@@ -1454,97 +788,15 @@ honorGuardOn gs =
         oid : _ -> oid
         [] -> ObjectId.MkObjectId 0
 
-guardSpent :: GameState.GameState -> [ManaUnit.ManaUnit]
-guardSpent gs = foldMap (Mana.Type.unwrap . Object.manaSpent) (Game.lookupObject (honorGuardOn gs) gs)
-
-guardSpentTags :: GameState.GameState -> Set.Set ProductionTag.ProductionTag
-guardSpentTags = foldMap ManaUnit.tags . guardSpent
-
-guardSpentCount :: GameState.GameState -> Int
-guardSpentCount = length . guardSpent
-
--- CR 602.2a's ability object as CR 400.7d's other record-keeper: "That ability is
--- created on the stack as an object that's not a card." An ACTIVATION's mana is
--- recorded there and not on the source permanent, whose own record is the mana
--- that cast the spell it became -- so activating an ability cannot overwrite what
--- Berg Strider above reads.
---
--- Forsworn Paladin is the card: "{1}{B}, {T}, Pay 1 life: Create a Treasure
--- token." and "{2}{B}: Target creature gets +2/+0 until end of turn. If mana from
--- a Treasure was spent to activate this ability, that creature also gains
--- deathtouch until end of turn." Two clauses on the second ability, and only the
--- second is conditioned -- so the pump happens on both boards and the deathtouch
--- is where they part.
---
--- The card reaches the record through Quantity.AgainstSlot aimed at
--- Binding.thisAbility, which Parun.Engine.Activate stamps: the clause is gated
--- against the SOURCE (Resolve.gateHolds), and the source is the Paladin rather
--- than the ability whose payment the printed sentence asks about.
-forswornPaladinSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-forswornPaladinSpec s registry = Spec.describe s "ForswornPaladin" $ do
-  -- The record itself, off the ABILITY OBJECT rather than off the permanent --
-  -- which data/scenarios/mana-symbol/cr-602-2a-*.json read only through its
-  -- consequence. The Paladin is the control: it was never cast on this board, so an activation that recorded
-  -- against its source would show up here as a non-empty record.
-  Spec.it s "CR 400.7d an activation's record goes on the ability object, not on its source" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    paladin <- S.printingOf s registry "Forsworn Paladin"
-    piker <- S.printingOf s registry "Goblin Piker"
-    case Face.activatedAbilities (S.combinedFace paladin) of
-      makeTreasure : pump : _ -> do
-        let (paladinId, g1) = S.addPermanent paladin S.alice (S.landsInPlay swamp 6)
-            (_, g2) = S.addPermanent piker S.bob g1
-            armed = S.runPure S.identityAnswer g2 (Activate.activateAbility S.alice paladinId makeTreasure *> Stack.resolveTop)
-            treasure = treasureIn armed
-            onStack = S.runPure (aimedAtSpending paladinId treasure) armed (Activate.activateAbility S.alice paladinId pump)
-            abilityId = case TurnRegisters.stack (GameState.turn onStack) of
-              oid : _ -> oid
-              [] -> ObjectId.MkObjectId 0
-            tagsOn oid gs = foldMap ManaUnit.tags (foldMap (Mana.Type.unwrap . Object.manaSpent) (Game.lookupObject oid gs))
-        -- CR 205.3g makes Treasure an artifact subtype, so the same unit carries
-        -- CR 205.2a's artifact tag beside it; both are read off the one source.
-        Spec.assertEqWith s "the ability object remembers a Treasure tag" (tagsOn abilityId onStack) (Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.Subtype Subtype.Treasure, ProductionTag.CardType CardType.Artifact, ProductionTag.CardType CardType.Land])
-        Spec.assertEqWith s "and the Paladin, whose ability it is, remembers nothing" (tagsOn paladinId onStack) Set.empty
-        Spec.assertEqWith s "and three mana paid the {2}{B}" (length (foldMap (Mana.Type.unwrap . Object.manaSpent) (Game.lookupObject abilityId onStack))) 3
-        Spec.assertBool s (abilityId /= paladinId) "setup: CR 602.2a's ability object is not the permanent whose ability it is"
-      _ -> Spec.assertFailure s "Forsworn Paladin should print two activated abilities"
-
--- CR 601.2c's target aimed at `victim` and CR 602.2b's mana window aimed at the
--- Treasure -- the two choices Forsworn Paladin's second ability offers, answered
--- in one interpreter so the pair of runs below can differ in the second alone.
---
--- The offer is FILTERED and not answered with a hand-built recipient (S.preferring),
--- so a slot that never offered the Piker takes the fallback rather than the
--- assertion's own object.
-aimedAtSpending :: ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-aimedAtSpending victim wanted p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> S.preferring (\r -> Recipient.objectOf r == Just victim) sets
-  _ -> ManaSpec.prefersSource wanted p
-
--- The Treasure token on the battlefield, or a placeholder id that reads as
--- nothing -- bergStriderOn's shape, so a board where the first ability never
--- resolved answers empty rather than throwing.
-treasureIn :: GameState.GameState -> ObjectId.ObjectId
-treasureIn gs =
-  let isTreasure oid = fmap Face.name (Game.faceOf oid gs) == Just (CardName.MkCardName $ Text.pack "Treasure Token")
-   in case filter isTreasure (Set.toAscList (GameState.battlefield gs)) of
-        oid : _ -> oid
-        [] -> ObjectId.MkObjectId 0
-
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Mana" $ do
   hybridSpec s registry
-  monocoloredHybridSpec s registry
+  monocoloredHybridSpec s
   phyrexianSpec s registry
   phyrexianTollSpec s registry
-  tamiyoSpec s registry
   sigilSpec s registry
-  snowSpec s registry
+  snowSpec s
   snowSymbolSpec s registry
-  celestialDawnSpec s registry
   ruinousPowersSpec s
-  sunglassesOfUrzaSpec s registry
-  spendChoiceSpec s registry
-  bergStriderSpec s registry
+  spendChoiceSpec s
   borealOutriderSpec s registry
-  forswornPaladinSpec s registry

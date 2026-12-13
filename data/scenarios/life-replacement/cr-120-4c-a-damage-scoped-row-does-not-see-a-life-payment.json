@@ -1,0 +1,71 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Worship",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "ready": true
+          },
+          {
+            "card": "Greed",
+            "label": "greed",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "sw",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Goblin Piker"
+          }
+        ],
+        "life": 2,
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      },
+      {
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 120.4c Worship's floor is scoped to damage, so alice's 2-life payment to Greed at 2 life bypasses it and leaves her at 0",
+  "note": "alice controls Worship and a creature at 2 life; paying Greed's 2 life is a loss, not damage, so the floor never applies. The damage half of the same board is cr-614-1a-the-life-total-stops-at-1-and-the-damage-is-dealt-in-full-anyway.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "mana": [
+            "$sw"
+          ],
+          "object": "$greed"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 0,
+          "player": "alice"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

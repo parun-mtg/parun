@@ -1,0 +1,98 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "forest1"
+          },
+          {
+            "card": "Forest",
+            "label": "forest2"
+          },
+          {
+            "card": "Forest",
+            "label": "forest3"
+          },
+          {
+            "card": "Forest",
+            "label": "forest4"
+          },
+          {
+            "card": "Forest",
+            "label": "forest5"
+          },
+          {
+            "card": "Sandman, Shifting Scoundrel",
+            "label": "sandman",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Forest",
+            "label": "gyforest"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 113.6m Sandman on the battlefield offers the ability to nobody",
+  "note": "Five Forests and a land card in the graveyard pay for and fill its {3}{G}{G}; only the zone gate withholds it.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $forest1",
+            "ActivateManaAbility $forest2",
+            "ActivateManaAbility $forest3",
+            "ActivateManaAbility $forest4",
+            "ActivateManaAbility $forest5"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

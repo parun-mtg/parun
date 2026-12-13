@@ -76,6 +76,8 @@ module Parun.TargetSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -100,6 +102,7 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.Action as A
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Card as Card.Type
@@ -112,7 +115,9 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.Label as Label
 import qualified Parun.Types.LifeChange as LifeChange
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -124,8 +129,10 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Seat as Seat
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StackObjectKind as StackObjectKind
+import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TargetSlot as TargetSlot
@@ -315,9 +322,47 @@ beholdSpec s registry = Spec.describe s "Behold the Sinister Six!" $ do
     Spec.assertEqWith s "all four are offered" (fmap Set.size (Map.elems offered)) [4]
     Spec.assertEqWith s "at most three are announced" (Map.elems (Target.aimingRanges Nothing (Just S.alice) spellId Nothing slots offered board)) [(0, 3)]
 
+-- CR 115.5 / 115.7a: Grip of Chaos redraws the target of Azorius Guildmage's
+-- "counter target activated ability", aimed at Prodigal Pyromancer's ability.
+-- The Guildmage's ability is an illegal target for itself, so its lone legal
+-- target is kept unasked (Grip's ruling of 2004-10-04). A local answerer pins
+-- every draw to the offer's last candidate, where the Guildmage's later ability
+-- would sit: a scenario's scheduled answer cannot name a prompt the rule elides.
+-- Every candidate the Pyromancer's ability could be drawn onto shows a life or
+-- damage change, so unchanged totals prove the counter.
+gripOfChaosSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+gripOfChaosSpec s registry = Spec.describe s "Grip of Chaos (CR 115.5)" $ do
+  Spec.it s "CR 115.5 Grip of Chaos never redraws the Guildmage's ability onto itself, so the Pyromancer's ability is countered" $ do
+    guildmage <- S.printingOf s registry "Azorius Guildmage"
+    built <-
+      S.buildBoardOrFail s registry $
+        S.board
+          ( (S.battlefield S.alice [S.settled "grip" "Grip of Chaos", S.settled "ag" "Azorius Guildmage"]) {Seat.manaPool = replicate 3 (ManaType.Colored Color.Blue)}
+              :| [S.battlefield S.bob [S.settled "pyro" "Prodigal Pyromancer"]]
+          )
+          S.bob
+          S.precombatMain
+    let labelled name = Map.lookup (Label.MkLabel (Text.pack name)) (Staged.objects built)
+        counter = fmap ActivatedAbility.cost (Maybe.listToMaybe (drop 1 (Face.activatedAbilities (S.combinedFace guildmage))))
+        wanted who action = case action of
+          A.Activate oid ability ->
+            (who == S.bob && Just oid == labelled "pyro")
+              || (who == S.alice && Just oid == labelled "ag" && Just (ActivatedAbility.cost ability) == counter)
+          _ -> False
+        answer :: Prompt.Prompt r -> r
+        answer p = case p of
+          Prompt.ChooseAction _ who actions -> Maybe.fromMaybe A.Pass (List.find (wanted who) actions)
+          Prompt.ChooseTargets _ _ _ offered -> fmap (const (Set.singleton (Recipient.ToPlayer S.alice))) offered
+          Prompt.RandomTarget offered -> NonEmpty.last offered
+          _ -> S.identityAnswer p
+        after = S.runPure answer (Staged.state built) Engine.priorityLoop
+    Spec.assertEqWith s "CR 115.5 the Pyromancer's ability is countered, so nobody is dealt damage" (fmap (\pid -> S.lifeOf pid after) [S.alice, S.bob], traverse (\oid -> S.damageOf oid after) (Maybe.catMaybes [labelled "pyro", labelled "ag"])) ([Just 20, Just 20], Just [0, 0])
+    Spec.assertEqWith s "and the Pyromancer was activated" (S.tappedCount S.bob after) 1
+
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Target" $ do
   beholdSpec s registry
+  gripOfChaosSpec s registry
   pentarchPaladinSpec s registry
   -- CR 110.2 / 601.2c: ControllerRelatesToBound against a sibling slot. A slot
   -- answered with a PLAYER names no object and so no controller, and the atom

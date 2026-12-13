@@ -34,7 +34,6 @@ import qualified Parun.Support as S
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.CombatStep as CombatStep
-import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.GameEvent as GameEvent
@@ -48,8 +47,6 @@ import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
-import qualified Parun.Types.Player as Player
-import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -65,187 +62,64 @@ import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
--- CR 119.9: "Some triggered abilities are written, 'Whenever [a player] gains
--- life, . . . .' Such abilities are treated as though they are written, 'Whenever
--- a source causes [a player] to gain life, . . . .' If a player gains 0 life, no
--- life gain event has occurred, and these abilities won't trigger."
---
--- Ajani's Pridemate, {1}{W} Creature -- Cat Soldier 2/2, "Whenever you gain life,
--- put a +1/+1 counter on this creature", the card that proves it. Its payload
--- names only its own source, so every case here isolates the CONDITION.
---
--- What makes the group a proof rather than a demonstration is that each positive
--- has a control differing in ONE thing:
---
---   * the same Soul Warden, the same entering creature, the same 1 life gained --
---     and the Warden under the OTHER player. Only the GAINER differs, and the
---     Pridemate is silent (CR 109.5 / 603.3a's "you").
---   * one combat damage event, two life totals moving in opposite directions, and
---     a Pridemate on each side. Only the DIRECTION differs, and only the gainer's
---     fires: CR 120.3f's lifelink gain is a life gain event and CR 119.2's damage
---     loss is not (GameEvent.LifeLost is a different constructor entirely).
---
--- The zero case is CR 119.9's own last sentence, asserted on the CR 608.2i record
--- rather than through a counter: a 0-damage lifelink event is a real damage event
--- that gains 0 life, so the log must hold no life gain for it to match.
-lifeGainTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+-- CR 119.9: "If a player gains 0 life, no life gain event has occurred, and
+-- these abilities won't trigger." The gameplay cases of the lifelink gain
+-- (Ajani's Pridemate, Sphinx of the Revelation, Sanguine Bond) are scenarios in
+-- data/scenarios/life-trigger; this case stays in Haskell because no scenario
+-- can hand the engine a 0-damage event.
+lifeGainTriggerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 lifeGainTriggerSpec s registry =
-  let resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
-      -- A Maybe rather than a defaulted 0, so a Pridemate that is no longer
-      -- there reads as Nothing and cannot be mistaken for one that took no
-      -- counter.
-      countersOn oid gs = fmap (Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject oid gs)
-      -- Only `attacker` attacks, and nobody blocks, so the life totals move by
-      -- exactly the one damage event under test. Declining the block is what puts
-      -- the damage on the PLAYER: bob's own Pridemate would otherwise block, and
-      -- CR 120.3e's marked damage would leave his life total alone -- costing the
-      -- lifelink case its "and bob lost two" control.
-      attacksWith :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-      attacksWith attacker p = case p of
-        Prompt.DeclareAttackers _ _ ids -> filter (== attacker) ids
-        Prompt.DeclareBlockers {} -> Map.empty
-        _ -> S.aggressiveAnswer p
-   in Spec.describe s "LifeChanges Gained" $ do
-        -- CR 120.3f: "damage dealt by a source with lifelink causes that source's
-        -- controller to gain that much life, in addition to the damage's other
-        -- results". The second producer, and the one CR 119.9's rewriting is aimed
-        -- at -- no effect said "gain life"; a keyword did.
-        --
-        -- ONE board carries the control. bob has a Pridemate too, and the single
-        -- combat damage event moves both life totals: alice's UP by 2 (CR 120.3f)
-        -- and bob's DOWN by 2 (CR 119.2 / 120.3a). Only alice's fires, so the
-        -- trigger is keyed on gaining life rather than on a life total moving.
-        Spec.it s "CR 120.3f lifelink gains life, so the attacker's Pridemate grows and the defender's does not" $ do
-          pridemate <- S.printingOf s registry "Ajani's Pridemate"
-          childOfNight <- S.printingOf s registry "Child of Night"
-          let (gs0, mine, _) = S.combatBoardOf [childOfNight] []
-              (aliceMate, gs1) = S.addPermanent pridemate S.alice gs0
-              (bobMate, gs2) = S.addPermanent pridemate S.bob gs1
-          case mine of
-            [] -> Spec.assertFailure s "fixture should have given alice a Child of Night"
-            vampire : _ -> do
-              let settled = resolveAll (S.fightWith (attacksWith vampire) gs2)
-              Spec.assertEqWith s "alice gained two" (S.lifeOf S.alice settled) (Just 22)
-              Spec.assertEqWith s "and bob lost two" (S.lifeOf S.bob settled) (Just 18)
-              Spec.assertEqWith s "alice's Pridemate grew" (countersOn aliceMate settled) (Just 1)
-              Spec.assertEqWith s "bob's Pridemate did not -- losing life is not gaining it" (countersOn bobMate settled) (Just 0)
-        -- The AMOUNT, which the two cases above never read: they count one
-        -- event, not the size of it. Sphinx of the Revelation's "whenever you
-        -- gain life, you get that many {E}" reads it off the event through
-        -- Parun.Engine.Binding.eventAmount, so a 4-power lifelink hit has to
-        -- arrive as four counters and not as one.
-        Spec.it s "CR 119.9/120.3f whole card: the Sphinx's lifelink gain is worth that many energy counters" $ do
-          sphinx <- S.printingOf s registry "Sphinx of the Revelation"
-          let (gs0, mine, _) = S.combatBoardOf [sphinx] []
-          case mine of
-            [] -> Spec.assertFailure s "fixture should have given alice a Sphinx"
-            flier : _ -> do
-              let settled = resolveAll (S.fightWith (attacksWith flier) gs0)
-              Spec.assertEqWith s "alice got four energy counters, the life she gained" (S.playerCounterOf PlayerCounterKind.Energy S.alice settled) 4
-              Spec.assertEqWith s "off a gain of exactly four" (S.lifeOf S.alice settled) (Just 24)
-              Spec.assertEqWith s "and bob has none of his own" (S.playerCounterOf PlayerCounterKind.Energy S.bob settled) 0
-        -- CR 119.9's last sentence: "if a player gains 0 life, no life gain event
-        -- has occurred".
-        --
-        -- Hand-built, and honestly so: no card in the pool can hand applyDamage a
-        -- 0-amount event, CR 510.1a dropping a creature that assigns 0 or less and
-        -- Resolve's DealDamage arm guarding its own quantity. What this pins is
-        -- therefore applyDamage's own contract -- the door a future producer would
-        -- come through -- rather than a board a player could sit at.
-        --
-        -- Asserted on the LOG rather than through a counter, because the claim is
-        -- about the RECORD: a counter assertion would also pass for an engine that
-        -- recorded the zero and then declined to match it, which is not what the
-        -- rule says. The 2-damage half is the paired control, so an empty answer
-        -- cannot pass for the wrong reason.
-        Spec.it s "CR 119.9 a 0-damage lifelink event records no life gain at all" $ do
-          childOfNight <- S.printingOf s registry "Child of Night"
-          let (oid, gs0) = S.addPermanent childOfNight S.alice (Setup.emptyGame S.bothPlayers)
-              evOf n = DamageEvent.MkDamageEvent oid (Recipient.ToPlayer S.bob) n 0 False False False 0 (Just S.alice) Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat False
-              gainsIn gs =
-                Maybe.mapMaybe
-                  ( \event -> case event of
-                      GameEvent.LifeGained (LifeChange.MkLifeChange p _ _ _ _) -> Just p
-                      _ -> Nothing
-                  )
-                  (S.eventsOf gs)
-              after n = S.runPure S.identityAnswer gs0 (Damage.applyDamage Settle.none [evOf n])
-          Spec.assertEqWith s "two damage records the gain" (gainsIn (after 2)) [S.alice]
-          Spec.assertEqWith s "zero damage records nothing" (gainsIn (after 0)) []
+  Spec.describe s "LifeChanges Gained" $ do
+    -- CR 119.9's last sentence: "if a player gains 0 life, no life gain event
+    -- has occurred".
+    --
+    -- Hand-built, and honestly so: no card in the pool can hand applyDamage a
+    -- 0-amount event, CR 510.1a dropping a creature that assigns 0 or less and
+    -- Resolve's DealDamage arm guarding its own quantity. What this pins is
+    -- therefore applyDamage's own contract -- the door a future producer would
+    -- come through -- rather than a board a player could sit at.
+    --
+    -- Asserted on the LOG rather than through a counter, because the claim is
+    -- about the RECORD: a counter assertion would also pass for an engine that
+    -- recorded the zero and then declined to match it, which is not what the
+    -- rule says. The 2-damage half is the paired control, so an empty answer
+    -- cannot pass for the wrong reason.
+    Spec.it s "CR 119.9 a 0-damage lifelink event records no life gain at all" $ do
+      childOfNight <- S.printingOf s registry "Child of Night"
+      let (oid, gs0) = S.addPermanent childOfNight S.alice (Setup.emptyGame S.bothPlayers)
+          evOf n = DamageEvent.MkDamageEvent oid (Recipient.ToPlayer S.bob) n 0 False False False 0 (Just S.alice) Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat False
+          gainsIn gs =
+            Maybe.mapMaybe
+              ( \event -> case event of
+                  GameEvent.LifeGained (LifeChange.MkLifeChange p _ _ _ _) -> Just p
+                  _ -> Nothing
+              )
+              (S.eventsOf gs)
+          after n = S.runPure S.identityAnswer gs0 (Damage.applyDamage Settle.none [evOf n])
+      Spec.assertEqWith s "two damage records the gain" (gainsIn (after 2)) [S.alice]
+      Spec.assertEqWith s "zero damage records nothing" (gainsIn (after 0)) []
 
--- CR 119.9 read for its NUMBER, which the group above never asks for: Ajani's
--- Pridemate's payload names no amount, so nothing there could tell a bound amount
--- from an unbound one.
---
--- Sanguine Bond, {3}{B}{B} Enchantment, "Whenever you gain life, target opponent
--- loses that much life." CR 603.2 makes the amount part of the event that fired
--- the trigger, and Parun.Engine.Event.Binding.eventBindings stamps it under
--- Parun.Engine.Binding.eventAmount, which the card's LoseLife reads as an ordinary
--- Quantity.InSlot.
---
--- What makes this a proof rather than a demonstration is that the two gameplay
--- cases carry DIFFERENT amounts, from different producers:
---
---   * Renewed Faith's "you gain 6 life" -- 6, a number nothing else on that board
---     is (three Plains, a mana value of 3, two life totals of 20).
---   * Radiant Fountain's entry trigger -- 2.
---
--- One constant bound in place of the real amount therefore fails one of the two,
--- and a binding that read the gainer's LIFE TOTAL rather than the gain (26 and 22
--- respectively) fails both.
-lifeGainAmountSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-lifeGainAmountSpec s registry =
-  let resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
-      settle gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
-      -- The same staging strippedTriggerSpec's entry fixture uses: the permanent
-      -- is placed, its Moved event recorded, and CR 603.6a's scan run at the next
-      -- settle.
-      entering oid gs =
-        let moved = ZoneChange.MkZoneChange oid oid Zone.Stack Zone.Battlefield
-         in resolveAll (settle (S.withEvents [GameEvent.Moved (Moved.moved moved (Projection.project oid gs))] gs))
-   in Spec.describe s "CR 119.9 that much life" $ do
-        -- The gameplay-level proof, cast to resolution. alice's Renewed Faith
-        -- gains her 6 (CR 119.3), the Bond's trigger matches that event, and its
-        -- payload reads the SIX out of the slot -- bob's 20 becomes 14.
-        --
-        -- alice's own total is asserted too: an engine that made the Bond drain
-        -- its controller would show the same 14 on bob only if it also failed
-        -- here.
-        Spec.it s "CR 603.2 whole cards: alice gains 6 from Renewed Faith and Sanguine Bond drains bob for 6" $ do
-          plains <- S.printingOf s registry "Plains"
-          sanguineBond <- S.printingOf s registry "Sanguine Bond"
-          renewedFaith <- S.printingOf s registry "Renewed Faith"
-          let (_, board) = S.addPermanent sanguineBond S.alice (S.landsInPlay plains 3)
-              (gs, spellId) = S.handOne renewedFaith board
-              settled = resolveAll (snd (Engine.runGamePure S.identityAnswer gs (S.cast S.alice spellId)))
-          Spec.assertEqWith s "alice gained exactly 6" (S.lifeOf S.alice settled) (Just 26)
-          Spec.assertEqWith s "and bob lost exactly that much" (S.lifeOf S.bob settled) (Just 14)
-        -- The SECOND amount, from the other producer, on a board where nothing is
-        -- 6: a Bond that bound a constant, or bound the amount from the wrong
-        -- event, cannot pass both this and the case above.
-        Spec.it s "CR 603.2 a gain of 2 drains 2, not the previous case's 6" $ do
-          sanguineBond <- S.printingOf s registry "Sanguine Bond"
-          radiantFountain <- S.printingOf s registry "Radiant Fountain"
-          let (_, withBond) = S.addPermanent sanguineBond S.alice (Setup.emptyGame S.bothPlayers)
-              (fountainId, gs) = S.addPermanent radiantFountain S.alice withBond
-              settled = entering fountainId gs
-          Spec.assertEqWith s "alice gained exactly 2" (S.lifeOf S.alice settled) (Just 22)
-          Spec.assertEqWith s "and bob lost exactly that much" (S.lifeOf S.bob settled) (Just 18)
-        -- eventBindings in isolation, so the binding is pinned to the RULE rather
-        -- than to one card's payload -- becameSlotSpec's shape. The 7 is neither
-        -- life total nor any other number in reach, so an arm binding anything but
-        -- the event's own amount fails here.
-        --
-        -- BOB's gain read under the You relation, which is what pins the gainer to
-        -- the EVENT rather than to the relation: the arm binds whichever player the
-        -- event names, and an arm that reached for the ability's controller instead
-        -- would answer alice here.
-        Spec.it s "CR 603.2 eventBindings binds the amount the event carries, and the player who gained it" $
-          Spec.assertEqWith
-            s
-            "thatMuch is the gain and thatPlayer is the gainer"
-            (Event.eventBindings (Setup.emptyGame S.bothPlayers) Nothing Map.empty (ObjectId.MkObjectId 0) S.bob (TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger LifeDirection.Gained PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing)) (GameEvent.LifeGained (LifeChange.MkLifeChange S.bob 7 True Nothing Nothing)))
-            (Binding.setTriggerPlayer S.bob (Map.singleton Binding.eventAmount (Binding.toAmount 7)))
+-- CR 119.9 read for its NUMBER, in isolation: the gameplay proofs are the
+-- Sanguine Bond scenarios in data/scenarios/life-trigger (a 6 from Renewed Faith
+-- and a 2 from Radiant Fountain).
+lifeGainAmountSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
+lifeGainAmountSpec s =
+  Spec.describe s "CR 119.9 that much life" $ do
+    -- eventBindings in isolation, so the binding is pinned to the RULE rather
+    -- than to one card's payload -- becameSlotSpec's shape. The 7 is neither
+    -- life total nor any other number in reach, so an arm binding anything but
+    -- the event's own amount fails here.
+    --
+    -- BOB's gain read under the You relation, which is what pins the gainer to
+    -- the EVENT rather than to the relation: the arm binds whichever player the
+    -- event names, and an arm that reached for the ability's controller instead
+    -- would answer alice here.
+    Spec.it s "CR 603.2 eventBindings binds the amount the event carries, and the player who gained it" $
+      Spec.assertEqWith
+        s
+        "thatMuch is the gain and thatPlayer is the gainer"
+        (Event.eventBindings (Setup.emptyGame S.bothPlayers) Nothing Map.empty (ObjectId.MkObjectId 0) S.bob (TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger LifeDirection.Gained PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing)) (GameEvent.LifeGained (LifeChange.MkLifeChange S.bob 7 True Nothing Nothing)))
+        (Binding.setTriggerPlayer S.bob (Map.singleton Binding.eventAmount (Binding.toAmount 7)))
 
 -- CR 101.4: two delayed entries with DIFFERENT controllers matched by one batch
 -- are choices made at the same time, so the active player makes theirs first and
@@ -406,23 +280,6 @@ communalVigilSpec s registry =
           Spec.assertEqWith s "alice drew her card" (S.handSize S.alice after) 1
           Spec.assertEqWith s "and she is the only seat that gained" (fmap (\pid -> S.lifeOf pid after) [S.alice, S.bob, S.carol]) [Just 22, Just 20, Just 20]
           Spec.assertEqWith s "one gain, one group" (length (gainsIn after), Set.size (Set.fromList (gainsIn after))) (1, 1)
-        -- The control that separates "once per event GROUP" from a dedup coarser
-        -- than the group -- once ever, or once per turn -- which the boards above
-        -- cannot tell apart, each holding one batch. A second Peacemaker enters,
-        -- every seat gains again, and that second batch is an event group of its
-        -- own: TWO cards, where a coarser dedup leaves the first card alone.
-        --
-        -- S.entersWithTrigger REWRITES the log, so the group count below reads
-        -- the second batch alone rather than both.
-        Spec.it s "CR 603.2c a second batch of gains is a second trigger event" $ do
-          peacemaker <- S.printingOf s registry "Centaur Peacemaker"
-          board <- vigilBoard "Centaur Peacemaker" S.threePlayerGame
-          let after = resolveEverything board
-              again = resolveEverything (snd (S.entersWithTrigger peacemaker S.alice after))
-          Spec.assertEqWith s "alice drew a second card for the second batch" (S.handSize S.alice again) 2
-          Spec.assertEqWith s "she held one after the first" (S.handSize S.alice after) 1
-          Spec.assertEqWith s "every seat is 8 up over the two batches" (fmap (\pid -> S.lifeOf pid again) [S.alice, S.bob, S.carol]) [Just 28, Just 28, Just 28]
-          Spec.assertEqWith s "and the second batch was one event group" (Set.size (Set.fromList (gainsIn again))) 1
 
 -- CR 603.2c's FIRST sentence on the CR 603.7 DELAYED path, which the two groups
 -- above cannot reach between them: Synthetic Communal Vigil proves the batch
@@ -570,167 +427,17 @@ forthEorlingasSpec s registry =
           Spec.assertEqWith s "one trigger per group, so two" (length (TurnRegisters.stack (GameState.turn placed))) 2
           Spec.assertEqWith s "two damage events, in two event groups" (length (combatDamageGroups staged)) 2
 
--- CR 120.3's event read by its RECIPIENT, which no condition could ask for
--- before: every damage arm beside this one watches a permanent DEALING damage.
+-- CR 603.2c per SOURCE, on Belltower Sphinx, {4}{U} Creature -- Sphinx 2/5,
+-- "Flying. Whenever a source deals damage to this creature, that source's
+-- controller mills that many cards." One source's damage, with its controller
+-- and amount, is the scenarios cr-120-1-a-bolt-from-bob-mills-bob-for-3.json and
+-- cr-120-1-a-shock-from-carol-mills-carol-for-2.json in data/scenarios/life-trigger.
+-- This case stays in Haskell: it needs two sources under different controllers
+-- dealing noncombat damage to one creature in ONE simultaneous batch, which no
+-- card in the pool produces and which a scenario has no move to stage.
 --
--- Two producers. Ripjaw Raptor, {2}{G}{G} Creature -- Dinosaur 4/5, whose whole
--- text is "Enrage -- Whenever this creature is dealt damage, draw a card", reads
--- no part of the event; Coalhauler Swine, further down, reads its amount. Enrage
--- is an ability word (CR 207.2c) with no rules meaning, so the condition is
--- ordinary and nothing about it reaches Parun.Types.Keyword.
---
--- What the group has to separate, a board or a pair of boards each:
---
---   * the RECIPIENT, not the damager and not any permanent -- a Hill Giant
---     beside the Raptor, under the same controller, takes the same damage and
---     draws nothing.
---   * the DAMAGE KIND, which this arm does not filter on where its neighbours all
---     do: a noncombat event and a CR 510.2 combat event each draw one.
---   * CR 510.2's simultaneity, which CR 603.2c and the Ripjaw Raptor rulings
---     read as one occurrence: two blockers deal two events and draw ONE card.
---   * the AMOUNT the event carried, which the Swine's payload reads back as CR
---     120.3's "that much": a pair of boards carrying different numbers.
---
--- The observable is asserted BEFORE and AFTER every time -- hand size for the
--- Raptor, life totals for the Swine. "alice holds one card" alone passes on a
--- board she drew for turn on.
-enrageSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-enrageSpec s registry =
-  let resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
-      settle gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
-      -- A noncombat event's own path: Damage.applyDamage records the DamageDealt
-      -- entries, the settle gathers what they triggered and puts it on the stack
-      -- (CR 603.3), and the priority loop resolves it. The narrowest path that
-      -- shows the behaviour.
-      dealing events gs = resolveAll (settle (S.runPure S.identityAnswer gs (Damage.applyDamage Settle.none events)))
-      -- alice's library is stocked, or CR 104.3c decks her before the assertion
-      -- runs.
-      stock printing pid n gs = List.foldl' (\g _ -> snd (S.addLibraryCard printing pid g)) gs [1 .. (n :: Int)]
-      noncombat src target amount = DamageEvent.MkDamageEvent src (Recipient.ToCreature target) amount 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat False
-      damageOn oid gs = fmap Object.damage (Game.lookupObject oid gs)
-   in Spec.describe s "CR 120.3 enrage" $ do
-        -- The noncombat half, and the CONTROL as a pair of boards differing in
-        -- exactly one thing: which of alice's two creatures the event's recipient
-        -- names. bob's Goblin Piker is the source either way, and the Hill Giant's
-        -- toughness is 3 so that the control board's creature survives to be
-        -- asked about.
-        Spec.it s "CR 120.3 a noncombat event on the Raptor draws exactly one card, and one on another creature draws none" $ do
-          raptor <- S.printingOf s registry "Ripjaw Raptor"
-          giant <- S.printingOf s registry "Hill Giant"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let (raptorId, g1) = S.addPermanent raptor S.alice (Setup.emptyGame S.bothPlayers)
-              (mineId, g2) = S.addPermanent giant S.alice g1
-              (theirsId, g3) = S.addPermanent piker S.bob g2
-              gs = stock piker S.alice 5 g3
-              atRaptor = dealing [noncombat theirsId raptorId 1] gs
-              atGiant = dealing [noncombat theirsId mineId 1] gs
-          Spec.assertEqWith s "alice starts with an empty hand" (S.handSize S.alice gs) 0
-          Spec.assertEqWith s "the Raptor's own event drew her one" (S.handSize S.alice atRaptor) 1
-          Spec.assertEqWith s "and the damage really landed on the Raptor" (damageOn raptorId atRaptor) (Just 1)
-          Spec.assertEqWith s "the same event on her Hill Giant drew nothing" (S.handSize S.alice atGiant) 0
-          Spec.assertEqWith s "though that damage landed too" (damageOn mineId atGiant) (Just 1)
-        -- CR 510.2's combat damage, through the whole declare-block-deal sequence.
-        -- ONE blocker, so exactly one event reaches the Raptor -- which is what
-        -- proves the arm does not filter on DamageKind, the noncombat case above
-        -- being the other half of that pair.
-        Spec.it s "CR 510.2 combat damage fires it too: one blocker, one card" $ do
-          raptor <- S.printingOf s registry "Ripjaw Raptor"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let (gs0, mine, _) = S.combatBoardOf [raptor] [piker]
-              gs = stock piker S.alice 5 gs0
-          case mine of
-            [] -> Spec.assertFailure s "fixture should have given alice a Ripjaw Raptor"
-            raptorId : _ -> do
-              let after = resolveAll (S.fightWith S.aggressiveAnswer gs)
-              Spec.assertEqWith s "alice started with an empty hand" (S.handSize S.alice gs) 0
-              Spec.assertEqWith s "and drew exactly one" (S.handSize S.alice after) 1
-              Spec.assertEqWith s "the one blocker's 2 is marked on the Raptor" (damageOn raptorId after) (Just 2)
-        -- TWO blockers, so CR 510.2 deals two events simultaneously and
-        -- Parun.Engine.Damage records one DamageDealt each. One trigger, one card
-        -- (CR 603.2c; the Ripjaw Raptor ruling of 2018-01-19), where an arm
-        -- firing per event draws two.
-        --
-        -- The blockers are DIFFERENT printings, 2/1 and 1/1, so the 3 marked on the
-        -- Raptor is a number neither event carries alone: both events landed.
-        Spec.it s "CR 603.2c two simultaneous events draw one card, not two" $ do
-          raptor <- S.printingOf s registry "Ripjaw Raptor"
-          piker <- S.printingOf s registry "Goblin Piker"
-          sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-          let (gs0, mine, _) = S.combatBoardOf [raptor] [piker, sorcerer]
-              gs = stock piker S.alice 5 gs0
-          case mine of
-            [] -> Spec.assertFailure s "fixture should have given alice a Ripjaw Raptor"
-            raptorId : _ -> do
-              let after = resolveAll (S.fightWith S.aggressiveAnswer gs)
-              Spec.assertEqWith s "alice started with an empty hand" (S.handSize S.alice gs) 0
-              Spec.assertEqWith s "one card for the batch, not one per event" (S.handSize S.alice after) 1
-              Spec.assertEqWith s "and both events' damage is marked" (damageOn raptorId after) (Just 3)
-        -- CR 603.2's amount, the half of CR 120.3's event no payload could read
-        -- before. Coalhauler Swine, {4}{R}{R} Creature -- Boar Beast 4/4, whose
-        -- whole text is "Whenever this creature is dealt damage, it deals that
-        -- much damage to each player."
-        --
-        -- A PAIR OF BOARDS differing in exactly one thing -- the number the event
-        -- carries -- because "each player lost 3" alone is passed by a constant
-        -- binding of 3 as happily as by reading the event.
-        --
-        -- Neither amount coincides with a characteristic a wrong binding could
-        -- reach: 3 and 5 are neither the Swine's power nor its toughness (4) nor
-        -- the Goblin Piker damager's power (2), so a binding reading a
-        -- characteristic instead of the event fails both boards rather than
-        -- passing one by luck.
-        --
-        -- THREE SEATS, because "each player" over two collapses onto "you and an
-        -- opponent"; carol blocks the payload that hit only the combatants.
-        --
-        -- TOUGHNESS 4 is load-bearing: 3 is not lethal (CR 704.5g), so the Swine
-        -- is still on the battlefield when its own trigger resolves and the
-        -- assertion says nothing about CR 608.2h. The 5-damage board IS lethal, and
-        -- is asserted on life totals only -- the number the event carried, which
-        -- the binding captured at CR 603.2 rather than at resolution.
-        Spec.it s "CR 120.3 the payload reads the amount the event carried" $ do
-          swine <- S.printingOf s registry "Coalhauler Swine"
-          piker <- S.printingOf s registry "Goblin Piker"
-          brigade <- S.printingOf s registry "Foriysian Brigade"
-          let (swineId, g1) = S.addPermanent swine S.alice S.threePlayerGame
-              (mineId, g2) = S.addPermanent brigade S.alice g1
-              (theirsId, gs) = S.addPermanent piker S.bob g2
-              lives g = (S.lifeOf S.alice g, S.lifeOf S.bob g, S.lifeOf S.carol g)
-              threeAt = dealing [noncombat theirsId swineId 3] gs
-              fiveAt = dealing [noncombat theirsId swineId 5] gs
-              atOther = dealing [noncombat theirsId mineId 3] gs
-          Spec.assertEqWith s "all three seats start at 20" (lives gs) (Just 20, Just 20, Just 20)
-          Spec.assertEqWith s "CR 120.3a: a 3-damage event costs every player 3" (lives threeAt) (Just 17, Just 17, Just 17)
-          Spec.assertEqWith s "and the 3 really landed on the Swine (CR 120.3e)" (damageOn swineId threeAt) (Just 3)
-          Spec.assertEqWith s "the same board with a 5-damage event costs every player 5" (lives fiveAt) (Just 15, Just 15, Just 15)
-          -- The RECIPIENT control, on the same board and the same amount: the
-          -- event pointed at alice's Foriysian Brigade instead, so the life totals
-          -- above are this trigger and not damage-adjacent bookkeeping. Its
-          -- toughness is 4 too, so it survives to be asked about.
-          Spec.assertEqWith s "an event on another of her creatures moves no life total" (lives atOther) (Just 20, Just 20, Just 20)
-          Spec.assertEqWith s "though that damage landed too (CR 120.3e)" (damageOn mineId atOther) (Just 3)
-
--- CR 120.1's SOURCE of the damage, the half of the same event enrage above does
--- not read: Belltower Sphinx, {4}{U} Creature -- Sphinx 2/5, "Flying. Whenever a
--- source deals damage to this creature, that source's controller mills that many
--- cards." Its payload is PlayerRef.HolderOfBound Controller over the slot
--- Parun.Engine.Event.Binding.eventBindings stamps from DamageEvent.source.
---
--- NONCOMBAT events throughout, which is the point: the slot is spelled
--- `combatDamager` for CR 510.2's sake, and a stamp that filtered on DamageKind
--- would leave every board here unmilled.
---
--- THREE SEATS, because "that source's controller" over two collapses onto "the
--- opponent" -- and the pair of boards below is what separates them: the same
--- Sphinx is hit by bob's Piker on one and carol's on the other, so a payload
--- reading a fixed relation mills the wrong seat rather than no seat at all.
---
--- The amounts are 3 and 6, neither of which is the Sphinx's power (2) or
--- toughness (5) nor the Goblin Piker damager's power (2), so a binding reading a
--- characteristic fails both boards rather than passing one by luck. 6 is lethal
--- (CR 704.5g) and the Sphinx dies, which the mill does not care about: CR 603.2
--- captured the amount when the ability triggered.
-belltowerSphinxSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+-- THREE SEATS, so that source's controller is not the opponent by elimination.
+belltowerSphinxSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 belltowerSphinxSpec s registry =
   let resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
       settle gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
@@ -751,32 +458,6 @@ belltowerSphinxSpec s registry =
             (carolsId, g3) = S.addPermanent piker S.carol g2
          in (sphinxId, bobsId, carolsId, stock piker S.alice 9 (stock piker S.bob 9 (stock piker S.carol 9 g3)))
    in Spec.describe s "CR 120.1 that source's controller" $ do
-        Spec.it s "CR 120.1 the damager's controller mills, and the count is the event's amount" $ do
-          sphinx <- S.printingOf s registry "Belltower Sphinx"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let (sphinxId, bobsId, _, gs) = board sphinx piker
-              byBobThree = dealing [noncombat bobsId sphinxId 3] gs
-              byBobSix = dealing [noncombat bobsId sphinxId 6] gs
-          Spec.assertEqWith s "every graveyard starts empty" (graves gs) (0, 0, 0)
-          Spec.assertEqWith s "bob's Piker deals 3, so bob mills 3 and nobody else mills" (graves byBobThree) (0, 3, 0)
-          -- alice's 1 is the dead Sphinx itself (CR 704.5g), not a mill.
-          Spec.assertEqWith s "the same board with a 6-damage event mills 6" (graves byBobSix) (1, 6, 0)
-          Spec.assertEqWith s "and the damage really landed on the Sphinx" (damageOn sphinxId byBobThree) (Just 3)
-          Spec.assertEqWith s "6 was lethal, so the Sphinx is gone -- CR 603.2 had already captured the amount" (damageOn sphinxId byBobSix) Nothing
-        -- The SEAT, as a pair of boards differing in exactly one thing: which
-        -- opponent's Piker dealt the damage. A payload reading a fixed relation --
-        -- PlayerRef.Relative Opponent, or the bearer's controller -- mills the same
-        -- seat on both, which two seats could not have told apart.
-        Spec.it s "CR 120.1 the seat is the damager's controller, not a fixed relation" $ do
-          sphinx <- S.printingOf s registry "Belltower Sphinx"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let (sphinxId, bobsId, carolsId, gs) = board sphinx piker
-              byBob = dealing [noncombat bobsId sphinxId 3] gs
-              byCarol = dealing [noncombat carolsId sphinxId 3] gs
-          Spec.assertEqWith s "every graveyard starts empty" (graves gs) (0, 0, 0)
-          Spec.assertEqWith s "bob's Piker deals it, so bob mills" (graves byBob) (0, 3, 0)
-          Spec.assertEqWith s "carol's identical Piker deals the same 3, and now it is CAROL who mills" (graves byCarol) (0, 0, 3)
-          Spec.assertEqWith s "the same damage landed on the Sphinx either way" (fmap (damageOn sphinxId) [byBob, byCarol]) [Just 3, Just 3]
         -- CR 603.2c per SOURCE: "a source deals damage to this creature" is one
         -- occurrence per damage event, where "is dealt damage" (Ripjaw Raptor
         -- above) is one per batch. Both Pikers' events land in one
@@ -791,240 +472,45 @@ belltowerSphinxSpec s registry =
           Spec.assertEqWith s "both events landed on the Sphinx" (damageOn sphinxId both) (Just 4)
           Spec.assertEqWith s "bob mills his Piker's 3 and carol her Piker's 1" (graves both) (0, 3, 1)
 
--- The life-GAIN group's mirror: "whenever an opponent loses life", which the
--- rules give no CR 119.9 of its own. What counts as a loss is therefore fixed by
--- the three sites that RECORD one, and this group walks all three:
---
---   * CR 119.3, an effect that causes a player to lose life -- Sign in Blood's
---     "target player draws two cards and loses 2 life".
---   * CR 119.2 / 120.3a, damage dealt to a player by a source without infect --
---     Hill Giant's three.
---   * CR 119.4, life paid as a cost: "in other words, the player loses that much
---     life" -- Greed's "{B}, Pay 2 life: Draw a card".
---
--- Exquisite Blood, {4}{B} Enchantment, "Whenever an opponent loses life, you gain
--- that much life", is the card that proves it, and the first LIFE condition in the
--- pool whose relation is Opponent rather than You (Megrim's discard trigger is the
--- other one) -- so the loser and CR 109.5's "you" are never the same player, and a
--- matcher that ignored the relation would gain alice life off her own losses.
---
--- What makes the group a proof rather than a demonstration:
---
---   * the amounts DIFFER between the damage case (3) and the two others (2), and
---     no life total on any of these boards is 3 or 2 -- so a constant binding
---     fails one case and a total-reading binding fails all of them.
---   * the CR 109.5 control changes only WHO lost the life, on the same card, the
---     same spell and the same amount.
---   * the CR 120.3b control is on the SAME board and the SAME attack as the
---     damage case: Glistener Elf's infect damage gives poison counters INSTEAD of
---     causing life loss, so alice gains the Hill Giant's 3 and not the Elf's 1.
-lifeLossTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-lifeLossTriggerSpec s registry =
-  let resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
-   in Spec.describe s "LifeChanges Lost" $ do
-        -- CR 119.2 / 120.3a: "damage dealt to a player by a source without infect
-        -- causes that player to lose that much life". The second producer, and
-        -- the one no effect says the words for -- combat did.
-        --
-        -- ONE board carries the control. Both of alice's creatures connect, and
-        -- CR 120.3b sends Glistener Elf's damage to poison counters INSTEAD of a
-        -- life loss, so the 3 alice gains is the Hill Giant's alone. An engine
-        -- that read "a life total moved" would gain her 4.
-        Spec.it s "CR 119.2 damage loses life and CR 120.3b infect does not, on one attack" $ do
-          blood <- S.printingOf s registry "Exquisite Blood"
-          hillGiant <- S.printingOf s registry "Hill Giant"
-          glistenerElf <- S.printingOf s registry "Glistener Elf"
-          let (gs0, _, _) = S.combatBoardOf [hillGiant, glistenerElf] []
-              (_, gs1) = S.addPermanent blood S.alice gs0
-              settled = resolveAll (S.fightWith S.aggressiveAnswer gs1)
-          Spec.assertEqWith s "bob lost the Giant's 3 and none of the Elf's 1" (S.lifeOf S.bob settled) (Just 17)
-          Spec.assertEqWith s "the Elf really connected" (S.playerCounterOf PlayerCounterKind.Poison S.bob settled) 1
-          Spec.assertEqWith s "so alice gained 3, not 4" (S.lifeOf S.alice settled) (Just 23)
-        -- eventBindings in isolation, so the binding is pinned to the RULE rather
-        -- than to one card's payload -- the gain group's last case, mirrored. The
-        -- 7 is no life total and no other number in reach, so an arm binding
-        -- anything but the event's own amount fails here.
-        --
-        -- Both slots at once, and as a WHOLE map rather than a lookup: CR 603.2
-        -- makes the amount and the player one environment, and an equality on the
-        -- whole map is what would catch an arm that bound a third thing.
-        Spec.it s "CR 603.2 eventBindings binds the amount the loss event carries and the loser" $
-          Spec.assertEqWith
-            s
-            "thatMuch is the loss and thatPlayer is who lost it"
-            (Event.eventBindings (Setup.emptyGame S.bothPlayers) Nothing Map.empty (ObjectId.MkObjectId 0) S.alice (TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger LifeDirection.Lost PlayerRelation.Opponent (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing)) (GameEvent.LifeLost (LifeChange.MkLifeChange S.bob 7 True (Just LifeLossCause.ByEffect) Nothing)))
-            (Map.fromList [(Binding.eventAmount, Binding.toAmount 7), (Binding.triggerPlayer, Binding.toPlayer S.bob)])
-        -- The loser is bound under the OTHER relation too, and that is a claim
-        -- about the event rather than about the relation: CR 603.2's environment
-        -- is what the event named, and Event.eventBindingSlots answers per
-        -- CONDITION with no relation in hand, so a slot it promises has to hold
-        -- for every relation the condition admits.
-        Spec.it s "CR 603.2 the loser is bound under the You relation as well" $
-          Spec.assertEqWith
-            s
-            "thatPlayer names the loser whichever relation matched"
-            (Event.eventBindings (Setup.emptyGame S.bothPlayers) Nothing Map.empty (ObjectId.MkObjectId 0) S.alice (TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger LifeDirection.Lost PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing)) (GameEvent.LifeLost (LifeChange.MkLifeChange S.alice 3 True (Just LifeLossCause.ByEffect) Nothing)))
-            (Map.fromList [(Binding.eventAmount, Binding.toAmount 3), (Binding.triggerPlayer, Binding.toPlayer S.alice)])
-
--- CR 603.2's other half of a life-loss event: the PLAYER it named, not only the
--- amount. Mindcrank, {2} Artifact, "Whenever an opponent loses life, that player
--- mills that many cards" (CR 701.17a) -- the pool's first life trigger whose
--- payload acts on the player the event named rather than on CR 109.5's "you",
--- which is what makes `Binding.triggerPlayer` on this condition a slot something
--- reads rather than speculative construction.
---
--- THREE SEATS, and that is the whole design of the fixture. On a two-seat board
--- "that player" and "an opponent" name the same person, so an implementation that
--- milled SOME opponent -- the first one, say -- would pass with the binding
--- wrong. With bob and carol both opponents of alice, the two cases below differ
--- only in WHICH of them Sign in Blood targets, so a binding that answers a fixed
--- opponent fails whichever case is not that opponent, and a binding that answers
--- CR 109.5's "you" fails both. Confirmed by mutating each of the two in turn.
---
--- Every seat is stocked with six cards, which is load-bearing rather than tidy --
--- the lesson `lifeLossTriggerSpec`'s fixture already carries. Sign in Blood draws
--- its target two cards before it costs them the life, so a target whose library
--- ran out would lose to CR 104.3c the next time a player would get priority,
--- before the trigger could resolve, and the case would pass for that reason
--- instead of for the binding's.
-mindcrankSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-mindcrankSpec s registry =
-  let resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
-      -- Sign in Blood's one target slot, answered with `who` -- as the Exquisite
-      -- Blood group's helper does, and for the same reason.
-      aimAt :: PlayerId.PlayerId -> Prompt.Prompt r -> r
-      aimAt who p = case p of
-        Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToPlayer who))) sets
-        _ -> S.identityAnswer p
-      sizeOf zone pid gs = length (Game.zoneMembers zone pid gs)
-      -- alice: two Swamps for the {B}{B}, a Mindcrank, and Sign in Blood in hand.
-      -- bob and carol: nothing but libraries, so neither is distinguishable from
-      -- the other by anything except being targeted.
-      board swamp mindcrank signInBlood =
-        let withMana = List.foldl' (\g _ -> snd (S.addPermanent swamp S.alice g)) S.threePlayerGame [1 .. (2 :: Int)]
-            (_, withCrank) = S.addPermanent mindcrank S.alice withMana
-            stock pid gs = List.foldl' (\g _ -> snd (S.addLibraryCard swamp pid g)) gs [1 .. (6 :: Int)]
-         in S.handOne signInBlood (stock S.carol (stock S.bob (stock S.alice withCrank)))
-      cases =
-        [ ("bob", S.bob, S.carol),
-          ("carol", S.carol, S.bob)
-        ]
-   in Spec.describe s "Mindcrank names the player who lost the life"
-        . Foldable.for_ cases
-        $ \(label, loser, bystander) ->
-          -- CR 603.2: the targeted player takes the loss, and the SAME player
-          -- mills 2. Six cards, less the two Sign in Blood draws them, less the
-          -- two milled, leaves two -- while the other opponent's six are
-          -- untouched, which is what a binding naming "an opponent" rather than
-          -- THE opponent fails.
-          Spec.it s ("CR 701.17a the player who lost the life is the player who mills, with " <> label <> " targeted") $ do
-            swamp <- S.printingOf s registry "Swamp"
-            mindcrank <- S.printingOf s registry "Mindcrank"
-            signInBlood <- S.printingOf s registry "Sign in Blood"
-            let (gs, spellId) = board swamp mindcrank signInBlood
-                cast = snd (Engine.runGamePure (aimAt loser) gs (S.cast S.alice spellId))
-                settled = resolveAll cast
-            Spec.assertEqWith s "the targeted player really lost the 2" (S.lifeOf loser settled) (Just 18)
-            Spec.assertEqWith s "and milled 2 into their own graveyard" (sizeOf Zone.Graveyard loser settled) 2
-            Spec.assertEqWith s "leaving 6 - 2 drawn - 2 milled" (sizeOf Zone.Library loser settled) 2
-            Spec.assertEqWith s "the OTHER opponent milled nothing" (sizeOf Zone.Graveyard bystander settled) 0
-            Spec.assertEqWith s "and their library is whole" (sizeOf Zone.Library bystander settled) 6
-            -- alice's graveyard holds Sign in Blood and nothing else: CR 109.5's
-            -- "you" is the wrong answer here, and this is what says so.
-            Spec.assertEqWith s "alice, who controls Mindcrank, milled nothing" (sizeOf Zone.Graveyard S.alice settled) 1
-            Spec.assertEqWith s "and lost no life either" (S.lifeOf S.alice settled) (Just 20)
-
--- CR 102.1's bare "a player" -- every player in the game, the ability's own
--- controller included. The Master of Lake-town, {1}{B}{B} Legendary Creature --
--- Human Advisor 3/2, "Deathtouch. Whenever a player loses life, that player mills
--- that many cards." Mindcrank's sentence above with the relation widened, and the
--- pool's first printing that neither PlayerRelation.You nor PlayerRelation.Opponent
--- states: the two partition the table, so either is observably narrower than what
--- is printed.
---
--- The card's third ability -- "when The Master of Lake-town dies, draw a card for
--- each graveyard with seven or more cards in it" -- is proved in
+-- The life-GAIN amount group's mirror: eventBindings read for a life LOSS, in
+-- isolation. The gameplay proofs (Exquisite Blood with and without infect,
+-- Mindcrank, The Master of Lake-town) are scenarios in
 -- data/scenarios/life-trigger.
---
--- THREE SEATS, for the reason Mindcrank's fixture gives and one more. On a
--- two-seat board "a player" is "you and your opponent", so the widened relation is
--- indistinguishable from a card that spelled both out; and the seat an "each
--- opponent" misreading DROPS is the controller's own, which only a case aimed at
--- her can catch. So the three cases below aim Magister Sphinx's entry trigger at
--- alice, at bob and at carol in turn, and each asserts all three graveyards.
---
--- The three seats start at 23, 19 and 27 against the Sphinx's 10, so the loss is
--- 13, 9 and 17 -- distinct from each other, from every starting total, and from
--- the number of players, so no two readings of the rule produce the same mill.
--- The boards are otherwise identical: the ONE thing the cases differ in is which
--- seat the trigger names.
---
--- Every library is stocked past the deepest mill, so CR 104.3c never decides a
--- case before its assertion runs.
-masterOfLaketownSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-masterOfLaketownSpec s registry =
-  let -- Cast, then settle-and-resolve until the stack runs dry: the Sphinx, its CR
-      -- 603.6a entry trigger, and the life-loss trigger that one causes. NOT
-      -- Engine.priorityLoop, which advances the turn and clears the event log the
-      -- second trigger is scanned against.
-      castAndTrigger :: (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-      castAndTrigger answer spellId gs =
-        let step g = S.runPure answer (S.runPure answer g Engine.settleForPriority) Stack.resolveTop
-         in List.foldl' (\g _ -> step g) (S.runPure answer gs (S.cast S.alice spellId)) [1 .. 6 :: Int]
-      -- FILTERED out of the offered set rather than built from the seat: CR 115.1's
-      -- pool of players offers the recipients, and a slot answered with anything
-      -- the offer did not contain is dropped at CR 608.2b with no error to read.
-      -- Pinned, too -- an answerer that took whatever was legal would find another
-      -- seat after a mutation and keep the case green.
-      aimedAt :: PlayerId.PlayerId -> Prompt.Prompt r -> r
-      aimedAt who p = case p of
-        Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter (== Recipient.ToPlayer who) . snd) sets
-        _ -> S.identityAnswer p
-      graveyardSize pid gs = length (Game.zoneMembers Zone.Graveyard pid gs)
-      board master sphinx plains island swamp =
-        let withLands = S.landsFor swamp S.alice 1 (S.landsFor island S.alice 1 (S.landsFor plains S.alice 5 S.threePlayerGame))
-            (_, withMaster) = S.addPermanent master S.alice withLands
-            stock pid g = List.foldl' (\b _ -> snd (S.addLibraryCard swamp pid b)) g [1 .. (20 :: Int)]
-            stocked = List.foldl' (flip stock) withMaster [S.alice, S.bob, S.carol]
-            at pid n = Map.adjust (\pl -> pl {Player.life = n}) pid
-            lifed = stocked {GameState.players = at S.alice 23 (at S.bob 19 (at S.carol 27 (GameState.players stocked)))}
-         in S.handOne sphinx lifed
-      -- (label, the seat the Sphinx names, what that seat loses reaching 10).
-      cases :: [(String, PlayerId.PlayerId, Int)]
-      cases =
-        [ ("alice, who controls the Master", S.alice, 13),
-          ("bob", S.bob, 9),
-          ("carol", S.carol, 17)
-        ]
-   in Spec.describe s "The Master of Lake-town watches every player's life total"
-        . Foldable.for_ cases
-        $ \(label, victim, loss) ->
-          Spec.it s ("CR 102.1 \"a player\" admits " <> label <> ", who mills exactly what they lost") $ do
-            master <- S.printingOf s registry "The Master of Lake-town"
-            sphinx <- S.printingOf s registry "Magister Sphinx"
-            plains <- S.printingOf s registry "Plains"
-            island <- S.printingOf s registry "Island"
-            swamp <- S.printingOf s registry "Swamp"
-            let (gs, spellId) = board master sphinx plains island swamp
-                after = castAndTrigger (aimedAt victim) spellId gs
-            Spec.assertEqWith s "the named seat really came down to 10" (S.lifeOf victim after) (Just 10)
-            Spec.assertEqWith s "and milled exactly the life they lost" (graveyardSize victim after) loss
-            -- The other two seats, asserted every time rather than only where a
-            -- reading would touch them: the trigger fires once per recorded loss,
-            -- so a mill anywhere else is a second fire nobody asked for.
-            Foldable.for_ (List.filter (/= victim) [S.alice, S.bob, S.carol]) $ \bystander -> do
-              Spec.assertEqWith s "an untouched seat lost no life" (S.lifeOf bystander after) (S.lifeOf bystander gs)
-              Spec.assertEqWith s "and milled nothing" (graveyardSize bystander after) 0
+lifeLossTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+lifeLossTriggerSpec s =
+  Spec.describe s "LifeChanges Lost" $ do
+    -- eventBindings in isolation, so the binding is pinned to the RULE rather
+    -- than to one card's payload -- the gain group's last case, mirrored. The
+    -- 7 is no life total and no other number in reach, so an arm binding
+    -- anything but the event's own amount fails here.
+    --
+    -- Both slots at once, and as a WHOLE map rather than a lookup: CR 603.2
+    -- makes the amount and the player one environment, and an equality on the
+    -- whole map is what would catch an arm that bound a third thing.
+    Spec.it s "CR 603.2 eventBindings binds the amount the loss event carries and the loser" $
+      Spec.assertEqWith
+        s
+        "thatMuch is the loss and thatPlayer is who lost it"
+        (Event.eventBindings (Setup.emptyGame S.bothPlayers) Nothing Map.empty (ObjectId.MkObjectId 0) S.alice (TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger LifeDirection.Lost PlayerRelation.Opponent (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing)) (GameEvent.LifeLost (LifeChange.MkLifeChange S.bob 7 True (Just LifeLossCause.ByEffect) Nothing)))
+        (Map.fromList [(Binding.eventAmount, Binding.toAmount 7), (Binding.triggerPlayer, Binding.toPlayer S.bob)])
+    -- The loser is bound under the OTHER relation too, and that is a claim
+    -- about the event rather than about the relation: CR 603.2's environment
+    -- is what the event named, and Event.eventBindingSlots answers per
+    -- CONDITION with no relation in hand, so a slot it promises has to hold
+    -- for every relation the condition admits.
+    Spec.it s "CR 603.2 the loser is bound under the You relation as well" $
+      Spec.assertEqWith
+        s
+        "thatPlayer names the loser whichever relation matched"
+        (Event.eventBindings (Setup.emptyGame S.bothPlayers) Nothing Map.empty (ObjectId.MkObjectId 0) S.alice (TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger LifeDirection.Lost PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing)) (GameEvent.LifeLost (LifeChange.MkLifeChange S.alice 3 True (Just LifeLossCause.ByEffect) Nothing)))
+        (Map.fromList [(Binding.eventAmount, Binding.toAmount 3), (Binding.triggerPlayer, Binding.toPlayer S.alice)])
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
   lifeGainTriggerSpec s registry
-  lifeGainAmountSpec s registry
+  lifeGainAmountSpec s
   apnapDelayedSpec s registry
   communalVigilSpec s registry
   forthEorlingasSpec s registry
-  enrageSpec s registry
   belltowerSphinxSpec s registry
-  lifeLossTriggerSpec s registry
-  mindcrankSpec s registry
-  masterOfLaketownSpec s registry
+  lifeLossTriggerSpec s

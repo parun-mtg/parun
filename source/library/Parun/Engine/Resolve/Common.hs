@@ -1491,7 +1491,7 @@ recipientSeat gs recipient = case recipient of
 -- than a performance -- the whole sweep goes to Event.sacrificeAll as one CR
 -- 608.2f batch, so this names each member's sacrificing player and performs
 -- nothing. The rule's second sentence -- "a player can't sacrifice ... something
--- that's a permanent they don't control" -- is what makes the two arms observably
+-- that's a permanent they don't control" -- is what makes the arms observably
 -- different rather than two spellings of one thing.
 --
 -- EffectController names this effect's controller and lets the funnel REFUSE,
@@ -1507,10 +1507,15 @@ recipientSeat gs recipient = case recipient of
 -- the board the BATCH was swept from, which is the same board the funnel judges
 -- its two refusals against (CR 608.2f). Nothing to pair for an object that is
 -- gone or has no controller (CR 400.7), which is also how the funnel answers.
+--
+-- PermanentOwner names the permanent's owner (CR 108.3), Animate Spell's
+-- "enchanted card's owner sacrifices it", and lets the funnel refuse as
+-- EffectController does where the owner does not control it.
 sacrificerFor :: Sacrificer.Sacrificer -> PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Maybe (PlayerId.PlayerId, ObjectId.ObjectId)
 sacrificerFor sacrificer controller gs oid = case sacrificer of
   Sacrificer.EffectController -> Just (controller, oid)
   Sacrificer.PermanentController -> fmap (\pid -> (pid, oid)) (Projection.controllerOf oid gs)
+  Sacrificer.PermanentOwner -> fmap (\obj -> (Object.owner obj, oid)) (Game.lookupObject oid gs)
 
 -- slotGroup's singular: the ONE object bound at a slot, read live off the
 -- resolving object rather than out of `chosen`, which is a PROJECTION -- CR
@@ -3151,7 +3156,7 @@ chooseNewTargetsFor unannounced source chooser controller copyId = do
         -- source. Parun.TargetSpec's "a Lithoform Engine copy of the Paladin's
         -- ability" is the proof.
         aimer = Maybe.fromMaybe copyId (Game.abilitySourceOf copyId gs)
-        fresh = Target.legalSets (Slots.resolvingKind copyId gs) (Slots.resolvingAbilityName copyId gs) (Just controller) False seed aimer slots gs
+        fresh = Target.withoutItself copyId (Target.legalSets (Slots.resolvingKind copyId gs) (Slots.resolvingAbilityName copyId gs) (Just controller) False seed aimer slots gs)
         -- CR 406.4: what this player may not name specifically is offered as
         -- the pile it sits in, exactly as at CR 601.2c. The targets already
         -- CHOSEN are offered unchanged whatever they are, rule 707.10c letting
@@ -3277,7 +3282,7 @@ changeTargetsFor count onto selection source chooser controller oid = do
         current = Map.filter (not . Set.null) (Slots.targetsOnStack oid gs)
         seed = Map.withoutKeys (Object.bindings obj) (Map.keysSet slots)
         aimer = Maybe.fromMaybe oid (Game.abilitySourceOf oid gs)
-        fresh = Target.legalSets (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Just controller) False seed aimer slots gs
+        fresh = Target.withoutItself oid (Target.legalSets (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Just controller) False seed aimer slots gs)
         another old = Set.filter (\r -> not (any (Recipient.sameReferent r) old))
         named = Maybe.fromMaybe (const True) onto
         rebind divide picked = do

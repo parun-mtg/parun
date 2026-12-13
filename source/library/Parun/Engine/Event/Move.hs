@@ -117,12 +117,15 @@ changeZoneEnteringIn settle asOf batch seed source oid requestedDest position ri
       faceUpEntry = Maybe.isNothing (EntryRiders.faceDown riders)
       -- CR 400.4a / 304.4 / 307.4: an instant or sorcery card entering face up
       -- stays where it was -- Flicker of Fate returning the card under Magar's
-      -- 3/3 (rulings, 2022-10-07).
+      -- 3/3 (rulings, 2022-10-07) -- unless the instruction overrides the rule
+      -- (CR 101.1, EntryRiders.admitsInstantOrSorcery): Animate Spell, proved by
+      -- data/scenarios/animate-spell-leaving-lets-the-owner-cast-the-animated-card.json.
       instantOrSorcery face = any (\x -> Set.member x (TypeLine.types (Face.typeLine face))) [CardType.Instant, CardType.Sorcery]
+      staysAsDoubleFaced = onto && faceUpEntry && maybe False Card.staysWhenPutOntoBattlefield mCard -- CR 712.11b
       refused =
         onto
-          && ( (faceUpEntry && maybe False Card.staysWhenPutOntoBattlefield mCard) -- CR 712.11b
-                 || (faceUpEntry && maybe False (instantOrSorcery . Card.combined) mCard && Maybe.isNothing mBack) -- CR 400.4a
+          && ( staysAsDoubleFaced
+                 || (faceUpEntry && not (EntryRiders.admitsInstantOrSorcery riders) && maybe False (instantOrSorcery . Card.combined) mCard && Maybe.isNothing mBack) -- CR 400.4a
                  || (EntryRiders.transformed riders && Maybe.isNothing mBack && not (maybe False Card.isDoubleFaced mCard)) -- CR 712.11a, 713.1
              )
       -- CR 712.11: "A double-faced card put onto the battlefield from a zone
@@ -170,7 +173,10 @@ changeZoneEnteringIn settle asOf batch seed source oid requestedDest position ri
       -- -- a card in a graveyard, whose copiable values are its printed ones.
       noted = if EntryRiders.noted riders then Game.lookupObject oid gs >>= Game.printingIdOfSource . Object.source else Nothing
   if refused
-    then pure Seq.empty
+    then do
+      -- CR 712.11b's last sentence: a double-faced card refused from the stack goes to its owner's graveyard instead. Proved by the scenario data/scenarios/modal-double-faced/cr-712-11b-animate-spell-sends-a-sorcery-faced-double-faced-card-to-the-graveyard.json (Animate Spell on Zof Consumption).
+      Monad.when (staysAsDoubleFaced && fmap Object.zone (Game.lookupObject oid gs) == Just Zone.Stack) (Core.changeZone settle oid Zone.Graveyard)
+      pure Seq.empty
     else do
       entered <- Core.changeZoneAttaching settle asOf batch oid requestedDest position seed (EntryRiders.tapped riders) (EntryRiders.counters riders) under2 shown facing flipped (EntryRiders.exiledFaceDown riders) CarryOver.NotCarried False (fmap ((,) source) (EntryRiders.characteristics riders))
       Monad.forM_ noted $ \printingId ->

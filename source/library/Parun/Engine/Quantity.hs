@@ -718,7 +718,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- and the two come apart (Count.controlledMatching carries the same note).
         -- The COST comes off the same view, so CR 707.2's copiable mana cost is
         -- honoured -- a Clone of a red creature contributes its copied {R} and not
-        -- the {U} its own card prints (Parun.DevotionSpec). A permanent the
+        -- the {U} its own card prints (data/scenarios/devotion/). A permanent the
         -- projection cannot describe contributes nothing, as do CR 202.1b's
         -- costless ones -- a land, a token.
         --

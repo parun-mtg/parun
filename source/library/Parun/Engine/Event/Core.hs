@@ -4829,8 +4829,8 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
         -- object is never deleted and never re-minted
         -- (CR 400.7), so the card in the graveyard or the library is the SAME
         -- object it always was. That is what separates a refusal from a redirect,
-        -- and Parun.EntryRestrictionSpec's "each card remains in its previous zone,
-        -- as the same object" is the proof.
+        -- and data/scenarios/entry-restriction's "CR 101.2 no creature card in a
+        -- graveyard can enter the battlefield" is the proof.
         --
         -- BEFORE placeObject and before the CR 614.1c entry loop, changeZoneEntering's
         -- `refused` reason: running the loop first would fire as-enters abilities
@@ -4958,7 +4958,7 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
               -- becomes a permanent is put onto the battlefield with the same face
               -- up that was face up on the stack" -- and Parun.Engine.Stack's
               -- permanent branch is what passes it, through
-              -- Parun.Engine.Card.enteringFace. Parun.ModalDoubleFacedSpec's
+              -- Parun.Engine.Card.enteringFace. data/scenarios/modal-double-faced's
               -- "casting the back face puts the artifact onto the battlefield"
               -- proves it for a modal card, and Parun.BattleSpec's "she may then
               -- cast it TRANSFORMED and FREE" for a transforming one.

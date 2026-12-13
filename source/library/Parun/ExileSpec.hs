@@ -23,8 +23,9 @@
 -- The readings a scenario can play and check live in data/scenarios/exile: CR
 -- 406.4's separate piles, its draw elided at a one-card pile and filtered back
 -- against the pile, the foretold card's turn face up, Extract Power's looker,
--- Runic Repetition's flashback slot, and Windbrisk Heights' hideaway, look and
--- play ability.
+-- Runic Repetition's flashback slot, Windbrisk Heights' hideaway, look and
+-- play ability, Riftsweeper's face-up targets, a face-down Grist's missing
+-- characteristics (CR 406.3a) and CR 702.143f's reveal of a foretold card.
 --
 -- Gameplay-level, off three producers that exile face down and differ in exactly
 -- the permission. Ignorant Bliss {1}{R} Instant -- "Exile all cards from your
@@ -54,7 +55,6 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
-import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Exile as Exile
@@ -74,7 +74,6 @@ import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
@@ -260,26 +259,6 @@ spec s registry = Spec.describe s "Face-down exile" $ do
       -- Proxy, AFTER the behaviour: the original still resolved on its two
       -- face-up targets, so exile is empty.
       Spec.assertEqWith s "and the original took the two face-up cards" (Set.size (GameState.exile after)) 0
-    -- The same gate from the other side, on a board differing in ONE thing: the
-    -- two cards reach exile FACE UP instead, by the same route every other test
-    -- puts a card there. Same printings, same seats, same zone, same count -- so a
-    -- pool that had simply lost its exile candidates could not pass this.
-    Spec.it s "CR 406.3 the same two cards exiled FACE UP are all legal targets" $ do
-      riftsweeper <- S.printingOf s registry "Riftsweeper"
-      piker <- S.printingOf s registry "Goblin Piker"
-      bolt <- S.printingOf s registry "Lightning Bolt"
-      sentry <- S.printingOf s registry "Ogre Sentry"
-      let (upA, g1) = S.addExiledCard piker S.alice (Setup.emptyGame S.bothPlayers)
-          (upB, g2) = S.addExiledCard bolt S.alice g1
-          (upC, board) = S.addExiledCard sentry S.bob g2
-      case triggerTargetSlot riftsweeper of
-        Just theSlot ->
-          Spec.assertEqWith
-            s
-            "CR 406.3's face-up default leaves every exiled card choosable"
-            (Target.legalRecipients StackObjectKind.Spell (Just S.alice) S.noSource theSlot board)
-            (Set.fromList (fmap Recipient.ToObject [upA, upB, upC]))
-        Nothing -> Spec.assertFailure s "Riftsweeper should print one triggered ability with one target slot"
     -- CR 400.7 through the delayed ability: "return THOSE CARDS to your hand, then
     -- draw a card". The slot the exiling move bound is what survives the
     -- resolution (CR 603.7c), and the cards come back as ordinary face-up cards in
@@ -296,32 +275,6 @@ spec s registry = Spec.describe s "Face-down exile" $ do
       -- this green.
       Spec.assertEqWith s "and nothing in a hand is face down in exile" (concealedIn Zone.Hand S.alice after) []
       Spec.assertEqWith s "the delayed ability was spent" (length (StoredEffects.delayedTriggers (GameState.stored after))) 0
-    -- CR 406.3a: a card exiled face down has NO characteristics, so a CR 113.6c
-    -- ability that functions from exile does not function from under one.
-    -- Grist, the Hunger Tide is a 1/1 Insect creature card in every zone but the
-    -- battlefield, which Parun.ProjectionSpec's HiddenZoneStatics group reads off
-    -- a face-up exiled Grist; here the same card reaches the same zone by
-    -- Ignorant Bliss instead, and the pair differs in exactly one thing -- CR
-    -- 406.3's face-down flag.
-    Spec.it s "CR 406.3a a Grist card exiled FACE DOWN has no characteristics to function from" $ do
-      bliss <- S.printingOf s registry "Ignorant Bliss"
-      mountain <- S.printingOf s registry "Mountain"
-      grist <- S.printingOf s registry "Grist, the Hunger Tide"
-      piker <- S.printingOf s registry "Goblin Piker"
-      let (g1, blissId) = S.handOne bliss (S.landsInPlay mountain 2)
-          (_, g2) = S.addHandCard grist S.alice g1
-          (_, g3) = S.addLibraryCard piker S.alice g2
-          hidden = S.runPure S.identityAnswer (S.runPure S.identityAnswer g3 (S.cast S.alice blissId)) Engine.priorityLoop
-          (faceUpGrist, shown) = S.addExiledCard grist S.alice (Setup.emptyGame S.bothPlayers)
-      case faceDownExiled hidden of
-        [downGrist] -> do
-          Spec.assertEqWith
-            s
-            "no 1/1 under the face-down flag, where the same card exiled face up is one"
-            (S.powerToughnessOf downGrist hidden, S.powerToughnessOf faceUpGrist shown)
-            (Nothing, Just (1, 1))
-          Spec.assertEqWith s "and it is the Grist that Ignorant Bliss hid" (namesOf [downGrist] hidden) (Set.singleton (S.printingName grist))
-        _ -> Spec.assertFailure s "the casting should hide exactly the Grist"
 
 -- CR 702.143a's foretold card carries CR 406.3's permission to look at a card
 -- exiled face down off its stamp rather than off an opcode, and CR 406.4 is what
@@ -332,34 +285,8 @@ spec s registry = Spec.describe s "Face-down exile" $ do
 -- ONE board: alice foretells Augury Raven and bob has an Ogre Sentry exiled face
 -- up, so exile holds two cards under either reading and a pool that had simply
 -- lost its exile candidates could not pass.
-foretold :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+foretold :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 foretold s registry = Spec.describe s "Augury Raven" $ do
-  -- CR 702.143f: a departing player reveals every face-down foretold card they
-  -- own. alice foretells Augury Raven in a three-player game and concedes; the
-  -- negative leg concedes with the Raven still in her hand.
-  Spec.it s "CR 702.143f a face-down foretold card is revealed when its owner leaves the game" $ do
-    raven <- S.printingOf s registry "Augury Raven"
-    island <- S.printingOf s registry "Island"
-    let (handRaven, g1) = S.addHandCard raven S.alice (S.landsFor island S.alice 2 S.threePlayerGame)
-        before =
-          g1
-            { GameState.turn =
-                (GameState.turn g1)
-                  { TurnRegisters.activePlayer = S.alice,
-                    TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.priority = Just S.alice
-                  }
-            }
-        foretoldGs = S.runPure S.identityAnswer before (Foretell.foretell S.manaPerformer S.alice handRaven)
-        concede board = S.runPure S.identityAnswer board (Departure.leaveGame Departure.Type.Conceded S.alice)
-        revealsIn board = do
-          GameEvent.Revealed r <- S.eventsOf board
-          pure (Revealed.player r, Revealed.card r)
-    case faceDownExiled foretoldGs of
-      [ravenId] -> do
-        Spec.assertEqWith s "CR 702.143f alice revealed her foretold card" (revealsIn (concede foretoldGs)) [(S.alice, ravenId)]
-        Spec.assertEqWith s "a card in her hand leaving with her reveals nothing" (revealsIn (concede before)) []
-      _ -> Spec.assertFailure s "setup: the Raven was not foretold"
   -- The permission read off the pool, and the third leg is what keeps CR
   -- 406.4's permission and Riftsweeper's printed qualifier from being one
   -- question: rule 406.4 OFFERS alice her foretold card, and Riftsweeper's own
