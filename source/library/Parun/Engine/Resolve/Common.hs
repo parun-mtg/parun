@@ -19,6 +19,7 @@ import qualified Data.Maybe as Maybe
 import Data.Sequence (ViewR ((:>)), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Attach as Attach
@@ -105,6 +106,7 @@ import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.ChangeCount as ChangeCount
+import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.Chooser as Chooser
@@ -285,6 +287,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Voted as Voted
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -367,8 +370,7 @@ withoutObjects gone
 -- computed power or toughness is settled here and stamped as a literal. Left as a
 -- quantity it would be re-read on every projection, and TurnRegisters.events is
 -- cleared at the turn handoff -- the token would have no P/T next turn and die to
--- a state-based action. P/T is the whole of it: the only printed characteristics
--- a Face holds as a Quantity.
+-- a state-based action.
 --
 -- A box holding CR 208.2's STAR is left standing, so Projection.seedCharacteristicPT
 -- still has a star to substitute the token's characteristic-defining ability into
@@ -388,18 +390,47 @@ withoutObjects gone
 -- The star half is proved by the scenario
 -- consuming-blob-ooze-token-keeps-its-star-plus-one-box: Consuming Blob's Ooze
 -- token prints a *+1 toughness, and settling that box makes it a 3/1.
-bakeTokenCharacteristics :: (Quantity.Type.Quantity -> Maybe Integer) -> Card.Type.Card -> Card.Type.Card
-bakeTokenCharacteristics eval card =
+--
+-- `defined` is the Create's `characteristics` rider, frozen
+-- (freezeRiders): the colour and creature types the effect gives the token,
+-- written onto its colour indicator and type line as copiable values (CR
+-- 111.3) rather than applied as a layer effect, so a copy of the token has
+-- them. Riptide Replicator's "token of the chosen color and type", whose
+-- choice freezeRiders has already read off the source (CR 607.2d). A default
+-- name follows its subtypes (CR 111.4). Parun.EffectLintSpec fences every
+-- other modification, and either in addition, off a Create. The scenario
+-- riptide-replicator-token-of-the-chosen-color-and-type-is-copiable proves it.
+bakeTokenCharacteristics :: (Quantity.Type.Quantity -> Maybe Integer) -> Seq.Seq (Modification.Modification ability) -> Card.Type.Card -> Card.Type.Card
+bakeTokenCharacteristics eval defined card =
   let bake quantity =
         if Star.containsStar quantity
           then quantity
           else Quantity.Type.Literal (Quantity.determineWith eval quantity)
       bakeFace face =
-        face
-          { Face.power = fmap (Power.MkPower . bake . Power.unwrap) (Face.power face),
-            Face.toughness = fmap (Toughness.MkToughness . bake . Toughness.unwrap) (Face.toughness face)
-          }
+        Foldable.foldl'
+          defineOnToken
+          face
+            { Face.power = fmap (Power.MkPower . bake . Power.unwrap) (Face.power face),
+              Face.toughness = fmap (Toughness.MkToughness . bake . Toughness.unwrap) (Face.toughness face)
+            }
+          defined
    in card {Card.Type.faces = fmap bakeFace (Card.Type.faces card)}
+
+-- CR 111.3 / 111.4: one modification a Create's rider defines, written onto
+-- the token's face; bakeTokenCharacteristics says why.
+defineOnToken :: Face.Face card -> Modification.Modification ability -> Face.Face card
+defineOnToken face modification =
+  let line = Face.typeLine face
+      named subtypes = Text.unwords (Maybe.mapMaybe Subtype.creatureTypeWord subtypes <> [Text.pack "Token"])
+      retype subtypes =
+        face
+          { Face.typeLine = line {TypeLine.subtypes = subtypes},
+            Face.name = if CardName.unwrap (Face.name face) == named (TypeLine.subtypes line) then CardName.MkCardName (named subtypes) else Face.name face
+          }
+   in case modification of
+        Modification.Colors ChangeMode.Replace colors -> face {Face.colorIndicator = colors}
+        Modification.CreatureSubtype ChangeMode.Replace subtype -> retype (filter (Maybe.isNothing . Subtype.creatureTypeWord) (TypeLine.subtypes line) <> [subtype])
+        _ -> face
 
 -- CR 608.2c: one clause's instructions, in written order, carrying the one thing
 -- a later instruction can ask about an earlier one -- whether it HAPPENED. CR

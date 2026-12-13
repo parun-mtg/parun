@@ -256,8 +256,12 @@ data EntryRiders count ability = MkEntryRiders
     noted :: Bool,
     -- | CR 611.2e: the continuous effects the instruction says the permanent
     -- is under as it enters, applied simultaneously with entering (Bronzehide
-    -- Lion's "It's an Aura enchantment"). Battlefield-only, read by MoveToZone
-    -- alone (CR 611.2e's "nontoken permanent"); Parun.EffectLintSpec fences both.
+    -- Lion's "It's an Aura enchantment"). Battlefield-only, and read so by
+    -- MoveToZone alone (CR 611.2e's "nontoken permanent"). A Create reads it as
+    -- CR 111.3's definitions instead, its token's colour and creature types
+    -- (Riptide Replicator), written onto the token's face
+    -- (Resolve.Common.bakeTokenCharacteristics). Parun.EffectLintSpec fences
+    -- each.
     characteristics :: Seq.Seq (Modification.Modification ability),
     -- | CR 101.1: an instant or sorcery card enters anyway, the instruction
     -- overriding CR 400.4a (Animate Spell). Battlefield-only, read by

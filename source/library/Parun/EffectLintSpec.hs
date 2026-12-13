@@ -108,6 +108,7 @@ import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.CeilingSpan as CeilingSpan
 import qualified Parun.Types.ChangeCount as ChangeCount
+import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChooseGroup as ChooseGroup
@@ -335,6 +336,7 @@ import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.Subtype as Subtype.Type
+import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Superlative as Superlative
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Tap as Tap
@@ -3800,12 +3802,12 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "only a move onto the battlefield admits an instant or sorcery (CR 400.4a)" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 611.2e speaks about a resolution putting a NONTOKEN permanent onto the
   -- battlefield, so its effects ride the MoveToZone road alone and only to the
-  -- battlefield; Event's Create arms do not read them.
+  -- battlefield. A Create's are CR 111.3's definitions instead, fenced below;
+  -- a CreateCopy's arm reads none.
   Spec.it s "only a move onto the battlefield enters under CR 611.2e effects" $ do
     let carries riders = not (Seq.null (EntryRiders.characteristics riders))
         offends effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> carries riders && zone /= Zone.Battlefield
-          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _) -> carries riders
           Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _) -> carries riders
           _ -> False
         defines effect = case effect of
@@ -3815,6 +3817,27 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Guards against a vacuous sweep. Bronzehide Lion returns as an Aura.
     Spec.assertBool s (any (any (any defines . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card returning a permanent under CR 611.2e effects"
     Spec.assertEqWith s "only a move onto the battlefield enters under CR 611.2e effects" (fmap (S.nameOf . Printing.card) offenders) []
+  -- CR 111.3: a Create's `characteristics` rider is the chosen colour and
+  -- creature type its token is defined with, which
+  -- Resolve.Common.bakeTokenCharacteristics writes onto the token's face
+  -- (Riptide Replicator), replacing; it writes nothing else. A fixed colour or
+  -- type belongs on the token card itself.
+  Spec.it s "a Create's characteristics rider defines only a chosen colour and creature type" $ do
+    let defines modification = case modification of
+          Modification.ChosenColor ChangeMode.Replace -> True
+          Modification.ChosenSubtype _ ChangeMode.Replace SubtypeFamily.CreatureType -> True
+          _ -> False
+        offends effect = case effect of
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _) -> not (all defines (EntryRiders.characteristics riders))
+          _ -> False
+        carries effect = case effect of
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _) -> not (Seq.null (EntryRiders.characteristics riders))
+          _ -> False
+        offenders = fmap fst (filter (any (any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
+    -- Guards against a vacuous sweep: Riptide Replicator prints one.
+    Spec.assertBool s (any (any (any carries . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card defining a token's colour by its rider"
+    Spec.assertBool s (not (defines (Modification.SwitchPowerToughness :: Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card)))) "the lint sees a modification no token definition writes"
+    Spec.assertEqWith s "a Create's rider defines only a chosen colour and creature type" (fmap (S.nameOf . Printing.card) offenders) []
   -- Effect.CreateCopy carries the SAME EntryRiders record Create and MoveToZone
   -- do, but Parun.Engine.Resolve's arm reads only CR 122.6's `counters`, CR
   -- 110.5b's `tapped`, CR 508.4's `attacking`, CR 509.4's `blocking` and CR
