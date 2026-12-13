@@ -3257,8 +3257,19 @@ retargetEach reaim legal resolving controller source ref = do
 -- admits (Ricochet's "to the player with the lowest result"); Nothing admits
 -- any. The scenario "CR 115.7a Ricochet moves both of Ashling's Command's
 -- target words off the one player" proves the narrowed CR 115.7a change.
-changeTargetsFor :: ChangeCount.ChangeCount -> Maybe (Recipient.Recipient -> Bool) -> ObjectId.ObjectId -> PlayerId.PlayerId -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
-changeTargetsFor count onto source chooser controller oid = do
+--
+-- AtRandom under Every draws each slot's targets among every recipient legal
+-- in it now, the current ones included, one Prompt.RandomTarget per target,
+-- and asks no one (Grip of Chaos's rulings of 2004-10-04: the original may be
+-- drawn again, and a lone legal target is kept). A slot offering fewer than
+-- its count, or a draw CR 601.2c's joint check refuses, leaves every target
+-- unchanged, as above: REGRESSION FENCES, since a target with no legal
+-- recipient left fizzles its object either way and Grip's lone slot reads no
+-- other. data/scenarios/grip-of-chaos proves the draw. Unprinted:
+-- AtRandom under One; Parun.EffectLintSpec's "no card changes one target at
+-- random" keeps it out of card data.
+changeTargetsFor :: ChangeCount.ChangeCount -> Maybe (Recipient.Recipient -> Bool) -> CardSelection.CardSelection -> ObjectId.ObjectId -> PlayerId.PlayerId -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
+changeTargetsFor count onto selection source chooser controller oid = do
   gs <- State.get
   Monad.forM_ (Game.lookupObject oid gs) $ \obj -> do
     let slots = Slots.stackTargetSlots obj oid gs
@@ -3313,6 +3324,13 @@ changeTargetsFor count onto source chooser controller oid = do
           first : _ -> do
             answer <- Game.choose (Prompt.ChooseTargets (Decide.deciderFor chooser gs) chooser oid asked)
             rebind (reaimDivisions chooser oid Map.empty) (if elem answer options then answer else first)
+      ChangeCount.Every | selection == CardSelection.AtRandom -> do
+        let offer slot old = (Natural.length old, Set.toAscList (Target.inChooserRange source chooser gs (Set.filter named (Map.findWithDefault Set.empty slot fresh))))
+            asked = Map.mapWithKey offer current
+        Monad.when (not (Map.null asked) && all (\(n, offered) -> Natural.length offered >= n) asked) $ do
+          drawn <- traverse (\(n, offered) -> fmap Set.fromList (Game.drawDistinct Prompt.RandomTarget n offered)) asked
+          let coherent = all Set.null (Target.jointlyIllegal (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Just controller) seed aimer slots drawn gs)
+          Monad.when coherent (rebind (changeDivisions chooser oid) drawn)
       ChangeCount.Every -> do
         let -- CR 406.4's draws capped at the slot's count, chooseNewTargetsFor's
             -- cap. A REGRESSION FENCE: no test drives a pile through this road.

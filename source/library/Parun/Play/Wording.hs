@@ -730,6 +730,8 @@ event naming reader view logged =
         GameEvent.PickedToChooseStarter pid -> said [acts naming reader pid "is picked at random to choose who plays first"]
         GameEvent.StartingPlayerDetermined pid -> said [acts naming reader pid "plays first"]
         GameEvent.StepBegan {} -> Nothing
+        -- A placed trigger is told by its AbilityTriggered line, targets and all.
+        GameEvent.AbilityPutOntoStack {} -> Nothing
         GameEvent.GameBegan -> Nothing
         GameEvent.CardArrived {} -> Nothing
         GameEvent.KeptDrawUnrevealed {} -> Nothing

@@ -1139,7 +1139,7 @@ effectPlayerRefs effect = case effect of
   Effect.Heal {} -> []
   Effect.ChooseNewTargets {} -> []
   -- CR 115.7's player the targets change to (Ricochet).
-  Effect.ChangeTargets (ChangeTargets.MkChangeTargets _ _ onto) -> case onto of
+  Effect.ChangeTargets (ChangeTargets.MkChangeTargets _ _ onto _) -> case onto of
     Just (RecipientRef.Players ref) -> [ref]
     Just (RecipientRef.Permanents _) -> []
     Nothing -> []

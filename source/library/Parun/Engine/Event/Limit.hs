@@ -249,6 +249,7 @@ abilityTriggeredOf event = case event of
   GameEvent.AbilityTriggered record -> Just record
   GameEvent.SpellCast {} -> Nothing
   GameEvent.SpellCopied _ -> Nothing
+  GameEvent.AbilityPutOntoStack _ -> Nothing
   GameEvent.HalfUnlocked {} -> Nothing
   GameEvent.TurnedFaceUp _ -> Nothing
   GameEvent.PermanentActed _ -> Nothing

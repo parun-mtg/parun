@@ -3715,6 +3715,7 @@ castOf event = case event of
   GameEvent.SpellCast cast -> Just cast
   -- CR 707.10: a copy is not cast.
   GameEvent.SpellCopied _ -> Nothing
+  GameEvent.AbilityPutOntoStack _ -> Nothing
   GameEvent.HalfUnlocked {} -> Nothing
   GameEvent.TurnedFaceUp _ -> Nothing
   GameEvent.PermanentActed _ -> Nothing
@@ -3958,6 +3959,7 @@ abilityResolved :: GameEvent.GameEvent -> Maybe Source.Source
 abilityResolved event = case event of
   GameEvent.SpellCast {} -> Nothing
   GameEvent.SpellCopied _ -> Nothing
+  GameEvent.AbilityPutOntoStack _ -> Nothing
   GameEvent.HalfUnlocked {} -> Nothing
   GameEvent.TurnedFaceUp _ -> Nothing
   GameEvent.PermanentActed _ -> Nothing
@@ -4065,6 +4067,7 @@ discardOf event = case event of
   GameEvent.Drew {} -> Nothing
   GameEvent.SpellCast {} -> Nothing
   GameEvent.SpellCopied _ -> Nothing
+  GameEvent.AbilityPutOntoStack _ -> Nothing
   GameEvent.HalfUnlocked {} -> Nothing
   GameEvent.TurnedFaceUp _ -> Nothing
   GameEvent.PermanentActed _ -> Nothing
@@ -4453,6 +4456,7 @@ movedChange event = case event of
   GameEvent.Drew {} -> Nothing
   GameEvent.SpellCast {} -> Nothing
   GameEvent.SpellCopied _ -> Nothing
+  GameEvent.AbilityPutOntoStack _ -> Nothing
   GameEvent.HalfUnlocked {} -> Nothing
   GameEvent.TurnedFaceUp _ -> Nothing
   GameEvent.PermanentActed _ -> Nothing
@@ -4580,6 +4584,7 @@ damageDealt event = case event of
   GameEvent.Drew {} -> Nothing
   GameEvent.SpellCast {} -> Nothing
   GameEvent.SpellCopied _ -> Nothing
+  GameEvent.AbilityPutOntoStack _ -> Nothing
   GameEvent.HalfUnlocked {} -> Nothing
   GameEvent.TurnedFaceUp _ -> Nothing
   GameEvent.PermanentActed _ -> Nothing
@@ -4889,6 +4894,7 @@ lifeChangeOf direction event =
         GameEvent.Drew {} -> Nothing
         GameEvent.SpellCast {} -> Nothing
         GameEvent.SpellCopied _ -> Nothing
+        GameEvent.AbilityPutOntoStack _ -> Nothing
         GameEvent.HalfUnlocked {} -> Nothing
         GameEvent.TurnedFaceUp _ -> Nothing
         GameEvent.PermanentActed _ -> Nothing
