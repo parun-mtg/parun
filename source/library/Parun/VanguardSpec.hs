@@ -5,13 +5,13 @@
 
 -- Covers Parun.Engine.Vanguard and the CR 902 readings its callers make:
 -- Parun.Engine.Setup's starting life, command zone and rebuild paths,
--- Parun.Engine.Mulligan's starting hand size, and Parun.Engine.PlayerEffect's
--- maximum hand size. Also three of the six walks that let a vanguard's abilities
--- function from the command zone, all of which ask
--- Vanguard.functionsFromCommandZone: Parun.Engine.Projection's static and
--- replacement ones and Parun.Engine.CombatRestriction.inForce. Parun.Engine.Event's
--- triggered one, Parun.Engine.Activate's activated one and
--- Parun.Engine.BlockPermission's are scenarios under data/scenarios/vanguard. A
+-- Parun.Engine.Mulligan's starting hand size. Also one of the walks that let a
+-- vanguard's abilities function from the command zone, all of which ask
+-- Vanguard.functionsFromCommandZone: Parun.Engine.CombatRestriction.inForce.
+-- Parun.Engine.Projection's static and replacement ones, Parun.Engine.Event's
+-- triggered one, Parun.Engine.Activate's activated one,
+-- Parun.Engine.BlockPermission's and PlayerEffect's maximum hand size are
+-- scenarios under data/scenarios/vanguard. A
 -- game-start trigger (Setup.beginGame) or action (Setup.takeGameStartActions)
 -- needs a game played from its decks, which no scenario board is, so it is here.
 module Parun.VanguardSpec where
@@ -19,7 +19,6 @@ module Parun.VanguardSpec where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -29,14 +28,11 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Combat as Combat
-import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Driver as Driver
-import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Leave as Event
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mulligan as Mulligan
-import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Setup as Setup
@@ -51,13 +47,10 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
-import qualified Parun.Types.DamageEvent as DamageEvent
-import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
@@ -70,8 +63,6 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
-import qualified Parun.Types.Recipient as Recipient
-import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -125,16 +116,6 @@ handSize gs = length (Game.zoneMembers Zone.Hand S.alice gs)
 
 commandNames :: GameState.GameState -> [CardName.CardName]
 commandNames gs = fmap (\oid -> maybe (CardName.MkCardName (Text.pack "?")) S.nameOf (Game.cardOf oid gs)) (Game.zoneMembers Zone.Command S.alice gs)
-
--- One noncombat hit, the shape Parun.Engine.Damage.applyDamage takes.
-hit :: ObjectId.ObjectId -> Recipient.Recipient -> Natural.Natural -> DamageEvent.DamageEvent
-hit src recipient n = DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat False
-
--- How much life `pid` lost between the two boards. A difference rather than a
--- total, because the vanguard's own CR 902.4 modifier moves the starting number
--- and the pair here differs in exactly the vanguard.
-lifeLost :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState -> Maybe Integer
-lifeLost pid before after = (-) <$> S.lifeOf pid before <*> S.lifeOf pid after
 
 -- `built`'s board moved into a declare-attackers step with alice active and bob
 -- defending, which is Support.combatBoardOf's shape -- rebuilt here rather than
@@ -234,66 +215,6 @@ spec s registry = Spec.describe s "Vanguard" $ do
     gerrard <- S.printingOf s registry "Gerrard"
     Spec.assertEqWith s "Gerrard: three redrawn, one bottomed" (handSize (opened mulliganOnceAnswer (built mountain (Just gerrard)))) 2
     Spec.assertEqWith s "no vanguard: seven redrawn, one bottomed" (handSize (opened mulliganOnceAnswer (built mountain Nothing))) 6
-
-  -- CR 902.5b / CR 402.2: the maximum hand size takes the same modifier, and CR
-  -- 514.1's cleanup discard is where a player pays it. Driven through
-  -- Engine.discardToHandSize rather than asserted off
-  -- PlayerEffect.maximumHandSize, so the number is read where the rule spends it.
-  Spec.it s "CR 902.5b the maximum hand size is seven as modified" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    gerrard <- S.printingOf s registry "Gerrard"
-    let -- Both legs enter the cleanup holding SEVEN, which is what makes the pair
-        -- differ in one thing: Gerrard's opening hand is three, so it is topped up
-        -- to the seven the control draws on its own.
-        sevenInHand vanguard =
-          let board = opened keepAnswer (built mountain vanguard)
-           in List.foldl' (\g _ -> snd (S.addHandCard mountain S.alice g)) board (replicate (7 - handSize board) ())
-        trimmed vanguard = handSize (S.runPure S.identityAnswer (sevenInHand vanguard) (Engine.discardToHandSize S.alice))
-    Spec.assertEqWith s "both legs hold seven going in" (fmap (handSize . sevenInHand) [Just gerrard, Nothing]) [7, 7]
-    Spec.assertEqWith s "Gerrard's -4 trims her to three" (trimmed (Just gerrard)) 3
-    Spec.assertEqWith s "and without him CR 402.2's seven takes nothing" (trimmed Nothing) 7
-    Spec.assertEqWith s "the number CR 402.2's fold seeds itself with, for Gerrard" (PlayerEffect.maximumHandSize S.alice (built mountain (Just gerrard))) (Just 3)
-    Spec.assertEqWith s "and for bob beside him" (PlayerEffect.maximumHandSize S.bob (built mountain (Just gerrard))) (Just 7)
-
-  -- CR 902.7 / CR 313.4 again: "its static abilities affect the game" from the
-  -- command zone. Selenia's grant reaches alice's creature and not bob's, so the
-  -- ability's controller is CR 902.6's owner and the walk is not handing the
-  -- keyword to the board.
-  Spec.it s "CR 902.7 a vanguard's static ability functions from the command zone" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    selenia <- S.printingOf s registry "Selenia"
-    let place vanguard =
-          let (mine, g1) = S.addPermanent piker S.alice (built mountain vanguard)
-              (theirs, g2) = S.addPermanent piker S.bob g1
-           in (mine, theirs, g2)
-        (aliceCreature, bobCreature, board) = place (Just selenia)
-        (aliceControl, _, control) = place Nothing
-    Spec.assertBool s (Projection.hasKeyword Keyword.Vigilance aliceCreature board) "alice's creature has vigilance"
-    Spec.assertBool s (not (Projection.hasKeyword Keyword.Vigilance bobCreature board)) "bob's, on the same board, does not"
-    Spec.assertBool s (not (Projection.hasKeyword Keyword.Vigilance aliceControl control)) "and neither does alice's on the board without the vanguard"
-
-  -- CR 902.7 / CR 313.4, third kind of printed ability: a replacement effect.
-  -- Mishra (Vanguard, hand +0 / life -3, "If a creature you control would deal
-  -- damage, it deals double that damage instead" -- checked against Scryfall,
-  -- 2026-09-01) against a batch holding one hit from alice's creature and one
-  -- from bob's, so the rewrite's own "you control" half is read on the same
-  -- board and cannot be what makes the pair differ.
-  Spec.it s "CR 902.7 a vanguard's replacement effect functions from the command zone" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    mishra <- S.printingOf s registry "Mishra"
-    let place vanguard =
-          let (mine, g1) = S.addPermanent piker S.alice (built mountain vanguard)
-              (theirs, board) = S.addPermanent piker S.bob g1
-              after = S.runPure S.identityAnswer board (Damage.applyDamage Settle.none [hit mine (Recipient.ToPlayer S.bob) 3, hit theirs (Recipient.ToPlayer S.alice) 5])
-           in (lifeLost S.bob board after, lifeLost S.alice board after)
-        (bobLost, aliceLost) = place (Just mishra)
-        (bobControl, aliceControl) = place Nothing
-    Spec.assertEqWith s "with Mishra, her creature's 3 reaches bob as 6" bobLost (Just 6)
-    Spec.assertEqWith s "and bob's 5, on the same board, is not doubled" aliceLost (Just 5)
-    Spec.assertEqWith s "without him the 3 stays a 3" bobControl (Just 3)
-    Spec.assertEqWith s "and the 5 stays a 5" aliceControl (Just 5)
 
   -- CR 902.7 / CR 313.4, fourth kind: a combat restriction. No printed vanguard
   -- states one -- every vanguard whose text names attacking or blocking either
