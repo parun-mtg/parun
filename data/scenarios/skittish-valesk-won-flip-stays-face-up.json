@@ -1,5 +1,5 @@
 {
-  "description": "CR 705.2, 701.40: at its controller's upkeep Skittish Valesk flips a coin and, if its controller wins the flip and stays face up",
+  "description": "CR 705.2, 708.2a: at its controller's upkeep Skittish Valesk flips a coin and, if its controller wins the flip and stays face up",
   "note": "Alice calls Heads at her upkeep; the coin lands Heads. A face-down creature is a 2/2 (CR 708.2a).",
   "board": {
     "active": "alice",

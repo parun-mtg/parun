@@ -1,5 +1,5 @@
 {
-  "description": "CR 701.9, 121.1: Syphon Mind makes each other player discard a card, and its controller draws a card for each discarded this way",
+  "description": "CR 701.9a, 121.1: Syphon Mind makes each other player discard a card, and its controller draws a card for each discarded this way",
   "note": "Bob and Carol each discard one card from two, so Alice draws two; Alice herself discards nothing.",
   "board": {
     "active": "alice",

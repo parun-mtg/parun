@@ -1,5 +1,5 @@
 {
-  "description": "CR 701.20, 708.2: Spy Network looks at target player's hand, their library's top card and their face-down creatures, then you arrange your own top four",
+  "description": "CR 401.4: Spy Network looks at target player's hand, their library's top card and their face-down creatures, then you arrange your own top four",
   "note": "Bob holds Hill Giant and Shock, has a face-down Grizzly Bears and a face-up Craw Wurm, and his top card is a Swamp; Alice reverses her top four (Forest, Mountain, Plains, Swamp). Craw Wurm and Bob's second library card are never witnessed.",
   "board": {
     "active": "alice",
