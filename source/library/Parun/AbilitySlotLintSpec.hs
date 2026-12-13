@@ -638,7 +638,7 @@ movedManaCostOffends surveyed =
         CostComponent.MoveCardsFromGraveyard exile <- Cost.Type.components cost
         pure (MoveCardsFromGraveyard.count exile)
       written = sum (fmap (length . filter (== CostComponent.PayManaCostOf ManaCostSource.OfMovedCard) . Cost.Type.components) naming)
-   in any (\cost -> moving cost /= [CostAmount.Fixed 1]) naming || written /= CardSpec.surveyedAtoms (Text.pack "OfMovedCard") surveyed
+   in any (\cost -> moving cost /= [ObjectCount.Exactly (CostAmount.Fixed 1)]) naming || written /= CardSpec.surveyedAtoms (Text.pack "OfMovedCard") surveyed
 
 -- CR 605.1a / 601.2h: does a mana ability's yield read a slot its cost's payment
 -- binds (manaPaymentSlots) that Parun.Engine.Mana.pricedCostSlots does not
@@ -1133,7 +1133,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         positions =
           [ ("quantity", \n -> Effect.Draw (Draw.MkDraw you (Quantity.Type.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile (pileOf n) (Quantity.Type.Literal 1))) Nothing Nothing)),
             ("filter", \n -> Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices you Nothing (Filter.Type.IsExiledWithSource (pileOf n)) (Quantity.Type.Literal 1) Nothing CardSelection.ByChoice)),
-            ("permission pool", \n -> Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.And []) PermissionLimit.Unlimited PermissionVerb.Cast (PermissionPool.InExiledPile (pileOf n)) [] 0 ManaSpending.AsProduced Nothing Nothing False Nothing Set.empty False))))
+            ("permission pool", \n -> Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.And []) PermissionLimit.Unlimited PermissionVerb.Cast (PermissionPool.InExiledPile (pileOf n)) [] 0 ManaSpending.AsProduced Nothing Nothing False Nothing Set.empty False False))))
           ]
         fixture effect = (CardSpec.vanillaFace "Synthetic Dangling Pile" CardSpec.instantLine) {Face.activatedAbilities = [(CardSpec.oneEffectActivated Nothing effect) {ActivatedAbility.name = Just (named "warden")}]}
         verdict (label, plant) = (label, abilityNameOffends (CardSpec.survey (fixture (plant "warden"))), abilityNameOffends (CardSpec.survey (fixture (plant "nobody"))))
@@ -1189,7 +1189,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         paying = CostComponent.PayManaCostOf ManaCostSource.OfMovedCard
         recost edit = face {Face.activatedAbilities = fmap (\ability -> ability {ActivatedAbility.cost = (ActivatedAbility.cost ability) {Cost.Type.components = edit (Cost.Type.components (ActivatedAbility.cost ability))}}) (Face.activatedAbilities face)}
         twice component = case component of
-          CostComponent.MoveCardsFromGraveyard exile -> CostComponent.MoveCardsFromGraveyard exile {MoveCardsFromGraveyard.count = CostAmount.Fixed 2}
+          CostComponent.MoveCardsFromGraveyard exile -> CostComponent.MoveCardsFromGraveyard exile {MoveCardsFromGraveyard.count = ObjectCount.Exactly (CostAmount.Fixed 2)}
           other -> other
         moves component = case component of
           CostComponent.MoveCardsFromGraveyard _ -> True

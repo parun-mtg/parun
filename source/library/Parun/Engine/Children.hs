@@ -379,6 +379,7 @@ import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.NextStepOf as NextStepOf
 import qualified Parun.Types.NextWindowOf as NextWindowOf
 import qualified Parun.Types.Ninjutsu as Ninjutsu
+import qualified Parun.Types.NoteKind as NoteKind
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectDamage as ObjectDamage
 import qualified Parun.Types.ObjectId as ObjectId
@@ -944,7 +945,7 @@ quantityChildren children quantity =
         Quantity.TagWasSpentOfOwnColor _ -> pure quantity
         Quantity.ChosenColorsItIs -> pure quantity
         Quantity.ChosenNumber chooser -> fmap Quantity.ChosenNumber (traverse (player children) chooser)
-        Quantity.NotedLifeTotal -> pure quantity
+        Quantity.NotedNumber -> pure quantity
         Quantity.ManaSpent _ -> pure quantity
         Quantity.WasToken -> pure quantity
         Quantity.WasAttacking -> pure quantity
@@ -1422,7 +1423,13 @@ effectChildren c effect = case effect of
   Effect.Guess (Guess.MkGuess subject over named guesser proposition right) ->
     fmap Effect.Guess (Guess.MkGuess <$> onObjectRef c subject <*> pure over <*> onSlot c named <*> onPlayer c guesser <*> onFilter c proposition <*> onSlot c right)
   Effect.ExileHandThenDraw -> pure effect
-  Effect.Note {} -> pure effect
+  Effect.Note kind ->
+    fmap
+      Effect.Note
+      ( case kind of
+          NoteKind.ManaSpent -> pure kind
+          NoteKind.Number quantity -> NoteKind.Number <$> onQuantity c quantity
+      )
   Effect.Proliferate targeted ->
     let onSlotStep (SlotStep.MkSlotStep named step) = (\y -> SlotStep.MkSlotStep y step) <$> onSlot c named
         anotherCounter x = case x of
@@ -2298,7 +2305,7 @@ costComponentChildren c component = case component of
   CostComponent.AddMana _ -> pure component
   CostComponent.GainControl criterion -> CostComponent.GainControl <$> costFilter c criterion
   CostComponent.MoveThisFrom _ -> pure component
-  CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard n criterion end players sharing) -> fmap CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard <$> costAmountChildren c n <*> costFilter c criterion <*> pure end <*> pure players <*> pure sharing)
+  CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard n criterion end players sharing) -> fmap CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard <$> objectCountChildren c n <*> costFilter c criterion <*> pure end <*> pure players <*> pure sharing)
   CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials n orMore criterion oneEach) -> fmap CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials n orMore <$> costFilter c criterion <*> traverse (costFilter c) oneEach)
   CostComponent.ExileTopFromGraveyard criterion -> CostComponent.ExileTopFromGraveyard <$> costFilter c criterion
   CostComponent.PutExiledIntoGraveyard criterion -> CostComponent.PutExiledIntoGraveyard <$> costFilter c criterion
@@ -2489,8 +2496,8 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.MayForetellDuringAnyTurn -> pure effect
   PlayerEffect.CantPlayLands filter_ -> PlayerEffect.CantPlayLands <$> playerFilter c filter_
   PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy cards original) -> fmap PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy <$> playerFilter c cards <*> playerFilter c original)
-  PlayerEffect.CastFrom (CastFromZone.MkCastFromZone from matching limit verb pool additionalCosts reduction spending alternativeCost entersWith exiledInstead amount creatureTypes outsideTheGame) ->
-    fmap PlayerEffect.CastFrom (CastFromZone.MkCastFromZone <$> traverse (playerZone c) from <*> playerFilter c matching <*> pure limit <*> pure verb <*> pure pool <*> traverse (playerCostComponent c) additionalCosts <*> pure reduction <*> pure spending <*> pure alternativeCost <*> traverse (\(WithCounters.MkWithCounters counters) -> WithCounters.MkWithCounters <$> traverse (playerQuantity c) counters) entersWith <*> pure exiledInstead <*> traverse (playerQuantity c) amount <*> traverseSet (playerCreatureSubtype c) creatureTypes <*> pure outsideTheGame)
+  PlayerEffect.CastFrom (CastFromZone.MkCastFromZone from matching limit verb pool additionalCosts reduction spending alternativeCost entersWith exiledInstead amount creatureTypes outsideTheGame asThoughYours) ->
+    fmap PlayerEffect.CastFrom (CastFromZone.MkCastFromZone <$> traverse (playerZone c) from <*> playerFilter c matching <*> pure limit <*> pure verb <*> pure pool <*> traverse (playerCostComponent c) additionalCosts <*> pure reduction <*> pure spending <*> pure alternativeCost <*> traverse (\(WithCounters.MkWithCounters counters) -> WithCounters.MkWithCounters <$> traverse (playerQuantity c) counters) entersWith <*> pure exiledInstead <*> traverse (playerQuantity c) amount <*> traverseSet (playerCreatureSubtype c) creatureTypes <*> pure outsideTheGame <*> pure asThoughYours)
   PlayerEffect.PlayLandsFrom from -> PlayerEffect.PlayLandsFrom <$> playerZone c from
   PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone from matching) ->
     fmap PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone <$> playerZone c from <*> playerFilter c matching)

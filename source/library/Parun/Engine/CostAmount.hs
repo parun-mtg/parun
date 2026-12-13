@@ -120,7 +120,7 @@ traverseAmount f component = case component of
   CostComponent.PayManaCostOf (ManaCostSource.Amount amount) -> CostComponent.PayManaCostOf . ManaCostSource.Amount <$> f amount
   CostComponent.PayManaCostOf _ -> pure component
   CostComponent.MoveThisFrom _ -> pure component
-  CostComponent.MoveCardsFromGraveyard exile -> (\amount -> CostComponent.MoveCardsFromGraveyard exile {MoveCardsFromGraveyard.count = amount}) <$> f (MoveCardsFromGraveyard.count exile)
+  CostComponent.MoveCardsFromGraveyard exile -> (\amount -> CostComponent.MoveCardsFromGraveyard exile {MoveCardsFromGraveyard.count = amount}) <$> traverseCount f (MoveCardsFromGraveyard.count exile)
   CostComponent.ExileMaterials {} -> pure component
   CostComponent.ExileTopFromGraveyard _ -> pure component
   CostComponent.PutExiledIntoGraveyard _ -> pure component

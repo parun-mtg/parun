@@ -3028,10 +3028,49 @@ zoneOwners pid ref gs =
 -- card in its owner's, so the object's owner is the seat
 -- compared -- and the comparison is this function's rather than
 -- Parun.Engine.Cast.zoneCandidates', which offers every player's copy; see #2169.
+--
+-- A graveyard reference naming `pid`'s own also opens a card inGraveyardAsYours
+-- counts as there (CR 609.4a): Yawgmoth's Will beside Shaman's Trance. A
+-- regression fence: Trance opens every such card itself, so only a budget or a
+-- rider on the other row (Muldrotha, the Gravetide's) tells the two apart, and
+-- no test casts under one beside Trance.
 opensZoneOf :: PlayerId.PlayerId -> Zone.Zone -> ObjectId.ObjectId -> InZone.InZone -> GameState.GameState -> Bool
 opensZoneOf pid zone oid inZone gs =
+  ownedZoneOpens pid zone oid inZone gs
+    || ( zone == Zone.Graveyard
+           && InZone.zone inZone == zone
+           && elem pid (zoneOwners pid (InZone.player inZone) gs)
+           && inGraveyardAsYours pid oid gs
+       )
+
+-- opensZoneOf without CR 609.4a's widening: the owner alone is compared.
+ownedZoneOpens :: PlayerId.PlayerId -> Zone.Zone -> ObjectId.ObjectId -> InZone.InZone -> GameState.GameState -> Bool
+ownedZoneOpens pid zone oid inZone gs =
   InZone.zone inZone == zone
     && maybe False (\obj -> elem (Object.owner obj) (zoneOwners pid (InZone.player inZone) gs)) (Game.lookupObject oid gs)
+
+-- CR 609.4 / 609.4a: is `oid`, a card in a graveyard, in `pid`'s graveyard for
+-- `pid` playing or casting it? In its owner's always, and in `pid`'s too where a
+-- CastFrom row applying to `pid` opens its graveyard "as though those cards were
+-- in your graveyard" and covers it (Shaman's Trance), so a permission reading
+-- "your graveyard" -- flashback's (CR 702.34a), Yawgmoth's Will's -- reaches it.
+-- Read for the play or cast alone (CR 609.4): an ability activated from a
+-- graveyard, or a count of "your graveyard", still asks the owner.
+-- data/scenarios/cast-permission/shamans-trance-casts-an-opponent-s-flashback-card-for-its-flashback-cost.json
+-- proves it.
+inGraveyardAsYours :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+inGraveyardAsYours pid oid gs =
+  let covers (source, effect) = case castFromGrantOf effect of
+        Nothing -> False
+        Just grant ->
+          CastFromZone.asThoughYours grant
+            && any (\inZone -> ownedZoneOpens pid Zone.Graveyard oid inZone gs) (CastFromZone.from grant)
+            && Filter.matches (permissionContext pid source grant oid gs) (Projection.viewOfObject oid gs) (CastFromZone.matching grant)
+   in case Game.lookupObject oid gs of
+        Nothing -> False
+        Just obj ->
+          Object.zone obj == Zone.Graveyard
+            && (Object.owner obj == pid || any covers (applying pid gs))
 
 -- CR 601.3: may `pid` cast `oid` from this zone because an EFFECT says so?
 --
@@ -3045,7 +3084,8 @@ opensZoneOf pid zone oid inZone gs =
 -- Asks WHOSE copy, which the candidate list used to answer: zoneCandidates offers
 -- every player's hand and graveyard so that a permission can name somebody else's
 -- (Sen Triplets), and the owner conjunct moved here with it; see #2169. Yawgmoth's
--- Will writes PlayerRef.Relative You and reaches no other graveyard for it.
+-- Will writes PlayerRef.Relative You and reaches no other graveyard for it, but
+-- for one opensZoneOf's CR 609.4a widening counts as `pid`'s.
 --
 -- Says nothing about the TOP of a library, which stays Parun.Engine.Cast.pileCandidates'
 -- half of the question: that hands this the top card alone, so a permission worded
@@ -3438,8 +3478,9 @@ mayPlayByMayhem pid oid gs = case Game.lookupObject oid gs of
       && Game.discardedThisTurnBy (Just pid) oid gs
       && Keyword.hasCostlessMayhem (Map.keysSet (Projection.keywordsOf oid gs))
 
--- CR 601.3 / 305.1: may `pid` `verb` `oid` out of their own graveyard under a
--- costless permission the card has there, stating no family, cost or counters:
+-- CR 601.3 / 305.1: may `pid` `verb` `oid` out of their graveyard (CR 609.4a's
+-- inGraveyardAsYours) under a costless permission the card has there, stating
+-- no family, cost or counters:
 -- CastingPermission.PlayFromGraveyard (Kethis, the Hidden Hand's grant) for
 -- either verb, a bare graveyard CastFrom (Skaab Ruinator) for Cast alone, while
 -- its condition holds (Gravecrawler, permissionHolds). Read
@@ -3456,12 +3497,8 @@ mayPlayFromOwnGraveyard offBoard verb pid oid gs =
         CastingPermission.CastFrom {} -> False
         CastingPermission.CastFromLibraryWhileSearching -> False
         CastingPermission.CastAsThoughItHadFlash {} -> False
-   in case Game.lookupObject oid gs of
-        Nothing -> False
-        Just obj ->
-          Object.zone obj == Zone.Graveyard
-            && Object.owner obj == pid
-            && any admits (PC.castingPermissions (Projection.projectEachGiven offBoard oid gs))
+   in inGraveyardAsYours pid oid gs
+        && any admits (PC.castingPermissions (Projection.projectEachGiven offBoard oid gs))
 
 -- CR 601.3 / 109.5: does a casting permission's condition hold, asked of the
 -- card's owner, the "you" of a card no one controls? True for a permission

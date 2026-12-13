@@ -660,7 +660,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.Search payload -> Damage.search (settleWith runSubgame) performManaAbility runSubgame resolving source controller legal payload
   Effect.ExileAllGraveyards -> Damage.exileAllGraveyards (settleWith runSubgame) source controller
   Effect.ExileHandThenDraw -> Damage.exileHandThenDraw (settleWith runSubgame) controller
-  Effect.Note kind -> Damage.noteFor resolving source controller kind
+  Effect.Note kind -> Damage.noteFor resolving source controller legal kind
   Effect.RestartGame payload -> Damage.restartGame performHandAction runSubgame resolving source controller legal payload
   Effect.PlaySubgame payload -> Damage.playSubgame runSubgame resolving payload
   Effect.ChoosePlayer payload -> Damage.choosePlayer resolving source controller legal payload

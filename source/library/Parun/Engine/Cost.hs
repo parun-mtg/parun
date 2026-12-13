@@ -1348,12 +1348,22 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                         permission : _ -> case ExilePlayPermission.alternativeCost permission of
                           Nothing -> (True, [])
                           Just alternative -> (False, [untagged (permissionCost alternative face)])
-                   in fmap flashback (filter (stated Keyword.Type.Flashback) (Keyword.flashbackCosts keywords))
-                        <> fmap beamedUp (filter (stated Keyword.Type.BeamMeUp) (Keyword.beamMeUpCosts keywords))
-                        <> fmap escape (Keyword.escapeCosts keywords)
-                        <> (if Game.discardedThisTurnBy (Just pid) oid gs then fmap mayhem (Keyword.mayhemCosts keywords) else [])
-                        <> harmonized
-                        <> ( if Keyword.hasRetrace keywords
+                      -- CR 609.4a: each keyword below opens "your graveyard",
+                      -- the caster's own or one Shaman's Trance makes count as
+                      -- theirs; another permission's cast of somebody else's
+                      -- card is not offered its cost.
+                      -- data/scenarios/cast-permission/shamans-trance-casts-an-opponent-s-flashback-card-for-its-flashback-cost.json
+                      -- and
+                      -- data/scenarios/cast-permission/the-great-work-casts-an-opponent-s-flashback-card-but-not-for-its-flashback-cost.json
+                      -- prove both.
+                      yours = PlayerEffect.inGraveyardAsYours pid oid gs
+                      ifYours candidates = if yours then candidates else []
+                   in ifYours (fmap flashback (filter (stated Keyword.Type.Flashback) (Keyword.flashbackCosts keywords)))
+                        <> ifYours (fmap beamedUp (filter (stated Keyword.Type.BeamMeUp) (Keyword.beamMeUpCosts keywords)))
+                        <> ifYours (fmap escape (Keyword.escapeCosts keywords))
+                        <> (if yours && Game.discardedThisTurnBy (Just pid) oid gs then fmap mayhem (Keyword.mayhemCosts keywords) else [])
+                        <> ifYours harmonized
+                        <> ( if yours && Keyword.hasRetrace keywords
                                then
                                  [ CandidateCost.plain
                                      (Just Keyword.Type.Retrace)
@@ -1365,7 +1375,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                                else []
                            )
                         <> (if Keyword.hasAftermath keywords then [CandidateCost.plain (Just Keyword.Type.Aftermath) printed] else [])
-                        <> ( if Keyword.hasJumpStart keywords
+                        <> ( if yours && Keyword.hasJumpStart keywords
                                then
                                  [ CandidateCost.plain
                                      (Just Keyword.Type.JumpStart)
@@ -2154,7 +2164,7 @@ substituteComponent :: Keyword.Substitute -> Natural.Type.Natural -> CostCompone
 substituteComponent substitute n = case substitute of
   Keyword.TapUntapped criterion -> CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) criterion Nothing TapState.Tapped)
   Keyword.TapToConvoke criterion -> CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) criterion Nothing TapState.Tapped)
-  Keyword.ExileFromGraveyard criterion -> CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed n) criterion CostDestination.Exile yourGraveyard Nothing)
+  Keyword.ExileFromGraveyard criterion -> CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly (CostAmount.Fixed n)) criterion CostDestination.Exile yourGraveyard Nothing)
 
 -- The components an offer's substitutes are paid as, `substituteComponent` over
 -- each.
@@ -2276,7 +2286,7 @@ withManaCostsOf pid srcId gs cost =
         | notElem ManaCostSource.OfMovedCard named = [(kept, Nothing)]
         | otherwise = case moving of
             [(i, exile)]
-              | MoveCardsFromGraveyard.count exile == CostAmount.Fixed 1,
+              | MoveCardsFromGraveyard.count exile == ObjectCount.Exactly (CostAmount.Fixed 1),
                 candidates@(_ : _) <- exileCandidates Map.empty pid srcId (MoveCardsFromGraveyard.players exile) (MoveCardsFromGraveyard.whichCards exile) gs ->
                   fmap (\cid -> (narrowed i exile cid, Just cid)) candidates
             _ -> [(kept, Nothing)]
@@ -2574,7 +2584,7 @@ componentDemandGrowsWith slot component =
         CostComponent.PayManaCostOf _ -> False
         CostComponent.MoveThisFrom _ -> False
         -- One card per exile out of a finite graveyard, Sacrifice's reason.
-        CostComponent.MoveCardsFromGraveyard exile -> MoveCardsFromGraveyard.count exile == announced
+        CostComponent.MoveCardsFromGraveyard exile -> MoveCardsFromGraveyard.count exile == ObjectCount.Exactly announced
         CostComponent.ExileMaterials {} -> False
         CostComponent.ExileTopFromGraveyard _ -> False
         CostComponent.PutExiledIntoGraveyard _ -> False
@@ -4050,13 +4060,18 @@ claimOfGiven board slots pid oid component gs =
         -- One selection of `n` sharing an owner where they come from a single
         -- graveyard (CR 400.3), DiscardCards' grouping: two of Jötun Grunt's
         -- repetitions cannot both draw on a graveyard holding three cards.
-        CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed n) criterion _ scope sharing) ->
+        CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly (CostAmount.Fixed n)) criterion _ scope sharing) ->
           let candidates = exileCandidatesGiven board slots pid oid scope criterion gs
            in case sharing of
                 Just trait -> grouped (ClaimAxis.Removal Zone.Graveyard) Selection.SharingOne n (\candidate -> Just (sharedValuesOf trait candidate gs)) candidates
                 Nothing -> claim (ClaimAxis.Removal Zone.Graveyard) (Set.fromList candidates) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
-        CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Announced _) _ _ _ _) -> Nothing
+        CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly (CostAmount.Announced _)) _ _ _ _) -> Nothing
+        -- Nothing: a whole-graveyard exile is paid by whatever the graveyards
+        -- hold, an empty one included (Grip of Amnesia's 2004-10-04 ruling),
+        -- DiscardCards' whole-hand reason above. A FENCE: Grip of Amnesia states
+        -- no other component drawing on the graveyard.
+        CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard ObjectCount.Every _ _ _ _) -> Nothing
         -- The same pool and the same axis, as ONE selection reaching the
         -- threshold rather than the component's number of cards: the number is a
         -- THRESHOLD on the cards' total tally, so which cards a payment exiles is
@@ -5837,8 +5852,12 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- Where the cards share an owner, one graveyard must hold that many (CR 400.3):
   -- redundant with claimOf's grouping for a one-component cost, Night Soil's
   -- and Jötun Grunt's scenarios staying green with either one relaxed.
-  CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard amount criterion _ scope sharing) ->
-    payableAnnounced amount (\n -> sharingCount sharing (exileCandidatesGiven board slots pid oid scope criterion gs) gs >= n)
+  --
+  -- Every matching card is paid by however many there are, none included
+  -- (Grip of Amnesia's ruling), the whole-hand discard's reading.
+  CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard count criterion _ scope sharing) -> case count of
+    ObjectCount.Exactly amount -> payableAnnounced amount (\n -> sharingCount sharing (exileCandidatesGiven board slots pid oid scope criterion gs) gs >= n)
+    ObjectCount.Every -> True
   -- CR 118.3: the arm above over CR 702.167a's two pools at once, so that a craft
   -- ability is not OFFERED where the battlefield and the graveyard together hold
   -- too few materials. ">=" answers both readings of the count: an exact one is
@@ -9711,43 +9730,48 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- Cards from a single graveyard (Trait.Owner, CR 400.3) are offered from the
   -- graveyards holding enough (`sharingAtLeast`) and asked of the answer,
   -- DiscardCards' shared name: two graveyards mixed are unpaid.
-  CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard amount criterion destination scope sharing) -> paidAnnounced amount $ \n -> do
-    gs <- State.get
-    let candidates = sharingAtLeast sharing n (exileCandidates slots pid oid scope criterion gs) gs
-        decider = Decide.deciderFor pid gs
-    chosen <-
-      if n == 0
-        then pure Set.empty
-        else
-          if Natural.length candidates <= n
-            then pure (Set.fromList candidates)
-            else Game.choose (Prompt.ChooseExilesFromGraveyard decider pid oid candidates n)
-    -- Unpaid where Parun.Codec.MoveCardsFromGraveyard's fence keeps a card from
-    -- reaching: the top would owe CR 401.4's order, which nothing asks.
-    if Set.isSubsetOf chosen (Set.fromList candidates) && Natural.length chosen == n && sharesOne sharing (Set.toList chosen) gs && destination /= CostDestination.LibraryTop
-      then do
-        moves <- case destination of
-          CostDestination.Exile -> pure (fmap (\c -> (c, Zone.Exile)) (Set.toAscList chosen))
-          CostDestination.LibraryBottom -> do
-            let ownerOf c = maybe pid Object.owner (Game.lookupObject c gs)
-                byOwner = Map.toAscList (Map.fromListWith (flip (<>)) (fmap (\c -> (ownerOf c, [c])) (Set.toAscList chosen)))
-            fmap concat . Monad.forM byOwner $ \(owner, cards) -> do
-              ordered <- case cards of
-                batch@(_ : _ : _) -> do
-                  asked <- State.get
-                  order <- Game.choose (Prompt.ArrangeLibraryArrivals (Decide.deciderFor owner asked) owner LibraryPosition.Bottom batch)
-                  pure (Game.permute batch order)
-                batch -> pure batch
-              pure (fmap (\c -> (c, Zone.Library)) (reverse ordered))
-          CostDestination.LibraryTop -> pure []
-        arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) moves
-        case destination of
-          CostDestination.Exile -> do
-            linkPaidExiles pid paidFor oid component (foldMap Foldable.toList arrived)
-            State.gets (\after -> bindFindable Binding.exiledCard after (foldMap Foldable.toList arrived))
-          CostDestination.LibraryBottom -> pure bindsNothing
-          CostDestination.LibraryTop -> pure bindsNothing
-      else pure Payment.Unpaid
+  --
+  -- Every matching card counts the candidates there are, so the elision below
+  -- takes them all and asks nothing.
+  CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard count criterion destination scope sharing) -> do
+    every <- State.gets (Natural.length . exileCandidates slots pid oid scope criterion)
+    paidCount count every $ \n -> do
+      gs <- State.get
+      let candidates = sharingAtLeast sharing n (exileCandidates slots pid oid scope criterion gs) gs
+          decider = Decide.deciderFor pid gs
+      chosen <-
+        if n == 0
+          then pure Set.empty
+          else
+            if Natural.length candidates <= n
+              then pure (Set.fromList candidates)
+              else Game.choose (Prompt.ChooseExilesFromGraveyard decider pid oid candidates n)
+      -- Unpaid where Parun.Codec.MoveCardsFromGraveyard's fence keeps a card from
+      -- reaching: the top would owe CR 401.4's order, which nothing asks.
+      if Set.isSubsetOf chosen (Set.fromList candidates) && Natural.length chosen == n && sharesOne sharing (Set.toList chosen) gs && destination /= CostDestination.LibraryTop
+        then do
+          moves <- case destination of
+            CostDestination.Exile -> pure (fmap (\c -> (c, Zone.Exile)) (Set.toAscList chosen))
+            CostDestination.LibraryBottom -> do
+              let ownerOf c = maybe pid Object.owner (Game.lookupObject c gs)
+                  byOwner = Map.toAscList (Map.fromListWith (flip (<>)) (fmap (\c -> (ownerOf c, [c])) (Set.toAscList chosen)))
+              fmap concat . Monad.forM byOwner $ \(owner, cards) -> do
+                ordered <- case cards of
+                  batch@(_ : _ : _) -> do
+                    asked <- State.get
+                    order <- Game.choose (Prompt.ArrangeLibraryArrivals (Decide.deciderFor owner asked) owner LibraryPosition.Bottom batch)
+                    pure (Game.permute batch order)
+                  batch -> pure batch
+                pure (fmap (\c -> (c, Zone.Library)) (reverse ordered))
+            CostDestination.LibraryTop -> pure []
+          arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) moves
+          case destination of
+            CostDestination.Exile -> do
+              linkPaidExiles pid paidFor oid component (foldMap Foldable.toList arrived)
+              State.gets (\after -> bindFindable Binding.exiledCard after (foldMap Foldable.toList arrived))
+            CostDestination.LibraryBottom -> pure bindsNothing
+            CostDestination.LibraryTop -> pure bindsNothing
+        else pure Payment.Unpaid
   -- CR 702.167a's [materials]: the arm above over the battlefield and the
   -- graveyard at once, with `materialCandidates` for the pool and
   -- Prompt.ChooseMaterials for the ask. Elided only when forced, and

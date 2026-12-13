@@ -549,7 +549,9 @@ moved context m
         Nothing -> [Text.empty]
         Just Zone.Graveyard
           | itself -> [Text.pack " from your graveyard"]
-          | Maybe.isJust graveyard -> [Text.empty]
+          -- Free: a card named before says where it is again (Stitch
+          -- Together's "Return that card from your graveyard").
+          | Maybe.isJust graveyard -> Text.empty : (Monad.guard (yours && not (Text.isInfixOf (Text.pack " from ") (Target.wording who))) *> [Text.pack " from your graveyard"])
         _ -> []
       let what = Target.wording who <> from
       phrase <- case MoveToZone.zone m of
@@ -606,11 +608,14 @@ graveyardOf context ref =
 -- | A zone of the given objects' owners (CR 400.3): "your hand" for cards from
 -- your graveyard, "their hand" for several from an opponent's, and otherwise
 -- "its owner's hand" or, for several, "their owners' hands" or "their owner's
--- hand". Free for several: Evacuation's or Retract's.
+-- hand". Free for several: Evacuation's or Retract's. Free for one from an
+-- opponent's graveyard: "its owner's hand" or "their hand" (Forcemage
+-- Advocate).
 owner :: Maybe PlayerRelation.PlayerRelation -> Filter.Number -> Text.Text -> [Text.Text]
 owner graveyard number zone = case (graveyard, number) of
   (Just PlayerRelation.You, _) -> [Text.pack "your " <> zone]
   (Just PlayerRelation.Opponent, Filter.Plural) -> [Text.pack "their " <> zone]
+  (Just PlayerRelation.Opponent, Filter.Singular) -> [Text.pack "its owner's " <> zone, Text.pack "their " <> zone]
   (_, Filter.Singular) -> [Text.pack "its owner's " <> zone]
   (_, Filter.Plural) -> [Text.pack "their owners' " <> Filter.pluralOf zone, Text.pack "their owner's " <> zone]
 

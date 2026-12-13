@@ -2652,8 +2652,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Note NoteKind.LifeTotal)
-      " {\"type\":\"Note\",\"value\":\"LifeTotal\"} "
+      (Effect.Note NoteKind.ManaSpent)
+      " {\"type\":\"Note\",\"value\":{\"type\":\"ManaSpent\"}} "
   Spec.it s "Proliferate" $
     Common.assertJsonCodec
       s

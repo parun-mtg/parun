@@ -174,7 +174,8 @@ data CostComponent keyword
     MoveThisFrom MoveThisFrom.MoveThisFrom
   | -- | CR 406.2 in its choosing form / Headless Skaab, Gurzigost: exile this many
     -- cards matching the Filter from the graveyards the payload names (CR 400.3,
-    -- CR 108.4), which the payer chooses, or put them on the bottom of their library.
+    -- CR 108.4), which the payer chooses, or every one, or put them on the bottom
+    -- of their library.
     MoveCardsFromGraveyard (MoveCardsFromGraveyard.MoveCardsFromGraveyard keyword)
   | -- | CR 702.167a's [materials] / Tithing Blade: exile this many objects --
     -- or, where the payload says so, at least this many -- matching the Filter

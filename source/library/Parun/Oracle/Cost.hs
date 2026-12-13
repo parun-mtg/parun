@@ -230,7 +230,8 @@ component self named c =
             Just Trait.CreatureType -> [Text.pack " that share a creature type"]
             Just _ -> []
           [verb <> turned <> shared]
-        CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed n) f destination scope sharing) -> do
+        CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard ObjectCount.Every (Filter.Type.And []) CostDestination.Exile (PlayerScope.Related PlayerRelation.You) Nothing) -> [Text.pack "Exile all cards from your graveyard"]
+        CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly (CostAmount.Fixed n)) f destination scope sharing) -> do
           p <- Filter.phrase f named
           moved <- some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] []))
           case (destination, scope, sharing) of
@@ -359,6 +360,8 @@ payment self named c = case (Cost.mana c, Cost.components c) of
   (Just m, []) -> [(Text.pack "pay " <> manaCost m, Text.pack "pays " <> manaCost m)]
   -- "Discard your hand" is "discards their hand" for a third person (Perplex).
   (mana, [CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every (Filter.Type.And []) _ Nothing)]) | maybe True (null . ManaCost.unwrap) mana -> [(Text.pack "discard your hand", Text.pack "discards their hand")]
+  -- Likewise "their graveyard" (Grip of Amnesia).
+  (mana, [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard ObjectCount.Every (Filter.Type.And []) CostDestination.Exile (PlayerScope.Related PlayerRelation.You) Nothing)]) | maybe True (null . ManaCost.unwrap) mana -> [(Text.pack "exile all cards from your graveyard", Text.pack "exiles all cards from their graveyard")]
   (mana, [one]) | maybe True (null . ManaCost.unwrap) mana -> do
     text <- component self named one
     Monad.guard (maybe False (Char.isAlpha . fst) (Text.uncons text))

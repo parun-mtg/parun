@@ -160,6 +160,7 @@ import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayerGrouping as PayerGrouping
 import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
+import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
@@ -415,12 +416,34 @@ spec s = Spec.describe s "Parun.Oracle" $ do
 
   -- CR 601.2c: each target slot is announced once, so text naming a slot
   -- twice, or never, is not the mode's; a later instruction names it again
-  -- only by a pronoun, which "any target" has none of.
+  -- only by a back-reference, which "target permanent or player" has none of.
   Spec.it s "render answers nothing for a mode naming a slot other than once" $ do
-    let twice = spell [clause [damage [(target, 1)]], clause [damage [(target, 1)]]] [(target, TargetSlot.required Pool.AnyTarget Nothing)]
+    let twice = spell [clause [damage [(target, 1)]], clause [damage [(target, 1)]]] [(target, TargetSlot.required (Pool.PermanentsAnd PermanentPartner.Players) Nothing)]
         never = spell [clause [gainLife 1]] [(target, TargetSlot.required Pool.AnyTarget Nothing)]
     Spec.assertEq s Nothing (Oracle.render twice)
     Spec.assertEq s Nothing (Oracle.render never)
+
+  -- CR 608.2c: a replacing instruction of two sentences takes "instead" on
+  -- the first, the one it replaces with, or after the condition (Toxic
+  -- Stench), never after the second.
+  Spec.it s "render ends an instruction's first sentence with instead or its condition" $ do
+    let life comparison n = Just (Condition.Compares (Compares.MkCompares (Quantity.LifeTotal (PlayerRef.Relative PlayerRelation.You)) comparison (Quantity.Literal n)))
+        stench = spell [(clause [damage [(target, 1)]]) {Clause.condition = life Comparison.AtMost 13}, (clause [destroy (ObjectRef.InSlot target) Regenerability.CantBeRegenerated]) {Clause.condition = life Comparison.AtLeast 14}] [(target, TargetSlot.required Pool.Creatures Nothing)]
+        says = Oracle.says stench spark . Text.pack . ("Spark deals 1 damage to target creature. " <>)
+    Spec.assertBool s (says "If you have 14 or more life, destroy that creature instead. It can't be regenerated.") "led"
+    Spec.assertBool s (says "If you have 14 or more life, instead destroy that creature. It can't be regenerated.") "opened"
+    Spec.assertBool s (says "Destroy that creature instead if you have 14 or more life. It can't be regenerated.") "trailed"
+    Spec.assertBool s (not (says "If you have 14 or more life, destroy that creature. It can't be regenerated instead.")) "last sentence"
+    -- A trailing condition ends the first sentence likewise.
+    let gated = spell [(clause [destroy (ObjectRef.InSlot target) Regenerability.CantBeRegenerated]) {Clause.condition = life Comparison.AtLeast 14}] [(target, TargetSlot.required Pool.Creatures Nothing)]
+    Spec.assertBool s (Oracle.says gated spark (Text.pack "Destroy target creature if you have 14 or more life. It can't be regenerated.")) "if first"
+    Spec.assertBool s (not (Oracle.says gated spark (Text.pack "Destroy target creature. It can't be regenerated if you have 14 or more life."))) "if last"
+
+  -- CR 115.4: "any target" named again reads "that permanent or player"
+  -- (Lightning Surge).
+  Spec.it s "render names any target again as that permanent or player" $ do
+    let twice = spell [clause [damage [(target, 1)]], clause [damage [(target, 2)]]] [(target, TargetSlot.required Pool.AnyTarget Nothing)]
+    Spec.assertEq s (Just (Text.pack "Spark deals 1 damage to any target. Spark deals 2 damage to that permanent or player.")) (Oracle.render twice)
 
   -- Oracle text writes consecutive mana in one "Add" (Sol Ring) and ends the
   -- sentence there (Ancient Tomb), repeats an amount for a target (Brothers of
@@ -726,6 +749,8 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s [Text.pack "Put target creature into its owner's library second from the top."] (placed (LibraryPlacement.Beneath (Quantity.Literal 1)))
     let theirs = [(target, (graveyard PlayerRelation.Opponent Nothing) {TargetSlot.count = SlotCount.Printed (TargetCount.MkTargetCount 2 (Just 2)), TargetSlot.together = Just Together.InOneZone})]
     Spec.assertEq s [Text.pack "Return two target cards from an opponent's graveyard to their hand."] (to Zone.Hand theirs)
+    let oneOfTheirs = [(target, graveyard PlayerRelation.Opponent Nothing)]
+    Spec.assertEq s [Text.pack "Return target card from an opponent's graveyard to its owner's hand.", Text.pack "Return target card from an opponent's graveyard to their hand."] (to Zone.Hand oneOfTheirs)
     let single = [(target, (graveyard PlayerRelation.AnyPlayer Nothing) {TargetSlot.count = SlotCount.Printed (TargetCount.MkTargetCount 0 (Just 3)), TargetSlot.together = Just Together.InOneZone})]
     Spec.assertEq s [Text.pack "Exile up to three target cards from a single graveyard."] (to Zone.Exile single)
     let anywhere = [(target, graveyard PlayerRelation.AnyPlayer Nothing)]
@@ -1025,9 +1050,9 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "Tap an untapped creature you control: Draw a card.")) (costed [CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed 1) untapped Nothing TapState.Tapped)])
     Spec.assertEq s (Just (Text.pack "Tap two untapped creatures you control that share a creature type: Draw a card.")) (costed [CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed 2) untapped (Just Trait.CreatureType) TapState.Tapped)])
     Spec.assertEq s (Just (Text.pack "Untap a tapped land an opponent controls: Draw a card.")) (costed [CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed 1) (Filter.And [Filter.IsTapped, Filter.HasCardType CardType.Land, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)]) Nothing TapState.Untapped)])
-    Spec.assertEq s (Just (Text.pack "Exile seven other cards from your graveyard: Draw a card.")) (costed [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed 7) (Filter.Not Filter.IsSource) CostDestination.Exile (PlayerScope.Related PlayerRelation.You) Nothing)])
-    Spec.assertEq s (Just (Text.pack "Exile an instant or sorcery card from your graveyard: Draw a card.")) (costed [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed 1) (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery]) CostDestination.Exile (PlayerScope.Related PlayerRelation.You) Nothing)])
-    Spec.assertEq s (Just (Text.pack "Exile a creature card from your graveyard and pay its mana cost: Draw a card.")) (costed [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed 1) (Filter.HasCardType CardType.Creature) CostDestination.Exile (PlayerScope.Related PlayerRelation.You) Nothing), CostComponent.PayManaCostOf ManaCostSource.OfMovedCard])
+    Spec.assertEq s (Just (Text.pack "Exile seven other cards from your graveyard: Draw a card.")) (costed [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly (CostAmount.Fixed 7)) (Filter.Not Filter.IsSource) CostDestination.Exile (PlayerScope.Related PlayerRelation.You) Nothing)])
+    Spec.assertEq s (Just (Text.pack "Exile an instant or sorcery card from your graveyard: Draw a card.")) (costed [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery]) CostDestination.Exile (PlayerScope.Related PlayerRelation.You) Nothing)])
+    Spec.assertEq s (Just (Text.pack "Exile a creature card from your graveyard and pay its mana cost: Draw a card.")) (costed [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.HasCardType CardType.Creature) CostDestination.Exile (PlayerScope.Related PlayerRelation.You) Nothing), CostComponent.PayManaCostOf ManaCostSource.OfMovedCard])
     Spec.assertEq s Nothing (costed [CostComponent.PayManaCostOf ManaCostSource.OfMovedCard])
 
   -- CR 705.1 / CR 705.2: "flip a coin", its outcome read by a later clause as

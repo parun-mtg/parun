@@ -18,10 +18,10 @@ spec s = Spec.describe s "Parun.Codec.Noted" $ do
       Noted.codec
       (Noted.NotedMana (Seq.singleton ManaType.Colorless))
       " {\"type\":\"NotedMana\",\"value\":[{\"type\":\"Colorless\"}]} "
-  Spec.it s "NotedLifeTotal" $
+  Spec.it s "NotedNumber" $
     Common.assertCodec
       s
       Noted.codec
-      (Noted.NotedLifeTotal (-3))
-      " {\"type\":\"NotedLifeTotal\",\"value\":-3} "
+      (Noted.NotedNumber (-3))
+      " {\"type\":\"NotedNumber\",\"value\":-3} "
   Spec.it s "has a schema" $ Common.assertHasSchema s Noted.codec

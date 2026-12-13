@@ -267,8 +267,8 @@ complementary a b = case (a, b) of
 -- unless you discard a card at random" (Pillaging Horde), and a pair of which
 -- you choose one (CR 608.2d) as "You may tap or untap target permanent."
 -- (Twiddle). A pair gated on a count at most N and at least N + 1 reads as
--- the first, then "If ..., ... instead." (Leafkin Druid) or "... instead if
--- ...." (Take the Fall).
+-- the first, then "If ..., ... instead." (Leafkin Druid), "... instead if
+-- ...." (Take the Fall) or "If ..., instead ...." (Toxic Stench).
 steps :: Target.Context -> [(ClauseIndex.ClauseIndex, Clause.Clause Card.Card Continuous.Ability)] -> [[(Text.Text, [SlotName.SlotName])]]
 steps context cs = case cs of
   [] -> [[]]
@@ -280,19 +280,20 @@ steps context cs = case cs of
         let replacing = (noted context [c]) {Target.pumped = Target.pumped context}
             led = do
               (body, ns) <- clause replacing d
-              body' <- Foldable.toList (Text.stripSuffix (Text.pack ".") body)
-              [(body' <> Text.pack " instead.", ns)]
+              body' <- closingFirst body (Text.pack " instead.")
+              [(body', ns)]
             -- Free: "instead if" and the condition trail the instructions
-            -- (Take the Fall).
-            trailed = do
+            -- (Take the Fall), or "instead" opens them after the condition
+            -- (Toxic Stench).
+            gated = do
               gate <- Foldable.toList (Clause.condition d)
               (words', itself) <- condition replacing gate
               -- Free: an ability word heads it (Join the Dead's descend 4).
               word <- Trigger.abilityWord words'
               (body, ns) <- clause (if itself then replacing {Target.self = Text.pack "it"} else replacing) d {Clause.condition = Nothing}
-              body' <- Foldable.toList (Text.stripSuffix (Text.pack ".") body)
-              [(word <> body' <> Text.pack " instead if " <> words' <> Text.pack ".", ns)]
-        second <- led <> trailed
+              let trailed = closingFirst body (Text.pack " instead if " <> words' <> Text.pack ".")
+              fmap (\t -> (word <> t, ns)) trailed <> [(word <> Text.pack "If " <> words' <> Text.pack ", instead " <> lowered replacing body, ns)]
+        second <- led <> gated
         fmap ([(first, ms), second] <>) (steps (noted context [c, d]) rest)
   -- A number up to the amount the trigger names, paid for one unit at a time
   -- and then drawn: "you may pay {X}, where X is less than or equal to the
@@ -404,6 +405,17 @@ steps context cs = case cs of
     step <- clause context c
     fmap (step :) (steps (noted context [c]) rest)
 
+-- | Instructions' sentences with closing words ending the first of them, the
+-- instruction they modify (CR 608.2c): "destroy that creature instead. It
+-- can't be regenerated." (Toxic Stench). A first sentence holding a quotation
+-- is not spelled out here.
+closingFirst :: Text.Text -> Text.Text -> [Text.Text]
+closingFirst body closing = case Text.breakOn (Text.pack ". ") body of
+  (first, rest)
+    | Text.null rest -> fmap (<> closing) (Foldable.toList (Text.stripSuffix (Text.pack ".") body))
+    | Text.any (== '"') first -> []
+    | otherwise -> [first <> closing <> Text.drop 1 rest]
+
 -- | The context once these clauses have named their objects.
 noted :: Target.Context -> [Clause.Clause Card.Card ability] -> Target.Context
 noted context = noting context . concatMap (Foldable.toList . Clause.effects)
@@ -461,7 +473,7 @@ clause context c
       -- Educator's "put two +1/+1 counters on it if you gained life this
       -- turn"), and an ability word then heads the sentence (Swirling
       -- Sandstorm's threshold).
-      let trailed = Monad.guard (Text.isSuffixOf (Text.pack ".") body) *> [(word <> Text.dropEnd 1 body <> Text.pack " if " <> words' <> Text.pack ".", ms)]
+      let trailed = fmap (\t -> (word <> t, ms)) (closingFirst body (Text.pack " if " <> words' <> Text.pack "."))
       -- Free: "Then if" after the instructions before it (Tend the Sprigs).
       let thenIf = Monad.guard (Text.null word) *> [(Text.pack "Then if " <> words' <> Text.pack ", " <> opened, ms)]
       -- Free: "unless" and the complement trail the instructions instead (The
@@ -471,12 +483,12 @@ clause context c
       let unlessed =
             do
               Monad.guard (Text.null word)
-              Monad.guard (Text.isSuffixOf (Text.pack ".") body)
               held <- foldMap pure (Trigger.unless gate)
               (complement, False) <- condition context held
               complement' <-
-                complement : fmap (\rest -> Text.pack "they control " <> rest) (filter (\_ -> Text.isSuffixOf (Text.pack " that player.") body) (Maybe.maybeToList (Text.stripPrefix (Text.pack "that player controls ") complement)))
-              pure (Text.dropEnd 1 body <> Text.pack " unless " <> complement' <> Text.pack ".", ms)
+                complement : fmap (\rest -> Text.pack "they control " <> rest) (filter (\_ -> Text.isSuffixOf (Text.pack " that player") (Text.dropWhileEnd (== '.') (fst (Text.breakOn (Text.pack ". ") body)))) (Maybe.maybeToList (Text.stripPrefix (Text.pack "that player controls ") complement)))
+              unlessed' <- closingFirst body (Text.pack " unless " <> complement' <> Text.pack ".")
+              pure (unlessed', ms)
       (word <> Text.pack "If " <> words' <> Text.pack ", " <> opened, ms) : trailed <> thenIf <> unlessed
   | otherwise =
       perColor context c <> do
