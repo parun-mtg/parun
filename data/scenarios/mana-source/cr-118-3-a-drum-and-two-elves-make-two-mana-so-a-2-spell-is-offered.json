@@ -1,0 +1,59 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Springleaf Drum",
+            "label": "drum",
+            "ready": true
+          },
+          {
+            "card": "Llanowar Elves",
+            "label": "elves",
+            "ready": true
+          },
+          {
+            "card": "Llanowar Elves",
+            "label": "elves2",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Mindcrank",
+            "label": "crank"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 a Drum and two Elves make two mana, so a {2} spell is offered",
+  "note": "Control: a second Elves is the one difference from the board where Mindcrank is not offered.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $crank",
+            "ActivateManaAbility $drum",
+            "ActivateManaAbility $elves",
+            "ActivateManaAbility $elves2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

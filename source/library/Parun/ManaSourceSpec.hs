@@ -23,7 +23,6 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.CardSpec as CardSpec
 import qualified Parun.Engine.Action as Action
-import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Combat as Combat
@@ -49,8 +48,6 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
-import qualified Parun.Types.Action as Action.Type
-import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActiveAttackProhibition as ActiveAttackProhibition
 import qualified Parun.Types.ActiveBlockRequirement as ActiveBlockRequirement
 import qualified Parun.Types.ActiveCopy as ActiveCopy
@@ -74,14 +71,11 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlClock as ControlClock
 import qualified Parun.Types.CopyCoverage as CopyCoverage
-import qualified Parun.Types.Cost as Cost.Type
-import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.Expiry as Expiry
-import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter
@@ -95,7 +89,6 @@ import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
-import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -103,7 +96,6 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
-import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
@@ -126,7 +118,6 @@ import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
-import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetSlot as TargetSlot
@@ -174,24 +165,6 @@ treasonousOgreSpec s registry = Spec.describe s "Treasonous Ogre" $ do
     Spec.assertBool s (ManaSpec.paysColors (replicate 6 Color.Red) board) "six activations, however the two Ogres split them"
     Spec.assertBool s (not (ManaSpec.paysColors (replicate 7 Color.Red) board)) "and not a seventh: what a second Ogre cannot buy is more life"
 
-  -- The gameplay-level proof (design.md section 4). Hill Giant is {3}{R} with no
-  -- abilities and targets nothing as it is cast, so the whole cast turns on the
-  -- Ogre being counted four times -- and the life total afterwards is what says
-  -- four activations happened rather than three or five.
-  Spec.it s "CR 605.3a Hill Giant is cast off four activations of one Ogre" $ do
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    rich <- ogreBoard s registry 1 20
-    poor <- ogreBoard s registry 1 11
-    let resolved = ManaSpec.castFrom S.identityAnswer rich hillGiant
-        short = ManaSpec.castFrom S.identityAnswer poor hillGiant
-        countOf name = S.countOnBattlefieldByName (CardName.MkCardName $ Text.pack name) S.alice
-    Spec.assertEqWith s "the Giant resolved" (countOf "Hill Giant" resolved) 1
-    Spec.assertEqWith s "and four activations paid 12 life for it" (S.lifeOf S.alice resolved) (Just 8)
-    Spec.assertEqWith s "at 11 life the fourth activation is unpayable, so the cast fails" (countOf "Hill Giant" short) 0
-    -- CR 601.2h reverses the whole cast, so the three activations it did make are
-    -- rolled back with it.
-    Spec.assertEqWith s "and nothing was spent trying" (S.lifeOf S.alice short) (Just 11)
-
   -- The gate rather than the payment, and the pair that pins it to one life: at 12
   -- the fourth activation pays her to exactly 0, which CR 119.4 allows.
   Spec.it s "CR 118.3 the cast is offered at 12 life and not at 11" $ do
@@ -203,17 +176,6 @@ treasonousOgreSpec s registry = Spec.describe s "Treasonous Ogre" $ do
            in any (S.isCastOf oid) (Action.legalActions S.alice withSpell)
     Spec.assertBool s (offered twelve) "12 life pays for four activations"
     Spec.assertBool s (not (offered eleven)) "11 pays for three, and {3}{R} wants four"
-
-  -- The prompt-level half, since a board cannot say whether the window CLOSED
-  -- early: the Ogre has to be offered a fourth time, with the cost still
-  -- uncovered, for the fourth activation to happen at all. How many times to
-  -- activate a repeatable source is the player's, and this is where they are asked.
-  Spec.it s "CR 601.2g the mana window offers the Ogre once per activation" $ do
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    board <- ogreBoard s registry 1 20
-    let (withSpell, oid) = S.handOne hillGiant board
-        offers = State.execState (Engine.runGame ManaSpec.recordingManaSources withSpell (S.cast S.alice oid)) []
-    Spec.assertEqWith s "asked four times, the Ogre the only candidate each time" (fmap length offers) [1, 1, 1, 1]
 
 -- Alice at `life` life with `copies` Treasonous Ogres and nothing else.
 ogreBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> Integer -> m GameState.GameState
@@ -271,16 +233,6 @@ sharedVictimSpec s registry = Spec.describe s "Two mana sources over one creatur
     Spec.assertBool s (not (offered one)) "not offered"
     Spec.assertBool s (offered two) "offered once a second creature can pay for the second sacrifice"
 
-  -- And the window itself, which no board can report: with one Piker the Altar
-  -- and the Tower are each still a source on their own (CR 118.3 refuses neither
-  -- alone), so both are offered -- and once one has taken the Piker the other is
-  -- gone from the next offer.
-  Spec.it s "CR 601.2g the window offers both sources, then neither" $ do
-    board <- sharedVictimBoard s registry 1
-    let cost = ManaCost.MkManaCost [ManaSymbol.Generic 4]
-        offers = State.execState (Engine.runGame ManaSpec.recordingManaSources board (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice cost)) []
-    Spec.assertEqWith s "two candidates, then the one the sacrifice did not spend" (fmap length offers) [2, 1]
-
 -- Alice's Ashnod's Altar, her Phyrexian Tower and `victims` Goblin Pikers.
 sharedVictimBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
 sharedVictimBoard s registry victims = do
@@ -305,7 +257,7 @@ paysGeneric n = Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [M
 -- What separates the halves of each case is ONE Piker and nothing else. Neither
 -- Drum is a creature, so CR 302.6 gates nothing here and S.addPermanent settles
 -- every permanent besides.
-sharedTapSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+sharedTapSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 sharedTapSpec s registry = Spec.describe s "Two tapping costs over one creature" $ do
   Spec.it s "CR 118.3 one creature cannot pay for both Drums" $ do
     one <- sharedTapBoard s registry 1
@@ -318,81 +270,12 @@ sharedTapSpec s registry = Spec.describe s "Two tapping costs over one creature"
     Spec.assertBool s (not (paysGeneric 2 one)) "and one creature does not buy both"
     Spec.assertBool s (not (paysGeneric 3 two)) "nor do two creatures make a third mana"
 
-  -- The gameplay-level proof (design.md section 4), and it has to be the OFFER
-  -- rather than the outcome: sharedVictimSpec's argument unchanged -- a payment
-  -- that follows a bad offer just fails at CR 601.2h, so what the bug did was menu
-  -- a cast that could not be paid. Mindcrank is a plain {2} artifact.
-  Spec.it s "CR 601.2g a {2} spell is not offered off one creature" $ do
-    mindcrank <- S.printingOf s registry "Mindcrank"
-    one <- sharedTapBoard s registry 1
-    two <- sharedTapBoard s registry 2
-    Spec.assertBool s (not (offersCast mindcrank one)) "not offered"
-    Spec.assertBool s (offersCast mindcrank two) "offered once a second creature can pay the second Drum"
-
-  -- The AXES must not cross, which is the whole reason the tapping claim is not a
-  -- claim on Zone.Battlefield. Village Rites ("{B}", "As an additional cost to
-  -- cast this spell, sacrifice a creature") beside one Drum and one Piker is
-  -- legal: CR 601.2g's window taps the Piker for the {B}, and CR 601.2h's payment
-  -- then sacrifices the tapped Piker. Keying the tap claim as a removal from the
-  -- battlefield merges the two pools and refuses this cast.
-  Spec.it s "CR 601.2h a creature tapped for mana can still be sacrificed" $ do
-    rites <- S.printingOf s registry "Village Rites"
-    drum <- S.printingOf s registry "Springleaf Drum"
-    piker <- S.printingOf s registry "Goblin Piker"
-    Spec.assertBool s (offersCast rites (ManaSpec.alicePermanents [drum, piker])) "offered"
-
 -- Alice's two Springleaf Drums and `creatures` Goblin Pikers.
 sharedTapBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
 sharedTapBoard s registry creatures = do
   drum <- S.printingOf s registry "Springleaf Drum"
   piker <- S.printingOf s registry "Goblin Piker"
   pure (ManaSpec.alicePermanents (drum : drum : replicate creatures piker))
-
--- CR 118.3's "fully" across a SELF-tap and an OTHER-tap, which is sharedTapSpec's
--- question with one of the two Drums replaced by the creature's own {T}.
--- Springleaf Drum beside ONE Llanowar Elves ("{T}: Add {G}") is one mana and not
--- two: the Drum's payment taps the Elves, or the Elves taps itself, never both.
--- CR 107.5's {T} stated no claim, so the Elves was counted twice; see #1725.
---
--- The Drum's own {T} claims too, on a pool of one -- itself -- that no other
--- claim meets, so it neither pays nor blocks. What separates the halves of each
--- case is ONE Elves and nothing else. S.addPermanent settles what it places, so CR
--- 302.6 does not gate the Elves' own {T}; the "one Elves makes one" positive is
--- what would fail if it did.
-selfTapSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-selfTapSpec s registry = Spec.describe s "A self-tap and an other-tap over one creature" $ do
-  Spec.it s "CR 118.3 a Drum and one Elves make one mana, not two" $ do
-    drum <- S.printingOf s registry "Springleaf Drum"
-    elves <- S.printingOf s registry "Llanowar Elves"
-    let one = ManaSpec.alicePermanents [drum, elves]
-        two = ManaSpec.alicePermanents [drum, elves, elves]
-    -- The POSITIVES first: 1/2 and 2/3 are the two independent readings, and
-    -- collapsing them into one assertion would let a numeric coincidence pass.
-    Spec.assertBool s (paysGeneric 1 one) "the pair makes one mana"
-    Spec.assertBool s (paysGeneric 2 two) "a second Elves makes the second mana"
-    Spec.assertBool s (not (paysGeneric 2 one)) "and one Elves does not make two"
-    Spec.assertBool s (not (paysGeneric 3 two)) "nor two Elves a third"
-
-  -- The pool is the SOURCE ALONE, which the pair above cannot tell from a wider
-  -- one: on a board of one Drum and n Elves a {T} claiming the whole battlefield
-  -- admits exactly the same totals, since declining one Elf relieves the
-  -- overcount and the Drum eats an Elf either way. TWO Drums and one Elves
-  -- separate the readings -- the truth is one mana, whichever of the three is
-  -- activated, and a battlefield-wide {T} reads two.
-  Spec.it s "CR 118.3 two Drums and one Elves still make one mana" $ do
-    drum <- S.printingOf s registry "Springleaf Drum"
-    elves <- S.printingOf s registry "Llanowar Elves"
-    let board = ManaSpec.alicePermanents [drum, drum, elves]
-    Spec.assertBool s (paysGeneric 1 board) "one of the three makes one"
-    Spec.assertBool s (not (paysGeneric 2 board)) "and no two of them make two"
-
-  -- The OFFER, for sharedTapSpec's reason. Mindcrank is the plain {2} artifact.
-  Spec.it s "CR 601.2g a {2} spell is not offered off one Elves" $ do
-    mindcrank <- S.printingOf s registry "Mindcrank"
-    drum <- S.printingOf s registry "Springleaf Drum"
-    elves <- S.printingOf s registry "Llanowar Elves"
-    Spec.assertBool s (offersCast mindcrank (ManaSpec.alicePermanents [drum, elves, elves])) "offered off two"
-    Spec.assertBool s (not (offersCast mindcrank (ManaSpec.alicePermanents [drum, elves]))) "not off one"
 
 -- CR 118.3's "fully" across the tapping components of ONE cost, which is
 -- sharedTapSpec's question moved inside a single ability. Synthetic Crewed
@@ -452,31 +335,8 @@ crewedBatteryBoard s registry creatures = do
 -- never both, because CR 601.2g's mana window comes before CR 601.2h's payment
 -- and both sacrifices happen. The two halves were asked apart, so the cast was
 -- offered and the payment then rolled back (#1134).
-villageRitesSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+villageRitesSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 villageRitesSpec s registry = Spec.describe s "A cost's own sacrifice and its source's" $ do
-  -- The OFFER and not the outcome: an overstated supply and a correct one both
-  -- leave the spell uncast, since the payment after a bad offer just fails. What
-  -- the bug did was menu a cast that could not be paid.
-  Spec.it s "CR 118.3 one creature cannot pay the {B} and the additional cost" $ do
-    rites <- S.printingOf s registry "Village Rites"
-    tower <- S.printingOf s registry "Phyrexian Tower"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let board victims = ManaSpec.alicePermanents (tower : replicate victims piker)
-    Spec.assertBool s (not (offersCast rites (board 1))) "one Piker is not enough"
-    Spec.assertBool s (offersCast rites (board 2)) "a second one pays for the second sacrifice"
-
-  -- The same ONE Piker, with the {B} coming from a Swamp instead: nothing now
-  -- contends for it, so the refusal above is about the contention and not about a
-  -- creature too few. The Tower stays on the board, so what changes is only that
-  -- the mana comes from a source claiming ITSELF (CR 107.5's {T}) rather than the
-  -- Piker -- a different pool, which the Rites' sacrifice never meets.
-  Spec.it s "CR 601.2g a Swamp frees the creature for the additional cost" $ do
-    rites <- S.printingOf s registry "Village Rites"
-    tower <- S.printingOf s registry "Phyrexian Tower"
-    piker <- S.printingOf s registry "Goblin Piker"
-    swamp <- S.printingOf s registry "Swamp"
-    Spec.assertBool s (offersCast rites (ManaSpec.alicePermanents [tower, piker, swamp])) "offered"
-
   -- The same question at Cost.canPay, which is the gate CR 118.3 is asked at for
   -- an unlock, a morph's turn-up and an "unless that player pays" -- none of them
   -- reachable with an instant, so it is asked of the Rites' own cost directly.
@@ -491,283 +351,16 @@ villageRitesSpec s registry = Spec.describe s "A cost's own sacrifice and its so
     Spec.assertBool s (not (pays 1)) "one Piker is not enough"
     Spec.assertBool s (pays 2) "two are"
 
--- CR 605.1a's FOURTH clause, which the 2026-08-07 rules added: an activated
--- ability is a mana ability only if "its cost and effect don't move any card to
--- or from a library". Chromatic Sphere and Chromatic Star are the pair that
--- clause splits, and they were chosen because they differ in one thing and
--- nothing else. Both are {1} artifacts whose only activated ability is
--- "{1}, {T}, Sacrifice this artifact: Add one mana of any color" -- same cost,
--- same production, same seat. The Sphere's ability goes on to say "Draw a card";
--- the Star's draw is a SEPARATE triggered ability off its own death (CR 603),
--- which CR 605.1a never reads. So the Sphere stops being a mana ability under the
--- new clause and the Star does not.
---
--- The Sphere's negative is never routed through Activatable.activatable, which
--- answers False for a mana ability on every board (CR 605.3b): every assertion
--- here reads the menu Action.legalActions builds, or the board a priority loop
--- leaves behind.
-chromaticSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-chromaticSpec s registry = Spec.describe s "Chromatic Sphere and Chromatic Star" $ do
-  Spec.it s "CR 605.1a the Star's ability is a mana ability and the Sphere's draw disqualifies its own" $ do
-    star <- S.printingOf s registry "Chromatic Star"
-    sphere <- S.printingOf s registry "Chromatic Sphere"
-    forest <- S.printingOf s registry "Forest"
-    let (starId, starBoard) = chromaticBoard star forest
-        (sphereId, sphereBoard) = chromaticBoard sphere forest
-    Spec.assertBool s (elem starId (Mana.manaSources Cost.manaActivations S.alice starBoard)) "the Star is a mana source"
-    Spec.assertBool s (notElem sphereId (Mana.manaSources Cost.manaActivations S.alice sphereBoard)) "the Sphere is not"
-
-  -- The same split at the menu, which is what the priority loop actually reads.
-  -- Both directions are asserted on both boards, so neither half can pass because
-  -- the artifact was simply unaffordable: the Sphere IS offered, just under the
-  -- other constructor -- CR 605.3b's stack.
-  Spec.it s "CR 605.3b the Sphere is offered as an ordinary activation instead" $ do
-    star <- S.printingOf s registry "Chromatic Star"
-    sphere <- S.printingOf s registry "Chromatic Sphere"
-    forest <- S.printingOf s registry "Forest"
-    let (starId, starBoard) = chromaticBoard star forest
-        (sphereId, sphereBoard) = chromaticBoard sphere forest
-        starActions = Action.legalActions S.alice starBoard
-        sphereActions = Action.legalActions S.alice sphereBoard
-    Spec.assertBool s (elem (Action.Type.ActivateManaAbility starId) starActions) "the Star is menued as a mana ability"
-    Spec.assertBool s (notElem (Action.Type.ActivateManaAbility sphereId) sphereActions) "the Sphere is not"
-    Spec.assertBool s (any (isActivateOf sphereId) sphereActions) "the Sphere is menued as an ordinary activation"
-    Spec.assertBool s (not (any (isActivateOf starId) starActions)) "which a mana ability never is"
-
--- alice, active, in her precombat main phase: one of the two artifacts, a Forest
--- to pay the {1} activation cost with, and a stocked library so a draw has a card
--- to take and CR 104.3c decides nothing first. Identical for both artifacts, so
--- the printing is the only difference between the two boards.
-chromaticBoard :: Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
-chromaticBoard artifact forest =
-  let base =
-        (Setup.emptyGame S.bothPlayers)
-          { GameState.turn =
-              (GameState.turn (Setup.emptyGame S.bothPlayers))
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.remaining = Seq.empty
-                }
-          }
-      (artifactId, g1) = S.addPermanent artifact S.alice base
-      (_, g2) = S.addPermanent forest S.alice g1
-      stocked = foldr (\p gs -> snd (S.addLibraryCard p S.alice gs)) g2 (replicate 3 forest)
-   in (artifactId, stocked)
-
--- Whether an action is the ordinary CR 602 activation of this object's ability,
--- which is the constructor Action.legalActions uses for everything that is NOT a
--- mana ability.
-isActivateOf :: ObjectId.ObjectId -> Action.Type.Action -> Bool
-isActivateOf oid action = case action of
-  Action.Type.Activate other _ -> other == oid
-  Action.Type.ActivateManaAbility _ -> False
-  Action.Type.Cast {} -> False
-  Action.Type.Play {} -> False
-  Action.Type.TurnFaceUp {} -> False
-  Action.Type.Unlock _ _ -> False
-  Action.Type.DiscardFromHand _ -> False
-  Action.Type.PerformAsASorcery _ -> False
-  Action.Type.TurnConspiracyFaceUp _ -> False
-  Action.Type.Plot {} -> False
-  Action.Type.Foretell _ -> False
-  Action.Type.Suspend _ -> False
-  Action.Type.PutCompanionIntoHand -> False
-  Action.Type.RollPlanarDie -> False
-  Action.Type.RerollShownDie _ _ -> False
-  Action.Type.Ignore _ _ -> False
-  Action.Type.EndEffect {} -> False
-  Action.Type.MakeLaterPayment {} -> False
-  Action.Type.PayLifeForMana _ _ -> False
-  Action.Type.Pass -> False
-
--- CR 605.1a's library clause read of the COST half, which chromaticSpec above
--- reads of the effect half. Millikin ({2} Artifact Creature -- Construct 0/1,
--- Oracle text checked against Scryfall: "{T}, Mill a card: Add {C}. (Activate
--- only as an instant. To mill a card, put the top card of your library into your
--- graveyard.)") is the printing: it adds mana, targets nothing and is no loyalty
--- ability, so every other criterion in rule 605.1a is met and its COST is the
--- whole of why it is not a mana ability. The parenthesis is reminder text --
--- "activate only as an instant" is the CONSEQUENCE of the clause and not a
--- printed rider, so the card authors no ActivationRestriction -- which the
--- characteristics case below asserts, since no board here would tell an
--- instant-speed rider from its absence.
---
--- Sol Ring ({1} Artifact, "{T}: Add {C}{C}") is the control on every board here:
--- the same {T}, the same colourless production, and no mill. It is what says a
--- Millikin assertion below fails on the mill rather than on the board.
-millikinSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-millikinSpec s registry = Spec.describe s "Millikin" $ do
-  Spec.it s "Millikin is a {2} 0/1 Artifact Creature whose one ability mills as a cost" $ do
-    millikin <- S.printingOf s registry "Millikin"
-    Spec.assertEqWith s "name" (Face.name (S.combinedFace millikin)) (CardName.MkCardName $ Text.pack "Millikin")
-    Spec.assertEqWith s "one activated ability" (length (Face.activatedAbilities (S.combinedFace millikin))) 1
-    Spec.assertEqWith
-      s
-      "CR 601.2f its cost is the tap symbol and a one-card mill"
-      (Cost.Type.components (ActivatedAbility.cost (ManaSpec.theAbility millikin)))
-      [CostComponent.TapThis, CostComponent.MoveTopOfLibrary (MoveTopOfLibrary.MkMoveTopOfLibrary 1 Zone.Graveyard)]
-    Spec.assertEqWith s "CR 602.5 and it prints no rider, the reminder text being CR 605.1a's consequence" (length (ActivatedAbility.restrictions (ManaSpec.theAbility millikin))) 0
-
-  Spec.it s "CR 605.1a the mill in the cost keeps Millikin off the mana sources" $ do
-    millikin <- S.printingOf s registry "Millikin"
-    solRing <- S.printingOf s registry "Sol Ring"
-    let (millikinId, solRingId, board) = millikinBoard millikin solRing
-        sources = Mana.manaSources Cost.manaActivations S.alice board
-    Spec.assertBool s (elem solRingId sources) "the Sol Ring is a mana source"
-    Spec.assertBool s (notElem millikinId sources) "and Millikin, whose cost mills, is not"
-
-  -- The same split at the menu, which is what the priority loop actually reads.
-  -- Both directions on one board, so neither half can pass because Millikin was
-  -- simply unaffordable: it IS offered, under the other constructor.
-  Spec.it s "CR 605.3b Millikin is offered as an ordinary activation instead" $ do
-    millikin <- S.printingOf s registry "Millikin"
-    solRing <- S.printingOf s registry "Sol Ring"
-    let (millikinId, solRingId, board) = millikinBoard millikin solRing
-        actions = Action.legalActions S.alice board
-    Spec.assertBool s (elem (Action.Type.ActivateManaAbility solRingId) actions) "the Sol Ring is menued as a mana ability"
-    Spec.assertBool s (notElem (Action.Type.ActivateManaAbility millikinId) actions) "Millikin is not"
-    Spec.assertBool s (any (isActivateOf millikinId) actions) "Millikin is menued as an ordinary activation"
-    Spec.assertBool s (not (any (isActivateOf solRingId) actions)) "which a mana ability never is"
-
--- alice, active, in her precombat main phase, with Millikin and a Sol Ring on
--- the battlefield -- both settled and untapped -- and three cards in her library
--- for a mill to take. Nothing else makes mana, so every mana on this board comes
--- through one of the two.
-millikinBoard :: Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-millikinBoard millikin solRing =
-  let base =
-        (Setup.emptyGame S.bothPlayers)
-          { GameState.turn =
-              (GameState.turn (Setup.emptyGame S.bothPlayers))
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.remaining = Seq.empty
-                }
-          }
-      (millikinId, g1) = S.addPermanent millikin S.alice base
-      (solRingId, g2) = S.addPermanent solRing S.alice g1
-      stocked = foldr (\p gs -> snd (S.addLibraryCard p S.alice gs)) g2 (replicate 3 solRing)
-   in (millikinId, solRingId, stocked)
-
 -- Whether alice is offered the cast of one card of this printing from her hand.
 offersCast :: Printing.Printing -> GameState.GameState -> Bool
 offersCast printing board =
   let (withSpell, oid) = S.handOne printing board
    in any (S.isCastOf oid) (Action.legalActions S.alice withSpell)
 
--- CR 605.1b: a TRIGGERED ability is a mana ability only when it triggers from a
--- mana ability's activation or resolution, or from mana being added to a pool.
--- Burning-Tree Emissary ({R/G}{R/G} 2/2 Human Shaman, "When this creature
--- enters, add {R}{G}") triggers off neither, so its ability is no mana ability:
--- CR 603.3 puts it on the stack and its mana is added when it RESOLVES, through
--- Parun.Engine.Resolve's Effect.AddMana arm rather than Cost.tapForMana. The
--- {R}{G} it adds off the stack is data/scenarios/mana-source/'s
--- cr-106-4-the-added-mana-pays-for-a-second-emissary-and-without-it-the-cast-is-not.json.
---
--- Here rather than in ResolveSpec for the reason the mana window is: the
--- subsystem is mana, and this is the second of the two places mana reaches a
--- pool.
-burningTreeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-burningTreeSpec s registry = Spec.describe s "Burning-Tree Emissary" $ do
-  -- CR 109.5: "add {R}{G}" says "you", which for a triggered ability is the
-  -- controller of the object when it triggered -- not the same seat as the active
-  -- player. alice is active and holds priority on both boards, and the Emissary's
-  -- controller is the only difference between them.
-  Spec.it s "CR 109.5 the mana goes to the ability's controller, not the active player" $ do
-    bte <- S.printingOf s registry "Burning-Tree Emissary"
-    let (_, alices) = burningTreeResolved bte S.alice
-        (_, bobs) = burningTreeResolved bte S.bob
-    Spec.assertEqWith s "alice's Emissary pays alice" (ManaSpec.poolSize S.alice alices, ManaSpec.poolSize S.bob alices) (2, 0)
-    Spec.assertEqWith s "bob's Emissary pays bob" (ManaSpec.poolSize S.alice bobs, ManaSpec.poolSize S.bob bobs) (0, 2)
-
--- One Burning-Tree Emissary entering under `pid` with its CR 603.6a enters event,
--- that trigger placed and resolved, plus a second copy in alice's hand -- alice
--- being active with priority in her precombat main phase (S.handOne). No land and
--- no other mana source is on the board, so the only mana anywhere is what the
--- trigger added.
-burningTreeResolved :: Printing.Printing -> PlayerId.PlayerId -> (ObjectId.ObjectId, GameState.GameState)
-burningTreeResolved bte pid =
-  let (base, handId) = S.handOne bte (Setup.emptyGame S.bothPlayers)
-      (_, entered) = S.entersWithTrigger bte pid base
-      placed = snd (Engine.runGamePure S.identityAnswer entered (Engine.placePendingTriggers []))
-   in (handId, snd (Engine.runGamePure S.identityAnswer placed Stack.resolveTop))
-
 -- One green mana with no production tags, plainRed's twin: what the Emissary's
 -- trigger adds alongside it.
 plainGreen :: ManaUnit.ManaUnit
 plainGreen = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Green, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
-
--- CR 608.2d's OTHER reading of "choose": a scope that admits the CONTROLLER.
--- Stadium Vendors ({3}{R} 3/3 Creature -- Goblin, "When this creature enters,
--- choose a player. That player adds two mana of any one color they choose")
--- (name, cost, type line, power, toughness and Oracle text checked against
--- api.scryfall.com, 2026-09-04) is the printing, and the whole card is
--- transcribed. Skullwinder's "choose an opponent" is the same opcode one
--- PlayerScope over, and Parun.MassEffectSpec's Skullwinder group is what holds
--- that arm honest.
---
--- THREE SEATS, because two collapse "a player" onto "an opponent" the moment
--- the controller is picked out: at two seats the pair below could not tell
--- "alice was offered" from "alice was the only candidate left".
---
--- "any ONE color" is the ManaAddition count rather than two AddMana effects: CR
--- 105.4's choice is made once for the instruction, so both units take the
--- colour the ANSWER settled. The colour answerer keys on the seat the
--- ChooseManaType prompt names -- alice red, bob green, carol blue -- so the
--- pool says which seat was instructed as well as how much they got.
-stadiumVendorsSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-stadiumVendorsSpec s registry =
-  let -- Pinned to `who` by NAME out of the offer rather than by index, and
-      -- FILTERED rather than invented: a scope that never offered them takes the
-      -- first candidate instead, so the pool below reads the engine's answer.
-      answering :: PlayerId.PlayerId -> Prompt.Prompt r -> State.State [PlayerId.PlayerId] r
-      answering who p = case p of
-        Prompt.ChoosePlayer _ _ _ offer -> do
-          State.modify' (<> NonEmpty.toList offer)
-          pure (Maybe.fromMaybe (NonEmpty.head offer) (List.find (== who) (NonEmpty.toList offer)))
-        Prompt.ChooseManaType _ asked _ _
-          | asked == S.alice -> pure (ManaType.Colored Color.Red)
-          | asked == S.bob -> pure (ManaType.Colored Color.Green)
-          | otherwise -> pure (ManaType.Colored Color.Blue)
-        _ -> pure (S.identityAnswer p)
-      -- alice's Vendors entering with its CR 603.6a event, that trigger placed,
-      -- and a Goblin Piker ({1}{R}) in her hand with her active and holding
-      -- priority in her own precombat main phase. No land and no other mana
-      -- source is anywhere, so the trigger's two mana are the only mana there is.
-      arranged vendors piker =
-        let (base, pikerId) = S.handOne piker S.threePlayerGame
-            (_, entered) = S.entersWithTrigger vendors S.alice base
-         in (pikerId, snd (Engine.runGamePure S.identityAnswer entered (Engine.placePendingTriggers [])))
-      resolved who (pikerId, placed) =
-        let ((_, after), offer) = State.runState (Engine.runGame (answering who) placed Stack.resolveTop) []
-         in (pikerId, after, offer)
-   in Spec.describe s "Stadium Vendors" $ do
-        -- The headline, and the reading "choose an opponent" cannot express:
-        -- alice is in the offer and takes it herself.
-        Spec.it s "CR 608.2d the controller is offered, and the two mana land in her own pool" $ do
-          vendors <- S.printingOf s registry "Stadium Vendors"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let (pikerId, after, offer) = resolved S.alice (arranged vendors piker)
-          Spec.assertBool s (any (S.isCastOf pikerId) (Action.legalActions S.alice after)) "alice can cast a {1}{R} Piker, which one mana could not pay for"
-          Spec.assertEqWith s "and her pool is {R}{R}, one CR 105.4 choice covering both" (poolOf S.alice after) (fmap fromCreature [plainRed, plainRed])
-          Spec.assertEqWith s "neither opponent got anything" (poolOf S.bob after, poolOf S.carol after) ([], [])
-          Spec.assertEqWith s "every seat still in the game was offered, the chooser included" (List.sort offer) (List.sort [S.alice, S.bob, S.carol])
-          Spec.assertEqWith s "the stack is empty again" (length (TurnRegisters.stack (GameState.turn after))) 0
-
-        -- The pair's other leg, differing in EXACTLY one thing: which player
-        -- alice names. carol answers the colour prompt, which is what "they
-        -- choose" says -- a board that asked the controller would float red.
-        Spec.it s "CR 106.3 naming an opponent instructs THEM, and they pick the colour" $ do
-          vendors <- S.printingOf s registry "Stadium Vendors"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let (pikerId, after, _) = resolved S.carol (arranged vendors piker)
-          Spec.assertEqWith s "carol got {U}{U}, the colour SHE named" (poolOf S.carol after) (fmap fromCreature [plainBlue, plainBlue])
-          Spec.assertEqWith s "alice, who controls the Goblin, got nothing" (poolOf S.alice after) []
-          Spec.assertBool s (not (any (S.isCastOf pikerId) (Action.legalActions S.alice after))) "so the same Piker is not castable"
-          Spec.assertEqWith s "and bob, the seat neither of them named, got nothing" (poolOf S.bob after) []
-
--- plainRed's twin one colour over, so an assertion naming it says WHICH colour
--- the recipient chose and not merely how many units they got.
-plainBlue :: ManaUnit.ManaUnit
-plainBlue = plainGreen {ManaUnit.manaType = ManaType.Colored Color.Blue}
 
 -- plainGreen's twin, differing in EXACTLY one field: what Shizuko, Caller of
 -- Autumn's trigger adds. The pair is what makes the group below discriminating
@@ -776,164 +369,11 @@ plainBlue = plainGreen {ManaUnit.manaType = ManaType.Colored Color.Blue}
 retainedGreen :: ManaUnit.ManaUnit
 retainedGreen = plainGreen {ManaUnit.retention = ManaRetention.UntilEndOfTurn}
 
--- CR 106.4's other half, the one CR 109.5 does NOT answer: an effect may name the
--- player whose pool the mana lands in. Shizuko, Caller of Autumn ({1}{G}{G} 2/3
--- Legendary Creature -- Snake Shaman, "At the beginning of each player's upkeep,
--- that player adds {G}{G}{G}. Until end of turn, they don't lose this mana as
--- steps and phases end") is the printing, and the three halves it needs are CR
--- 603.2b's step event binding the active player (Event.eventBindings), the
--- AddMana payload's PlayerRef reading that slot (Resolve's arm), and its
--- ManaRetention riding onto each unit added (Parun.Types.ManaRetention).
---
--- The third sentence is what puts the retention on the UNIT rather than on the
--- CR 613.11 player axis: "this mana" is the three units this ability added, and
--- carol's fourth green in the same pool is lost at the same moment. The
--- "an ordinary green in the same pool" case is what proves it -- no player-axis
--- implementation can keep three of four identical-but-for-retention units.
---
--- THREE SEATS, because two collapse the reading under test: with alice and bob
--- alone, "that player" and "an opponent of the controller" name the same seat.
--- carol takes the upkeep, alice controls Shizuko, and bob is the third seat that
--- separates them.
-shizukoSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-shizukoSpec s registry = Spec.describe s "Shizuko, Caller of Autumn" $ do
-  -- Gameplay level: the floated mana is ordinary mana, so carol can spend it. The
-  -- two boards differ in ONE thing -- whose upkeep the trigger fired on -- and
-  -- share seats, timing, priority and the card in carol's hand; on the second her
-  -- pool is empty, so the same cast is not offered. There is no land and no other
-  -- mana source anywhere, so the trigger's {G}{G}{G} is the only way to pay.
-  Spec.it s "CR 106.4 carol can cast a {1}{G}{G} spell off it, and cannot when the upkeep was alice's" $ do
-    shizuko <- S.printingOf s registry "Shizuko, Caller of Autumn"
-    let (oid, hers) = S.addHandCard shizuko S.carol (carolMain (shizukoUpkeep shizuko S.carol))
-        (otherOid, his) = S.addHandCard shizuko S.carol (carolMain (shizukoUpkeep shizuko S.alice))
-    Spec.assertEqWith s "the two boards differ only in whose pool holds the mana" (poolOf S.carol hers, poolOf S.carol his) (fmap fromCreature [retainedGreen, retainedGreen, retainedGreen], [])
-    Spec.assertBool s (any (S.isCastOf oid) (Action.legalActions S.carol hers)) "carol casts a second Shizuko off her own upkeep's mana"
-    Spec.assertBool s (not (any (S.isCastOf otherOid) (Action.legalActions S.carol his))) "and cannot when the mana went to alice"
-
--- One Shizuko on the battlefield under ALICE's control, with @upkeep@'s upkeep
--- beginning (CR 500.1: a step belongs to exactly one turn, so the event names one
--- seat and TurnRegisters.activePlayer agrees with it), that trigger placed and
--- resolved. Three seats, no land and no other mana source anywhere, so the only
--- mana on the board is what the trigger added.
-shizukoUpkeep :: Printing.Printing -> PlayerId.PlayerId -> GameState.GameState
-shizukoUpkeep shizuko upkeep =
-  let (_, board) = S.addPermanent shizuko S.alice S.threePlayerGame
-      began =
-        S.withEvents
-          [GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Upkeep) upkeep)]
-          board
-            { GameState.turn =
-                (GameState.turn board)
-                  { TurnRegisters.activePlayer = upkeep,
-                    TurnRegisters.phase = Phase.Beginning BeginningStep.Upkeep
-                  }
-            }
-      placed = snd (Engine.runGamePure S.identityAnswer began (Engine.placePendingTriggers []))
-   in snd (Engine.runGamePure S.identityAnswer placed Stack.resolveTop)
-
--- CR 307.1 / 117.1a: carol active with priority in her own precombat main phase,
--- which is what a sorcery-speed cast of hers needs. Applied to BOTH boards of the
--- pair below, so the seat and the timing are shared and only the pool differs.
-carolMain :: GameState.GameState -> GameState.GameState
-carolMain gs =
-  gs
-    { GameState.turn =
-        (GameState.turn gs)
-          { TurnRegisters.activePlayer = S.carol,
-            TurnRegisters.phase = Phase.PrecombatMain,
-            TurnRegisters.priority = Just S.carol
-          }
-    }
-
 -- The units of one player's pool, poolUnits generalised over the seat -- three
 -- seats being what tells "that player" from "the controller".
 poolOf :: PlayerId.PlayerId -> GameState.GameState -> [ManaUnit.ManaUnit]
 poolOf pid gs = case Game.poolOf pid gs of
   Mana.Type.MkMana units -> units
-
--- CR 106.6: mana that carries a restriction on what it may be spent on. Geosurge
--- ({R}{R}{R}{R} Sorcery, "Add {R}{R}{R}{R}{R}{R}{R}. Spend this mana only to cast
--- artifact or creature spells") is the printing, and the whole card is that one
--- sentence. Its mana comes off the STACK -- a sorcery resolving through
--- Parun.Engine.Resolve's Effect.AddMana arm. Mishra's Workshop below is the same
--- rule on the inline road (CR 605.3b), which is the pair that says the two
--- producers stamp the same clause.
---
--- Nothing is omitted from the card, so parun's Geosurge is neither stricter nor
--- weaker than printed.
-geosurgeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-geosurgeSpec s registry = Spec.describe s "Geosurge" $ do
-  -- CR 106.6 asked of a payment that is NO cast. Chromatic Star ("{1}, {T},
-  -- Sacrifice this artifact: Add one mana of any color") is a mana ability whose
-  -- own cost holds mana, and paying it is an activation cost (CR 602.2b) -- so
-  -- none of Geosurge's seven may go toward it, and the white pip it would have
-  -- minted is out of reach. Doomed Traveler ({W} Creature) is the spell, a
-  -- CREATURE spell so the restriction admits the seven to the cast itself: what
-  -- separates the two readings is the Star's {1} alone.
-  --
-  -- Two boards differing in ONE untapped Mountain, which is one unrestricted mana
-  -- and exactly what the Star's {1} wants -- so the control casts the same spell
-  -- off the same Star, and the refusal cannot be "she has no white".
-  Spec.it s "CR 106.6 the restricted seven cannot pay a mana ability's own {1}" $ do
-    geosurge <- S.printingOf s registry "Geosurge"
-    mountain <- S.printingOf s registry "Mountain"
-    star <- S.printingOf s registry "Chromatic Star"
-    traveler <- S.printingOf s registry "Doomed Traveler"
-    let after = snd (geosurgeBoards geosurge mountain)
-        withStar = snd (S.addPermanent star S.alice after)
-        casts gs =
-          let (travelerId, held) = S.addHandCard traveler S.alice gs
-           in S.castable S.alice travelerId held
-    Spec.assertBool s (not (casts withStar)) "CR 106.6 nothing unrestricted pays the Star's {1}, so its any-colour mana is never made"
-    Spec.assertBool s (casts (S.landsFor mountain S.alice 1 withStar)) "one untapped Mountain pays that same {1}, and the Star then mints the {W}"
-
--- alice with four untapped Mountains and Geosurge in hand, before and after she
--- casts it and the sorcery resolves. The pair differs in nothing a test set up:
--- the second board is the first one played forward.
-geosurgeBoards :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> (GameState.GameState, GameState.GameState)
-geosurgeBoards geosurge mountain =
-  let (before, geoId) = S.handOne geosurge (S.landsInPlay mountain 4)
-      cast_ :: GameState.GameState
-      cast_ = S.runPure S.identityAnswer before (S.cast S.alice geoId)
-   in (before, S.runPure S.identityAnswer cast_ Stack.resolveTop)
-
--- CR 106.6 on the OTHER road: a mana ability's restricted mana, added inline at
--- payment (CR 605.3b) rather than by a spell resolving off the stack. Mishra's
--- Workshop (Land, "{T}: Add {C}{C}{C}. Spend this mana only to cast artifact
--- spells") is the printing -- Antiquities is the paper set -- and the whole card
--- is that one ability.
---
--- Nothing is omitted from the card, so parun's Workshop is neither stricter nor
--- weaker than printed.
---
--- Geosurge above is the same rule on the stack road, and the pair is what proves
--- the two roads agree: the restriction rides Parun.Types.ManaAddition, and
--- Mana.manaOptionsOfGiven is what stamps it onto the units this road adds.
-workshopSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-workshopSpec s registry = Spec.describe s "Mishra's Workshop" $ do
-  -- The discriminating pair, twice over. Two SPELLS: Sol Ring ({1} Artifact) is
-  -- what the restriction admits and Goblin Piker ({1}{R} Creature) is what it
-  -- does not, and the Mountain beside the Workshop is what pays the Piker's
-  -- {R} -- so its {1} is the only demand the restricted colourless could serve
-  -- and the refusal is CR 106.6 rather than a colour the board cannot make. Two
-  -- BOARDS: the control swaps the Workshop for three Reliquary Towers, which is
-  -- the same three colourless off untapped lands with nothing said about
-  -- spending them. The boards differ in how many lands carry that mana, since no
-  -- printing in `data/cards/` puts three unrestricted colourless on one
-  -- permanent; what they do not differ in is the mana available, which is what
-  -- both casts are asked about.
-  Spec.it s "CR 106.6 the inline three colourless cast an artifact spell and refuse a creature spell" $ do
-    workshop <- S.printingOf s registry "Mishra's Workshop"
-    tower <- S.printingOf s registry "Reliquary Tower"
-    mountain <- S.printingOf s registry "Mountain"
-    solRing <- S.printingOf s registry "Sol Ring"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let castables board =
-          let (withRing, ringId) = S.handOne solRing board
-              (pikerId, withBoth) = S.addHandCard piker S.alice withRing
-           in (S.castable S.alice ringId withBoth, S.castable S.alice pikerId withBoth)
-    Spec.assertEqWith s "three unrestricted colourless and a Mountain cast either one" (castables (S.landsFor tower S.alice 3 (S.landsInPlay mountain 1))) (True, True)
-    Spec.assertEqWith s "the Workshop's three cast the artifact spell and not the creature spell" (castables (S.landsFor workshop S.alice 1 (S.landsInPlay mountain 1))) (True, False)
 
 -- CR 106.4's retention on the INLINE road (CR 605.3b), the third clause a mana
 -- ability's ManaAddition carries onto the units it adds -- the restriction above
@@ -1029,130 +469,30 @@ retainedColorless = (plainOf ManaType.Colorless) {ManaUnit.retention = ManaReten
 -- CR 602.2b is the rule that makes the two subjects different payments: an
 -- ability's cost is paid under CR 601.2h as a spell's is, but the object it is
 -- paid for is the ability's source and not a spell.
-omenHawkerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+omenHawkerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 omenHawkerSpec s registry = Spec.describe s "Omen Hawker" $ do
-  -- The board is chosen so that the two readings of the field cannot agree:
-  -- alice has NO LANDS, so the Hawker is the only mana in the game, and the
-  -- equip cost ({1}) and Ancestral Recall ({U}) are both drawn from its one
-  -- yield. The Hawker is also the equip's target, so one creature does.
-  --
-  -- Neither assertion discriminates alone. The POWER separates "refuses the
-  -- activation" (1) from "allows it" (3); the CASTABLE separates "allows it
-  -- because the restriction is honoured for activations" from "allows it
-  -- because no restriction was stamped at all", which would also cast the
-  -- instant.
-  Spec.it s "CR 106.6 the mana pays an equip cost and casts no spell" $ do
+  -- Kept in Haskell: no scenario view reads `Object.manaSpent` (missing check
+  -- kind: a permanent's recorded mana spent). The Hawker's equip activation
+  -- (data/scenarios/mana-source/cr-106-6-the-hawker-s-mana-pays-an-equip-cost-and-casts-no-spell.json)
+  -- is the gameplay proof; this pins the BOUNDARY an activation's record must not
+  -- cross. CR 400.7d's record on a PERMANENT is the mana that cast the spell it
+  -- became, and the equip is an activation, whose units go on the CR 602.2a
+  -- ability object instead (Cost.payMana's `record` argument). An implementation
+  -- recording against the SOURCE would have overwritten the Bonesplitter's field.
+  Spec.it s "CR 400.7d the equip records no mana spent on the Bonesplitter" $ do
     hawker <- S.printingOf s registry "Omen Hawker"
     bonesplitter <- S.printingOf s registry "Bonesplitter"
-    recall <- S.printingOf s registry "Ancestral Recall"
-    solRing <- S.printingOf s registry "Sol Ring"
-    let (hawkerId, g1) = S.addPermanent hawker S.alice (Setup.emptyGame S.bothPlayers)
+    let (_, g1) = S.addPermanent hawker S.alice (Setup.emptyGame S.bothPlayers)
         (equipId, g2) = S.addPermanent bonesplitter S.alice g1
+        (g3, _) = S.handOne bonesplitter g2
     -- From the PROJECTION: Bonesplitter declares CR 702.6a's keyword and prints
     -- no activated ability of its own.
-    case Projection.abilitiesOf equipId g2 of
+    case Projection.abilitiesOf equipId g3 of
       [] -> Spec.assertFailure s "Bonesplitter should offer rule 702.6a's minted equip ability"
       equipAbility : _ -> do
-        let -- S.handOne rather than a second S.addHandCard: it is what puts the
-            -- board in a MAIN PHASE with priority, which both the equip's
-            -- "activate only as a sorcery" (CR 702.6a) and Sol Ring's sorcery
-            -- timing need.
-            (g3, recallId) = S.handOne recall g2
-            (ringId, board) = S.addHandCard solRing S.alice g3
-            equipped =
-              let activated = S.runPure S.identityAnswer board (Activate.activateAbility S.alice equipId equipAbility)
-               in S.runPure S.identityAnswer activated Stack.resolveTop
-        Spec.assertEqWith s "unequipped the Hawker is 1/1" (S.powerToughnessOf hawkerId board) (Just (1, 1))
-        Spec.assertEqWith s "CR 602.2b the Hawker's own mana pays the equip, so it is 3/1" (S.powerToughnessOf hawkerId equipped) (Just (3, 1))
-        Spec.assertBool s (not (S.castable S.alice recallId board)) "CR 106.6 and the same mana casts no spell"
-        -- The same refusal asked of the mana that is still FLOATING once the
-        -- equip has been paid, and of a COLOURLESS demand so that the colour is
-        -- not what refuses: Sol Ring's {1} is exactly what the leftover unit
-        -- could serve if nothing were said about it.
-        Spec.assertBool s (not (S.castable S.alice ringId equipped)) "CR 106.4 nor does the unit still floating afterwards"
-        -- WHICH of the two paid the generic {1} is the payer's
-        -- (Mana.spendChosen), and S.identityAnswer takes the first offered, so
-        -- the blue went and the colourless floats. Either way the leftover
-        -- carries the clause, which is what says the inline road (CR 605.3b)
-        -- stamped it onto every unit the instruction added.
-        Spec.assertEqWith s "CR 106.4 the unspent one floats, restriction and all" (poolOf S.alice equipped) [fromCreature (hawkerMana ManaType.Colorless)]
-        -- The BOUNDARY an activation's record must not cross. CR 400.7d's record
-        -- on a PERMANENT is the mana that cast the spell it became, and the equip
-        -- is an activation, whose units go on the CR 602.2a ability object instead
-        -- (Cost.payMana's `record` argument). So the Bonesplitter's own field is
-        -- still empty here -- an implementation recording against the SOURCE would
-        -- have overwritten it, which is what this pins.
+        let activated = S.runPure S.identityAnswer g3 (Activate.activateAbility S.alice equipId equipAbility)
+            equipped = S.runPure S.identityAnswer activated Stack.resolveTop
         Spec.assertEqWith s "CR 400.7d the equip records no mana spent on the Bonesplitter" (fmap Object.manaSpent (Game.lookupObject equipId equipped)) (Just (Mana.Type.MkMana []))
-
-  -- CR 602.2b's own reading, one level in: paying a mana ability's activation
-  -- cost is an activation, so mana restricted to activations may pay it. Omen
-  -- Hawker taps for {C}{U}, one of those buys Chromatic Star's "{1}, {T},
-  -- Sacrifice this artifact", and the any-colour mana the Star mints pays Greed's
-  -- "{B}, Pay 2 life: Draw a card". alice has no lands, so the Hawker's yield is
-  -- the only mana in the game and the Star's {1} has nothing else to draw on.
-  --
-  -- Greed's {B} is a colour the Hawker cannot make, which is what stops the
-  -- outer cost being payable off the yield directly -- the Star's minted mana is
-  -- the only route to it. The CONTROL is one untapped Island, which is one
-  -- unrestricted mana and exactly what the Star's {1} wants: it pays that same
-  -- {1} by another road, so the refusal above cannot be the phase, the Hawker's
-  -- CR 302.6 settle, or a missing black.
-  Spec.it s "CR 602.2b the mana pays a nested mana ability's own activation cost" $ do
-    hawker <- S.printingOf s registry "Omen Hawker"
-    star <- S.printingOf s registry "Chromatic Star"
-    greed <- S.printingOf s registry "Greed"
-    island <- S.printingOf s registry "Island"
-    let (_, g1) = S.addPermanent hawker S.alice (Setup.emptyGame S.bothPlayers)
-        (_, g2) = S.addPermanent star S.alice g1
-        (greedId, board) = S.addPermanent greed S.alice g2
-        drawable gs = any (\ability -> Activatable.activatable S.alice greedId ability gs) (Projection.abilitiesOf greedId gs)
-    Spec.assertBool s (drawable board) "CR 106.6 the Hawker's {C} buys the Star, whose mana pays Greed's {B}"
-    Spec.assertBool s (drawable (S.landsFor island S.alice 1 board)) "one untapped Island pays that same {1}, so the board is otherwise fine"
-
-  -- The same mana in CR 601.2g's window, which is the board the restriction's
-  -- OWN subject does not name: alice is CASTING Doomed Traveler ({W} Creature),
-  -- so the Hawker's mana may not pay the spell -- and CR 605.3a still lets her
-  -- activate the Star inside that window, where its {1} is an activation cost
-  -- (CR 602.2b) the Hawker's mana may pay. Geosurge's "spend this mana only to
-  -- cast artifact or creature spells" is the mirror image a few groups up: it
-  -- pays the creature spell and refuses the Star's {1}, where these two refuse
-  -- the spell and pay the {1}.
-  --
-  -- Same control, and it discriminates for the same reason: the Island cannot
-  -- pay the white pip either, so the Star is still the only source of it.
-  Spec.it s "CR 605.3a the same mana pays it inside a cast's mana window" $ do
-    hawker <- S.printingOf s registry "Omen Hawker"
-    star <- S.printingOf s registry "Chromatic Star"
-    traveler <- S.printingOf s registry "Doomed Traveler"
-    island <- S.printingOf s registry "Island"
-    let (_, g1) = S.addPermanent hawker S.alice (Setup.emptyGame S.bothPlayers)
-        (_, board) = S.addPermanent star S.alice g1
-        -- S.handOne rather than S.addHandCard: it is what puts the board in a
-        -- MAIN PHASE with priority, which the creature spell's sorcery timing
-        -- needs (CR 601.3a).
-        casts gs =
-          let (held, travelerId) = S.handOne traveler gs
-           in S.castable S.alice travelerId held
-    Spec.assertBool s (casts board) "CR 605.3a the Star is activated inside the cast's mana window and mints the {W}"
-    Spec.assertBool s (casts (S.landsFor island S.alice 1 board)) "one untapped Island pays that same {1}, so the board is otherwise fine"
-
--- One of the Hawker's two: from a source that is not snow, lost as the phase
--- ends, and spendable only to activate an ability -- any ability, the card
--- naming none, which is Parun.Types.Filter's trivial @And []@.
-hawkerMana :: ManaType.ManaType -> ManaUnit.ManaUnit
-hawkerMana manaType =
-  ManaUnit.MkManaUnit
-    { ManaUnit.manaType = manaType,
-      ManaUnit.tags = Set.empty,
-      ManaUnit.retention = ManaRetention.Ordinary,
-      ManaUnit.restrictions =
-        Set.singleton ManaRestriction.none {ManaRestriction.activations = Just (Filter.And [])},
-      ManaUnit.rider = Nothing,
-      ManaUnit.spendTrigger = Nothing,
-      ManaUnit.sourceChoices = Nothing,
-      ManaUnit.sourceLastExiled = Nothing,
-      ManaUnit.producer = Nothing
-    }
 
 -- One mana of `color` carrying no production tag, plainRed's and plainGreen's
 -- generalisation: CR 107.4h reads the SOURCE, and a nonsnow source adds no tag.
@@ -1963,16 +1303,8 @@ spec s registry = Spec.describe s "Parun.Engine.Mana" $ do
   treasonousOgreSpec s registry
   sharedVictimSpec s registry
   sharedTapSpec s registry
-  selfTapSpec s registry
   crewedBatterySpec s registry
   villageRitesSpec s registry
-  chromaticSpec s registry
-  millikinSpec s registry
-  burningTreeSpec s registry
-  stadiumVendorsSpec s registry
-  shizukoSpec s registry
-  geosurgeSpec s registry
-  workshopSpec s registry
   lastingSpringSpec s registry
   omenHawkerSpec s registry
   overgrownZealotSpec s registry
