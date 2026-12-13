@@ -1,0 +1,63 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "name": "alice",
+        "range": 1,
+        "team": 1
+      },
+      {
+        "name": "bob",
+        "range": 1,
+        "team": 2
+      },
+      {
+        "name": "carol",
+        "range": 1,
+        "team": 2
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Bitterblossom"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "dave",
+        "range": 1,
+        "team": 2
+      }
+    ],
+    "sharedTeamTurns": true,
+    "step": "Upkeep"
+  },
+  "description": "CR 805.4/801.7 a teammate two seats from the active player still sees the team's own step begin",
+  "note": "Range 1, shared team turns, teams [alice] and [bob, carol, dave] with bob active: bob is two seats from dave, yet the team's upkeep is dave's own, so his Bitterblossom triggers.",
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 19,
+          "player": "dave"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}

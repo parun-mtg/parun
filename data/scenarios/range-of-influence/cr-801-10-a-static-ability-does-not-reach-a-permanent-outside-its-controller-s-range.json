@@ -1,0 +1,72 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Living Plane"
+          }
+        ],
+        "name": "alice",
+        "range": 1
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "bf"
+          }
+        ],
+        "name": "bob",
+        "range": 1
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "cf"
+          }
+        ],
+        "name": "carol",
+        "range": 1
+      },
+      {
+        "name": "dave",
+        "range": 1
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 801.10 a static ability does not reach a permanent outside its controller's range",
+  "note": "Range 1: alice's Living Plane (\"All lands are 1/1 creatures that are still lands\") makes bob's Forest, one seat away, a creature but not carol's, two seats away. The -unlimited file is the same board at an unlimited range.",
+  "timeline": [
+    {
+      "check": {
+        "Types": {
+          "object": "$cf",
+          "types": [
+            "Land"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Types": {
+          "object": "$bf",
+          "types": [
+            "Land",
+            "Creature"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

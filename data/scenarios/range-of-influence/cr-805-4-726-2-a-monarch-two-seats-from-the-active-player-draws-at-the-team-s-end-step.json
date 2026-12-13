@@ -1,0 +1,62 @@
+{
+  "board": {
+    "active": "bob",
+    "monarch": "dave",
+    "seats": [
+      {
+        "name": "alice",
+        "range": 1,
+        "team": 1
+      },
+      {
+        "name": "bob",
+        "range": 1,
+        "team": 2
+      },
+      {
+        "name": "carol",
+        "range": 1,
+        "team": 2
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "dave",
+        "range": 1,
+        "team": 2
+      }
+    ],
+    "sharedTeamTurns": true,
+    "step": "EndStep"
+  },
+  "description": "CR 805.4/801.7 the monarch's end step draw triggers for a teammate two seats from the active player (CR 726.2)",
+  "note": "Range 1, shared team turns, bob active: dave is two seats from bob and holds the crown, and the team's end step is his own, so he draws.",
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "dave",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Island",
+          "count": 1,
+          "player": "dave",
+          "zone": "Hand"
+        }
+      },
+      "player": "dave",
+      "step": "EndStep",
+      "turn": 1
+    }
+  ]
+}

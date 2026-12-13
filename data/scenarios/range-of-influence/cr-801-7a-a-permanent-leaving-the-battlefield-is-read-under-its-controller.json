@@ -1,0 +1,87 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Super Shredder",
+            "label": "as"
+          },
+          {
+            "card": "Goblin Piker",
+            "controller": "carol",
+            "damage": 1,
+            "label": "victim"
+          }
+        ],
+        "name": "alice",
+        "range": 1
+      },
+      {
+        "name": "bob",
+        "range": 1
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Super Shredder",
+            "label": "cs"
+          }
+        ],
+        "name": "carol",
+        "range": 1
+      },
+      {
+        "name": "dave",
+        "range": 1
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 801.7a a permanent leaving the battlefield is read under the controller it left with",
+  "note": "Range 1: carol controls a damaged Goblin Piker alice owns, and each controls a Super Shredder. The Piker dies and its departure is read under carol, so carol's Shredder grows; alice's, two seats from carol, does not.",
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$cs",
+          "power": 2,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$as",
+          "power": 1,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
