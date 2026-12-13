@@ -1,0 +1,36 @@
+{
+  "description": "CR 510.1c Butcher Orgg's only blocker is Shocked away, but Indomitable Might has it assign as though unblocked, so its controller divides its 9 among bob and Axebane Beast",
+  "board": {
+    "active": "alice",
+    "step": "BeginningOfCombat",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Butcher Orgg", "label": "orgg", "ready": true },
+          { "card": "Indomitable Might", "attached": "orgg" },
+          { "card": "Mountain", "label": "mountain" }
+        ],
+        "hand": [{ "card": "Shock", "label": "shock" }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Grizzly Bears", "label": "bears", "ready": true },
+          { "card": "Axebane Beast", "label": "beast", "ready": true }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$orgg"] } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "bob", "do": { "Block": { "$bears": ["$orgg"] } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "do": { "Cast": { "object": "$shock", "targets": ["$bears"], "mana": ["$mountain"] } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "CombatDamage", "player": "alice", "source": "$orgg", "do": { "ChooseOptional": "Exercises" } },
+    { "turn": 1, "step": "CombatDamage", "player": "alice", "check": { "View": { "of": "Prompt", "is": { "kind": "AssignCombatDamage", "offer": { "source": "$orgg", "lethal": [[["Creature", "$beast"], 0], [["Player", "bob"], 0]], "paid": [], "hint": [[["Creature", "$beast"], 4], [["Player", "bob"], 0]], "total": 9 } } } } },
+    { "turn": 1, "step": "CombatDamage", "player": "alice", "source": "$orgg", "do": { "AssignDamage": { "$bob": 5, "$beast": 4 } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Life": { "player": "bob", "life": 15 } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Axebane Beast", "count": 1 } } }
+  ]
+}

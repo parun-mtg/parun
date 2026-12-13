@@ -1,0 +1,27 @@
+{
+  "description": "CR 510.1b unblocked Butcher Orgg attacking Jace Beleren, bob controlling no creatures, is still offered the division and sends all 6 to bob",
+  "board": {
+    "active": "alice",
+    "step": "BeginningOfCombat",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [{ "card": "Butcher Orgg", "label": "orgg", "ready": true }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Jace Beleren", "label": "jace", "counters": [{ "key": { "type": "Loyalty" }, "value": 3 }] }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$orgg"] } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "source": "$orgg", "do": { "ChooseAttackTarget": "$jace" } },
+    { "turn": 1, "step": "CombatDamage", "player": "alice", "source": "$orgg", "do": { "ChooseOptional": "Exercises" } },
+    { "turn": 1, "step": "CombatDamage", "player": "alice", "source": "$orgg", "do": { "AssignDamage": { "$bob": 6 } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Life": { "player": "bob", "life": 14 } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Battlefield", "card": "Jace Beleren", "count": 1 } } }
+  ]
+}
