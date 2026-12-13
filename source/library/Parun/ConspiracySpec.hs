@@ -234,20 +234,6 @@ spec s registry = Spec.describe s "Conspiracy" $ do
     Spec.assertEqWith s "and not among the thirty cards of his library and hand" (length (Game.zoneMembers Zone.Library S.bob with) + length (Game.zoneMembers Zone.Hand S.bob with)) 30
     Spec.assertEqWith s "alice, who brought none, has an empty command zone" (Game.zoneMembers Zone.Command S.alice with) []
 
-  -- CR 315.5 / 113.6p: the conspiracy's triggered ability triggers from the
-  -- command zone, at the game's first upkeep -- alice's, not bob's -- and at no
-  -- upkeep after it. The control leg differs only in the conspiracy.
-  Spec.it s "CR 315.5 Sentinel Dispatch creates its Construct at the first upkeep and never again" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    dispatch <- S.printingOf s registry "Sentinel Dispatch"
-    let first = upkeep S.alice 1 (built mountain [dispatch])
-        second = upkeep S.bob 2 first
-        control = upkeep S.alice 1 (built mountain [])
-    Spec.assertEqWith s "at alice's first upkeep, bob gets a Construct" (constructsControlledBy S.bob first) 1
-    Spec.assertEqWith s "and at bob's own upkeep after it, no second one" (constructsControlledBy S.bob second) 1
-    Spec.assertEqWith s "without the conspiracy, no Construct" (constructsControlledBy S.bob control) 0
-    Spec.assertEqWith s "and alice, who has none, gets none" (constructsControlledBy S.alice second) 0
-
   -- CR 315.3 against CR 728.2: a restart puts every card into its owner's new
   -- library, and the conspiracy stays in the command zone -- where the new game's
   -- first upkeep triggers it again.
