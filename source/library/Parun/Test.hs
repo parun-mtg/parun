@@ -140,7 +140,6 @@ import qualified Parun.LeavesTriggerSpec
 import qualified Parun.LedgerSpec
 import qualified Parun.LegalitySpec
 import qualified Parun.LibraryOrderSpec
-import qualified Parun.LifeReplacementSpec
 import qualified Parun.LifeTriggerSpec
 import qualified Parun.LimitSpec
 import qualified Parun.ManaSourceSpec
@@ -428,7 +427,6 @@ spec s dataRoot reference corpus = do
   Parun.LeavesTriggerSpec.spec s registry
   Parun.LedgerSpec.spec s registry
   Parun.LibraryOrderSpec.spec s registry
-  Parun.LifeReplacementSpec.spec s registry
   Parun.LifeTriggerSpec.spec s registry
   Parun.ManaSourceSpec.spec s registry
   Parun.ManaSpec.spec s registry

@@ -596,7 +596,7 @@ gristLoyaltySpec s registry = Spec.describe s "GristLoyalty" $ do
 --
 -- Its static replacement -- "if you would pay life while your library has at
 -- least that many cards in it, exile that many cards from the top of your library
--- instead" -- is Parun.LifeReplacementSpec's, and stays there.
+-- instead" -- is read by data/scenarios/life-replacement/.
 --
 -- The -7's X is Aggregation.Total over Scope.InZone Exile: "cards you own" is
 -- CR 108.3's ownership, so the filter carries Filter.HeldBy Holder.Owner You and the scope
