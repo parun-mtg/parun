@@ -7,7 +7,7 @@
 -- card's PRINTED replacement row functions from, and what the walks past the
 -- battlefield and the command zone gather. The CR 616.1 loop those rows are fed
 -- to is Parun.ReplacementSpec. The command zone's own walk is
--- Parun.CommanderSpec's, which is where a board with a commander on it is built.
+-- Parun.CommanderSpec.s, which is where a board with a commander on it is built.
 module Parun.ZoneReplacementSpec where
 
 import qualified GHC.Stack as Stack
