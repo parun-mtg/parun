@@ -137,8 +137,10 @@ reprint records card =
 -- face name only one text goes with, by face name alone, for a card the pool
 -- joins differently. A spell face reprinting a card (Replenish on Eiganjo
 -- Dynastorian) is that card, but MTGJSON can drop its reminder text there;
--- Saw is a face of Smelt // Herd // Saw and a different card of its own.
-texts :: Value.Value -> Either Text.Text (Map.Map (Text.Text, Text.Text) Text.Text, Map.Map Text.Text Text.Text)
+-- Saw is a face of Smelt // Herd // Saw and a different card of its own. A
+-- card and face name keeps every text it carries: 'stamp' fails on two
+-- rather than picking one (Very Cryptic Command's joke printings).
+texts :: Value.Value -> Either Text.Text (Map.Map (Text.Text, Text.Text) (Set.Set Text.Text), Map.Map Text.Text Text.Text)
 texts value =
   let entry v = do
         fields <- Common.asObject v
@@ -150,9 +152,17 @@ texts value =
         entries <- Common.asArray value >>= traverse entry
         let byFace = Map.fromListWith Set.union (fmap (\(_, name, text) -> (name, Set.singleton text)) entries)
         pure
-          ( Map.fromList (fmap (\(card, name, text) -> ((card, name), text)) entries),
+          ( Map.fromListWith Set.union (fmap (\(card, name, text) -> ((card, name), Set.singleton text)) entries),
             Map.mapMaybe (\set -> case Set.toList set of [one] -> Just one; _ -> Nothing) byFace
           )
+
+-- | The one text 'texts' holds for a card and face name, if any; Left naming
+-- both when it holds more than one.
+exactText :: Map.Map (Text.Text, Text.Text) (Set.Set Text.Text) -> (Text.Text, Text.Text) -> Either Text.Text (Maybe Text.Text)
+exactText exact key@(card, name) = case foldMap Set.toList (Map.lookup key exact) of
+  [] -> Right Nothing
+  [text] -> Right (Just text)
+  _ -> Left (Text.pack "texts: more than one for " <> card <> Text.pack " (" <> name <> Text.pack ")")
 
 -- | A card as MTGJSON names it: its faces' names joined with " // ", a meld
 -- card's own face alone.
@@ -170,11 +180,15 @@ legalities value =
         pure (card, pools)
    in fmap Map.fromList (Common.asArray value >>= traverse entry)
 
--- | The card with each face's Oracle text set from 'texts', where it has one.
-stamp :: (Map.Map (Text.Text, Text.Text) Text.Text, Map.Map Text.Text Text.Text) -> Card.Card -> Card.Card
+-- | The card with each face's Oracle text set from 'texts', where it has one;
+-- Left where 'exactText' finds two.
+stamp :: (Map.Map (Text.Text, Text.Text) (Set.Set Text.Text), Map.Map Text.Text Text.Text) -> Card.Card -> Either Text.Text Card.Card
 stamp (exact, byFace) card =
-  let lookupFace name = Foldable.asum [Map.lookup (cardKey card, name) exact, Map.lookup name byFace]
-   in card {Card.faces = fmap (\face -> maybe face (\text -> face {Face.oracleText = Just text}) (lookupFace (CardName.unwrap (Face.name face)))) (Card.faces card)}
+  let stampFace face = do
+        let name = CardName.unwrap (Face.name face)
+        own <- exactText exact (cardKey card, name)
+        pure (maybe face (\text -> face {Face.oracleText = Just text}) (Foldable.asum [own, Map.lookup name byFace]))
+   in fmap (\faces -> card {Card.faces = faces}) (traverse stampFace (Card.faces card))
 
 -- | A line of normalised Oracle text as the keyword it names: a bare one, or
 -- one whose payload is a number, a mana cost (CR 107.4) or both, read by
