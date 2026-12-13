@@ -3934,6 +3934,11 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("The Brute", 1), -- an activated ability regenerating it
         ("Strands of Undeath", 1), -- The Brute's wording
         ("Carapace", 1), -- the same, with the Aura sacrificed as the cost (CR 113.7a)
+        ("Crown of Ascension", 1), -- Carapace's sacrifice cost, its host the ForEach's ref
+        ("Crown of Awe", 1), -- Carapace's sacrifice cost, its host the ForEach's ref
+        ("Crown of Fury", 1), -- Carapace's sacrifice cost, its host the ForEach's ref
+        ("Crown of Suspicion", 1), -- Carapace's sacrifice cost, its host the ForEach's ref
+        ("Crown of Vigor", 1), -- Carapace's sacrifice cost, its host the ForEach's ref
         ("Thrull Retainer", 1), -- the same as Carapace
         ("Prismatic Ward", 1), -- a CR 614.1 replacement row's own Filter, as Pariah's
         ("Unstable Mutation", 1), -- a trigger putting a counter on it
