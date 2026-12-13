@@ -1,0 +1,104 @@
+{
+  "description": "CR 601.2b: the ChooseX bound for Blaze ({X}{R}) off 4 Mountains is 3, the greatest X the board can pay; announcing it casts the spell and deals 3",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "l0",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "l1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "l2",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "l3",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Blaze",
+            "label": "blaze"
+          }
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseX",
+            "offer": {
+              "source": "Blaze",
+              "variable": "X",
+              "least": 0,
+              "greatest": 3
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$blaze",
+          "targets": [
+            "$bob"
+          ],
+          "x": 3,
+          "mana": [
+            "$l0",
+            "$l1",
+            "$l2",
+            "$l3"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "ManaPool",
+          "player": "alice",
+          "is": []
+        }
+      }
+    }
+  ],
+  "final": [
+    {
+      "Life": {
+        "player": "bob",
+        "life": 17
+      }
+    }
+  ]
+}

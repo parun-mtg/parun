@@ -1,0 +1,181 @@
+{
+  "description": "CR 700.2h: Explosive Derailment's two modes cost {R} plus {2} plus {2}: all five Mountains are tapped, the Hill Giant takes 4 and the Chromatic Sphere is destroyed",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "l0",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "l1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "l2",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "l3",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "l4",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Explosive Derailment",
+            "label": "spell"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "ready": true
+          },
+          {
+            "card": "Chromatic Sphere",
+            "label": "sphere",
+            "ready": true
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseModes",
+          "with": [
+            0,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$spell",
+          "mana": [
+            "$l0",
+            "$l1",
+            "$l2",
+            "$l3",
+            "$l4"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "ManaPool",
+          "player": "alice",
+          "is": []
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": "Pass"
+    }
+  ],
+  "final": [
+    {
+      "Count": {
+        "player": "bob",
+        "zone": "Battlefield",
+        "card": "Hill Giant",
+        "count": 0
+      }
+    },
+    {
+      "Count": {
+        "player": "bob",
+        "zone": "Graveyard",
+        "card": "Hill Giant",
+        "count": 1
+      }
+    },
+    {
+      "Count": {
+        "player": "bob",
+        "zone": "Battlefield",
+        "card": "Chromatic Sphere",
+        "count": 0
+      }
+    },
+    {
+      "Count": {
+        "player": "bob",
+        "zone": "Graveyard",
+        "card": "Chromatic Sphere",
+        "count": 1
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$l0",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$l1",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$l2",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$l3",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$l4",
+        "tapped": true
+      }
+    }
+  ]
+}

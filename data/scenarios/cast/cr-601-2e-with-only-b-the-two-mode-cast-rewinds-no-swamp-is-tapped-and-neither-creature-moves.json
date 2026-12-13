@@ -1,0 +1,107 @@
+{
+  "description": "CR 601.2e: with only {B} the two-mode cast, whose escalate {2} cannot be paid, is reversed: no Swamp is tapped and neither creature moves",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "l0",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Borrowed Malevolence",
+            "label": "spell"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "ready": true
+          },
+          {
+            "card": "Wall of Stone",
+            "label": "wall",
+            "ready": true
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseModes",
+          "with": [
+            0,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$spell",
+          "targetsBySlot": {
+            "boosted": [
+              "$giant"
+            ],
+            "weakened": [
+              "$wall"
+            ]
+          },
+          "mana": [
+            "$l0"
+          ]
+        }
+      }
+    }
+  ],
+  "final": [
+    {
+      "PowerToughness": {
+        "object": "$giant",
+        "power": 3,
+        "toughness": 3
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "$wall",
+        "power": 0,
+        "toughness": 8
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$l0",
+        "tapped": false
+      }
+    },
+    {
+      "Count": {
+        "player": "alice",
+        "zone": "Hand",
+        "card": "Borrowed Malevolence",
+        "count": 1
+      }
+    }
+  ]
+}
