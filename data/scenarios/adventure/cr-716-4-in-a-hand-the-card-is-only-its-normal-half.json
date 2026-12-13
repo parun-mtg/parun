@@ -1,0 +1,61 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "hand": [
+          {
+            "card": "Embereth Shieldbreaker",
+            "label": "sb"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 716.4 in a hand the card is only its normal half: named for the creature, mana value 2, a creature and not a sorcery",
+  "note": "CR 709.4's reading would name the card with both halves, give it both types and price it at 3.",
+  "timeline": [
+    {
+      "check": {
+        "Names": {
+          "names": [
+            "Embereth Shieldbreaker"
+          ],
+          "object": "$sb"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "ManaValue": {
+          "object": "$sb",
+          "value": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Types": {
+          "object": "$sb",
+          "types": [
+            "Creature"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
