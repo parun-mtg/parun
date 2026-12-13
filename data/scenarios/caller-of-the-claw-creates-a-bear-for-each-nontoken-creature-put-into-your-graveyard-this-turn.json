@@ -102,7 +102,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "When Caller of the Claw enters, create a 2/2 Bear token for each nontoken creature put into your graveyard from the battlefield this turn (CR 603.10a)",
+  "description": "When Caller of the Claw enters, create a 2/2 Bear token for each nontoken creature put into your graveyard from the battlefield this turn",
   "note": "Alice Lightning Bolts her own Grizzly Bears, a token copy of Grizzly Bears and Bob's Hill Giant, then flashes in the Caller: one Bear token, for the nontoken creature of hers alone.",
   "timeline": [
     {

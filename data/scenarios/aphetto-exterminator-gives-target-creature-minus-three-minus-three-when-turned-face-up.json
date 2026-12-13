@@ -84,7 +84,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "When Aphetto Exterminator is turned face up, target creature gets -3/-3 until end of turn (CR 702.37e)",
+  "description": "When Aphetto Exterminator is turned face up, target creature gets -3/-3 until end of turn",
   "note": "Alice turns her morph up for {3}{B} and shrinks Bob's Hill Giant (3/3) to 0/0; her own Grizzly Bears stays 2/2.",
   "timeline": [
     {

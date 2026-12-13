@@ -79,7 +79,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Tap two untapped Birds you control: draw a card; tap two untapped Wizards you control: target creature gains flying until end of turn (CR 118.3, 702.9)",
+  "description": "Tap two untapped Birds you control: draw a card; tap two untapped Wizards you control: target creature gains flying until end of turn",
   "note": "Alice taps the Elder and Aven Redeemer (two Birds) to draw, then taps two Aphetto Exterminators (Wizards) to give her Grizzly Bears flying; the Elder is a Wizard too, but it is already tapped.",
   "timeline": [
     {
