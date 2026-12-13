@@ -1,0 +1,44 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "hand": [
+          { "card": "Breakthrough", "label": "bt" },
+          { "card": "Lightning Bolt" }
+        ],
+        "library": [
+          { "card": "Opt" },
+          { "card": "Divination" },
+          { "card": "Duress" },
+          { "card": "Counterspell" },
+          { "card": "Dark Ritual" }
+        ],
+        "manaPool": "U"
+      },
+      {
+        "name": "bob",
+        "hand": [ { "card": "Hill Giant" } ],
+        "library": [ { "card": "Ornithopter" } ]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Breakthrough with X of 0 chooses no card, so its caster discards their whole hand, the four drawn cards included, and is asked nothing",
+  "note": "Choosing zero cards leaves the whole hand as the rest. Nothing is asked between the passes and the discard.",
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$bt", "x": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Asked", "is": [["alice", "ChooseX"]] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Zone", "player": "alice", "zone": "Hand", "is": [] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Lightning Bolt", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Opt", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Divination", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Duress", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Counterspell", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Library", "card": "Dark Ritual", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Hand", "card": "Hill Giant", "count": 1 } } }
+  ]
+}
