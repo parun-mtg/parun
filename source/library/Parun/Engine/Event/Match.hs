@@ -2230,8 +2230,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- permanent's characteristics read, so no CR 608.2h fallback is reachable.
         --
         -- The BEARER check is what keeps one player's face-up Skirk Marauder from
-        -- firing off a different permanent turning over; Parun.FaceDownSpec seats a
-        -- second face-down permanent on the same board to prove it.
+        -- firing off a different permanent turning over; the Skirk Marauder scenario
+        -- cr-603-2 in data/scenarios/face-down seats a second face-down permanent
+        -- on the same board to prove it.
         --
         -- Nothing here asks whether the permanent had ALREADY entered the battlefield.
         -- CR 708.7 leaves turning face up something only a permanent can be doing, and
@@ -2249,8 +2250,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- NO comparison against the bearer at all, which is the whole difference from
         -- the Self subject: Aven Farseer bears no morph ability and so can never be the
         -- permanent that turned over, and a bearer check here would make its ability
-        -- dead text. Parun.FaceDownSpec's "a permanent turning face up puts Aven
-        -- Farseer's counter on the FARSEER" is what proves the scope, asserting the
+        -- dead text. the Aven Farseer scenario in data/scenarios/face-down
+        -- (cr-708-7) is what proves the scope, asserting the
         -- counter's landing place by object id on a board where the watcher and the
         -- subject are two permanents.
         --

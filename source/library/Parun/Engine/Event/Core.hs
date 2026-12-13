@@ -384,8 +384,8 @@ performTurnFaceUp pid road announcedX oid = do
       -- BEFORE the event record, and that half is observable: a CR 614.1e
       -- ability and a turned-face-up trigger on one card would otherwise be
       -- ordered the wrong way round, and CR 708.11's "not afterward" is
-      -- exactly the sentence that decides it. Parun.FaceDownSpec's second
-      -- turnFaceUp call is what proves this body is reached only from
+      -- exactly the sentence that decides it. Parun.FaceDownSpec's "Asking again"
+      -- group is what proves this body is reached only from
       -- turnFaceUp's PAID branch rather than on every ask: a permanent that
       -- is already face up has its megamorph row too, so a loop run on the
       -- refused call would put a second counter on.
@@ -409,8 +409,8 @@ performTurnFaceUp pid road announcedX oid = do
       -- already-face-up permanent -- turnFaceUp's canTurnFaceUp, and
       -- turnFaceUpByEffect's own face-down guard -- and THAT is observable:
       -- such a permanent has its text back, so an event recorded on a
-      -- refused call would fire the ability again. Parun.FaceDownSpec asks
-      -- twice to prove it.
+      -- refused call would fire the ability again. Parun.FaceDownSpec's "Asking again"
+      -- group asks twice to prove it.
       --
       -- The X chosen for the cost rides the event for CR 702.37f and CR
       -- 702.168e, and the player who turned it for Growing Dread's "whenever

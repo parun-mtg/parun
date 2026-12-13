@@ -435,8 +435,8 @@ groupHostsFor context subjects filter_ gs =
 -- the subtypes, the enchant ability, Filter.CanHostSubject -- already sees the
 -- face-up object. Raise the event first and CR 708.2a answers instead: a 2/2
 -- creature with no text has no enchant ability, so the list would be empty and
--- the Aura would be buried by CR 704.5m. That is Parun.FaceDownSpec's
--- discriminator for this rule.
+-- the Aura would be buried by CR 704.5m. That is the discriminator for this rule in
+-- data/scenarios/face-down's Gift of Doom scenarios.
 --
 -- "and they must choose a legal object or player ACCORDING TO THE AURA'S ENCHANT
 -- ABILITY and any other applicable effects" is the Filter.CanHostSubject

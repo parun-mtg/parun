@@ -1147,8 +1147,9 @@ placeBorne srcId pending = do
       -- ability reads the X chosen as the morph or disguise special action was
       -- taken, which Parun.Engine.Event.Binding.eventBindings binds off the event
       -- itself. The same binding reaches the ability object below, so its
-      -- effects read the number too. Parun.FaceDownSpec's Aurelia's Vindicator
-      -- case is the proof.
+      -- effects read the number too. the scenario
+      -- data/scenarios/face-down/cr-702-168e-aurelia-s-vindicator-exiles-up-to-the-x-paid-to-turn-it-face-up.json
+      -- is the proof.
       --
       -- CR 107.3i is the third: a "when you cast this spell" ability is an
       -- instance of X on the spell itself, so it reads the X the spell
