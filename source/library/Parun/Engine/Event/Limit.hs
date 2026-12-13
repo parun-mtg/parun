@@ -165,8 +165,7 @@ withinTriggerLimit gs =
 -- The controller component is proved by data/scenarios/team's "CR 702.179d
 -- each active teammate's speed rises once": under the shared team turns option two
 -- active players each spend their own instance of rule 702.179d's ability.
--- CR 603.2h's by Parun.EventTriggerSpec's "CR 603.2h a taken instruction is
--- spent only for the player who took it".
+-- CR 603.2h's by data/scenarios/baron-strucker-hydra-overlord-spends-a-taken-instruction-only-for-the-controller-who-took-it.json.
 --
 -- A grant is told apart by its name, drawn from its granter
 -- (Binding.acquiredFrom), so a new granter's grant is unspent; the Well Rested
