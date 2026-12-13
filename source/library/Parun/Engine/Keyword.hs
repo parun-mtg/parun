@@ -5124,10 +5124,12 @@ mintedRemovalRestrictionsFor keyword =
 -- started to apply").
 --
 -- CR 702.16a's "protection from each color among permanents you control"
--- likewise (Empty-Shrine Kannushi): `shared` answers a Filter.Shares Color
--- anchor with the colours it reads in the granter's frame (withSharedColors),
--- since unbaked the quality's "you" is the OTHER object's controller.
-grantedBy :: ObjectId.ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> (Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe (Set.Set Color.Color)) -> Keyword.Keyword -> Keyword.Keyword
+-- likewise (Empty-Shrine Kannushi): `shared` answers a Filter.Shares anchor
+-- with the values it reads in the granter's frame (withShared), since unbaked
+-- the quality's "you" is the OTHER object's controller. CR 607.2a's "each of
+-- the exiled card's card types" likewise (Mirror Golem), whose pile only the
+-- granter's frame holds.
+grantedBy :: ObjectId.ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> (Trait.Trait -> Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe [Filter.Filter Keyword.Keyword]) -> Keyword.Keyword -> Keyword.Keyword
 grantedBy granter chosen colorless subtype cardType number you already shared keyword =
   let spare filter_ = case filter_ of
         Filter.IsSource -> Filter.IsObject granter
@@ -5135,7 +5137,7 @@ grantedBy granter chosen colorless subtype cardType number you already shared ke
         Filter.AttachedNoLaterThanSource -> Filter.Or (fmap Filter.IsObject already)
         Filter.And filters -> Filter.And (fmap spare filters)
         _ -> filter_
-   in case withSharedColors shared (withChoices chosen colorless subtype cardType number keyword) of
+   in case withShared shared (withChoices chosen colorless subtype cardType number keyword) of
         Keyword.Protection protection ->
           Keyword.Protection protection {Protection.spares = fmap spare (Protection.spares protection)}
         -- Scotty, Miracle Worker's "Scotty can't be beamed up to cast a spell this
@@ -5241,7 +5243,7 @@ withChoices chosen colorless subtype cardType number keyword =
 -- Proved by data/scenarios/'s Eon Frolicker scenario.
 --
 -- CR 702.16a / 608.2h: a bare Filter.Shares Trait.Color quality anchored at a
--- bound slot likewise, as Filter.HasColor of each colour `colored` reads its
+-- bound slot likewise, as Filter.HasColor of each colour `shared` reads its
 -- object as having, an Or of them, and the empty Or, protection from nothing,
 -- for a colourless object or an empty slot -- Opal Titan's "protection from
 -- each of that spell's colors", whose slot dies with the resolution. Proved by
@@ -5252,26 +5254,27 @@ withChoices chosen colorless subtype cardType number keyword =
 -- four cards; an Aura reading "enchanted creature has" it would refute this),
 -- and Parun.FilterPositionLintSpec's grantedBoundColor keeps a static colour
 -- one out of card data.
-withBoundQualities :: (PlayerRelation.PlayerRelation -> [PlayerId.PlayerId]) -> (SlotName.SlotName -> Maybe PlayerId.PlayerId) -> (Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe (Set.Set Color.Color)) -> Keyword.Keyword -> Keyword.Keyword
-withBoundQualities related bound colored keyword = case keyword of
+withBoundQualities :: (PlayerRelation.PlayerRelation -> [PlayerId.PlayerId]) -> (SlotName.SlotName -> Maybe PlayerId.PlayerId) -> (Trait.Trait -> Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe [Filter.Filter Keyword.Keyword]) -> Keyword.Keyword -> Keyword.Keyword
+withBoundQualities related bound shared keyword = case keyword of
   Keyword.Protection protection -> case Protection.quality protection of
     Filter.OfRelatedPlayer relation -> Keyword.Protection protection {Protection.quality = Filter.Or (fmap Filter.OfSpecificPlayer (related relation))}
     Filter.OfBoundPlayer slot | Just pid <- bound slot -> Keyword.Protection protection {Protection.quality = Filter.OfSpecificPlayer pid}
-    _ -> withSharedColors colored keyword
+    _ -> withShared shared keyword
   _ -> keyword
 
--- CR 702.16a: a bare Filter.Shares Trait.Color protection quality as
--- Filter.HasColor of each colour `colored` answers its anchor with, an Or of
--- them, and the empty Or, protection from nothing, where it answers none; left
--- standing where it answers Nothing. Sharing a colour with some member of a
--- pool is having one of the pool's colours, so an anchor whose pool may hold
--- the candidate itself loses nothing in the bake.
-withSharedColors :: (Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe (Set.Set Color.Color)) -> Keyword.Keyword -> Keyword.Keyword
-withSharedColors colored keyword = case keyword of
+-- CR 702.16a: a bare Filter.Shares protection quality as the Or of the
+-- qualities `shared` answers its trait and anchor with -- Filter.HasColor of
+-- each colour, Filter.HasCardType of each card type -- and the empty Or,
+-- protection from nothing, where it answers none; left standing where it
+-- answers Nothing. Sharing a value with some member of a pool is having one of
+-- the pool's values, so an anchor whose pool may hold the candidate itself
+-- loses nothing in the bake.
+withShared :: (Trait.Trait -> Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe [Filter.Filter Keyword.Keyword]) -> Keyword.Keyword -> Keyword.Keyword
+withShared shared keyword = case keyword of
   Keyword.Protection protection
-    | Filter.Shares Trait.Color anchor <- Protection.quality protection,
-      Just colors <- colored anchor ->
-        Keyword.Protection protection {Protection.quality = Filter.Or (fmap Filter.HasColor (Set.toList colors))}
+    | Filter.Shares trait anchor <- Protection.quality protection,
+      Just qualities <- shared trait anchor ->
+        Keyword.Protection protection {Protection.quality = Filter.Or qualities}
   _ -> keyword
 
 -- The attachment prohibitions one keyword states.
