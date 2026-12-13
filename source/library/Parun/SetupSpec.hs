@@ -991,34 +991,6 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
     Spec.assertEqWith s "alice's library is unaffected" (length (Game.zoneMembers Zone.Library S.alice after)) 3
     Spec.assertEqWith s "carol's library is unaffected" (length (Game.zoneMembers Zone.Library S.carol after)) 3
 
-  -- The other half of CR 730.4a, and the reason applyCrossings exists: the wish
-  -- inside the subgame took a MAIN-GAME card, and the main game has to lose it.
-  -- Driven through Parun.Engine.Event.Outside.bringInFrom, the one writer of
-  -- GameState.broughtIn, rather than through a hand-set field -- a hand-set one
-  -- would prove applyCrossings reads a Seq and nothing about the road that
-  -- fills it.
-  Spec.it s "CR 730.4a: a card the subgame brought in leaves the main game when the subgame ends" $ do
-    elf <- S.printingOf s registry "Arbor Elf"
-    let g0 = Setup.emptyGame S.bothPlayers
-        (elfId, g1) = S.addPermanent elf S.alice g0
-        (bystanderId, parent) = S.addPermanent elf S.bob g1
-        sub0 = Setup.subgameStateFrom S.alice parent
-        (broughtInId, crossedSub) = Event.bringInFrom (Event.arrivalOf OutsideDestination.Hand) S.alice elfId sub0
-        after = Setup.applyCrossings crossedSub parent
-        leftEvents = Maybe.mapMaybe (\logged -> case LoggedEvent.event logged of GameEvent.LeftTheGame l -> Just (LeftTheGame.object l); _ -> Nothing) (Foldable.toList (TurnRegisters.events (GameState.turn after)))
-    -- The fixture's own preconditions, so the assertions below cannot pass for
-    -- want of a board: the elf really was in the main game, and the subgame
-    -- really did take it.
-    Spec.assertEqWith s "the elf started on the main game's battlefield" (Set.member elfId (GameState.battlefield parent)) True
-    Spec.assertEqWith s "the subgame's wish minted an object of its own for it (CR 400.7)" (Maybe.isJust broughtInId) True
-    Spec.assertEqWith s "the subgame recorded the crossing under the OUTER id" (Foldable.toList (GameState.broughtIn crossedSub)) [elfId]
-    -- The gameplay-level claim, first: the main game no longer has the card.
-    Spec.assertEqWith s "CR 730.4a: the crossed creature is off the main game's battlefield" (Set.member elfId (GameState.battlefield after)) False
-    Spec.assertEqWith s "CR 730.4a: and out of the main game's objects entirely" (Map.member elfId (GameState.objects after)) False
-    Spec.assertEqWith s "bob's creature, which nothing took, is untouched" (Set.member bystanderId (GameState.battlefield after)) True
-    Spec.assertEqWith s "CR 730.4a: a GameEvent.LeftTheGame names it in the main game's log" leftEvents [elfId]
-    Spec.assertEqWith s "CR 608.2h: its last known information is filed under the id it had" (Map.member elfId (Snapshots.lastKnown (GameState.snapshots after))) True
-
   -- CR 400.2: a card the subgame took out of alice's hand left the main game
   -- unseen by bob, while one off the battlefield left in the open.
   Spec.it s "CR 400.2 / 730.4a: a card the subgame took from a hand leaves the main game unseen" $ do
@@ -1032,46 +1004,20 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
     Spec.assertEqWith s "the control: both crossed" (Foldable.toList (GameState.broughtIn crossedSub)) [heldId, fieldId]
     Spec.assertEqWith s "CR 400.2: bob witnesses only the permanent's departure" (seenBy S.bob) (Set.singleton fieldId)
 
-  -- CR 730.4a: "abilities in the main game that trigger on objects leaving a
-  -- main-game zone will trigger, but they won't be put onto the stack until the
-  -- main game resumes." A leaves-the-battlefield ability (CR 603.6c) is such an
-  -- ability, and the crossing is the OTHER road out of the game -- rule 603.6c's
-  -- own second clause names only CR 800.4a's, which Parun.DepartureSpec covers.
-  --
-  -- Three seats, each doing a job, exactly as that spec's pair does: alice OWNS
-  -- the Thragtusk, carol CONTROLS it and so takes CR 603.3a's trigger, and bob
-  -- is the bystander the token count is checked against.
-  --
-  -- The trigger can only be read from CR 608.2h last known information: the
-  -- crossed permanent is not merely off the battlefield by the CR 117.5 scan, it
-  -- is out of the main game, so neither the live board nor the per-group sample
-  -- has anything to find.
-  Spec.it s "CR 730.4a a phased-in permanent a subgame takes triggers its leaves-the-battlefield ability" $ do
-    thragtusk <- S.printingOf s registry "Thragtusk"
-    let (tusk, g1) = S.addPermanent thragtusk S.alice S.threePlayerGame
-        parent = S.giveControl tusk S.carol g1
-        sub0 = Setup.subgameStateFrom S.alice parent
-        (_, crossedSub) = Event.bringInFrom (Event.arrivalOf OutsideDestination.Hand) S.alice tusk sub0
-        after = resolveTriggers (Setup.applyCrossings crossedSub parent)
-    Spec.assertEqWith s "carol controls the creature alice owns" (Projection.controllerOf tusk parent) (Just S.carol)
-    Spec.assertEqWith s "it is phased in, so the pair's one difference is genuinely absent here" (Map.member tusk (GameState.phasedOut parent)) False
-    Spec.assertEqWith s "the subgame's wish took it out of the main game" (Game.lookupObject tusk after) Nothing
-    Spec.assertEqWith s "CR 730.4a: carol got the Beast the leaves-the-battlefield ability makes" (S.countOnBattlefieldByName beastToken S.carol after) 1
-    Spec.assertEqWith s "and nobody else did" (fmap (\pid -> S.countOnBattlefieldByName beastToken pid after) [S.alice, S.bob]) [0, 0]
-
   -- CR 702.26b: "except for rules and effects that specifically mention
   -- phased-out permanents, a phased-out permanent is treated as though it does
   -- not exist", with no limit to one game. CR 730.4 mentions none, so a
   -- phased-out main-game permanent is not outside the subgame at all.
   --
-  -- The paired negative for the case above: the same board, the same seats, the
-  -- same wish, and the one difference is that the Thragtusk is phased out.
+  -- The paired negative for data/scenarios/setup's phased-in Thragtusk
+  -- scenario: the same board, the same seats, the same wish, and the one difference is that the Thragtusk is phased out.
   -- Carol's control is asserted on the phased-out board too, so rule 702.26b's
   -- "does not exist" cannot quietly hand the creature back to alice and answer
   -- for a different reason.
   --
   -- Built with Parun.Engine.Phasing.phaseOut for Parun.DepartureSpec's reason: no
   -- printing in the pool has both phasing and a leaves-the-battlefield ability.
+  -- Kept in Haskell: a scenario board has no way to place a phased-out permanent.
   Spec.it s "CR 702.26b a subgame is not offered a phased-out main-game permanent" $ do
     thragtusk <- S.printingOf s registry "Thragtusk"
     let (tusk, g1) = S.addPermanent thragtusk S.alice S.threePlayerGame
@@ -1085,49 +1031,6 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
     Spec.assertEqWith s "so the subgame's wish cannot reach it" (Maybe.isJust broughtInId) False
     Spec.assertEqWith s "it stays in the main game, still phased out" (Phasing.isPhasedOut tusk after) True
     Spec.assertEqWith s "and no zone-change ability triggered" (fmap (\pid -> S.countOnBattlefieldByName beastToken pid after) [S.alice, S.bob, S.carol]) [0, 0, 0]
-  -- CR 730.4a's wider half: "abilities in the main game that trigger on objects
-  -- leaving a main-game ZONE will trigger". A card the subgame takes out of a
-  -- main-game graveyard has left that graveyard, and it has NOT left the
-  -- battlefield (CR 603.6c), so only the first kind of ability may see it.
-  --
-  -- One board, four watchers, each answering a different question about the
-  -- one crossing. alice's Kishla Skimmer ("whenever a card leaves your graveyard
-  -- during your turn, draw a card") must draw. The crossing card is a Thragtusk,
-  -- whose own leaves-the-battlefield ability must not make a Beast, and bob's
-  -- Super Shredder ("whenever another permanent leaves the battlefield") must
-  -- get no counter. alice's Rakshasa Vizier ("whenever one or more cards are put
-  -- into exile from your graveyard") must get none either: the card left her
-  -- graveyard for no zone at all. Parun.OutsideTheGameSpec's Spirit Mascot case is the same
-  -- reading at gameplay level; the battlefield legs above are the pairs for the
-  -- two negatives.
-  Spec.it s "CR 730.4a a card a subgame takes from a main-game graveyard triggers leaves-your-graveyard and not leaves-the-battlefield" $ do
-    skimmer <- S.printingOf s registry "Kishla Skimmer"
-    shredder <- S.printingOf s registry "Super Shredder"
-    thragtusk <- S.printingOf s registry "Thragtusk"
-    vizier <- S.printingOf s registry "Rakshasa Vizier"
-    mountain <- S.printingOf s registry "Mountain"
-    let (_skimmerId, g0) = S.addPermanent skimmer S.alice S.threePlayerGame
-        (vizierId, g1) = S.addPermanent vizier S.alice g0
-        (shredderId, g2) = S.addPermanent shredder S.bob g1
-        (tusk, g3) = S.addGraveyardCard thragtusk S.alice g2
-        -- Something for the Skimmer to draw.
-        parent = snd (S.addLibraryCard mountain S.alice (snd (S.addLibraryCard mountain S.alice g3)))
-        sub0 = Setup.subgameStateFrom S.alice parent
-        (broughtInId, crossedSub) = Event.bringInFrom (Event.arrivalOf OutsideDestination.Hand) S.alice tusk sub0
-        after = resolveTriggers (Setup.applyCrossings crossedSub parent)
-        plusOnes oid = maybe 0 (Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject oid after)
-    -- The gameplay-level claims, ahead of the proxies.
-    Spec.assertEqWith s "CR 730.4a: Kishla Skimmer saw the card leave alice's graveyard, and she drew" (S.handSize S.alice after) 1
-    Spec.assertEqWith s "CR 603.6c: the Thragtusk left no battlefield, so it made no Beast" (fmap (\pid -> S.countOnBattlefieldByName beastToken pid after) [S.alice, S.bob, S.carol]) [0, 0, 0]
-    Spec.assertEqWith s "CR 603.6c: and Super Shredder saw no permanent leave" (plusOnes shredderId) 0
-    Spec.assertEqWith s "CR 730.4a: Rakshasa Vizier saw no card put into exile" (plusOnes vizierId) 0
-    -- The fixture's preconditions.
-    Spec.assertEqWith s "it is alice's turn, which the Skimmer's scope asks" (TurnRegisters.activePlayer (GameState.turn parent)) S.alice
-    Spec.assertEqWith s "the Thragtusk started in alice's main-game graveyard" (Game.zoneMembers Zone.Graveyard S.alice parent) [tusk]
-    Spec.assertEqWith s "and her hand started empty" (S.handSize S.alice parent) 0
-    Spec.assertEqWith s "the subgame's wish reached it (CR 730.4)" (Maybe.isJust broughtInId) True
-    Spec.assertEqWith s "CR 730.4a: it left the main game" (Game.lookupObject tusk after) Nothing
-
   -- Why applyCrossings does NOT wrap its batch in Event.simultaneouslyPure, the
   -- one place it parts company with Departure.objectsLeaveWith: CR 800.4a's
   -- objects leave at one instant and share a group, but two wishes cast at two
