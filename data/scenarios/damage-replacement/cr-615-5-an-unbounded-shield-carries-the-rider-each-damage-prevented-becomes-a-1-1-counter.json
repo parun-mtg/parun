@@ -1,0 +1,127 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "p0",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "p1",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "p2",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "p3",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "p4",
+            "ready": true
+          },
+          {
+            "card": "Jedit Ojanen",
+            "label": "victim"
+          },
+          {
+            "card": "Prodigal Sorcerer",
+            "label": "s0",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Brace for Impact",
+            "label": "brace"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 615.5 an unbounded shield carries the rider: each damage prevented becomes a +1/+1 counter",
+  "final": [
+    {
+      "Damage": {
+        "damage": 0,
+        "object": "$victim"
+      }
+    },
+    {
+      "Counters": {
+        "count": 1,
+        "kind": {
+          "type": "PlusOnePlusOne"
+        },
+        "object": "$victim"
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "$victim",
+        "power": 6,
+        "toughness": 6
+      }
+    }
+  ],
+  "note": "Alice shields her Jedit Ojanen (a 5/5, white and blue) with Brace for Impact, then pings it with Prodigal Sorcerer. The 1 is prevented, nothing is marked, one counter goes on, and the shield stays (CR 615.7's terminator does not apply to an unbounded one).",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$p0",
+            "$p1",
+            "$p2",
+            "$p3",
+            "$p4"
+          ],
+          "object": "$brace"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "object": "$s0",
+          "targets": [
+            "$victim"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
