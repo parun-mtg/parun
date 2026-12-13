@@ -182,7 +182,7 @@ cantBeAttacked targets gs =
 -- defending player in turn order -- the caller has it in hand and hands it over.
 --
 -- No board proves that seat: Graxiplon's gate on being blocked is tested at two
--- seats (Parun.CombatSpec's CR 205.3m group), where the declaring defender is
+-- seats (the CR 205.3m scenarios in data/scenarios/combat), where the declaring defender is
 -- also the first one. A regression fence rather than a proven behaviour, and the
 -- mutation that swaps this seat for the old one leaves the suite green.
 cantBlock :: Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId

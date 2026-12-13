@@ -1,0 +1,136 @@
+{
+  "description": "CR 702.111b two Goblin Pikers are asked to block a Boggart Brute together and may",
+  "note": "Both Pikers are offered the Brute; blocking it with both stands.",
+  "board": {
+    "active": "alice",
+    "step": "BeginningOfCombat",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Boggart Brute",
+            "label": "brute",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "p1",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p2",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "$brute"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "DeclareBlockers",
+            "offer": {
+              "blockers": [
+                [
+                  "$p1",
+                  [
+                    "$brute"
+                  ]
+                ],
+                [
+                  "$p2",
+                  [
+                    "$brute"
+                  ]
+                ]
+              ],
+              "attackers": [
+                "$brute"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "bob",
+      "refuse": {
+        "Block": {
+          "$p1": [
+            "$brute"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "bob",
+      "do": {
+        "Block": {
+          "$p1": [
+            "$brute"
+          ],
+          "$p2": [
+            "$brute"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "alice",
+      "check": {
+        "Blockers": {
+          "attacker": "$brute",
+          "blockers": [
+            "$p1",
+            "$p2"
+          ]
+        }
+      }
+    }
+  ]
+}
