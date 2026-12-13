@@ -661,7 +661,7 @@ revealedNames gs =
 -- Hakbal's second printed ability ("whenever Hakbal attacks, you may put a land
 -- card from your hand onto the battlefield. If you don't, draw a card") is on the
 -- card too; nothing here attacks, so it never triggers.
--- Parun.CounterspellSpec's Hakbal group is what proves it.
+-- data/scenarios/counterspell/cr-118-12-putting-the-land-* proves it.
 hakbalBoard ::
   (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->

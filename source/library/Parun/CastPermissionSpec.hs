@@ -21,7 +21,6 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.CastProhibitionSpec as CastProhibitionSpec
 import qualified Parun.Engine.Action as Action
-import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Engine as Engine
@@ -950,224 +949,6 @@ voidWinnowerSpec s registry =
       Spec.assertBool s (not (PlayerEffect.choiceCouldApply (PlayerEffect.liveSource Nothing) Filter.Type.IsPrototyped giantId board)) "Hill Giant has no prototype to cast it with"
       Spec.assertBool s (PlayerEffect.choiceCouldApply (PlayerEffect.liveSource Nothing) Filter.Type.IsPrototyped assemblerId board) "while the Assembler beside it does"
 
--- CR 601.2f / 602.2b: the MANA half of a cost increase, at the activation
--- moment. Oppressive Rays -- "{W} Enchantment -- Aura. Enchant creature.
--- Enchanted creature can't attack or block unless its controller pays {3}.
--- Activated abilities of enchanted creature cost {3} more to activate" (checked
--- against Scryfall) -- is the pool's producer, and its third line is what these
--- cases are about; the other two are Parun.CombatEffectSpec's.
---
--- CR 303.4b is half the point of the group. The criterion is
--- Filter.IsHostOfSource and nothing else, so the tax reaches exactly the object
--- the Aura is attached to -- which the engine can only answer because
--- Parun.Engine.PlayerEffect.matchesObjectFrom is handed the row's own source. It
--- was handed Nothing until then (see #1242), and every case below would have
--- passed the WRONG WAY: the atom would have been vacuously False and the taxed
--- Brothers would have activated for its printed cost.
---
--- TWO Brothers of Fire and not one, which is what separates the three readings a
--- single-creature board cannot tell apart -- the tax reached this object, the tax
--- reached everything, the tax reached nothing. They are the same card, so the
--- Aura is the only difference between them.
---
--- Brothers of Fire is "{1}{R}{R}, {T}: Brothers of Fire deals 1 damage to any
--- target. Brothers of Fire deals 1 damage to you", so the printed activation is
--- three mana and the taxed one is six. THREE Mountains is the discriminating
--- board: it is exactly the printed cost and one short of half the taxed one.
-oppressiveRaysBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Int -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-oppressiveRaysBoard rays brothers mountain n =
-  let (taxed, g1) = S.addPermanent brothers S.alice (S.landsInPlay mountain n)
-      (untaxed, g2) = S.addPermanent brothers S.alice g1
-      (aura, g3) = S.addPermanent rays S.alice g2
-   in ( taxed,
-        untaxed,
-        (S.attach aura taxed g3)
-          { GameState.turn =
-              (GameState.turn (S.attach aura taxed g3))
-                { TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
-oppressiveRaysSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-oppressiveRaysSpec s registry =
-  Spec.describe s "OppressiveRays" $ do
-    -- CR 118.3's offer gate, reached at an activation by CR 602.2b, asked of both
-    -- creatures on ONE board: three Mountains pay the printed {1}{R}{R} and
-    -- cannot pay the taxed {4}{R}{R}, so the two answers are the whole of the
-    -- criterion.
-    Spec.it s "CR 601.2f the enchanted creature's activation is off the menu at its printed cost" $ do
-      rays <- S.printingOf s registry "Oppressive Rays"
-      brothers <- S.printingOf s registry "Brothers of Fire"
-      mountain <- S.printingOf s registry "Mountain"
-      let (taxed, untaxed, gs) = oppressiveRaysBoard rays brothers mountain 3
-          offers = Action.legalActions S.alice gs
-      Spec.assertEqWith s "CR 303.4b three Mountains cannot pay the enchanted creature's {4}{R}{R}" (length (activationsOf taxed offers)) 0
-      Spec.assertEqWith s "CR 303.4b and the identical creature beside it, unenchanted, activates off the same three" (length (activationsOf untaxed offers)) 1
-
-    -- The other side of the same pair: SIX Mountains pay the taxed cost, so the
-    -- refusal above is the {3} and not a "never".
-    Spec.it s "CR 601.2f six Mountains do pay it, so the tax is {3} and not a prohibition" $ do
-      rays <- S.printingOf s registry "Oppressive Rays"
-      brothers <- S.printingOf s registry "Brothers of Fire"
-      mountain <- S.printingOf s registry "Mountain"
-      let (taxed, untaxed, gs) = oppressiveRaysBoard rays brothers mountain 6
-          offers = Action.legalActions S.alice gs
-      Spec.assertEqWith s "the enchanted creature is offered once the mana is there" (length (activationsOf taxed offers)) 1
-      Spec.assertEqWith s "and the unenchanted one still is" (length (activationsOf untaxed offers)) 1
-
-    -- The PAYMENT, which the offer cases cannot reach: CR 601.2f's total is what
-    -- Parun.Engine.Cost charges, and a gate that read the taxed total while the
-    -- payment read the printed one would pass both cases above. Six Mountains on
-    -- both runs, so the tapped count is the only difference.
-    Spec.it s "CR 601.2h the payment charges the taxed total, not the printed one" $ do
-      rays <- S.printingOf s registry "Oppressive Rays"
-      brothers <- S.printingOf s registry "Brothers of Fire"
-      mountain <- S.printingOf s registry "Mountain"
-      let (taxed, untaxed, gs) = oppressiveRaysBoard rays brothers mountain 6
-          activate oid = case Activatable.abilitiesFor oid gs of
-            [ability] -> Just (S.runPure S.identityAnswer gs (Activate.activateAbility S.alice oid ability))
-            _ -> Nothing
-      case (activate taxed, activate untaxed) of
-        (Just afterTaxed, Just afterUntaxed) -> do
-          Spec.assertEqWith s "CR 601.2f the enchanted creature's {1}{R}{R} came to six mana" (S.tappedCount S.alice afterTaxed) 6
-          Spec.assertEqWith s "and the unenchanted one's, off the same six Mountains, came to three" (S.tappedCount S.alice afterUntaxed) 3
-          Spec.assertEqWith s "both activations reached the stack" (length (TurnRegisters.stack (GameState.turn afterTaxed)) + length (TurnRegisters.stack (GameState.turn afterUntaxed))) 2
-        _ -> Spec.assertFailure s "expected exactly one activated ability on each Brothers of Fire"
-
--- The activations offered for ONE source, so a board carrying two activatable
--- permanents can say which of them was offered.
-activationsOf :: ObjectId.ObjectId -> [Action.Type.Action] -> [Action.Type.Action]
-activationsOf oid =
-  let isIt a = case a of
-        Action.Type.Activate o _ -> o == oid
-        _ -> False
-   in filter isIt
-
--- alice has one untapped Plains and `warning`, `secondCard` in hand, in her
--- own precombat main phase with an empty stack -- plus a second Plains ON TOP
--- OF HER LIBRARY, CR 104.3c's own trap: Scout's Warning's second clause is
--- "draw a card", and a fixture that never stocks the library decks her before
--- any assertion below runs.
-scoutsWarningBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-scoutsWarningBoard plains warning secondCard =
-  let base = S.landsInPlay plains 1
-      (_, withLibrary) = S.addLibraryCard plains S.alice base
-      (warningId, g1) = S.addHandCard warning S.alice withLibrary
-      (secondId, g2) = S.addHandCard secondCard S.alice g1
-   in ( warningId,
-        secondId,
-        g2
-          { GameState.turn =
-              (GameState.turn g2)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- scoutsWarningBoard, with `warning` already cast and resolved through the
--- REAL priority loop -- CR 601.2a's move and Parun.Engine.Expiry.arm's
--- Duration.UntilUsed -> Expiry.WhenUsed both run, so the stored grant this
--- proves is the card's own resolution and not a hand-built stand-in.
-scoutsWarningResolved :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
-scoutsWarningResolved plains warning secondCard =
-  let (warningId, secondId, before) = scoutsWarningBoard plains warning secondCard
-      resolveAll gs = S.runPure S.identityAnswer gs Engine.priorityLoop
-   in (secondId, resolveAll (S.runPure S.identityAnswer before (S.cast S.alice warningId)))
-
--- CR 116.2a's window forced shut without touching whose turn it is (CR
--- 305.3's own axis, left alone either way) -- Parun.CastSpec's own busy-stack
--- trick: a nonempty stack fails Turn.sorcerySpeedWindow's empty-stack conjunct
--- and nothing else.
-busyStack :: GameState.GameState -> GameState.GameState
-busyStack gs =
-  gs
-    { GameState.turn =
-        (GameState.turn gs)
-          { TurnRegisters.stack = [ObjectId.MkObjectId 999]
-          }
-    }
-
--- Scout's Warning {W} Instant: "The next creature card you play this turn can
--- be played as though it had flash. Draw a card." Dryad Arbor is a creature
--- LAND, so its play is what #1938 says parun's cast-only permission could not
--- reach; Mountain beside it is a land the grant's HasCardType Creature
--- criterion refuses, and Goblin Piker is an ordinary creature SPELL, proving
--- CR 601.1a's other half -- casting is playing too.
-scoutsWarningSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-scoutsWarningSpec s registry =
-  Spec.describe s "ScoutsWarning" $ do
-    -- The control: outside the sorcery-speed window with no grant in force,
-    -- Dryad Arbor is not offered.
-    Spec.it s "CR 116.2a Dryad Arbor is not offered with the stack busy and no grant" $ do
-      plains <- S.printingOf s registry "Plains"
-      warning <- S.printingOf s registry "Scout's Warning"
-      dryadArbor <- S.printingOf s registry "Dryad Arbor"
-      let (_, arborId, board) = scoutsWarningBoard plains warning dryadArbor
-      Spec.assertBool s (not (any (playing arborId) (Action.legalActions S.alice (busyStack board)))) "not offered"
-
-    -- WotC's own Scout's Warning / Quicken ruling: "until the turn ends or
-    -- until you cast [play] a creature card ... even if you [cast/play] it at
-    -- a time you normally could" -- so playing Dryad Arbor through the REAL
-    -- dispatch (Parun.Engine.Engine's Action.Type.Play arm) consumes the grant,
-    -- not just the sorcery-speed clock (#3008).
-    Spec.it s "CR 611.2a playing Dryad Arbor consumes the grant" $ do
-      plains <- S.printingOf s registry "Plains"
-      warning <- S.printingOf s registry "Scout's Warning"
-      dryadArbor <- S.printingOf s registry "Dryad Arbor"
-      let (_, resolved) = scoutsWarningResolved plains warning dryadArbor
-          played = S.runPure S.playLandAnswer resolved Engine.priorityLoop
-      Spec.assertEqWith s "the grant is gone" (StoredEffects.playerEffects (GameState.stored played)) []
-
-    -- The Filter side of that consumption: Mountain is a land and nothing
-    -- else, so it does not match the grant's HasCardType Creature criterion
-    -- and playing it leaves the grant standing -- consumption reads the
-    -- criterion rather than firing on any play at all.
-    Spec.it s "CR 611.2a playing a non-creature land does not consume it" $ do
-      plains <- S.printingOf s registry "Plains"
-      warning <- S.printingOf s registry "Scout's Warning"
-      mountain <- S.printingOf s registry "Mountain"
-      let (_, resolved) = scoutsWarningResolved plains warning mountain
-          played = S.runPure S.playLandAnswer resolved Engine.priorityLoop
-      Spec.assertEqWith s "the grant survives" (length (StoredEffects.playerEffects (GameState.stored played))) 1
-
-    -- CR 601.3's door into a cast, not Parun.Engine.Engine's: Panglacial Wurm
-    -- cast during a search goes through Cast.castWhileSearching, and the grant
-    -- is spent there exactly as it is by an ordinary cast -- the spend lives in
-    -- Cast.castSpellWith, the one funnel every door reaches.
-    Spec.it s "CR 601.3 a cast made while searching spends the grant" $ do
-      forest <- S.printingOf s registry "Forest"
-      plains <- S.printingOf s registry "Plains"
-      warning <- S.printingOf s registry "Scout's Warning"
-      panglacialWurm <- S.printingOf s registry "Panglacial Wurm"
-      let base = S.landsFor plains S.alice 1 (S.landsInPlay forest 7)
-          -- The Wurm first and the Plains on top of it: Scout's Warning's second
-          -- clause draws the top card (CR 104.3c's trap in scoutsWarningBoard),
-          -- and the Wurm has to still be in the library for the search to offer.
-          (_, withWurm) = S.addLibraryCard panglacialWurm S.alice base
-          (_, withDraw) = S.addLibraryCard plains S.alice withWurm
-          (warningId, g1) = S.addHandCard warning S.alice withDraw
-          before =
-            g1
-              { GameState.turn =
-                  (GameState.turn g1)
-                    { TurnRegisters.phase = Phase.PrecombatMain,
-                      TurnRegisters.activePlayer = S.alice,
-                      TurnRegisters.priority = Just S.alice
-                    }
-              }
-          resolved = S.runPure S.identityAnswer (S.runPure S.identityAnswer before (S.cast S.alice warningId)) Engine.priorityLoop
-          castFirst :: Prompt.Prompt r -> r
-          castFirst p = case p of
-            Prompt.CastWhileSearching _ _ options -> Maybe.listToMaybe options
-            _ -> S.identityAnswer p
-          after = S.runPure castFirst resolved (Cast.castWhileSearching Nothing S.manaPerformer S.alice)
-      Spec.assertEqWith s "CR 611.2a the grant is spent by the search's own cast" (StoredEffects.playerEffects (GameState.stored after)) []
-      Spec.assertEqWith s "the grant stood before it" (length (StoredEffects.playerEffects (GameState.stored resolved))) 1
-      Spec.assertEqWith s "and the Wurm really was cast" (length (TurnRegisters.stack (GameState.turn after))) 1
-
 -- The first action any of `wanted` admits, in the order `wanted` lists them, or
 -- a pass -- castAnyOf above widened to a land play.
 takeFirst :: [Action.Type.Action -> Bool] -> Prompt.Prompt r -> r
@@ -1336,8 +1117,6 @@ spec s registry = Spec.describe s "Parun.Engine.PlayerEffect" $ do
   serraParagonSpec s registry
   voidWinnowerSpec s registry
   jaredSpec s registry
-  oppressiveRaysSpec s registry
-  scoutsWarningSpec s registry
   dawnhandSpec s registry
   uriangerSpec s registry
 
@@ -1370,12 +1149,6 @@ dawnhandSpec s registry =
       Spec.assertBool s (not (any (S.isCastOf short) (Action.legalActions S.alice shortBoard))) "the linked Cheetah is not offered with two counters"
       (enough, _, _, _, _, _, gs) <- dawnhandBoard s registry 1 S.alice
       Spec.assertBool s (any (S.isCastOf enough) (Action.legalActions S.alice gs)) "and is with three"
-    -- The Cheetah's flash makes the turn observable: the same card in her hand is
-    -- offered on bob's turn.
-    Spec.it s "CR 611.3a on bob's turn the permission does not apply" $ do
-      (linked, _, _, inHand, _, _, gs) <- dawnhandBoard s registry 2 S.bob
-      Spec.assertBool s (not (any (S.isCastOf linked) (Action.legalActions S.alice gs))) "the linked Cheetah is not offered on bob's turn"
-      Spec.assertBool s (any (S.isCastOf inHand) (Action.legalActions S.alice gs)) "though the Cheetah in her hand is"
 
 -- CR 122.1b's vigilance counter.
 dawnhandVigilance :: CounterKind.CounterKind Keyword.Keyword
@@ -1520,18 +1293,6 @@ uriangerSpec s registry =
           racers = filter (\oid -> Projection.namesOf oid cast == Set.singleton racer) (Game.zoneMembers Zone.Battlefield S.alice cast)
       Spec.assertEqWith s "CR 702.162a cast converted from exile, it arrives as Ratchet, Rescue Racer" (length racers) 1
       Spec.assertBool s (elem racer offeredNames) "and the converted face is offered there"
-
-    -- CR 406.3a / 734.1: one Mountain cannot pay the {1}{R} Play Arcanum leaves
-    -- of Hill Giant's {3}{R}, so the cast from exile is reversed; the turn face
-    -- up came before the announcement and stays
-    -- (docs/decisions/whether-a-reversed-cast-turns-a-face-down-card-back-down.md).
-    Spec.it s "CR 406.3a / 734.1 a reversed cast leaves the card Urianger exiled face down face up" $ do
-      (exiledGiant, _, gs) <- uriangerPlayBoard s registry "Hill Giant" 1
-      let faceDown board = fmap Object.exiledFaceDown (Game.lookupObject exiledGiant board)
-          after = S.runPure exilingAnswer gs (Cast.castSpell S.manaPerformer S.alice exiledGiant (CardName.MkCardName (Text.pack "Hill Giant")) Facing.FaceUp)
-      Spec.assertEqWith s "the reversed cast leaves the Hill Giant face up in exile" (faceDown after) (Just False)
-      Spec.assertBool s (Set.member exiledGiant (GameState.exile after)) "the cast was reversed: the Hill Giant is still in exile"
-      Spec.assertEqWith s "and it was exiled face down" (faceDown gs) (Just True)
 
 -- Urianger's play board: alice's Urianger and `mountains` Mountains, one copy
 -- of `name` on top of her library and another in her hand, Draw Arcanum run
