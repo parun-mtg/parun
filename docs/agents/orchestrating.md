@@ -179,7 +179,10 @@ summary, and its title carries no CR numbers.
 - **Shared edit sites serialize.** Two issues that edit the same function or
   constructor are never in flight together: link the later as blocked by
   the earlier, so the toposort orders them. A run batch takes a contiguous run in
-  name order, so batches meet only at their ends in a sorted list.
+  name order, so batches meet only at their ends in a sorted list. The
+  numbered parts of one split ("FooSpec (1/3)", "(2/3)") all edit one file
+  and are filed unlinked: chain each as blocked by the part before it before
+  labelling any.
 - **Hot lists are one file per entry.** A list every card PR edits is a
   directory of empty marker files, so parallel PRs touch different paths:
   `data/oracle-unrendered/<slug>.txt`. A new list of that kind gets the same
@@ -187,7 +190,8 @@ summary, and its title carries no CR numbers.
   alone, since adjacent batches insert at the same line of a sorted file.
 - **Carry findings forward** by editing unlabelled issues: a census verdict a
   merged unit overturned, a renderer wording or `docs/decisions/` entry (one
-  file) it added that a later unit must extend rather than duplicate. An issue a unit
+  file) it added that a later unit must extend rather than duplicate, a case
+  it found listed under the wrong card or in no part. An issue a unit
   files for the set goes under the tracker; adopt it if it did not.
 - **Short units.** Size an issue to finish in about 150 turns: about 20 cards
   a batch, one capability an issue, or two or three parameter-sized ones
@@ -211,10 +215,12 @@ summary, and its title carries no CR numbers.
   branch: the queue tests each PR against main. Read a failed job's log
   first: one that died in `Set up job` is not a real failure.
 - **Waiting** is one background `script/wait-issues.sh ISSUE...` over every
-  labelled issue in flight: it exits when one closes or loses its `claude*`
-  label, and costs no turns meanwhile. Restart it after each event and stop
-  the one it replaces, since a stale waiter re-fires on an issue already
-  handled. Never poll by hand or schedule check-ins.
+  labelled issue in flight: it exits when one closes, loses its `claude*`
+  label, or is left open by a PR merged since its label, and costs no turns
+  meanwhile. Restart it after each event and stop the one it replaces, since
+  a stale waiter re-fires on an issue already handled. Never poll by hand or
+  schedule check-ins. Removing a label stops no session already started:
+  read the issue's blockers before labelling, not after.
 - **Per merged unit**, `script/issue-status.sh ISSUE` prints what the
   orchestrator reads: the issue's state, its last comment, and the closing
   PR's merge SHA, `Cost:` and `Deferred` lines and changed files outside
