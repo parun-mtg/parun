@@ -11,7 +11,7 @@
 # name (Red Herring): a bare name means the real card. A reversible card is a
 # second printing of a card, so it is left out. A Theros challenge deck's card
 # (Battle the Horde, Face the Hydra, Defeat a God) is no Magic card, so it is
-# left out of everything (#12675). Run as
+# left out of everything. Run as
 #   jq -f script/ingest/candidates.jq _scratch/AtomicCards.json > _scratch/candidates.json
 def challenge: all(.printings[]; . == "TBTH" or . == "TFTH" or . == "TDAG");
 def real: (map(select((.isFunny // false) == false)) | select(length > 0)) // .;
