@@ -525,13 +525,16 @@ bakePerspective viewOf context gs candidate predicate =
    in case predicate of
         -- At least the margin outright, or at least that many more than "you",
         -- which is False when no perspective frames the match (CR 109.5) -- the
-        -- vacuous posture every player-referencing atom takes.
+        -- vacuous posture every player-referencing atom takes -- or than each
+        -- other player the perspective's range reaches (CR 801.11).
         Filter.Type.Controls margin inner ->
           let theirs = controlledMatching viewOf context gs inner candidate
               yours = fmap (controlledMatching viewOf context gs inner) (Filter.perspective context)
+              others = Prelude.filter (/= candidate) (Players.table (Filter.perspective context) gs)
            in truth $ case margin of
                 ControlMargin.AtLeast n -> theirs >= toInteger n
                 ControlMargin.MoreThanYou n -> maybe False (\mine -> theirs >= mine + toInteger n) yours
+                ControlMargin.MoreThanEachOther n -> all (\other -> theirs >= controlledMatching viewOf context gs inner other + toInteger n) others
         -- CR 108.4 / 608.2h: is this candidate the player who controls the object the
         -- slot names? Baked here for Controls' reason -- projecting a
         -- controller is a question about the board -- and off the same view the fold
