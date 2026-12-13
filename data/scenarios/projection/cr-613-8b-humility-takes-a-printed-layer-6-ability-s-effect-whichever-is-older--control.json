@@ -1,0 +1,40 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Lord of Atlantis",
+            "label": "lord"
+          },
+          {
+            "card": "Merfolk Seer",
+            "label": "seer"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.8b control: without Humility the Lord of Atlantis pumps the other Merfolk",
+  "note": "The same board without Humility, the one difference.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$seer",
+          "power": 3,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

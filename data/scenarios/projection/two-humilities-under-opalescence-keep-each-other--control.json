@@ -1,0 +1,42 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Lord of Atlantis"
+          },
+          {
+            "card": "Opalescence"
+          },
+          {
+            "card": "Merfolk Seer",
+            "label": "seer"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.8b control: with no Humility the Lord of Atlantis pumps the Merfolk Seer",
+  "note": "The Humilities are creatures only through Opalescence; the Seer is 1/1 under the pair.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$seer",
+          "power": 3,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
