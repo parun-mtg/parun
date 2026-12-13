@@ -83,6 +83,7 @@ unlinkLostPayments oid gs = case Game.lookupObject oid gs of
           PlayerChoice.Promised something which -> kept (Keyword.Type.Gift something) which
           PlayerChoice.ChosenPlayer -> True
           PlayerChoice.SecretChooser -> True
+          PlayerChoice.Targeted {} -> True
         promises = fmap (Map.filterWithKey (\choice _ -> promise choice)) (Object.chosenPlayers obj)
         settled = obj {Object.paidCosts = paid, Object.chosenPlayers = promises}
      in gs {GameState.objects = Map.insert oid settled (GameState.objects gs)}

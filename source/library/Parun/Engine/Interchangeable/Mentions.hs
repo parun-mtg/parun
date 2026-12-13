@@ -1124,6 +1124,8 @@ playerChoiceNames asking x = case x of
   PlayerChoice.ChosenPlayer -> mempty
   PlayerChoice.Promised _gift instance_ -> keywordInstanceNames asking instance_
   PlayerChoice.SecretChooser -> mempty
+  -- The slot is the named ability's, not this environment's.
+  PlayerChoice.Targeted _abilityName _slotName -> mempty
 
 keywordInstanceNames :: (Monoid r) => Asking r -> KeywordInstance.KeywordInstance -> r
 keywordInstanceNames asking x = case x of

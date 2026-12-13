@@ -2,13 +2,16 @@
 
 module Parun.Codec.PlayerChoiceSpec where
 
+import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerChoice as PlayerChoice
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.PlayerChoice as PlayerChoice
+import qualified Parun.Types.SlotName as SlotName
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayerChoice" $ do
@@ -30,5 +33,11 @@ spec s = Spec.describe s "Parun.Codec.PlayerChoice" $ do
       PlayerChoice.codec
       PlayerChoice.SecretChooser
       " {\"type\":\"SecretChooser\"} "
+  Spec.it s "Targeted" $
+    Common.assertCodec
+      s
+      PlayerChoice.codec
+      (PlayerChoice.Targeted (AbilityName.MkAbilityName (Text.pack "drain")) (SlotName.MkSlotName (Text.pack "target")))
+      " {\"type\":\"Targeted\",\"value\":{\"ability\":\"drain\",\"slot\":\"target\"}} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s PlayerChoice.codec
