@@ -313,8 +313,9 @@ hostsFor context subject filter_ gs = hostsAmong (Set.toList (GameState.battlefi
 -- CR 801.5a: `chooser` is CR 109.5's "you", and a player or object outside
 -- their range is not offered -- Players.table for the players, and
 -- Projection.objectInRangeGiven, CR 801.2d's controller, for the objects.
--- Parun.RangeOfInfluenceSpec's "CR 801.5a an Aura put onto the battlefield is
--- offered only hosts within its chooser's range" proves both.
+-- The scenario
+-- range-of-influence/cr-801-5a-an-aura-put-onto-the-battlefield-is-offered-only-hosts-in-range
+-- proves both.
 --
 -- Judged on enteringUnder's board, so the Aura is `chooser`'s throughout.
 entryHostsFor :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Recipient.Recipient]

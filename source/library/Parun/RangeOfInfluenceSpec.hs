@@ -35,34 +35,25 @@
 module Parun.RangeOfInfluenceSpec where
 
 import qualified Control.Monad as Monad
-import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
-import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
-import qualified Parun.CostSpec as CostSpec
-import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
-import qualified Parun.PreventionSpec as PreventionSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
-import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.AttackTarget as AttackTarget
-import qualified Parun.Types.BallotChoice as BallotChoice
-import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
@@ -75,17 +66,13 @@ import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
-import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
-import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Result as Result
-import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
@@ -136,21 +123,6 @@ spec s registry =
                   TurnRegisters.priority = Just S.alice
                 }
           }
-      -- CR 503.1: `pid`'s upkeep begins and its triggers resolve.
-      upkeepOf pid gs =
-        let upkeep = Phase.Beginning BeginningStep.Upkeep
-            began =
-              Event.recordEvent
-                (GameEvent.StepBegan (StepBegan.MkStepBegan upkeep pid))
-                ( gs
-                    { GameState.turn =
-                        (GameState.turn gs)
-                          { TurnRegisters.phase = upkeep,
-                            TurnRegisters.activePlayer = pid
-                          }
-                    }
-                )
-         in resolveAll (S.runPure S.identityAnswer began Engine.settleForPriority)
    in Spec.describe s "Range of influence" $ do
         -- CR 801.3: alice's Goblin Piker may attack only the opponents within one
         -- seat. ONE board declared at two ranges, and at range 1 a declaration against
@@ -307,157 +279,6 @@ spec s registry =
           Spec.assertBool s (not (stillThere bobs (enters (S.withRange 1)))) "and bob's, in range, is exiled"
           Spec.assertBool s (not (stillThere carols (enters id))) "at an unlimited range carol's is exiled too"
 
-        -- CR 801.5c, its own example's shape: teams [[alice, bob, dave], [carol]] at
-        -- range 1, so carol, alice's only opponent, sits two seats away. Alice's
-        -- Animal Magnetism ("... An opponent chooses a creature card from among
-        -- them. Put that card onto the battlefield ...") hands the choice to carol,
-        -- the nearest opponent to alice's left, and carol's pick enters. Alice's
-        -- Cuombajj Witches ("... 1 damage to any target of an opponent's choice")
-        -- asks carol too, who may name only what lies in her range and alice's alike
-        -- (CR 801.5a): bob and dave, never alice.
-        Spec.it s "CR 801.5c a choice no opponent in range can make goes to the nearest opponent to the controller's left" $ do
-          forest <- S.printingOf s registry "Forest"
-          island <- S.printingOf s registry "Island"
-          magnetism <- S.printingOf s registry "Animal Magnetism"
-          giant <- S.printingOf s registry "Hill Giant"
-          piker <- S.printingOf s registry "Goblin Piker"
-          witches <- S.printingOf s registry "Cuombajj Witches"
-          let teamed = S.withRange 1 (S.inTeams [[S.alice, S.bob, S.dave], [S.carol]] S.fourPlayerGame)
-              (giantId, g0) = S.addLibraryCard giant S.alice (S.landsFor forest S.alice 5 teamed)
-              (_, g1) = S.addLibraryCard piker S.alice g0
-              stocked = List.foldl' (\g _ -> snd (S.addLibraryCard island S.alice g)) g1 [1 :: Int .. 3]
-              (spellId, board) = S.addHandCard magnetism S.alice stocked
-              -- The seat asked, and the card it named: the LAST offered, which the
-              -- default answer (the head) would not name.
-              picking :: Prompt.Prompt r -> State.State [(PlayerId.PlayerId, ObjectId.ObjectId)] r
-              picking p = case p of
-                Prompt.ChooseCardFromAmong _ asked _ offer -> State.modify' (<> [(asked, NonEmpty.last offer)]) >> pure (NonEmpty.last offer)
-                _ -> pure (S.identityAnswer p)
-              ((_, cast), picks) = State.runState (Engine.runGame picking (S.runPure S.identityAnswer (onMain board) (S.cast S.alice spellId)) Engine.priorityLoop) []
-              named = if fmap snd picks == [giantId] then giant else piker
-              (witchesId, armed) = S.addPermanent witches S.alice teamed
-              targeting :: Prompt.Prompt r -> State.State [(PlayerId.PlayerId, [Recipient.Recipient])] r
-              targeting p = case p of
-                Prompt.ChooseTargets _ asked _ slots -> State.modify' (<> [(asked, concatMap (Set.toList . snd) (Map.elems slots))]) >> pure (S.identityAnswer p)
-                _ -> pure (S.identityAnswer p)
-              announced = State.execState (Engine.runGame targeting (onMain armed) (Activate.activateAbility S.alice witchesId (PreventionSpec.theAbility witches))) []
-          Spec.assertBool s (not (Game.inRangeOf S.alice S.carol teamed)) "carol is outside alice's range"
-          Spec.assertEqWith s "CR 801.5c the creature card carol named entered under alice" (S.countOnBattlefieldByName (S.nameOf (Printing.card named)) S.alice cast) 1
-          Spec.assertEqWith s "carol, the nearest opponent to alice's left, was the one seat asked" (fmap fst picks) [S.carol]
-          Spec.assertEqWith s "CR 801.5c/801.5a carol announces the opponent's target, offered bob and dave and not alice" (filter ((== S.carol) . fst) announced) [(S.carol, [Recipient.ToPlayer S.bob, Recipient.ToPlayer S.dave])]
-          -- The as-enters "opponent of your choice": Snake of the Golden Grove's
-          -- tribute (CR 702.104a) and Null Chamber's naming opponent.
-          plains <- S.printingOf s registry "Plains"
-          snake <- S.printingOf s registry "Snake of the Golden Grove"
-          chamber <- S.printingOf s registry "Null Chamber"
-          let deciding :: Prompt.Prompt r -> State.State [PlayerId.PlayerId] r
-              deciding p = case p of
-                Prompt.ChooseTribute _ asked _ _ -> State.modify' (<> [asked]) >> pure (S.identityAnswer p)
-                Prompt.ChooseCardName _ asked _ _ _ -> State.modify' (<> [asked]) >> pure (S.identityAnswer p)
-                _ -> pure (S.identityAnswer p)
-              decidersFor card land lands =
-                let (entrant, placed) = S.addHandCard card S.alice (S.landsFor land S.alice lands teamed)
-                 in State.execState (Engine.runGame deciding (S.runPure S.identityAnswer (onMain placed) (S.cast S.alice entrant)) Engine.priorityLoop) []
-          Spec.assertEqWith s "CR 801.5c carol decides Snake of the Golden Grove's tribute" (decidersFor snake forest 5) [S.carol]
-          Spec.assertEqWith s "CR 801.5c carol is Null Chamber's naming opponent, after alice (CR 101.4)" (decidersFor chamber plains 4) [S.alice, S.carol]
-
-        -- CR 801.5a for the chooser CR 801.5c hands a choice to: on the same teams at
-        -- range 1, alice's Wormfang Crab ("When this creature enters, an opponent
-        -- chooses a permanent you control other than this creature and exiles it.")
-        -- hands the choice to carol, and alice's Ornithopter, two seats from carol, is
-        -- outside her range. Paired with the board at an unlimited range.
-        Spec.it s "CR 801.5a a chooser handed the choice names only permanents in their own range" $ do
-          crab <- S.printingOf s registry "Wormfang Crab"
-          thopter <- S.printingOf s registry "Ornithopter"
-          let teams = S.inTeams [[S.alice, S.bob, S.dave], [S.carol]] S.fourPlayerGame
-              (_, withThopter) = S.addPermanent thopter S.alice teams
-              (_, entered) = S.entersWithTrigger crab S.alice withThopter
-              exiledAfter gs = length (Game.zoneMembers Zone.Exile S.alice (resolveAll (S.runPure S.identityAnswer gs Engine.settleForPriority)))
-          Spec.assertEqWith s "CR 801.5a at range 1 carol may name none of alice's permanents, so nothing is exiled" (exiledAfter (S.withRange 1 entered)) 0
-          Spec.assertEqWith s "at an unlimited range she exiles the Ornithopter" (exiledAfter entered) 1
-
-        -- CR 801.5a for CR 303.4f's entry choice: alice's Replenish returns
-        -- Archnemesis ("Enchant opponent") and Pacifism ("Enchant creature") to the
-        -- battlefield, with a Goblin Piker under each of bob, carol and dave.
-        Spec.it s "CR 801.5a an Aura put onto the battlefield is offered only hosts within its chooser's range" $ do
-          plains <- S.printingOf s registry "Plains"
-          replenish <- S.printingOf s registry "Replenish"
-          archnemesis <- S.printingOf s registry "Archnemesis"
-          pacifism <- S.printingOf s registry "Pacifism"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let (bobs, g0) = S.addPermanent piker S.bob (S.landsFor plains S.alice 4 S.fourPlayerGame)
-              (carols, g1) = S.addPermanent piker S.carol g0
-              (daves, g2) = S.addPermanent piker S.dave g1
-              (_, g3) = S.addGraveyardCard archnemesis S.alice g2
-              (_, g4) = S.addGraveyardCard pacifism S.alice g3
-              (spellId, board) = S.addHandCard replenish S.alice g4
-              recording :: Prompt.Prompt r -> State.State ([[PlayerId.PlayerId]], [[ObjectId.ObjectId]]) r
-              recording p = case p of
-                Prompt.ChooseOpponent _ _ _ _ offer -> State.modify' (\(ps, os) -> (ps <> [NonEmpty.toList offer], os)) >> pure (NonEmpty.head offer)
-                Prompt.ChooseAttachment _ _ _ offer -> State.modify' (\(ps, os) -> (ps, os <> [NonEmpty.toList offer])) >> pure (NonEmpty.head offer)
-                _ -> pure (S.identityAnswer p)
-              offered gs = State.execState (Engine.runGame recording (S.runPure S.identityAnswer (onMain gs) (S.cast S.alice spellId)) Engine.priorityLoop) ([], [])
-          Spec.assertEqWith s "CR 801.5a at range 1 Archnemesis is not offered carol" (fst (offered (S.withRange 1 board))) [[S.bob, S.dave]]
-          Spec.assertEqWith s "CR 801.5a at range 1 Pacifism is not offered carol's Piker" (snd (offered (S.withRange 1 board))) [[bobs, daves]]
-          Spec.assertEqWith s "at an unlimited range both offers hold carol" (offered board) ([[S.bob, S.carol, S.dave]], [[bobs, carols, daves]])
-
-        -- CR 801.5a for a vote's listed players, both ranges at once as in its
-        -- Cuombajj Witches example: alice's Mob Verdict at range 1 is voted on by
-        -- alice, bob and dave, and bob and dave, two seats apart, may each vote only
-        -- for alice. Each seat votes for the first seat it prefers that it is offered.
-        -- Paired with the board at an unlimited range.
-        Spec.it s "CR 801.5a a voter is offered only players within their own range and the caster's" $ do
-          mountain <- S.printingOf s registry "Mountain"
-          verdict <- S.printingOf s registry "Mob Verdict"
-          let stocked = List.foldl' (\gs _ -> snd (S.addLibraryCard mountain S.alice gs)) (S.landsFor mountain S.alice 4 S.fourPlayerGame) [1 .. 3 :: Int]
-              (board, spell) = S.handOne verdict stocked
-              prefers = [(S.alice, [S.bob]), (S.bob, [S.dave]), (S.carol, [S.dave]), (S.dave, [S.bob])]
-              outcome gs =
-                let after = S.runPure (votingAs prefers []) (onMain gs) (S.cast S.alice spell >> Stack.resolveTop)
-                 in (S.lifeOf S.bob after, S.lifeOf S.dave after, length (Game.zoneMembers Zone.Hand S.alice after))
-          Spec.assertEqWith s "CR 801.5a at range 1 bob and dave both vote for alice: bob takes 2, dave none, and alice draws two" (outcome (S.withRange 1 board)) (Just 18, Just 20, 2)
-          Spec.assertEqWith s "at an unlimited range they vote for each other and alice draws none" (outcome board) (Just 16, Just 16, 0)
-
-        -- CR 801.5a for a vote's listed objects: alice's Council's Judgment at range
-        -- 1 over bob's Goblin Piker, dave's Typhoid Rats and carol's Wall of Stone.
-        -- Bob and dave, two seats apart, may each vote only for their own permanent,
-        -- and carol's, outside alice's range, is no choice at all. Paired with the
-        -- board at an unlimited range.
-        Spec.it s "CR 801.5a a voter is offered only permanents within their own range and the caster's" $ do
-          plains <- S.printingOf s registry "Plains"
-          judgment <- S.printingOf s registry "Council's Judgment"
-          piker <- S.printingOf s registry "Goblin Piker"
-          rats <- S.printingOf s registry "Typhoid Rats"
-          wall <- S.printingOf s registry "Wall of Stone"
-          let (bobs, g0) = S.addPermanent piker S.bob (S.landsFor plains S.alice 3 S.fourPlayerGame)
-              (daves, g1) = S.addPermanent rats S.dave g0
-              (carols, g2) = S.addPermanent wall S.carol g1
-              (board, spell) = S.handOne judgment g2
-              prefers = [(S.alice, [bobs]), (S.bob, [daves]), (S.carol, [daves]), (S.dave, [daves])]
-              outcome gs =
-                let after = S.runPure (votingAs [] prefers) (onMain gs) (S.cast S.alice spell >> Stack.resolveTop)
-                 in fmap (\x -> S.onBattlefield x after) [bobs, daves, carols]
-          Spec.assertEqWith s "CR 801.5a at range 1 bob votes for his own Piker, which alice's vote makes the one exiled" (outcome (S.withRange 1 board)) [False, True, True]
-          Spec.assertEqWith s "at an unlimited range bob, carol and dave exile the Rats" (outcome board) [True, False, True]
-
-        -- CR 101.3 for the cut above: on alice's Council's Judgment at range 1, bob
-        -- controls only a Mountain, and dave's Typhoid Rats and Goblin Piker lie
-        -- outside his range, so he casts no ballot and alice's vote and dave's tie.
-        -- A voter falling back to a choice he could not make would break the tie.
-        Spec.it s "CR 801.5a / 101.3 a voter with no permanent in his own range casts no ballot" $ do
-          plains <- S.printingOf s registry "Plains"
-          mountain <- S.printingOf s registry "Mountain"
-          judgment <- S.printingOf s registry "Council's Judgment"
-          piker <- S.printingOf s registry "Goblin Piker"
-          rats <- S.printingOf s registry "Typhoid Rats"
-          let (_, g0) = S.addPermanent mountain S.bob (S.landsFor plains S.alice 3 S.fourPlayerGame)
-              (ratsId, g1) = S.addPermanent rats S.dave g0
-              (pikerId, g2) = S.addPermanent piker S.dave g1
-              (board, spell) = S.handOne judgment g2
-              prefers = [(S.alice, [pikerId]), (S.dave, [ratsId])]
-              after = S.runPure (votingAs [] prefers) (onMain (S.withRange 1 board)) (S.cast S.alice spell >> Stack.resolveTop)
-          Spec.assertEqWith s "CR 101.3 the Rats and the Piker tie on one vote each, so both are exiled" (fmap (\x -> S.onBattlefield x after) [ratsId, pikerId]) [False, False]
-
         -- CR 801.5a for a new target chosen for another player's spell: dave's
         -- Lightning Bolt at alice, then alice's Deflection ("Change the target of
         -- target spell with a single target.") or Redirect ("You may choose new
@@ -474,22 +295,6 @@ spec s registry =
             unlimited <- outcome S.fourPlayerGame
             Spec.assertEqWith s ("CR 801.5a at range 1 " <> name <> " sends the Bolt to dave and not carol") limited (Just 20, Just 17)
             Spec.assertEqWith s "at an unlimited range it sends it to carol" unlimited (Just 17, Just 20)
-
-        -- CR 801.5a for assist's "another player" (CR 702.132a): alice's Charging
-        -- Binox ({7}{G}, "Assist") with one Forest, and bob, seated two seats from
-        -- her, holding seven Plains to help with. Only bob's help makes the Binox
-        -- castable. Paired with the board at an unlimited range.
-        Spec.it s "CR 801.5a assist offers only players within the caster's range" $ do
-          forest <- S.printingOf s registry "Forest"
-          plains <- S.printingOf s registry "Plains"
-          binox <- S.printingOf s registry "Charging Binox"
-          let seated = Setup.emptyGame (S.alice :| [S.carol, S.bob, S.dave])
-              (forestId, g0) = S.addPermanent forest S.alice seated
-              (plainsIds, g1) = List.foldl' (\(ids, gs) _ -> let (oid, next) = S.addPermanent plains S.bob gs in (ids <> [oid], next)) ([], g0) [1 .. 7 :: Int]
-              (spell, board) = S.addHandCard binox S.alice g1
-              cast gs = TurnRegisters.stack (GameState.turn (S.runPure (CostSpec.assisting (Just S.bob) 7 forestId plainsIds) (onMain gs) (S.cast S.alice spell)))
-          Spec.assertEqWith s "CR 801.5a at range 1 alice may not name bob, so the Binox is not cast" (length (cast (S.withRange 1 board))) 0
-          Spec.assertEqWith s "at an unlimited range bob helps and it is" (length (cast board)) 1
 
         -- CR 801.5a for an entering copy's choice: alice's Clone ("You may have this
         -- creature enter as a copy of any creature on the battlefield.") with bob's
@@ -513,109 +318,6 @@ spec s registry =
                  in fmap (\x -> S.powerToughnessOf x after) (filter (\x -> notElem x (Game.zoneMembers Zone.Battlefield S.alice board)) (Game.zoneMembers Zone.Battlefield S.alice after))
           Spec.assertEqWith s "CR 801.5a at range 1 the Clone enters as a copy of bob's Piker" (cloned (S.withRange 1 board)) [Just (2, 1)]
           Spec.assertEqWith s "at an unlimited range it copies carol's Giant" (cloned board) [Just (3, 3)]
-
-        -- CR 801.5a for a destination chosen on resolution: alice's Fumble ("Return
-        -- target creature to its owner's hand. Gain control of all Auras and
-        -- Equipment that were attached to it, then attach them to another
-        -- creature.") at bob's Goblin Piker wearing his Unholy Strength (+2/+1),
-        -- with dave's Typhoid Rats beside her and carol's Hill Giant two seats away.
-        -- She moves the Aura to the Giant where she may, else to the Rats. Paired
-        -- with the board at an unlimited range.
-        Spec.it s "CR 801.5a an attachment's new host is offered only within its controller's range" $ do
-          island <- S.printingOf s registry "Island"
-          fumble <- S.printingOf s registry "Fumble"
-          piker <- S.printingOf s registry "Goblin Piker"
-          unholy <- S.printingOf s registry "Unholy Strength"
-          rats <- S.printingOf s registry "Typhoid Rats"
-          giant <- S.printingOf s registry "Hill Giant"
-          let (pikerId, g0) = S.addPermanent piker S.bob (S.landsFor island S.alice 2 S.fourPlayerGame)
-              (auraId, g1) = S.addPermanent unholy S.bob g0
-              (ratsId, g2) = S.addPermanent rats S.dave g1
-              (giantId, g3) = S.addPermanent giant S.carol g2
-              (spell, board) = S.addHandCard fumble S.alice (S.attach auraId pikerId g3)
-              moving :: Prompt.Prompt r -> r
-              moving p = case p of
-                Prompt.ChoosePermanent _ _ _ offered _ _ -> Maybe.fromMaybe (NonEmpty.head offered) (List.find (\x -> elem x offered) [giantId, ratsId])
-                _ -> aimingFirst [(S.alice, [(== Just pikerId) . Recipient.objectOf])] p
-              hosts gs =
-                let after = S.runPure moving (onMain gs) (S.cast S.alice spell >> Stack.resolveTop)
-                 in fmap (\x -> S.powerToughnessOf x after) [ratsId, giantId]
-          Spec.assertEqWith s "CR 801.5a at range 1 the Aura goes to dave's Rats and not carol's Giant" (hosts (S.withRange 1 board)) [Just (3, 2), Just (3, 3)]
-          Spec.assertEqWith s "at an unlimited range it goes to the Giant" (hosts board) [Just (1, 1), Just (5, 4)]
-
-        -- CR 801.10 for a chosen player: alice's Stuffy Doll chose erin, beside her
-        -- at five seats, and bob now controls it. Bob's {T} has the Doll deal 1 to
-        -- itself, and its trigger -- bob's -- would deal 1 to erin, two seats from bob.
-        Spec.it s "CR 801.10 a chosen player outside the controller's range is dealt no damage" $ do
-          doll <- S.printingOf s registry "Stuffy Doll"
-          let (dollId, g0) = S.addPermanent doll S.alice (Setup.emptyGame (S.alice :| [S.bob, S.carol, S.dave, erin]))
-              chosen = g0 {GameState.objects = Map.adjust (\o -> o {Object.chosenPlayers = Map.singleton Acquisition.Own (Map.singleton PlayerChoice.ChosenPlayer erin)}) dollId (GameState.objects g0)}
-              stolen = S.giveControl dollId S.bob chosen
-              tapped gs =
-                let activated = S.runPure S.identityAnswer gs (Activate.activateAbility S.bob dollId (PreventionSpec.theAbility doll))
-                 in resolveAll (snd (Engine.runGamePure S.identityAnswer activated Engine.settleForPriority))
-          Spec.assertBool s (Game.inRangeOf S.alice erin (S.withRange 1 stolen) && not (Game.inRangeOf S.bob erin (S.withRange 1 stolen))) "erin is in alice's range and outside bob's"
-          Spec.assertEqWith s "CR 801.10 at range 1 erin stays at 20" (S.lifeOf erin (tapped (S.withRange 1 stolen))) (Just 20)
-          Spec.assertEqWith s "and the Doll was dealt its 1" (fmap Object.damage (Game.lookupObject dollId (tapped (S.withRange 1 stolen)))) (Just 1)
-          Spec.assertEqWith s "at an unlimited range erin takes 1" (S.lifeOf erin (tapped stolen)) (Just 19)
-
-        -- CR 801.10 cuts whom an effect AFFECTS, not who decides: alice's Cut the
-        -- Tethers ("For each Spirit, return it to its owner's hand unless that player
-        -- pays {3}.") over carol's Accursed Spirit, which bob controls. The Spirit is
-        -- in alice's range by its controller (CR 801.2d) and its owner carol is not;
-        -- carol, with no mana, cannot pay (CR 118.3), so the Spirit returns.
-        Spec.it s "CR 801.10 a payer outside the controller's range is still offered the payment" $ do
-          island <- S.printingOf s registry "Island"
-          tethers <- S.printingOf s registry "Cut the Tethers"
-          spirit <- S.printingOf s registry "Accursed Spirit"
-          let (spiritId, g0) = S.addPermanent spirit S.carol (S.landsFor island S.alice 4 S.fourPlayerGame)
-              (spellId, board) = S.addHandCard tethers S.alice (S.giveControl spiritId S.bob g0)
-              cast gs = resolveAll (S.runPure S.identityAnswer (onMain gs) (S.cast S.alice spellId))
-              carolsHand gs = length (Game.zoneMembers Zone.Hand S.carol gs)
-          Spec.assertBool s (not (Game.inRangeOf S.alice S.carol (S.withRange 1 board))) "carol is outside alice's range"
-          Spec.assertEqWith s "CR 118.12 at range 1 carol does not pay, so the Spirit returns to her hand" (Set.member spiritId (GameState.battlefield (cast (S.withRange 1 board))), carolsHand (cast (S.withRange 1 board))) (False, 1)
-          Spec.assertEqWith s "and the same at an unlimited range" (Set.member spiritId (GameState.battlefield (cast board)), carolsHand (cast board)) (False, 1)
-
-        -- CR 104.2b / 801.14: alice's Felidar Sovereign ("At the beginning of your
-        -- upkeep, if you have 40 or more life, you win the game.") at 40 life. At range
-        -- 1 only bob and dave, her opponents in range, lose; carol plays on.
-        Spec.it s "CR 801.14 a player who wins makes only their opponents within range lose" $ do
-          sovereign <- S.printingOf s registry "Felidar Sovereign"
-          let (_, g0) = S.addPermanent sovereign S.alice S.fourPlayerGame
-              atLife n = g0 {GameState.players = Map.adjust (\p -> p {Player.life = n}) S.alice (GameState.players g0)}
-              limited = upkeepOf S.alice (S.withRange 1 (atLife 40))
-          Spec.assertEqWith s "CR 801.14 at range 1 alice and carol are still playing" (Game.stillPlaying limited) [S.alice, S.carol]
-          Spec.assertEqWith s "and the game goes on" (GameState.result limited) Nothing
-          Spec.assertEqWith s "CR 104.2b at an unlimited range alice wins" (GameState.result (upkeepOf S.alice (atLife 40))) (Just (Result.Won S.alice))
-          Spec.assertEqWith s "CR 603.4 at 39 life nothing happens" (Game.stillPlaying (upkeepOf S.alice (atLife 39))) [S.alice, S.bob, S.carol, S.dave]
-
-        -- CR 104.3h: the same Sovereign beside carol's Abyssal Persecutor ("your
-        -- opponents can't lose the game"), whose range 1 reaches bob and dave. At
-        -- range 1 alice's win is bob and dave LOSING, which neither can. At an
-        -- unlimited range it is a win, which ends the game whatever the Persecutor
-        -- says (CR 104.1).
-        Spec.it s "CR 104.3h a player who can't lose stays in when an opponent within range wins" $ do
-          sovereign <- S.printingOf s registry "Felidar Sovereign"
-          persecutor <- S.printingOf s registry "Abyssal Persecutor"
-          let (_, g0) = S.addPermanent sovereign S.alice S.fourPlayerGame
-              (_, g1) = S.addPermanent persecutor S.carol g0
-              atForty = g1 {GameState.players = Map.adjust (\p -> p {Player.life = 40}) S.alice (GameState.players g1)}
-          Spec.assertEqWith s "CR 104.3h at range 1 nobody leaves" (Game.stillPlaying (upkeepOf S.alice (S.withRange 1 atForty))) [S.alice, S.bob, S.carol, S.dave]
-          Spec.assertEqWith s "CR 104.2b at an unlimited range alice still wins" (GameState.result (upkeepOf S.alice atForty)) (Just (Result.Won S.alice))
-
-        -- CR 104.3h / 801.2: the same Sovereign beside bob's Platinum Angel ("you
-        -- can't lose the game and your opponents can't win the game"), whose range 1
-        -- reaches alice. At range 1 alice's effect wins nothing -- it is bob and dave
-        -- LOSING -- so the Angel's can't-win has nothing to stop: dave loses and bob,
-        -- who can't, stays. At an unlimited range it is alice's win, which it stops.
-        Spec.it s "CR 104.3h a player who can't win still makes opponents within range lose" $ do
-          sovereign <- S.printingOf s registry "Felidar Sovereign"
-          angel <- S.printingOf s registry "Platinum Angel"
-          let (_, g0) = S.addPermanent sovereign S.alice S.fourPlayerGame
-              (_, g1) = S.addPermanent angel S.bob g0
-              atForty = g1 {GameState.players = Map.adjust (\p -> p {Player.life = 40}) S.alice (GameState.players g1)}
-          Spec.assertEqWith s "CR 104.3h at range 1 dave leaves and bob stays" (Game.stillPlaying (upkeepOf S.alice (S.withRange 1 atForty))) [S.alice, S.bob, S.carol]
-          Spec.assertEqWith s "CR 101.2 at an unlimited range nobody leaves" (Game.stillPlaying (upkeepOf S.alice atForty)) [S.alice, S.bob, S.carol, S.dave]
 
         -- CR 801.16: Parun.GameSpec's CR 104.4b loop -- alice's Sporemound mints a
         -- Saproling, a Life and Limb makes it a Forest land, and another player's
@@ -690,17 +392,6 @@ spec s registry =
                   }
               after = S.runPure S.identityAnswer board (Departure.checkMandatoryLoop 0)
           Spec.assertEqWith s "CR 801.16 carol, the last one playing, wins" (GameState.result after) (Just (Result.Won S.carol))
-
--- Answers each Prompt.ChooseVote with the first of the voting seat's
--- preferences, players or objects, it is offered, else the first offered; anything
--- else defers to S.identityAnswer. Pure, since each ballot names its seat.
-votingAs :: [(PlayerId.PlayerId, [PlayerId.PlayerId])] -> [(PlayerId.PlayerId, [ObjectId.ObjectId])] -> Prompt.Prompt r -> r
-votingAs players objects p =
-  let preferred :: (Eq a) => Maybe [a] -> NonEmpty.NonEmpty a -> a
-      preferred prefs offered = Maybe.fromMaybe (NonEmpty.head offered) (List.find (\x -> elem x offered) (concat prefs))
-   in case p of
-        Prompt.ChooseVote _ who _ offered _ -> Just $ preferred (fmap (fmap BallotChoice.ForPlayer) (lookup who players) <> fmap (fmap BallotChoice.ForObject) (lookup who objects)) offered
-        _ -> S.identityAnswer p
 
 -- Dave's Lightning Bolt cast at alice on `base`, then alice's `name` cast at
 -- the Bolt and both resolved. Alice answers each target prompt with the Bolt,
