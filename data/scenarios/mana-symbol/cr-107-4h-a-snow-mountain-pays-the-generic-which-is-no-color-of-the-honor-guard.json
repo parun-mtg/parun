@@ -1,0 +1,84 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "forest",
+            "ready": true
+          },
+          {
+            "card": "Snow-Covered Mountain",
+            "label": "snow",
+            "ready": true
+          },
+          {
+            "card": "Boreal Outrider",
+            "label": "outrider",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Tomakul Honor Guard",
+            "label": "guard"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 107.4h a snow Mountain's mana pays the Honor Guard's generic, which is no color of it, so Boreal Outrider gives it no counter",
+  "final": [
+    {
+      "PowerToughness": {
+        "object": "Tomakul Honor Guard",
+        "power": 3,
+        "toughness": 1
+      }
+    },
+    {
+      "Count": {
+        "card": "Tomakul Honor Guard",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$snow",
+        "tapped": true
+      }
+    }
+  ],
+  "note": "Both snow boards record the same snow tag on the spell; only the color beside it parts them. Counterpart of the Snow-Covered Forest board in entry-replacement/cr-614-12-two-boreal-outriders-*.json.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$forest",
+            "$snow"
+          ],
+          "object": "$guard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
