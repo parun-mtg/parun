@@ -100,7 +100,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 731.3e/616.1 one row reaching only the cards of a token-topped permanent leaves the other nothing to move",
-  "note": "Bob's Leyline of the Void and his Wheel of Sun and Moon enchanting alice both reach only the card under a Cat token, and alice picks which applies (CR 616.1). Leyline picked: Cubwarden is exiled and Wheel, with no card left to move, reveals nothing. Wheel picked: Cubwarden is revealed and goes to the bottom of alice's library, and Leyline exiles nothing more (CR 731.3e).",
+  "note": "Bob's Leyline of the Void and his Wheel of Sun and Moon enchanting alice both reach only the card under a Cat token, and alice picks which applies (CR 616.1). Leyline picked: Cubwarden is exiled and Wheel, with no card left to move, reveals nothing. Wheel picked: Cubwarden goes to the bottom of alice's library, revealed once (the view names it as the token-topped permanent showed, Cat Token), and Leyline exiles nothing more (CR 731.3e).",
   "timeline": [
     {
       "do": {
