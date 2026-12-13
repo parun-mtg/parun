@@ -1,0 +1,56 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Celestial Dawn"
+          },
+          {
+            "card": "Synthetic Emblem Forge",
+            "label": "forge",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 114.3 Celestial Dawn's white reaches nonland cards, so an emblem alice owns stays colourless",
+  "note": "An emblem is a nonland object alice owns off the battlefield, but Celestial Dawn names cards and an emblem has no colour (CR 114.3). Synthetic Emblem Forge's artifact is tapped for its emblem; Celestial Dawn is out for the whole game.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$forge"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "object": "Synthetic Emblem Forge Emblem",
+          "of": "Colors"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

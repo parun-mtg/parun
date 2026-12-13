@@ -1,0 +1,90 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Urborg, Tomb of Yawgmoth",
+            "label": "urborg"
+          },
+          {
+            "card": "Blood Moon",
+            "label": "moon"
+          },
+          {
+            "card": "Island",
+            "label": "payer"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Magical Hack",
+            "label": "hack"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 612 hacking Blood Moon Mountain->Island: nonbasic lands become Islands",
+  "note": "Magical Hack on Blood Moon turns 'Nonbasic lands are Mountains' into 'Nonbasic lands are Islands'; the hack is newer than Blood Moon, as a cast one always is. Urborg is an Island and no Mountain, its own Swamp-granting text gone (CR 305.7).",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$payer",
+            null
+          ],
+          "object": "$hack",
+          "targets": [
+            "$moon"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseWordSwap": {
+          "from": {
+            "type": "Mountain"
+          },
+          "to": {
+            "type": "Island"
+          }
+        }
+      },
+      "player": "alice",
+      "source": "Magical Hack",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$urborg",
+          "subtypes": [
+            "Island"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

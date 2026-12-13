@@ -1,0 +1,76 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "mountain"
+          },
+          {
+            "card": "Shroofus Sproutsire",
+            "label": "shroofus",
+            "ready": true
+          },
+          {
+            "card": "Life and Limb"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.7/205.3d Life and Limb's Forest lands on the Saproling the same effect makes a land",
+  "note": "Life and Limb names the subtype before the card type that licenses it (CR 205.3d); one effect's parts are not ordered against each other (CR 613.7), so Shroofus Sproutsire becomes a Forest land and CR 305.6 gives it a green mana ability the Mountain beside it does not.",
+  "timeline": [
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$shroofus",
+          "subtypes": [
+            "Forest",
+            "Saproling"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Types": {
+          "object": "$shroofus",
+          "types": [
+            "Creature",
+            "Land"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $mountain",
+            "ActivateManaAbility $shroofus"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

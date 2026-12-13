@@ -1,0 +1,63 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "piker"
+          },
+          {
+            "card": "Opalescence"
+          },
+          {
+            "attached": "piker",
+            "card": "Unholy Strength",
+            "label": "aura"
+          },
+          {
+            "card": "Rest in Peace",
+            "label": "rip"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Opalescence does not animate an Aura",
+  "note": "Opalescence names each other non-Aura enchantment: Rest in Peace is animated, the Aura on the Piker stays an enchantment and no creature.",
+  "timeline": [
+    {
+      "check": {
+        "Types": {
+          "object": "$aura",
+          "types": [
+            "Enchantment"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Types": {
+          "object": "$rip",
+          "types": [
+            "Creature",
+            "Enchantment"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
