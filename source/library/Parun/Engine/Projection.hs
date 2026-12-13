@@ -7598,7 +7598,7 @@ type AffectingRow = (Bool, (ObjectId.ObjectId, ReplacementProvenance.Replacement
 -- The disjuncts that read a face are copy-aware -- through copiableReplacementsOf,
 -- copiableMintsType, anyCopiableKeyword and staticAbilitiesOf -- so a copy
 -- answers off the text it copied rather than the copier's (CR 707.2), which is
--- what Parun.CopySpec's copiedAbilitySpec proves a disjunct at a time.
+-- what the data/scenarios/copy scenarios on an Unstable Shapeshifter's copy prove a disjunct at a time.
 --
 -- CR 731.2a's MERGE is inside that same copy-awareness and needs no route of its
 -- own: Parun.Engine.Event.Merge.merge stamps the merged copiable record where a copy
