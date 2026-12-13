@@ -3213,7 +3213,8 @@ resolutionReads :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Ob
 resolutionReads legal resolving source controller gs =
   let groups = Binding.objectsBySlot legal (slotBindings resolving gs)
    in (Players.resolution (\x -> Projection.controllerWithLastKnown x gs) (\x -> Game.ownerWithLastKnown x gs) (Game.readingAcquisition resolving source gs) legal (Plane.rangePerspective source controller gs) controller gs)
-        { Players.slotObjects = \slot -> fmap Set.toList (Map.lookup slot groups)
+        { Players.slotObjects = \slot -> fmap Set.toList (Map.lookup slot groups),
+          Players.sourceObject = Just source
         }
 
 -- CR 608.2d: the CANDIDATES an ObjectRef.ChosenPermanents offers, out of its

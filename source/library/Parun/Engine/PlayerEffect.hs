@@ -80,6 +80,7 @@ import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastsCounted as CastsCounted
 import qualified Parun.Types.CausedAct as CausedAct
+import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAddition as CostAddition
 import qualified Parun.Types.CostAdjustments as CostAdjustments
@@ -206,7 +207,7 @@ inScopeWithin source reach pid controller gs scope = case scope of
   -- AnyPlayer includes the controller (Thalia's ruling: "including your own").
   -- CR 901.12c: a planar row's "you" is the planar team (Plane.readsYouAsTeam).
   PlayerScope.Related relation -> PlayerRelation.holds (Game.teams gs) (if any (\x -> Plane.readsYouAsTeam x gs) source then PlayerRelation.asPlanarTeam relation else relation) controller pid
-  PlayerScope.Superlative leading -> maybe False (List.elem pid) (leaders reach (Just controller) gs leading)
+  PlayerScope.Superlative leading -> maybe False (List.elem pid) (leaders source reach (Just controller) gs leading)
   PlayerScope.InRole role -> List.elem pid (Turn.roleHolders role gs)
   PlayerScope.NamedBySource which -> any (\oid -> Set.member pid (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which oid gs)) source
   PlayerScope.SourceOwner -> (source >>= \oid -> fmap Object.owner (Game.lookupObject oid gs)) == Just pid
@@ -239,10 +240,12 @@ applies pid controller gs affected =
 -- controller (CR 613.1b layer 2). A player controlling nothing still has a row, so on an empty board Damping
 -- Engine's strict lead names nobody rather than an arbitrary seat.
 -- data/scenarios/special-action/cr-801-11-damping-engine-*.json proves the range.
-leaders :: Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> GameState.GameState -> Superlative.Superlative -> Maybe [PlayerId.PlayerId]
-leaders reach perspective gs leading =
+-- A chosen number is @source@'s current choice (CR 608.2d), none without one.
+leaders :: Maybe ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> GameState.GameState -> Superlative.Superlative -> Maybe [PlayerId.PlayerId]
+leaders source reach perspective gs leading =
   let grants = Projection.controlGrants gs
-      compare' compared = Players.superlative (\oid -> Projection.controllerOfGiven grants oid gs) compared gs leading
+      chosen = Maybe.fromMaybe Map.empty (source >>= \oid -> Game.currentChoice Chosen.NumberBy oid gs)
+      compare' compared = Players.superlative (\oid -> Projection.controllerOfGiven grants oid gs) chosen compared gs leading
    in fmap compare' (Players.relatedAmong (Players.table reach gs) perspective gs (Superlative.among leading))
 
 -- The same scope as a SET rather than as a membership test -- CR 400.1's
@@ -264,7 +267,7 @@ leaders reach perspective gs leading =
 playersInScope :: Maybe ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> GameState.GameState -> PlayerScope.PlayerScope -> Maybe [PlayerId.PlayerId]
 playersInScope source reach perspective gs scope = case scope of
   PlayerScope.Related relation -> Players.relatedAmong (Players.table reach gs) perspective gs relation
-  PlayerScope.Superlative leading -> leaders reach perspective gs leading
+  PlayerScope.Superlative leading -> leaders source reach perspective gs leading
   PlayerScope.InRole role -> Just (filter (\x -> List.elem x (Turn.roleHolders role gs)) (Players.table reach gs))
   -- CR 508.5: Drana, the Last Bloodchief's "defending player" is the one it
   -- attacks. Proved by the scenario
@@ -3012,7 +3015,8 @@ zoneOwners pid ref gs =
           Players.ownerOf = fmap Object.owner . (\x -> Game.lookupObject x gs),
           Players.acquisitionOf = \x -> Game.acquisitionOf x gs,
           Players.roster = Game.stillPlaying gs,
-          Players.reaches = const True
+          Players.reaches = const True,
+          Players.sourceObject = Nothing
         }
       gs
       ref

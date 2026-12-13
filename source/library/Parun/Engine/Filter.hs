@@ -2477,6 +2477,9 @@ operandValue context view operand = case operand of
       -- Quantity (Ensnaring Bridge's EnclosingAmount); the same lint keeps this
       -- spelling out of card data.
       PlayerMeasure.CardsInHand -> Nothing
+      -- Unprinted: a comparison against the number you chose for the source,
+      -- which no Context carries; the same lint keeps it out of card data.
+      PlayerMeasure.ChosenNumber -> Nothing
   Operand.ChosenNumber -> toInteger <$> sourceChosenNumber context
 
 -- CR 208.1 / 202.3 / 122.1: the candidate's number `measured` relates thus to
