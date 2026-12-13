@@ -2579,7 +2579,6 @@ library
     Parun.MatchSpec
     Parun.MeldSpec
     Parun.MetaSpec
-    Parun.ModalDoubleFacedSpec
     Parun.ModalSpec
     Parun.MoveCounterSpec
     Parun.Mtgish

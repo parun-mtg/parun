@@ -150,7 +150,6 @@ import qualified Parun.MassEffectSpec
 import qualified Parun.MatchSpec
 import qualified Parun.MeldSpec
 import qualified Parun.MetaSpec
-import qualified Parun.ModalDoubleFacedSpec
 import qualified Parun.ModalSpec
 import qualified Parun.MoveCounterSpec
 import qualified Parun.MtgishSpec
@@ -437,7 +436,6 @@ spec s dataRoot reference corpus = do
   Parun.ManaSymbolSpec.spec s registry
   Parun.MassEffectSpec.spec s registry
   Parun.MeldSpec.spec s registry
-  Parun.ModalDoubleFacedSpec.spec s registry
   Parun.ModalSpec.spec s registry
   Parun.MoveCounterSpec.spec s registry
   Parun.MulliganSpec.spec s registry

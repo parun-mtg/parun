@@ -4958,7 +4958,7 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
               -- becomes a permanent is put onto the battlefield with the same face
               -- up that was face up on the stack" -- and Parun.Engine.Stack's
               -- permanent branch is what passes it, through
-              -- Parun.Engine.Card.enteringFace. Parun.ModalDoubleFacedSpec's
+              -- Parun.Engine.Card.enteringFace. data/scenarios/modal-double-faced's
               -- "casting the back face puts the artifact onto the battlefield"
               -- proves it for a modal card, and Parun.BattleSpec's "she may then
               -- cast it TRANSFORMED and FREE" for a transforming one.
