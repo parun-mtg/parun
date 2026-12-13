@@ -83,6 +83,8 @@ import qualified Parun.Types.Action as Action
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Activation as Activation
+import qualified Parun.Types.Announced as Announced
+import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.Answer as Answer
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
@@ -131,6 +133,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.GuessAnswer as GuessAnswer
 import qualified Parun.Types.KeywordsAre as KeywordsAre
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.LifeIs as LifeIs
@@ -1817,33 +1820,40 @@ untouched before after =
 -- stopping at the first move or Prompt view, which waits for a prompt other
 -- than priority.
 runLeadingChecks :: When.When -> GameState.GameState -> Run ()
-runLeadingChecks key gs = takeLeadingChecks (not . readsPrompt) key gs Nothing
+runLeadingChecks key gs = takeLeadingChecks (const (not . readsPrompt)) key gs Nothing False
 
 -- | At a prompt other than priority, the Prompt views at the head of the
 -- decider's queue (the active player's, for a prompt nobody decides), read
--- against it; every other check waits for priority.
+-- against it, and a Witnessed view behind one: what the seat was shown before
+-- deciding (Liar's Pendulum's announced guess). Every other check waits for
+-- priority.
 runPromptChecks :: GameState.GameState -> Maybe Label.Label -> Prompt.Type.Prompt r -> Run ()
 runPromptChecks gs decider prompt = do
   key <- deciderKey gs decider
-  takeLeadingChecks readsPrompt key gs (Just (MkAskedPrompt prompt))
+  takeLeadingChecks (\behind check -> readsPrompt check || (behind && readsView View.Witnessed check)) key gs (Just (MkAskedPrompt prompt)) False
 
 readsPrompt :: Check.Check -> Bool
-readsPrompt check = case check of
-  Check.View viewIs -> ViewIs.view viewIs == View.Prompt
+readsPrompt = readsView View.Prompt
+
+readsView :: View.View -> Check.Check -> Bool
+readsView view check = case check of
+  Check.View viewIs -> ViewIs.view viewIs == view
   _ -> False
 
-takeLeadingChecks :: (Check.Check -> Bool) -> When.When -> GameState.GameState -> Maybe AskedPrompt -> Run ()
-takeLeadingChecks taken key gs asked = do
+-- | The checks at the head of `key`'s queue that `taken` admits, told whether a
+-- Prompt view was taken ahead of each.
+takeLeadingChecks :: (Bool -> Check.Check -> Bool) -> When.When -> GameState.GameState -> Maybe AskedPrompt -> Bool -> Run ()
+takeLeadingChecks taken key gs asked behind = do
   entries <- queueAt key
   case Seq.lookup 0 entries of
     Just timed
       | Entry.Expect check <- Timed.entry timed,
-        taken check -> case Timed.source timed of
+        taken behind check -> case Timed.source timed of
           Just ref -> failWith (Failure.MkUnexpectedQualifier key (Text.pack "check") ref)
           Nothing -> do
             expect (Just key) gs asked check
             popAt key 0
-            takeLeadingChecks taken key gs asked
+            takeLeadingChecks taken key gs asked (behind || readsPrompt check)
     _ -> pure ()
 
 -- | The prompt a check runs at, for a Prompt view to read.
@@ -2782,6 +2792,11 @@ renderView gs asked viewIs =
                 -- <subtype>", then "<player> revealed <subtype>".
                 GameEvent.ChoseSecretly c -> secretly " secretly chose " (ChoseSecretly.choice c)
                 GameEvent.ChoiceRevealed c -> secretly " revealed " c
+                -- CR 608.2d: "<guesser> guessed yes" (or "no"), Liar's
+                -- Pendulum's guess as its controller hears it.
+                GameEvent.Announced Announced.MkAnnounced {Announced.player = guesser, Announced.choice = AnnouncedChoice.MkGuess answer} -> do
+                  who <- labelOf guesser
+                  pure [Label.unwrap who <> Text.pack (case answer of GuessAnswer.Holds -> " guessed yes"; GuessAnswer.DoesNotHold -> " guessed no")]
                 _ -> pure []
           texts (concat <$> mapM shown (filter (\logged -> Visibility.witnessed pid logged == Visibility.Type.Visible) turnEvents))
 

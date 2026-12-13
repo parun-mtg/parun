@@ -13,6 +13,7 @@ import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.GuessAnswer as GuessAnswer
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.PlayerId as PlayerId
@@ -32,5 +33,6 @@ spec s = Spec.describe s "Parun.Codec.AnnouncedChoice" $ do
   Spec.it s "Name" $ codec (AnnouncedChoice.MkName (CardName.MkCardName (Text.pack "Shock"))) " {\"type\":\"Name\",\"value\":\"Shock\"} "
   Spec.it s "Card" $ codec (AnnouncedChoice.MkCard (ObjectId.MkObjectId 7)) " {\"type\":\"Card\",\"value\":7} "
   Spec.it s "Player" $ codec (AnnouncedChoice.MkPlayer (PlayerId.MkPlayerId 1)) " {\"type\":\"Player\",\"value\":1} "
+  Spec.it s "Guess" $ codec (AnnouncedChoice.MkGuess GuessAnswer.DoesNotHold) " {\"type\":\"Guess\",\"value\":\"DoesNotHold\"} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s AnnouncedChoice.codec

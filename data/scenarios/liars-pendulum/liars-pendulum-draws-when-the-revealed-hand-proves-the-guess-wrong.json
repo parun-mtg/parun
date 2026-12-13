@@ -143,6 +143,7 @@
       "check": {
         "View": {
           "is": [
+            "bob guessed no",
             "Hill Giant",
             "Grizzly Bears"
           ],

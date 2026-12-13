@@ -189,7 +189,8 @@ subdirectory named for that spec.
   `Prompt` (the next prompt other than priority at the check's key, as
   `{ "kind": "RollDie", "offer": { "sides": 20 } }`: its offer is the line
   protocol's (`Parun.Scenario.PromptOffer`), objects named as below; checks
-  behind it wait for that prompt, and it never reads `final`),
+  behind it wait for that prompt, a `Witnessed` view directly behind it read
+  at the prompt itself, and it never reads `final`),
   `AttachedTo` and `Controller` (of an `object`), `Result`, `ActivePlayer`,
   `Priority`, `Zone` (a `player`'s `zone`, in order), `Colors`, `ManaPool`
   (a `player`'s), `Daytime` (`null` before either), `Speed` (a `player`'s,
@@ -213,7 +214,8 @@ subdirectory named for that spec.
   audience held the player, CR 701.20e and CR 724.4; and each ballot it showed
   them, CR 701.38a, as `"alice voted Hill Giant"` -- an object by its name as
   voted for, a word bare -- with a secret vote's reveal one such entry per
-  ballot, in voting order); an object is named as the
+  ballot, in voting order; and each guess announced, CR 608.2d, as `"bob
+  guessed yes"` or `"bob guessed no"`); an object is named as the
   runner's messages name it, by label while it keeps one, and an ability on
   the stack as `"trigger of $source"` or `"ability of $source"`. A seat is
   named bare: `"player": "alice"`.

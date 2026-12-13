@@ -142,7 +142,7 @@
     {
       "check": {
         "View": {
-          "is": [],
+          "is": ["bob guessed no"],
           "of": "Witnessed",
           "player": "bob"
         }

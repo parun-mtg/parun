@@ -1117,6 +1117,8 @@ library
     Parun.Codec.GraveyardOrderSpec
     Parun.Codec.Grouping
     Parun.Codec.Guess
+    Parun.Codec.GuessAnswer
+    Parun.Codec.GuessAnswerSpec
     Parun.Codec.GuessOver
     Parun.Codec.GuessOverSpec
     Parun.Codec.GuessSpec

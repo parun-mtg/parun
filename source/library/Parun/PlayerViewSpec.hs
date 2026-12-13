@@ -705,6 +705,20 @@ spec s registry = Spec.describe s "PlayerView" $ do
         gs = S.runPure S.identityAnswer (primedMain staged) (S.cast S.alice spell >> Engine.priorityLoop)
         told = filter (Text.isInfixOf (Text.pack "chooses")) (loggedFor S.bob gs)
     Spec.assertEqWith s "bob's log names him" told [Text.pack "Player 1 chooses you for Fateful Handoff."]
+  -- CR 608.2d: bob's guess for alice's Liar's Pendulum is told in alice's log.
+  Spec.it s "CR 608.2d a guess is in every seat's log" $ do
+    pendulum <- S.printingOf s registry "Liar's Pendulum"
+    card <- S.cardOf s registry "Liar's Pendulum"
+    island <- S.printingOf s registry "Island"
+    ability <- maybe (Spec.assertFailure s "Liar's Pendulum has no activated ability") pure (Maybe.listToMaybe (concatMap Face.activatedAbilities (NonEmpty.toList (Card.faces card))))
+    let (source, placed) = S.addPermanent pendulum S.alice (S.landsFor island S.alice 2 (Setup.emptyGame S.bothPlayers))
+        answer :: Prompt.Prompt r -> r
+        answer p = case p of
+          Prompt.ChooseCardName {} -> CardName.MkCardName (Text.pack "Hill Giant")
+          _ -> aimedAt (== Recipient.ToPlayer S.bob) p
+        gs = S.runPure answer (primedMain placed) (Activate.activateAbility S.alice source ability >> Engine.priorityLoop)
+        told = filter (Text.isInfixOf (Text.pack "guesses")) (loggedFor S.alice gs)
+    Spec.assertEqWith s "alice's log names bob's guess" told [Text.pack "Player 2 guesses yes for Liar's Pendulum."]
   Spec.it s "CR 608.2d a card name chosen as a spell resolves is in every seat's log" $ do
     ban <- S.printingOf s registry "Conjurer's Ban"
     plains <- S.printingOf s registry "Plains"

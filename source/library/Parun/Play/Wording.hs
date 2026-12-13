@@ -81,6 +81,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FacedDilemma as FacedDilemma
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.GuessAnswer as GuessAnswer
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
@@ -668,6 +669,8 @@ event naming reader view logged =
         AnnouncedChoice.MkName named' -> CardName.unwrap named'
         AnnouncedChoice.MkCard card -> name card
         AnnouncedChoice.MkPlayer pid -> objective naming reader pid
+        AnnouncedChoice.MkGuess GuessAnswer.Holds -> Text.pack "yes"
+        AnnouncedChoice.MkGuess GuessAnswer.DoesNotHold -> Text.pack "no"
       less a b = if a > b then a - b else 0
       by actors one many object =
         let names = fmap name (Set.toList actors)
@@ -785,7 +788,11 @@ event naming reader view logged =
         GameEvent.VotesRevealed ballots -> said [Text.pack "The votes are revealed:", listing (fmap ballot (Foldable.toList ballots))]
         GameEvent.ChoseSecretly c -> said [subject naming reader (SecretChoice.player (ChoseSecretly.choice c)), Text.pack "secretly", conjugated reader (SecretChoice.player (ChoseSecretly.choice c)) "chooses", Subtype.subtypeWord (SecretChoice.subtype (ChoseSecretly.choice c))]
         GameEvent.ChoiceRevealed c -> said [acts naming reader (SecretChoice.player c) "reveals the chosen", Subtype.subtypeWord (SecretChoice.subtype c)]
-        GameEvent.Announced a -> said [acts naming reader (Announced.player a) "chooses", announcement (Announced.choice a), Text.pack "for", name (Announced.object a)]
+        GameEvent.Announced a ->
+          let verb = case Announced.choice a of
+                AnnouncedChoice.MkGuess {} -> "guesses"
+                _ -> "chooses"
+           in said [acts naming reader (Announced.player a) verb, announcement (Announced.choice a), Text.pack "for", name (Announced.object a)]
         GameEvent.AbilityCountered c -> said [name (Countering.countered c), Text.pack "is countered"]
         GameEvent.CountersPut c -> said [acts naming reader (CountersPlaced.putter c) "puts", counters (less (CountersPlaced.after c) (CountersPlaced.before c)) (CountersPlaced.kind c), Text.pack "on", name (CountersPlaced.object c)]
         GameEvent.PlayerCountersPut c -> said [acts naming reader (PlayerCountersPlaced.putter c) "puts", count (less (PlayerCountersPlaced.after c) (PlayerCountersPlaced.before c)) (Char.toLower <$> show (PlayerCountersPlaced.kind c) <> " counter"), Text.pack "on", if PlayerCountersPlaced.player c == PlayerCountersPlaced.putter c && reader == Just (PlayerCountersPlaced.putter c) then Text.pack "yourself" else objective naming reader (PlayerCountersPlaced.player c)]

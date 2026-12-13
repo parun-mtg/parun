@@ -31,6 +31,7 @@ import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Discover as Discover
 import qualified Parun.Engine.EntryRestriction as EntryRestriction
+import qualified Parun.Engine.Event.Choice as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Library as Event
@@ -65,6 +66,7 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.ActiveCopyCast as ActiveCopyCast
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Again as Again
+import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.Ante as Ante
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.AnyNumberMatching as AnyNumberMatching
@@ -1797,9 +1799,11 @@ lookAt resolving source controller legal chosen (LookAt.MkLookAt ref slot looker
 -- CR 608.2c: Parun.Types.Guess. The cards are named first and bound -- Master
 -- of Predicaments' "choose a card in your hand" is the subject's CR 608.2d
 -- question, asked through askingObjects like Reveal's -- then the guesser is
--- asked with the proposition alone, CR 400.2 keeping the cards from them, and
--- the truth is read off the cards once the answer is in: GuessOver.AnyCard holds
--- when any matches, so Liar's Pendulum's guess over an empty hand is still made.
+-- asked with the proposition alone, CR 400.2 keeping the cards from them. The
+-- answer is announced (CR 608.2d), so Liar's Pendulum's controller decides
+-- whether to reveal knowing it, and the truth is read off the cards once the
+-- answer is in: GuessOver.AnyCard holds when any matches, so Liar's Pendulum's
+-- guess over an empty hand is still made.
 -- Under GuessOver.TheCard, no card, or several, is no guess (CR 609.3), so
 -- `right` is cleared and neither "guessed right" nor "guessed wrong" holds:
 -- bindAmountSlot writes the source too, where an earlier resolution's outcome (a
@@ -1819,6 +1823,7 @@ guess resolving source controller legal chosen (Guess.MkGuess subject over slot 
       Foldable.for_ asked $ \pid -> do
         before <- State.get
         answer <- Game.choose (Prompt.ChooseGuess (Decide.deciderFor pid before) pid source proposition)
+        Event.announce pid source [AnnouncedChoice.MkGuess answer]
         gs <- State.get
         let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
             matching = any (\view -> Filter.matches context view proposition) . Slots.effectViewOf resolving source legal gs
