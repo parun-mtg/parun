@@ -5,6 +5,7 @@ module Parun.Codec.AnnouncedChoice where
 import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.CardType as CardType
 import qualified Parun.Codec.Color as Color
+import qualified Parun.Codec.GuessAnswer as GuessAnswer
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.Parity as Parity
 import qualified Parun.Codec.PlayerId as PlayerId
@@ -28,7 +29,8 @@ codec =
       Arm.payload "Word" Common.text AnnouncedChoice.MkWord (\x -> case x of AnnouncedChoice.MkWord y -> Just y; _ -> Nothing),
       Arm.payload "Name" CardName.codec AnnouncedChoice.MkName (\x -> case x of AnnouncedChoice.MkName y -> Just y; _ -> Nothing),
       Arm.payload "Card" ObjectId.codec AnnouncedChoice.MkCard (\x -> case x of AnnouncedChoice.MkCard y -> Just y; _ -> Nothing),
-      Arm.payload "Player" PlayerId.codec AnnouncedChoice.MkPlayer (\x -> case x of AnnouncedChoice.MkPlayer y -> Just y; _ -> Nothing)
+      Arm.payload "Player" PlayerId.codec AnnouncedChoice.MkPlayer (\x -> case x of AnnouncedChoice.MkPlayer y -> Just y; _ -> Nothing),
+      Arm.payload "Guess" GuessAnswer.codec AnnouncedChoice.MkGuess (\x -> case x of AnnouncedChoice.MkGuess y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: AnnouncedChoice.AnnouncedChoice -> String
@@ -43,3 +45,4 @@ tagOf x = case x of
   AnnouncedChoice.MkName {} -> "Name"
   AnnouncedChoice.MkCard {} -> "Card"
   AnnouncedChoice.MkPlayer {} -> "Player"
+  AnnouncedChoice.MkGuess {} -> "Guess"

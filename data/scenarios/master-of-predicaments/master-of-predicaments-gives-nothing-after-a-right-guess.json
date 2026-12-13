@@ -131,7 +131,7 @@
         "View": {
           "of": "Witnessed",
           "player": "bob",
-          "is": []
+          "is": ["bob guessed yes"]
         }
       }
     }

@@ -47,7 +47,7 @@ data View
     OwnershipChanges
   | -- | CR 400.2 / 724.4: the seats that may see an object's face, in turn order.
     Seers
-  | -- | CR 701.20a / 701.20e: this turn's cards a player was shown, by name, in order.
+  | -- | CR 701.20a / 701.20e / 608.2d: what a player was shown this turn, in order.
     Witnessed
   | -- | CR 702.179b: a player's speed, null for a player who has none.
     Speed

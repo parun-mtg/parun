@@ -3792,6 +3792,8 @@ effectIsImpossible asked resolving source controller legal gs effect =
                 Just n | n > 0 -> n > List.genericLength (Game.cardsIn Zone.Library pid gs)
                 _ -> False
            in not (null millers) && all beyondLibrary millers
+        -- A hand sweep over an empty hand may still be revealed:
+        -- docs/decisions/whether-a-player-may-reveal-an-empty-hand.md.
         Effect.Reveal (Reveal.MkReveal ref _ _) -> choosesFromNothing ref
         Effect.FromOutsideTheGame {} -> False
         Effect.ExileThisSpell {} -> False
