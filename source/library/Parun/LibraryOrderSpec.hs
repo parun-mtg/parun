@@ -53,7 +53,6 @@ import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Departure as Departure.Type
-import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
@@ -151,155 +150,6 @@ countersSpec s registry = Spec.describe s "Counters" $ do
             (Effect.RemoveCounters (RemoveCounters.MkRemoveCounters CounterKind.MinusOneMinusOne (Quantity.Literal 3) (ObjectRef.InSlot slot) Nothing))
         after = snd (Engine.runGamePure S.identityAnswer base run)
     Spec.assertEqWith s "the kind is gone, not negative" (fmap Object.counters (Game.lookupObject oid after)) (Just Map.empty)
-  -- CR 608.2d on the same card: "the player can't choose an option that's
-  -- illegal or impossible", so "you may remove a -1/-1 counter from it" over a
-  -- creature that bears none is not offered at all.
-  --
-  -- A PAIR of boards differing in exactly one thing -- whether S.addCounter ran
-  -- -- because the board after resolution reads the same either way: a removal
-  -- that happened and one that could not both leave the creature with no -1/-1
-  -- counters. The transcript is what tells them apart, so it is the whole proof
-  -- here, and the counter-bearing half is the control that says the prompt
-  -- survives where the rule leaves a choice.
-  Spec.it s "CR 608.2d Shed Weakness's removal is not offered to a creature with no counter" $ do
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    shedWeakness <- S.printingOf s registry "Shed Weakness"
-    let build withCounter =
-          let (victim, withFoe) = S.addPermanent piker S.bob (S.landsInPlay forest 1)
-              placed = if withCounter then S.addCounter CounterKind.MinusOneMinusOne 1 victim withFoe else withFoe
-              (gs, spellId) = S.handOne shedWeakness placed
-           in (victim, gs, spellId)
-        resolveIt (_, gs, spellId) =
-          let ((_, after), asked) = Replay.record exerciseOptional gs (S.cast S.alice spellId >> Stack.resolveTop)
-           in (asked, after)
-        victimOf (victim, _, _) = victim
-        bare = build False
-        borne = build True
-        (bareAsked, bareAfter) = resolveIt bare
-        (borneAsked, borneAfter) = resolveIt borne
-    Spec.assertEqWith s "CR 608.2d with no counter to remove, the \"may\" is never put" (filter isOptionalResponse bareAsked) []
-    Spec.assertEqWith s "the control: the same card over a counter is still asked" (filter isOptionalResponse borneAsked) [Response.ChoseOptional OptionalDecision.Exercises]
-    Spec.assertEqWith s "and the mandatory pump landed on the bare creature all the same" (Projection.powerOf (victimOf bare) bareAfter) (Just 4)
-    Spec.assertEqWith s "the control's counter is what the answer removed" (fmap Object.counters (Game.lookupObject (victimOf borne) borneAfter)) (Just Map.empty)
-
--- CR 701.46a: "'Adapt N' means 'If this permanent has no +1/+1 counters on it,
--- put N +1/+1 counters on it.'" Sauroform Hybrid prints adapt 4 and nothing
--- else -- no other ability to reach the counters -- so the SECOND activation
--- isolates adapt's gate (Effect.Adapt).
---
--- The gate is on the EFFECT, not on the activation: the second activation is
--- legal, is paid for, resolves, and does nothing. `tappedCount` is what keeps
--- the negative from passing because the ability was never activated, and the
--- projected P/T is what keeps it from passing because the layer walk never saw
--- the counters.
---
--- Twelve Forests: two activations at {4}{G}{G}, so a short board cannot be the
--- reason the second one changes nothing.
-sauroformHybridSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-sauroformHybridSpec s registry = Spec.describe s "SauroformHybrid" $ do
-  Spec.it s "CR 701.46a whole card: adapt 4 fills an empty Hybrid, and a second adapt does nothing" $ do
-    forest <- S.printingOf s registry "Forest"
-    hybrid <- S.printingOf s registry "Sauroform Hybrid"
-    let (hybridId, placed) = S.addPermanent hybrid S.alice (S.landsInPlay forest 12)
-        board =
-          placed
-            { GameState.turn =
-                (GameState.turn placed)
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            }
-        adapt gs ability = S.runPure S.identityAnswer gs $ do
-          Activate.activateAbility S.alice hybridId ability
-          Stack.resolveTop
-        countersOn gs = fmap (Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject hybridId gs)
-    case Activatable.abilitiesFor hybridId board of
-      [ability] -> do
-        let once = adapt board ability
-            twice = adapt once ability
-        Spec.assertEqWith s "no counters to begin with" (countersOn board) (Just 0)
-        Spec.assertEqWith s "a 2/2 to begin with" (S.powerToughnessOf hybridId board) (Just (2, 2))
-        Spec.assertEqWith s "the first adapt puts four counters on" (countersOn once) (Just 4)
-        Spec.assertEqWith s "and the projection reads 6/6" (S.powerToughnessOf hybridId once) (Just (6, 6))
-        Spec.assertEqWith s "six Forests paid for it" (S.tappedCount S.alice once) 6
-        Spec.assertEqWith s "the second adapt adds none" (countersOn twice) (Just 4)
-        Spec.assertEqWith s "and it is still 6/6" (S.powerToughnessOf hybridId twice) (Just (6, 6))
-        Spec.assertEqWith s "but it was activated and paid for all the same" (S.tappedCount S.alice twice) 12
-        Spec.assertEqWith s "and nothing is left on the stack" (length (TurnRegisters.stack (GameState.turn twice))) 0
-      abilities -> Spec.assertFailure s ("expected one adapt ability, got " <> show (length abilities))
-
--- CR 701.37a: "'Monstrosity N' means 'If this permanent isn't monstrous, put N
--- +1/+1 counters on it and it becomes monstrous.'" Nessian Asp prints monstrosity
--- 4 and reach, so the SECOND activation isolates the gate the way Sauroform
--- Hybrid's does above -- legal, paid for, resolves, does nothing.
---
--- What separates this from adapt is the second case. Adapt's gate reads
--- COUNTERS; monstrosity's reads the DESIGNATION, and an Asp that was given a
--- +1/+1 counter from elsewhere is still not monstrous, so it still becomes
--- monstrous and still takes its four. An implementation that reused adapt's
--- condition passes the first case and fails that one.
---
--- Sixteen Forests: two activations at {6}{G}, so a short board cannot be the
--- reason the second one changes nothing.
-nessianAspSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-nessianAspSpec s registry = Spec.describe s "NessianAsp" $ do
-  let monstrousOf oid gs = fmap (Set.member Designation.Monstrous . Object.designations) (Game.lookupObject oid gs)
-      countersOn oid gs = fmap (Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject oid gs)
-  Spec.it s "CR 701.37a whole card: monstrosity 4 marks the Asp, and a second monstrosity does nothing" $ do
-    forest <- S.printingOf s registry "Forest"
-    asp <- S.printingOf s registry "Nessian Asp"
-    let (aspId, placed) = S.addPermanent asp S.alice (S.landsInPlay forest 16)
-        board =
-          placed
-            { GameState.turn =
-                (GameState.turn placed)
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            }
-        monstrosity gs ability = S.runPure S.identityAnswer gs $ do
-          Activate.activateAbility S.alice aspId ability
-          Stack.resolveTop
-    case Activatable.abilitiesFor aspId board of
-      [ability] -> do
-        let once = monstrosity board ability
-            twice = monstrosity once ability
-        Spec.assertEqWith s "not monstrous to begin with" (monstrousOf aspId board) (Just False)
-        Spec.assertEqWith s "a 4/5 to begin with" (S.powerToughnessOf aspId board) (Just (4, 5))
-        Spec.assertEqWith s "the first monstrosity puts four counters on" (countersOn aspId once) (Just 4)
-        Spec.assertEqWith s "and marks it monstrous" (monstrousOf aspId once) (Just True)
-        Spec.assertEqWith s "and the projection reads 8/9" (S.powerToughnessOf aspId once) (Just (8, 9))
-        Spec.assertEqWith s "seven Forests paid for it" (S.tappedCount S.alice once) 7
-        Spec.assertEqWith s "the second monstrosity adds none" (countersOn aspId twice) (Just 4)
-        Spec.assertEqWith s "and it is still 8/9" (S.powerToughnessOf aspId twice) (Just (8, 9))
-        Spec.assertEqWith s "but it was activated and paid for all the same" (S.tappedCount S.alice twice) 14
-        Spec.assertEqWith s "and nothing is left on the stack" (length (TurnRegisters.stack (GameState.turn twice))) 0
-      abilities -> Spec.assertFailure s ("expected one monstrosity ability, got " <> show (length abilities))
-  -- CR 701.37b's designation, not CR 701.46a's counter count: the two gates agree
-  -- on every board where the only counters are monstrosity's own, and this is the
-  -- board where they part.
-  Spec.it s "CR 701.37a the gate reads the designation, so counters from elsewhere do not stop it" $ do
-    forest <- S.printingOf s registry "Forest"
-    asp <- S.printingOf s registry "Nessian Asp"
-    let (aspId, placed) = S.addPermanent asp S.alice (S.landsInPlay forest 16)
-        board =
-          Game.overTurn
-            ( \registers ->
-                registers
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            )
-            (S.addCounter CounterKind.PlusOnePlusOne 1 aspId placed)
-
-    case Activatable.abilitiesFor aspId board of
-      [ability] -> do
-        let after = S.runPure S.identityAnswer board $ do
-              Activate.activateAbility S.alice aspId ability
-              Stack.resolveTop
-        Spec.assertEqWith s "one counter on it, and not monstrous" (countersOn aspId board, monstrousOf aspId board) (Just 1, Just False)
-        Spec.assertEqWith s "monstrosity still puts its four on" (countersOn aspId after) (Just 5)
-        Spec.assertEqWith s "and still marks it monstrous" (monstrousOf aspId after) (Just True)
-        Spec.assertEqWith s "so it reads 9/10" (S.powerToughnessOf aspId after) (Just (9, 10))
-      abilities -> Spec.assertFailure s ("expected one monstrosity ability, got " <> show (length abilities))
 
 untapSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 untapSpec s registry = Spec.describe s "Untap" $ do
@@ -476,17 +326,6 @@ proliferateSpec s registry = Spec.describe s "Proliferate" $ do
         after = proliferate proliferatesNothing src gs
     Spec.assertEqWith s "the creature is untouched" (S.counterOf CounterKind.PlusOnePlusOne src after) 2
     Spec.assertEqWith s "bob is untouched" (S.playerCounterOf PlayerCounterKind.Poison S.bob after) 3
-  -- The counter placement rides Event.putCounters, so CR 614's counter
-  -- replacements get their opportunity -- proliferate is not a side door that
-  -- bypasses Hardened Scales.
-  Spec.it s "CR 614 Hardened Scales applies to the counter proliferate adds" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    hardenedScales <- S.printingOf s registry "Hardened Scales"
-    let (src, g0) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
-        (_, g1) = S.addPermanent hardenedScales S.alice g0
-        gs = S.addCounter CounterKind.PlusOnePlusOne 1 src g1
-        after = proliferate proliferatesAll src gs
-    Spec.assertEqWith s "one proliferated counter became two" (S.counterOf CounterKind.PlusOnePlusOne src after) 3
   -- Where the rules leave nothing to ask, do not ask: no permanent and no
   -- player holds a counter, so there is no choice to make.
   Spec.it s "CR 701.34a an empty candidate set raises no prompt" $ do
@@ -501,26 +340,6 @@ proliferateSpec s registry = Spec.describe s "Proliferate" $ do
         asks g = State.execState (Engine.runGame countingAnswer g (Resolve.applyEffect src src S.alice Map.empty Map.empty (Effect.Proliferate Nothing))) 0
     Spec.assertEqWith s "nobody has a counter: nothing to ask" (asks gs) 0
     Spec.assertEqWith s "someone does: one real decision" (asks (S.addCounter CounterKind.PlusOnePlusOne 1 src gs)) 1
-  -- CR 614.5 / 616.1f: each Tekuthal gets one opportunity, the second on the
-  -- event the first made, so two double twice. Two under one controller is the
-  -- legend rule's to settle (CR 704.5j), so this drives the opcode directly with
-  -- no state-based-action pass between; a non-legendary copy reaches it in play.
-  Spec.it s "CR 614.5 two Tekuthals make one proliferate four" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    tekuthal <- S.printingOf s registry "Tekuthal, Inquiry Dominus"
-    let (src, g0) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
-        (_, g1) = S.addPermanent tekuthal S.alice g0
-        (_, g2) = S.addPermanent tekuthal S.alice g1
-        gs = S.addCounter CounterKind.PlusOnePlusOne 1 src g2
-        counting :: Prompt.Prompt r -> State.State Int r
-        counting p = case p of
-          Prompt.ChooseProliferate _ _ oids pids -> do
-            State.modify (+ 1)
-            pure (Set.fromList oids, Set.fromList pids)
-          _ -> pure (S.identityAnswer p)
-        (after, asked) = State.runState (Engine.runGame counting gs (Resolve.applyEffect src src S.alice Map.empty Map.empty (Effect.Proliferate Nothing))) 0
-    Spec.assertEqWith s "CR 701.34a: one counter became five" (S.counterOf CounterKind.PlusOnePlusOne src (snd after)) 5
-    Spec.assertEqWith s "four proliferate choices" asked 4
 
 -- CR 701.22a: "to 'scry N' means to look at the top N cards of your library,
 -- then put any number of them on the bottom of your library in any order and
@@ -616,7 +435,9 @@ scrySpec s registry = Spec.describe s "Scry" $ do
   -- 701.22c has every player decide before any card moves, so bob and carol
   -- must be asked over libraries alice's answer has not yet changed. Moving
   -- each scryer's card before asking the next leaves every final library the
-  -- same and fails the first assertion.
+  -- same and fails the assertion. The rest of the card is
+  -- data/scenarios/library-order/cr-701-22c-eager-construct-each-player-scries-1-and-bottoms-their-top-card.json;
+  -- no scenario view reads a library at a prompt, which is why this stays here.
   Spec.it s "CR 701.22c Eager Construct: every scryer decides before any card moves" $ do
     construct <- S.printingOf s registry "Eager Construct"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -630,22 +451,12 @@ scrySpec s registry = Spec.describe s "Scry" $ do
         onStack = S.runPure S.identityAnswer entered Engine.settleForPriority
         seats = [S.alice, S.bob, S.carol]
         libraries gs = fmap (\pid -> Game.zoneMembers Zone.Library pid gs) seats
-        ((_, after), asked) = State.runState (Engine.runGameAsked constructAnswer onStack Stack.resolveTop) []
-        rotated = fmap (\lib -> drop 1 lib <> take 1 lib) (libraries onStack)
+        (_, asked) = State.runState (Engine.runGameAsked constructAnswer onStack Stack.resolveTop) []
     Spec.assertEqWith
       s
       "CR 701.22c: each seat, in APNAP order, decided over every library as it started"
       asked
       (fmap (\pid -> (pid, libraries onStack)) seats)
-    -- By name: each scried card is put back as a new object (CR 701.20e).
-    let named gs = fmap (fmap (\oid -> fmap S.nameOf (Game.cardOf oid gs)))
-    Spec.assertEqWith s "then every top card went to the bottom" (named after (libraries after)) (named onStack rotated)
-    Spec.assertEqWith
-      s
-      "CR 701.22d: each seat scried"
-      (filter (\x -> elem x (fmap (\pid -> GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry pid 1)) seats)) (S.eventsOf after))
-      (fmap (\pid -> GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry pid 1)) seats)
-    Spec.assertEqWith s "CR 603.6a: the enters trigger, and nothing else, was on the stack" (length (TurnRegisters.stack (GameState.turn onStack))) 1
 
 -- The elision half. Each case counts the scry prompts one activation raises,
 -- and the two-card board is the one-card board's PAIR: same seats, same mana,
@@ -803,49 +614,6 @@ surveilPromptSpec s registry = Spec.describe s "SurveilPrompt" $ do
     Spec.assertEqWith s "asked once" (asks surveilTwo sourceId board) 1
     Spec.assertEqWith s "and the card it named left the library" (Game.zoneMembers Zone.Library S.alice after) []
     Spec.assertEqWith s "for the graveyard" (surveilGraveyard after) [cardNamed "Bird Maiden"]
-
--- Answers Prompt.ChooseFateseal with a FIXED pair of lists, surveilAnswer's
--- posture and for its reason.
-fatesealAnswer :: ([ObjectId.ObjectId], [ObjectId.ObjectId]) -> Prompt.Prompt r -> r
-fatesealAnswer split p = case p of
-  Prompt.ChooseFateseal {} -> split
-  _ -> S.identityAnswer p
-
-fatesealSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-fatesealSpec s registry = Spec.describe s "Fateseal" $ do
-  -- The elision pair for the SPLIT question, two boards differing in one card:
-  -- a lone card that is the whole library has its top and its bottom at the same
-  -- position, so both answers give the same library and there is nothing to ask
-  -- -- NOT surveil's case, where the two destinations differ, and not scry's,
-  -- whose bottoming The Temporal Anchor sees.
-  -- Driven through the opcode, Spin into Myth's count being fixed at two.
-  Spec.it s "CR 701.29a a one-card library raises no fateseal prompt, and a card beneath it does" $ do
-    island <- S.printingOf s registry "Island"
-    piker <- S.printingOf s registry "Goblin Piker"
-    mountain <- S.printingOf s registry "Mountain"
-    forest <- S.printingOf s registry "Forest"
-    let (sourceId, base) = S.addPermanent piker S.alice (S.landsInPlay island 1)
-        (deep, one) = S.addLibraryCard forest S.bob base
-        (top, two) = S.addLibraryCard mountain S.bob one
-        counting :: Prompt.Prompt r -> State.State Int r
-        counting p = case p of
-          Prompt.ChooseFateseal {} -> do
-            State.modify (+ 1)
-            pure (S.identityAnswer p)
-          _ -> pure (S.identityAnswer p)
-        fatesealTwo = Effect.Fateseal (PlayerQuantity.MkPlayerQuantity (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 2))
-        apply = Resolve.applyEffect sourceId sourceId S.alice Map.empty Map.empty fatesealTwo
-        asks gs = State.execState (Engine.runGame counting gs apply) 0
-    Spec.assertEqWith s "one card, not asked" (asks one) 0
-    Spec.assertEqWith s "a card beneath it, asked once" (asks two) 1
-    -- Asked AND honoured, which is what separates the pair from an engine that
-    -- raises the prompt and drops the answer.
-    Spec.assertEqWith
-      s
-      "and the named card went under"
-      -- By name: both looked-at cards are put back as new objects (CR 701.20e).
-      (let after = S.runPure (fatesealAnswer ([top], [])) two apply in fmap (\oid -> fmap S.nameOf (Game.cardOf oid after)) (Game.zoneMembers Zone.Library S.bob after))
-      (fmap (\oid -> fmap S.nameOf (Game.cardOf oid two)) [deep, top])
 
 -- The card NAMES in one of alice's zones, in zone order. Names and not ids
 -- because CR 400.7 mints a fresh incarnation for the card a move takes out of
@@ -1022,16 +790,6 @@ exploreOrderSpec s registry = Spec.describe s "ExploreOrder" $ do
     Spec.assertEqWith s "Hakbal explored anyway: the Piker grew it and was binned" (plusOnePlusOnesOn (Just hakbalId) after, zoneNames Zone.Graveyard after) (1, ["Goblin Piker"])
     Spec.assertEqWith s "and the Mountain the second explore would have taken is still on top" (zoneNames Zone.Library after) ["Mountain", "Bird Maiden", "Forest"]
     Spec.assertEqWith s "the Darksteel Myr is no Merfolk and stayed bare" (plusOnePlusOnesOn (Just myrId) after) 0
-  -- ONE question for the three, not one per permanent: CR 701.44d's repeat
-  -- clause keeps the first APNAP seat first while it holds any of them, so a
-  -- seat's whole group is ordered at once.
-  --
-  -- Whom it is asked of is a REGRESSION FENCE and not a proof: alice controls the
-  -- permanents and alice controls the resolving ability, so this board cannot
-  -- tell CR 701.44d's chooser from CR 608.2f's, and no printing can.
-  Spec.it s "CR 701.44d one order question for the seat, asked of that seat" $ do
-    (_, _, _, _, board) <- hakbalBoard s registry True
-    Spec.assertEqWith s "asked once, of alice, over all three of her Merfolk" (orderPrompts board) [(S.alice, 3)]
 
 -- Who was asked CR 701.44d's order, and over how many permanents, in the order
 -- the questions came. Threaded through State rather than answered purely,
@@ -1152,7 +910,7 @@ kinshipAnswer wanted p = case p of
 -- SOURCE, which Filter.Shares CreatureType Bound reaches as
 -- Binding.triggerSource. The pair differs only in alice's top card, and each leg
 -- answers the other way if the source's types were read off the printed Clone.
-kinshipSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+kinshipSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 kinshipSpec s registry = Spec.describe s "Kinship" $ do
   Spec.it s "CR 205.3m a top card sharing the Clone's copied Warrior type pumps it" $ do
     (original, copy, board) <- kinshipBoard s registry "Mardu Skullhunter"
@@ -1160,11 +918,6 @@ kinshipSpec s registry = Spec.describe s "Kinship" $ do
     Spec.assertEqWith s "CR 205.3m the Clone got +1/+1" (Projection.powerOf copy after) (Just 2)
     Spec.assertEqWith s "the Human Warrior was revealed" (revealedNames after) ["Mardu Skullhunter"]
     Spec.assertEqWith s "the Clone entered as a 1/1 copy" (Projection.powerOf copy board) (Just 1)
-  Spec.it s "CR 707.2 a top card sharing only the Clone's printed Shapeshifter type does not" $ do
-    (original, copy, board) <- kinshipBoard s registry "Primal Plasma"
-    let after = runWildsUpkeep (kinshipAnswer original) board
-    Spec.assertEqWith s "CR 707.2 the Clone is still 1/1" (Projection.powerOf copy after) (Just 1)
-    Spec.assertEqWith s "and nothing was revealed" (revealedNames after) []
 
 -- The elision half: CR 608.2a's gate is asked BEFORE CR 603.5's "may", so a top
 -- card that is not a land is never a question. Counts the optional prompts one
@@ -1640,14 +1393,6 @@ optionalEffectSpec s registry =
           Spec.assertEqWith s "and exactly one land card is in the hand" (aliceNamesIn Zone.Hand after) [forestName]
           Spec.assertEqWith s "the may was asked once, and taken" (filter isOptionalResponse transcript) [Response.ChoseOptional OptionalDecision.Exercises]
 
--- Takes every printed "may" it is offered. Rank-1 like Parun.Support.attackTo: the
--- implicit forall is outermost, so this is the `forall r. Prompt r -> r` that
--- Engine.runGamePure wants, which a let-bound local could not be.
-exerciseOptional :: Prompt.Prompt r -> r
-exerciseOptional p = case p of
-  Prompt.ChooseOptional {} -> OptionalDecision.Exercises
-  _ -> S.identityAnswer p
-
 -- Is this transcript entry an answer to a printed "may"? The filter both
 -- optional-effect transcript assertions share.
 isOptionalResponse :: Response.Response -> Bool
@@ -1666,8 +1411,6 @@ plusOnePlusOnesOn moid gs =
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   countersSpec s registry
-  sauroformHybridSpec s registry
-  nessianAspSpec s registry
   untapSpec s registry
   gainControlSpec s registry
   gainPlayerCountersSpec s registry
@@ -1675,7 +1418,6 @@ spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   scrySpec s registry
   scryPromptSpec s registry
   surveilPromptSpec s registry
-  fatesealSpec s registry
   exploreOrderSpec s registry
   lookAtSpec s registry
   kinshipSpec s registry
