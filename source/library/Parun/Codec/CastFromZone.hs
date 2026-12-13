@@ -15,6 +15,7 @@ import qualified Parun.Codec.PermissionCost as PermissionCost
 import qualified Parun.Codec.PermissionLimit as PermissionLimit
 import qualified Parun.Codec.PermissionPool as PermissionPool
 import qualified Parun.Codec.PermissionVerb as PermissionVerb
+import qualified Parun.Codec.PlayerRelation as PlayerRelation
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.Codec.WithCounters as WithCounters
@@ -58,7 +59,7 @@ codec = Fields.objectWith verbIsPrinted $ do
   spending <- Fields.defaulted "spending" ManaSpending.Type.AsProduced ManaSpending.codec CastFromZone.spending
   alternativeCost <- Fields.defaulted "alternativeCost" Nothing (Common.maybe PermissionCost.codec) CastFromZone.alternativeCost
   entersWith <- Fields.defaulted "entersWith" Nothing (Common.maybe WithCounters.codec) CastFromZone.entersWith
-  exiledInstead <- Fields.defaulted "exiledInstead" False Common.boolean CastFromZone.exiledInstead
+  exiledInstead <- Fields.defaulted "exiledInstead" Nothing (Common.maybe PlayerRelation.codec) CastFromZone.exiledInstead
   amount <- Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) CastFromZone.amount
   creatureTypes <- Fields.defaulted "creatureTypes" Set.empty (Common.set Subtype.codec) CastFromZone.creatureTypes
   outsideTheGame <- Fields.defaulted "outsideTheGame" False Common.boolean CastFromZone.outsideTheGame

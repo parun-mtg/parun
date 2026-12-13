@@ -13,6 +13,7 @@ import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PermissionPool as PermissionPool
 import qualified Parun.Types.PermissionVerb as PermissionVerb
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.WithCounters as WithCounters
@@ -67,9 +68,11 @@ data CastFromZone = MkCastFromZone
     -- | CR 614.1d: the counters the permanent a spell cast under it becomes
     -- enters with (Leonardo, Sewer Samurai). Nothing where it states none.
     entersWith :: Maybe WithCounters.WithCounters,
-    -- | CR 614.1a: whether a spell cast under it is exiled instead of being put
-    -- into a graveyard (The Great Work).
-    exiledInstead :: Bool,
+    -- | CR 614.1a: whose graveyard a spell cast under it is exiled instead of
+    -- being put into, its owner in this relation to the caster: The Great
+    -- Work's "a graveyard", Maestros Ascendancy's "your graveyard" (CR 400.3).
+    -- Nothing where it states no exile rider.
+    exiledInstead :: Maybe PlayerRelation.PlayerRelation,
     -- | CR 109.5: the number `matching`'s EnclosingAmount operand compares
     -- against, read for the permission's SOURCE as Parun.Types.FreeCast's
     -- `amount` is (Maralen, Fae Ascendant). Nothing where it states none.

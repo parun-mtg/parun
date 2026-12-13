@@ -9,6 +9,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.PermissionCost as PermissionCost
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 
@@ -30,8 +31,8 @@ import qualified Parun.Types.Zone as Zone
 -- Parun.Engine.Cast.permitsCastFromGraveyard reads the two beside each other.
 data CastingPermission
   = CastFromLibraryWhileSearching
-  | -- | CR 601.3 / 113.6f: cast this card from the zone, by its owner: a graveyard
-    -- (Skaab Ruinator) or exile (Khan, Vengeful Heart). In a graveyard, using only the
+  | -- | CR 601.3 / 113.6f: cast this card from the zone: a graveyard
+    -- (Skaab Ruinator) or, by its owner, exile (Khan, Vengeful Heart). In a graveyard, using only the
     -- alternative costs a keyword of the named family offers (Tenacious
     -- Underdog's "using its blitz ability"); Nothing where the keyword granting
     -- the permission prices the cast itself, as CR 702.34a's, 702.81a's,
@@ -46,11 +47,13 @@ data CastingPermission
     -- The PermissionCost is what such a cast pays rather than the mana cost (CR
     -- 118.9), the list then holding the rest of that alternative cost: Squee,
     -- Dubious Monarch's {3}{R}, its list exiling four other cards.
-    -- The condition, asked of its owner (CR 109.5), is what the permission holds
-    -- under (Undead Sprinter's "if a non-Zombie creature died this turn");
-    -- Parun.Engine.PlayerEffect.permissionHolds asks it. The Bool is the
-    -- cast's exile rider (CR 614.1a): Glimpse the Cosmos's "If you cast this
-    -- card this way and it would be put into your graveyard, exile it instead".
+    -- The condition, asked of the player casting it (CR 109.5), is what the
+    -- permission holds under (Undead Sprinter's "if a non-Zombie creature died
+    -- this turn"); Parun.Engine.PlayerEffect.permissionHolds asks it. The
+    -- relation is the cast's exile rider (CR 614.1a), whose graveyard it
+    -- watches as Parun.Types.CastFromZone's `exiledInstead` says: Glimpse the
+    -- Cosmos's "If you cast this card this way and it would be put into your
+    -- graveyard, exile it instead".
     --
     -- Those keywords' permissions come from Parun.Engine.Keyword.castingPermissionsOf,
     -- a constructor here rather than a keyword read at the gate, so
@@ -60,7 +63,7 @@ data CastingPermission
     -- Unprinted: another zone, or exile beside a condition, a family, a cost, an
     -- alternative cost, counters or an exile rider. Parun.Codec.CastingPermission
     -- refuses each.
-    CastFrom Zone.Zone (Maybe Condition.Condition) (Maybe KeywordFamily.KeywordFamily) [CostComponent.CostComponent Keyword.Keyword] (Maybe WithCounters.WithCounters) (Maybe PermissionCost.PermissionCost) Bool
+    CastFrom Zone.Zone (Maybe Condition.Condition) (Maybe KeywordFamily.KeywordFamily) [CostComponent.CostComponent Keyword.Keyword] (Maybe WithCounters.WithCounters) (Maybe PermissionCost.PermissionCost) (Maybe PlayerRelation.PlayerRelation)
   | -- | CR 601.3 / 305.1: play this card from its owner's graveyard, casting
     -- it for its printed or an alternative cost (CR 118.9) or playing it as a land.
     PlayFromGraveyard

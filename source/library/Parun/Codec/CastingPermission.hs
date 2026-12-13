@@ -11,6 +11,7 @@ import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.KeywordFamily as KeywordFamily
 import qualified Parun.Codec.ManaCost as ManaCost
 import qualified Parun.Codec.PermissionCost as PermissionCost
+import qualified Parun.Codec.PlayerRelation as PlayerRelation
 import qualified Parun.Codec.WithCounters as WithCounters
 import qualified Parun.Codec.Zone as Zone
 import qualified Parun.JsonCodec.Arm as Arm
@@ -31,7 +32,7 @@ codec =
             <*> Fields.defaulted "additionalCosts" [] (Common.list (CostComponent.codec Keyword.codec)) (\(_, _, _, c, _, _, _) -> c)
             <*> Fields.defaulted "entersWith" Nothing (Common.maybe WithCounters.codec) (\(_, _, _, _, w, _, _) -> w)
             <*> Fields.defaulted "alternativeCost" Nothing (Common.maybe PermissionCost.codec) (\(_, _, _, _, _, a, _) -> a)
-            <*> Fields.defaulted "exiledInstead" False Common.boolean (\(_, _, _, _, _, _, e) -> e)
+            <*> Fields.defaulted "exiledInstead" Nothing (Common.maybe PlayerRelation.codec) (\(_, _, _, _, _, _, e) -> e)
       flash =
         Fields.object $
           (,,,,)
@@ -60,10 +61,10 @@ tagOf x = case x of
 -- exile rider, none of which the cast gate or pricing reads outside a graveyard.
 -- Parun.Codec.CastingPermissionSpec's "rejects" cases prove the refusal.
 printedZone ::
-  (Zone.Type.Zone, Maybe a, Maybe b, [c], Maybe d, Maybe e, Bool) ->
-  Either Text.Text (Zone.Type.Zone, Maybe a, Maybe b, [c], Maybe d, Maybe e, Bool)
+  (Zone.Type.Zone, Maybe a, Maybe b, [c], Maybe d, Maybe e, Maybe f) ->
+  Either Text.Text (Zone.Type.Zone, Maybe a, Maybe b, [c], Maybe d, Maybe e, Maybe f)
 printedZone permission@(zone, condition, family, costs, entersWith, alternative, exiled) = case zone of
   Zone.Type.Graveyard -> Right permission
   Zone.Type.Exile
-    | Maybe.isNothing condition && Maybe.isNothing family && null costs && Maybe.isNothing entersWith && Maybe.isNothing alternative && not exiled -> Right permission
+    | Maybe.isNothing condition && Maybe.isNothing family && null costs && Maybe.isNothing entersWith && Maybe.isNothing alternative && Maybe.isNothing exiled -> Right permission
   _ -> Left (Text.pack "CastFrom: a zone other than a graveyard or exile, or exile beside a condition, family, cost, alternative cost, counters or exile rider, is unprinted and not supported")

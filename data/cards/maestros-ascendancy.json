@@ -46,7 +46,7 @@
                   }
                 }
               ],
-              "exiledInstead": true,
+              "exiledInstead": "You",
               "from": {
                 "player": {
                   "type": "Relative",

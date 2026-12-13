@@ -282,7 +282,7 @@ cardTimingWith here spell window pid oid name gs = case proposedFace oid name gs
       -- flash permission, open only while some candidate carrying the window
       -- exists, and to those candidates only (windowedCandidates).
       || ( ( not (null (Keyword.offeringQualities (Map.keysSet (PC.keywords spell))))
-               || any isFlashPermission (Cost.permissionsOf here oid face gs)
+               || any isFlashPermission (Cost.permissionsOf pid here oid face gs)
            )
              && any CandidateCost.instantSpeed (Cost.candidateCostsGiven False here spell pid name oid gs)
          )
@@ -2781,9 +2781,9 @@ fusedFaceOf oid gs = do
 -- CR 601.3 (Panglacial): may this card be cast from the library while its
 -- controller searches their own library? A membership test on the card's casting
 -- permissions -- a classification, never card identity.
-permitsCastWhileSearching :: ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
-permitsCastWhileSearching oid face gs =
-  elem CastingPermission.CastFromLibraryWhileSearching (Cost.permissionsOf (Projection.project oid gs) oid face gs)
+permitsCastWhileSearching :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
+permitsCastWhileSearching pid oid face gs =
+  elem CastingPermission.CastFromLibraryWhileSearching (Cost.permissionsOf pid (Projection.project oid gs) oid face gs)
 
 -- CR 601.3c / 601.3d: does this card carry a permission to be cast as though
 -- it had flash? Cost.candidateCostsGiven asks its condition and prices it.
@@ -2818,7 +2818,7 @@ isFlashPermission permission = case permission of
 -- to say "for this player".
 permitsCastFromGraveyard :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
 permitsCastFromGraveyard pid oid face gs =
-  (PlayerEffect.inGraveyardAsYours pid oid gs && (any (Cost.permitsFromZone Zone.Graveyard) (Cost.permissionsOf (Projection.project oid gs) oid face gs) || permitsDisturb oid face gs))
+  (PlayerEffect.inGraveyardAsYours pid oid gs && (any (Cost.permitsFromZone Zone.Graveyard) (Cost.permissionsOf pid (Projection.project oid gs) oid face gs) || permitsDisturb oid face gs))
     || PlayerEffect.mayCastFrom pid Zone.Graveyard oid gs
     || permitsCastUnderPermission pid oid face gs
 
@@ -2947,7 +2947,7 @@ castableWhileSearching portion pid gs =
             -- and facing a library cast is evaluated against are still CR
             -- 709.3a's and CR 708.4's.
             proposed = asProposed oid name facing gs
-         in permitsCastWhileSearching oid face proposed
+         in permitsCastWhileSearching pid oid face proposed
               && castableWhenOffered ManaSpending.AsProduced pid oid name (Cost.candidateCostsFor pid name oid proposed) proposed
       proposals oid = do
         face <- castableFacesFor oid gs
@@ -3755,7 +3755,7 @@ castWays rides pid oid origin face gs castFor =
           && any
             (\family -> (castFor >>= Keyword.familyOf) == Just family)
             ( do
-                CastingPermission.CastFrom Zone.Graveyard _ (Just family) [] Nothing Nothing False <- Cost.permissionsOf (Projection.project oid gs) oid face gs
+                CastingPermission.CastFrom Zone.Graveyard _ (Just family) [] Nothing Nothing Nothing <- Cost.permissionsOf pid (Projection.project oid gs) oid face gs
                 pure family
             )
       ownOpen = case origin of
@@ -3771,20 +3771,20 @@ castWays rides pid oid origin face gs castFor =
       -- permission it is made under (StickerSpec's "a stickered card offered
       -- by Chandra, Acolyte of Flame"). Only one in the caster's graveyard, the
       -- permission's "your graveyard", Shaman's Trance's CR 609.4a widening
-      -- included: a regression fence, no test casting a card printing such a
-      -- permission out of another player's graveyard.
-      own = if origin == CastOrigin.FromZone Zone.Graveyard && PlayerEffect.inGraveyardAsYours pid oid gs then ownPayingWays oid face gs else []
+      -- included: the scenarios glimpse-the-cosmos-cast-under-trance-* cast
+      -- one out of another player's graveyard.
+      own = if origin == CastOrigin.FromZone Zone.Graveyard && PlayerEffect.inGraveyardAsYours pid oid gs then ownPayingWays pid oid face gs else []
    in PlayerEffect.castPermissionOptions rides ownOpen own pid origin oid gs
 
 -- CR 118.8 / 118.9 / 601.3: each graveyard permission the card carries for
--- itself that states an additional cost, an alternative cost, entry counters or
+-- itself, its condition asked of `pid` (CR 109.5), that states an additional cost, an alternative cost, entry counters or
 -- an exile rider (Cost.addsToItsCast), as the
 -- unlimited CastFrom row a way is: the choice among ways is what lets a cast
 -- under another permission skip that cost and those counters.
-ownPayingWays :: ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)]
-ownPayingWays oid face gs =
+ownPayingWays :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)]
+ownPayingWays pid oid face gs =
   do
-    permission@(CastingPermission.CastFrom Zone.Graveyard _ _ additional entersWith alternative exiled) <- Cost.permissionsOf (Projection.project oid gs) oid face gs
+    permission@(CastingPermission.CastFrom Zone.Graveyard _ _ additional entersWith alternative exiled) <- Cost.permissionsOf pid (Projection.project oid gs) oid face gs
     Monad.guard (Cost.addsToItsCast permission)
     pure
       ( Just oid,
@@ -4046,20 +4046,25 @@ installAdditionEntries caster payoffs spell gs0 =
 -- graveyard, exile it instead" (The Great Work; Glimpse the Cosmos's own,
 -- through ownPayingWays), the exile rider of the
 -- permission the cast of `spell` was made under: one floating ZoneChangeR row
--- naming the spell by slot, stored as the spell is cast for
+-- naming the spell by slot, its owner in the rider's relation to the caster
+-- (CR 400.3: "your graveyard" passes over another player's card), stored as the
+-- spell is cast for
 -- installPermissionEntry's reason. Event.reenter re-keys no such row, so a
 -- spell that becomes a permanent leaves it behind (CR 400.7). Nothing for a
 -- cast made under no permission or one stating none.
 -- the-great-work-makes-treasures-then-exiles-each-spell-cast-from-any-graveyard-this-way-and
--- proves it on a spell that resolves, one countered and one cast from hand.
+-- proves it on a spell that resolves, one countered and one cast from hand;
+-- maestros-ascendancy-leaves-an-opponent-s-card-cast-under-trance-in-its-graveyard
+-- and glimpse-the-cosmos-cast-under-trance-asks-whether-its-caster-controls-a-giant
+-- prove the relation.
 installPermissionExile :: PlayerId.PlayerId -> Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 installPermissionExile caster permission spell gs = case permission of
   Just (src, grant)
-    | CastFromZone.exiledInstead grant ->
+    | Just relation <- CastFromZone.exiledInstead grant ->
         let leaving =
               ZoneChangePattern.MkZoneChangePattern
                 { ZoneChangePattern.whenDestination = Just Zone.Graveyard,
-                  ZoneChangePattern.whoseObject = ControllerRelation.Related PlayerRelation.AnyPlayer,
+                  ZoneChangePattern.whoseObject = ControllerRelation.Related relation,
                   ZoneChangePattern.whatObject = Filter.Type.IsBound Binding.castSpell,
                   ZoneChangePattern.whenDiscarded = Nothing,
                   ZoneChangePattern.causedBy = Nothing,

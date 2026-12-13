@@ -461,10 +461,11 @@ candidateCostsFor pid name oid gs = candidateCostsGiven False (Projection.projec
 -- candidateCostsGiven's graveyard arm prices a permission that names its cost.
 --
 -- `projected` is the card's projection on `gs`, which candidateCostsGiven
--- shares with its other readers (#9709).
-permissionsOf :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> [CastingPermission.CastingPermission]
-permissionsOf projected oid face gs =
-  filter (PlayerEffect.permissionHolds oid gs) (PC.castingPermissions projected)
+-- shares with its other readers (#9709). `pid` is the player who would cast
+-- it, whom a permission's condition is asked of (PlayerEffect.permissionHolds).
+permissionsOf :: PlayerId.PlayerId -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> [CastingPermission.CastingPermission]
+permissionsOf pid projected oid face gs =
+  filter (PlayerEffect.permissionHolds pid oid gs) (PC.castingPermissions projected)
     <> Keyword.castingPermissionsOf (TypeLine.types (Face.typeLine face)) (Map.keysSet (PC.keywords projected))
 
 -- CR 601.3 / 113.6f: does this permission the card carries for itself open
@@ -482,7 +483,7 @@ permitsFromZone zone permission = case permission of
 -- its owner?
 ownPermissionOpens :: Zone.Zone -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
 ownPermissionOpens zone pid oid face gs =
-  fmap Object.owner (Game.lookupObject oid gs) == Just pid && any (permitsFromZone zone) (permissionsOf (Projection.project oid gs) oid face gs)
+  fmap Object.owner (Game.lookupObject oid gs) == Just pid && any (permitsFromZone zone) (permissionsOf pid (Projection.project oid gs) oid face gs)
 
 -- CR 118.8 / 118.9 / 614.1d: a graveyard permission the card carries for itself
 -- that prices or adds to a cast made under it -- an additional cost (Demonic
@@ -492,7 +493,7 @@ ownPermissionOpens zone pid oid face gs =
 -- (Parun.Engine.Cast.ownPayingWays).
 addsToItsCast :: CastingPermission.CastingPermission -> Bool
 addsToItsCast permission = case permission of
-  CastingPermission.CastFrom _ _ _ additional entersWith alternative exiled -> not (null additional) || Maybe.isJust entersWith || Maybe.isJust alternative || exiled
+  CastingPermission.CastFrom _ _ _ additional entersWith alternative exiled -> not (null additional) || Maybe.isJust entersWith || Maybe.isJust alternative || Maybe.isJust exiled
   CastingPermission.PlayFromGraveyard -> False
   CastingPermission.CastFromLibraryWhileSearching -> False
   CastingPermission.CastAsThoughItHadFlash {} -> False
@@ -661,7 +662,7 @@ withFlashPermission projected pid oid face gs =
       board = Game.withoutBeingCast gs
       holds = ActivationRestriction.onlyIfHolds pid oid (if manaHasVariable (Cost.MkCost (Face.manaCost face) []) then board {GameState.objects = Map.adjust atZero oid (GameState.objects board)} else board)
       permitted = do
-        CastingPermission.CastAsThoughItHadFlash condition additional components arms alternative <- permissionsOf projected oid face gs
+        CastingPermission.CastAsThoughItHadFlash condition additional components arms alternative <- permissionsOf pid projected oid face gs
         Monad.guard (all holds condition)
         pure (((additional, components), arms, alternative), condition)
       unpaid = ((Nothing, []), Nothing, Nothing)
@@ -1329,7 +1330,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                       -- Parun.CastSpec's "Blitz from a graveyard" group proves
                       -- both halves.
                       usingFamilies = do
-                        CastingPermission.CastFrom Zone.Graveyard _ (Just family) _ _ _ _ <- permissionsOf projected oid face gs
+                        CastingPermission.CastFrom Zone.Graveyard _ (Just family) _ _ _ _ <- permissionsOf pid projected oid face gs
                         pure family
                       usingPermitted candidate = any (\family -> (CandidateCost.keyword candidate >>= Keyword.familyOf) == Just family) usingFamilies
                       -- CR 118.8 / 614.1d: a permission stating an additional
@@ -1339,7 +1340,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                       -- stating an alternative cost (Squee, Dubious Monarch)
                       -- admits the printed cost alone, which that cost replaces
                       -- (CR 118.9a, Parun.Engine.Cast.underAlternative).
-                      payingPermitted = any (\permission -> addsToItsCast permission && namesNoFamily permission) (permissionsOf projected oid face gs)
+                      payingPermitted = any (\permission -> addsToItsCast permission && namesNoFamily permission) (permissionsOf pid projected oid face gs)
                       namesNoFamily permission = case permission of
                         CastingPermission.CastFrom Zone.Graveyard _ Nothing _ _ _ _ -> True
                         _ -> False

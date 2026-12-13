@@ -3030,10 +3030,11 @@ zoneOwners pid ref gs =
 -- Parun.Engine.Cast.zoneCandidates', which offers every player's copy; see #2169.
 --
 -- A graveyard reference naming `pid`'s own also opens a card inGraveyardAsYours
--- counts as there (CR 609.4a): Yawgmoth's Will beside Shaman's Trance. A
--- regression fence: Trance opens every such card itself, so only a budget or a
--- rider on the other row (Muldrotha, the Gravetide's) tells the two apart, and
--- no test casts under one beside Trance.
+-- counts as there (CR 609.4a): Yawgmoth's Will beside Shaman's Trance. Trance
+-- opens every such card itself, so only a budget, cost or rider on the other row
+-- tells the two apart: the scenario
+-- maestros-ascendancy-leaves-an-opponent-s-card-cast-under-trance-in-its-graveyard
+-- casts under Maestros Ascendancy's.
 opensZoneOf :: PlayerId.PlayerId -> Zone.Zone -> ObjectId.ObjectId -> InZone.InZone -> GameState.GameState -> Bool
 opensZoneOf pid zone oid inZone gs =
   ownedZoneOpens pid zone oid inZone gs
@@ -3343,7 +3344,7 @@ permissionOptions rides open usable =
         (Just sid, grant) <- usable
         pure (sid, grant)
       (unlimited, limited) = List.partition ((== PermissionLimit.Unlimited) . CastFromZone.limit . snd) rows
-      key option = (permissionSpent option, option >>= \(sid, _) -> if rides sid then Just sid else Nothing, permissionCosts option, permissionReductions option, permissionAlternative option, permissionSpending option, option >>= CastFromZone.entersWith . snd, any (CastFromZone.exiledInstead . snd) option, foldMap (CastFromZone.creatureTypes . snd) option)
+      key option = (permissionSpent option, option >>= \(sid, _) -> if rides sid then Just sid else Nothing, permissionCosts option, permissionReductions option, permissionAlternative option, permissionSpending option, option >>= CastFromZone.entersWith . snd, option >>= CastFromZone.exiledInstead . snd, foldMap (CastFromZone.creatureTypes . snd) option)
    in ListUtils.nubOrdOn
         key
         ( ( do
@@ -3493,23 +3494,25 @@ mayPlayFromOwnGraveyard :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics
 mayPlayFromOwnGraveyard offBoard verb pid oid gs =
   let admits permission = case permission of
         CastingPermission.PlayFromGraveyard -> True
-        CastingPermission.CastFrom Zone.Graveyard _ Nothing [] Nothing Nothing False -> verb == PermissionVerb.Cast && permissionHolds oid gs permission
+        CastingPermission.CastFrom Zone.Graveyard _ Nothing [] Nothing Nothing Nothing -> verb == PermissionVerb.Cast && permissionHolds pid oid gs permission
         CastingPermission.CastFrom {} -> False
         CastingPermission.CastFromLibraryWhileSearching -> False
         CastingPermission.CastAsThoughItHadFlash {} -> False
    in inGraveyardAsYours pid oid gs
         && any admits (PC.castingPermissions (Projection.projectEachGiven offBoard oid gs))
 
--- CR 601.3 / 109.5: does a casting permission's condition hold, asked of the
--- card's owner, the "you" of a card no one controls? True for a permission
--- stating none. Cost.permissionsOf and mayPlayFromOwnGraveyard ask it, so no
--- gate, price or way sees a permission whose condition fails. The scenarios
--- undead-sprinter-* and gravecrawler-* prove it.
-permissionHolds :: ObjectId.ObjectId -> GameState.GameState -> CastingPermission.CastingPermission -> Bool
-permissionHolds oid gs permission = case permission of
+-- CR 601.3 / 109.5: does a casting permission's condition hold for `pid`
+-- casting the card, its would-be controller and so its "you"? Shaman's Trance
+-- lets a player other than the owner attempt it (CR 609.4a). True for a
+-- permission stating none. Cost.permissionsOf and mayPlayFromOwnGraveyard ask
+-- it, so no gate, price or way sees a permission whose condition fails. The
+-- scenarios undead-sprinter-*, gravecrawler-* and
+-- glimpse-the-cosmos-cast-under-trance-* prove it.
+permissionHolds :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CastingPermission.CastingPermission -> Bool
+permissionHolds pid oid gs permission = case permission of
   CastingPermission.CastFrom _ (Just condition) _ _ _ _ _ -> case Game.lookupObject oid gs of
     Nothing -> False
-    Just obj -> Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Just (Object.owner obj)) oid) gs oid condition
+    Just _ -> Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Just pid) oid) gs oid condition
   CastingPermission.CastFrom _ Nothing _ _ _ _ _ -> True
   CastingPermission.PlayFromGraveyard -> True
   CastingPermission.CastFromLibraryWhileSearching -> True
