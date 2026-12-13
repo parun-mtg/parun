@@ -322,7 +322,12 @@ added production count = case (production, count) of
 -- you control deals damage", Soul's Fire).
 dealDamage :: Target.Context -> DealDamage.DealDamage -> [Predicate.Predicate]
 dealDamage context d
-  | Maybe.isJust (DealDamage.dealers d) || Maybe.isJust (DealDamage.excess d) || Maybe.isJust (DealDamage.tally d) || Maybe.isJust (DealDamage.damaged d) || Maybe.isJust (DealDamage.excessTally d) || DealDamage.unpreventable d = []
+  | Maybe.isJust (DealDamage.dealers d) || Maybe.isJust (DealDamage.excess d) || Maybe.isJust (DealDamage.tally d) || Maybe.isJust (DealDamage.damaged d) || Maybe.isJust (DealDamage.excessTally d) = []
+  -- CR 615.12, said after the damage: "and the damage can't be prevented"
+  -- (Lightning Surge) or a sentence of its own (Pinpoint Avalanche).
+  | DealDamage.unpreventable d = do
+      p <- dealDamage context d {DealDamage.unpreventable = False}
+      [p {Predicate.verb = Predicate.verb p <> Text.pack " and the damage can't be prevented"}, p {Predicate.after = Predicate.after p <> [Text.pack "The damage can't be prevented."]}]
   | otherwise = do
       source <- Target.object context Target.All (ObjectRef.InSlot (Maybe.fromMaybe Target.selfSlot (DealDamage.dealer d)))
       -- The source is the sentence's subject, so the amount calls it "it":
