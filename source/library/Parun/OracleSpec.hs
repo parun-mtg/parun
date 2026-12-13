@@ -726,6 +726,8 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s [Text.pack "Put target creature into its owner's library second from the top."] (placed (LibraryPlacement.Beneath (Quantity.Literal 1)))
     let theirs = [(target, (graveyard PlayerRelation.Opponent Nothing) {TargetSlot.count = SlotCount.Printed (TargetCount.MkTargetCount 2 (Just 2)), TargetSlot.together = Just Together.InOneZone})]
     Spec.assertEq s [Text.pack "Return two target cards from an opponent's graveyard to their hand."] (to Zone.Hand theirs)
+    let oneOfTheirs = [(target, graveyard PlayerRelation.Opponent Nothing)]
+    Spec.assertEq s [Text.pack "Return target card from an opponent's graveyard to its owner's hand.", Text.pack "Return target card from an opponent's graveyard to their hand."] (to Zone.Hand oneOfTheirs)
     let single = [(target, (graveyard PlayerRelation.AnyPlayer Nothing) {TargetSlot.count = SlotCount.Printed (TargetCount.MkTargetCount 0 (Just 3)), TargetSlot.together = Just Together.InOneZone})]
     Spec.assertEq s [Text.pack "Exile up to three target cards from a single graveyard."] (to Zone.Exile single)
     let anywhere = [(target, graveyard PlayerRelation.AnyPlayer Nothing)]
