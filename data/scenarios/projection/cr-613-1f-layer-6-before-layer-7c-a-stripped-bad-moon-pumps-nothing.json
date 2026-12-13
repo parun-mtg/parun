@@ -1,0 +1,63 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Drudge Skeletons",
+            "label": "skel"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Bad Moon",
+            "label": "moon"
+          },
+          {
+            "card": "Humility"
+          },
+          {
+            "card": "Opalescence",
+            "label": "opal"
+          }
+        ],
+        "name": "alice"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.1f / 613.1g: layer 6 applies before layer 7c, so Humility strips an Opalescence-animated Bad Moon and its +1/+1 never applies (CR 613.6 does not rescue a layer-7c-only ability)",
+  "note": "Opalescence animates Bad Moon in layer 4 and Humility strips every creature in layer 6, so bob's black Drudge Skeletons is Humility's 1/1. The control (same board without Humility) shows the pump reaches the Skeletons at all.",
+  "timeline": [
+    {
+      "check": {
+        "Types": {
+          "object": "$moon",
+          "types": [
+            "Creature",
+            "Enchantment"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$skel",
+          "power": 1,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

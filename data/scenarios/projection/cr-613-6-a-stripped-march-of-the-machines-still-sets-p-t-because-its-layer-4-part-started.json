@@ -1,0 +1,71 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mindslaver",
+            "label": "slaver"
+          },
+          {
+            "card": "Humility"
+          },
+          {
+            "card": "Opalescence"
+          },
+          {
+            "card": "March of the Machines",
+            "label": "march"
+          }
+        ],
+        "name": "alice"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.6: Humility strips an Opalescence-animated March of the Machines, but its layer-4 part already started to apply, so its layer-7b P/T setting stands",
+  "note": "March enters last, so its 7b beats Humility's 1/1 by timestamp (CR 613.7b): Mindslaver is 6/6. Contrast the stripped Bad Moon, whose only part is layer 7c.",
+  "timeline": [
+    {
+      "check": {
+        "Types": {
+          "object": "$march",
+          "types": [
+            "Creature",
+            "Enchantment"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Types": {
+          "object": "$slaver",
+          "types": [
+            "Artifact",
+            "Creature"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$slaver",
+          "power": 6,
+          "toughness": 6
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

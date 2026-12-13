@@ -36,7 +36,6 @@ import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana
-import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -45,7 +44,6 @@ import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Registry as Registry
-import qualified Parun.Scenario as Scenario
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.AbilityKind as AbilityKind
@@ -71,7 +69,6 @@ import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
-import qualified Parun.Types.Existence as Existence
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
@@ -80,20 +77,15 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LibraryPosition as LibraryPosition
-import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaCost as ManaCost
-import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
-import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
-import qualified Parun.Types.Player as Player
-import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
@@ -626,9 +618,7 @@ elspethEmblemBoard s registry ultimate = do
 -- alice puts an emblem-minting artifact out and taps it, so CR 114.2's emblem is
 -- in the command zone. Synthetic Emblem Forge's emblem GRANTS ("{T}: You get an
 -- emblem with 'Creatures you control have protection from red.'",
--- data/cards/synthetic-emblem-forge.json); serraEmblemBoard below is the other
--- half of the pair the gates below care about, an emblem that grants nothing and
--- carries a replacement row of its own.
+-- data/cards/synthetic-emblem-forge.json).
 --
 -- Activated rather than cast, elspethEmblemBoard's route: no fixture here has
 -- mana, and the ability states no timing restriction, so it also reaches a board
@@ -653,69 +643,6 @@ dealTo src victim amount gs =
         S.identityAnswer
         gs
         (Damage.applyDamage Settle.none [DamageEvent.MkDamageEvent src (Recipient.ToCreature victim) amount 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat False])
-    )
-
--- Serra the Benevolent {2}{W}{W} Legendary Planeswalker -- Serra, loyalty 4.
--- "+2: Creatures you control with flying get +1/+1 until end of turn. -3: Create
--- a 4/4 white Angel creature token with flying and vigilance. -6: You get an
--- emblem with 'If you control a creature, damage that would reduce your life
--- total to less than 1 reduces it to 1 instead.'" (Name, cost, type line,
--- loyalty and all three loyalty abilities checked against api.scryfall.com
--- 2026-08-28.) forgedBoard's counterpart: the emblem grants nobody anything and
--- carries a printed replacement row instead, which is the shape the case below
--- needs.
---
--- The Bool is the single ACT that separates the two boards, elspethEmblemBoard's
--- shape: whether the ultimate was activated.
---
--- Six counters exactly, the ability's own cost, so paying it leaves zero and CR
--- 704.5i puts Serra into the graveyard -- which is why the state-based actions
--- are settled here rather than left to the caller. That is not tidying: it is
--- what shuts replacementsAffecting's battlefield gate. Serra is a PLANESWALKER,
--- so copiableMintsType is True of her and her mere presence would open the gate
--- for CR 306.5b's intrinsic row; with her buried the battlefield holds Goblin
--- Pikers alone, which trip no disjunct, and the emblem's own row is the only
--- thing that can open it.
---
--- alice's precombat main phase with an empty stack, which is the window CR 606.3
--- gives a loyalty ability -- Setup.emptyGame leaves the board in the untap step.
-serraEmblemBoard :: Bool -> Printing.Printing -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
-serraEmblemBoard ultimate serra gs =
-  let (serraId, placed) =
-        S.addPermanent
-          serra
-          S.alice
-          gs
-            { GameState.turn =
-                (GameState.turn gs)
-                  { TurnRegisters.phase = Phase.PrecombatMain
-                  }
-            }
-      armed = S.addCounter CounterKind.Loyalty 6 serraId placed
-   in ( serraId,
-        S.settleSba
-          -- The third loyalty ability, in printed order: +2, -3, -6.
-          ( case (ultimate, drop 2 (Face.activatedAbilities (S.combinedFace serra))) of
-              (True, ability : _) -> S.runPure S.identityAnswer armed (do Activate.activateAbility S.alice serraId ability; Stack.resolveTop)
-              _ -> armed
-          )
-      )
-
--- Put one player at an exact life total, so the very next event would carry them
--- past the emblem's floor. Parun.ReplacementSpec's Worship group keeps its own
--- copy beside itself.
-atLife :: PlayerId.PlayerId -> Integer -> GameState.GameState -> GameState.GameState
-atLife pid n gs = gs {GameState.players = Map.adjust (\p -> p {Player.life = n}) pid (GameState.players gs)}
-
--- dealTo's player half: CR 120.3a's life loss, through the CR 120.4c step that
--- consults the replacement effects.
-dealToPlayer :: ObjectId.ObjectId -> PlayerId.PlayerId -> Natural.Natural -> GameState.GameState -> GameState.GameState
-dealToPlayer src victim amount gs =
-  S.settleSba
-    ( S.runPure
-        S.identityAnswer
-        gs
-        (Damage.applyDamage Settle.none [DamageEvent.MkDamageEvent src (Recipient.ToPlayer victim) amount 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat False])
     )
 
 -- CR 702.16's quality: red, the colour Goblin Piker is and Cabal Evangel is not.
@@ -2197,16 +2124,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         gs = S.withEffectAt bloodMoonId (Timestamp.MkTimestamp 1) (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Type.Mountain) (TextWord.SubtypeWord Subtype.Type.Island))) g2
     Spec.assertEqWith s "nonbasic land is Island, order-independent" (Projection.subtypesOf nonbasicId gs) (Set.singleton Subtype.Type.Island)
 
-  -- The leg that shows Humility is not moving controllers on its own.
-  Spec.it s "CR 613.1f: Humility alone changes no controller" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    humility <- S.printingOf s registry "Humility"
-    let base = Setup.emptyGame S.bothPlayers
-        (creature, g1) = S.addPermanent piker S.bob base
-        gs = S.withHumility humility g1
-    Spec.assertEqWith s "still bob's" (Projection.controllerOf creature gs) (Just S.bob)
-    Spec.assertEqWith s "though Humility is live: 1/1" (Projection.powerOf creature gs) (Just 1)
-
   -- The layer-2-before-layer-6 claim pinned where no card can pin it.
   -- Nothing in the pool strips an AURA's abilities -- Humility's set is
   -- "each creature", and the pool's one enchantment animator excludes Auras
@@ -2227,97 +2144,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         stolen = S.attach aura creature g2
         gs = S.withEffectAt aura (Timestamp.MkTimestamp 500) (Modification.LoseAllAbilities Nothing) stolen
     Spec.assertEqWith s "the Aura still holds the creature" (Projection.controllerOf creature gs) (Just S.alice)
-
-  -- The boundary of the claim above, and the direction where it flips.
-  -- Layer 6 is applied BEFORE layer 7 (CR 613.1f, CR 613.1g), so an ability
-  -- removed in layer 6 generates no layer-7 effect -- and CR 613.6 does not
-  -- rescue it, because layer 7c is the only layer that part would ever have
-  -- started to apply in.
-  --
-  -- Opalescence animates Bad Moon (layer 4), Humility strips every creature
-  -- (layer 6), so Bad Moon's "black creatures get +1/+1" (layer 7c) must not
-  -- apply and bob's black Skeletons is Humility's 1/1.
-  --
-  -- The same board without Humility is asserted alongside, so this cannot pass
-  -- for the trivial reason that the pump never reaches the Skeletons at all.
-  Spec.it s "CR 613.1f/613.1g layer 6 before layer 7c: a stripped Bad Moon pumps nothing" $ do
-    skeletons <- S.printingOf s registry "Drudge Skeletons"
-    badMoon <- S.printingOf s registry "Bad Moon"
-    humility <- S.printingOf s registry "Humility"
-    opalescence <- S.printingOf s registry "Opalescence"
-    let base = Setup.emptyGame S.bothPlayers
-        (skelId, g1) = S.addPermanent skeletons S.bob base
-        (badMoonId, g2) = S.addPermanent badMoon S.alice g1
-        (_, unstripped) = S.addPermanent opalescence S.alice g2
-        (_, g3) = S.addPermanent humility S.alice g2
-        (_, gs) = S.addPermanent opalescence S.alice g3
-    Spec.assertEqWith s "animated but unstripped, Bad Moon pumps: 2/2" (Projection.powerOf skelId unstripped) (Just 2)
-    Spec.assertBool s (Projection.isCreatureOf badMoonId gs) "Bad Moon is a creature, so Humility's set holds it"
-    Spec.assertEqWith s "Humility's 1/1, not 2/2" (Projection.powerOf skelId gs) (Just 1)
-    Spec.assertEqWith s "and the same on toughness" (Projection.toughnessOf skelId gs) (Just 1)
-
-  -- The narrowness of that gate, in the direction it must NOT reach: the
-  -- question is whether BAD MOON's abilities were removed, not whether a
-  -- LoseAllAbilities is on the battlefield. Humility's set is "each creature"
-  -- and an un-animated Bad Moon is a plain enchantment, so it keeps its
-  -- ability -- and CR 613.4's sublayers do the rest, 7b setting the base to
-  -- 1/1 before 7c adds the +1/+1. The real ruling is that Humility plus Bad
-  -- Moon makes a black creature 2/2.
-  Spec.it s "CR 613.4 an un-animated Bad Moon is not stripped, so a Humility'd black creature is 2/2" $ do
-    skeletons <- S.printingOf s registry "Drudge Skeletons"
-    badMoon <- S.printingOf s registry "Bad Moon"
-    humility <- S.printingOf s registry "Humility"
-    let base = Setup.emptyGame S.bothPlayers
-        (skelId, g1) = S.addPermanent skeletons S.bob base
-        (badMoonId, g2) = S.addPermanent badMoon S.alice g1
-        gs = S.withHumility humility g2
-    Spec.assertBool s (not (Projection.isCreatureOf badMoonId gs)) "no animator, so Bad Moon is no creature"
-    Spec.assertEqWith s "1/1 from Humility's 7b, then +1/+1 from Bad Moon's 7c" (Projection.powerOf skelId gs) (Just 2)
-    Spec.assertEqWith s "and the same on toughness" (Projection.toughnessOf skelId gs) (Just 2)
-
-  -- The third boundary, and the one CR 613.6 draws rather than CR 613.1f/g:
-  -- an ability with a part BELOW layer 6 has already started to apply when
-  -- layer 6 removes it, so "it will continue to be applied to the same set of
-  -- objects in each other applicable layer" and its layer-7 part stands.
-  --
-  -- Opalescence animates March of the Machines, so Humility's "each creature"
-  -- reaches March and strips it -- but March's layer-4 CardType InAddition already
-  -- made Mindslaver a creature, so March's layer-7b "with power and toughness
-  -- each equal to its mana value" still applies. March enters last, so its 7b
-  -- has the later timestamp (CR 613.7) and beats Humility's 1/1: Mindslaver is
-  -- 6/6, not 1/1. The contrast with Bad Moon two tests up is the whole rule --
-  -- Bad Moon's ONLY part is layer 7c, so it never started to apply at all.
-  Spec.it s "CR 613.6: a stripped March of the Machines still sets P/T, because its layer-4 part started" $ do
-    mindslaver <- S.printingOf s registry "Mindslaver"
-    humility <- S.printingOf s registry "Humility"
-    opalescence <- S.printingOf s registry "Opalescence"
-    march <- S.printingOf s registry "March of the Machines"
-    let base = Setup.emptyGame S.bothPlayers
-        (slaverId, g1) = S.addPermanent mindslaver S.alice base
-        (_, g2) = S.addPermanent humility S.alice g1
-        (_, g3) = S.addPermanent opalescence S.alice g2
-        (marchId, gs) = S.addPermanent march S.alice g3
-    Spec.assertBool s (Projection.isCreatureOf marchId gs) "Opalescence animated March, so Humility's set holds it"
-    Spec.assertBool s (Projection.isCreatureOf slaverId gs) "March's layer-4 part still animates the artifact"
-    Spec.assertEqWith s "and its layer-7b part still sets the mana value, 6" (Projection.powerOf slaverId gs) (Just 6)
-    Spec.assertEqWith s "and the same on toughness" (Projection.toughnessOf slaverId gs) (Just 6)
-
-  -- The last thing the gate must not reach. CR 122.1a makes a +1/+1 counter's
-  -- +1/+1 a rule of the GAME rather than an ability of the permanent it sits
-  -- on, so there is nothing on the creature for CR 613.1f to remove and the
-  -- layer-7c effect stands after Humility's layer-7b 1/1. Projection.gather
-  -- emits the counter as a synthetic candidate with the creature as its
-  -- source, which is exactly the shape the layer-6 gate keys on -- so this
-  -- pins that counters are excluded from it.
-  Spec.it s "CR 122.1a a +1/+1 counter survives Humility: 1/1 becomes 2/2" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    humility <- S.printingOf s registry "Humility"
-    let base = Setup.emptyGame S.bothPlayers
-        (pikerId, g1) = S.addPermanent piker S.bob base
-        g2 = S.addCounter CounterKind.PlusOnePlusOne 1 pikerId g1
-        gs = S.withHumility humility g2
-    Spec.assertEqWith s "power 1 + 1" (Projection.powerOf pikerId gs) (Just 2)
-    Spec.assertEqWith s "toughness 1 + 1" (Projection.toughnessOf pikerId gs) (Just 2)
 
   -- CR 613.8b: "An effect dependent on one or more other effects waits to
   -- apply until just after all of those effects have been applied." A Piker
@@ -2392,53 +2218,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertBool s (Set.member Subtype.Type.Swamp subtypes) "A applied: the Forest is a Swamp"
     Spec.assertBool s (Set.member Subtype.Type.Mountain subtypes) "and C, which was only waiting on the loop, still got its turn"
     Spec.assertBool s (not (Projection.isCreatureOf landId gs)) "B lost its window once A applied, so this is no creature"
-
-  -- CR 613.8b with real cards, and the pair that retired #11's expiry trigger:
-  -- Liquimetal Coating ("{T}: Target permanent becomes an artifact in addition
-  -- to its other types until end of turn") and March of the Machines ("Each
-  -- noncreature artifact is an artifact creature with power and toughness each
-  -- equal to its mana value"). Both apply in layer 4.
-  --
-  -- March depends on the Coating: applying the Coating's effect makes its
-  -- target an artifact, which changes whether March applies to it. The Coating
-  -- does not depend on March -- its CR 611.2c set names an object id, and no
-  -- type change moves an id in or out of that. So the Coating goes first even
-  -- though March, already on the battlefield, is older.
-  --
-  -- The end state is the whole rule in one board: the Forest is an artifact
-  -- (Coating), therefore a noncreature artifact when March is asked, therefore
-  -- an artifact creature with base P/T equal to its mana value -- and a land
-  -- has no mana cost, so that is 0/0 and CR 704.5f buries it.
-  Spec.it s "CR 613.8b whole cards: Liquimetal Coating + March of the Machines kills the land it points at" $ do
-    forest <- S.printingOf s registry "Forest"
-    march <- S.printingOf s registry "March of the Machines"
-    coating <- S.printingOf s registry "Liquimetal Coating"
-    let gs0 = S.landsInPlay forest 1
-        landId = case Game.zoneMembers Zone.Battlefield S.alice gs0 of
-          i : _ -> i
-          [] -> ObjectId.MkObjectId 999
-        (_, g1) = S.addPermanent march S.alice gs0
-        (coatingId, g2) = S.addPermanent coating S.alice g1
-        ability = case Face.activatedAbilities (S.combinedFace coating) of
-          ab : _ -> Just ab
-          [] -> Nothing
-    case ability of
-      Nothing -> Spec.assertFailure s "Liquimetal Coating should print one activated ability"
-      Just coat -> do
-        let ready =
-              g2
-                { GameState.turn =
-                    (GameState.turn g2)
-                      { TurnRegisters.priority = Just S.alice
-                      }
-                }
-            activated = snd (Engine.runGamePure (aimAtObject landId) ready (Activate.activateAbility S.alice coatingId coat))
-            coated = snd (Engine.runGamePure (aimAtObject landId) activated Stack.resolveTop)
-        Spec.assertBool s (Set.member CardType.Artifact (Projection.cardTypesOf landId coated)) "the Forest is an artifact now"
-        Spec.assertBool s (Projection.isCreatureOf landId coated) "and March therefore animates it"
-        Spec.assertEqWith s "at its mana value, which for a land is 0" (Projection.powerOf landId coated) (Just 0)
-        let settled = snd (Engine.runGamePure (aimAtObject landId) coated Engine.settleForPriority)
-        Spec.assertBool s (not (Set.member landId (GameState.battlefield settled))) "so CR 704.5f buries it"
 
   -- CR 613.8a through a KEYWORD, which Filter.HasKeyword made a real question:
   -- filterReads maps that atom to the Keywords aspect and modificationWrites maps
@@ -2732,24 +2511,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "no power off battlefield -- a land has no printed power box" (Filter.power view) Nothing
     Spec.assertEqWith s "no controller off battlefield" (Filter.controller view) Nothing
 
-  -- CR 604.3's "in all zones" as an equality: one Tarmogoyf on the battlefield
-  -- and one in the library over the same graveyards must read the same power.
-  -- One path serves both -- layer 7a of each object's own CR 613 fold, since
-  -- #1911 retired the printed-card reading -- so this is the fence that says the
-  -- fold does not quietly skip an object off the battlefield, rather than a
-  -- comparison of two implementations.
-  Spec.it s "CR 604.3 the battlefield and off-battlefield readings of a CDA power agree" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    goyf <- S.printingOf s registry "Tarmogoyf"
-    let (_, gs0) = S.addGraveyardCard mountain S.alice (Setup.emptyGame S.bothPlayers)
-        (_, gs1) = S.addGraveyardCard bolt S.alice gs0
-        (onBattlefield, gs2) = S.addPermanent goyf S.alice gs1
-        (inLibrary, gs3) = S.addLibraryCard goyf S.alice gs2
-        libraryPower = Filter.power (Projection.viewOfObject inLibrary gs3)
-    Spec.assertEqWith s "on the battlefield" (Projection.powerOf onBattlefield gs3) (Just 2)
-    Spec.assertEqWith s "in the library" libraryPower (Just 2)
-
   -- The premise, asserted rather than assumed: CR 114.2 put one emblem in the
   -- command zone, and only the ultimate put it there.
   Spec.it s "CR 114.2 Elspeth's ultimate puts one emblem in the command zone" $ do
@@ -2851,90 +2612,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         Spec.assertBool s (Projection.hasKeyword fromRed attacker board) "and the attacker really holds the protection"
       _ -> Spec.assertFailure s "fixture should have one attacker and two blockers"
 
-  -- The emblem pair above GRANTS a keyword, so Projection.elsewhereGrants finds
-  -- a Modification to read and the gate opens. This emblem grants nobody
-  -- anything and carries a replacement row of its OWN, so it writes no
-  -- Modification at all: neither grantor disjunct is True of it, and `baseHas`
-  -- cannot see it because CR 114.5 keeps it off the battlefield. Widening
-  -- replacementsAffecting's WALK without widening its gate leaves this board
-  -- short-circuiting to [], which is why the case is here rather than folded
-  -- into the pair above.
-  --
-  -- CR 604.2's second limb is the authority -- a static ability's replacement
-  -- effect is active while the object with the ability stays "in the appropriate
-  -- zone, as described in rule 113.6" -- and CR 113.6p is the arm of that list
-  -- which closes it for an emblem, with CR 114.4 saying the same in the emblem's
-  -- own rule. This is a PRINTED row, which is what makes CR 604.2 the rule that
-  -- decides its zone. The row also carries a CONDITION ("if you control a
-  -- creature"), which CR 604.1 makes simply true rather than latched, so `lives`
-  -- reads it live off the board as the event would happen -- for an object CR
-  -- 114.5 keeps off the battlefield, and against a "you" that is CR 109.5's
-  -- controller of the emblem. No entry loop runs here, so CR 614.12's narrowing
-  -- of that board is not what this case pins; Parun.ReplacementSpec's Frontier
-  -- Mastodon pairs are.
-  --
-  -- Serra the Benevolent's emblem is Worship's clause word for word, and
-  -- data/cards/worship.json authors the identical ReplacementEffect.LifeLossR
-  -- from the BATTLEFIELD -- Parun.ReplacementSpec's Worship group proves it there,
-  -- against the same rules. What is new here is only the zone the row is read out
-  -- of, which is the whole point of the case.
-  --
-  -- The producer, out of every card that mints an emblem -- Scryfall
-  -- `o:"emblem with"`, 2026-08-27, 96 cards, has_more false. Of the emblems on
-  -- that list printing a replacement effect, Jaya Ballard's "cast this way" is a
-  -- back-reference to the permission the same emblem grants, and Ajani
-  -- Steadfast's is a DAMAGE row rather than a life-loss one (data/cards/
-  -- ajani-steadfast.json, proved from the command zone by Parun.ReplacementSpec's
-  -- Ajani Steadfast group) -- so Serra's is the one that reaches
-  -- ReplacementEffect.LifeLossR, which is the row this case reads.
-  --
-  -- Each board differs from `board` by exactly one ACT: whether the ultimate was
-  -- activated, whether alice controls a creature, or how much life is at stake.
-  -- Activating it costs Serra her last loyalty counter and CR 704.5i buries her,
-  -- which is the game's own consequence rather than a second knob -- and it is
-  -- what leaves the armed battlefield holding Goblin Pikers alone, so
-  -- replacementsAffecting's short-circuit is shut on everything but the emblem
-  -- (serraEmblemBoard argues this where it is written). A Piker is a red 2/1 with
-  -- no abilities, so it trips nothing itself -- and BOB keeps his on the
-  -- creatureless board, where alice has none: the condition is False there only
-  -- if it is read for CR 109.5's "you", the emblem's controller, rather than for
-  -- anybody at all.
-  --
-  -- Every number distinct: alice at 2 (or 9 for the shallow board), bob at 3, a
-  -- 4-damage hit, a floor of 1. The floored total is 1, the unfloored ones -2 and
-  -- -1, and the shallow one 5; no two readings of the rule land on the same
-  -- number.
-  Spec.it s "CR 113.6p an emblem's own replacement row floors the life total from the command zone" $ do
-    serra <- S.printingOf s registry "Serra the Benevolent"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (srcId, g1) = S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers)
-        (mineId, g2) = S.addPermanent piker S.alice g1
-        lives = atLife S.alice 2 . atLife S.bob 3
-        (serraId, armedBoard) = serraEmblemBoard True serra g2
-        (idleId, idleBoard) = serraEmblemBoard False serra g2
-        board = lives armedBoard
-        unarmed = lives idleBoard
-        creatureless = lives (snd (serraEmblemBoard True serra g1))
-        shallow = atLife S.alice 9 board
-        mine = dealToPlayer srcId S.alice 4 board
-        theirs = dealToPlayer srcId S.bob 4 board
-        without = dealToPlayer srcId S.alice 4 unarmed
-        alone = dealToPlayer srcId S.alice 4 creatureless
-        glancing = dealToPlayer srcId S.alice 4 shallow
-    Spec.assertEqWith s "CR 614.1a the emblem's own row stops alice at 1 from the command zone" (S.lifeOf S.alice mine) (Just 1)
-    Spec.assertEqWith s "and the same 4 takes her to -2 with the ultimate never activated, so 4 really is lethal here" (S.lifeOf S.alice without) (Just (-2))
-    Spec.assertEqWith s "CR 109.5 bob is outside the emblem's \"your life total\", so his 3 takes the whole 4" (S.lifeOf S.bob theirs) (Just (-1))
-    Spec.assertEqWith s "CR 604.2 with alice's creature gone the printed condition is false and the whole 4 lands" (S.lifeOf S.alice alone) (Just (-2))
-    Spec.assertEqWith s "CR 120.4d a loss that does not reach the floor is left alone: 9 - 4 = 5, not clamped" (S.lifeOf S.alice glancing) (Just 5)
-    -- The fixture's own preconditions, after the behaviour so neither can absorb
-    -- a mutation aimed at it.
-    Spec.assertEqWith s "one emblem, in the command zone" (Set.size (GameState.command board)) 1
-    Spec.assertEqWith s "and none without the ultimate" (Set.size (GameState.command unarmed)) 0
-    Spec.assertEqWith s "CR 114.2 the creatureless board has its emblem too, so the clause is what differs and not the zone" (Set.size (GameState.command creatureless)) 1
-    Spec.assertBool s (not (S.onBattlefield serraId board)) "CR 704.5i Serra paid her last loyalty and is buried, so nothing on the battlefield opens replacementsAffecting's gate"
-    Spec.assertBool s (S.onBattlefield idleId unarmed) "where the unactivated board still has her, at the six counters she never spent"
-    Spec.assertBool s (not (Projection.hasKeyword fromRed mineId board)) "and this emblem hands out no protection, unlike the Forge's above"
-
   Spec.it s "CR 611.2a a stored grant's protection still bars the artifact blocker" $ do
     evangel <- S.printingOf s registry "Cabal Evangel"
     golem <- S.printingOf s registry "Icehide Golem"
@@ -3012,38 +2689,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
   honeCounterSpec s registry
   levelerSpec s registry
   supertypeSpec s registry
-  fullTextSpec s registry
   staticGrantSpec s registry
-
--- alice's Volrath's Shapeshifter with Prodigal Sorcerer on top of her
--- graveyard, Ogre Sentry in her hand and {U}{U} floating. Returns the
--- Shapeshifter and the board.
-shapeshifterBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
-shapeshifterBoard shapeshifter sorcerer sentry =
-  let (shifterId, b0) = S.addPermanent shapeshifter S.alice (Setup.emptyGame S.bothPlayers)
-      (_, b1) = S.addGraveyardCard sorcerer S.alice b0
-      (_, b2) = S.addHandCard sentry S.alice b1
-      blue =
-        ManaUnit.MkManaUnit
-          { ManaUnit.manaType = ManaType.Colored Color.Blue,
-            ManaUnit.tags = Set.empty,
-            ManaUnit.retention = ManaRetention.Ordinary,
-            ManaUnit.restrictions = Set.empty,
-            ManaUnit.rider = Nothing,
-            ManaUnit.spendTrigger = Nothing,
-            ManaUnit.sourceChoices = Nothing,
-            ManaUnit.sourceLastExiled = Nothing,
-            ManaUnit.producer = Nothing
-          }
-   in ( shifterId,
-        b2
-          { GameState.manaPool = Map.singleton S.alice (Mana.Type.MkMana [blue, blue]),
-            GameState.turn =
-              (GameState.turn b2)
-                { TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
 
 -- alice's Volrath's Shapeshifter, with `top` the only card in her graveyard.
 fullTextBoard :: Printing.Printing -> Printing.Printing -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
@@ -3051,115 +2697,6 @@ fullTextBoard shapeshifter top gs0 =
   let (shifterId, b0) = S.addPermanent shapeshifter S.alice gs0
       (_, b1) = S.addGraveyardCard top S.alice b0
    in (shifterId, b1)
-
-fullTextSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-fullTextSpec s registry = Spec.describe s "HasFullText" $ do
-  -- CR 612.6's gate is the CARD on top, not a non-empty graveyard: with a
-  -- non-creature card on top the Shapeshifter is its printed 0/1, though a
-  -- creature card sits beneath it.
-  Spec.it s "CR 612.6 with a noncreature card on top the Shapeshifter is its printed 0/1" $ do
-    shapeshifter <- S.printingOf s registry "Volrath's Shapeshifter"
-    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    sentry <- S.printingOf s registry "Ogre Sentry"
-    ring <- S.printingOf s registry "Sol Ring"
-    let (shifterId, board) = shapeshifterBoard shapeshifter sorcerer sentry
-        (_, covered) = S.addGraveyardCard ring S.alice board
-    Spec.assertEqWith s "a Sol Ring on top: Volrath's Shapeshifter, a blue 0/1" (Projection.namesOf shifterId covered, S.powerToughnessOf shifterId covered, Projection.colorsOf shifterId covered) (Set.singleton (CardName.MkCardName (Text.pack "Volrath's Shapeshifter")), Just (0, 1), Set.singleton Color.Blue)
-    Spec.assertEqWith s "with only its printed discard ability" (length (Activatable.abilitiesFor shifterId covered)) 1
-
-  -- CR 707.2: a text change is not copiable, so a Clone of the Shapeshifter
-  -- copies the PRINTED card, which reads the top of ITS controller's graveyard.
-  -- bob's graveyard is empty, so bob's Clone is a 0/1 Volrath's Shapeshifter,
-  -- where a copy of the projected values would be a 1/1 Prodigal Sorcerer.
-  Spec.it s "CR 707.2 a Clone of the Shapeshifter copies its printed text" $ do
-    shapeshifter <- S.printingOf s registry "Volrath's Shapeshifter"
-    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    sentry <- S.printingOf s registry "Ogre Sentry"
-    clone <- S.printingOf s registry "Clone"
-    let (shifterId, board) = shapeshifterBoard shapeshifter sorcerer sentry
-        (_, staged) = S.spellOnStack clone S.bob board
-        copied = S.runPure (copyNamed shifterId) staged (Stack.resolveTop >> Engine.settleForPriority)
-    case Scenario.namedObjects Existence.Live (CardName.MkCardName (Text.pack "Clone")) copied of
-      [cloneId] -> do
-        Spec.assertEqWith s "bob's Clone is a 0/1 Volrath's Shapeshifter" (Projection.namesOf cloneId copied, S.powerToughnessOf cloneId copied) (Set.singleton (CardName.MkCardName (Text.pack "Volrath's Shapeshifter")), Just (0, 1))
-        let (_, stocked) = S.addGraveyardCard sentry S.bob copied
-        Spec.assertEqWith s "and a 3/3 Ogre Sentry once bob's graveyard has one on top" (Projection.namesOf cloneId stocked, S.powerToughnessOf cloneId stocked) (Set.singleton (CardName.MkCardName (Text.pack "Ogre Sentry")), Just (3, 3))
-      ids -> Spec.assertFailure s ("expected one Clone, got " <> show (length ids))
-
-  -- CR 612.6 / 613.6: the full text brings the top card's STATIC abilities, and
-  -- the Shapeshifter's own full-text ability keeps applying though its text is
-  -- gone. Lord of Atlantis ("Other Merfolk get +1/+1 and have islandwalk.") on
-  -- top: alice's Merfolk Seer is a 3/3 islandwalker. The control board has
-  -- Prodigal Sorcerer on top instead, one difference between the two.
-  Spec.it s "CR 612.6 the Shapeshifter as Lord of Atlantis pumps the other Merfolk" $ do
-    shapeshifter <- S.printingOf s registry "Volrath's Shapeshifter"
-    lord <- S.printingOf s registry "Lord of Atlantis"
-    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    seer <- S.printingOf s registry "Merfolk Seer"
-    let (seerId, b0) = S.addPermanent seer S.alice (Setup.emptyGame S.bothPlayers)
-        (shifterId, asLord) = fullTextBoard shapeshifter lord b0
-        (_, asSorcerer) = fullTextBoard shapeshifter sorcerer b0
-        islandwalk = Keyword.Landwalk (Filter.Type.HasSubtype Subtype.Type.Island)
-    Spec.assertEqWith s "CR 612.6 with Lord of Atlantis on top the Seer is a 3/3" (S.powerToughnessOf seerId asLord) (Just (3, 3))
-    Spec.assertBool s (Projection.hasKeyword islandwalk seerId asLord) "with islandwalk"
-    Spec.assertEqWith s "with Prodigal Sorcerer on top it is its printed 2/2" (S.powerToughnessOf seerId asSorcerer) (Just (2, 2))
-    Spec.assertBool s (not (Projection.hasKeyword islandwalk seerId asSorcerer)) "without islandwalk"
-    Spec.assertEqWith s "and the Shapeshifter, a Lord of Atlantis itself, is not an OTHER Merfolk" (Projection.namesOf shifterId asLord, S.powerToughnessOf shifterId asLord) (Set.singleton (S.printingName lord), Just (2, 2))
-
-  -- CR 612.6 / 613.10: a player ability comes with the full text. Gnat Miser
-  -- ("Each opponent's maximum hand size is reduced by one.") on top cuts bob's to
-  -- six; the control board's Prodigal Sorcerer leaves it at seven.
-  Spec.it s "CR 612.6 the Shapeshifter as Gnat Miser cuts bob's maximum hand size" $ do
-    shapeshifter <- S.printingOf s registry "Volrath's Shapeshifter"
-    miser <- S.printingOf s registry "Gnat Miser"
-    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    let (_, asMiser) = fullTextBoard shapeshifter miser (Setup.emptyGame S.bothPlayers)
-        (_, asSorcerer) = fullTextBoard shapeshifter sorcerer (Setup.emptyGame S.bothPlayers)
-    Spec.assertEqWith s "CR 612.6 bob's maximum hand size is six" (PlayerEffect.maximumHandSize S.bob asMiser) (Just 6)
-    Spec.assertEqWith s "and seven with the Sorcerer on top" (PlayerEffect.maximumHandSize S.bob asSorcerer) (Just 7)
-    Spec.assertEqWith s "alice's is untouched" (PlayerEffect.maximumHandSize S.alice asMiser) (Just 7)
-
-  -- CR 612.6 / 116.2: a special action comes with the full text. Leonin Arbiter
-  -- ("Players can't search libraries. Any player may pay {2} for that player to
-  -- ignore this effect until end of turn.") on top: the {2} is offered as the
-  -- Shapeshifter's.
-  Spec.it s "CR 612.6 the Shapeshifter as Leonin Arbiter offers its {2}" $ do
-    shapeshifter <- S.printingOf s registry "Volrath's Shapeshifter"
-    arbiter <- S.printingOf s registry "Leonin Arbiter"
-    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    island <- S.printingOf s registry "Island"
-    let searchBan = AbilityName.MkAbilityName (Text.pack "search ban")
-        (shifterId, asArbiter) = fullTextBoard shapeshifter arbiter (S.landsInPlay island 2)
-        (_, asSorcerer) = fullTextBoard shapeshifter sorcerer (S.landsInPlay island 2)
-    Spec.assertBool s (List.elem (Action.Type.Ignore shifterId searchBan) (Action.legalActions S.alice asArbiter)) "CR 612.6 the {2} is offered as the Shapeshifter's"
-    Spec.assertBool s (List.notElem (Action.Type.Ignore shifterId searchBan) (Action.legalActions S.alice asSorcerer)) "and not with the Sorcerer on top"
-
-  -- CR 612.6 / 613.11: a rule-affecting ability comes with the full text. Silent
-  -- Arbiter ("No more than one creature can attack each combat. ...") on top
-  -- holds alice's two Goblin Pikers to one attacker; with Prodigal Sorcerer on
-  -- top both attack. One Piker attacks on both boards, so the refusal is the
-  -- bound.
-  Spec.it s "CR 612.6 the Shapeshifter as Silent Arbiter bounds the attack" $ do
-    shapeshifter <- S.printingOf s registry "Volrath's Shapeshifter"
-    arbiter <- S.printingOf s registry "Silent Arbiter"
-    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    piker <- S.printingOf s registry "Goblin Piker"
-    case S.combatBoardOf [piker, piker] [] of
-      (board, [one, two], _) -> do
-        let (_, asArbiter) = fullTextBoard shapeshifter arbiter board
-            (_, asSorcerer) = fullTextBoard shapeshifter sorcerer board
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [one, two] asArbiter)) "CR 612.6 the Arbiter's bound holds alice to one attacker"
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [one, two] asSorcerer) "both Pikers attack with the Sorcerer on top"
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [one] asArbiter) "and one attacks under the bound"
-      _ -> Spec.assertFailure s "expected two Pikers"
-
--- The as-enters copy choice, pinned to one named permanent so a mutation cannot
--- be repaired by an answerer that finds another legal source. Parun.CopySpec's
--- copyNamed is the same shape, duplicated rather than hoisted.
-copyNamed :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-copyNamed wanted p = case p of
-  Prompt.ChooseCopyTarget {} -> Just wanted
-  _ -> S.identityAnswer p
 
 -- CR 122.1j: "A hone counter on an Equipment gives +1/+0 to any creature that
 -- Equipment is attached to." CR 613.1g's layer 7, and CR 613.4c's 7c within it,
