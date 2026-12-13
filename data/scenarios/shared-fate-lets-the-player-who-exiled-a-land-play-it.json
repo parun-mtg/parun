@@ -1,0 +1,36 @@
+{
+  "description": "CR 406.3 Shared Fate lets the player who exiled a land play it",
+  "note": "alice controls Shared Fate. bob's draw is replaced, and he exiles carol's top card, a Forest, face down. On his own turn with his land drop unused he is offered it, and plays it; carol still owns it.",
+  "board": {
+    "active": "bob",
+    "turn": 2,
+    "step": "Upkeep",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Shared Fate", "label": "fate"}
+        ],
+        "library": [{"card": "Island"}, {"card": "Island"}]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {"card": "Mountain", "label": "mountain", "ready": true}
+        ],
+        "library": [{"card": "Hill Giant"}, {"card": "Hill Giant"}]
+      },
+      {
+        "name": "carol",
+        "library": [{"card": "Forest"}, {"card": "Swamp"}]
+      }
+    ]
+  },
+  "timeline": [
+    {"turn": 2, "step": "DrawStep", "player": "bob", "do": {"Answer": {"prompt": "ChooseOpponent", "with": "carol"}}},
+    {"turn": 2, "step": "DrawStep", "player": "bob", "check": {"Count": {"player": "carol", "zone": "Exile", "card": "Forest", "count": 1}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "bob", "check": {"View": {"of": "Offered", "player": "bob", "is": ["Pass", "PlayLand Forest", "ActivateManaAbility $mountain"]}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "bob", "do": {"PlayLand": "Forest"}},
+    {"turn": 2, "step": "PrecombatMain", "player": "bob", "check": {"Count": {"player": "bob", "zone": "Battlefield", "card": "Forest", "count": 1}}}
+  ]
+}

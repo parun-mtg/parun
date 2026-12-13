@@ -29,8 +29,8 @@
                 "zone": "Exile"
               },
               "matching": {
-                "type": "And",
-                "value": []
+                "type": "HeldByRecipient",
+                "value": "Exiler"
               },
               "pool": {
                 "type": "InExiledPile",
@@ -89,7 +89,14 @@
                           }
                         },
                         "riders": {
-                          "exiledFaceDown": true
+                          "exiledFaceDown": true,
+                          "under": {
+                            "type": "Instructed",
+                            "value": {
+                              "type": "InSlot",
+                              "value": "thatPlayer"
+                            }
+                          }
                         },
                         "slot": "exiled",
                         "zone": "Exile"

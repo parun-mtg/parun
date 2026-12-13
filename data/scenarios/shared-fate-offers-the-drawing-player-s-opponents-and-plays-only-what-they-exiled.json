@@ -1,6 +1,6 @@
 {
   "description": "CR 614.6 Shared Fate offers the drawing player's opponents and plays only what they exiled",
-  "note": "alice controls Shared Fate; bob's draw is replaced, and he is offered his opponents alice and carol, never himself. He exiles carol's Lightning Bolt face down, and only he is offered it: not alice, who controls the enchantment, nor carol, who owns the card. The permission reaches the whole pile; CR 406.3b confines it to the one player allowed to look at the card, the player who exiled it. Once bob's Disenchant destroys Shared Fate, the Bolt is offered to nobody.",
+  "note": "alice controls Shared Fate; bob's draw is replaced, and he is offered his opponents alice and carol, never himself. He exiles carol's Lightning Bolt face down, and only he is offered it: not alice, who controls the enchantment, nor carol, who owns the card. The permission reaches only the cards each player exiled (Holder.Exiler), and CR 406.3b confines a cast to a player allowed to look at the card. Once bob's Disenchant destroys Shared Fate, the Bolt is offered to nobody.",
   "board": {
     "active": "bob",
     "turn": 2,

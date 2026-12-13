@@ -163,6 +163,14 @@ data Object = MkObject
     -- Per-incarnation: reset by newIncarnation (CR 400.7), which is exactly the
     -- rule's "until it leaves the exile zone".
     exileLookers :: Set.Set ExileLooker.ExileLooker,
+    -- | CR 406.3 / 607.2a: the player the exiling instruction instructed to
+    -- exile this card (EntryRiders.under), which Holder.Exiler reads -- Shared
+    -- Fate's "cards they exiled". Nothing outside exile, and on every road into
+    -- exile that names no instructed player (a cost, a plain Event.changeZone).
+    --
+    -- Per-incarnation: reset by newIncarnation (CR 400.7), written by the
+    -- move funnel for `exiledFaceDown`'s reason.
+    exiledBy :: Maybe PlayerId.PlayerId,
     -- | CR 701.20a: every window keeping this card revealed. It is revealed
     -- while any of them is live, so a second reveal never shortens the first.
     --
@@ -1081,6 +1089,7 @@ new o s z t =
       -- is face up outright. Event.changeZoneEntering is the "exiled face down".
       exiledFaceDown = False,
       exileLookers = Set.empty,
+      exiledBy = Nothing,
       revealed = Set.empty,
       exposed = False,
       damage = 0,

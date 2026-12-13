@@ -235,6 +235,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
           Object.castGrants = [Keyword.Retrace, Keyword.Convoke],
           Object.castCostChanges = [CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 8]) (Quantity.Literal 1) Nothing Nothing True CostDirection.More],
           Object.exileLookers = Set.singleton (ExileLooker.ThePlayer (PlayerId.MkPlayerId 27)),
+          Object.exiledBy = Just (PlayerId.MkPlayerId 30),
           Object.revealed = Set.fromList [RevealWindow.WhileOnStack (ObjectId.MkObjectId 32), RevealWindow.UntilFirstTurn],
           Object.exposed = True,
           Object.detainedUntil = Set.singleton (PlayerId.MkPlayerId 21),
@@ -292,7 +293,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
           <> ",\"enteredUsing\":{\"type\":\"Persist\"}"
           <> ",\"castGrants\":[{\"type\":\"Retrace\"},{\"type\":\"Convoke\"}]"
           <> ",\"castCostChanges\":[{\"amount\":[{\"type\":\"Generic\",\"value\":8}],\"perEach\":{\"type\":\"Literal\",\"value\":1},\"noneTargeted\":true,\"direction\":\"More\"}]"
-          <> ",\"exileLookers\":[{\"type\":\"ThePlayer\",\"value\":27}]"
+          <> ",\"exileLookers\":[{\"type\":\"ThePlayer\",\"value\":27}],\"exiledBy\":30"
           <> ",\"revealed\":[{\"type\":\"WhileOnStack\",\"value\":32},{\"type\":\"UntilFirstTurn\"}]"
           <> ",\"exposed\":true"
           <> ",\"detainedUntil\":[21],\"goadedBy\":[22]"

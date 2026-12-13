@@ -29,7 +29,8 @@ import qualified Parun.Types.TapState as TapState
 -- Each rider is meaningful only in the zone its own rule scopes it to, and every
 -- other destination carries the default: `tapped`, `flipped`, `attacking`,
 -- `counters`, `transformed` and `under` are battlefield-only (CR 110.5d, CR
--- 508.4, CR 122.6, CR 712.11a, CR 110.2a), `exiledFaceDown` is exile-only (CR 406.3),
+-- 508.4, CR 122.6, CR 712.11a, CR 110.2a), save that into exile `under` names
+-- the exiler (Object.exiledBy), `exiledFaceDown` is exile-only (CR 406.3),
 -- and `faceDown` is battlefield-only (CR 708.3).
 -- A card stating one on the wrong zone states something nothing reads, which
 -- Parun.CardSpec lints.

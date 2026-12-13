@@ -264,6 +264,10 @@ data View = MkView
     -- Object.protector (or LastKnown.protector). Nothing for anything not a
     -- battle as it entered (CR 310.9a), and for a player or a printed face.
     protector :: Maybe PlayerId.PlayerId,
+    -- CR 406.3 / 607.2a: who the exiling instruction told to exile the
+    -- candidate, what Holder.Exiler reads, off Object.exiledBy. Nothing for
+    -- anything not in exile.
+    exiledBy :: Maybe PlayerId.PlayerId,
     -- CR 115.1: what the candidate TARGETS, for a spell or ability on the stack
     -- -- the recipients CR 601.2c (602.2b, 603.3d) chose, read live off the
     -- object's target-slot bindings by Parun.Engine.Projection.View.targetsOfStackObject
@@ -1191,6 +1195,7 @@ nobodyView =
       castFrom = Nothing,
       castBy = Nothing,
       protector = Nothing,
+      exiledBy = Nothing,
       -- CR 115.1: a player is never on the stack, so targets nothing.
       targets = Set.empty,
       targetViews = Map.empty,
@@ -2558,6 +2563,7 @@ heldBy holder view = case holder of
   Holder.Owner -> owner view
   Holder.Caster -> castBy view
   Holder.Protector -> protector view
+  Holder.Exiler -> exiledBy view
 
 -- CR 105.2 / 202.3 / 205.3i / 205.3m / 709.4a: Filter.Shares' reading of each pair, as
 -- the test of a candidate against the anchored object's values, or against each member's
@@ -2607,6 +2613,7 @@ sharesAnchored trait anchor =
         Anchor.Bound (Just Holder.Owner) _ -> Nothing
         Anchor.Bound (Just Holder.Caster) _ -> Nothing
         Anchor.Bound (Just Holder.Protector) _ -> Nothing
+        Anchor.Bound (Just Holder.Exiler) _ -> Nothing
         Anchor.Bound Nothing slot -> case trait of
           -- A slot naming nothing leaves the bound side empty.
           Trait.Name -> Just (\context view -> meets (names view) (Map.findWithDefault Set.empty slot (slotNames context)))

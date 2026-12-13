@@ -128,6 +128,7 @@ blackCreature =
       Filter.castFrom = Nothing,
       Filter.castBy = Nothing,
       Filter.protector = Nothing,
+      Filter.exiledBy = Nothing,
       -- CR 115.1: a permanent targets nothing; the Targets cases below build a
       -- stack view of their own.
       Filter.targets = Set.empty,
@@ -252,6 +253,7 @@ devoidBigCreature =
       Filter.castFrom = Nothing,
       Filter.castBy = Nothing,
       Filter.protector = Nothing,
+      Filter.exiledBy = Nothing,
       Filter.targets = Set.empty,
       Filter.targetViews = Map.empty,
       Filter.targetCount = 0,

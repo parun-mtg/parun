@@ -1516,6 +1516,9 @@ playSubgame runSubgame resolving slot = do
 -- Unless `perspective` names another seat: Shared Fate's "one of their
 -- opponents'" offers the drawing player's opponents. Proved by the scenario
 -- shared-fate-offers-the-drawing-player-s-opponents-and-plays-only-what-they-exiled.
+--
+-- A player whose library is empty is still offered
+-- (docs/decisions/whether-shared-fate-offers-an-opponent-whose-library-is-empty.md).
 choosePlayer :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChoosePlayer.ChoosePlayer -> Game.Type.Game ()
 choosePlayer resolving source controller legal choice = do
   -- CR 608.2d: the seat the chooser names picks; one naming nobody picks nothing (CR 101.3).
