@@ -131,8 +131,8 @@ triggeredSources boards gs =
 -- abilities, each with its own allowance. Two granters' grants are unequal
 -- (Binding.acquiredFrom), so the count is reached only by instances one printing
 -- or one granter repeats; Parun.EventTriggerSpec's per-game rider case drives
--- it directly, and its "CR 113.2c two Well Rested on one creature each trigger
--- once that turn" proves the two granters' grants.
+-- it directly, and data/scenarios/event-trigger/cr-113-2c-two-well-rested-on-one-creature-each-trigger-once-that-turn.json
+-- proves the two granters' grants.
 withinTriggerLimit :: GameState.GameState -> [PendingTrigger.PendingTrigger] -> [PendingTrigger.PendingTrigger]
 withinTriggerLimit gs =
   let spentKey record = limitKey (AbilityTriggered.source record) (AbilityTriggered.controller record) (AbilityTriggered.ability record)
