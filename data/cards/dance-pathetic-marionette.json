@@ -45,9 +45,9 @@
                   {
                     "effects": [
                       {
-                        "type": "MoveToZone",
+                        "type": "BindObjects",
                         "value": {
-                          "ref": {
+                          "objects": {
                             "type": "ChosenCardFromAmong",
                             "value": {
                               "filter": {
@@ -57,7 +57,16 @@
                               "slot": "revealed"
                             }
                           },
-                          "slot": "chosen",
+                          "slot": "chosen"
+                        }
+                      },
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "chosen"
+                          },
                           "zone": "Battlefield"
                         }
                       }

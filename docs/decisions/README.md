@@ -230,3 +230,4 @@ exist and on an entry the index misses.
 - [Which of Mirror March's flips Edgar's statement reaches](which-of-mirror-marchs-flips-edgars-statement-reaches.md)
 - [A resolution-time draw out of a face-down pile](a-resolution-time-draw-out-of-a-face-down-pile.md)
 - [When a defending player no attacker resolves is chosen](when-a-defending-player-no-attacker-resolves-is-chosen.md)
+- [Whether a choose-then-put offers a card that cannot enter](whether-a-choose-then-put-offers-a-card-that-cannot-enter.md)
