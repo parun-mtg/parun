@@ -1,0 +1,96 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "ready": true
+          },
+          {
+            "card": "Merfolk Seer",
+            "label": "seer",
+            "ready": true
+          },
+          {
+            "card": "Lord of Atlantis",
+            "label": "lord",
+            "ready": true
+          },
+          {
+            "card": "Ashaya, Soul of the Wild",
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 1
+              }
+            ],
+            "label": "ashaya",
+            "ready": true
+          },
+          {
+            "card": "Blood Moon",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 305.7/613.6 Blood Moon strips an Ashaya-animated Lord of Atlantis, so other Merfolk stop growing (with blood moon)",
+  "note": "Ashaya animates the Lord into a Forest land at layer 4 and Blood Moon, depending on that, strips its text (CR 305.7). CR 613.6 does not rescue its layer 6 and 7c parts, so the Seer is its printed 2/2 with Blood Moon and 3/3 without. The two files differ in Blood Moon alone.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$seer",
+          "power": 2,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$seer",
+          "subtypes": [
+            "Merfolk",
+            "Mountain",
+            "Wizard"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Landwalk",
+            "value": {
+              "type": "HasSubtype",
+              "value": "Island"
+            }
+          },
+          "object": "$seer"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
