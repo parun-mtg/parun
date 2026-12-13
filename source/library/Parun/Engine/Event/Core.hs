@@ -3702,8 +3702,8 @@ apply settle batch applied batchPrevented candidate event =
     -- created instead" appends a lot to the SAME event -- scaled first, then
     -- appended, so a row applied after this one (CR 616.1) scales the Soldier
     -- too, and the creating effect's riders reach it (Queen Allenal's ruling).
-    -- Parun.ShieldCounterSpec's Queen Allenal and Chatterfang groups are the
-    -- proof, both orders.
+    -- data/scenarios/shield-counter's Queen Allenal and Chatterfang racing
+    -- Doubling Season scenarios are the proof, both orders.
     --
     -- CR 614.16: an effects-only row scales only the lots an effect makes
     -- (Replacement.reachesLot), and a lot this row appends is one.
