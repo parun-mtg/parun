@@ -468,7 +468,7 @@
                           "effect": {
                             "type": "CastFrom",
                             "value": {
-                              "exiledInstead": true,
+                              "exiledInstead": "AnyPlayer",
                               "from": {
                                 "player": {
                                   "type": "Relative",

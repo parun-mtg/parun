@@ -61,7 +61,7 @@
                 }
               }
             },
-            "exiledInstead": true,
+            "exiledInstead": "You",
             "from": "Graveyard"
           }
         }
