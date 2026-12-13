@@ -567,27 +567,6 @@ flashOnOwnTurn mountain hand extra =
           }
       )
 
--- CR 109.5's You scope from the other seat: it is ALICE's turn, BOB holds
--- priority with a Piker of his own, and both players have nine untapped
--- Mountains. `owner` is who controls the Orrery, and is the only thing that
--- varies.
-orreryScopeBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> PlayerId.PlayerId -> (ObjectId.ObjectId, GameState.GameState)
-orreryScopeBoard mountain piker orrery owner =
-  let base = S.landsInPlay mountain 9
-      withBobsLands = List.foldl' (\g _ -> snd (S.addPermanent mountain S.bob g)) base [1 .. 9 :: Int]
-      (bobsPiker, withBobsPiker) = S.addHandCard piker S.bob withBobsLands
-      withOrrery = snd (S.addPermanent orrery owner withBobsPiker)
-   in ( bobsPiker,
-        withOrrery
-          { GameState.turn =
-              (GameState.turn withOrrery)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.bob
-                }
-          }
-      )
-
 -- CR 307.5's window, on the same axis and carried by something else entirely:
 -- alice controls a Goblin Piker to equip, a Bonesplitter to equip it with
 -- (data/cards/bonesplitter.json declares the equip ability SorcerySpeed) and
