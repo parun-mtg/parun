@@ -83,6 +83,7 @@ import qualified Parun.Types.Reply as R
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.SearchPlace as SearchPlace
+import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.TimeTravelChoice as TimeTravelChoice
@@ -267,6 +268,23 @@ recipient =
         Recipient.ToPile d -> tagged "Pile" (encode (viaCodec Codec.PileDraw.codec) namer d)
     )
 
+-- | A sticker (CR 123.3a) as Codec.StickerRef writes it, its owner a seat label.
+stickerRef :: Shape StickerRef.StickerRef
+stickerRef =
+  let owned value = fmap (\(key, x) -> if key == Text.pack "owner" then (key, value) else (key, x))
+   in MkShape
+        ( \v -> case v of
+            R.Object fields | Just owner <- List.lookup (Text.pack "owner") fields -> do
+              pid <- decode player owner
+              ref <- decode (viaCodec Codec.StickerRef.codec) (R.Object (owned (R.Number 0) fields))
+              pure ref {StickerRef.owner = pid}
+            _ -> Failed (Text.pack "expected a sticker with an owner")
+        )
+        ( \namer ref -> case encode (viaCodec Codec.StickerRef.codec) namer ref of
+            R.Object fields -> R.Object (owned (encode player namer (StickerRef.owner ref)) fields)
+            other -> other
+        )
+
 attackTarget :: Shape AttackTarget.AttackTarget
 attackTarget =
   MkShape
@@ -403,8 +421,8 @@ shapeOf prompt = case prompt of
   Prompt.ChooseCardFromAmong {} -> object
   Prompt.ChooseAnyNumber {} -> setOf object
   Prompt.ChooseDungeon {} -> viaCodec Codec.PrintingId.codec
-  Prompt.ChooseSticker {} -> viaCodec Codec.StickerRef.codec
-  Prompt.ChooseStickerOrNone {} -> maybeOf (viaCodec Codec.StickerRef.codec)
+  Prompt.ChooseSticker {} -> stickerRef
+  Prompt.ChooseStickerOrNone {} -> maybeOf stickerRef
   Prompt.ChooseNamePosition {} -> natural
   Prompt.ChooseCompanion {} -> maybeOf (viaCodec Codec.OutsideCard.codec)
   Prompt.ChooseFromOutsideTheGame {} -> list (viaCodec Codec.OutsideCard.codec)

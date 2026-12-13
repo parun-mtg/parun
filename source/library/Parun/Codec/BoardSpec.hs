@@ -197,6 +197,7 @@ seat name =
       Seat.Type.startingDeck = Map.empty,
       Seat.Type.outsideTheGame = Map.empty,
       Seat.Type.dungeons = Set.empty,
+      Seat.Type.stickerSheets = Seq.empty,
       Seat.Type.draftNotes = Map.empty
     }
 

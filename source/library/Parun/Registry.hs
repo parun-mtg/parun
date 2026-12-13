@@ -122,6 +122,11 @@ defaultRegistry dataRoot loaded = do
   bySlug <- either failing pure (sheetsBySlug sheets)
   pure (withPrintings known (registryOver root loaded)) {stickerSheets = bySlug}
 
+-- | CR 123.2: the sticker sheet a name means, by name or slug, as a card is
+-- looked up ('slugFor').
+stickerSheetNamed :: Registry m -> Text.Text -> Maybe StickerSheet.StickerSheet
+stickerSheetNamed registry name = Map.lookup (Slug.fromText name) (stickerSheets registry)
+
 -- | The registry knowing this printing table, and each card's first printing
 -- in it.
 withPrintings :: PrintingTable.PrintingTable -> Registry m -> Registry m

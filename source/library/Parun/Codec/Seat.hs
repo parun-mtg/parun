@@ -51,6 +51,7 @@ codec = Fields.object $ do
   startingDeck <- Fields.defaulted "startingDeck" Map.empty (Common.multiset CardName.codec) Seat.startingDeck
   outsideTheGame <- Fields.defaulted "outsideTheGame" Map.empty (Common.multiset CardName.codec) Seat.outsideTheGame
   dungeons <- Fields.defaulted "dungeons" Set.empty (Common.set CardName.codec) Seat.dungeons
+  stickerSheets <- Fields.defaulted "stickerSheets" Seq.empty (Common.seq Common.text) Seat.stickerSheets
   draftNotes <- Fields.defaulted "draftNotes" Map.empty (Common.keyedList (Common.keyValue CardName.codec (Common.seq DraftNote.codec))) Seat.draftNotes
   pure
     Seat.MkSeat
@@ -75,6 +76,7 @@ codec = Fields.object $ do
         Seat.startingDeck = startingDeck,
         Seat.outsideTheGame = outsideTheGame,
         Seat.dungeons = dungeons,
+        Seat.stickerSheets = stickerSheets,
         Seat.draftNotes = draftNotes
       }
 

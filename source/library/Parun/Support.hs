@@ -268,6 +268,7 @@ playerSetup pid =
       Seat.startingDeck = Map.empty,
       Seat.outsideTheGame = Map.empty,
       Seat.dungeons = Set.empty,
+      Seat.stickerSheets = Seq.empty,
       Seat.draftNotes = Map.empty
     }
 
