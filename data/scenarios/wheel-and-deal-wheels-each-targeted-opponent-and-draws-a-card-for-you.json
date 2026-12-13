@@ -1,5 +1,5 @@
 {
-  "description": "CR 115.1d, 701.9a, 121.1: Wheel and Deal makes each chosen opponent discard their hand and draw seven, and its controller draws a card.",
+  "description": "CR 115.1a, 701.9a, 121.1: Wheel and Deal makes each chosen opponent discard their hand and draw seven, and its controller draws a card.",
   "note": "Three seats: alice targets only bob. bob's two-card hand goes to the graveyard and he draws seven; carol (not targeted) keeps her two; alice draws one.",
   "board": {
     "active": "alice",
