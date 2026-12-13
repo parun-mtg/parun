@@ -2,26 +2,28 @@
 
 module Parun.Types.MoveCardsFromGraveyard where
 
-import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Trait as Trait
 
 -- | The payload of Parun.Types.CostComponent's MoveCardsFromGraveyard arm
 -- (#1305): this many matching cards from the named players' graveyards, exiled
 -- (CR 406.2) or put on the bottom of their owner's library (Gurzigost). Gorex,
--- the Tombshell's "any number" is the announced count (CR 601.2b).
+-- the Tombshell's "any number" is the announced count (CR 601.2b), and Grip of
+-- Amnesia's "all cards from their graveyard" ObjectCount.Every.
 --
 -- PARAMETRIC in the keyword for the Filter it carries, exactly as
 -- Parun.Types.CostComponent is.
 --
 -- count is Parun.Types.Sacrifice's reading and not
--- Parun.Types.TapForTotalPower's: the cards are chosen and counted exactly. The
+-- Parun.Types.TapForTotalPower's: the cards are chosen and counted exactly,
+-- unless it is ObjectCount.Every, which picks nothing. The
 -- Filter is matched against the card's CR 613 projection, which is the
 -- CostComponent arm's note rather than this record's.
 data MoveCardsFromGraveyard keyword = MkMoveCardsFromGraveyard
-  { count :: CostAmount.CostAmount,
+  { count :: ObjectCount.ObjectCount,
     whichCards :: Filter.Filter keyword,
     destination :: CostDestination.CostDestination,
     -- | CR 400.3 / 109.5 against the payer: whose graveyards the cards come

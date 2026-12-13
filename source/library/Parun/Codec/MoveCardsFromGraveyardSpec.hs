@@ -16,6 +16,7 @@ import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
+import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.SlotName as SlotName
@@ -34,7 +35,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
       s
       codec
       ( MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
-          { MoveCardsFromGraveyard.count = CostAmount.Fixed 1,
+          { MoveCardsFromGraveyard.count = ObjectCount.Exactly (CostAmount.Fixed 1),
             MoveCardsFromGraveyard.whichCards = Filter.HasCardType CardType.Creature,
             MoveCardsFromGraveyard.destination = CostDestination.Exile,
             MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You,
@@ -48,7 +49,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
       s
       codec
       ( MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
-          { MoveCardsFromGraveyard.count = CostAmount.Announced (SlotName.MkSlotName (Text.pack "X")),
+          { MoveCardsFromGraveyard.count = ObjectCount.Exactly (CostAmount.Announced (SlotName.MkSlotName (Text.pack "X"))),
             MoveCardsFromGraveyard.whichCards = Filter.HasCardType CardType.Creature,
             MoveCardsFromGraveyard.destination = CostDestination.Exile,
             MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You,
@@ -56,13 +57,27 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
           }
       )
       " {\"count\":{\"type\":\"Announced\",\"value\":\"X\"},\"whichCards\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
+  -- Grip of Amnesia's "all cards from their graveyard".
+  Spec.it s "Every" $
+    Common.assertCodec
+      s
+      codec
+      ( MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
+          { MoveCardsFromGraveyard.count = ObjectCount.Every,
+            MoveCardsFromGraveyard.whichCards = Filter.And [],
+            MoveCardsFromGraveyard.destination = CostDestination.Exile,
+            MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You,
+            MoveCardsFromGraveyard.sharing = Nothing
+          }
+      )
+      " {\"count\":{\"type\":\"Every\"},\"whichCards\":{\"type\":\"And\",\"value\":[]}} "
   -- Gurzigost's "put two cards from your graveyard on the bottom of your library".
   Spec.it s "LibraryBottom" $
     Common.assertCodec
       s
       codec
       ( MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
-          { MoveCardsFromGraveyard.count = CostAmount.Fixed 2,
+          { MoveCardsFromGraveyard.count = ObjectCount.Exactly (CostAmount.Fixed 2),
             MoveCardsFromGraveyard.whichCards = Filter.And [],
             MoveCardsFromGraveyard.destination = CostDestination.LibraryBottom,
             MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You,
@@ -77,7 +92,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
       s
       codec
       ( MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
-          { MoveCardsFromGraveyard.count = CostAmount.Fixed 1,
+          { MoveCardsFromGraveyard.count = ObjectCount.Exactly (CostAmount.Fixed 1),
             MoveCardsFromGraveyard.whichCards = Filter.IsBound (SlotName.MkSlotName (Text.pack "became")),
             MoveCardsFromGraveyard.destination = CostDestination.Exile,
             MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.AnyPlayer,
@@ -91,7 +106,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
       s
       codec
       ( MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
-          { MoveCardsFromGraveyard.count = CostAmount.Fixed 2,
+          { MoveCardsFromGraveyard.count = ObjectCount.Exactly (CostAmount.Fixed 2),
             MoveCardsFromGraveyard.whichCards = Filter.And [],
             MoveCardsFromGraveyard.destination = CostDestination.LibraryBottom,
             MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.AnyPlayer,
@@ -104,5 +119,11 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
     Spec.assertBool
       s
       (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"count\":{\"type\":\"Fixed\",\"value\":1},\"destination\":\"LibraryTop\",\"whichCards\":{\"type\":\"And\",\"value\":[]}}")))
+      "expected a decode failure"
+  -- Unprinted: every card of a graveyard sharing a trait, so refused.
+  Spec.it s "rejects Every with sharing" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"count\":{\"type\":\"Every\"},\"sharing\":{\"type\":\"Owner\"},\"whichCards\":{\"type\":\"And\",\"value\":[]}}")))
       "expected a decode failure"
   Spec.it s "has a schema" $ Common.assertHasSchema s codec
