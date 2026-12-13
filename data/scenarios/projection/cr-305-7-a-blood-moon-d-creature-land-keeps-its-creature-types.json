@@ -1,0 +1,71 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker"
+          },
+          {
+            "card": "Ashaya, Soul of the Wild",
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 1
+              }
+            ],
+            "label": "ashaya"
+          },
+          {
+            "card": "Blood Moon"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 305.7 a Blood Moon'd creature-land keeps its creature types",
+  "note": "Ashaya makes the nontoken Piker and herself Forest lands, so Blood Moon reaches both and sets their land type to Mountain: the Forest went, Goblin Warrior and Elemental stayed (CR 205.3m, 305.7).",
+  "timeline": [
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$piker",
+          "subtypes": [
+            "Goblin",
+            "Mountain",
+            "Warrior"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$ashaya",
+          "subtypes": [
+            "Elemental",
+            "Mountain"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

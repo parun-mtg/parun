@@ -1,0 +1,39 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Humility",
+            "label": "humility"
+          },
+          {
+            "card": "Opalescence"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.7 Humility + Opalescence: Humility is 4/4 when Opalescence is newer",
+  "note": "Both set base power and toughness in layer 7b, and the newer wins (CR 613.7): Opalescence's mana value 4.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$humility",
+          "power": 4,
+          "toughness": 4
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
