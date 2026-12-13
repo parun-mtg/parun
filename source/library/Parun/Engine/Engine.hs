@@ -773,8 +773,8 @@ advanceSagas phase pid = do
 -- CR 800.4d, SECOND sentence, needs no separate filter: `orderPending` groups by
 -- `apnapPlayers`, which restricts every group to a still-playing controller. Two
 -- carriers can still reach it with a departed controller -- a DELAYED ability,
--- proved by Parun.TriggerSpec's "CR 800.4d a departed player's delayed ability
--- triggers, is consumed, and is not put on the stack", and an OBJECT-BORNE one
+-- proved by data/scenarios/trigger/cr-800-4d-a-departed-player-s-tidal-wave-delayed-ability-is-not-put-on-the-stack.json,
+-- and an OBJECT-BORNE one
 -- reading CR 603.3a's controller from Snapshots.battlefieldWhenTriggered, proved
 -- by Parun.DepartureSpec's "CR 603.3a/800.4d a borrowed permanent's trigger is
 -- the departing player's, so it is never put on the stack". CR 800.4d's FIRST
