@@ -338,7 +338,6 @@ spec s dataRoot reference corpus = do
   Parun.ConjureSpec.spec s registry
   Parun.ConspiracySpec.spec s registry
   Parun.ContraptionSpec.spec s registry
-  Parun.CopySpec.copiedAbilitySpec s registry
   Parun.CopySpec.copySpellSpec s registry
   Parun.CopySpec.garthSpec s registry
   Parun.CopySpec.leylineOfResonanceSpec s registry
