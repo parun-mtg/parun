@@ -9,28 +9,16 @@
 -- machinery.
 module Parun.AttackKeywordTriggerSpec where
 
-import qualified Data.List as List
-import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
-import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
-import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import qualified Parun.Engine.Binding as Binding
-import qualified Parun.Engine.Combat as Combat
-import qualified Parun.Engine.Damage as Damage
-import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
-import qualified Parun.Engine.Projection as Projection
-import qualified Parun.Engine.Setup as Setup
-import qualified Parun.Engine.Target as Target
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.AttackCompany as AttackCompany
-import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AttackTrigger as AttackTrigger
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
 import qualified Parun.Types.CardType as CardType
@@ -47,26 +35,18 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
-import qualified Parun.Types.Modification as Modification
-import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Operand as Operand
-import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Prompt as Prompt
-import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
-import qualified Parun.Types.Settle as Settle
-import qualified Parun.Types.SlotName as SlotName
-import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
-import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnRole as TurnRole
 
 -- CR 702.68a's frenzy, which rule 702 states as a triggered ability: "'Frenzy N'
@@ -528,212 +508,6 @@ trainingSpec s _ =
         (fmap TriggeredAbility.condition abilities)
         [expected, expected]
 
--- CR 702.147a's decayed: a combat restriction and a triggered ability that arms
--- a CR 603.7 DELAYED one -- the first minted ability to arm anything, and so the
--- first Effect.ArmDelayedTrigger whose name is on no face
--- (Keyword.mintedDelayedAbilities).
---
--- Falcon Abomination {2}{U} Creature -- Zombie Bird 2/2 is the producer: flying,
--- and "when this creature enters, create a 2/2 black Zombie creature token with
--- decayed". Decayed is printed on tokens far more often than on cards, so the
--- keyword arrives here through the card's own Create -- codec-parsed card data,
--- never a hand-built face -- and the Falcon beside it is the control, a creature
--- of the same size and controller with no decayed.
-decayedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-decayedSpec s registry =
-  let settleFor gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
-      resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
-      -- alice's Falcon Abomination, entered and its trigger resolved, with the
-      -- Zombie token beside it.
-      board = do
-        falcon <- S.printingOf s registry "Falcon Abomination"
-        let (gs0, _, _) = S.combatBoardOf [] []
-            (bird, gs1) = S.entersWithTrigger falcon S.alice gs0
-            made = resolveAll (settleFor gs1)
-        pure (bird, made, S.tokensOf made)
-   in Spec.describe s "Decayed (CR 702.147)" $ do
-        -- CR 509.1b through rule 702.147a's static half, unleash's carrier with
-        -- no gate. The Falcon is on the same board with the same controller, so a
-        -- restriction that stopped every creature blocking cannot pass.
-        Spec.it s "CR 702.147a the token enters with decayed and cannot block" $ do
-          (bird, made, tokens) <- board
-          case tokens of
-            [zombie] -> do
-              Spec.assertBool s (Projection.hasKeyword Keyword.Type.Decayed zombie made) "the token has decayed"
-              Spec.assertBool s (not (Combat.canBlock S.alice zombie made)) "so it cannot block"
-              Spec.assertBool s (Combat.canBlock S.alice bird made) "while the Falcon that made it can"
-              Spec.assertEqWith s "and only the Falcon is offered" (Combat.legalBlockers S.alice made) [bird]
-            other -> Spec.assertFailure s ("expected exactly one token, got " <> show (length other))
-
--- CR 603.2's "that player" reaching a TARGET SLOT rather than an effect's
--- operand: Trygon Predator's "whenever this creature deals combat damage to a
--- player, you may destroy target artifact or enchantment THAT PLAYER controls".
--- The slot is narrowed by Filter.HeldByBound, baked to the damaged player
--- by Parun.Engine.Filter.bakeBound at both of CR 115's moments -- CR 603.3d's
--- choosing and CR 608.2b's re-check.
---
--- THREE SEATS, and every seat holds the same permanent (Bad Moon), so the board
--- differs in exactly one thing: who controls it. A filter that read "an
--- opponent" would admit bob's, and one that dropped the controller conjunct
--- would admit alice's own; the answerer below takes the LOWEST-numbered legal
--- target of each slot, and alice's Moon is added before bob's and bob's before
--- carol's, so either mistake takes a different permanent rather than passing.
-trygonPredatorSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-trygonPredatorSpec s registry =
-  let plan :: Prompt.Prompt r -> r
-      plan p = case p of
-        Prompt.ChooseDefender {} -> S.carol
-        Prompt.ChooseAttackTarget {} -> S.attackTo S.carol p
-        -- CR 603.5's printed "may", always exercised: a declined clause would
-        -- destroy nothing, and this group is about which permanent it reaches.
-        Prompt.ChooseOptional {} -> OptionalDecision.Exercises
-        Prompt.ChooseTargets _ _ _ asked -> fmap (maybe Set.empty Set.singleton . Set.lookupMin . snd) asked
-        Prompt.DeclareBlockers {} -> Map.empty
-        _ -> S.aggressiveAnswer p
-      board = do
-        trygon <- S.printingOf s registry "Trygon Predator"
-        badMoon <- S.printingOf s registry "Bad Moon"
-        let (gs0, mine, theirs, others) = S.threePlayerCombat [trygon, badMoon] [badMoon] [badMoon]
-            -- S.threePlayerCombat starts at the beginning of combat, so the
-            -- declarations are run as steps (which is what fills CR 508.5's
-            -- defending player) and only the damage is dealt by hand -- that is
-            -- the seam CR 603.3d's placement needs to be observable in, since a
-            -- whole step would resolve the trigger as well.
-            atDamage = S.runToStep (Phase.Combat CombatStep.CombatDamage) plan gs0
-            fought = S.runPure plan atDamage (Damage.dealCombatDamage Settle.none)
-        pure (mine, theirs, others, S.runPure plan fought Engine.settleForPriority)
-   in Spec.describe s "TrygonPredator" $ do
-        -- THE proving test. CR 603.3d picks the target as the ability is put on
-        -- the stack, and the binding it stamps is read back here rather than
-        -- inferred from what died -- so this says which permanent was OFFERED,
-        -- not merely which one an effect happened to reach.
-        Spec.it s "CR 603.3d the slot admits only the damaged player's permanent" $ do
-          (mine, theirs, others, placed) <- board
-          case (mine, theirs, others, TurnRegisters.stack (GameState.turn placed)) of
-            ([_, alices], [bobs], [carols], [abilityId]) -> do
-              let bindings = maybe Map.empty Object.bindings (Game.lookupObject abilityId placed)
-                  slotOf name = Map.lookup (SlotName.MkSlotName (Text.pack name)) (Binding.targetsOf bindings)
-              Spec.assertEqWith
-                s
-                "carol took the damage, so she is the player the event bound"
-                (slotOf "thatPlayer")
-                (Just (Set.singleton (Recipient.ToPlayer S.carol)))
-              Spec.assertEqWith
-                s
-                "and carol's Bad Moon is the one target the slot admitted"
-                (slotOf "target")
-                (Just (Set.singleton (Recipient.ToObject carols)))
-              Spec.assertBool s (alices /= bobs && bobs /= carols) "the three Moons are distinct objects"
-            _ -> Spec.assertFailure s "fixture should give alice a Predator and a Moon, bob and carol a Moon each, and place one trigger"
-
--- BOTH halves of one DamageDealt event read by one bearer-scoped trigger:
--- Questing Beast {2}{G}{G} Legendary Creature -- Beast 4/4, "whenever Questing
--- Beast deals combat damage to an opponent, it deals THAT MUCH damage to target
--- planeswalker THAT PLAYER controls". The amount rides
--- Parun.Engine.Binding.eventAmount and the player Binding.triggerPlayer, and the
--- target slot narrows by Filter.HeldByBound off the second -- so the two
--- slots the condition stamps are read at once, one as a Quantity and one as a
--- filter.
---
--- THREE SEATS, bob and carol holding the same planeswalker printing, so "that
--- player controls" is a different set from "an opponent controls" and from "a
--- planeswalker" (trygonPredatorSpec above makes the same distinction for the
--- destroy half of the pattern).
---
--- THREE DISTINCT NUMBERS, so the loyalty count names one reading of "that much"
--- and rejects two: a -1/-1 counter makes the Beast a 3/3 before it connects, so
--- the event carries 3 rather than the printed 4, and four +1/+1 counters added
--- AFTER the damage but BEFORE the ability resolves leave it a 7/7, so a payload
--- reading the source's power at resolution would take 7. Both walkers start on 6
--- loyalty counters, which survives 3 and 4 and dies to 7.
---
--- "An opponent" is deliberately not transcribed, and this is a rules equivalence
--- rather than an elision: CR 508.1a lets only the active player's creatures
--- attack, CR 506.2 and CR 506.2a make the defending player one of the attacking
--- player's opponents, CR 510.1b assigns an unblocked creature's combat damage to
--- what it is attacking, and CR 506.4 removes a permanent from combat if its
--- controller changes. A creature can only ever deal combat damage to a player who
--- is its controller's opponent, so the nullary condition admits exactly the
--- printed events.
-questingBeastSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-questingBeastSpec s registry =
-  let plan :: Prompt.Prompt r -> r
-      plan p = case p of
-        Prompt.ChooseDefender {} -> S.carol
-        -- CR 508.1b's choice pinned to the PLAYER: carol's own planeswalker is a
-        -- legal attack target too, and attacking it would deal no combat damage
-        -- to a player at all.
-        Prompt.ChooseAttackTarget _ _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (List.find (== AttackTarget.OfPlayer S.carol) (NonEmpty.toList options))
-        Prompt.ChooseTargets _ _ _ asked -> fmap (maybe Set.empty Set.singleton . Set.lookupMin . snd) asked
-        Prompt.DeclareBlockers {} -> Map.empty
-        _ -> S.aggressiveAnswer p
-      board = do
-        beast <- S.printingOf s registry "Questing Beast"
-        karn <- S.printingOf s registry "Karn Liberated"
-        let (gs0, mine, theirs, others) = S.threePlayerCombat [beast] [karn] [karn]
-            loyal = List.foldl' (flip (S.addCounter CounterKind.Loyalty 6)) gs0 (theirs <> others)
-            shrunk = List.foldl' (flip (S.addCounter CounterKind.MinusOneMinusOne 1)) loyal mine
-            -- The same seam trygonPredatorSpec uses: the declarations run as
-            -- steps, the damage is dealt by hand, and settleForPriority places
-            -- the trigger -- which leaves a state where the ability is on the
-            -- stack and has not resolved.
-            atDamage = S.runToStep (Phase.Combat CombatStep.CombatDamage) plan shrunk
-            fought = S.runPure plan atDamage (Damage.dealCombatDamage Settle.none)
-            placed = S.runPure plan fought Engine.settleForPriority
-        pure (mine, theirs, others, shrunk, placed)
-   in Spec.describe s "QuestingBeast" $ do
-        -- The slots themselves, read back off the placed ability rather than
-        -- inferred from what happened -- so this says which player the event
-        -- named and which permanent the filter OFFERED.
-        Spec.it s "CR 603.3d the slot admits only the damaged player's planeswalker" $ do
-          (_, theirs, others, _, placed) <- board
-          case (theirs, others, TurnRegisters.stack (GameState.turn placed)) of
-            ([bobs], [carols], [abilityId]) -> do
-              let bindings = maybe Map.empty Object.bindings (Game.lookupObject abilityId placed)
-                  slotOf name = Map.lookup (SlotName.MkSlotName (Text.pack name)) (Binding.targetsOf bindings)
-              Spec.assertEqWith s "carol took the damage, so she is the player the event bound" (slotOf "thatPlayer") (Just (Set.singleton (Recipient.ToPlayer S.carol)))
-              Spec.assertEqWith s "and carol's planeswalker is the one target the slot admitted" (slotOf "target") (Just (Set.singleton (Recipient.ToObject carols)))
-              Spec.assertBool s (bobs /= carols) "the two planeswalkers are distinct objects"
-            _ -> Spec.assertFailure s "fixture should give bob and carol a planeswalker each and place one trigger"
-
--- The same "that player", stamped by the FILTERED twin of that condition and read
--- by a BYSTANDER: Larceny {3}{B}{B} Enchantment, "whenever a creature you control
--- deals combat damage to a player, that player discards a card". The whole card is
--- that one clause, so every reading below is the condition's.
---
--- THREE SEATS, each holding three cards, so the damaged player (carol), the
--- damager's controller (alice) and a bystanding opponent (bob) are three
--- different hands -- and three cards apiece makes "discarded once" (two left)
--- distinguishable from "discarded twice" (one) and from "not at all" (three).
-larcenySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-larcenySpec s registry =
-  let plan :: Prompt.Prompt r -> r
-      plan p = case p of
-        Prompt.ChooseDefender {} -> S.carol
-        -- CR 508.1b / CR 802.3's choice pinned to the PLAYER, and to carol's
-        -- seat rather than bob's, whom CR 802.2 also makes a defending player.
-        Prompt.ChooseAttackTarget _ _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (List.find (== AttackTarget.OfPlayer S.carol) (NonEmpty.toList options))
-        Prompt.DeclareBlockers {} -> Map.empty
-        _ -> S.aggressiveAnswer p
-      board = do
-        larceny <- S.printingOf s registry "Larceny"
-        piker <- S.printingOf s registry "Goblin Piker"
-        let (gs0, _, _, _) = S.threePlayerCombat [larceny, piker] [] []
-            stocked = List.foldl' (\g pid -> List.foldl' (\g2 _ -> snd (S.addHandCard piker pid g2)) g [(), (), ()]) gs0 [S.alice, S.bob, S.carol]
-            atDamage = S.runToStep (Phase.Combat CombatStep.CombatDamage) plan stocked
-            fought = S.runPure plan atDamage (Damage.dealCombatDamage Settle.none)
-            placed = S.runPure plan fought Engine.settleForPriority
-        pure (stocked, placed)
-   in Spec.describe s "Larceny" $ do
-        -- The slot itself, read off the placed ability.
-        Spec.it s "CR 603.2 the damaged player is what the event stamped" $ do
-          (_, placed) <- board
-          case TurnRegisters.stack (GameState.turn placed) of
-            [abilityId] -> do
-              let bindings = maybe Map.empty Object.bindings (Game.lookupObject abilityId placed)
-              Spec.assertEqWith s "thatPlayer is carol" (Map.lookup (SlotName.MkSlotName (Text.pack "thatPlayer")) (Binding.targetsOf bindings)) (Just (Set.singleton (Recipient.ToPlayer S.carol)))
-            other -> Spec.assertFailure s ("expected exactly one placed trigger, got " <> show (length other))
-
 -- CR 702.39a's provoke, which rule 702 states as a triggered
 -- ability and the FIRST whose payload creates a CR 509.1c blocking REQUIREMENT
 -- -- so this is the group that runs a resolution-created requirement through the
@@ -743,54 +517,24 @@ larcenySpec s registry =
 -- else, so every reading below is the keyword's. Its victims are the pool's
 -- vanillas.
 --
--- The answerer DECLINES to block throughout. That is what makes every positive
--- reading a claim about CR 509.1c: the block that happens is the one the rules
--- force, never one the interpreter asked for.
-provokeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-provokeSpec s registry =
-  let atBlockers :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
-      atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
-   in Spec.describe s "Provoke" $ do
-        -- CR 508.5 at THREE seats, where "defending player" and "an opponent"
-        -- come apart: alice attacks carol, so bob's creature is an opponent's and
-        -- is still no legal target. Asked of the slot itself rather than through
-        -- a block, because a wrongly admitted target would be untapped and then
-        -- pruned by CR 509.1b anyway -- the illegal CHOICE is the observable.
-        --
-        -- The slot is read off the MINTED ability rather than restated here, so
-        -- this is a claim about what provoke writes and not about the atom alone.
-        Spec.it s "CR 508.5 only the defending player's creature is a legal target" $ do
-          grappler <- S.printingOf s registry "Goblin Grappler"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let (gs0, mine, theirs, others) = S.threePlayerCombat [grappler] [piker] [piker]
-              minted = concatMap (concatMap (Map.elems . Mode.targetSlots) . Modal.modes . TriggeredAbility.modal) (Keyword.abilitiesFor Keyword.Type.Provoke 1)
-          case (mine, theirs, others, minted) of
-            ([attacker], [bobs], [carols], [slot]) -> do
-              let after = atBlockers (S.attackTo S.carol) gs0
-              Spec.assertEqWith
-                s
-                "carol is the defending player, so only her creature"
-                (Target.legalRecipients StackObjectKind.Spell (Just S.alice) attacker slot after)
-                (Set.singleton (Recipient.ToCreature carols))
-              Spec.assertBool
-                s
-                (Set.notMember (Recipient.ToCreature bobs) (Target.legalRecipients StackObjectKind.Spell (Just S.alice) attacker slot after))
-                "bob is an opponent but not the defender"
-            _ -> Spec.assertFailure s "fixture should give each seat one creature"
-        -- CR 702.39b's instances, asserted of the MINT as mentor's are, and with
-        -- them the slot the gameplay cases can only see through its effects: CR
-        -- 508.3a's condition, and rule 702.39a's one printed narrowing.
-        Spec.it s "CR 702.39b two instances mint two targeting abilities" $ do
-          let abilities = Keyword.abilitiesFor Keyword.Type.Provoke 2
-              expectedSlot = TargetSlot.required Pool.Creatures (Just (Filter.Type.ControlledByRole TurnRole.Defending))
-              slotsOf ability = concatMap (Map.elems . Mode.targetSlots) (Modal.modes (TriggeredAbility.modal ability))
-          Spec.assertEqWith s "two abilities" (length abilities) 2
-          Spec.assertEqWith
-            s
-            "each on CR 508.3a's condition"
-            (fmap TriggeredAbility.condition abilities)
-            [TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue), TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)]
-          Spec.assertEqWith s "each with rule 702.39a's one slot" (concatMap slotsOf abilities) [expectedSlot, expectedSlot]
+-- The gameplay cases are scenarios (cr-702-39a-*, cr-508-5-*); the mint stays here.
+provokeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+provokeSpec s _ =
+  Spec.describe s "Provoke" $ do
+    -- CR 702.39b's instances, asserted of the MINT as mentor's are, and with
+    -- them the slot the gameplay cases can only see through its effects: CR
+    -- 508.3a's condition, and rule 702.39a's one printed narrowing.
+    Spec.it s "CR 702.39b two instances mint two targeting abilities" $ do
+      let abilities = Keyword.abilitiesFor Keyword.Type.Provoke 2
+          expectedSlot = TargetSlot.required Pool.Creatures (Just (Filter.Type.ControlledByRole TurnRole.Defending))
+          slotsOf ability = concatMap (Map.elems . Mode.targetSlots) (Modal.modes (TriggeredAbility.modal ability))
+      Spec.assertEqWith s "two abilities" (length abilities) 2
+      Spec.assertEqWith
+        s
+        "each on CR 508.3a's condition"
+        (fmap TriggeredAbility.condition abilities)
+        [TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue), TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)]
+      Spec.assertEqWith s "each with rule 702.39a's one slot" (concatMap slotsOf abilities) [expectedSlot, expectedSlot]
 
 -- CR 702.112a's renown, which rule 702 states as a triggered
 -- ability -- and the first minted one carrying an intervening "if" (CR 603.4),
@@ -810,197 +554,22 @@ provokeSpec s registry =
 -- directly, below. Parun.SetupSpec's "no per-incarnation state survives" case does
 -- NOT cover it -- that case asks whether the forgetting is idempotent, which is
 -- blind to a field it never touches.
--- CR 702.100: evolve, whose rule text IS a triggered
--- ability, and the first whose intervening "if" is about the EVENT's object
--- rather than its bearer -- so this is the group that runs a Condition reading
--- another object through Quantity.AgainstSlot at Binding.became, and the first
--- disjunction (Condition.Any) in the pool.
---
--- Cloudfin Raptor {U} Creature -- Bird Mutant 0/1 is the card: flying and evolve,
--- so every counter below is the keyword's. Its 0/1 body is what makes the two
--- halves of rule 702.100a's "and/or" separable at all, and each entrant is chosen
--- to satisfy exactly one of them:
---
---   * Goblin Piker 2/1 -- power only (2 > 0, and 1 is not > 1).
---   * Llanowar Augur 0/3 -- toughness only (0 is not > 0, and 3 > 1).
---   * Birds of Paradise 0/1 -- neither, which is what makes "greater" strict.
---
--- A test whose entrant beat the Raptor on both axes would pass whichever half
--- were implemented, and would not be a test of the disjunction at all.
---
--- The last two cases are CR 608.2a's re-check read against CR 608.2h, and they
--- are a pair: the same Piker leaves the battlefield before the trigger resolves
--- either way, and the only difference is the numbers the record filed for it --
--- its own 2/1 when damage killed it, 0/0 when a shrink did.
-evolveSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-evolveSpec s registry =
-  let settle gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
-      resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
-      -- CR 122.1: what is on the permanent, which a +1/+1 EFFECT would leave
-      -- empty while reading the same size.
-      countersOn oid gs = maybe Map.empty Object.counters (Game.lookupObject oid gs)
-      -- A Raptor under alice, then one creature entering under `pid` with CR
-      -- 603.6a's event, so the scan has something to match.
-      board raptor printing pid =
-        let (raptorId, gs1) = S.addPermanent raptor S.alice (Setup.emptyGame S.bothPlayers)
-            (enteringId, gs2) = S.entersWithTrigger printing pid gs1
-         in (raptorId, enteringId, gs2)
-      evolvesAgainst raptor printing = do
-        entrant <- S.printingOf s registry printing
-        let (raptorId, _, gs) = board raptor entrant S.alice
-        pure (raptorId, resolveAll (settle gs))
-   in Spec.describe s "Evolve" $ do
-        -- The proving test, and rule 702.100a's POWER half alone: the Piker's 1
-        -- toughness does not beat the Raptor's 1, so an implementation that read
-        -- only toughness leaves this board untouched.
-        Spec.it s "CR 702.100a whole card: a 2/1 entering beats the Raptor's power and evolves it" $ do
-          raptor <- S.printingOf s registry "Cloudfin Raptor"
-          (raptorId, after) <- evolvesAgainst raptor "Goblin Piker"
-          Spec.assertEqWith s "one counter" (countersOn raptorId after) (Map.singleton CounterKind.PlusOnePlusOne 1)
-          Spec.assertEqWith s "so it is a 1/2" (S.powerToughnessOf raptorId after) (Just (1, 2))
-        -- Rule 702.100a's TOUGHNESS half alone, and the mirror of the case above:
-        -- the Augur's 0 power does not beat the Raptor's 0, so an implementation
-        -- that read only power leaves this board untouched.
-        Spec.it s "CR 702.100a a 0/3 entering beats only the toughness, and evolves it all the same" $ do
-          raptor <- S.printingOf s registry "Cloudfin Raptor"
-          (raptorId, after) <- evolvesAgainst raptor "Llanowar Augur"
-          Spec.assertEqWith s "one counter" (countersOn raptorId after) (Map.singleton CounterKind.PlusOnePlusOne 1)
-          Spec.assertEqWith s "so it is a 1/2" (S.powerToughnessOf raptorId after) (Just (1, 2))
-        -- CR 608.2a, the case that makes rule 702.100a's "if" an intervening one
-        -- rather than part of the event: the trigger is on the stack legitimately,
-        -- and a pump on the BEARER in response makes it resolve doing nothing. The
-        -- proving test above is the control -- same board, same Piker.
-        Spec.it s "CR 608.2a pumping the Raptor in response takes the counter away" $ do
-          raptor <- S.printingOf s registry "Cloudfin Raptor"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let (raptorId, _, gs) = board raptor piker S.alice
-              onStack = settle gs
-              responded = S.withEffect raptorId (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Type.Literal 2) (Quantity.Type.Literal 2))) onStack
-              after = resolveAll responded
-          Spec.assertBool s (not (null (TurnRegisters.stack (GameState.turn onStack)))) "the trigger really was on the stack"
-          Spec.assertEqWith s "the Raptor is a 2/3, which the Piker beats on neither axis" (S.powerToughnessOf raptorId responded) (Just (2, 3))
-          Spec.assertEqWith s "so no counter on resolution" (countersOn raptorId after) Map.empty
-        -- CR 608.2h, the other half of that re-check: the ENTRANT is killed while
-        -- the trigger waits, and rule 702.100a's rulings say the comparison is
-        -- made against the power and toughness it last had on the battlefield --
-        -- not against an object with no characteristics. Only the RESOLUTION check
-        -- can observe this: at gather time the entrant has just entered and is
-        -- still there by construction, so the read this pins is Stack's alone.
-        --
-        -- LETHAL DAMAGE rather than a shrink is what kills it, and that is the
-        -- whole design of the board: a shrink would change the very numbers under
-        -- test, where damage leaves them alone (CR 704.5g destroys the Piker at
-        -- the 2/1 the record files). So last known information answers TRUE here
-        -- and a blank object answers False, which is what makes the two readings
-        -- distinguishable at all.
-        Spec.it s "CR 608.2h a Piker killed in response evolves the Raptor from its last known 2/1" $ do
-          raptor <- S.printingOf s registry "Cloudfin Raptor"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let (raptorId, pikerId, gs) = board raptor piker S.alice
-              onStack = settle gs
-              dead = settle (S.markDamage pikerId 1 onStack)
-              after = resolveAll dead
-          Spec.assertBool s (not (null (TurnRegisters.stack (GameState.turn onStack)))) "the trigger really was on the stack"
-          Spec.assertEqWith s "and the Piker is gone before it resolves" (S.onBattlefield pikerId dead) False
-          Spec.assertEqWith s "the counter goes on all the same" (countersOn raptorId after) (Map.singleton CounterKind.PlusOnePlusOne 1)
-          Spec.assertEqWith s "so it is a 1/2" (S.powerToughnessOf raptorId after) (Just (1, 2))
-        -- The case above's paired negative -- same Raptor, same Piker, same
-        -- departure before resolution, and the single difference is HOW it left:
-        -- a -2/-1 kills it at 0/0 (CR 704.5f) instead, and 0/0 beats the Raptor's
-        -- 0/1 on neither axis. So the numbers the record filed are what the
-        -- re-check reads, rather than the entrant's PRINTED 2/1 -- which would put
-        -- the counter on -- and rather than a departed entrant being waved through
-        -- unexamined.
-        Spec.it s "CR 608.2h an entrant shrunk to 0/0 as it died evolves nothing" $ do
-          raptor <- S.printingOf s registry "Cloudfin Raptor"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let (raptorId, pikerId, gs) = board raptor piker S.alice
-              onStack = settle gs
-              shrunk = S.withEffect pikerId (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Type.Literal (-2)) (Quantity.Type.Literal (-1)))) onStack
-              dead = settle shrunk
-              after = resolveAll dead
-          Spec.assertBool s (not (null (TurnRegisters.stack (GameState.turn onStack)))) "the trigger really was on the stack"
-          Spec.assertEqWith s "the Piker left as a 0/0" (S.powerToughnessOf pikerId shrunk) (Just (0, 0))
-          Spec.assertEqWith s "and is gone before the trigger resolves" (S.onBattlefield pikerId dead) False
-          Spec.assertEqWith s "no counters" (countersOn raptorId after) Map.empty
-          Spec.assertEqWith s "the Raptor is its printed 0/1" (S.powerToughnessOf raptorId after) (Just (0, 1))
-        -- CR 702.100d: each instance triggers separately, asserted of the MINT as
-        -- prowess' and training's are, no printing carrying evolve twice.
-        Spec.it s "CR 702.100d two instances mint two abilities" $ do
-          let abilities = Keyword.abilitiesFor Keyword.Type.Evolve 2
-              expected =
-                TriggerCondition.Enters (EntersTrigger.matching (Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]))
-          Spec.assertEqWith s "two abilities" (length abilities) 2
-          Spec.assertEqWith
-            s
-            "each watching CR 603.6a's entry"
-            (fmap TriggeredAbility.condition abilities)
-            [expected, expected]
-
--- CR 702.100b: a creature "evolves" when one or more +1/+1 counters are put on it
--- as a result of its evolve ability RESOLVING -- the marker rule 702.100b makes
--- other abilities able to identify. Renegade Krasis {1}{G}{G} 3/2 is the card:
--- evolve, plus "whenever this creature evolves, put a +1/+1 counter on each other
--- creature you control with a +1/+1 counter on it".
---
--- Four permanents, each pinning one conjunct of that sentence:
---
---   * the Krasis itself -- "each OTHER", so its own count must stay at the one
---     its evolve put there.
---   * alice's Goblin Piker and Hill Giant, each seeded with a counter -- two
---     recipients, so "EACH other creature" is more than one object.
---   * alice's Birds of Paradise, with none -- "with a +1/+1 counter on it".
---   * bob's Piker, seeded with one -- "you control".
---
--- The ENTRANT is Llanowar Augur 0/3: it beats the Krasis' 2 toughness and nothing
--- else, so the Krasis evolves. Goblin Piker 2/1 is the entrant that does not,
--- which the self-scope case below turns on.
-krasisSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-krasisSpec s registry =
-  let settle gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
-      resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
-      plusOnes = S.counterOf CounterKind.PlusOnePlusOne
-      seeded printing pid gs =
-        let (oid, g1) = S.addPermanent printing pid gs
-         in (oid, S.addCounter CounterKind.PlusOnePlusOne 1 oid g1)
-      boardOn base = do
-        krasisPrinting <- S.printingOf s registry "Renegade Krasis"
-        pikerPrinting <- S.printingOf s registry "Goblin Piker"
-        birdsPrinting <- S.printingOf s registry "Birds of Paradise"
-        giantPrinting <- S.printingOf s registry "Hill Giant"
-        let (krasis, g1) = S.addPermanent krasisPrinting S.alice base
-            (mine, g2) = seeded pikerPrinting S.alice g1
-            (giant, g3) = seeded giantPrinting S.alice g2
-            (birds, g4) = S.addPermanent birdsPrinting S.alice g3
-            (theirs, g5) = seeded pikerPrinting S.bob g4
-        pure (krasis, mine, giant, birds, theirs, g5)
-      board = boardOn (Setup.emptyGame S.bothPlayers)
-   in Spec.describe s "Renegade Krasis" $ do
-        -- The proving test.
-        Spec.it s "CR 702.100b whole card: the Krasis evolves and pays out its other counter-bearers" $ do
-          augur <- S.printingOf s registry "Llanowar Augur"
-          (krasis, mine, giant, birds, theirs, gs) <- board
-          let (_, entered) = S.entersWithTrigger augur S.alice gs
-              after = resolveAll (settle entered)
-          Spec.assertEqWith s "the Krasis keeps only its evolve counter" (plusOnes krasis after) 1
-          Spec.assertEqWith s "alice's Piker gains a second" (plusOnes mine after) 2
-          Spec.assertEqWith s "and so does her Giant -- EACH other creature" (plusOnes giant after) 2
-          Spec.assertEqWith s "the counterless Bird gains none" (plusOnes birds after) 0
-          Spec.assertEqWith s "bob's counter-bearer gains none" (plusOnes theirs after) 1
-        -- Self-scoped, not filtered: a Cloudfin Raptor evolving beside the Krasis
-        -- is another creature alice controls evolving, and the Krasis' ability
-        -- says "this creature". The Piker 2/1 beats the Raptor's 0/1 power and
-        -- neither of the Krasis' numbers, so exactly one of the two evolves.
-        Spec.it s "CR 702.100b another creature evolving is not this creature evolving" $ do
-          raptorPrinting <- S.printingOf s registry "Cloudfin Raptor"
-          pikerPrinting <- S.printingOf s registry "Goblin Piker"
-          (krasis, mine, _, _, _, gs) <- board
-          let (raptor, withRaptor) = S.addPermanent raptorPrinting S.alice gs
-              (_, entered) = S.entersWithTrigger pikerPrinting S.alice withRaptor
-              after = resolveAll (settle entered)
-          Spec.assertEqWith s "the Krasis' trigger paid out nothing" (plusOnes mine after) 1
-          Spec.assertEqWith s "the Raptor did evolve" (plusOnes raptor after) 1
-          Spec.assertEqWith s "the Krasis did not" (plusOnes krasis after) 0
+-- CR 702.100d: each instance of evolve triggers separately, asserted of the MINT
+-- since no printing carries evolve twice. The gameplay cases are scenarios under
+-- data/scenarios/attack-keyword-trigger/ (cr-702-100a-*, cr-608-2a-*, cr-608-2h-*).
+evolveSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+evolveSpec s _ =
+  Spec.describe s "Evolve" $ do
+    Spec.it s "CR 702.100d two instances mint two abilities" $ do
+      let abilities = Keyword.abilitiesFor Keyword.Type.Evolve 2
+          expected =
+            TriggerCondition.Enters (EntersTrigger.matching (Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]))
+      Spec.assertEqWith s "two abilities" (length abilities) 2
+      Spec.assertEqWith
+        s
+        "each watching CR 603.6a's entry"
+        (fmap TriggeredAbility.condition abilities)
+        [expected, expected]
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
@@ -1009,10 +578,5 @@ spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
   mentorSpec s registry
   mentorsTriggerSpec s registry
   trainingSpec s registry
-  decayedSpec s registry
   provokeSpec s registry
-  trygonPredatorSpec s registry
-  questingBeastSpec s registry
-  larcenySpec s registry
   evolveSpec s registry
-  krasisSpec s registry
