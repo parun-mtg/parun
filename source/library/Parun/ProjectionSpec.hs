@@ -15,7 +15,6 @@
 module Parun.ProjectionSpec where
 
 import qualified Control.Monad as Monad
-import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -52,7 +51,6 @@ import qualified Parun.Support as S
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Action as Action.Type
-import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BlockCount as BlockCount
@@ -65,19 +63,14 @@ import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatStep as CombatStep
-import qualified Parun.Types.Compares as Compares
-import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostComponent as CostComponent
-import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
-import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
-import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Existence as Existence
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Face as Face
@@ -94,11 +87,8 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Measure as Measure
-import qualified Parun.Types.Modal as Modal
-import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
-import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
@@ -126,7 +116,6 @@ import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggerCondition as TriggerCondition
-import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
