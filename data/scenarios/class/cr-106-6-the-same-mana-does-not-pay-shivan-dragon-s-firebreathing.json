@@ -1,0 +1,101 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "island",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain",
+            "ready": true
+          },
+          {
+            "card": "Sorcerer Class",
+            "label": "class",
+            "ready": true
+          },
+          {
+            "card": "Shivan Dragon",
+            "label": "shivan",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "g1",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "g2",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "g3",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "g4",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.6 the same mana does not pay Shivan Dragon's firebreathing",
+  "note": "Sorcerer Class's level-2 creatures tap for {U} or {R} to be spent only on an instant or sorcery spell or to gain a Class level (CR 717.2c); an Island and a Mountain pay the first bar, leaving only that restricted mana, which does not pay {R} for firebreathing. The control differs by one extra Mountain.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "mana": [
+            "$island",
+            "$mountain"
+          ],
+          "object": "$class"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Activate $class",
+            "ActivateManaAbility $shivan",
+            "ActivateManaAbility $g1",
+            "ActivateManaAbility $g2",
+            "ActivateManaAbility $g3",
+            "ActivateManaAbility $g4"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
