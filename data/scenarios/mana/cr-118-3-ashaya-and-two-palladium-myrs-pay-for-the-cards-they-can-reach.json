@@ -1,0 +1,77 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashaya, Soul of the Wild",
+            "label": "ashaya",
+            "ready": true
+          },
+          {
+            "card": "Palladium Myr",
+            "label": "myr1",
+            "ready": true
+          },
+          {
+            "card": "Palladium Myr",
+            "label": "myr2",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Living Plane",
+            "label": "plane"
+          },
+          {
+            "card": "Coat of Arms",
+            "label": "coat"
+          },
+          {
+            "card": "Circle of Dreams Druid",
+            "label": "druid"
+          },
+          {
+            "card": "Wurmcoil Engine",
+            "label": "wurm"
+          },
+          {
+            "card": "Hexhaven Invigorator",
+            "label": "hex"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 Ashaya and two Palladium Myrs pay {2}{G}{G}, {5} and {G}{G}{G} but not {6} or {G}{G}{G}{G} (CR 305.6: Ashaya makes each Myr a Forest)",
+  "note": "Ashaya taps for {G}; each Myr adds {G} or {C}{C}. Each axis has a ceiling: five mana, or three green, never both. Living Plane is {2}{G}{G}, Coat of Arms {5}, Circle of Dreams Druid {G}{G}{G}, Wurmcoil Engine {6}, Hexhaven Invigorator {G}{G}{G}{G}.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $plane",
+            "Cast $coat",
+            "Cast $druid",
+            "ActivateManaAbility $ashaya",
+            "ActivateManaAbility $myr1",
+            "ActivateManaAbility $myr2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
