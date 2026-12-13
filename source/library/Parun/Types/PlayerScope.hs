@@ -33,8 +33,9 @@ import qualified Parun.Types.TurnRole as TurnRole
 --     not CR 109.5's "you": the two coincide only because both cards in the pool
 --     say "You have ...".
 --   * Parun.Types.ChoosePlayer -- which players a resolving "choose a player"
---     offers (Stadium Vendors), against the resolving controller; the one
---     carrier that is an offer rather than an axis of application.
+--     offers (Stadium Vendors), against the resolving controller or the seat
+--     its perspective names (Shared Fate); the one carrier that is an offer
+--     rather than an axis of application.
 --   * Parun.Types.PlayerEffect.CantSearchLibraries, Parun.Types.AimedPlayers,
 --     Parun.Types.CantAttackPlayer and Parun.Types.PlayerIsDealtDamage carry it
 --     too, each against its own perspective.

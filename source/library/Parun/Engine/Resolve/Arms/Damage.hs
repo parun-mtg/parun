@@ -140,6 +140,7 @@ import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
@@ -1511,6 +1512,10 @@ playSubgame runSubgame resolving slot = do
 -- The `chooser` picks (CR 608.2d); the offer is still read against "you", the
 -- controller. Proved by the scenario
 -- choose-your-champion-lets-only-you-and-the-chosen-player-cast-and-attack.
+--
+-- Unless `perspective` names another seat: Shared Fate's "one of their
+-- opponents'" offers the drawing player's opponents. Proved by the scenario
+-- shared-fate-offers-the-drawing-player-s-opponents-and-plays-only-what-they-exiled.
 choosePlayer :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChoosePlayer.ChoosePlayer -> Game.Type.Game ()
 choosePlayer resolving source controller legal choice = do
   -- CR 608.2d: the seat the chooser names picks; one naming nobody picks nothing (CR 101.3).
@@ -1519,7 +1524,13 @@ choosePlayer resolving source controller legal choice = do
   let slot = ChoosePlayer.slot choice
       excluded = foldMap (\name -> Map.findWithDefault Set.empty name (Binding.slotPlayers (Slots.slotBindings resolving gs))) (ChoosePlayer.excluding choice)
       hosts pid = not (ChoosePlayer.attaching choice) || Attach.canHostPlayer source pid gs
-      offered = filter (\pid -> Set.notMember pid excluded && hosts pid) (Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just source) (Plane.rangePerspective source controller gs) (Just controller) gs (ChoosePlayer.scope choice)))
+      -- CR 109.5: the scope's "you", one seat; naming nobody or several offers nobody (CR 101.3).
+      perspective = case ChoosePlayer.perspective choice of
+        PlayerRef.Relative PlayerRelation.You -> Just controller
+        ref -> case Common.decidersOf legal resolving source controller gs ref of
+          [named] -> Just named
+          _ -> Nothing
+      offered = filter (\pid -> Set.notMember pid excluded && hosts pid) (Maybe.fromMaybe [] (perspective >>= (\you -> PlayerEffect.playersInScope (Just source) (Plane.rangePerspective source controller gs) (Just you) gs (ChoosePlayer.scope choice))))
   chosenPlayer <- maybe (pure Nothing) (\who -> Players.chooseOne who source Nothing offered) seat
   Monad.forM_ chosenPlayer $ \pid -> do
     State.modify' (Common.bindPlayerSlot resolving slot (Set.singleton pid))

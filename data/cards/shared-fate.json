@@ -1,0 +1,129 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 4
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Shared Fate",
+      "oracleText": "If a player would draw a card, that player exiles the top card of one of their opponents' libraries face down instead.\nEach player may look at cards they exiled with this enchantment, and they may play lands and cast spells from among those cards.",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "CastFrom",
+            "value": {
+              "from": {
+                "player": {
+                  "type": "Relative",
+                  "value": "AnyPlayer"
+                },
+                "zone": "Exile"
+              },
+              "matching": {
+                "type": "And",
+                "value": []
+              },
+              "pool": {
+                "type": "InExiledPile",
+                "value": {
+                  "type": "OwnAbilities"
+                }
+              },
+              "verb": "Play"
+            }
+          },
+          "scope": {
+            "type": "AnyPlayer"
+          }
+        }
+      ],
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "DrawR",
+            "value": {
+              "rewrite": {
+                "type": "RunEffects",
+                "value": {
+                  "effects": [
+                    {
+                      "type": "ChoosePlayer",
+                      "value": {
+                        "chooser": {
+                          "type": "InSlot",
+                          "value": "thatPlayer"
+                        },
+                        "perspective": {
+                          "type": "InSlot",
+                          "value": "thatPlayer"
+                        },
+                        "scope": {
+                          "type": "Opponent"
+                        },
+                        "slot": "victim"
+                      }
+                    },
+                    {
+                      "type": "MoveToZone",
+                      "value": {
+                        "ref": {
+                          "type": "TopOfLibrary",
+                          "value": {
+                            "count": {
+                              "type": "Literal",
+                              "value": 1
+                            },
+                            "player": {
+                              "type": "InSlot",
+                              "value": "victim"
+                            }
+                          }
+                        },
+                        "riders": {
+                          "exiledFaceDown": true
+                        },
+                        "slot": "exiled",
+                        "zone": "Exile"
+                      }
+                    },
+                    {
+                      "type": "GrantLookAtExiled",
+                      "value": {
+                        "cards": {
+                          "type": "InSlot",
+                          "value": "exiled"
+                        },
+                        "player": {
+                          "type": "InSlot",
+                          "value": "thatPlayer"
+                        }
+                      }
+                    }
+                  ],
+                  "optional": false
+                }
+              },
+              "whose": {
+                "type": "AnyPlayer"
+              }
+            }
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}

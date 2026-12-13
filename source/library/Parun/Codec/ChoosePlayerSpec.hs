@@ -27,7 +27,8 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
             ChoosePlayer.excluding = Nothing,
             ChoosePlayer.attaching = False,
             ChoosePlayer.linked = False,
-            ChoosePlayer.chooser = PlayerRef.Relative PlayerRelation.You
+            ChoosePlayer.chooser = PlayerRef.Relative PlayerRelation.You,
+            ChoosePlayer.perspective = PlayerRef.Relative PlayerRelation.You
           }
       )
       " {\"scope\":{\"type\":\"Opponent\"},\"slot\":\"opponent\"} "
@@ -41,7 +42,8 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
             ChoosePlayer.excluding = Nothing,
             ChoosePlayer.attaching = False,
             ChoosePlayer.linked = False,
-            ChoosePlayer.chooser = PlayerRef.Relative PlayerRelation.You
+            ChoosePlayer.chooser = PlayerRef.Relative PlayerRelation.You,
+            ChoosePlayer.perspective = PlayerRef.Relative PlayerRelation.You
           }
       )
       " {\"scope\":{\"type\":\"AnyPlayer\"},\"slot\":\"chosen\"} "
@@ -55,7 +57,8 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
             ChoosePlayer.excluding = Just (SlotName.MkSlotName (Text.pack "thoseChosenForOthers")),
             ChoosePlayer.attaching = False,
             ChoosePlayer.linked = False,
-            ChoosePlayer.chooser = PlayerRef.Relative PlayerRelation.You
+            ChoosePlayer.chooser = PlayerRef.Relative PlayerRelation.You,
+            ChoosePlayer.perspective = PlayerRef.Relative PlayerRelation.You
           }
       )
       " {\"excluding\":\"thoseChosenForOthers\",\"scope\":{\"type\":\"Opponent\"},\"slot\":\"opponent\"} "
@@ -69,7 +72,8 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
             ChoosePlayer.excluding = Nothing,
             ChoosePlayer.attaching = True,
             ChoosePlayer.linked = False,
-            ChoosePlayer.chooser = PlayerRef.Relative PlayerRelation.You
+            ChoosePlayer.chooser = PlayerRef.Relative PlayerRelation.You,
+            ChoosePlayer.perspective = PlayerRef.Relative PlayerRelation.You
           }
       )
       " {\"attaching\":true,\"scope\":{\"type\":\"AnyPlayer\"},\"slot\":\"player\"} "
@@ -83,7 +87,8 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
             ChoosePlayer.excluding = Nothing,
             ChoosePlayer.attaching = False,
             ChoosePlayer.linked = True,
-            ChoosePlayer.chooser = PlayerRef.Relative PlayerRelation.You
+            ChoosePlayer.chooser = PlayerRef.Relative PlayerRelation.You,
+            ChoosePlayer.perspective = PlayerRef.Relative PlayerRelation.You
           }
       )
       " {\"linked\":true,\"scope\":{\"type\":\"Opponent\"},\"slot\":\"opponent\"} "
@@ -97,8 +102,24 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
             ChoosePlayer.excluding = Nothing,
             ChoosePlayer.attaching = False,
             ChoosePlayer.linked = False,
-            ChoosePlayer.chooser = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))
+            ChoosePlayer.chooser = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")),
+            ChoosePlayer.perspective = PlayerRef.Relative PlayerRelation.You
           }
       )
       " {\"chooser\":{\"type\":\"InSlot\",\"value\":\"target\"},\"scope\":{\"type\":\"AnyPlayer\"},\"slot\":\"champion\"} "
+  Spec.it s "MkChoosePlayer, one of that player's opponents (Shared Fate)" $
+    Common.assertCodec
+      s
+      ChoosePlayer.codec
+      ( ChoosePlayer.MkChoosePlayer
+          { ChoosePlayer.scope = PlayerScope.Related PlayerRelation.Opponent,
+            ChoosePlayer.slot = SlotName.MkSlotName (Text.pack "victim"),
+            ChoosePlayer.excluding = Nothing,
+            ChoosePlayer.attaching = False,
+            ChoosePlayer.linked = False,
+            ChoosePlayer.chooser = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer")),
+            ChoosePlayer.perspective = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))
+          }
+      )
+      " {\"chooser\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"perspective\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"scope\":{\"type\":\"Opponent\"},\"slot\":\"victim\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s ChoosePlayer.codec

@@ -1055,8 +1055,9 @@ effectPlayerRefs effect = case effect of
   Effect.ItBecomes {} -> []
   Effect.ExileHaunting {} -> []
   Effect.PlaySubgame {} -> []
-  -- The seat that picks -- Choose Your Champion's target opponent.
-  Effect.ChoosePlayer choice -> [ChoosePlayer.chooser choice]
+  -- The seat that picks -- Choose Your Champion's target opponent -- and the
+  -- one whose opponents are offered (Shared Fate's drawing player).
+  Effect.ChoosePlayer choice -> [ChoosePlayer.chooser choice, ChoosePlayer.perspective choice]
   Effect.ChoosePlayerAtRandom {} -> []
   -- The seat that picks -- Archfiend of Depravity's "that player" -- and the
   -- one that picks a pile (CR 700.3).

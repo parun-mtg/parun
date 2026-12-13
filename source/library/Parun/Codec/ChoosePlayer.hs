@@ -25,6 +25,7 @@ codec = Fields.object $ do
   attaching <- Fields.defaulted "attaching" False Common.boolean ChoosePlayer.attaching
   linked <- Fields.defaulted "linked" False Common.boolean ChoosePlayer.linked
   chooser <- Fields.defaulted "chooser" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec ChoosePlayer.chooser
+  perspective <- Fields.defaulted "perspective" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec ChoosePlayer.perspective
   pure
     ChoosePlayer.MkChoosePlayer
       { ChoosePlayer.scope = scope,
@@ -32,5 +33,6 @@ codec = Fields.object $ do
         ChoosePlayer.excluding = excluding,
         ChoosePlayer.attaching = attaching,
         ChoosePlayer.linked = linked,
-        ChoosePlayer.chooser = chooser
+        ChoosePlayer.chooser = chooser,
+        ChoosePlayer.perspective = perspective
       }
