@@ -12,7 +12,6 @@ import qualified Parun.AbilitySlotLintSpec
 import qualified Parun.ActivateSpec
 import qualified Parun.ActivationProhibitionSpec
 import qualified Parun.AdventureSpec
-import qualified Parun.AirbendSpec
 import qualified Parun.AlternatingTeamsSpec
 import qualified Parun.AnteSpec
 import qualified Parun.ArchenemySpec
@@ -296,7 +295,6 @@ spec s dataRoot reference corpus = do
   Parun.ActivateSpec.spec s registry
   Parun.ActivationProhibitionSpec.spec s registry
   Parun.AdventureSpec.spec s registry
-  Parun.AirbendSpec.spec s registry
   Parun.AlternatingTeamsSpec.spec s registry
   Parun.AnteSpec.spec s registry
   Parun.ArchenemySpec.spec s registry

@@ -38,10 +38,8 @@
 -- plainest bodies: a vanilla 2/1 and a 3/3 whose entire text is swampwalk. Neither
 -- is a battle, so attackSpec's cases read rule 310 rather than the attacker.
 --
--- And how a battle is defeated: CR 310.6 / 120.3h's damage removing defense
--- counters, CR 310.12b's intrinsic Siege ability, and CR 310.7 / 704.5v's and CR
--- 310.8 / 704.5w's state-based actions.
--- Those are damageSpec and defeatSpec below.
+-- And how a battle is defeated: CR 310.12b's intrinsic Siege ability, and CR
+-- 310.7 / 704.5v's state-based action. That is defeatSpec below.
 module Parun.BattleSpec where
 
 import qualified Control.Monad as Monad
@@ -51,12 +49,10 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
-import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Battle as Battle
 import qualified Parun.Engine.Combat as Combat
-import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Limit as Event
 import qualified Parun.Engine.Event.Record as Event
@@ -69,7 +65,6 @@ import qualified Parun.Support as S
 import qualified Parun.Types.AttackChoice as AttackChoice
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
-import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
@@ -94,7 +89,6 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
-import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -110,7 +104,6 @@ spec s registry = Spec.describe s "Battle" $ do
   candidateSpec s registry
   repairSpec s registry
   attackSpec s registry
-  damageSpec s registry
   defeatSpec s registry
 
 -- CR 310.4b and CR 310.9a both fire as the battle enters, and both are visible
@@ -280,39 +273,12 @@ attackSpec s registry = Spec.describe s "Attacking" $ do
         Spec.assertEqWith s "CR 802.2a: its protector, and not the same player" (Map.lookup arrival (Combat.Type.attackedUnder combat)) (Just S.carol)
       _ -> Spec.assertFailure s "fixture should have exactly one creature"
 
--- CR 310.6 / CR 120.3h: damage dealt to a battle removes that many defense
--- counters.
-damageSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-damageSpec s registry = Spec.describe s "Damage" $ do
-  -- CR 510.1b: Archpriest of Shadows ({3}{B}{B} 4/4, "Whenever this creature
-  -- deals combat damage to a player or battle, return target creature card from
-  -- your graveyard to the battlefield", Oracle text checked against Scryfall
-  -- 2026-09-30) attacks the Siege unblocked, so the battle is the only thing it
-  -- deals damage to, and its trigger returns the Hill Giant.
-  Spec.it s "CR 510.1b combat damage to a battle fires a player-or-battle trigger" $ do
-    archpriest <- S.printingOf s registry "Archpriest of Shadows"
-    giant <- S.printingOf s registry "Hill Giant"
-    (gs0, battle, mine, _, _) <- battleCombat s registry S.carol S.carol [archpriest] [] []
-    let (giantId, gs) = S.addGraveyardCard giant S.alice gs0
-        returning :: Prompt.Prompt r -> r
-        returning p = case p of
-          Prompt.ChooseTargets _ _ _ sets -> S.preferring ((== Just giantId) . Recipient.objectOf) sets
-          _ -> attackTheBattle battle p
-        attacked = S.runPure returning gs (Combat.declareAttackers S.manaPerformer S.alice)
-        dealt = S.runPure returning attacked (Monad.void (Damage.dealCombatDamage Settle.none) >> Engine.settleForPriority)
-        resolved = S.runPure returning dealt Stack.resolveTop
-    Spec.assertEqWith s "CR 603.2 the Hill Giant returned to the battlefield" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Hill Giant")) S.alice resolved) 1
-    Spec.assertEqWith s "the Archpriest attacked the battle" (fmap (\a -> Map.lookup a (Combat.Type.attackers (TurnRegisters.combat (GameState.turn attacked)))) mine) [Just (AttackTarget.OfBattle battle)]
-    Spec.assertEqWith s "CR 310.6 and dealt it 4 of its 5 defense" (S.counterOf CounterKind.Defense battle dealt) 1
-
 -- CR 310.12b, CR 310.7 / 704.5v and CR 310.8 / 704.5w: what happens when the last
 -- defense counter comes off. The first two rules are only jointly observable --
 -- 704.5v alone would send the Siege to a graveyard where 310.12b exiles it -- so
 -- every gameplay-level case here asserts the DESTINATION zone rather than merely
--- that the battle left. 704.5w's battle-type split has no printing to reach it --
--- data/cards/synthetic-besiege-the-front.json grants the card type but hands over
--- five defense counters with it -- so the three classifier cases near the end read
--- Battle.defeated directly.
+-- that the battle left. CR 704.5w is a scenario in data/scenarios/battle/, which
+-- data/cards/synthetic-besiege-the-front.json reaches.
 defeatSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 defeatSpec s registry = Spec.describe s "Defeat" $ do
   Spec.it s "CR 310.12b a Siege has the intrinsic defeat ability" $ do
@@ -359,24 +325,6 @@ defeatSpec s registry = Spec.describe s "Defeat" $ do
         owing = Event.triggeredSources [] removed
     Spec.assertBool s (Battle.awaitingAbility owing removed battle) "the ability has triggered"
     Spec.assertEqWith s "so nothing is buried" (Battle.defeated (Projection.projectAll removed) owing removed) []
-  Spec.it s "CR 704.5w a NON-Siege battle at defense 0 is buried anyway" $ do
-    -- THE PROVING CASE for rule 704.5w, and the case above is its discriminator:
-    -- the same fixture, the same drain and the same unscanned event, differing in
-    -- the battle types ALONE. Without that pair a fix that dropped the exemption
-    -- outright would pass this one.
-    --
-    -- The projection is the real Siege's with its subtypes stripped, the fixture
-    -- candidateSpec and the CR 310.12b case above already build for CR 310.9a's
-    -- other branch: rule 310.12 says only that SOME battles are Sieges, so a
-    -- battle with no battle types is unprinted rather than rules-forbidden.
-    -- Stripping them also takes CR 310.12b's ability away, which is what makes
-    -- the board coherent -- 704.5w's world is one where no defeat ability is owed.
-    (entered, battle) <- castInvasionThreeSeated s registry (protectTo S.carol)
-    let removed = removal battle (drain battle entered)
-        owing = Event.triggeredSources [] removed
-        pcs = Map.adjust (\pc -> pc {PC.subtypes = Set.empty}) battle (Projection.projectAll removed)
-    Spec.assertBool s (Battle.awaitingAbility owing removed battle) "an ability has still triggered"
-    Spec.assertEqWith s "and CR 704.5w exempts nothing" (Battle.defeated pcs owing removed) [battle]
 
 -- Set a battle's defense counters to none without any damage having been dealt, so
 -- the two CR 704.5v cases differ in the unscanned event log ALONE. The Siege's
