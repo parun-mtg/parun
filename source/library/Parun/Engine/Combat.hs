@@ -2422,7 +2422,7 @@ combatants c = Set.unions [Map.keysSet (Combat.attackers c), Combat.blockingNoth
 -- Battlefield-scoped, so this stays these two clauses: an object that has LEFT the
 -- battlefield is a separate clause of CR 506.4, in Parun.Engine.Departure and
 -- Parun.Engine.Damage. Creatures only, which is what `combatants` gathers -- CR
--- 506.4d falls out of that split (Parun.PlaneswalkerCombatSpec's CreaturePlaneswalkerInCombat
+-- 506.4d falls out of that split (data/scenarios/planeswalker-combat/cr-506-4d-*
 -- is the proof), and the phases-out clause is Parun.Engine.Phasing.phaseOut's. CR
 -- 506.4e, an attacked permanent that is both a planeswalker and a battle, is about
 -- the ATTACKED object and so belongs to noteAttackingNothing below rather than to

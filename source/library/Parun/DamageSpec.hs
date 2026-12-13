@@ -1034,7 +1034,7 @@ deathtouchSpec s registry =
 -- creature is assigning in the step is this creature's own answer, so the gates
 -- read exactly what they read before the step's total became their comparand. The
 -- cases where another creature's damage is what clears a gate are gameplay-level,
--- in Parun.CombatSpec's TrampleOverPlaneswalkers and SharedBlocker groups.
+-- in data/scenarios/planeswalker-combat/cr-702-19b-* and cr-702-19c-*.
 --
 -- No deathtouch anywhere in the step, so CR 702.2c's set is empty and every bar
 -- is cleared by the numbers alone.

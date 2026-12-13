@@ -1,0 +1,277 @@
+{
+  "description": "CR 702.19b two tramplers owe one shared blocker a single lethal bar",
+  "note": "alice's Panglacial Wurm (9/5 trample) and Thrasta (7/7 trample) are both blocked by bob's Palace Guard (1/4, can block any number of creatures). Each is offered the Guard's whole bar of 4 with bob behind it; the Wurm assigns 1 and Thrasta, with that 1 counted as paid, 3, so between them they owe the Guard 4 once and spill 8 + 4 past it: bob goes 20 to 8 and the Guard dies. Read per attacker, both would be short and assign nothing.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Panglacial Wurm",
+            "label": "wurm",
+            "ready": true
+          },
+          {
+            "card": "Thrasta, Tempest's Roar",
+            "label": "thrasta",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Palace Guard",
+            "label": "guard"
+          }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "DeclareAttackers"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "$wurm",
+          "$thrasta"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "bob",
+      "do": {
+        "Block": {
+          "$guard": [
+            "$wurm",
+            "$thrasta"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "AssignCombatDamage",
+            "offer": {
+              "source": "$wurm",
+              "lethal": [
+                [
+                  [
+                    "Creature",
+                    "$guard"
+                  ],
+                  4
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "paid": [],
+              "hint": [
+                [
+                  [
+                    "Creature",
+                    "$guard"
+                  ],
+                  4
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "total": 9
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "source": "$wurm",
+      "do": {
+        "AssignDamage": {
+          "$guard": 1,
+          "$bob": 8
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "AssignCombatDamage",
+            "offer": {
+              "source": "$thrasta",
+              "lethal": [
+                [
+                  [
+                    "Creature",
+                    "$guard"
+                  ],
+                  4
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "paid": [
+                [
+                  [
+                    "Creature",
+                    "$guard"
+                  ],
+                  1
+                ]
+              ],
+              "hint": [
+                [
+                  [
+                    "Creature",
+                    "$guard"
+                  ],
+                  4
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "total": 7
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "source": "$thrasta",
+      "do": {
+        "AssignDamage": {
+          "$guard": 3,
+          "$bob": 4
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "AssignCombatDamage",
+            "offer": {
+              "source": "$guard",
+              "lethal": [
+                [
+                  [
+                    "Creature",
+                    "$wurm"
+                  ],
+                  0
+                ],
+                [
+                  [
+                    "Creature",
+                    "$thrasta"
+                  ],
+                  0
+                ]
+              ],
+              "paid": [],
+              "hint": [
+                [
+                  [
+                    "Creature",
+                    "$wurm"
+                  ],
+                  5
+                ],
+                [
+                  [
+                    "Creature",
+                    "$thrasta"
+                  ],
+                  7
+                ]
+              ],
+              "total": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "bob",
+      "source": "$guard",
+      "do": {
+        "AssignDamage": {
+          "$wurm": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "EndOfCombat",
+      "player": "alice",
+      "check": {
+        "Life": {
+          "player": "bob",
+          "life": 8
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "EndOfCombat",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "player": "bob",
+          "zone": "Graveyard",
+          "card": "Palace Guard",
+          "count": 1
+        }
+      }
+    }
+  ]
+}

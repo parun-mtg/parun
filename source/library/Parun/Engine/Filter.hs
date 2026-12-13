@@ -3323,7 +3323,8 @@ matches context view predicate = case predicate of
   -- The seat compared is the planeswalker's CONTROLLER, which
   -- Parun.Engine.Projection fills through Projection.controllerOf: reading its
   -- OWNER instead would answer a different player for a planeswalker a Confiscate
-  -- has moved, which Parun.CombatEffectSpec's Soul Snare pair is the board for.
+  -- has moved, which data/scenarios/planeswalker-combat/cr-508-1b-whole-card-soul-snare-*
+  -- is the board for.
   Filter.IsAttackingPlaneswalker relation -> case (attackingPlaneswalkerController view, perspective context) of
     (Just c, Just p) -> relationHolds context relation p c
     _ -> False

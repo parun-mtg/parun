@@ -1,0 +1,264 @@
+{
+  "description": "CR 702.19b a trampler its blocker's bar absorbs is still asked once another attacker shares that blocker",
+  "note": "alice's Rhox Maulers (4/4 trample) and Panglacial Wurm (9/5 trample) are both blocked by bob's Palace Guard (1/4). Blocked alone, the Maulers' whole 4 is the Guard's bar and nothing is asked; beside the Wurm there is something to divide, so the Maulers are offered the Guard and bob. The Maulers put 1 on the Guard and 3 on bob, the Wurm 4 and 5: bob goes 20 to 12.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Rhox Maulers",
+            "label": "maulers",
+            "ready": true
+          },
+          {
+            "card": "Panglacial Wurm",
+            "label": "wurm",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Palace Guard",
+            "label": "guard"
+          }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "DeclareAttackers"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "$maulers",
+          "$wurm"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "bob",
+      "do": {
+        "Block": {
+          "$guard": [
+            "$maulers",
+            "$wurm"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "AssignCombatDamage",
+            "offer": {
+              "source": "$maulers",
+              "lethal": [
+                [
+                  [
+                    "Creature",
+                    "$guard"
+                  ],
+                  4
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "paid": [],
+              "hint": [
+                [
+                  [
+                    "Creature",
+                    "$guard"
+                  ],
+                  4
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "total": 4
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "source": "$maulers",
+      "do": {
+        "AssignDamage": {
+          "$guard": 1,
+          "$bob": 3
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "AssignCombatDamage",
+            "offer": {
+              "source": "$wurm",
+              "lethal": [
+                [
+                  [
+                    "Creature",
+                    "$guard"
+                  ],
+                  4
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "paid": [
+                [
+                  [
+                    "Creature",
+                    "$guard"
+                  ],
+                  1
+                ]
+              ],
+              "hint": [
+                [
+                  [
+                    "Creature",
+                    "$guard"
+                  ],
+                  4
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "total": 9
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "source": "$wurm",
+      "do": {
+        "AssignDamage": {
+          "$guard": 4,
+          "$bob": 5
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "AssignCombatDamage",
+            "offer": {
+              "source": "$guard",
+              "lethal": [
+                [
+                  [
+                    "Creature",
+                    "$maulers"
+                  ],
+                  0
+                ],
+                [
+                  [
+                    "Creature",
+                    "$wurm"
+                  ],
+                  0
+                ]
+              ],
+              "paid": [],
+              "hint": [
+                [
+                  [
+                    "Creature",
+                    "$maulers"
+                  ],
+                  4
+                ],
+                [
+                  [
+                    "Creature",
+                    "$wurm"
+                  ],
+                  5
+                ]
+              ],
+              "total": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "bob",
+      "source": "$guard",
+      "do": {
+        "AssignDamage": {
+          "$wurm": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "EndOfCombat",
+      "player": "alice",
+      "check": {
+        "Life": {
+          "player": "bob",
+          "life": 12
+        }
+      }
+    }
+  ]
+}

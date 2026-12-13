@@ -1,0 +1,207 @@
+{
+  "description": "CR 702.19b the Guard blocking the Wurm alone leaves its bar unpaid, so the division is refused",
+  "note": "The control for the shared-blocker scenario, differing only in the Guard blocking the Wurm alone. Nothing else assigns to the Guard, so the Wurm's 1 leaves it short of 4 and the division is illegal (CR 510.1e): it is asked again and the repeat is dropped. Thrasta is unblocked and its 7 is forced (CR 510.1b), so bob takes 7 and nothing of the Wurm's, and the Guard is untouched.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Panglacial Wurm",
+            "label": "wurm",
+            "ready": true
+          },
+          {
+            "card": "Thrasta, Tempest's Roar",
+            "label": "thrasta",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Palace Guard",
+            "label": "guard"
+          }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "DeclareAttackers"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "$wurm",
+          "$thrasta"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "bob",
+      "do": {
+        "Block": {
+          "$guard": [
+            "$wurm"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "AssignCombatDamage",
+            "offer": {
+              "source": "$wurm",
+              "lethal": [
+                [
+                  [
+                    "Creature",
+                    "$guard"
+                  ],
+                  4
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "paid": [],
+              "hint": [
+                [
+                  [
+                    "Creature",
+                    "$guard"
+                  ],
+                  4
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "total": 9
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "source": "$wurm",
+      "refuse": {
+        "AssignDamage": {
+          "$guard": 1,
+          "$bob": 8
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "AssignCombatDamage",
+            "offer": {
+              "source": "$wurm",
+              "lethal": [
+                [
+                  [
+                    "Creature",
+                    "$guard"
+                  ],
+                  4
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "paid": [],
+              "hint": [
+                [
+                  [
+                    "Creature",
+                    "$guard"
+                  ],
+                  4
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "total": 9
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "source": "$wurm",
+      "do": {
+        "AssignDamage": {
+          "$guard": 1,
+          "$bob": 8
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "EndOfCombat",
+      "player": "alice",
+      "check": {
+        "Life": {
+          "player": "bob",
+          "life": 13
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "EndOfCombat",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "player": "bob",
+          "zone": "Battlefield",
+          "card": "Palace Guard",
+          "count": 1
+        }
+      }
+    }
+  ]
+}

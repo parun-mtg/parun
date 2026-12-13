@@ -1,0 +1,238 @@
+{
+  "description": "CR 702.2c deathtouch does not clear a planeswalker's loyalty bar for Thrasta",
+  "note": "alice's Typhoid Rats (1/1 deathtouch) and Thrasta (7/7, trample over planeswalkers) attack bob's 3-loyalty Jace. Deathtouch is about creatures, so the Rats' 1 counts as 1 of the 3 loyalty Thrasta must cover. Jace is offered at 3 with 1 paid and Thrasta's 1 on Jace plus 6 on bob is illegal: it is asked again and the repeat is dropped. Only the Rats' 1 comes off Jace (3 - 1 = 2) and bob takes nothing. A reading that let deathtouch clear the bar would let the 6 through.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Typhoid Rats",
+            "label": "rats",
+            "ready": true
+          },
+          {
+            "card": "Thrasta, Tempest's Roar",
+            "label": "thrasta",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Jace Beleren",
+            "label": "jace",
+            "counters": [
+              {
+                "key": {
+                  "type": "Loyalty"
+                },
+                "value": 3
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "DeclareAttackers"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "$rats",
+          "$thrasta"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "source": "$rats",
+      "do": {
+        "ChooseAttackTarget": "$jace"
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "source": "$thrasta",
+      "do": {
+        "ChooseAttackTarget": "$jace"
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "AssignCombatDamage",
+            "offer": {
+              "source": "$thrasta",
+              "lethal": [
+                [
+                  [
+                    "Planeswalker",
+                    "$jace"
+                  ],
+                  3
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "paid": [
+                [
+                  [
+                    "Planeswalker",
+                    "$jace"
+                  ],
+                  1
+                ]
+              ],
+              "hint": [
+                [
+                  [
+                    "Planeswalker",
+                    "$jace"
+                  ],
+                  3
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "total": 7
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "source": "$thrasta",
+      "refuse": {
+        "AssignDamage": {
+          "$jace": 1,
+          "$bob": 6
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "AssignCombatDamage",
+            "offer": {
+              "source": "$thrasta",
+              "lethal": [
+                [
+                  [
+                    "Planeswalker",
+                    "$jace"
+                  ],
+                  3
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "paid": [
+                [
+                  [
+                    "Planeswalker",
+                    "$jace"
+                  ],
+                  1
+                ]
+              ],
+              "hint": [
+                [
+                  [
+                    "Planeswalker",
+                    "$jace"
+                  ],
+                  3
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "total": 7
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "alice",
+      "source": "$thrasta",
+      "do": {
+        "AssignDamage": {
+          "$jace": 1,
+          "$bob": 6
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "EndOfCombat",
+      "player": "alice",
+      "check": {
+        "Life": {
+          "player": "bob",
+          "life": 20
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "EndOfCombat",
+      "player": "alice",
+      "check": {
+        "Counters": {
+          "object": "$jace",
+          "kind": {
+            "type": "Loyalty"
+          },
+          "count": 2
+        }
+      }
+    }
+  ]
+}
