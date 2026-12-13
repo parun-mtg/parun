@@ -38,7 +38,7 @@
         ],
         "hand": [
           {
-            "card": "Ancient Carp",
+            "card": "Adaptive Snapjaw",
             "label": "big"
           }
         ],
@@ -103,7 +103,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 603.2: a creature with mana value 5 does not trigger Dragon Fangs' return",
-  "note": "Control: Ancient Carp (mana value 5) enters and the Aura stays in the graveyard.",
+  "note": "Control: Adaptive Snapjaw (mana value 5) enters and the Aura stays in the graveyard.",
   "timeline": [
     {
       "do": {
@@ -118,12 +118,6 @@
           "object": "$big"
         }
       },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
