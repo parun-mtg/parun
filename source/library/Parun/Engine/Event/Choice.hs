@@ -296,6 +296,22 @@ chooseWordEach table distinct offered acquisition oid = do
       State.modify' (Game.recordChoice Chosen.NumberBy acquisition (Just . Map.insert chooser n . Maybe.fromMaybe Map.empty) oid)
     announce chooser oid (fmap AnnouncedChoice.MkWord (Maybe.maybeToList (picked <* position)))
 
+-- CR 101.4: each player on `table` in APNAP order chooses `quality`, a
+-- subtype, for `oid` (chooseQuality, announced), each knowing the choices
+-- before theirs (CR 101.4b). Each is written at the first ordinal and so replaces the last; the
+-- whole of them is then written in that order, for Filter.HasChosenSubtype's
+-- ChoiceReading.AnyChoice ("a type chosen this way", Harsh Mercy). `table`
+-- is chooseWordEach's.
+chooseSubtypeEach :: [PlayerId.PlayerId] -> ChosenQuality.ChosenQuality -> Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game ()
+chooseSubtypeEach table quality reader acquisition oid = do
+  gs <- State.get
+  let seated = filter (\x -> elem x table) (Game.apnapOrder gs)
+  picked <- fmap concat . Monad.forM seated $ \chooser -> do
+    chosen <- chooseQuality quality chooser reader acquisition oid
+    announce chooser oid chosen
+    pure (Maybe.mapMaybe (\x -> case x of AnnouncedChoice.MkSubtype subtype -> Just subtype; _ -> Nothing) chosen)
+  State.modify' (Game.recordChoice Chosen.Subtype acquisition (const (NonEmpty.nonEmpty picked)) oid)
+
 -- CR 608.2d: `chooser` announces each of `choices`, made for `oid`, to every
 -- player.
 announce :: PlayerId.PlayerId -> ObjectId.ObjectId -> [AnnouncedChoice.AnnouncedChoice] -> Game.Type.Game ()

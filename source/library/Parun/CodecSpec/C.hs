@@ -45,6 +45,7 @@ import qualified Parun.Codec.CheckSpec
 import qualified Parun.Codec.ChoiceDistinctSpec
 import qualified Parun.Codec.ChoiceOfCountersSpec
 import qualified Parun.Codec.ChoiceOrdinalSpec
+import qualified Parun.Codec.ChoiceReadingSpec
 import qualified Parun.Codec.ChoicesSpec
 import qualified Parun.Codec.ChooseBetweenSpec
 import qualified Parun.Codec.ChooseGroupSpec
@@ -244,6 +245,7 @@ spec s = do
   Parun.Codec.ChoiceOfCountersSpec.spec s
   Parun.Codec.ColorlessOptionSpec.spec s
   Parun.Codec.ChoiceOrdinalSpec.spec s
+  Parun.Codec.ChoiceReadingSpec.spec s
   Parun.Codec.ColorSpec.spec s
   Parun.Codec.ColorSpreadSpec.spec s
   Parun.Codec.CombatRestrictionSpec.spec s

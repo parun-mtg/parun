@@ -1,0 +1,49 @@
+{
+  "description": "CR 101.4 / 608.2d / 110.2a Patriarch's Bidding: each player chooses a creature type, and each player returns their own creature cards of any chosen type from their graveyard to the battlefield",
+  "note": "alice chooses Elf, bob Bear, carol Cat. Bob's Llanowar Elves (alice's type in another player's graveyard), alice's Grizzly Bears (the second chooser's) and carol's Savannah Lions (the third's) return, each under its owner; alice's Hill Giant, bob's Raging Goblin and carol's Goblin Piker stay. Reading only the first choice leaves the Bears and the Lions; keeping only the last leaves the Elves and the Bears.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "BBCCC",
+        "graveyard": [
+          { "card": "Grizzly Bears", "label": "bears" },
+          { "card": "Hill Giant", "label": "giant" }
+        ],
+        "hand": [{ "card": "Patriarch's Bidding", "label": "bidding" }]
+      },
+      {
+        "name": "bob",
+        "graveyard": [
+          { "card": "Llanowar Elves", "label": "elves" },
+          { "card": "Raging Goblin", "label": "raging" }
+        ]
+      },
+      {
+        "name": "carol",
+        "graveyard": [
+          { "card": "Savannah Lions", "label": "lions" },
+          { "card": "Goblin Piker", "label": "piker" }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$bidding" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseCreatureType", "with": "Elf" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "Answer": { "prompt": "ChooseCreatureType", "with": "Bear" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "carol", "do": { "Answer": { "prompt": "ChooseCreatureType", "with": "Cat" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Grizzly Bears", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "carol", "zone": "Battlefield", "card": "Savannah Lions", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Battlefield", "card": "Llanowar Elves", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "Grizzly Bears", "is": "alice" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "Llanowar Elves", "is": "bob" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "Savannah Lions", "is": "carol" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Hill Giant", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Raging Goblin", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "carol", "zone": "Graveyard", "card": "Goblin Piker", "count": 1 } } }
+  ]
+}

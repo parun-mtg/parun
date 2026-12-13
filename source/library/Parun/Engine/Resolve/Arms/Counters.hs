@@ -541,7 +541,7 @@ chooseCardName resolving source controller legal (ChooseCardName.MkChooseCardNam
 -- CR 608.2d: Mystic Compass's "the basic land type of your choice",
 -- Persecute's "choose a color" and Pale Wayfarer's "of its controller's
 -- choice", one seat's, through Event.chooseQuality, or each player's word
--- (Event.chooseWordEach). Written to the SOURCE, ChooseCardName's road above,
+-- (Event.chooseWordEach) or subtype (Event.chooseSubtypeEach, Harsh Mercy). Written to the SOURCE, ChooseCardName's road above,
 -- under the acquisition its reader asks for (CR 607.5), and read back by the
 -- next instruction's freeze (Projection.freezeQuantities' arm for
 -- Modification.ChosenSubtype), so a later activation's choice
@@ -559,6 +559,7 @@ chooseQuality resolving source controller legal choice = do
   let acquisition = Game.readingAcquisition resolving source gs source
   case (ChooseQuality.chooser choice, ChooseQuality.quality choice) of
     (QualityChooser.EachPlayer distinct, ChosenQuality.Word offered) -> Event.chooseWordEach (Players.table (Plane.rangePerspective source controller gs) gs) distinct offered acquisition source
+    (QualityChooser.EachPlayer _, quality@ChosenQuality.Subtype {}) -> Event.chooseSubtypeEach (Players.table (Plane.rangePerspective source controller gs) gs) quality (Slots.resolvingAbilityName resolving gs) acquisition source
     -- Unprinted (ChooseQuality.chooser): each player choosing another quality.
     (QualityChooser.EachPlayer _, _) -> pure ()
     -- CR 608.2d: the one seat the reference names, CR 800.4g's substitute

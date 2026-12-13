@@ -5172,7 +5172,9 @@ grantedBy granter chosen colorless subtype cardType number you already shared ke
 withChoices :: Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Keyword.Keyword -> Keyword.Keyword
 withChoices chosen colorless subtype cardType number keyword =
   let subtypeWritten criterion = case criterion of
-        Filter.HasChosenSubtype ordinal -> maybe (Filter.Or []) Filter.HasSubtype (ChoiceOrdinal.chosenAt ordinal =<< subtype)
+        Filter.HasChosenSubtype reading -> case foldMap (ChoiceOrdinal.chosenBy reading) subtype of
+          [written] -> Filter.HasSubtype written
+          written -> Filter.Or (fmap Filter.HasSubtype written)
         Filter.And filters -> Filter.And (fmap subtypeWritten filters)
         _ -> criterion
       readsChosenSubtype criterion = case criterion of

@@ -1,0 +1,46 @@
+{
+  "description": "CR 101.4 / 608.2d Harsh Mercy: each player chooses a creature type in APNAP order, and every creature of none of the chosen types is destroyed",
+  "note": "alice chooses Goblin, bob Elf, carol Giant. Alice's Goblin Piker, bob's Raging Goblin (alice's type on another player's creature), bob's Llanowar Elves (the second chooser's) and carol's Hill Giant (the third's) survive; alice's Grizzly Bears and carol's Savannah Lions die. Reading only the first choice kills the Elves and the Giant; keeping only the last kills both Goblins and the Elves.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "WCC",
+        "battlefield": [
+          { "card": "Goblin Piker", "label": "piker" },
+          { "card": "Grizzly Bears", "label": "bears" }
+        ],
+        "hand": [{ "card": "Harsh Mercy", "label": "mercy" }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Llanowar Elves", "label": "elves" },
+          { "card": "Raging Goblin", "label": "raging" }
+        ]
+      },
+      {
+        "name": "carol",
+        "battlefield": [
+          { "card": "Hill Giant", "label": "giant" },
+          { "card": "Savannah Lions", "label": "lions" }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$mercy" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseCreatureType", "with": "Goblin" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "Answer": { "prompt": "ChooseCreatureType", "with": "Elf" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "carol", "do": { "Answer": { "prompt": "ChooseCreatureType", "with": "Giant" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Battlefield", "card": "Llanowar Elves", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "carol", "zone": "Battlefield", "card": "Hill Giant", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Goblin Piker", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Battlefield", "card": "Raging Goblin", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Grizzly Bears", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "carol", "zone": "Graveyard", "card": "Savannah Lions", "count": 1 } } }
+  ]
+}

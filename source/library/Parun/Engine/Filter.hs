@@ -3172,7 +3172,7 @@ matches context view predicate = case predicate of
   -- arriving on the Context: whatever CR 613.1d's layer left the candidate
   -- wearing is what CR 607.2d's link is compared against. A source that has
   -- chosen none matches nothing.
-  Filter.HasChosenSubtype ordinal -> maybe False (\x -> Set.member x (subtypes view)) (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenSubtype context)
+  Filter.HasChosenSubtype reading -> any (\x -> Set.member x (subtypes view)) (foldMap (ChoiceOrdinal.chosenBy reading) (sourceChosenSubtype context))
   -- CR 205.2a, HasChosenSubtype's arm one characteristic over.
   Filter.HasChosenCardType ordinal -> maybe False (\x -> Set.member x (cardTypes view)) (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenCardType context)
   -- CR 607.2d by identity: what the source chose names an object, not a quality.
