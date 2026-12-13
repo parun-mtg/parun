@@ -3808,9 +3808,10 @@ levelerSpec s registry = Spec.describe s "Leveler" $ do
 
   -- CR 302.6 reaches an ability only through a tap or untap symbol in its cost,
   -- and rule 702.87a writes none -- where rule 702.107a's outlast does. So a
-  -- Student that arrived this turn can level up, and Parun.ActivateSpec's
-  -- Disowned Ancestor case is the other half of the contrast. Same board, sick
-  -- and settled, so nothing but the sickness varies.
+  -- Student that arrived this turn can level up, and data/scenarios/activate's
+  -- "an Ancestor that arrived this turn cannot outlast" is the other half of
+  -- the contrast. Same board, sick and settled, so nothing but the sickness
+  -- varies.
   Spec.it s "CR 302.6 a Student that arrived this turn can still level up" $ do
     (oid, gs) <- studentBoard s registry 1
     let sick = gs {GameState.objects = Map.adjust (\o -> o {Object.sickness = Sickness.Sick}) oid (GameState.objects gs)}
