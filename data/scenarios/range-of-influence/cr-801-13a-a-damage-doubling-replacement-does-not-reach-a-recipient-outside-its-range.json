@@ -1,0 +1,96 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Furnace of Rath"
+          }
+        ],
+        "name": "alice",
+        "range": 1
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "p1",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p2",
+            "ready": true
+          }
+        ],
+        "name": "bob",
+        "range": 1
+      },
+      {
+        "name": "carol",
+        "range": 1
+      },
+      {
+        "name": "dave",
+        "range": 1
+      }
+    ],
+    "step": "DeclareAttackers"
+  },
+  "description": "CR 801.13a a damage-doubling replacement does not reach a recipient outside its controller's range",
+  "note": "Alice's Furnace of Rath doubles damage dealt to alice, and, at range 1, to a recipient within her range but not to carol, two seats away: bob's two Goblin Pikers attack carol (2 damage) and alice (4).",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$p1",
+          "$p2"
+        ]
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseAttackTarget": "$carol"
+      },
+      "player": "bob",
+      "source": "$p1",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseAttackTarget": "$alice"
+      },
+      "player": "bob",
+      "source": "$p2",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 18,
+          "player": "carol"
+        }
+      },
+      "player": "bob",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 16,
+          "player": "alice"
+        }
+      },
+      "player": "bob",
+      "step": "EndStep",
+      "turn": 1
+    }
+  ]
+}

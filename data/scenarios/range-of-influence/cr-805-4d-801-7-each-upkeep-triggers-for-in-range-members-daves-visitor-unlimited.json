@@ -1,0 +1,101 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "name": "alice",
+        "team": 1
+      },
+      {
+        "name": "bob",
+        "team": 2
+      },
+      {
+        "name": "carol",
+        "team": 2
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Asylum Visitor",
+            "label": "v"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "dave",
+        "team": 2
+      }
+    ],
+    "sharedTeamTurns": true,
+    "step": "Upkeep"
+  },
+  "description": "CR 805.4d/801.7 each player's upkeep triggers for exactly the in-range members of a shared team turn (control: unlimited range)",
+  "note": "Shared team turns, teams [alice] and [bob, carol, dave], bob leading; dave's Asylum Visitor (every hand empty) triggers once per team member in dave's range: all three at an unlimited range.",
+  "timeline": [
+    {
+      "do": {
+        "OrderTriggers": [
+          "$v",
+          "$v",
+          "$v"
+        ]
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 17,
+          "player": "dave"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}

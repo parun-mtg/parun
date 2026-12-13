@@ -1,0 +1,47 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Malignus",
+            "label": "mal"
+          }
+        ],
+        "name": "alice",
+        "range": 1
+      },
+      {
+        "name": "bob",
+        "range": 1
+      },
+      {
+        "life": 40,
+        "name": "carol",
+        "range": 1
+      },
+      {
+        "name": "dave",
+        "range": 1
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 801.11 an ability gets no information from outside its controller's range",
+  "note": "Range 1: carol, two seats from alice, is at 40 life and bob and dave at 20, so alice's Malignus reads only 20 and is 10/10.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$mal",
+          "power": 10,
+          "toughness": 10
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

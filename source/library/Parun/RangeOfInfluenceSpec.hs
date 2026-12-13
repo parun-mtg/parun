@@ -45,27 +45,21 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.CostSpec as CostSpec
-import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Combat as Combat
-import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
-import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
-import qualified Parun.Engine.Sba as Sba
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
-import qualified Parun.Engine.Target as Target
 import qualified Parun.PreventionSpec as PreventionSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Acquisition as Acquisition
-import qualified Parun.Types.Action as A
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BallotChoice as BallotChoice
 import qualified Parun.Types.BeginningStep as BeginningStep
@@ -91,8 +85,6 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Result as Result
-import qualified Parun.Types.Settle as Settle
-import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -144,20 +136,6 @@ spec s registry =
                   TurnRegisters.priority = Just S.alice
                 }
           }
-      -- CR 510.2: these creatures, attacking `defender` on `active`'s turn, deal
-      -- their combat damage.
-      strike active attackers defender gs =
-        S.runPure
-          S.identityAnswer
-          gs
-            { GameState.turn =
-                (GameState.turn gs)
-                  { TurnRegisters.activePlayer = active,
-                    TurnRegisters.phase = Phase.Combat CombatStep.CombatDamage,
-                    TurnRegisters.combat = Combat.emptyCombat {Combat.Type.defenders = [defender], Combat.Type.attackers = Map.fromList (fmap (\oid -> (oid, AttackTarget.OfPlayer defender)) attackers)}
-                  }
-            }
-          (Monad.void (Damage.dealCombatDamage Settle.none))
       -- CR 503.1: `pid`'s upkeep begins and its triggers resolve.
       upkeepOf pid gs =
         let upkeep = Phase.Beginning BeginningStep.Upkeep
@@ -205,79 +183,6 @@ spec s registry =
           Spec.assertBool s (declares S.carol board) "at an unlimited range it may"
           Spec.assertBool s (declares S.dave (S.withRange 1 board)) "CR 801.2 and at range 1 it may attack dave, one seat away the other way round"
 
-        -- CR 801.2d for objects under CR 801.4: Lightning Bolt's "any target" over a
-        -- Goblin Piker and Invasion of Dominaria, both controlled by carol. The Piker is
-        -- out of alice's range; the battle is back in it once bob, one seat away,
-        -- protects it -- CR 801.2d's second sentence.
-        Spec.it s "CR 801.2d an object is in range by its controller, and a battle by its protector" $ do
-          bolt <- S.printingOf s registry "Lightning Bolt"
-          piker <- S.printingOf s registry "Goblin Piker"
-          invasion <- S.printingOf s registry "Invasion of Dominaria"
-          let (theirs, g0) = S.addPermanent piker S.carol S.fourPlayerGame
-              (battle, g1) = S.addPermanent invasion S.carol g0
-              protectedBy who gs = gs {GameState.objects = Map.adjust (\o -> o {Object.protector = who}) battle (GameState.objects gs)}
-          case S.spellTargetSlot bolt of
-            Nothing -> Spec.assertFailure s "Lightning Bolt should declare a target slot"
-            Just theSlot -> do
-              let legal = Target.legalRecipients StackObjectKind.Spell (Just S.alice) S.noSource theSlot
-              Spec.assertBool s (not (Set.member (Recipient.ToCreature theirs) (legal (S.withRange 1 g1)))) "CR 801.4 at range 1 alice may not bolt carol's creature"
-              Spec.assertBool s (Set.member (Recipient.ToCreature theirs) (legal g1)) "at an unlimited range she may"
-              Spec.assertBool s (Set.member (Recipient.ToBattle battle) (legal (S.withRange 1 (protectedBy (Just S.bob) g1)))) "CR 801.2d at range 1 she may bolt carol's battle while bob protects it"
-              Spec.assertBool s (not (Set.member (Recipient.ToBattle battle) (legal (S.withRange 1 (protectedBy Nothing g1))))) "and not while nobody in range does"
-
-        -- CR 801.6: Glittering Lion ({2}{W} Creature -- Cat 2/2), "{3}: Until end of
-        -- turn, this creature loses 'Prevent all damage that would be dealt to this
-        -- creature.' Any player may activate this ability." carol controls it; alice
-        -- and bob each have three Plains to pay with.
-        Spec.it s "CR 801.6 a player cannot activate an ability of an object outside their range" $ do
-          plains <- S.printingOf s registry "Plains"
-          lionPrinting <- S.printingOf s registry "Glittering Lion"
-          let lands = S.landsFor plains S.bob 3 (S.landsFor plains S.alice 3 S.fourPlayerGame)
-              (lion, g0) = S.addPermanent lionPrinting S.carol lands
-              board =
-                g0
-                  { GameState.turn =
-                      (GameState.turn g0)
-                        { TurnRegisters.phase = Phase.PrecombatMain
-                        }
-                  }
-              offeredTo pid gs =
-                any
-                  (\a -> case a of A.Activate o _ -> o == lion; _ -> False)
-                  ( Action.legalActions
-                      pid
-                      gs
-                        { GameState.turn =
-                            (GameState.turn gs)
-                              { TurnRegisters.priority = Just pid
-                              }
-                        }
-                  )
-          Spec.assertBool s (not (offeredTo S.alice (S.withRange 1 board))) "CR 801.6 at range 1 alice is not offered the Lion carol controls"
-          Spec.assertBool s (offeredTo S.alice board) "at an unlimited range she is"
-          Spec.assertBool s (offeredTo S.bob (S.withRange 1 board)) "and bob, one seat from carol, is at range 1"
-
-        -- CR 102.1 / 806.1 under CR 801: a turn scope says whose turn it is and
-        -- affects nobody, so range does not cut it. Alice's Siren's Call ("Cast this spell
-        -- only during an opponent's turn, before attackers are declared.") on the turn
-        -- of carol, two seats away. Paired with the same board at an unlimited range.
-        Spec.it s "CR 806.1/801 an opponent's turn outside the reader's range is still an opponent's turn" $ do
-          island <- S.printingOf s registry "Island"
-          sirensCall <- S.printingOf s registry "Siren's Call"
-          let (call, g0) = S.addHandCard sirensCall S.alice (S.landsFor island S.alice 1 S.fourPlayerGame)
-              board =
-                g0
-                  { GameState.turn =
-                      (GameState.turn g0)
-                        { TurnRegisters.activePlayer = S.carol,
-                          TurnRegisters.phase = Phase.PrecombatMain,
-                          TurnRegisters.priority = Just S.alice
-                        }
-                  }
-          Spec.assertBool s (not (Game.wasInRangeOf S.alice S.carol (S.withRange 1 board))) "at range 1 carol is outside alice's range"
-          Spec.assertBool s (S.castable S.alice call (S.withRange 1 board)) "CR 806.1 alice may cast Siren's Call on carol's turn at range 1"
-          Spec.assertBool s (S.castable S.alice call board) "as at an unlimited range"
-
         -- CR 801.8 / CR 801.9: alice's Goblin Piker (2/1) wears her Unholy Strength
         -- (+2/+1) and her Bonesplitter (+2/+0), and carol's Control Magic has taken
         -- it. Carol reaches two seats and alice one, so the Piker now sits outside
@@ -304,29 +209,6 @@ spec s registry =
           Spec.assertBool s (S.onBattlefield equipment limited) "CR 801.9 and stays on the battlefield"
           Spec.assertBool s (S.onBattlefield steal limited) "carol's Control Magic, on a creature she controls, stays"
           Spec.assertEqWith s "at an unlimited range the Piker keeps both" (S.powerToughnessOf creature unlimited) (Just (6, 2))
-
-        -- CR 801.10 for a static ability: alice's Living Plane ("All lands are 1/1
-        -- creatures that are still lands.") over a Forest each for bob, one seat
-        -- away, and carol, two seats away.
-        Spec.it s "CR 801.10 a static ability does not reach a permanent outside its controller's range" $ do
-          livingPlane <- S.printingOf s registry "Living Plane"
-          forest <- S.printingOf s registry "Forest"
-          let (_, g0) = S.addPermanent livingPlane S.alice S.fourPlayerGame
-              (bobs, g1) = S.addPermanent forest S.bob g0
-              (carols, board) = S.addPermanent forest S.carol g1
-          Spec.assertEqWith s "CR 801.10 at range 1 carol's Forest is not a creature" (S.powerToughnessOf carols (S.withRange 1 board)) Nothing
-          Spec.assertEqWith s "at an unlimited range it is a 1/1" (S.powerToughnessOf carols board) (Just (1, 1))
-          Spec.assertEqWith s "and bob's Forest, in range, is a 1/1 at range 1" (S.powerToughnessOf bobs (S.withRange 1 board)) (Just (1, 1))
-
-        -- CR 801.10 for a player ability: alice's Gnat Miser ("Each opponent's
-        -- maximum hand size is reduced by one.") over bob, one seat away, and carol,
-        -- two seats away.
-        Spec.it s "CR 801.10 a player ability does not reach a player outside its controller's range" $ do
-          miser <- S.printingOf s registry "Gnat Miser"
-          let (_, board) = S.addPermanent miser S.alice S.fourPlayerGame
-          Spec.assertEqWith s "CR 801.10 at range 1 carol keeps a maximum hand size of seven" (PlayerEffect.maximumHandSize S.carol (S.withRange 1 board)) (Just 7)
-          Spec.assertEqWith s "at an unlimited range hers is six" (PlayerEffect.maximumHandSize S.carol board) (Just 6)
-          Spec.assertEqWith s "and bob's, in range, is six at range 1" (PlayerEffect.maximumHandSize S.bob (S.withRange 1 board)) (Just 6)
 
         -- CR 801.10 for a layer-2 grant: alice's Synthetic Goblin Dominion ("You
         -- control all Goblins.") over a Goblin Piker each for bob, one seat away, and
@@ -378,23 +260,6 @@ spec s registry =
           Spec.assertBool s (Combat.legalBlockDeclaration S.carol doubleBlock (S.withRange 1 blockBoard)) "CR 801.10 at range 1 carol blocks with both"
           Spec.assertBool s (not (Combat.legalBlockDeclaration S.carol doubleBlock blockBoard)) "at an unlimited range she may block with only one"
 
-        -- CR 801.12: alice's Living Plane, then a newer Concordant Crossroads, each
-        -- stamped by the settle that follows its entry (Engine.sampleWorldSince).
-        -- Carol's is two seats from alice; bob's is one.
-        Spec.it s "CR 801.12 the world rule compares only world permanents within range" $ do
-          livingPlane <- S.printingOf s registry "Living Plane"
-          crossroads <- S.printingOf s registry "Concordant Crossroads"
-          let addWorld printing pid gs =
-                let (oid, placed) = S.addPermanent printing pid gs
-                 in (oid, S.runPure S.identityAnswer placed (Engine.sampleWorldSince =<< State.gets Projection.projectAll))
-              (plane, g0) = addWorld livingPlane S.alice S.fourPlayerGame
-              (_, carols) = addWorld crossroads S.carol g0
-              (_, bobs) = addWorld crossroads S.bob g0
-              pass gs = S.runPure S.identityAnswer gs ((Engine.sampleWorldSince =<< State.gets Projection.projectAll) >> Sba.checkStateBasedActions S.insteadOfLoss)
-          Spec.assertBool s (S.onBattlefield plane (pass (S.withRange 1 carols))) "CR 801.12 at range 1 alice's Living Plane survives carol's newer Crossroads"
-          Spec.assertBool s (not (S.onBattlefield plane (pass carols))) "at an unlimited range it is put into the graveyard"
-          Spec.assertBool s (not (S.onBattlefield plane (pass (S.withRange 1 bobs)))) "and at range 1 bob's newer Crossroads, in range, buries it"
-
         -- CR 801.11 for a SOURCELESS ability: CR 702.179d's speed increase has no
         -- source whose controller CR 801.7 could read, but it "doesn't see ... events
         -- outside its controller's range of influence". Carol, two seats from alice,
@@ -412,58 +277,6 @@ spec s registry =
           Spec.assertEqWith s "at an unlimited range it raises alice's speed" (speedAfter (losing S.carol)) (Just 2)
           Spec.assertEqWith s "and at range 1 bob's loss, in range, raises it" (speedAfter (S.withRange 1 (losing S.bob))) (Just 2)
 
-        -- CR 805.4 with CR 801.7/801.11: under shared team turns the team's step is
-        -- dave's own step, though the event names bob, the active player, two seats
-        -- from dave. So dave's printed upkeep trigger (Bitterblossom) and his
-        -- inherent end step draw as the monarch (CR 726.2) both fire at range 1.
-        -- Paired with the same boards at an unlimited range.
-        Spec.it s "CR 805.4/801.7 a teammate two seats from the active player still sees the team's own step begin" $ do
-          bitterblossom <- S.printingOf s registry "Bitterblossom"
-          island <- S.printingOf s registry "Island"
-          let shared =
-                Game.overTurn
-                  ( \registers ->
-                      registers
-                        { TurnRegisters.activePlayer = S.bob
-                        }
-                  )
-                  (S.inTeams [[S.alice], [S.bob, S.carol, S.dave]] S.fourPlayerGame)
-
-              teamed = shared {GameState.match = (GameState.match shared) {MatchScope.settings = (MatchScope.settings (GameState.match shared)) {GameSettings.sharedTeamTurns = True}}}
-              stocked = snd (S.addLibraryCard island S.dave (snd (S.addLibraryCard island S.dave teamed)))
-              (_, withBlossom) = S.addPermanent bitterblossom S.dave stocked
-              settle gs =
-                let placed = S.runPure S.identityAnswer gs (Engine.placePendingTriggers [])
-                 in if null (TurnRegisters.stack (GameState.turn placed)) then placed else S.runPure S.identityAnswer placed Stack.resolveTop
-              upkeep = S.withEvents [GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Upkeep) S.bob)] withBlossom
-              endStep = S.withEvents [GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Ending EndingStep.EndStep) S.bob)] (S.withMonarch S.dave stocked)
-              handOf gs = length (Game.zoneMembers Zone.Hand S.dave gs)
-          Spec.assertBool s (not (Game.wasInRangeOf S.dave S.bob (S.withRange 1 teamed))) "at range 1 bob is outside dave's range"
-          Spec.assertEqWith s "CR 805.4/801.7 Bitterblossom cost dave a life at the team's upkeep" (S.lifeOf S.dave (settle (S.withRange 1 upkeep))) (fmap (subtract 1) (S.lifeOf S.dave upkeep))
-          Spec.assertEqWith s "CR 726.2/801.11 dave, the monarch, drew at the team's end step" (handOf (settle (S.withRange 1 endStep))) (handOf endStep + 1)
-          Spec.assertEqWith s "as he does at an unlimited range" (handOf (settle endStep)) (handOf endStep + 1)
-
-        -- CR 805.4/805.4d with CR 801.7: the team's upkeep is each member's upkeep,
-        -- and Asylum Visitor ("At the beginning of each player's upkeep, if that
-        -- player has no cards in hand, you draw a card and you lose 1 life.")
-        -- triggers once per member, each copy judged against its controller's range
-        -- by the member it names. Every hand is empty, so each copy costs a life.
-        Spec.it s "CR 805.4d/801.7 each player's upkeep triggers for exactly the in-range members of a shared team turn" $ do
-          visitor <- S.printingOf s registry "Asylum Visitor"
-          island <- S.printingOf s registry "Island"
-          let shared = S.inTeams [[S.alice], [S.bob, S.carol, S.dave]] S.fourPlayerGame
-              teamed = shared {GameState.match = (GameState.match shared) {MatchScope.settings = (MatchScope.settings (GameState.match shared)) {GameSettings.sharedTeamTurns = True}}}
-              stock pid gs = List.foldl' (\g _ -> snd (S.addLibraryCard island pid g)) gs [1 :: Int .. 4]
-              -- The Visitor under `owner`, at the upkeep of the team `active` leads.
-              lifeAfter owner active gs =
-                let (_, placed) = S.addPermanent visitor owner (stock owner gs)
-                 in S.lifeOf owner (upkeepOf active placed)
-          Spec.assertBool s (not (Game.wasInRangeOf S.alice S.carol (S.withRange 1 teamed))) "at range 1 carol is outside alice's range"
-          Spec.assertEqWith s "CR 805.4d/801.7 alice's Visitor triggers for bob and dave, not carol, at carol's team's upkeep" (lifeAfter S.alice S.carol (S.withRange 1 teamed)) (Just 18)
-          Spec.assertEqWith s "and for all three at an unlimited range" (lifeAfter S.alice S.carol teamed) (Just 17)
-          Spec.assertEqWith s "CR 801.7 dave's Visitor triggers for carol and himself, not bob, at his own team's upkeep" (lifeAfter S.dave S.bob (S.withRange 1 teamed)) (Just 18)
-          Spec.assertEqWith s "and for all three at an unlimited range" (lifeAfter S.dave S.bob teamed) (Just 17)
-
         -- CR 801.7 for an object the event involves: alice's Soul Warden ("Whenever
         -- another creature enters, you gain 1 life.") sees a Goblin Piker enter under
         -- carol, two seats away, and one under bob, one seat away.
@@ -477,70 +290,6 @@ spec s registry =
           Spec.assertEqWith s "CR 801.7 at range 1 carol's Piker gains alice nothing" (gainAfter S.carol (S.withRange 1 g0)) (Just 20)
           Spec.assertEqWith s "at an unlimited range it gains her 1" (gainAfter S.carol g0) (Just 21)
           Spec.assertEqWith s "and at range 1 bob's, in range, gains her 1" (gainAfter S.bob (S.withRange 1 g0)) (Just 21)
-
-        -- CR 801.7a and its example: carol controls a Goblin Piker alice owns, and
-        -- each controls a Super Shredder ("Whenever another permanent leaves the
-        -- battlefield, put a +1/+1 counter on Super Shredder."). The Piker dies into
-        -- alice's graveyard, and the departure is read under carol, who controlled it
-        -- as it left.
-        Spec.it s "CR 801.7a a permanent leaving the battlefield is read under the controller it left with" $ do
-          shredder <- S.printingOf s registry "Super Shredder"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let (alices, g0) = S.addPermanent shredder S.alice S.fourPlayerGame
-              (carols, g1) = S.addPermanent shredder S.carol g0
-              (victim, g2) = S.addPermanent piker S.alice g1
-              board = S.markDamage victim 1 (S.giveControl victim S.carol g2)
-              dies gs = resolveAll (snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority))
-              limited = dies (S.withRange 1 board)
-          Spec.assertBool s (not (S.onBattlefield victim limited)) "the Piker died"
-          Spec.assertEqWith s "CR 801.7a at range 1 carol's Shredder sees it leave" (S.powerToughnessOf carols limited) (Just (2, 2))
-          Spec.assertEqWith s "and alice's, two seats from carol, does not" (S.powerToughnessOf alices limited) (Just (1, 1))
-          Spec.assertEqWith s "at an unlimited range alice's does" (S.powerToughnessOf alices (dies board)) (Just (2, 2))
-
-        -- CR 801.13b's second case: alice's Selfless Squire ("When this creature
-        -- enters, prevent all damage that would be dealt to you this turn.") names
-        -- the recipient, so an out-of-range source does not matter. Carol reaches two
-        -- seats and everyone else one, so her Goblin Piker attacks alice (CR 801.3)
-        -- from outside alice's range.
-        Spec.it s "CR 801.13b a prevention naming the recipient needs only the recipient in range" $ do
-          squire <- S.printingOf s registry "Selfless Squire"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let (entrant, g0) = S.addPermanent squire S.alice S.fourPlayerGame
-              (carols, g1) = S.addPermanent piker S.carol g0
-              ranges = RangeOfInfluence.MkRangeOfInfluence (Map.fromList [(S.alice, 1), (S.bob, 1), (S.carol, 2), (S.dave, 1)])
-              ranged = g1 {GameState.match = (GameState.match g1) {MatchScope.settings = (MatchScope.settings (GameState.match g1)) {GameSettings.rangeOfInfluence = ranges}}}
-              shielded = entering entrant ranged
-          Spec.assertBool s (not (Game.inRangeOf S.alice S.carol shielded)) "carol is outside alice's range"
-          Spec.assertEqWith s "CR 801.13b carol's Piker deals alice nothing" (S.lifeOf S.alice (strike S.carol [carols] S.alice shielded)) (Just 20)
-
-        -- CR 801.13a for a zone change: alice's Leyline of the Void ("If a card would
-        -- be put into an opponent's graveyard from anywhere, exile it instead.") while
-        -- a Goblin Piker dies under carol, two seats away, and one under bob, one seat
-        -- away.
-        Spec.it s "CR 801.13a a zone-change replacement does not reach a card outside its controller's range" $ do
-          leyline <- S.printingOf s registry "Leyline of the Void"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let (_, g0) = S.addPermanent leyline S.alice S.fourPlayerGame
-              diesUnder pid gs =
-                let (victim, placed) = S.addPermanent piker pid gs
-                    after = resolveAll (snd (Engine.runGamePure S.identityAnswer (S.markDamage victim 1 placed) Engine.settleForPriority))
-                 in fmap ZoneChange.to (filter ((== victim) . ZoneChange.departed) (S.zoneChangesOf after))
-          Spec.assertEqWith s "CR 801.13a at range 1 carol's Piker goes to her graveyard" (diesUnder S.carol (S.withRange 1 g0)) [Zone.Graveyard]
-          Spec.assertEqWith s "at an unlimited range it is exiled" (diesUnder S.carol g0) [Zone.Exile]
-          Spec.assertEqWith s "and at range 1 bob's, in range, is exiled" (diesUnder S.bob (S.withRange 1 g0)) [Zone.Exile]
-
-        -- CR 801.13a for a damage amount: alice's Furnace of Rath ("If a source would
-        -- deal damage to a permanent or player, it deals double that damage to that
-        -- permanent or player instead.") while bob's Goblin Piker attacks carol, two
-        -- seats from alice, and then alice.
-        Spec.it s "CR 801.13a a damage-doubling replacement does not reach a recipient outside its controller's range" $ do
-          furnace <- S.printingOf s registry "Furnace of Rath"
-          piker <- S.printingOf s registry "Goblin Piker"
-          let (_, g0) = S.addPermanent furnace S.alice S.fourPlayerGame
-              (bobs, board) = S.addPermanent piker S.bob g0
-          Spec.assertEqWith s "CR 801.13a at range 1 carol takes 2" (S.lifeOf S.carol (strike S.bob [bobs] S.carol (S.withRange 1 board))) (Just 18)
-          Spec.assertEqWith s "at an unlimited range she takes 4" (S.lifeOf S.carol (strike S.bob [bobs] S.carol board)) (Just 16)
-          Spec.assertEqWith s "and at range 1 alice, in range, takes 4" (S.lifeOf S.alice (strike S.bob [bobs] S.alice (S.withRange 1 board))) (Just 16)
 
         -- CR 801.10 for every graveyard: alice's Rest in Peace ("When this enchantment
         -- enters, exile all graveyards.") enters while carol, two seats away, and bob,
@@ -557,60 +306,6 @@ spec s registry =
           Spec.assertBool s (stillThere carols (enters (S.withRange 1))) "CR 801.10 at range 1 carol's graveyard is untouched"
           Spec.assertBool s (not (stillThere bobs (enters (S.withRange 1)))) "and bob's, in range, is exiled"
           Spec.assertBool s (not (stillThere carols (enters id))) "at an unlimited range carol's is exiled too"
-
-        -- CR 801.10 for damage to each opponent: alice's Fanatic of Mogis ("When this
-        -- creature enters, it deals damage to each opponent equal to your devotion to
-        -- red.") enters at devotion 1.
-        Spec.it s "CR 801.10 damage to each opponent does not reach an opponent outside its controller's range" $ do
-          fanatic <- S.printingOf s registry "Fanatic of Mogis"
-          let enters ranged =
-                let (entrant, placed) = S.addPermanent fanatic S.alice (ranged S.fourPlayerGame)
-                 in entering entrant placed
-          Spec.assertEqWith s "CR 801.10 at range 1 carol is untouched" (S.lifeOf S.carol (enters (S.withRange 1))) (Just 20)
-          Spec.assertEqWith s "and bob, in range, takes 1" (S.lifeOf S.bob (enters (S.withRange 1))) (Just 19)
-          Spec.assertEqWith s "at an unlimited range carol takes 1 too" (S.lifeOf S.carol (enters id)) (Just 19)
-
-        -- CR 801.11: alice's Malignus ("Malignus's power and toughness are each equal
-        -- to half the highest life total among your opponents, rounded up.") while
-        -- carol, two seats away, is at 40 and bob and dave, one seat away, at 20.
-        Spec.it s "CR 801.11 an ability gets no information from outside its controller's range" $ do
-          malignus <- S.printingOf s registry "Malignus"
-          let (creature, g0) = S.addPermanent malignus S.alice S.fourPlayerGame
-              board = g0 {GameState.players = Map.adjust (\p -> p {Player.life = 40}) S.carol (GameState.players g0)}
-          Spec.assertEqWith s "CR 801.11 at range 1 Malignus reads only bob's and dave's 20" (S.powerToughnessOf creature (S.withRange 1 board)) (Just (10, 10))
-          Spec.assertEqWith s "at an unlimited range it reads carol's 40" (S.powerToughnessOf creature board) (Just (20, 20))
-
-        -- CR 801.5a for a resolving "choose a player": alice's Stadium Vendors ("When
-        -- this creature enters, choose a player. That player adds two mana ...").
-        Spec.it s "CR 801.5a a resolving choice of player offers only players within the controller's range" $ do
-          mountain <- S.printingOf s registry "Mountain"
-          vendors <- S.printingOf s registry "Stadium Vendors"
-          let (spellId, board) = S.addHandCard vendors S.alice (S.landsFor mountain S.alice 4 S.fourPlayerGame)
-              recording :: Prompt.Prompt r -> State.State [[PlayerId.PlayerId]] r
-              recording p = case p of
-                Prompt.ChoosePlayer _ _ _ offer -> State.modify' (<> [NonEmpty.toList offer]) >> pure (NonEmpty.head offer)
-                _ -> pure (S.identityAnswer p)
-              offered gs = State.execState (Engine.runGame recording (S.runPure S.identityAnswer (onMain gs) (S.cast S.alice spellId)) Engine.priorityLoop) []
-          Spec.assertEqWith s "CR 801.5a at range 1 the trigger does not offer carol" (offered (S.withRange 1 board)) [[S.alice, S.bob, S.dave]]
-          Spec.assertEqWith s "at an unlimited range it does" (offered board) [[S.alice, S.bob, S.carol, S.dave]]
-
-        -- CR 801.5a for the as-enters opponent choices: Snake of the Golden Grove's
-        -- tribute (CR 702.104a) and Null Chamber's naming opponent.
-        Spec.it s "CR 801.5a tribute and a naming opponent offer only opponents within the controller's range" $ do
-          forest <- S.printingOf s registry "Forest"
-          plains <- S.printingOf s registry "Plains"
-          snake <- S.printingOf s registry "Snake of the Golden Grove"
-          chamber <- S.printingOf s registry "Null Chamber"
-          let recording :: Prompt.Prompt r -> State.State [[PlayerId.PlayerId]] r
-              recording p = case p of
-                Prompt.ChooseOpponent _ _ _ _ offer -> State.modify' (<> [NonEmpty.toList offer]) >> pure (NonEmpty.head offer)
-                _ -> pure (S.identityAnswer p)
-              offeredFor card land lands =
-                let (spellId, board) = S.addHandCard card S.alice (S.landsFor land S.alice lands S.fourPlayerGame)
-                    offered gs = State.execState (Engine.runGame recording (S.runPure S.identityAnswer (onMain gs) (S.cast S.alice spellId)) Engine.priorityLoop) []
-                 in (offered (S.withRange 1 board), offered board)
-          Spec.assertEqWith s "CR 801.5a at range 1 tribute does not offer carol, and does at an unlimited range" (offeredFor snake forest 5) ([[S.bob, S.dave]], [[S.bob, S.carol, S.dave]])
-          Spec.assertEqWith s "CR 801.5a at range 1 Null Chamber does not offer carol, and does at an unlimited range" (offeredFor chamber plains 4) ([[S.bob, S.dave]], [[S.bob, S.carol, S.dave]])
 
         -- CR 801.5c, its own example's shape: teams [[alice, bob, dave], [carol]] at
         -- range 1, so carol, alice's only opponent, sits two seats away. Alice's

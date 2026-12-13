@@ -1,0 +1,72 @@
+{
+  "board": {
+    "active": "carol",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "i1"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Siren's Call",
+            "label": "call"
+          }
+        ],
+        "name": "alice",
+        "range": 1
+      },
+      {
+        "name": "bob",
+        "range": 1
+      },
+      {
+        "name": "carol",
+        "range": 1
+      },
+      {
+        "name": "dave",
+        "range": 1
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 102.1 an opponent's turn outside the reader's range is still an opponent's turn (CR 801.10 cuts only what a spell or ability affects)",
+  "note": "Range 1: it is carol's turn, two seats from alice, and alice casts Siren's Call (\"Cast this spell only during an opponent's turn, before attackers are declared\"). Range does not cut a turn scope.",
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$i1"
+          ],
+          "object": "$call"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Siren's Call"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
