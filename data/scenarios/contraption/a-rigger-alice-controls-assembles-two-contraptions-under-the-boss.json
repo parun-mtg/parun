@@ -1,0 +1,148 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Steamflogger Boss",
+            "label": "boss"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Wrench-Rigger",
+            "label": "rigger"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "manaPool": "R",
+        "name": "alice",
+        "sideDecks": [
+          {
+            "key": "Contraption",
+            "value": [
+              {
+                "card": "Arms Depot"
+              },
+              {
+                "card": "Arms Depot"
+              },
+              {
+                "card": "Arms Depot"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "The Unstable FAQ (CR 701.45a leaves Contraptions out) and Steamflogger Boss's replacement: a Rigger its controller has that would assemble a Contraption assembles two instead, a sprocket chosen for each",
+  "final": [
+    {
+      "Count": {
+        "card": "Arms Depot",
+        "count": 2,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "View": {
+        "is": [
+          "Sprocket2"
+        ],
+        "object": "Arms Depot#2",
+        "of": "Designations"
+      }
+    },
+    {
+      "View": {
+        "is": [
+          "Sprocket1"
+        ],
+        "object": "Arms Depot#3",
+        "of": "Designations"
+      }
+    },
+    {
+      "View": {
+        "is": [],
+        "object": "Arms Depot#1",
+        "of": "Designations"
+      }
+    }
+  ],
+  "note": "Wrench-Rigger's entering trigger assembles two of the three Arms Depots in alice's Contraption deck, onto the second sprocket and then the first; one stays in the deck.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$rigger"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDesignation",
+          "with": "Sprocket2"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDesignation",
+          "with": "Sprocket1"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

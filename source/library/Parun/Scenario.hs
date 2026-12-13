@@ -46,6 +46,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Engine.Card
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Commander as Commander
+import qualified Parun.Engine.Contraption as Contraption
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
@@ -1004,7 +1005,8 @@ placeAll registry zone deck owner placements board = case placements of
                   -- having turned it over.
                   Object.face = Placement.face placement,
                   Object.facing = maybe Facing.FaceUp facingFor (Placement.faceDown placement),
-                  Object.protector = Placement.protector placement >>= \label -> Map.lookup label (Staged.seats board)
+                  Object.protector = Placement.protector placement >>= \label -> Map.lookup label (Staged.seats board),
+                  Object.designations = Placement.designations placement
                 }
             next =
               board
@@ -2703,6 +2705,12 @@ renderView gs asked viewIs =
         View.Speed -> do
           pid <- needPlayer
           pure (maybe ReplyType.Null (ReplyType.Number . toInteger) (Map.lookup pid (GameState.players gs) >>= Player.speed))
+        View.ContraptionDeck -> do
+          pid <- needPlayer
+          texts (describeAll gs (Game.sideDeckOf SideDeck.Contraption pid gs))
+        View.CrankCounter -> do
+          pid <- needPlayer
+          pure (encoded Codec.Designation.codec (Contraption.crankCounterOf pid gs))
         View.OutsideTheGame -> do
           pid <- needPlayer
           let pool = foldMap (Map.toAscList . Map.filter (> 0) . Player.outsideTheGame) (Map.lookup pid (GameState.players gs))
