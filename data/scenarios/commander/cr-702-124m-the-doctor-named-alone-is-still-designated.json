@@ -1,0 +1,33 @@
+{
+  "description": "CR 903.3 / 702.124m: The Fugitive Doctor named alone is designated, which rule 702.124m does not forbid",
+  "final": [
+    {
+      "Count": {
+        "card": "The Fugitive Doctor",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "The Fugitive Doctor"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

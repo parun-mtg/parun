@@ -1,0 +1,33 @@
+{
+  "description": "CR 903.3 / 702.124m: Rose Noble named alone is designated",
+  "final": [
+    {
+      "Count": {
+        "card": "Rose Noble",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Rose Noble"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

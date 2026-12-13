@@ -1,0 +1,42 @@
+{
+  "description": "CR 702.124k / 702.124b: a Commander section naming Wilson, Refined Grizzly and Raised by Giants designates both, and both start in the command zone",
+  "final": [
+    {
+      "Count": {
+        "card": "Wilson, Refined Grizzly",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Raised by Giants",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Wilson, Refined Grizzly",
+        "Raised by Giants"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

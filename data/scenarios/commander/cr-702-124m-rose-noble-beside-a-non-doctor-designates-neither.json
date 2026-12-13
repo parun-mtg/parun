@@ -1,0 +1,42 @@
+{
+  "description": "CR 702.124m: Rose Noble beside a legendary creature that is no Time Lord Doctor designates neither",
+  "final": [
+    {
+      "Count": {
+        "card": "Rose Noble",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Shimatsu the Bloodcloaked",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Rose Noble",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}
