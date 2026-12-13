@@ -190,7 +190,8 @@ policingCardNames registry failed answer asked = case Asked.prompt asked of
 -- its NameReading pairs it with.
 --
 -- Parun.CastProhibitionSpec's Spy Kit case, where Runed Halo names a card in
--- no zone, is what proves the lookup; Parun.ConjureSpec's Fear of Change case
+-- no zone, is what proves the lookup; the scenario
+-- a-conjure-from-the-reference-offers-the-creature-cards-at-2-plus-the-exiled-mana-value
 -- proves the enumeration; Parun.DamageSpec's two legendary Spy Kit hosts prove
 -- the face names, a back face's among them.
 --

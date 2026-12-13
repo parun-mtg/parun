@@ -1911,7 +1911,7 @@ permitsPlayUnderPermission pid oid gs = not (null (Expiry.openPermissions pid oi
 -- verb is Cast lets a spell be cast and never lets a land be played (Ragavan,
 -- Nimble Pilferer's "you may cast that card"), while one whose verb is PlayLand
 -- lets a land be played by any land face (CR 712.9) and nothing be cast.
--- Parun.ConjureSpec's Kari Zev case proves the first, and
+-- The scenario cr-305-9-ragavan-s-exiled-mountain-may-not-be-played proves the first, and
 -- the-omenkeel-plays-an-exiled-mdfc-by-its-land-face-and-casts-none-of-the-cards
 -- the second.
 permitsLandPlayUnderPermission :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
