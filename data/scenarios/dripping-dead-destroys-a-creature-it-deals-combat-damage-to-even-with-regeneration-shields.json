@@ -72,7 +72,7 @@
       }
     ]
   },
-  "description": "CR 701.19c: Dripping Dead's combat damage trigger destroys the creature it damaged and it can't be regenerated",
+  "description": "CR 701.19a: Dripping Dead's combat damage trigger destroys the creature it damaged and it can't be regenerated",
   "note": "Bob's blocking Drudge Skeletons has two regeneration shields: the first is spent on the lethal combat damage, and only Dripping Dead's can't-be-regenerated destroy can get past the second. Alice's Dripping Dead also dies to the damage (CR 704.5g).",
   "timeline": [
     {

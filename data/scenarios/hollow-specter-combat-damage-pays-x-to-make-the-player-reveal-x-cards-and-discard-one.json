@@ -80,7 +80,7 @@
       }
     ]
   },
-  "description": "CR 603.2, 701.9a: Hollow Specter's combat damage trigger lets its controller pay X so that player reveals X cards from hand and discards the one its controller chooses",
+  "description": "CR 603.2, 701.9a, 701.20a: Hollow Specter's combat damage trigger lets its controller pay X so that player reveals X cards from hand and discards the one its controller chooses",
   "note": "Alice pays 2: Bob reveals Lightning Bolt and Grizzly Bears (not the Hill Giant he keeps hidden) and Alice picks Bears, which Bob discards.",
   "timeline": [
     {
