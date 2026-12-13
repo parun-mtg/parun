@@ -66,7 +66,7 @@
         }
       ],
       "name": "Lethal Vapors",
-      "oracleText": "x",
+      "oracleText": "Whenever a creature enters, destroy it.\n{0}: Destroy this enchantment. You skip your next turn. Any player may activate this ability.",
       "triggeredAbilities": [
         {
           "condition": {

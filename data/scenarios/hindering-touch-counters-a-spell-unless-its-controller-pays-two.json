@@ -1,6 +1,6 @@
 {
   "description": "CR 118.12a, 702.40a: Hindering Touch counters a spell its controller cannot pay {2} for.",
-  "note": "Bob taps both Forests for Grizzly Bears, so he cannot pay for the Touch or its Storm copy (CR 702.40a).",
+  "note": "Bob taps two of his three Forests for Grizzly Bears, leaving one: enough for {1} but not the {2} the Touch and its Storm copy ask, so the Bears are countered (CR 702.40a).",
   "board": {
     "active": "bob",
     "step": "PrecombatMain",
@@ -74,6 +74,11 @@
             "card": "Forest",
             "label": "bf2",
             "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "bf3",
+            "ready": true
           }
         ],
         "hand": [
@@ -120,7 +125,8 @@
         "Cast": {
           "mana": [
             "$bf1",
-            "$bf2"
+            "$bf2",
+            null
           ],
           "object": "$bears"
         }

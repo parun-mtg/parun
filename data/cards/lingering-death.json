@@ -22,7 +22,7 @@
         }
       ],
       "name": "Lingering Death",
-      "oracleText": "x",
+      "oracleText": "Enchant creature\nAt the beginning of the end step of enchanted creature's controller, that player sacrifices that creature.",
       "triggeredAbilities": [
         {
           "condition": {

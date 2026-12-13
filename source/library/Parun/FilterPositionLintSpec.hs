@@ -3844,6 +3844,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Kumano's Blessing", 1), -- a CR 614.1 replacement row's own Filter, `DealtDamageThisTurn` by the host
         ("Animate Dead", 1), -- the ObjectRef of its return
         ("Parasitic Implant", 1), -- the ObjectRef of its sacrifice
+        ("Lingering Death", 1), -- Parasitic Implant's sacrifice, in its own end-step trigger
         ("Reality Acid", 1), -- Parasitic Implant's sacrifice, in its own leaves trigger, read off its last-known host
         ("Bewitching Leechcraft", 1), -- a CR 603.4 tap
         ("Malfunction", 1), -- a CR 603.4 tap

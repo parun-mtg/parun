@@ -31,7 +31,7 @@
         }
       ],
       "name": "Gilded Light",
-      "oracleText": "x",
+      "oracleText": "You gain shroud until end of turn. (You can't be the target of spells or abilities.)\nCycling {2} ({2}, Discard this card: Draw a card.)",
       "spell": {
         "modes": [
           {

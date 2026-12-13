@@ -18,7 +18,7 @@
         }
       ],
       "name": "Guilty Conscience",
-      "oracleText": "x",
+      "oracleText": "Enchant creature\nWhenever enchanted creature deals damage, this Aura deals that much damage to that creature.",
       "triggeredAbilities": [
         {
           "condition": {

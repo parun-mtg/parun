@@ -79,7 +79,7 @@
         }
       ],
       "name": "Krosan Warchief",
-      "oracleText": "x",
+      "oracleText": "Beast spells you cast cost {1} less to cast.\n{1}{G}: Regenerate target Beast.",
       "playerAbilities": [
         {
           "effect": {

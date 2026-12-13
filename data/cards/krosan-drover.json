@@ -15,7 +15,7 @@
         }
       ],
       "name": "Krosan Drover",
-      "oracleText": "x",
+      "oracleText": "Creature spells you cast with mana value 6 or greater cost {2} less to cast.",
       "playerAbilities": [
         {
           "effect": {
