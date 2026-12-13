@@ -15,6 +15,5 @@
   would announce a departure from a zone the card was never in.
 - **Site**: `Parun.Engine.Event.Mint.mintCard`, reached from
   `Parun.Engine.Resolve.Arms.Objects`'s `Effect.Conjure` arm, proved by
-  `Parun.ConjureSpec`'s "CR 603.6 a conjure into a graveyard is no zone change,
-  so a graveyard trigger does not see it".
+  the scenario `data/scenarios/conjure/cr-603-6-a-conjure-into-a-graveyard-is-no-zone-change-so-planar-void-does-not-se.json`.
 - **Issue**: #2809.

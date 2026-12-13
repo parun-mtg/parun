@@ -52,7 +52,8 @@
             "Forest",
             "Forest#2",
             "Forest#3",
-            "Forest#4"
+            "Forest#4",
+            null
           ],
           "object": "Foundry Groundbreaker"
         }
@@ -63,6 +64,19 @@
     },
     {
       "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "Island"
+          ]
+        }
+      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1

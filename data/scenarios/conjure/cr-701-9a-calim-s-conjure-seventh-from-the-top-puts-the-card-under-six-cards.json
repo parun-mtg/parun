@@ -91,19 +91,6 @@
       "turn": 1
     },
     {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseDiscard",
-          "with": [
-            "Calim, Djinn Emperor"
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
       "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
@@ -114,16 +101,16 @@
         "View": {
           "is": [
             "Island",
-            "Island",
-            "Island",
-            "Island",
-            "Island",
-            "Island",
-            "Calim, Djinn Emperor",
-            "Island",
-            "Island",
-            "Island",
-            "Island"
+            "Island#2",
+            "Island#3",
+            "Island#4",
+            "Island#5",
+            "Island#6",
+            "Calim, Djinn Emperor#2",
+            "Island#7",
+            "Island#8",
+            "Island#9",
+            "Island#10"
           ],
           "of": "Zone",
           "player": "alice",

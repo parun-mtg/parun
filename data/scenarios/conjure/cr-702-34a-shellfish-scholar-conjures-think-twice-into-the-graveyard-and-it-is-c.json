@@ -62,11 +62,18 @@
         "Cast": {
           "mana": [
             "Island",
-            "Island#2"
+            "Island#2",
+            null
           ],
           "object": "Shellfish Scholar"
         }
       },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
@@ -126,11 +133,9 @@
     },
     {
       "check": {
-        "View": {
-          "is": [
-            "Island"
-          ],
-          "of": "Zone",
+        "Count": {
+          "card": "Island",
+          "count": 1,
           "player": "alice",
           "zone": "Hand"
         }

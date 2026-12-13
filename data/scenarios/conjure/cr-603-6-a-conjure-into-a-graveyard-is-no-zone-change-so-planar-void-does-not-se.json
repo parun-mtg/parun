@@ -64,11 +64,18 @@
         "Cast": {
           "mana": [
             "Island",
-            "Island#2"
+            "Island#2",
+            null
           ],
           "object": "Shellfish Scholar"
         }
       },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
@@ -112,7 +119,7 @@
             "Island#3",
             "Island#4"
           ],
-          "object": "Think Twice#2"
+          "object": "Think Twice"
         }
       },
       "player": "alice",

@@ -82,6 +82,14 @@
       "turn": 3
     },
     {
+      "do": {
+        "Attack": []
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 3
+    },
+    {
       "do": "Pass",
       "player": "alice",
       "step": "Upkeep",

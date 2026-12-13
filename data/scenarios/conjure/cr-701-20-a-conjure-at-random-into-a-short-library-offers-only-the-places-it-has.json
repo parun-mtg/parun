@@ -70,7 +70,9 @@
         "View": {
           "is": {
             "kind": "RandomNumber",
-            "offer": 3
+            "offer": {
+              "least": 1, "greatest": 3
+            }
           },
           "of": "Prompt"
         }
@@ -95,7 +97,7 @@
         "View": {
           "is": [
             "Island",
-            "Island",
+            "Island#2",
             "Flametongue Kavu"
           ],
           "of": "Zone",

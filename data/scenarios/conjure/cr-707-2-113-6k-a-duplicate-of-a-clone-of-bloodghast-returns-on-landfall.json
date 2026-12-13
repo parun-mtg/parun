@@ -213,9 +213,7 @@
     },
     {
       "do": {
-        "ChooseOptional": {
-          "decision": "Exercises"
-        }
+        "ChooseOptional": "Exercises"
       },
       "player": "alice",
       "step": "PrecombatMain",
@@ -230,7 +228,7 @@
     {
       "check": {
         "Count": {
-          "card": "Clone",
+          "card": "Bloodghast",
           "count": 2,
           "player": "alice",
           "zone": "Battlefield"

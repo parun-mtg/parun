@@ -68,8 +68,8 @@ import qualified Parun.Types.Zone as Zone
 -- Marwyn, the Nurturer and X cards named Llanowar Elves onto the battlefield" is
 -- the printed batch of two DIFFERENT cards, which the opcode still cannot say;
 -- Foundry Groundbreaker's "conjure two cards named Mishra's Foundry onto the
--- battlefield tapped" is a batch of one card twice over, and Parun.ConjureSpec
--- reads its two arrivals. What stays a regression fence is `siblingsOf` itself:
+-- battlefield tapped" is a batch of one card twice over, and the scenario
+-- data/scenarios/conjure/cr-110-5b-* reads its two arrivals. What stays a regression fence is `siblingsOf` itself:
 -- no printing in data/cards/ conjures a batch whose members a CR 614.12
 -- replacement would read each other through.
 --

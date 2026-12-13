@@ -94,7 +94,9 @@
         "View": {
           "is": {
             "kind": "RandomNumber",
-            "offer": 8
+            "offer": {
+              "least": 1, "greatest": 8
+            }
           },
           "of": "Prompt"
         }
@@ -119,16 +121,16 @@
         "View": {
           "is": [
             "Island",
-            "Island",
-            "Island",
-            "Island",
+            "Island#2",
+            "Island#3",
+            "Island#4",
             "Flametongue Kavu",
-            "Island",
-            "Island",
-            "Island",
-            "Island",
-            "Island",
-            "Island"
+            "Island#5",
+            "Island#6",
+            "Island#7",
+            "Island#8",
+            "Island#9",
+            "Island#10"
           ],
           "of": "Zone",
           "player": "alice",

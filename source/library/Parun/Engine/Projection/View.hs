@@ -1834,9 +1834,9 @@ spellFaceOf oid gs =
 -- abilities does this card have where it is" takes: Parun.Engine.Projection's zone
 -- gatherers and their prefilters, and Parun.Engine.Event.Trigger's zone
 -- candidates. So a conjured duplicate of a Clone copying Anger has Anger's
--- abilities in a graveyard, as the projection says it does. Parun.ConjureSpec's
--- "a duplicate of a Clone of" Anger, Bloodghast and Arrogant Wurm cases prove the
--- static, the triggered and the keyword-minted side.
+-- abilities in a graveyard, as the projection says it does. The scenarios
+-- data/scenarios/conjure/cr-707-2-113-6b-*, -113-6k-* and -702-35a-* (Anger, Bloodghast and Arrogant
+-- Wurm) prove the static, the triggered and the keyword-minted side.
 --
 -- PROJECTION-FREE, staticAbilitiesOf's reason: the gatherers run while the
 -- projection is being built. Only the fields an ability read asks are laid over,
