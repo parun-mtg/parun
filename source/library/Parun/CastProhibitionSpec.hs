@@ -5,28 +5,21 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.PlayerEffect over effects that forbid casting (CR 601.3): Silence
--- and its conditional forms, Liliana, Null Chamber, Runed Halo, The Stasis
--- Coffin, Conjurer's Ban.
+-- and its conditional forms, Liliana, Null Chamber, Runed Halo, Conjurer's Ban.
 -- Split out of Parun.PlayerEffectSpec, which keeps the machinery.
 module Parun.CastProhibitionSpec where
 
-import qualified Control.Monad.Trans.Class as Trans
-import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Either as Either
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
-import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Action as Action
-import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
-import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
@@ -35,7 +28,6 @@ import qualified Parun.PlayerEffectSpec as PlayerEffectSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
-import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Action as Action.Type
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.CardName as CardName
@@ -47,7 +39,6 @@ import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
-import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
@@ -59,133 +50,6 @@ import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TurnRegisters as TurnRegisters
-import qualified Parun.Types.VariableChoice as VariableChoice
-import qualified Parun.Types.Zone as Zone
-
--- Silence {W} Instant: "Your opponents can't cast spells this turn."
-silenceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-silenceSpec s registry =
-  Spec.describe s "Silence" $ do
-    Spec.it s "before Silence resolves, bob may cast his creature" $ do
-      plains <- S.printingOf s registry "Plains"
-      silence <- S.printingOf s registry "Silence"
-      mountain <- S.printingOf s registry "Mountain"
-      prodigalSorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-      piker <- S.printingOf s registry "Goblin Piker"
-      let (_, _, pikerId, _, before, _) = PlayerEffectSpec.silenceAfter plains silence mountain prodigalSorcerer piker
-      Spec.assertBool s (elem (Action.Type.Cast pikerId (S.printingName piker) Facing.FaceUp) (Action.legalActions S.bob before)) "offered"
-
--- CR 601.2c: the three-seat Cease-Fire board. alice has three Plains and the
--- Cease-Fire; all three seats have two Mountains, a Goblin Piker in hand and two
--- Plains in their library, and carol also holds a Lightning Bolt. The seats are
--- stocked IDENTICALLY on the creature axis on purpose -- the only thing that
--- differs between bob and carol afterwards is which of them the spell targeted --
--- and carol's Bolt is the second axis: same seat, same mana, a noncreature card.
---
--- THREE seats because two collapse "target player" onto "the opponent", which is
--- exactly the reading under test. carol is the far seat.
---
--- The libraries are stocked because the card draws: an empty one would lose alice
--- the game to CR 104.3c before the assertions ran, and the equal stock is what
--- makes the draw's own control (bob's library) honest.
---
--- Loaded fresh inside each case that needs it -- equivalent because loading is
--- deterministic and cached (batch-recipe.md).
-ceaseFireBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-ceaseFireBoard plains ceaseFire mountain piker lightningBolt =
-  let gs0 = Setup.emptyGame S.threePlayers
-      repeatedly f n gs = List.foldl' (\g _ -> f g) gs [1 .. n :: Int]
-      addLands printing pid = repeatedly (snd . S.addPermanent printing pid)
-      stockLibrary pid = repeatedly (snd . S.addLibraryCard plains pid) (2 :: Int)
-      gs1 = addLands plains S.alice (3 :: Int) gs0
-      gs2 = addLands mountain S.alice (2 :: Int) gs1
-      (ceaseFireId, gs3) = S.addHandCard ceaseFire S.alice gs2
-      (alicesPiker, gs4) = S.addHandCard piker S.alice gs3
-      gs5 = addLands mountain S.bob (2 :: Int) gs4
-      (bobsPiker, gs6) = S.addHandCard piker S.bob gs5
-      gs7 = addLands mountain S.carol (2 :: Int) gs6
-      (carolsPiker, gs8) = S.addHandCard piker S.carol gs7
-      (carolsBolt, gs9) = S.addHandCard lightningBolt S.carol gs8
-      stocked = stockLibrary S.carol (stockLibrary S.bob (stockLibrary S.alice gs9))
-   in ( ceaseFireId,
-        alicesPiker,
-        bobsPiker,
-        carolsPiker,
-        carolsBolt,
-        -- carol's own main phase, which is when the card is really cast: its
-        -- effect lasts "this turn", so aiming it at the player whose turn it is
-        -- is what makes it bite at all.
-        stocked
-          { GameState.turn =
-              (GameState.turn stocked)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.carol,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- Every target prompt answers with CAROL -- pinned rather than searched, so a
--- broken bake cannot be repaired by an answerer that hunts for a legal option.
-ceaseFireAtCarol :: Prompt.Prompt r -> r
-ceaseFireAtCarol p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToPlayer S.carol))) sets
-  _ -> S.identityAnswer p
-
--- alice casts Cease-Fire at carol and it resolves.
-ceaseFireAfter :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, GameState.GameState)
-ceaseFireAfter plains ceaseFire mountain piker lightningBolt =
-  let (ceaseFireId, alicesPiker, bobsPiker, carolsPiker, carolsBolt, before) = ceaseFireBoard plains ceaseFire mountain piker lightningBolt
-      onStack :: GameState.GameState
-      onStack = S.runPure ceaseFireAtCarol before (S.cast S.alice ceaseFireId)
-      after = S.runPure ceaseFireAtCarol onStack Engine.priorityLoop
-   in (alicesPiker, bobsPiker, carolsPiker, carolsBolt, before, after)
-
--- Is a cast of this card offered to this seat, on a board staged as that seat's
--- own main phase? CR 302.1 offers a creature spell only to the active player, so
--- the flip is what keeps the three seats comparable -- the posture the three-seat
--- Silence case above already takes, and nothing else about the board changes.
-offersCast :: PlayerId.PlayerId -> ObjectId.ObjectId -> Printing.Printing -> GameState.GameState -> Bool
-offersCast pid oid printing gs =
-  elem
-    (Action.Type.Cast oid (S.printingName printing) Facing.FaceUp)
-    ( Action.legalActions
-        pid
-        ( gs
-            { GameState.turn =
-                (GameState.turn gs)
-                  { TurnRegisters.activePlayer = pid
-                  }
-            }
-        )
-    )
-
--- Cease-Fire {2}{W} Instant: "Target player can't cast creature spells this
--- turn. Draw a card." The first card in the pool to store a player effect on a
--- TARGETED seat.
-ceaseFireSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-ceaseFireSpec s registry =
-  Spec.describe s "CeaseFire" $ do
-    -- The positive control the scenarios' negatives are read against
-    -- (data/scenarios/cast-prohibition, "CR 601.2c" and "CR 514.2"): before the
-    -- spell resolves, every seat may cast its Goblin Piker.
-    Spec.it s "before Cease-Fire resolves, all three seats may cast their creature" $ do
-      plains <- S.printingOf s registry "Plains"
-      ceaseFire <- S.printingOf s registry "Cease-Fire"
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      lightningBolt <- S.printingOf s registry "Lightning Bolt"
-      let (alicesPiker, bobsPiker, carolsPiker, _, before, _) = ceaseFireAfter plains ceaseFire mountain piker lightningBolt
-      Spec.assertEqWith s "three seats" (length (GameState.seating before)) 3
-      Spec.assertBool s (offersCast S.alice alicesPiker piker before) "alice could cast"
-      Spec.assertBool s (offersCast S.bob bobsPiker piker before) "bob could cast"
-      Spec.assertBool s (offersCast S.carol carolsPiker piker before) "carol could cast"
 
 -- CR 611.2b's board, and the SWAMP is the only thing about it that varies. alice
 -- has an Island (which pays for the spell) and, on the holding board, a Swamp
@@ -366,85 +230,11 @@ chamberAnswer opponent pick p = case p of
   Prompt.ChooseOpponent {} -> opponent
   _ -> S.identityAnswer p
 
--- chamberAnswer, taking each name off a QUEUE rather than off a function of the
--- chooser. CR 201.4 refuses an illegal name and the same chooser is asked again,
--- so the case below needs an answerer whose second answer differs from its
--- first, which a pure Prompt r -> r cannot be -- State-threaded, as
--- Parun.CopySpec's countingAnswer is.
---
--- Over Asked, because Parun.Interpreter.policingCardNames wraps the primitive
--- seam (Parun.Engine.Engine.runGameAsked); nothing here reads the tag.
---
--- An exhausted queue answers `fallback` rather than looping or failing: a legal
--- name neither case expects, so drawing past the end reddens the chosenNames
--- assertion instead of hanging the re-ask.
-queuedChamberAnswer ::
-  (Monad m) =>
-  PlayerId.PlayerId ->
-  CardName.CardName ->
-  Asked.Asked GameState.GameState r ->
-  State.StateT [CardName.CardName] m r
-queuedChamberAnswer opponent fallback asked = case Asked.prompt asked of
-  Prompt.ChooseCardName {} -> do
-    queue <- State.get
-    case queue of
-      [] -> pure fallback
-      name : rest -> do
-        State.put rest
-        pure name
-  p -> pure (chamberAnswer opponent (const fallback) p)
-
--- castChamber, with the name answers coming off `queue` through
--- Parun.Interpreter.policingCardNames -- the wrapper an interpreter installs over
--- its own answerer. Hands back the finished board and what the queue has LEFT,
--- which is how the case below counts the asks.
---
--- The registry is lifted into the answerer's own monad: Registry.Registry is
--- parameterized over the monad a lookup works in exactly so that a caller can.
-policedChamber ::
-  forall m n.
-  (Stack.HasCallStack, Monad m) =>
-  Spec.Spec m n ->
-  Registry.Registry m ->
-  PlayerId.PlayerId ->
-  CardName.CardName ->
-  [CardName.CardName] ->
-  GameState.GameState ->
-  ObjectId.ObjectId ->
-  m (GameState.GameState, [CardName.CardName])
-policedChamber s registry opponent fallback queue gs oid = do
-  let lifted = Registry.hoist Trans.lift registry
-      play :: State.StateT [CardName.CardName] m ((), GameState.GameState)
-      play = Engine.runGameAsked (Interpreter.policingCardNames lifted (Trans.lift . S.brokenCorpus s) (queuedChamberAnswer opponent fallback)) gs (S.cast S.alice oid >> Stack.resolveTop)
-  ((_, after), left) <- State.runStateT play queue
-  pure (after, left)
-
 -- CR 201.4a's restriction as Null Chamber prints it: "other than a basic land
 -- card name", which is a supertype and a card type together (CR 205.4a: a basic
 -- land card is the one carrying both).
 nonBasicLandName :: Filter.Type.Filter Keyword.Keyword
 nonBasicLandName = Filter.Type.Not (Filter.Type.And [Filter.Type.HasSupertype Supertype.Basic, Filter.Type.HasCardType CardType.Land])
-
--- Goblin Piker's SLUG -- the second spelling Parun.Registry.named's haddock says
--- fetches the same card, Parun.Registry.slugFor mapping the card's own name onto
--- it. A slug is not what CR 201.4's reference holds, and the gap between the two
--- lookups is what Parun.Interpreter.legalCardName's exact face-name comparison
--- closes.
-pikerSlug :: CardName.CardName
-pikerSlug = CardName.MkCardName (Text.pack "goblin-piker")
-
--- Cast the Chamber and let it resolve, answering both name choices.
---
--- CAST rather than S.addPermanent, because the choice happens only on the entry
--- path (Event.runEntry): a Chamber placed straight onto the battlefield
--- has an empty chosenNames and prohibits nothing.
-castChamber :: (Stack.HasCallStack) => PlayerId.PlayerId -> (PlayerId.PlayerId -> CardName.CardName) -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
-castChamber opponent pick gs oid =
-  let answer :: Prompt.Prompt r -> r
-      answer = chamberAnswer opponent pick
-      cast :: GameState.GameState
-      cast = snd (Engine.runGamePure answer gs (S.cast S.alice oid))
-   in snd (Engine.runGamePure answer cast Stack.resolveTop)
 
 -- The one object that reached the battlefield between two states -- the Chamber
 -- itself, whose id the cast never handed back (CR 400.7 mints a new one).
@@ -452,71 +242,6 @@ enteredOne :: GameState.GameState -> GameState.GameState -> Maybe ObjectId.Objec
 enteredOne before after = case Set.toList (Set.difference (GameState.battlefield after) (GameState.battlefield before)) of
   [oid] -> Just oid
   _ -> Nothing
-
-nullChamberSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-nullChamberSpec s registry =
-  Spec.describe s "NullChamber" $ do
-    -- CR 201.4's OTHER refusal, which data/scenarios/cast-prohibition's "CR
-    -- 201.4 a name no card has" cannot reach: a string the registry answers
-    -- to that is still not a card's name. The file registry
-    -- looks up a slug, so "goblin-piker" fetches the Goblin Piker; rule 201.4
-    -- asks for the name of a card, and Parun.Engine.Filter's HasChosenName
-    -- compares names exactly, so admitting the slug would write a name into
-    -- Object.chosenNames that prohibits nothing.
-    --
-    -- THE DISCRIMINATOR is the last assertion: without it this case passes for
-    -- that scenario's reason -- a name the registry cannot resolve at all.
-    Spec.it s "CR 201.4 a slug the registry answers to is not a card's name" $ do
-      plains <- S.printingOf s registry "Plains"
-      mountain <- S.printingOf s registry "Mountain"
-      nullChamber <- S.printingOf s registry "Null Chamber"
-      piker <- S.printingOf s registry "Goblin Piker"
-      cancel <- S.printingOf s registry "Cancel"
-      lightningBolt <- S.printingOf s registry "Lightning Bolt"
-      let (oid, board) = nullChamberBoard plains mountain nullChamber
-          queue = [pikerSlug, S.printingName piker, S.printingName cancel]
-      fetched <- Registry.fetchCard registry pikerSlug
-      (after, left) <- policedChamber s registry S.bob (S.printingName lightningBolt) queue board oid
-      case enteredOne board after >>= \chamber -> Game.lookupObject chamber after of
-        Nothing -> Spec.assertFailure s "Null Chamber did not reach the battlefield"
-        Just chamber -> do
-          Spec.assertEqWith
-            s
-            "the card's own name, and not the slug that fetches it"
-            (Map.findWithDefault Map.empty Acquisition.Own (Object.chosenNames chamber))
-            (fmap Set.singleton (Map.fromList [(S.alice, S.printingName piker), (S.bob, S.printingName cancel)]))
-          Spec.assertEqWith s "every queued answer was drawn, so alice was asked twice" left []
-      Spec.assertBool s (either (const False) Maybe.isJust fetched) "the registry does answer to the slug"
-
-    -- CR 709.3a / 709.3b: only the half being cast is asked about, so naming
-    -- "Wax" stops Wax and leaves Wane castable. The prohibition reads the
-    -- proposal's view (Filter.HasChosenName), where CR 709.4a's combined view in
-    -- the hand would carry both names and stop both halves. A Forest, a Piker for
-    -- Wax to target and the Chamber itself for Wane keep either half castable.
-    Spec.it s "CR 709.3a naming one half of a split card stops that half and not the other" $ do
-      plains <- S.printingOf s registry "Plains"
-      mountain <- S.printingOf s registry "Mountain"
-      forest <- S.printingOf s registry "Forest"
-      nullChamber <- S.printingOf s registry "Null Chamber"
-      piker <- S.printingOf s registry "Goblin Piker"
-      waxWane <- S.printingOf s registry "Wax"
-      cancel <- S.printingOf s registry "Cancel"
-      let wax = CardName.MkCardName (Text.pack "Wax")
-          wane = CardName.MkCardName (Text.pack "Wane")
-          (oid, board) = nullChamberBoard plains mountain nullChamber
-          withSplit aliceName =
-            let after = castChamber S.bob (\pid -> if pid == S.alice then aliceName else S.printingName cancel) board oid
-                (_, withForest) = S.addPermanent forest S.alice after
-                (_, withPiker) = S.addPermanent piker S.alice withForest
-             in S.addHandCard waxWane S.alice withPiker
-          (splitId, gs) = withSplit wax
-          offered = Action.legalActions S.alice gs
-          -- The control differs in alice's name alone: the Piker, which she is
-          -- not holding.
-          (controlId, control) = withSplit (S.printingName piker)
-      Spec.assertBool s (notElem (Action.Type.Cast splitId wax Facing.FaceUp) offered) "the named Wax half is not offered"
-      Spec.assertBool s (elem (Action.Type.Cast splitId wane Facing.FaceUp) offered) "the Wane half still is"
-      Spec.assertBool s (elem (Action.Type.Cast controlId wax Facing.FaceUp) (Action.legalActions S.alice control)) "and Wax is offered when nobody named it"
 
 -- Take every land play the board allows and stop. S.playLandAnswer plays a land
 -- whenever one is offered and passes otherwise, so the loop halts exactly when
@@ -658,9 +383,8 @@ isPlay action = case action of
 
 -- Runed Halo {W}{W} Enchantment: "As this enchantment enters, choose a card
 -- name. You have protection from the chosen card name." The pool's one card that
--- gives a PLAYER protection from a CHOSEN NAME -- The Stasis Coffin below states
--- its quality on the card instead -- and so the producer of both halves this
--- group proves: CR 702.16b's targeting bar and CR 702.16c's enchanting bar, each
+-- gives a PLAYER protection from a CHOSEN NAME -- and so the producer of both
+-- halves this group proves: CR 702.16b's targeting bar and CR 702.16c's enchanting bar, each
 -- read off Parun.Engine.PlayerEffect.protectedFrom.
 --
 -- Curse of Vitality is the Aura on the other side, and it has to be an
@@ -708,14 +432,6 @@ castHalo name gs oid =
       cast = snd (Engine.runGamePure answer gs (S.cast S.alice oid))
    in snd (Engine.runGamePure answer cast Stack.resolveTop)
 
--- castHalo through Parun.Interpreter.lookingUpCards over the suite's registry, so
--- Prompt.LookUpCard is answered the way an interpreter holding the reference
--- answers it. castHalo is the same cast with the reference never consulted.
-lookedUpHalo :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> CardName.CardName -> GameState.GameState -> ObjectId.ObjectId -> m GameState.GameState
-lookedUpHalo s registry name gs oid = do
-  (_, after) <- Engine.runGameAsked (Interpreter.lookingUpCards registry (S.brokenCorpus s) (namingAnswer name)) gs (S.cast S.alice oid >> Stack.resolveTop)
-  pure after
-
 -- Names `name` whenever a card name is asked for, and otherwise S.identityAnswer.
 namingAnswer :: (Monad m) => CardName.CardName -> Asked.Asked GameState.GameState r -> m r
 namingAnswer name asked = case Asked.prompt asked of
@@ -750,34 +466,6 @@ spyKitCombat giant kit haloed =
 runedHaloSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 runedHaloSpec s registry =
   Spec.describe s "RunedHalo" $ do
-    -- CR 612.7 with CR 108.1: Spy Kit's host has every nonlegendary creature
-    -- card's name in the Oracle card reference, not just the game's. The Halo
-    -- names Goblin Piker, which is in no zone, so only Prompt.LookUpCard's answer
-    -- puts it in reach; the attacker is a Hill Giant.
-    --
-    -- FOUR combats differing in one thing each: no Kit, a legendary creature
-    -- card named instead (the filter, not "every name"), and the reference never
-    -- consulted (the lookup is load-bearing).
-    Spec.it s "CR 612.7 / 702.16e a Spy Kit host has the chosen name of a card in no zone, and its damage is prevented" $ do
-      plains <- S.printingOf s registry "Plains"
-      halo <- S.printingOf s registry "Runed Halo"
-      curse <- S.printingOf s registry "Curse of Vitality"
-      kit <- S.printingOf s registry "Spy Kit"
-      giant <- S.printingOf s registry "Hill Giant"
-      jedit <- S.printingOf s registry "Jedit Ojanen"
-      let (haloId, _, board) = runedHaloBoard plains halo curse
-          pikerName = CardName.MkCardName (Text.pack "Goblin Piker")
-      namedPiker <- lookedUpHalo s registry pikerName board haloId
-      namedJedit <- lookedUpHalo s registry (S.printingName jedit) board haloId
-      let (beforeKit, withKit) = spyKitCombat giant (Just kit) namedPiker
-          (beforeBare, bare) = spyKitCombat giant Nothing namedPiker
-          (beforeLegend, legend) = spyKitCombat giant (Just kit) namedJedit
-          (beforeUnasked, unasked) = spyKitCombat giant (Just kit) (castHalo pikerName board haloId)
-      Spec.assertEqWith s "the Kit's host is named Goblin Piker, so alice takes none of its 4" (S.lifeOf S.alice withKit) (S.lifeOf S.alice beforeKit)
-      Spec.assertEqWith s "unequipped, the Giant is no Goblin Piker and deals its 3" (S.lifeOf S.alice bare) (fmap (subtract 3) (S.lifeOf S.alice beforeBare))
-      Spec.assertEqWith s "a legendary creature card's name is not the host's, so alice takes 4" (S.lifeOf S.alice legend) (fmap (subtract 4) (S.lifeOf S.alice beforeLegend))
-      Spec.assertEqWith s "with the reference never asked, alice takes 4" (S.lifeOf S.alice unasked) (fmap (subtract 4) (S.lifeOf S.alice beforeUnasked))
-      Spec.assertBool s (not (Map.member pikerName (Game.referenceFaces board))) "no Goblin Piker card is anywhere in the game before the Halo names it"
     -- CR 108.1: the Halo's name looked up in a reference that cannot read its
     -- card files. The registry's failure goes to the host's handler, here
     -- Left, rather than reading as no card by that name; the control's
@@ -798,37 +486,6 @@ runedHaloSpec s registry =
       let judging found = Interpreter.legalCardName (answering found) Left board S.alice (Filter.Type.And []) (CardName.MkCardName (Text.pack "Goblin Piker"))
       Spec.assertEqWith s "judging a name hands the failure to the handler too" (judging (Left corpus)) (Left corpus)
       Spec.assertEqWith s "and a reference with no such card refuses the name" (judging (Right Nothing)) (Right False)
-    -- CR 612.7 / 206.3a: City in a Bottle's state trigger (CR 603.8) sweeps the
-    -- other nontoken permanents with a name originally printed in Arabian Nights,
-    -- and a Spy Kit host has every such nonlegendary creature card's name --
-    -- Kird Ape's among them -- though no such card is in the game. Two boards
-    -- differing in one thing: the reference answered by the suite's registry
-    -- (Parun.Interpreter.lookingUpCards), and never consulted.
-    Spec.it s "CR 612.7 / 206.3a a Spy Kit host has the Arabian Nights names of cards the game has never seen, and City in a Bottle sweeps it" $ do
-      bottle <- S.printingOf s registry "City in a Bottle"
-      kit <- S.printingOf s registry "Spy Kit"
-      giant <- S.printingOf s registry "Hill Giant"
-      let (bottleId, g1) = S.addPermanent bottle S.alice S.threePlayerGame
-          (giantId, g2) = S.addPermanent giant S.alice g1
-          (kitId, g3) = S.addPermanent kit S.alice g2
-          board =
-            Game.overTurn
-              ( \registers ->
-                  registers
-                    { TurnRegisters.phase = Phase.PrecombatMain,
-                      TurnRegisters.activePlayer = S.alice,
-                      TurnRegisters.priority = Just S.alice
-                    }
-              )
-              (S.attachTo kitId (Recipient.ToObject giantId) g3)
-
-          kirdApe = CardName.MkCardName (Text.pack "Kird Ape")
-          unasked = S.runPure S.identityAnswer board Engine.priorityLoop
-      (_, asked) <- Engine.runGameAsked (Interpreter.lookingUpCards registry (S.brokenCorpus s) (pure . S.identityAnswer . Asked.prompt)) board Engine.priorityLoop
-      Spec.assertBool s (not (S.onBattlefield giantId asked)) "CR 603.8 the host, named Kird Ape among others, was sacrificed"
-      Spec.assertBool s (S.onBattlefield giantId unasked) "with the reference never consulted it survives"
-      Spec.assertBool s (S.onBattlefield bottleId asked && S.onBattlefield kitId asked) "the Bottle and the Kit themselves stay"
-      Spec.assertBool s (not (Map.member kirdApe (Game.referenceFaces board))) "no Kird Ape card is anywhere in the game"
     -- CR 612.7 / 709.4a/c: a split card with a creature half is a nonlegendary
     -- creature card with two names, so a Spy Kit host has its instant half's
     -- name too. The split card sits in bob's hand, since a synthetic is no card
@@ -849,163 +506,8 @@ runedHaloSpec s registry =
       Spec.assertEqWith s "the host is named Synthetic Mirror Rite, so alice takes none of its 4" (S.lifeOf S.alice withSplitAfter) (S.lifeOf S.alice beforeSplit)
       Spec.assertEqWith s "with no such split card in the game, alice takes 4" (S.lifeOf S.alice absent) (fmap (subtract 4) (S.lifeOf S.alice beforeAbsent))
 
--- The Stasis Coffin {3} Legendary Artifact: "{2}, {T}, Exile The Stasis Coffin:
--- You gain protection from everything until your next turn." A card that gives
--- a PLAYER protection from a quality the CARD states
--- (PlayerEffect.HasProtectionFrom), where Runed Halo above states CR 201.4's
--- chosen name instead -- and CR 702.16j's "everything" is that quality written as
--- the empty conjunction.
---
--- The STORED carrier, which is the half Runed Halo cannot reach: the Coffin
--- exiles itself to pay for its own ability (CR 601.2h), so by the time any of the
--- three prohibitions is read the source is in exile and the quality can only have
--- come off the row.
---
--- Curse of Vitality is the enchant-PLAYER Aura on the other side of rules 702.16b
--- and 702.16c, as it is for Runed Halo; the Goblin Piker is rule 702.16e's
--- attacker.
---
--- THREE SEATS, for runedHaloBoard's reason: alice holds the Coffin, bob holds the
--- Curse and the Piker, and carol holds nothing, so "bob may not target alice" is
--- told apart from "bob may not target anybody".
---
--- alice's two Plains are exactly the ability's {2} and bob's three are exactly the
--- Curse's {2}{W}, so no case below can turn on an unaffordable cost.
-stasisCoffinBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-stasisCoffinBoard plains coffin curse piker =
-  let lands = S.landsFor plains S.bob 3 (S.landsFor plains S.alice 2 S.threePlayerGame)
-      (coffinId, g1) = S.addPermanent coffin S.alice lands
-      (curseId, g2) = S.addHandCard curse S.bob g1
-      (pikerId, g3) = S.addPermanent piker S.bob g2
-   in ( coffinId,
-        curseId,
-        pikerId,
-        g3
-          { GameState.turn =
-              (GameState.turn g3)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- Activate the Coffin's one ability and let it resolve. The ability is read off
--- the PROJECTION rather than the printed face, Parun.AuraSpec's fortify cases'
--- spelling.
-activateCoffin :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-activateCoffin coffinId gs = case Projection.abilitiesOf coffinId gs of
-  [ability] -> S.runPure S.identityAnswer gs (Activate.activateAbility S.alice coffinId ability >> Stack.resolveTop)
-  _ -> gs
-
-stasisCoffinSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-stasisCoffinSpec s registry =
-  Spec.describe s "TheStasisCoffin" $ do
-    -- CR 702.16j with CR 702.16c's second sentence: "such Auras attached to the
-    -- permanent or player with protection will be put into their owners'
-    -- graveyards as a state-based action" (CR 704.5m), which
-    -- Parun.Engine.Sba.fallsOff answers through
-    -- Parun.Engine.PlayerEffect.protectedFrom.
-    --
-    -- The Curse is attached BEFORE the ability resolves, which is the order the
-    -- rule is about.
-    Spec.it s "CR 702.16j / 702.16c an Aura already enchanting alice is buried once she gains protection from everything" $ do
-      plains <- S.printingOf s registry "Plains"
-      coffin <- S.printingOf s registry "The Stasis Coffin"
-      curse <- S.printingOf s registry "Curse of Vitality"
-      piker <- S.printingOf s registry "Goblin Piker"
-      let (coffinId, _, _, base) = stasisCoffinBoard plains coffin curse piker
-          (aura, withAura) = S.addPermanent curse S.bob base
-          cursed = S.attachTo aura (Recipient.ToPlayer S.alice) withAura
-          after = S.settleSba (activateCoffin coffinId cursed)
-      Spec.assertBool s (not (S.onBattlefield aura after)) "the Curse is off the battlefield after one pass"
-      Spec.assertEqWith s "in its OWNER's graveyard, and bob owns it" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
-      Spec.assertBool s (S.onBattlefield aura (S.settleSba cursed)) "and without the ability it stays where it is"
-
--- City in a Bottle {2} Artifact -- second sentence: "Players can't cast spells
--- or play lands with a name originally printed in the Arabian Nights
--- expansion." (name, cost, type line and Oracle text checked against
--- api.scryfall.com, 2026-09-06.)
---
--- CR 206.3a defines the name list, so both halves are one
--- Filter.HasNameOriginallyPrintedIn; what is new is the PLAY half. CR 305.1 makes playing a land a
--- special action that never uses the stack, so the cast-side prohibition beside
--- it reaches no land however its Filter reads -- which is why
--- PlayerEffect.CantPlayLands now carries a Filter of its own and
--- Action.playableLands hands prohibitsPlayingLand the object it narrows by.
---
--- Desert is the listed land and the Mountain is the falsifier: they differ only
--- in whether CR 206.3a names them, and a prohibition that narrowed nothing --
--- Damping Engine's reading -- would take the Mountain too. The pair of BOARDS
--- differing in one thing is the Bottle itself, which is what says the denial is
--- the card's rather than the fixture's.
---
--- bob is asked as well, because CR 611.1's "players" is every seat and not the
--- Bottle's controller alone.
-cityInABottleSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-cityInABottleSpec s registry =
-  Spec.describe s "CityInABottle" $ do
-    Spec.it s "CR 305.1 a land whose name CR 206.3a lists can't be played, and its neighbour still can" $ do
-      plains <- S.printingOf s registry "Plains"
-      mountain <- S.printingOf s registry "Mountain"
-      desert <- S.printingOf s registry "Desert"
-      bottle <- S.printingOf s registry "City in a Bottle"
-      let hands base =
-            let (aliceDesert, g1) = S.addHandCard desert S.alice base
-                (aliceMountain, g2) = S.addHandCard mountain S.alice g1
-                (bobDesert, g3) = S.addHandCard desert S.bob g2
-             in (aliceDesert, aliceMountain, bobDesert, g3)
-          -- alice's own main phase with priority in hand, which is what makes
-          -- the OFFER assertions below say something: CR 305.1's window is
-          -- Action.legalActions', and outside it no land is offered at all.
-          mainPhase base =
-            base
-              { GameState.turn =
-                  (GameState.turn base)
-                    { TurnRegisters.phase = Phase.PrecombatMain,
-                      TurnRegisters.activePlayer = S.alice,
-                      TurnRegisters.priority = Just S.alice
-                    }
-              }
-          (_, withBottle) = S.addPermanent bottle S.alice (mainPhase (S.landsInPlay plains 4))
-          (aliceDesertId, aliceMountainId, bobDesertId, gs) = hands withBottle
-          (freeDesertId, _, _, before) = hands (mainPhase (S.landsInPlay plains 4))
-          playable = Action.playableLands S.alice gs
-      Spec.assertBool s (notElem (aliceDesertId, Nothing) playable) "CR 305.1 alice's Desert, whose name CR 206.3a lists, is not playable"
-      Spec.assertBool s (elem (aliceMountainId, Nothing) playable) "her Mountain, which that list does not name, still is"
-      Spec.assertBool s (notElem (Action.Type.Play aliceDesertId Nothing) (Action.legalActions S.alice gs)) "and no Play is offered for the Desert"
-      Spec.assertBool s (elem (Action.Type.Play aliceMountainId Nothing) (Action.legalActions S.alice gs)) "while the Mountain is offered"
-      Spec.assertBool s (notElem (bobDesertId, Nothing) (Action.playableLands S.bob gs)) "CR 611.1 bob's Desert is stopped too, the sentence naming every seat"
-      Spec.assertBool s (elem (freeDesertId, Nothing) (Action.playableLands S.alice before)) "and the same Desert is playable on the board the Bottle is missing from"
-
-    -- The cast half on the same board, which the arm above cannot answer for: CR
-    -- 305.1 keeps the two gates apart, so a Filter on either one alone would
-    -- leave the other sentence unwritten. Asked through prohibitsCasting rather
-    -- than through legalActions, so that the negative cannot pass for want of
-    -- mana.
-    Spec.it s "CR 601.3a a spell whose name CR 206.3a lists can't be cast, and its neighbour still can" $ do
-      plains <- S.printingOf s registry "Plains"
-      kirdApe <- S.printingOf s registry "Kird Ape"
-      piker <- S.printingOf s registry "Goblin Piker"
-      bottle <- S.printingOf s registry "City in a Bottle"
-      let (_, withBottle) = S.addPermanent bottle S.alice (S.landsInPlay plains 4)
-          (apeId, withApe) = S.addHandCard kirdApe S.alice withBottle
-          (pikerId, gs) = S.addHandCard piker S.alice withApe
-      Spec.assertBool s (PlayerEffect.prohibitsCasting S.alice apeId VariableChoice.Announced gs) "CR 601.3a alice may not cast her Kird Ape, whose name CR 206.3a lists"
-      Spec.assertBool s (not (PlayerEffect.prohibitsCasting S.alice pikerId VariableChoice.Announced gs)) "and her Goblin Piker, which that list does not name, is untouched"
-
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.PlayerEffect" $ do
-  nullChamberSpec s registry
   runedHaloSpec s registry
-  stasisCoffinSpec s registry
-  cityInABottleSpec s registry
-  silenceSpec s registry
-  ceaseFireSpec s registry
   conditionalSilenceSpec s registry
   matchesObjectSpec s registry

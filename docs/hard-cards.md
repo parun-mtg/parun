@@ -62,10 +62,10 @@ Command) are not repeated.
 | CR 103.1c | Power Play | Tested in `ConspiracySpec` |
 | CR 106.13 | Drain Power | Tested in `ManaSpec`, `data/scenarios/mana/cr-106-13-*` |
 | CR 116.2e | Circling Vultures | Tested in `CostSpec`, `CounterspellSpec`, `SplitSecondSpec`, `data/scenarios/cost` |
-| CR 206.3a-c | City in a Bottle, Golgothian Sylex, Apocalypse Chime | Tested in `FilterSpec`, `BoardEffectSpec`, `data/scenarios/board-effect/` |
+| CR 206.3a-c | City in a Bottle, Golgothian Sylex, Apocalypse Chime | Tested in `FilterSpec`, `BoardEffectSpec`, `data/scenarios/board-effect/`, `data/scenarios/cast-prohibition/` |
 | CR 207.5 | Cryptic Spires | Tested in `ManaSpec`, `CommanderSpec`, `DeckListSpec`, `LegalitySpec`, `data/scenarios/mana/cr-207-5-*` |
 | CR 612.5, 701.12h | Exchange of Words | Tested in `data/scenarios/projection/` |
-| CR 612.7 | Spy Kit | Tested in `CastProhibitionSpec`, `DamageSpec`, `data/scenarios/damage/` |
+| CR 612.7 | Spy Kit | Tested in `CastProhibitionSpec`, `DamageSpec`, `data/scenarios/damage/`, `data/scenarios/cast-prohibition/cr-612-7-*` |
 | CR 702.158 | Space Beleren | Tested in `data/scenarios/space-sculptor/`, `SpaceSculptorSpec` |
 | CR 706.5 | Celebr-8000 | Tested in `data/scenarios/dice/cr-706-5-*` |
 | CR 706.8 | Centaur of Attention | Tested in `data/scenarios/dice/cr-706-8-*` |
