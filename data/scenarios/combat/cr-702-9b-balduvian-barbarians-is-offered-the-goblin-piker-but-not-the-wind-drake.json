@@ -1,0 +1,144 @@
+{
+  "description": "CR 702.9b Balduvian Barbarians is offered the Goblin Piker but not the Wind Drake",
+  "note": "Each blocker is offered the attackers it may block: the Barbarians only the Piker, the Storm Crow either.",
+  "board": {
+    "active": "alice",
+    "step": "BeginningOfCombat",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Wind Drake",
+            "label": "drake",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Balduvian Barbarians",
+            "label": "barbarians",
+            "ready": true
+          },
+          {
+            "card": "Storm Crow",
+            "label": "crow",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "$drake",
+          "$piker"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "DeclareBlockers",
+            "offer": {
+              "blockers": [
+                [
+                  "$barbarians",
+                  [
+                    "$piker"
+                  ]
+                ],
+                [
+                  "$crow",
+                  [
+                    "$drake",
+                    "$piker"
+                  ]
+                ]
+              ],
+              "attackers": [
+                "$drake",
+                "$piker"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "bob",
+      "do": {
+        "Block": {
+          "$barbarians": [
+            "$piker"
+          ],
+          "$crow": [
+            "$drake"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "alice",
+      "check": {
+        "Blockers": {
+          "attacker": "$drake",
+          "blockers": [
+            "$crow"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "alice",
+      "check": {
+        "Blockers": {
+          "attacker": "$piker",
+          "blockers": [
+            "$barbarians"
+          ]
+        }
+      }
+    }
+  ]
+}

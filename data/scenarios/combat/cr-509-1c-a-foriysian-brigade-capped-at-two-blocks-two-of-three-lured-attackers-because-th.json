@@ -1,0 +1,134 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "a1",
+            "ready": true
+          },
+          {
+            "attached": "a1",
+            "card": "Lure",
+            "label": "lure1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "a2",
+            "ready": true
+          },
+          {
+            "attached": "a2",
+            "card": "Lure",
+            "label": "lure2"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "a3",
+            "ready": true
+          },
+          {
+            "attached": "a3",
+            "card": "Lure",
+            "label": "lure3"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Foriysian Brigade",
+            "label": "brigade",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 509.1c a Foriysian Brigade capped at two blocks two of three Lured attackers, because the maximum is two",
+  "note": "The same board with a blocker that can block only two attackers: two is the most it can attain, so blocking two stands.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$a1",
+          "$a2",
+          "$a3"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "player": "bob",
+      "refuse": {
+        "Block": {
+          "$brigade": [
+            "$a1"
+          ]
+        }
+      },
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$brigade": [
+            "$a1",
+            "$a2"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Blockers": {
+          "attacker": "$a1",
+          "blockers": [
+            "$brigade"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Blockers": {
+          "attacker": "$a3",
+          "blockers": null
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    }
+  ]
+}

@@ -1,0 +1,126 @@
+{
+  "description": "CR 509.1c a Balduvian Barbarians whose only block costs a Lure requirement is not offered",
+  "note": "Lure on the Wind Drake requires the Storm Crow to block it, so the Crow can't also join the Barbarians against the menace Brute: only the Crow is offered.",
+  "board": {
+    "active": "alice",
+    "step": "BeginningOfCombat",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Wind Drake",
+            "label": "drake",
+            "ready": true
+          },
+          {
+            "card": "Lure",
+            "attached": "drake"
+          },
+          {
+            "card": "Boggart Brute",
+            "label": "brute",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Storm Crow",
+            "label": "crow",
+            "ready": true
+          },
+          {
+            "card": "Balduvian Barbarians",
+            "label": "barbarians",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "$drake",
+          "$brute"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "DeclareBlockers",
+            "offer": {
+              "blockers": [
+                [
+                  "$crow",
+                  [
+                    "$drake",
+                    "$brute"
+                  ]
+                ]
+              ],
+              "attackers": [
+                "$drake",
+                "$brute"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "bob",
+      "do": {
+        "Block": {
+          "$crow": [
+            "$drake"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "alice",
+      "check": {
+        "Blockers": {
+          "attacker": "$drake",
+          "blockers": [
+            "$crow"
+          ]
+        }
+      }
+    }
+  ]
+}

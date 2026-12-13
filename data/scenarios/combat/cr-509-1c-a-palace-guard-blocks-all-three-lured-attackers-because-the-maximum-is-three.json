@@ -1,0 +1,146 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "a1",
+            "ready": true
+          },
+          {
+            "attached": "a1",
+            "card": "Lure",
+            "label": "lure1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "a2",
+            "ready": true
+          },
+          {
+            "attached": "a2",
+            "card": "Lure",
+            "label": "lure2"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "a3",
+            "ready": true
+          },
+          {
+            "attached": "a3",
+            "card": "Lure",
+            "label": "lure3"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Palace Guard",
+            "label": "guard",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 509.1c a Palace Guard blocks all three Lured attackers, because the maximum is three",
+  "note": "Three Lured Pikers and one blocker able to block any number: blocking two attackers is refused, blocking all three stands.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$a1",
+          "$a2",
+          "$a3"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "player": "bob",
+      "refuse": {
+        "Block": {
+          "$guard": [
+            "$a1",
+            "$a2"
+          ]
+        }
+      },
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "player": "bob",
+      "refuse": {
+        "Block": {}
+      },
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$guard": [
+            "$a1",
+            "$a2",
+            "$a3"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Blockers": {
+          "attacker": "$a1",
+          "blockers": [
+            "$guard"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Blockers": {
+          "attacker": "$a3",
+          "blockers": [
+            "$guard"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    }
+  ]
+}

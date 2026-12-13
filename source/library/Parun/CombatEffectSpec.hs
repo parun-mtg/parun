@@ -78,8 +78,8 @@ cursingBoard curse who gs =
 
 -- CR 508.1c read through CR 506.5, proved by Bonded Construct ("{1} Artifact
 -- Creature -- Construct 2/1, This creature can't attack alone") -- the attacking
--- side's SET-SHAPED restriction, and the twin of Parun.CombatSpec's Menace group
--- across the combat phase.
+-- side's SET-SHAPED restriction, and the twin of menace's CR 702.111b scenarios in
+-- data/scenarios/combat across the combat phase.
 --
 -- What makes it a different KIND of restriction from Pacifism's, and not merely a
 -- narrower one: there is no answer to "may this creature attack?" at all. The
@@ -240,7 +240,7 @@ boundedDeclarationSpec s registry = Spec.describe s "BoundedDeclaration" $ do
     Spec.assertEqWith s "and the Arbiter by itself connects for one" (S.lifeOf S.bob alone) (Just 19)
   Spec.it s "CR 509.1b whole cards: an over-large block is refused in a real declare blockers step" $ do
     -- The gameplay-level blocking case, run through Combat.declareBlockers as
-    -- Parun.CombatSpec's Menace group runs its own. S.aggressiveAnswer blocks with everything, which
+    -- the CR 702.111b scenarios in data/scenarios/combat run their own. S.aggressiveAnswer blocks with everything, which
     -- on the first board is two creatures and therefore illegal, so
     -- declareBlockers falls back to the forced declaration -- the empty one, not
     -- a block repaired down to one creature.
