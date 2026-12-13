@@ -453,8 +453,8 @@ static context attached enchants a =
 -- change to power and toughness and a "can't be blocked" or "can't block" of
 -- the objects it affects read as one ability: "Enchanted creature gets +1/+1
 -- and can't be blocked except by creatures with flying." (Treetop Bracers),
--- "Enchanted creature gets -1/-1 and can't block." (Crippling Blight). The
--- rest, and the wordings of the one read together. One granting keywords puts
+-- "Enchanted creature gets -1/-1 and can't block." (Crippling Blight), "can't
+-- attack" alike (Cagemail). The rest, and the wordings of the one read together. One granting keywords puts
 -- them after the restriction (Whispersilk Cloak).
 evasive :: Target.Context -> Maybe Text.Text -> [TargetSlot.TargetSlot] -> [StaticAbility.StaticAbility Ability] -> [CombatRestriction.CombatRestriction] -> ([StaticAbility.StaticAbility Ability], [CombatRestriction.CombatRestriction], [[Text.Text]])
 evasive context attached enchants statics rs =
@@ -491,6 +491,7 @@ evasive' context attached enchants statics rs =
   let restricts r = case r of
         CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy a b PairwiseFrame.Attacker Nothing Nothing Nothing) -> [(a, fmap (Text.pack "can't be blocked" <>) (blockedBy context b))]
         CombatRestriction.CantBlock (AffectedUnless.MkAffectedUnless a Nothing Nothing Nothing) -> [(a, [Text.pack "can't block"])]
+        CombatRestriction.CantAttack (AffectedUnless.MkAffectedUnless a Nothing Nothing Nothing) -> [(a, [Text.pack "can't attack"])]
         _ -> []
       together s a restrictions = do
         Monad.guard (s == s {StaticAbility.condition = Nothing, StaticAbility.functionsFrom = Set.empty, StaticAbility.lingers = Nothing, StaticAbility.name = Nothing})
