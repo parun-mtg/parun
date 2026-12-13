@@ -2437,8 +2437,8 @@ exileHaunting settle resolving legal (ExileHaunting.MkExileHaunting card slot) =
         -- EVERY card the slot holds, group first: a merged or melded creature
         -- dies as several cards, and CR 731.3c / 713.8c take "the same
         -- actions ... upon each of them", so each is exiled haunting the one
-        -- target (CR 702.55b's "cards"). Parun.MutateSpec's "CR 731.3c/702.55b
-        -- a mutated creature with haunt exiles both cards haunting its target"
+        -- target (CR 702.55b's "cards").
+        -- data/scenarios/mutate/cr-731-3c-702-55b-a-mutated-creature-with-haunt-exiles-both-cards-haunting-its-t.json
         -- proves it.
         cards <- Common.slotBoundObjects resolving Map.empty card
         Monad.forM_ (Maybe.fromMaybe [] cards) $ \oid -> do

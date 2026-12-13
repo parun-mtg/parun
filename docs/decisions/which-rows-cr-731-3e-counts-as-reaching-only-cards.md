@@ -14,6 +14,5 @@
   characteristics: the components have none apart from the permanent until
   they arrive.
 - **Site**: `Parun.Engine.Replacement.reachesCardComponents`, proved by
-  `Parun.MutateSpec`'s "CR 731.3e a token-topped merged permanent dies while
-  Leyline of the Void exiles its card".
+  `data/scenarios/mutate/cr-731-3e-a-token-topped-merged-permanent-dies-while-leyline-of-the-void-exiles-.json`.
 - **Issue**: #6169.

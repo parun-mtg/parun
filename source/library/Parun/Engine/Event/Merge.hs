@@ -185,7 +185,8 @@ meldable victims gs = do
 -- merge, in their order, after the host's, which keep theirs (CR 731.2c).
 --
 -- CR 702.140f: what named the spell names the permanent (referTo).
--- Parun.MutateSpec's Generator Servant case proves it.
+-- data/scenarios/mutate/cr-702-140f-haste-generator-servant-s-mana-gave-a-mutating-spell-lets-the-merged.json
+-- proves it.
 merge :: ObjectId.ObjectId -> ObjectId.ObjectId -> MutateSide.MutateSide -> Game.Type.Game Bool
 merge sid target side = do
   gs <- State.get
@@ -278,9 +279,9 @@ merge sid target side = do
             -- copy at once and is recomputed when it ends" proves both.
             --
             -- The row carries CR 731.2h's flipped reading of the merge as its
-            -- PC.flipped, as the binding does. Parun.MutateSpec's "CR 731.2h a
-            -- merge over Mirrorweave's copy of a flip card flips with the
-            -- abilities from under" proves it. CR 731.2i's turned reading rides
+            -- PC.flipped, as the binding does.
+            -- data/scenarios/mutate/cr-731-2h-a-merge-over-mirrorweave-s-copy-of-a-flip-card-flips-with-the-abilitie.json
+            -- proves it. CR 731.2i's turned reading rides
             -- as ActiveCopy.turned, flipped reading and all: Parun.MutateSpec's
             -- "CR 731.2i/613.7 a merged permanent transforms while
             -- Mirrorweave's copy stands" proves it.
@@ -384,9 +385,9 @@ mergeComponents permanent =
 --
 -- The COPY arm is a token: a copy of a permanent spell becomes one as it
 -- resolves (CR 111.13, 707.10f), merging included, so CR 731.2d makes the
--- merged permanent a token while the copy is topmost. Parun.MutateSpec's "CR
--- 731.2d/111.13 a merged permanent whose topmost component is a spell copy is a
--- token" proves it.
+-- merged permanent a token while the copy is topmost.
+-- data/scenarios/mutate/cr-731-2d-111-13-a-merged-permanent-whose-topmost-component-is-a-spell-copy-is-a.json
+-- proves it.
 --
 -- Nothing where the object is no spell at all, which `merge` and `mergeable`
 -- both report as a refusal.
