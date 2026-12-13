@@ -549,7 +549,9 @@ moved context m
         Nothing -> [Text.empty]
         Just Zone.Graveyard
           | itself -> [Text.pack " from your graveyard"]
-          | Maybe.isJust graveyard -> [Text.empty]
+          -- Free: a card named before says where it is again (Stitch
+          -- Together's "Return that card from your graveyard").
+          | Maybe.isJust graveyard -> Text.empty : (Monad.guard (yours && not (Text.isInfixOf (Text.pack " from ") (Target.wording who))) *> [Text.pack " from your graveyard"])
         _ -> []
       let what = Target.wording who <> from
       phrase <- case MoveToZone.zone m of

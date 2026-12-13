@@ -25,41 +25,36 @@
             "clauses": [
               {
                 "condition": {
-                  "type": "Any",
-                  "value": [
-                    {
-                      "type": "Compares",
+                  "type": "Compares",
+                  "value": {
+                    "comparison": "AtMost",
+                    "measured": {
+                      "type": "Count",
                       "value": {
-                        "comparison": "AtMost",
-                        "measured": {
-                          "type": "Count",
-                          "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "And",
-                              "value": []
-                            },
-                            "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "You"
-                                },
-                                "zone": "Graveyard"
-                              }
-                            }
-                          }
+                        "aggregation": {
+                          "type": "Members"
                         },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 6
+                        "filter": {
+                          "type": "And",
+                          "value": []
+                        },
+                        "scope": {
+                          "type": "InZone",
+                          "value": {
+                            "player": {
+                              "type": "Relative",
+                              "value": "You"
+                            },
+                            "zone": "Graveyard"
+                          }
                         }
                       }
+                    },
+                    "threshold": {
+                      "type": "Literal",
+                      "value": 6
                     }
-                  ]
+                  }
                 },
                 "effects": [
                   {
@@ -111,6 +106,7 @@
                   {
                     "type": "MoveToZone",
                     "value": {
+                      "origin": "Graveyard",
                       "ref": {
                         "type": "InSlot",
                         "value": "target"

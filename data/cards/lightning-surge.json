@@ -142,28 +142,6 @@
                 },
                 "effects": [
                   {
-                    "type": "AffectPlayers",
-                    "value": {
-                      "duration": {
-                        "type": "UntilEndOfTurn"
-                      },
-                      "effect": {
-                        "type": "DamageCantBePrevented",
-                        "value": {
-                          "whatSource": {
-                            "type": "IsSource"
-                          }
-                        }
-                      },
-                      "players": {
-                        "type": "Scoped",
-                        "value": {
-                          "type": "AnyPlayer"
-                        }
-                      }
-                    }
-                  },
-                  {
                     "type": "DealDamage",
                     "value": {
                       "parts": [
@@ -177,7 +155,8 @@
                             "value": "target"
                           }
                         }
-                      ]
+                      ],
+                      "unpreventable": true
                     }
                   }
                 ]

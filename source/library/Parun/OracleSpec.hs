@@ -160,6 +160,7 @@ import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayerGrouping as PayerGrouping
 import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
+import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
@@ -415,12 +416,34 @@ spec s = Spec.describe s "Parun.Oracle" $ do
 
   -- CR 601.2c: each target slot is announced once, so text naming a slot
   -- twice, or never, is not the mode's; a later instruction names it again
-  -- only by a pronoun, which "any target" has none of.
+  -- only by a back-reference, which "target permanent or player" has none of.
   Spec.it s "render answers nothing for a mode naming a slot other than once" $ do
-    let twice = spell [clause [damage [(target, 1)]], clause [damage [(target, 1)]]] [(target, TargetSlot.required Pool.AnyTarget Nothing)]
+    let twice = spell [clause [damage [(target, 1)]], clause [damage [(target, 1)]]] [(target, TargetSlot.required (Pool.PermanentsAnd PermanentPartner.Players) Nothing)]
         never = spell [clause [gainLife 1]] [(target, TargetSlot.required Pool.AnyTarget Nothing)]
     Spec.assertEq s Nothing (Oracle.render twice)
     Spec.assertEq s Nothing (Oracle.render never)
+
+  -- CR 608.2c: a replacing instruction of two sentences takes "instead" on
+  -- the first, the one it replaces with, or after the condition (Toxic
+  -- Stench), never after the second.
+  Spec.it s "render ends an instruction's first sentence with instead or its condition" $ do
+    let life comparison n = Just (Condition.Compares (Compares.MkCompares (Quantity.LifeTotal (PlayerRef.Relative PlayerRelation.You)) comparison (Quantity.Literal n)))
+        stench = spell [(clause [damage [(target, 1)]]) {Clause.condition = life Comparison.AtMost 13}, (clause [destroy (ObjectRef.InSlot target) Regenerability.CantBeRegenerated]) {Clause.condition = life Comparison.AtLeast 14}] [(target, TargetSlot.required Pool.Creatures Nothing)]
+        says = Oracle.says stench spark . Text.pack . ("Spark deals 1 damage to target creature. " <>)
+    Spec.assertBool s (says "If you have 14 or more life, destroy that creature instead. It can't be regenerated.") "led"
+    Spec.assertBool s (says "If you have 14 or more life, instead destroy that creature. It can't be regenerated.") "opened"
+    Spec.assertBool s (says "Destroy that creature instead if you have 14 or more life. It can't be regenerated.") "trailed"
+    Spec.assertBool s (not (says "If you have 14 or more life, destroy that creature. It can't be regenerated instead.")) "last sentence"
+    -- A trailing condition ends the first sentence likewise.
+    let gated = spell [(clause [destroy (ObjectRef.InSlot target) Regenerability.CantBeRegenerated]) {Clause.condition = life Comparison.AtLeast 14}] [(target, TargetSlot.required Pool.Creatures Nothing)]
+    Spec.assertBool s (Oracle.says gated spark (Text.pack "Destroy target creature if you have 14 or more life. It can't be regenerated.")) "if first"
+    Spec.assertBool s (not (Oracle.says gated spark (Text.pack "Destroy target creature. It can't be regenerated if you have 14 or more life."))) "if last"
+
+  -- CR 115.4: "any target" named again reads "that permanent or player"
+  -- (Lightning Surge).
+  Spec.it s "render names any target again as that permanent or player" $ do
+    let twice = spell [clause [damage [(target, 1)]], clause [damage [(target, 2)]]] [(target, TargetSlot.required Pool.AnyTarget Nothing)]
+    Spec.assertEq s (Just (Text.pack "Spark deals 1 damage to any target. Spark deals 2 damage to that permanent or player.")) (Oracle.render twice)
 
   -- Oracle text writes consecutive mana in one "Add" (Sol Ring) and ends the
   -- sentence there (Ancient Tomb), repeats an amount for a target (Brothers of
