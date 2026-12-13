@@ -3151,7 +3151,7 @@ chooseNewTargetsFor unannounced source chooser controller copyId = do
         -- source. Parun.TargetSpec's "a Lithoform Engine copy of the Paladin's
         -- ability" is the proof.
         aimer = Maybe.fromMaybe copyId (Game.abilitySourceOf copyId gs)
-        fresh = Target.legalSets (Slots.resolvingKind copyId gs) (Slots.resolvingAbilityName copyId gs) (Just controller) False seed aimer slots gs
+        fresh = Target.withoutItself copyId (Target.legalSets (Slots.resolvingKind copyId gs) (Slots.resolvingAbilityName copyId gs) (Just controller) False seed aimer slots gs)
         -- CR 406.4: what this player may not name specifically is offered as
         -- the pile it sits in, exactly as at CR 601.2c. The targets already
         -- CHOSEN are offered unchanged whatever they are, rule 707.10c letting
@@ -3277,7 +3277,7 @@ changeTargetsFor count onto selection source chooser controller oid = do
         current = Map.filter (not . Set.null) (Slots.targetsOnStack oid gs)
         seed = Map.withoutKeys (Object.bindings obj) (Map.keysSet slots)
         aimer = Maybe.fromMaybe oid (Game.abilitySourceOf oid gs)
-        fresh = Target.legalSets (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Just controller) False seed aimer slots gs
+        fresh = Target.withoutItself oid (Target.legalSets (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Just controller) False seed aimer slots gs)
         another old = Set.filter (\r -> not (any (Recipient.sameReferent r) old))
         named = Maybe.fromMaybe (const True) onto
         rebind divide picked = do
