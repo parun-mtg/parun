@@ -24,7 +24,7 @@ issue; an expressible card not yet in the pool is a plain card add.
 | Hanweir Battlements + Hanweir Garrison | Meld: two cards, one permanent, leaving as two (CR 701.42, 713.1, 713.8) | Proven: `MeldSpec` |
 | Teferi's Protection | Player protection from everything, a life lock and mass phasing, all until your next turn (CR 702.16j, 119.7, 119.8, 702.26) | Proven: `data/scenarios/teferis-protection-*` |
 | Karn Liberated | Restarting the game, sparing linked exiles (CR 728, 607.2a) | Proven: `GameSpec` "CR 728.5/728.4 gameplay" |
-| Shahrazad | A subgame inside a resolution (CR 730) | Proven: `GameSpec` "CR 730" gameplay cases |
+| Shahrazad | A subgame inside a resolution (CR 730) | Proven: `data/scenarios/game/` CR 730, 407.2 and 104.2c Shahrazad scenarios, and `GameSpec` "CR 730" gameplay cases |
 | Burning Wish | Cards from outside the game, including the main game from inside a subgame (CR 400.11, 730.4a) | Proven: `OutsideTheGameSpec` and `data/scenarios/outside-the-game/`, with meld and merge via Living Wish |
 | Word of Command | Controlling another player for one resolution, mid-spell (CR 724.2, 724.7) | Proven: `data/scenarios/game/cr-723-*` |
 | Time Stop | Ending the turn: exiling the stack, skipping to cleanup (CR 725.1) | Proven: `TurnSpec` `endTurnSpec`; a trigger during the process is untested (#4785) |
@@ -35,7 +35,7 @@ issue; an expressible card not yet in the pool is a plain card add.
 | Palace Jailer | The monarch, and a duration that waits for an opponent to be crowned, outliving its source (CR 726, 610.3d) | Proven: `LibraryOrderSpec` "CR 726" cases, `GameSpec` M5.6d gate, `data/scenarios/expiry/` (CR 726.4 departure) |
 | Acererak the Archlich | Dungeons: command-zone cards, completion read by name behind an intervening "if" (CR 309.7, 701.49, 603.4) | Proven: `data/scenarios/dungeon/cr-309-7-acererak-*`; its attack trigger is untested (#4788) |
 | Melira, Sylvok Outcast | Poison: a "can't" overriding infect's results while the damage is still dealt (CR 101.2, 702.90, 702.15b) | Partial: `CounterRestrictionSpec` and `data/scenarios/counter-restriction/` with spell-placed counters; infect damage untested (#4789) |
-| Worldgorger Dragon + Animate Dead | A mandatory loop making new objects each pass; a draw only with no optional action (CR 104.4b, 733.4, 303.4f) | Proven: the axis by `GameSpec` `mandatoryLoopBoardSpec` with Sporemound; the Dragon's exile and return by `data/scenarios/worldgorger-dragon-*` |
+| Worldgorger Dragon + Animate Dead | A mandatory loop making new objects each pass; a draw only with no optional action (CR 104.4b, 733.4, 303.4f) | Proven: the axis by `data/scenarios/game/cr-104-4b-*` with Sporemound; the Dragon's exile and return by `data/scenarios/worldgorger-dragon-*` |
 | Lich's Mirror | Replacing a loss of the game (CR 614.1a, 104.3, 104.4a) | Proven: `data/scenarios/game-outcome/*lich-s-mirror*`, `data/scenarios/team/cr-810-8a-lich-s-mirror-*`; a permanent the same check moves goes where its controller chooses (`cr-616-1-lich-s-mirror-*`) |
 | Panglacial Wurm | Casting from a hidden zone mid-resolution, while searching (CR 601.3, 608.2g) | Proven: `CastSpec`, `data/scenarios/cast/cr-601-3-*` |
 | Stifle | Countering an ability on the stack (CR 701.6a, 113.9) | Proven: `CounterspellSpec` `stifleSpec` |
