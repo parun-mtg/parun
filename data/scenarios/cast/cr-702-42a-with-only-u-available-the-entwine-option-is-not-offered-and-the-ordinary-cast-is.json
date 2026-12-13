@@ -1,0 +1,129 @@
+{
+  "description": "CR 702.42a: with only {U} available the entwine option is not offered (Asked lists no ChooseEntwine) and the ordinary one-mode cast still resolves",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "l0",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Dream's Grip",
+            "label": "spell"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          },
+          {
+            "card": "Wall of Stone",
+            "label": "wall",
+            "tapped": true
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseModes",
+          "with": [
+            0
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$spell",
+          "targetsBySlot": {
+            "tapped": [
+              "$piker"
+            ]
+          },
+          "mana": [
+            "$l0"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Asked",
+          "is": [
+            [
+              "alice",
+              "ChooseModes"
+            ],
+            [
+              "alice",
+              "ChooseTargets"
+            ],
+            [
+              "alice",
+              "ChooseManaSource"
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "final": [
+    {
+      "Tapped": {
+        "object": "$piker",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$wall",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$l0",
+        "tapped": true
+      }
+    }
+  ]
+}

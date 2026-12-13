@@ -1,6 +1,6 @@
 {
-  "description": "CR 118.12a Tariff charges each player the mana cost of the creature they picked, colour included",
-  "note": "bob's Hill Giant and Giant Spider tie for greatest; he picks the Spider and pays {3}{G} with a Forest and three Plains, which could not pay the Giant's {3}{R}. carol's six Mountains cover the Craw Wurm's mana value but not its {4}{G}{G}, so she is offered nothing and loses it. alice declines and loses her Serra Angel. Each lower creature stands.",
+  "description": "CR 101.4 / 118.12a Tariff charges each player the mana cost of the creature they picked, colour included, offering it before the next player picks",
+  "note": "bob's Hill Giant and Giant Spider tie for greatest; he picks the Spider and pays {3}{G} with a Forest and three Plains, which could not pay the Giant's {3}{R}. carol's six Mountains cover the Craw Wurm's mana value but not its {4}{G}{G}, so she is offered nothing and loses it. alice declines and loses her Serra Angel. Each lower creature stands. Asked pins the order: alice is offered before bob picks, and bob is offered right after his pick.",
   "board": {
     "seats": [
       {
@@ -65,6 +65,7 @@
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Tapped": { "object": "$forest", "tapped": true } } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Tapped": { "object": "$bp3", "tapped": true } } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Tapped": { "object": "$cm1", "tapped": false } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Tariff", "count": 1 } } }
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Tariff", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Asked", "is": [["alice", "ChooseManaSource"], ["alice", "ChooseManaSource"], ["alice", "ChooseExtraManaSource"], ["alice", "ChooseToPay"], ["bob", "ChoosePermanent"], ["bob", "ChooseToPay"], ["bob", "ChooseManaSource"], ["bob", "ChooseManaSource"], ["bob", "ChooseManaSource"], ["bob", "ChooseManaSource"]] } } }
   ]
 }

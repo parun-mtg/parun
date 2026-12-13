@@ -92,9 +92,9 @@ disguiseCostsOf oid gs = Keyword.disguiseCosts (faceUpKeywords oid gs)
 -- is why that board, so a grant counts and a removal counts. The MKM and DSK
 -- rulings: "If a face-down creature loses its abilities, it can't be turned face
 -- up with a disguise or morph ability because it will no longer have that
--- ability (or the associated cost) once face up." Parun.FaceDownSpec's "CR
--- 702.37e / 708.8 a face-down permanent that lost its abilities can't be turned
--- up by morph" proves the removal.
+-- ability (or the associated cost) once face up." the scenario
+-- data/scenarios/face-down/cr-702-37e-708-8-a-face-down-permanent-that-lost-its-abilities-can-t-be-turned-up-by-morph.json
+-- proves the removal.
 --
 -- A projected read of the face-down permanent itself would find none of the
 -- card's keywords (CR 708.2), only what the allower listed. Face up, the

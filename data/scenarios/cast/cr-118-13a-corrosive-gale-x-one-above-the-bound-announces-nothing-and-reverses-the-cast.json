@@ -1,0 +1,96 @@
+{
+  "description": "CR 118.13a: Corrosive Gale at X one above the bound of 3 leaves neither of CR 601.2b's payments possible: the cast reverses with no life paid for the {G/P}",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "l0",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "l1",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "l2",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Corrosive Gale",
+            "label": "spell"
+          }
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$spell",
+          "x": 4,
+          "mana": [
+            "$l0",
+            "$l1",
+            "$l2"
+          ]
+        }
+      }
+    }
+  ],
+  "final": [
+    {
+      "Count": {
+        "player": "alice",
+        "zone": "Hand",
+        "card": "Corrosive Gale",
+        "count": 1
+      }
+    },
+    {
+      "Life": {
+        "player": "bob",
+        "life": 20
+      }
+    },
+    {
+      "Life": {
+        "player": "alice",
+        "life": 20
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$l0",
+        "tapped": false
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$l1",
+        "tapped": false
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$l2",
+        "tapped": false
+      }
+    }
+  ]
+}

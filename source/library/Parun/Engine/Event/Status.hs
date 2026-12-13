@@ -207,8 +207,9 @@ enterTapState status oid =
 -- "CR 701.40b a manifested creature under a copy is priced at its own card's
 -- mana cost" proves a stored copy is ignored. The face is the printed card's
 -- own (Game.resolveFace), never Game.faceUpFaceOf, whose Room and copied-half
--- arms read a copy STAMP: "CR 701.40b a manifested creature stamped a copy of a
--- Room is priced at its own card's mana cost" proves that. The printing is a
+-- arms read a copy STAMP: the scenario
+-- data/scenarios/face-down/cr-701-40b-a-manifested-creature-stamped-a-copy-of-a-room-is-priced-at-its-own-card-s-mana.json
+-- proves that. The printing is a
 -- meld's result and a merged permanent's top component (Game.printingOfObject).
 -- The duplicate arm is a regression fence: no test manifests a duplicate.
 representingCardOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Face.Face Card.Type.Card, Set.Set CardType.CardType)

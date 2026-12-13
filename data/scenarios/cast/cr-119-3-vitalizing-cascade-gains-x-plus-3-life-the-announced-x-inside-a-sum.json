@@ -1,0 +1,221 @@
+{
+  "description": "CR 119.3: Vitalizing Cascade gains X plus 3 life, the announced X one summand of the sum (CR 107.3a): X=2 takes alice from 20 to 25 and X=1 from 25 to 29",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "f0",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "f1",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "f2",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "f3",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "p0",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "p1",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "p2",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Vitalizing Cascade",
+            "label": "c1"
+          },
+          {
+            "card": "Vitalizing Cascade",
+            "label": "c2"
+          }
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$c1",
+          "x": 2,
+          "mana": [
+            "$f0",
+            "$p0",
+            "$f1",
+            "$f2",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "ManaPool",
+          "player": "alice",
+          "is": []
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Life": {
+          "player": "alice",
+          "life": 25
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$c2",
+          "x": 1,
+          "mana": [
+            "$f3",
+            "$p1",
+            "$p2"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "ManaPool",
+          "player": "alice",
+          "is": []
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": "Pass"
+    }
+  ],
+  "final": [
+    {
+      "Life": {
+        "player": "alice",
+        "life": 29
+      }
+    },
+    {
+      "Life": {
+        "player": "bob",
+        "life": 20
+      }
+    },
+    {
+      "Count": {
+        "player": "alice",
+        "zone": "Hand",
+        "card": "Vitalizing Cascade",
+        "count": 0
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$f0",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$f1",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$f2",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$f3",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$p0",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$p1",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$p2",
+        "tapped": true
+      }
+    }
+  ]
+}

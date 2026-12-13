@@ -587,7 +587,7 @@ expansionOf keyword = case keyword of
           -- TurnUpR.requiring and TurnUpR.paying: CR 702.37e's procedure, at THIS
           -- megamorph cost. CR 701.40c gives a manifested megamorph card a second road
           -- face up at its MANA cost, down which Replacement.applies refuses the row
-          -- (Parun.FaceDownSpec's Misthoof Kirin pair), and a card with a plain morph
+          -- (the Misthoof Kirin scenario in data/scenarios/face-down), and a card with a plain morph
           -- cost beside it pays that one down the same procedure (Parun.FaceDownSpec's
           -- Synthetic Twice-Veiled Adept pair). On the row rather than on the
           -- WithCounters class, because a CARD's own CR 614.1e counter clause carries no
