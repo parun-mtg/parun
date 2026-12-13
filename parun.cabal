@@ -2516,7 +2516,6 @@ library
     Parun.FilterPositionLintSpec
     Parun.FilterSpec
     Parun.FlipSpec
-    Parun.ForageSpec
     Parun.FragmentedSpec
     Parun.GameSpec
     Parun.GoadSpec
@@ -2567,7 +2566,6 @@ library
     Parun.JsonSchema.Validate
     Parun.JsonSchema.ValidateSpec
     Parun.KeywordTriggerSpec
-    Parun.LearnSpec
     Parun.LeavesTriggerSpec
     Parun.LedgerSpec
     Parun.Legality
