@@ -4853,23 +4853,24 @@ outsideArrival destination = case destination of
   SearchDestination.BattlefieldAttached -> Nothing
   SearchDestination.Stay -> Nothing
   SearchDestination.RevealThenTop -> Nothing
-  SearchDestination.Top -> Nothing
+  SearchDestination.Top {} -> Nothing
 
 -- CR 701.24b: whether the found cards stay in the library, left out of its
--- shuffle, to be put on top after it.
-putsOnTop :: SearchDestination.SearchDestination -> Bool
+-- shuffle, to be put on top after it -- and how many cards then go back above
+-- them (CR 401.7).
+putsOnTop :: SearchDestination.SearchDestination -> Maybe Natural.Type.Natural
 putsOnTop destination = case destination of
-  SearchDestination.RevealThenTop -> True
-  SearchDestination.Top -> True
-  SearchDestination.Battlefield -> False
-  SearchDestination.BattlefieldTapped -> False
-  SearchDestination.RevealThenHand -> False
-  SearchDestination.Exile -> False
-  SearchDestination.BattlefieldAttachedOrHand -> False
-  SearchDestination.BattlefieldAttached -> False
-  SearchDestination.Reveal -> False
-  SearchDestination.Stay -> False
-  SearchDestination.Hand -> False
+  SearchDestination.RevealThenTop -> Just 0
+  SearchDestination.Top beneath -> Just beneath
+  SearchDestination.Battlefield -> Nothing
+  SearchDestination.BattlefieldTapped -> Nothing
+  SearchDestination.RevealThenHand -> Nothing
+  SearchDestination.Exile -> Nothing
+  SearchDestination.BattlefieldAttachedOrHand -> Nothing
+  SearchDestination.BattlefieldAttached -> Nothing
+  SearchDestination.Reveal -> Nothing
+  SearchDestination.Stay -> Nothing
+  SearchDestination.Hand -> Nothing
 
 -- CR 701.24: whether the search's own sentence shuffles the library it read --
 -- every arm but the two that leave the found cards for a later clause.
@@ -4884,7 +4885,7 @@ shufflesAfter destination = case destination of
   SearchDestination.BattlefieldAttachedOrHand -> True
   SearchDestination.BattlefieldAttached -> True
   SearchDestination.RevealThenTop -> True
-  SearchDestination.Top -> True
+  SearchDestination.Top {} -> True
   SearchDestination.Hand -> True
 
 -- Search.differentIn and ChosenCardFromAmong.differentIn: the cards, in order,
@@ -5000,7 +5001,7 @@ putFound settle resolving asOf searcher under subject destination counters cardI
   -- Cruel Tutor's: the same, with no reveal (CR 701.23e). The scenario
   -- visibility/cr-701-23e-private-look-cruel-tutor-puts-its-find-on-top-unrevealed
   -- is the proof.
-  SearchDestination.Top -> pure [cardId]
+  SearchDestination.Top {} -> pure [cardId]
   -- Rhystic Tutor's "put that card into your hand": the move alone, with no
   -- reveal, CR 701.23e.
   SearchDestination.Hand -> Foldable.toList <$> Event.changeZoneInBatchReturning settle asOf cardId Zone.Hand

@@ -202,4 +202,10 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
       "each doctored search is refused"
       (fmap (\extra -> Either.isLeft (Codec.decode Search.codec =<< Common.parse (Text.pack ("{\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"destination\":\"Hand\",\"total\":{\"weight\":{\"type\":\"Measure\",\"value\":\"ManaValue\"},\"most\":{\"type\":\"Literal\",\"value\":6}}," <> extra <> "}")))) ["\"upTo\":true,\"selection\":\"AtRandom\"", "\"upTo\":true,\"exactly\":true", "\"upTo\":true,\"outsideTheGame\":true", "\"upTo\":true,\"descriptions\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"}]", "\"upTo\":true,\"differentIn\":[\"Names\"]", "\"upTo\":false", "\"upTo\":true"])
       [True, True, True, True, True, True, False]
+  Spec.it s "rejects a depth beside any quantity but one card" $
+    Spec.assertEqWith
+      s
+      "each doctored search is refused"
+      (fmap (\(quantity, destination) -> Either.isLeft (Codec.decode Search.codec =<< Common.parse (Text.pack ("{\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":" <> quantity <> ",\"filter\":{\"type\":\"And\",\"value\":[]},\"destination\":" <> destination <> "}")))) [("{\"type\":\"Literal\",\"value\":2}", "{\"Beneath\":2}"), ("null", "{\"Beneath\":2}"), ("{\"type\":\"Literal\",\"value\":2}", "\"Top\""), ("{\"type\":\"Literal\",\"value\":1}", "{\"Beneath\":2}")])
+      [True, True, False, False]
   Spec.it s "has a schema" $ Common.assertHasSchema s Search.codec
