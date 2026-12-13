@@ -1,0 +1,29 @@
+{
+  "description": "CR 118.12a Barbarian Bully gets +2/+2 when no player takes the 4",
+  "note": "Barbarian Bully's \"unless a player has this creature deal 4 damage to them\" is asked of every seat in APNAP order (CR 101.4, docs/decisions/whether-unless-a-player-has-it-deal-damage-asks-every-player.md). All three decline, so the pump applies and nobody is dealt damage. The cost discards the card randomness names, the Bolt, leaving the Forest in hand.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [{ "card": "Barbarian Bully", "label": "bully" }],
+        "hand": [{ "card": "Forest" }, { "card": "Lightning Bolt", "label": "bolt" }]
+      },
+      { "name": "bob" },
+      { "name": "carol" }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "RandomObject", "with": "$bolt" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$bully" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Lightning Bolt", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Hand", "card": "Forest", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "ChooseOptional": "Declines" } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "ChooseOptional": "Declines" } },
+    { "turn": 1, "step": "PrecombatMain", "player": "carol", "do": { "ChooseOptional": "Declines" } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "PowerToughness": { "object": "$bully", "power": 4, "toughness": 4 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "DamageDealt", "is": [] } } }
+  ]
+}

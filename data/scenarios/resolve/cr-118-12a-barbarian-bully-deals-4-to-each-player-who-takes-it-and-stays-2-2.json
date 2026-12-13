@@ -1,0 +1,30 @@
+{
+  "description": "CR 118.12a Barbarian Bully deals 4 to each player who takes it and stays 2/2",
+  "note": "Every seat is offered \"a player has this creature deal 4 damage to them\" in APNAP order (CR 101.4); a seat accepting does not end the asking (docs/decisions/whether-unless-a-player-has-it-deal-damage-asks-every-player.md). Alice declines, bob and carol accept, so the Bully itself deals each of them 4 (CR 113.7a) and the pump does not apply. The pair with the case where nobody takes it is its own scenario.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [{ "card": "Barbarian Bully", "label": "bully" }],
+        "hand": [{ "card": "Forest" }, { "card": "Lightning Bolt", "label": "bolt" }]
+      },
+      { "name": "bob" },
+      { "name": "carol" }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "RandomObject", "with": "$bolt" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$bully" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "ChooseOptional": "Declines" } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "ChooseOptional": "Exercises" } },
+    { "turn": 1, "step": "PrecombatMain", "player": "carol", "do": { "ChooseOptional": "Exercises" } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "PowerToughness": { "object": "$bully", "power": 2, "toughness": 2 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "bob", "life": 16 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "carol", "life": 16 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "alice", "life": 20 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "DamageDealt", "is": [["$bully", "bob", 4], ["$bully", "carol", 4]] } } }
+  ]
+}

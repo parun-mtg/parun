@@ -54,6 +54,7 @@ exist and on an entry the index misses.
 - [Which objects a cast trigger's "those creatures" names](which-objects-a-cast-triggers-those-creatures-names.md)
 - [Whether a concession restarts the pass count](whether-a-concession-restarts-the-pass-count.md)
 - [Whether a cost paid on resolution is an effect](whether-a-cost-paid-on-resolution-is-an-effect.md)
+- [Whether "unless a player has it deal damage" asks every player](whether-unless-a-player-has-it-deal-damage-asks-every-player.md)
 - [Whether a player may reveal an empty hand](whether-a-player-may-reveal-an-empty-hand.md)
 - [Each age counter's payment of a cumulative upkeep is its own event](each-age-counters-payment-of-a-cumulative-upkeep-is-its-own-event.md)
 - [Whether one instruction naming a recipient twice deals one damage event](whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md)

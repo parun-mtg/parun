@@ -1533,7 +1533,10 @@ villainousPass resolving source controller idx legal orElse limbs performLimb ac
 -- (decidersOf for the membership, so no CR 801.10 cut) and ordered by CR 101.4
 -- through apnapDecidersOf. Every printed "you may" names the resolving controller -- CR
 -- 405.4 for a spell, CR 113.8 for an ability -- and Jungle Wayfinder's "each
--- player may" names the whole table. Each of them is asked through
+-- player may" names the whole table. Barbarian Bully's "unless a player has"
+-- asks every seat too, not until one accepts:
+-- docs/decisions/whether-unless-a-player-has-it-deal-damage-asks-every-player.md.
+-- Each of them is asked through
 -- Decide.deciderFor, so a player controlled under CR 724.1 has their controller
 -- answer.
 --
