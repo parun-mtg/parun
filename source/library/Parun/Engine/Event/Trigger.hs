@@ -1645,20 +1645,17 @@ eventTriggersGiven scope standing events gs =
       -- 113.6m's final sentence reads the CR 603.7 declarations, which the
       -- characteristics carry (PC.delayedAbilities).
       -- CR 603.10d: the permanent this event took out of a player's control,
-      -- offered under that player for its look-back abilities as they stood on
-      -- the board before the change (Snapshots.boardBeforeEvent), or on the board
-      -- after it for a change none is filed for. Wins the union below over
-      -- `onBattlefield`'s offer of the same id under its new controller, which a
-      -- Loses condition cannot match. A permanent with no look-back ability is
-      -- left to that offer instead, so a Gains condition (CR 603.10, Risky Move)
-      -- is read under the player who gained it. Reading the abilities off the
-      -- board before is a regression fence: no pool board changes a permanent's
-      -- abilities as it changes hands.
-      --
-      -- Unprinted: a permanent with both a look-back ability and a Gains one,
-      -- whose Gains ability this offer would hide. Parun.AbilitySlotLintSpec's
-      -- "no card writes a gain-control trigger beside a look-back one" keeps it
-      -- out of card data.
+      -- offered for its look-back abilities as they stood on the board before
+      -- the change (Snapshots.boardBeforeEvent), or on the board after it for a
+      -- change none is filed for. Wins the union below over `onBattlefield`'s
+      -- offer of the same id, so it carries that offer's other abilities too.
+      -- Where a board before is filed, the entry names the new controller and
+      -- `forOne`'s controllerFor answers each look-back condition from the
+      -- board before, so a Gains condition (CR 603.10, Risky Move) beside a
+      -- granted undying is read under the player who gained it:
+      -- data/scenarios/risky-move-holding-a-granted-undying-triggers-when-you-gain-control-of-it.json
+      -- proves it. Unfiled, the entry names the player who lost it, its
+      -- look-back abilities alone.
       --
       -- CR 603.10b: likewise the permanent this event phased out, which no board
       -- after it holds, offered under its controller on the board before, the
@@ -1675,9 +1672,10 @@ eventTriggersGiven scope standing events gs =
          in case LoggedEvent.event logged of
               GameEvent.ControlChanged (ControlChanged.MkControlChanged oid before _) ->
                 let abilities = maybe (foldMap snd (Map.lookup oid onBattlefield)) (battlefieldAbilitiesOf . Projection.project oid) (filed oid)
-                 in case lookingBack abilities of
-                      [] -> Map.empty
-                      kept -> Map.singleton oid (before, kept)
+                 in case (lookingBack abilities, Map.lookup oid onBattlefield) of
+                      ([], _) -> Map.empty
+                      (kept, Just (gainer, held)) | Maybe.isJust (filed oid) -> Map.singleton oid (gainer, kept <> filter (not . looksBack . fst) held)
+                      (kept, _) -> Map.singleton oid (before, kept)
               GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PhaseOut oid _ _ _) -> case filed oid of
                 Just board | Just controller <- Projection.controllerOf oid board -> Map.singleton oid (controller, lookingBack (battlefieldAbilitiesOf (Projection.project oid board)))
                 _ -> Map.empty

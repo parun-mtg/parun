@@ -50,7 +50,6 @@ import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Binding as Event
 import qualified Parun.Engine.Event.Delayed as Event
-import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable.Mentions as Mentions
 import qualified Parun.Engine.Keyword as Keyword.Engine
@@ -1879,18 +1878,6 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (chosenSubtypeCardOffends ((apart (ModeSelection.ChooseExactly 1)) {Face.keywords = Map.singleton (Keyword.Entwine (Cost.Type.MkCost Nothing [])) 1})) "one in each of two entwined modes is rejected"
     Spec.assertBool s (chosenSubtypeCardOffends (face {Face.spell = (modal (ModeSelection.ChooseExactlyWithRepeats 2)) {Modal.modes = Seq.fromList (snareMode <> bare)}})) "one in a mode chosen twice is rejected"
     Spec.assertBool s (chosenSubtypeCardOffends activated) "one on an activated ability is rejected"
-  -- Event.Trigger's lookedBackAt offers a permanent that changed hands under
-  -- its old controller when it has a look-back ability, hiding a Gains one
-  -- beside it (CR 603.10, Risky Move).
-  Spec.it s "CR 603.10 no card writes a gain-control trigger beside a look-back one" $ do
-    Spec.assertEqWith s "offenders" (fmap (S.nameOf . Printing.card . fst) (filter (CardSpec.anySurveyedOrMinted gainsBesideLookBack . snd) pool)) []
-  Spec.it s "the lint itself catches a gain-control trigger beside a look-back one" $ do
-    move <- S.printingOf s registry "Risky Move"
-    kharn <- S.printingOf s registry "Khârn the Betrayer"
-    let face = NonEmpty.head (Card.Type.faces (Printing.card move))
-        losing = Face.triggeredAbilities (NonEmpty.head (Card.Type.faces (Printing.card kharn)))
-    Spec.assertBool s (not (gainsBesideLookBack face)) "Risky Move is accepted"
-    Spec.assertBool s (gainsBesideLookBack (face {Face.triggeredAbilities = Face.triggeredAbilities face <> losing})) "and beside Khârn's lose-control trigger it is rejected"
   -- The slot's FOURTH read: a CR 115.1 chooser naming its seat through a
   -- binding (Curse of Inertia's "that attacking player ... of their choice").
   -- Unreported, a card could hand its announcement to a player its condition
@@ -3063,12 +3050,3 @@ declaredIgnorableAbilityNames face =
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [CardSpec.Surveyed])] -> n ()
 spec s registry corpus pool = Spec.describe s "Parun.Engine.Card" $ do
   abilitySlotLintSpec s registry corpus pool
-
--- A face printing a CR 603.10 gain-control trigger beside a look-back trigger.
-gainsBesideLookBack :: Face.Face Card.Type.Card -> Bool
-gainsBesideLookBack face =
-  let conditions = fmap TriggeredAbility.condition (Face.triggeredAbilities face)
-      gains condition = case condition of
-        TriggerCondition.ControlChanges trigger -> ControlTrigger.direction trigger == ControlDirection.Gains
-        _ -> False
-   in any gains conditions && any Trigger.looksBack conditions
