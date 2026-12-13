@@ -1,0 +1,65 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "l1"
+          },
+          {
+            "card": "Island",
+            "label": "l2"
+          },
+          {
+            "card": "Island",
+            "label": "l3"
+          },
+          {
+            "card": "Island",
+            "label": "l4"
+          },
+          {
+            "card": "Island",
+            "label": "l5"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Flame Javelin",
+            "label": "jav"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 107.4e five Islands cannot cast Flame Javelin: {6} is one mana away",
+  "note": "Five Islands are one short of the {6} the all-generic route needs, and no Island pays a coloured half.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $l1",
+            "ActivateManaAbility $l2",
+            "ActivateManaAbility $l3",
+            "ActivateManaAbility $l4",
+            "ActivateManaAbility $l5"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

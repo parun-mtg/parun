@@ -1,0 +1,48 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Celestial Dawn"
+          },
+          {
+            "card": "Forest",
+            "label": "land"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Icehide Golem",
+            "label": "golem"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 107.4h Celestial Dawn does not make a nonsnow white mana pay {S}",
+  "note": "Under Celestial Dawn a Forest taps for white mana, which stays nonsnow, so Icehide Golem is not offered; the --control file's Snow-Covered Forest taps for snow white mana and pays {S}.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $land"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
