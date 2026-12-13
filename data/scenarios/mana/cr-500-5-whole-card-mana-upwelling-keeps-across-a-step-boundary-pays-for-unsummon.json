@@ -1,10 +1,8 @@
 {
-  "description": "CR 500.5 whole card: mana Upwelling keeps across a step boundary pays for Unsummon",
-  "note": "CR 106.4, 613.11. Alice taps Birds of Paradise for blue (her choice, CR 106.1) and the Forest pays Llanowar Elves, so the {U} is unspent as the main phase ends. Upwelling keeps it and it pays Unsummon in the next step.",
   "board": {
+    "active": "alice",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Upwelling"
@@ -43,10 +41,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -60,17 +58,16 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
-    "active": "alice",
     "step": "PrecombatMain"
   },
+  "description": "CR 500.5 whole card: mana Upwelling keeps across a step boundary pays for Unsummon",
+  "note": "CR 106.4, 613.11. Alice taps Birds of Paradise for blue (her choice, CR 106.1) and the Forest pays Llanowar Elves, so the {U} is unspent as the main phase ends. Upwelling keeps it and it pays Unsummon in the next step.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Take": {
           "action": "ActivateManaAbility $birds",
@@ -94,41 +91,39 @@
             ]
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$elves",
           "mana": [
             "$forest"
-          ]
+          ],
+          "object": "$elves"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "ManaPool",
-          "player": "alice",
           "is": [
             {
               "manaType": {
@@ -145,30 +140,30 @@
               "rider": null,
               "sourceChoices": null
             }
-          ]
+          ],
+          "of": "ManaPool",
+          "player": "alice"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "BeginningOfCombat",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "ManaPool",
-          "player": "alice",
           "is": [
             {
               "manaType": {
@@ -185,52 +180,54 @@
               "rider": null,
               "sourceChoices": null
             }
-          ]
+          ],
+          "of": "ManaPool",
+          "player": "alice"
         }
-      }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "BeginningOfCombat",
-      "player": "alice",
       "do": {
         "Cast": {
+          "mana": [],
           "object": "$unsummon",
           "targets": [
             "$birds"
-          ],
-          "mana": []
+          ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "BeginningOfCombat",
-      "player": "alice",
       "check": {
         "View": {
+          "is": [],
           "of": "ManaPool",
-          "player": "alice",
-          "is": []
+          "player": "alice"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "BeginningOfCombat",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "BeginningOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "BeginningOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "BeginningOfCombat",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Birds of Paradise",
@@ -238,12 +235,12 @@
           "player": "alice",
           "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "BeginningOfCombat",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Llanowar Elves",
@@ -251,7 +248,10 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
     }
   ]
 }

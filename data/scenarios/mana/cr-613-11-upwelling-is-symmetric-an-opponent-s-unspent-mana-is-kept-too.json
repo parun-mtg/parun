@@ -1,10 +1,8 @@
 {
-  "description": "CR 613.11 Upwelling keeps an opponent's unspent mana too",
-  "note": "Alice controls Upwelling and bob's float is kept: its scope is every player, not its controller.",
   "board": {
+    "active": "alice",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Upwelling"
@@ -23,11 +21,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "manaPool": "G",
         "library": [
           {
             "card": "Island"
@@ -41,21 +38,19 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "G",
+        "name": "bob"
       }
     ],
-    "active": "alice",
     "step": "PrecombatMain"
   },
+  "description": "CR 613.11 Upwelling keeps an opponent's unspent mana too",
+  "note": "Alice controls Upwelling and bob's float is kept: its scope is every player, not its controller.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "BeginningOfCombat",
-      "player": "bob",
       "check": {
         "View": {
-          "of": "ManaPool",
-          "player": "bob",
           "is": [
             {
               "manaType": {
@@ -68,9 +63,14 @@
               "rider": null,
               "sourceChoices": null
             }
-          ]
+          ],
+          "of": "ManaPool",
+          "player": "bob"
         }
-      }
+      },
+      "player": "bob",
+      "step": "BeginningOfCombat",
+      "turn": 1
     }
   ]
 }

@@ -1,16 +1,13 @@
 {
-  "description": "CR 613.11 Upwelling keeps its controller's unspent mana as the step ends",
-  "note": "CR 500.5 empties pools as a step ends; Upwelling's static ability (CR 613.11) stops it. The check is one step later.",
   "board": {
+    "active": "alice",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Upwelling"
           }
         ],
-        "manaPool": "G",
         "library": [
           {
             "card": "Island"
@@ -24,11 +21,11 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "G",
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "manaPool": "G",
         "library": [
           {
             "card": "Island"
@@ -42,21 +39,19 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "G",
+        "name": "bob"
       }
     ],
-    "active": "alice",
     "step": "PrecombatMain"
   },
+  "description": "CR 613.11 Upwelling keeps its controller's unspent mana as the step ends",
+  "note": "CR 500.5 empties pools as a step ends; Upwelling's static ability (CR 613.11) stops it. The check is one step later.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "BeginningOfCombat",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "ManaPool",
-          "player": "alice",
           "is": [
             {
               "manaType": {
@@ -69,9 +64,14 @@
               "rider": null,
               "sourceChoices": null
             }
-          ]
+          ],
+          "of": "ManaPool",
+          "player": "alice"
         }
-      }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
     }
   ]
 }

@@ -1,23 +1,20 @@
 {
-  "description": "CR 604.2 destroying Upwelling restores the emptying in the same step",
-  "note": "CR 604.2: the static ability applies only while Upwelling is on the battlefield. Alice spends {G}{G} of her {G}{G}{G} on Naturalize in upkeep; the leftover {G} and bob's {G} would be kept by Upwelling, but it is destroyed, so both pools empty as the step ends (CR 500.5).",
   "board": {
+    "active": "alice",
     "seats": [
       {
-        "name": "alice",
-        "manaPool": "GGG",
-        "hand": [
-          {
-            "card": "Naturalize",
-            "label": "nat"
-          }
-        ],
         "battlefield": [
           {
             "card": "Upwelling",
             "label": "up"
           }
         ],
+        "hand": [
+          {
+            "card": "Naturalize",
+            "label": "nat"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -31,11 +28,11 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "GGG",
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "manaPool": "G",
         "library": [
           {
             "card": "Island"
@@ -49,59 +46,62 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "G",
+        "name": "bob"
       }
     ],
-    "active": "alice",
     "step": "Upkeep"
   },
+  "description": "CR 604.2 destroying Upwelling restores the emptying in the same step",
+  "note": "CR 604.2: the static ability applies only while Upwelling is on the battlefield. Alice spends {G}{G} of her {G}{G}{G} on Naturalize in upkeep; the leftover {G} and bob's {G} would be kept by Upwelling, but it is destroyed, so both pools empty as the step ends (CR 500.5).",
   "timeline": [
     {
-      "turn": 1,
-      "step": "Upkeep",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$nat",
-          "mana": []
+          "mana": [],
+          "object": "$nat"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "Upkeep",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "Upkeep",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "Upkeep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
+          "is": [],
           "of": "ManaPool",
-          "player": "alice",
-          "is": []
+          "player": "alice"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "check": {
         "View": {
+          "is": [],
           "of": "ManaPool",
-          "player": "bob",
-          "is": []
+          "player": "bob"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

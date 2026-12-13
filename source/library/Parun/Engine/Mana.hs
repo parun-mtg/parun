@@ -1724,8 +1724,8 @@ typesOf = fmap ManaUnit.manaType . unitsOf
 -- its yields and deduplicated. A strictly weaker question than manaYieldsOf --
 -- it says nothing about how MUCH a single activation adds, so a Sol Ring answers
 -- [{C}] here and yields {C}{C} there. Kept apart deliberately: conflating them
--- makes Sol Ring read as a choice between two singles, which Parun.ManaSpec's
--- solRingSpec is the standing proof against.
+-- makes Sol Ring read as a choice between two singles, which the scenario
+-- mana/cr-118-3-a-lone-sol-ring-pays-2-but-not-3 is the standing proof against.
 manaTypesOf :: ObjectId.ObjectId -> GameState.GameState -> [ManaType.ManaType]
 manaTypesOf = manaTypesVisiting Set.empty
 

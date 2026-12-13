@@ -173,8 +173,8 @@ whisperingWizardSpec s registry =
 -- Nothing of this card is omitted, and nothing of it is anything but the
 -- ordinal -- so these cases cannot be passing on some other clause. Chosen over
 -- Lavinia, Foil to Conspiracy, who prints the same ordinal beside a mana ability
--- and an activation rider naming a turn with no phase (Parun.ManaSpec's
--- laviniaTurnRiderSpec) -- two more clauses, neither bearing on the ordinal
+-- and an activation rider naming a turn with no phase (
+-- data/scenarios/mana/cr-605-3a-the-payment-window-pays-a-wretch-s-cost-from-lavinia-*) -- two more clauses, neither bearing on the ordinal
 -- either way.
 --
 -- The per-turn count across the handoff is a scenario

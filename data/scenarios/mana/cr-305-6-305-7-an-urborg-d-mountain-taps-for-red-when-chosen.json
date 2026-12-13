@@ -35,10 +35,6 @@
                   "type": "Colored",
                   "value": "Red"
                 },
-                "restriction": null,
-                "retention": "Ordinary",
-                "rider": null,
-                "sourceChoices": null,
                 "tags": [
                   {
                     "Supertype": "Basic"
@@ -46,7 +42,11 @@
                   {
                     "CardType": "Land"
                   }
-                ]
+                ],
+                "retention": "Ordinary",
+                "restriction": null,
+                "rider": null,
+                "sourceChoices": null
               }
             ]
           ]
@@ -65,10 +65,6 @@
                 "type": "Colored",
                 "value": "Red"
               },
-              "restriction": null,
-              "retention": "Ordinary",
-              "rider": null,
-              "sourceChoices": null,
               "tags": [
                 {
                   "Supertype": "Basic"
@@ -76,7 +72,11 @@
                 {
                   "CardType": "Land"
                 }
-              ]
+              ],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
             }
           ],
           "of": "ManaPool",
