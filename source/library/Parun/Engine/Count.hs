@@ -39,6 +39,7 @@ import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Natural as Natural.Extra
 import qualified Parun.Types.AbilityKind as AbilityKind
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.Aggregation as Aggregation
@@ -787,12 +788,23 @@ playersFor viewOf context gs =
         Players.slotObjects = \slot -> fmap Set.toList (Map.lookup slot (Filter.slotObjects context)),
         Players.controllerOf = viewOf >=> Filter.controller,
         Players.ownerOf = viewOf >=> Filter.owner,
-        Players.acquisitionOf = \x -> Game.acquisitionOf x gs,
+        Players.acquisitionOf = \x -> readerAcquisition context x gs,
         Players.roster = Players.table (Filter.perspective context) gs,
         Players.reaches = const True,
         Players.sourceObject = Filter.source context
       }
     gs
+
+-- | CR 607.5: the acquisition whose choices a reader framed by `context` reads
+-- off `oid` -- the one its reader came with (Filter.sourceAcquisition) where
+-- `oid` is its source, else the one `oid` has now. Menacing Ogre's trigger,
+-- resolving after a copy effect changed the Ogre's, still reads the numbers
+-- chosen for it:
+-- data/scenarios/menacing-ogre-copied-before-its-trigger-resolves-still-gets-its-counters.json.
+readerAcquisition :: Filter.Context -> ObjectId.ObjectId -> GameState.GameState -> Acquisition.Acquisition
+readerAcquisition context oid gs = case Filter.sourceAcquisition context of
+  Just acquisition | Filter.source context == Just oid -> acquisition
+  _ -> Game.acquisitionOf oid gs
 
 -- CR 901.12c: whose zone a Count's "your" names -- every member of the
 -- planar team for a planar ability in a Two-Headed Giant game
@@ -824,7 +836,7 @@ historyPlayersFor viewOf context gs =
             Players.slotObjects = \slot -> fmap Set.toList (Map.lookup slot (Filter.slotObjects context)),
             Players.controllerOf = viewOf >=> Filter.controller,
             Players.ownerOf = viewOf >=> Filter.owner,
-            Players.acquisitionOf = \x -> Game.acquisitionOf x gs,
+            Players.acquisitionOf = \x -> readerAcquisition context x gs,
             Players.roster = filter (\pid -> all (\you -> Game.wasInRangeOf you pid gs) reach) (GameState.seating gs),
             Players.reaches = const True,
             Players.sourceObject = Filter.source context

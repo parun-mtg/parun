@@ -1,0 +1,31 @@
+{
+  "description": "CR 607.5 / 113.7a: Menacing Ogre made a copy of Grizzly Bears while its trigger waits still reads the numbers chosen for that trigger, so its controller, among the highest, loses that much and the permanent gets two +1/+1 counters",
+  "note": "Three seats. The Ogre's enter trigger goes on the stack; bob casts Cytoshape on the Ogre, copying Grizzly Bears, before it resolves. alice, bob and charlie choose 5, 2 and 1. The trigger came with the Ogre's own acquisition, under which the numbers are recorded, so both the life loss and the counter condition read them though the permanent's acquisition is now the copy's: alice loses 5 and the permanent gets the counters.",
+  "board": {
+    "seats": [
+      { "name": "alice", "hand": [{ "card": "Menacing Ogre", "label": "ogre" }], "manaPool": "RRRRR", "library": [{ "card": "Mountain" }] },
+      { "name": "bob", "hand": [{ "card": "Cytoshape", "label": "cyto" }], "battlefield": [{ "card": "Grizzly Bears", "label": "bears" }], "manaPool": "GUUU", "library": [{ "card": "Island" }] },
+      { "name": "charlie", "library": [{ "card": "Swamp" }] }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$ogre" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "Cast": { "object": "$cyto", "targets": ["Menacing Ogre"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "Answer": { "prompt": "ChoosePermanent", "with": "$bears" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Grizzly Bears", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseNumber", "with": 5 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "Answer": { "prompt": "ChooseNumber", "with": 2 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "charlie", "do": { "Answer": { "prompt": "ChooseNumber", "with": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "alice", "life": 15 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "bob", "life": 20 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Counters": { "object": "Menacing Ogre", "kind": { "type": "PlusOnePlusOne" }, "count": 2 } } }
+  ]
+}

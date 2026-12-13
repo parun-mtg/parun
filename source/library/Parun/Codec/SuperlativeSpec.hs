@@ -49,4 +49,11 @@ spec s = Spec.describe s "Parun.Codec.Superlative" $ do
       Superlative.codec
       (Superlative.MkSuperlative {Superlative.measure = PlayerMeasure.CardsInHand, Superlative.comparison = Comparison.GreaterThan, Superlative.among = PlayerRelation.AnyPlayer})
       " {\"measure\":{\"type\":\"CardsInHand\"},\"comparison\":\"GreaterThan\"} "
+  -- Menacing Ogre's "each player with the highest number".
+  Spec.it s "ChosenNumber, ties included" $
+    Common.assertCodec
+      s
+      Superlative.codec
+      (Superlative.MkSuperlative {Superlative.measure = PlayerMeasure.ChosenNumber, Superlative.comparison = Comparison.AtLeast, Superlative.among = PlayerRelation.AnyPlayer})
+      " {\"measure\":{\"type\":\"ChosenNumber\"},\"comparison\":\"AtLeast\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s Superlative.codec

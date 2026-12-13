@@ -51,6 +51,9 @@ data View
     Witnessed
   | -- | CR 728.1 / 708.9: what a player was shown in the turn before, in order.
     WitnessedLastTurn
+  | -- | CR 608.2d / 101.1: each player's number chosen for an object, as a
+    -- player's view of it shows them, as `[seat, number]`.
+    ChosenNumbers
   | -- | CR 702.179b: a player's speed, null for a player who has none.
     Speed
   | -- | The Unstable FAQ: the cards in a player's Contraption deck, top first.
