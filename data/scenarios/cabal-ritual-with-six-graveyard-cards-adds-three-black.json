@@ -91,7 +91,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 106.1, 700.2: Cabal Ritual adds BBB with 6 cards in the graveyard",
+  "description": "CR 106.4, 700.2: Cabal Ritual adds BBB with 6 cards in the graveyard",
   "note": "Threshold is seven: six and seven graveyard cards differ by one.",
   "timeline": [
     {

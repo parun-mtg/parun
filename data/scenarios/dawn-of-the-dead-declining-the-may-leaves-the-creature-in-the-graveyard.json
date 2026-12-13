@@ -80,7 +80,7 @@
     "step": "Untap",
     "turn": 1
   },
-  "description": "CR 603.5, 701.18 (via 400.7): Dawn of the Dead's second upkeep trigger may return a creature card that has haste and is exiled at the next end step",
+  "description": "CR 603.5, 400.7: Dawn of the Dead's second upkeep trigger may return a creature card that has haste and is exiled at the next end step",
   "note": "Two creature cards in alice's graveyard make the target a real choice; the first trigger's life loss happens either way.",
   "timeline": [
     {
