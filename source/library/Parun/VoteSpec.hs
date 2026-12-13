@@ -10,11 +10,6 @@
 -- which rule 701.38a's "starting with a specified player and proceeding in turn
 -- order" is the second reader of (CR 101.4 is the first).
 --
--- The object vote's producer is Council's Judgment {1}{W}{W} Sorcery: "Will of
--- the council -- Starting with you, each player votes for a nonland permanent
--- you don't control. Exile each permanent with the most votes or tied for most
--- votes."
---
 -- The word vote's is Plea for Power {3}{U} Sorcery: "Will of the council --
 -- Starting with you, each player votes for time or knowledge. If time gets more
 -- votes, take an extra turn after this one. If knowledge gets more votes or the
@@ -26,16 +21,13 @@
 -- The player vote's is Mob Verdict {2}{R}{R} Sorcery: "Secret council -- Each
 -- player secretly votes for another player, then those votes are revealed. ..."
 --
--- THREE SEATS, because on two a tally cannot have a strict winner and a strict
--- loser at once, and the exile could follow the candidate list rather than the
--- count without the board telling the difference. Three seats also make three
--- ballots, which cannot TIE over two words -- so the tie half of Plea for
--- Power's second sentence is reachable only with a fourth ballot, Brago's
--- Representative's or Ballot Broker's, which is why they sit in one group.
+-- Council's Judgment, Brago's Representative and Mob Verdict's resolving-object
+-- tally are scenarios under data/scenarios/vote/. Círdan's seat-by-seat order
+-- stays here: a scenario's timeline is keyed by player, with no check kind for
+-- the order prompts are asked across seats.
 module Parun.VoteSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -53,7 +45,6 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.BallotChoice as BallotChoice
 import qualified Parun.Types.Binding as Binding
-import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.ExtraTurn as ExtraTurn
 import qualified Parun.Types.GameState as GameState
@@ -74,76 +65,9 @@ import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Vote" $ do
-  councilsJudgmentSpec s registry
   pleaForPowerSpec s registry
   playerVoteSpec s registry
   cirdanSpec s registry
-
--- Alice's Wall of Stone, a Mountain and a Goblin Piker under bob, Typhoid Rats
--- under carol, three Plains for alice to cast with, and Council's Judgment in her
--- hand. Returns the Wall, the Mountain, the Piker, the Rats, the spell and that
--- state.
---
--- The four permanents are placed first, so ObjectId order runs Wall, Mountain,
--- Piker, Rats -- and that is the order
--- Parun.Engine.Resolve.Slots.battlefieldMatching offers the choices in, the lands
--- behind them matching nothing.
-judgmentBoard ::
-  (Stack.HasCallStack, Monad m) =>
-  Spec.Spec m n ->
-  Registry.Registry m ->
-  m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-judgmentBoard s registry = do
-  wall <- S.printingOf s registry "Wall of Stone"
-  mountain <- S.printingOf s registry "Mountain"
-  piker <- S.printingOf s registry "Goblin Piker"
-  rats <- S.printingOf s registry "Typhoid Rats"
-  plains <- S.printingOf s registry "Plains"
-  judgment <- S.printingOf s registry "Council's Judgment"
-  let (aWall, g1) = S.addPermanent wall S.alice S.threePlayerGame
-      (bMountain, g2) = S.addPermanent mountain S.bob g1
-      (bPiker, g3) = S.addPermanent piker S.bob g2
-      (cRats, g4) = S.addPermanent rats S.carol g3
-      (g5, spell) = S.handOne judgment (S.landsFor plains S.alice 3 g4)
-  pure (aWall, bMountain, bPiker, cRats, spell, g5)
-
--- The card names in one player's copy of a zone. CR 400.7 mints a fresh
--- incarnation at the destination, so the exiled permanent is read by NAME rather
--- than by the ObjectId it had on the battlefield.
-namesIn :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [Maybe CardName.CardName]
-namesIn zone pid gs = fmap (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zoneMembers zone pid gs)
-
--- Answers Prompt.ChooseVote with the choice pinned for the SEAT the prompt names
--- and records, in the order they were asked, which seat was asked and what it was
--- offered. Everything else defers to S.identityAnswer.
---
--- Keyed by seat, and stateful rather than pure, because every ballot in one vote
--- is a structurally identical prompt: a pure answerer would give all three seats
--- the same answer and the tally could not discriminate.
-votingFor ::
-  [(PlayerId.PlayerId, ObjectId.ObjectId)] ->
-  Prompt.Prompt r ->
-  State.State [(PlayerId.PlayerId, [ObjectId.ObjectId])] r
-votingFor pins p = case p of
-  Prompt.ChooseVote _ pid _ offered _ -> do
-    State.modify (<> [(pid, foldMap Foldable.toList offered)])
-    pure $ case lookup pid pins of
-      Just oid -> Just (BallotChoice.ForObject oid)
-      Nothing -> S.identityAnswer p
-  _ -> pure (S.identityAnswer p)
-
-councilsJudgmentSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-councilsJudgmentSpec s registry = Spec.describe s "Council's Judgment" $ do
-  -- The same board with the votes the other way round, so the winner is the
-  -- LAST of the offered pair: a vote that took the offered set's front would
-  -- exile the Piker again.
-  Spec.it s "CR 701.38a the same board voted the other way exiles the other permanent" $ do
-    rats <- S.printingOf s registry "Typhoid Rats"
-    (_, _, bPiker, cRats, spell, gs) <- judgmentBoard s registry
-    let pins = [(S.alice, cRats), (S.bob, bPiker), (S.carol, cRats)]
-        ((_, after), _) = State.runState (Engine.runGame (votingFor pins) gs (S.cast S.alice spell >> Stack.resolveTop)) []
-    Spec.assertEqWith s "carol's Rats, whom alice and carol both voted for, is the one card in exile" (namesIn Zone.Exile S.carol after) [Just (S.printingName rats)]
-    Spec.assertBool s (S.onBattlefield bPiker after) "bob's Piker, with the one vote bob cast, is still on the battlefield"
 
 -- Alice's four Islands, Plea for Power in her hand, and three Mountains in her
 -- library so the printed "draw three cards" has cards to draw (CR 104.3c).
@@ -302,26 +226,6 @@ playerVoteSpec s registry = Spec.describe s "player vote" $ do
       asked
       [(S.alice, [S.alice, S.bob, S.carol]), (S.bob, [S.alice, S.bob, S.carol]), (S.carol, [S.alice, S.bob, S.carol])]
     Spec.assertEqWith s "alice's vote for herself counts" (boundTally source after) (Just (Map.fromList [(S.alice, 2), (S.bob, 1), (S.carol, 0)]))
-  Spec.it s "an extra vote counts toward the tally (CR 701.38d)" $ do
-    wall <- S.printingOf s registry "Wall of Stone"
-    representative <- S.printingOf s registry "Brago's Representative"
-    let (source, g1) = S.addPermanent wall S.alice S.threePlayerGame
-        (_, gs) = S.addPermanent representative S.alice g1
-        (asked, after) = playerVote True source source [S.bob, S.carol, S.carol, S.alice] gs
-    Spec.assertEqWith s "alice is asked twice in a row and the other two seats once each" (fmap fst asked) [S.alice, S.alice, S.bob, S.carol]
-    Spec.assertEqWith s "alice's second ballot counts: carol has two votes and bob one" (boundTally source after) (Just (Map.fromList [(S.alice, 1), (S.bob, 1), (S.carol, 2)]))
-  -- A stack object resolving the vote for a permanent source, as a triggered
-  -- ability's vote would: the tally lands on the resolving object, where
-  -- effectContext's slotBindings reads it, and not on the source.
-  Spec.it s "the tally is bound and read on the resolving object, not the source" $ do
-    wall <- S.printingOf s registry "Wall of Stone"
-    verdict <- S.printingOf s registry "Mob Verdict"
-    let (source, g1) = S.addPermanent wall S.alice S.threePlayerGame
-        (resolving, gs) = S.spellOnStack verdict S.alice g1
-        (_, after) = playerVote True resolving source [S.carol, S.carol, S.alice] gs
-    Spec.assertEqWith s "VotesReceived, read through the resolving object, answers each seat's tally" (fmap (received resolving source after) [S.alice, S.bob, S.carol]) [Just 1, Just 0, Just 2]
-    Spec.assertEqWith s "the resolving object holds the tally" (boundTally resolving after) (Just (Map.fromList [(S.alice, 1), (S.bob, 0), (S.carol, 2)]))
-    Spec.assertEqWith s "and the source holds none" (boundTally source after) Nothing
 
 -- Círdan the Shipwright {3}{G}{U}, cast by alice and resolved, every seat voting
 -- for her. Its ruling of 2023-06-16 has each player who received no votes decide
