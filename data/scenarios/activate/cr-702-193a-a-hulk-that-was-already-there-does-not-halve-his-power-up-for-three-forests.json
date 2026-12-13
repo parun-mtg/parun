@@ -1,0 +1,82 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Hulk, Gamma Goliath",
+            "label": "hulk",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest1"
+          },
+          {
+            "card": "Forest",
+            "label": "forest2"
+          },
+          {
+            "card": "Forest",
+            "label": "forest3"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.193a a Hulk that was already there does not halve his power-up for three Forests",
+  "note": "Hulk's own power-up is reduced by his mana cost only on the turn he entered, so three Forests cannot pay {6}{R}{G}; the scenario for the same Hulk cast this turn, which three more Forests pay for, is cr-702-193a-whole-card-hulk-powers-up-once-for-3-and-is-refused-the-second-time.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $forest1",
+            "ActivateManaAbility $forest2",
+            "ActivateManaAbility $forest3"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

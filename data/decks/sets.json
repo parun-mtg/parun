@@ -542,5 +542,9 @@
   "RAV": {
     "name": "Ravnica: City of Guilds",
     "releaseDate": "2005-10-07"
+  },
+  "MRD": {
+    "name": "Mirrodin",
+    "releaseDate": "2003-10-02"
   }
 }

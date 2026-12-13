@@ -1542,7 +1542,10 @@ searchLibrary who steps = case steps of
           ["EntersNormally"] -> Right SearchDestination.Battlefield
           ["EntersTapped"] -> Right SearchDestination.BattlefieldTapped
           _ -> Node.untranslated onto
-      ["SetAsideFoundCards", "Shuffle", "PutSetAsideCardsOnTopOfLibrary"] -> Right SearchDestination.Top
+      ["SetAsideFoundCards", "Shuffle", "PutSetAsideCardsOnTopOfLibrary"] -> Right (SearchDestination.Top 0)
+      ["SetAsideFoundCards", "Shuffle", "PutSetAsideCardsNthFromTheTop"] | [_, _, nth] <- rest -> do
+        place <- Node.argument nth >>= Node.node >>= integer
+        SearchDestination.Top <$> natural nth (place - 1)
       ["RevealFoundCards", "SetAsideFoundCards", "Shuffle", "PutSetAsideCardsOnTopOfLibrary"] -> Right SearchDestination.RevealThenTop
       _ -> maybe (Node.untranslated find) Node.untranslated (Maybe.listToMaybe rest)
     Right

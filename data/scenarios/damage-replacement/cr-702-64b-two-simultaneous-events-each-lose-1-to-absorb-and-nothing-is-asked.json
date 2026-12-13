@@ -1,0 +1,139 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Lymph Sliver",
+            "label": "lymph",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "p1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "p2"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "DeclareAttackers"
+  },
+  "description": "CR 702.64b two simultaneous events each lose 1 to absorb, and nothing is asked",
+  "note": "Lymph Sliver (all Slivers have absorb 1) attacks and bob's two Goblin Pikers double-block it. Each Piker's 2 loses its own 1: 2 is marked on the 3/3 where a countdown of 1 spent once would mark 3 and kill it, and no allocation is asked.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$lymph"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$p1": [
+            "$lymph"
+          ],
+          "$p2": [
+            "$lymph"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "AssignDamage": {
+          "$p1": 2,
+          "$p2": 1
+        }
+      },
+      "player": "alice",
+      "source": "$lymph",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Damage": {
+          "damage": 2,
+          "object": "$lymph"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              "$p1",
+              "$lymph",
+              1
+            ],
+            [
+              "$p2",
+              "$lymph",
+              1
+            ],
+            [
+              "$lymph",
+              "$p1",
+              2
+            ],
+            [
+              "$lymph",
+              "$p2",
+              1
+            ]
+          ],
+          "of": "DamageDealt"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              "alice",
+              "DeclareAttackers"
+            ],
+            [
+              "bob",
+              "DeclareBlockers"
+            ],
+            [
+              "alice",
+              "AssignCombatDamage"
+            ]
+          ],
+          "of": "Asked"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}

@@ -258,7 +258,11 @@ data EntryRiders count ability = MkEntryRiders
     -- is under as it enters, applied simultaneously with entering (Bronzehide
     -- Lion's "It's an Aura enchantment"). Battlefield-only, read by MoveToZone
     -- alone (CR 611.2e's "nontoken permanent"); Parun.EffectLintSpec fences both.
-    characteristics :: Seq.Seq (Modification.Modification ability)
+    characteristics :: Seq.Seq (Modification.Modification ability),
+    -- | CR 101.1: an instant or sorcery card enters anyway, the instruction
+    -- overriding CR 400.4a (Animate Spell). Battlefield-only, read by
+    -- MoveToZone alone; Parun.EffectLintSpec fences both.
+    admitsInstantOrSorcery :: Bool
   }
   deriving (Eq, Ord, Show)
 
@@ -270,7 +274,8 @@ data EntryRiders count ability = MkEntryRiders
 -- double-faced card enters showing by default, CR 122.6 for the counters an
 -- object enters with, CR 110.2a for who it enters under, CR 406.3 for an exiled
 -- card being kept face up, CR 110.5b for a permanent entering face up and
--- unflipped, CR 611.2e for a permanent entering under no effect of the instruction's).
+-- unflipped, CR 611.2e for a permanent entering under no effect of the instruction's,
+-- CR 400.4a for an instant or sorcery card staying where it was).
 defaultValue :: EntryRiders count ability
 defaultValue =
   MkEntryRiders
@@ -285,5 +290,6 @@ defaultValue =
       faceDown = Nothing,
       flipped = False,
       noted = False,
-      characteristics = Seq.empty
+      characteristics = Seq.empty,
+      admitsInstantOrSorcery = False
     }

@@ -7,6 +7,12 @@
 -- writes, Parun.Engine.Resolve's Effect.TakeTheInitiative arm and the CR 727.4
 -- clause Parun.Engine.Departure runs.
 --
+-- The cases a real combat or concession reaches are scenarios under
+-- data/scenarios/initiative. These stay in Haskell: each hand-writes a combat
+-- damage event from a creature whose controller is not the active player, and
+-- no scenario move deals combat damage from a non-attacking player's creature
+-- (CR 508.1a: only the active player's creatures attack).
+--
 -- Gameplay-level throughout: the designation is taken by resolving Aarakocra
 -- Sneak's entry trigger, and every venture CR 727.2 causes is read off the
 -- dungeon card in the command zone and its venture marker (CR 309.4a) rather than
@@ -28,24 +34,20 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
-import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
-import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RoomIndex as RoomIndex
-import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
@@ -128,113 +130,6 @@ combatDamageTo holder damager =
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Initiative" $ do
-  -- CR 727.1: "there is no initiative in a game until an effect instructs a
-  -- player to take the initiative", and CR 727.2's third ability: "whenever a
-  -- player takes the initiative, that player ventures into Undercity".
-  Spec.it s "CR 727.1/727.2 Aarakocra Sneak's entry gives its controller the initiative, and taking it ventures her into Undercity" $ do
-    island <- S.printingOf s registry "Island"
-    piker <- S.printingOf s registry "Goblin Piker"
-    undercity <- S.printingOf s registry "Undercity"
-    sneak <- S.printingOf s registry "Aarakocra Sneak"
-    let (_, _, base) = board island piker undercity
-        (_, gs) = S.entersWithTrigger sneak S.alice base
-        after = resolveAll answering gs
-    Spec.assertEqWith s "no initiative before the Sneak's entry trigger resolved" (GameState.initiative gs) Nothing
-    -- CR 309.4c: Undercity's topmost room, Secret Entrance, searched a basic land
-    -- into alice's hand. The room ability is what the venture is READ through: a
-    -- take that ventured nobody leaves the hand where it was.
-    Spec.assertEqWith s "Secret Entrance put a basic land into alice's hand" (S.handSize S.alice after) (S.handSize S.alice gs + 1)
-    Spec.assertEqWith s "CR 727.1 alice has the initiative" (GameState.initiative after) (Just S.alice)
-    Spec.assertEqWith s "CR 701.49d she entered Undercity and no other dungeon" (dungeonNamesOf S.alice after) ["\"Undercity\""]
-    Spec.assertEqWith s "CR 309.4a with her marker on the topmost room" (markerOf S.alice after) (Just RoomIndex.topmost)
-    Spec.assertEqWith s "CR 727.1 exactly one take was recorded, naming her" (takings after) [S.alice]
-    Spec.assertEqWith s "and neither opponent ventured" (dungeonNamesOf S.bob after, dungeonNamesOf S.carol after) ([], [])
-    Spec.assertEqWith s "the stack is empty, so nothing is still pending" (TurnRegisters.stack (GameState.turn after)) []
-
-  -- CR 727.2, first ability: "at the beginning of the upkeep of the player who
-  -- has the initiative, that player ventures into Undercity."
-  --
-  -- ONE board, two readings: the upkeep of alice's turn against the upkeep of
-  -- bob's. alice holds the initiative and is already in Undercity on both, so the
-  -- only difference is whose upkeep began -- an implementation reading "the
-  -- beginning of every upkeep" would advance her marker on both.
-  Spec.it s "CR 727.2 the holder's own upkeep ventures her again, and an opponent's upkeep does not" $ do
-    island <- S.printingOf s registry "Island"
-    piker <- S.printingOf s registry "Goblin Piker"
-    undercity <- S.printingOf s registry "Undercity"
-    sneak <- S.printingOf s registry "Aarakocra Sneak"
-    let (_, _, base) = board island piker undercity
-        (_, entering) = S.entersWithTrigger sneak S.alice base
-        inUndercity = resolveAll answering entering
-        upkeepOf pid = resolveAll answering (S.withEvents [GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Upkeep) pid)] inUndercity)
-        hers = upkeepOf S.alice
-        his = upkeepOf S.bob
-    Spec.assertEqWith s "she is in Undercity on the topmost room before either upkeep" (markerOf S.alice inUndercity) (Just RoomIndex.topmost)
-    -- CR 309.4c/701.49b: the marker followed an arrow out of Secret Entrance, so
-    -- the upkeep really ventured. S.identityAnswer takes the first arrow, which is
-    -- Forge, the room after the topmost.
-    Spec.assertEqWith s "her own upkeep advanced the marker one room" (markerOf S.alice hers) (Just (RoomIndex.MkRoomIndex 1))
-    Spec.assertEqWith s "where bob's upkeep left it on the topmost room" (markerOf S.alice his) (Just RoomIndex.topmost)
-    Spec.assertEqWith s "and neither upkeep moved the designation" (GameState.initiative hers, GameState.initiative his) (Just S.alice, Just S.alice)
-    Spec.assertEqWith s "no second dungeon was entered on either" (dungeonNamesOf S.alice hers, dungeonNamesOf S.alice his) (["\"Undercity\""], ["\"Undercity\""])
-    Spec.assertEqWith s "and bob, whose upkeep it was, ventured into nothing" (dungeonNamesOf S.bob his) []
-
-  -- CR 727.2, second ability: "whenever one or more creatures a player controls
-  -- deal combat damage to the player who has the initiative, the controller of
-  -- those creatures takes the initiative" -- which CR 727.2's third ability then
-  -- ventures.
-  --
-  -- Three seats, so "that player" and "an opponent" cannot collapse: carol's Piker
-  -- deals no damage and carol must be untouched throughout.
-  Spec.it s "CR 727.2 an opponent's creature connecting with the holder takes the initiative and ventures him" $ do
-    island <- S.printingOf s registry "Island"
-    piker <- S.printingOf s registry "Goblin Piker"
-    undercity <- S.printingOf s registry "Undercity"
-    sneak <- S.printingOf s registry "Aarakocra Sneak"
-    let (bobs, _, base) = board island piker undercity
-        (_, entering) = S.entersWithTrigger sneak S.alice base
-        hers = resolveAll answering entering
-        after = resolveAll answering (S.withEvents [combatDamageTo S.alice bobs] hers)
-    Spec.assertEqWith s "alice held the initiative before the damage" (GameState.initiative hers) (Just S.alice)
-    -- CR 701.49a: bob owned no dungeon in the command zone, so his venture ENTERED
-    -- Undercity -- the gameplay-level reading of "that player ventures".
-    Spec.assertEqWith s "CR 701.49d bob entered Undercity" (dungeonNamesOf S.bob after) ["\"Undercity\""]
-    Spec.assertEqWith s "CR 727.3 bob has the initiative, and alice no longer does" (GameState.initiative after) (Just S.bob)
-    -- S.withEvents rewrites the log, so alice's own take is not in it: what this
-    -- reads is the takes since the damage, which is bob's and nothing else.
-    Spec.assertEqWith s "CR 727.2 one take was recorded since the damage, naming bob" (takings after) [S.bob]
-    Spec.assertEqWith s "alice's own marker did not move" (markerOf S.alice after) (Just RoomIndex.topmost)
-    Spec.assertEqWith s "and carol, whose Piker dealt nothing, ventured into no dungeon" (dungeonNamesOf S.carol after) []
-    Spec.assertEqWith s "the stack is empty, so nothing is still pending" (TurnRegisters.stack (GameState.turn after)) []
-
-  -- CR 727.2's "one or more creatures a player controls": TWO of bob's creatures
-  -- connecting in one combat damage step is ONE trigger, so bob takes the
-  -- initiative once and ventures once.
-  --
-  -- The paired control is the case above, whose board differs in exactly one
-  -- thing: how many of bob's creatures dealt the damage. A per-damager reading
-  -- gives bob two takes, and CR 727.5 makes the second one venture him again --
-  -- so the marker, not just the count, tells the two apart. The same two
-  -- damage events in two groups -- two damage steps -- are two trigger events
-  -- (CR 603.2c), which is the batch's other edge.
-  Spec.it s "CR 727.2 two of one player's creatures connecting is one take and one venture" $ do
-    island <- S.printingOf s registry "Island"
-    piker <- S.printingOf s registry "Goblin Piker"
-    undercity <- S.printingOf s registry "Undercity"
-    sneak <- S.printingOf s registry "Aarakocra Sneak"
-    let (bobs, _, base) = board island piker undercity
-        (second, withSecond) = S.addPermanent piker S.bob base
-        (_, entering) = S.entersWithTrigger sneak S.alice withSecond
-        hers = resolveAll answering entering
-        after = resolveAll answering (S.withGroupedEvents [[combatDamageTo S.alice bobs, combatDamageTo S.alice second]] hers)
-    Spec.assertEqWith s "bob's marker is on the topmost room, so he ventured exactly once" (markerOf S.bob after) (Just RoomIndex.topmost)
-    -- ONE, where a per-damager reading records two: the fixture rewrote the log
-    -- before the damage, so every entry here is the damage's doing.
-    Spec.assertEqWith s "CR 727.2 exactly one take was recorded for bob's two creatures" (takings after) [S.bob]
-    Spec.assertEqWith s "and he holds the initiative" (GameState.initiative after) (Just S.bob)
-    let apart = resolveAll answering (S.withEvents [combatDamageTo S.alice bobs, combatDamageTo S.alice second] hers)
-    Spec.assertEqWith s "CR 603.2c the same damage in two groups is two takes" (takings apart) [S.bob, S.bob]
-
   -- CR 727.2 makes the hand-off "controlled by the player who had the initiative
   -- at the time the abilities triggered", so when the damage that triggers it
   -- also kills the holder, CR 800.4d keeps it off the stack and CR 727.4 alone
@@ -322,60 +217,3 @@ spec s registry = Spec.describe s "Initiative" $ do
     -- holder, so only bob's take is recorded and carol ventures into nothing.
     Spec.assertEqWith s "CR 727.2 fused into one batch it is bob's take alone" (takings fused) [S.bob]
     Spec.assertEqWith s "and carol, who hit a bob without the initiative, ventured into nothing" (dungeonNamesOf S.carol fused) []
-
-  -- CR 727.5: "if the player who currently has the initiative is instructed to
-  -- take the initiative, this causes the last triggered ability in 727.2 to
-  -- trigger but does not create a second initiative designation."
-  Spec.it s "CR 727.5 the holder taking it again ventures her again and creates no second designation" $ do
-    island <- S.printingOf s registry "Island"
-    piker <- S.printingOf s registry "Goblin Piker"
-    undercity <- S.printingOf s registry "Undercity"
-    sneak <- S.printingOf s registry "Aarakocra Sneak"
-    let (_, _, base) = board island piker undercity
-        (_, entering) = S.entersWithTrigger sneak S.alice base
-        hers = resolveAll answering entering
-        (_, again) = S.entersWithTrigger sneak S.alice hers
-        after = resolveAll answering again
-    Spec.assertEqWith s "she was in Undercity on the topmost room before the second Sneak" (markerOf S.alice hers) (Just RoomIndex.topmost)
-    -- CR 727.5's first half, read at gameplay level: the re-take ventured her, so
-    -- the marker followed an arrow. An implementation reading Monarch.crown's
-    -- "already the monarch does not become the monarch" here would leave it.
-    Spec.assertEqWith s "the re-take ventured her one room on" (markerOf S.alice after) (Just (RoomIndex.MkRoomIndex 1))
-    -- CR 727.5's second half: ONE designation. A list rather than a Bool, because
-    -- "is there a second dungeon?" is the question a second designation's venture
-    -- would answer differently.
-    Spec.assertEqWith s "and one dungeon card, so no second designation ventured separately" (dungeonNamesOf S.alice after) ["\"Undercity\""]
-    Spec.assertEqWith s "she still has the initiative" (GameState.initiative after) (Just S.alice)
-    -- S.entersWithTrigger rewrites the log, so this is the SECOND Sneak's take
-    -- alone -- the first is proved by `hers` above having put her in Undercity.
-    Spec.assertEqWith s "and the re-take was recorded, naming her" (takings after) [S.alice]
-
-  -- CR 727.4: "if the player who has the initiative leaves the game, the active
-  -- player takes the initiative at the same time that player leaves the game."
-  Spec.it s "CR 727.4 the holder departs on someone else's turn: the active player takes it" $ do
-    island <- S.printingOf s registry "Island"
-    piker <- S.printingOf s registry "Goblin Piker"
-    undercity <- S.printingOf s registry "Undercity"
-    let (_, _, base) = board island piker undercity
-        held = S.withInitiative S.bob base
-        gone = S.departs Departure.Type.Conceded S.bob held
-        settled = resolveAll answering gone
-    Spec.assertEqWith s "alice is the active player on this board" (TurnRegisters.activePlayer (GameState.turn held)) S.alice
-    -- CR 727.2's third ability fires off the reassignment's own take, which is
-    -- what makes the hand-off a TAKE rather than a field write: alice ventures.
-    Spec.assertEqWith s "CR 701.49d so alice, having taken it, entered Undercity" (dungeonNamesOf S.alice settled) ["\"Undercity\""]
-    Spec.assertEqWith s "CR 727.4 alice has the initiative" (GameState.initiative gone) (Just S.alice)
-    Spec.assertEqWith s "and exactly one take was recorded, naming her" (takings gone) [S.alice]
-
-  -- CR 727.4's second sentence: "if the active player is leaving the game or if
-  -- there is no active player, the next player in turn order takes the
-  -- initiative."
-  Spec.it s "CR 727.4 the holder departs on their own turn: the next seat in turn order takes it" $ do
-    island <- S.printingOf s registry "Island"
-    piker <- S.printingOf s registry "Goblin Piker"
-    undercity <- S.printingOf s registry "Undercity"
-    let (_, _, base) = board island piker undercity
-        held = S.withInitiative S.alice base
-        gone = S.departs Departure.Type.Conceded S.alice held
-    Spec.assertEqWith s "bob, the seat after alice's" (GameState.initiative gone) (Just S.bob)
-    Spec.assertEqWith s "and the take names him, so the walk's branch records too" (takings gone) [S.bob]

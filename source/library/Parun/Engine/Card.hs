@@ -914,8 +914,8 @@ castableFaces card = case Card.layout card of
 -- WITH FUSE IS IN A PLAYER'S HAND" -- so a caller that has the zone is what
 -- offers it. Both roads to a cast do: Parun.Engine.Cast.castableSpells for the
 -- ordinary action, and Parun.Engine.Resolve.Effect.offerCast for a permission an
--- effect grants (Parun.InvestigateSpec's "CR 702.102a an offered cast from a hand
--- offers the fused spell beside both halves").
+-- effect grants (the scenario
+-- data/scenarios/investigate/cr-702-102a-an-offered-cast-from-a-hand-offers-the-fused-spell-beside-both-halves.json).
 --
 -- Built on `combined`, which is CR 702.102b read rather than restated: "a fused
 -- split spell has the combined characteristics of its two halves. (See rule
@@ -1055,8 +1055,8 @@ mergeDisjointModes l r =
 -- Parun.Engine.Cost.candidateCostsFor REPLACES the zone's candidates with it. CR
 -- 118.9a allows a spell one alternative cost, so an effect offering a cast under
 -- an alternative of its own cannot reach this face at all;
--- Parun.Engine.Resolve.Effect.offerCast drops it, and Parun.InvestigateSpec's "CR
--- 118.9a a free offer does not also offer the converted face" is the proof.
+-- Parun.Engine.Resolve.Effect.offerCast drops it, and the scenario
+-- data/scenarios/investigate/cr-118-9a-a-free-offer-does-not-also-offer-the-converted-face.json is the proof.
 convertedFace :: Card.Card -> Maybe (Face.Face Card.Card)
 convertedFace card = convertedFaceGiven (Face.keywordSet (frontFace card)) card
 
@@ -1404,8 +1404,8 @@ enteringFace card shown = case Card.layout card of
   -- Both of that rule's wordings reach it: "transformed", which CR 310.12b's
   -- defeated Siege reaches (Parun.BattleSpec's "she may then cast it TRANSFORMED
   -- and FREE" is the proof), and "converted", which CR 702.162a's more than meets
-  -- the eye reaches (Parun.TransformSpec's "CR 702.162a / 712.8a Ratchet cast
-  -- converted costs {1}{W} and arrives with its back face up" is the proof).
+  -- the eye reaches (data/scenarios/transform/cr-702-162a-712-8a-ratchet-cast-converted-costs-1-w-and-arrives-with-its-back-face-up.json
+  -- is the proof).
   Layout.Transforming -> shown
   -- The arm CR 712.10 is written for in this pool: CR 712.8b let the caster
   -- choose either face, so the face that was up on the stack is genuinely a

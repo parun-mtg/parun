@@ -1,0 +1,57 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Selhoff Entomber",
+            "label": "entomber",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Mountain"
+          },
+          {
+            "card": "Jace Beleren",
+            "label": "subject"
+          }
+        ],
+        "library": [
+          {
+            "card": "Mountain"
+          },
+          {
+            "card": "Mountain"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 113.6c an ordinary planeswalker card in a hand is no creature card: Selhoff Entomber's discard cost cannot be paid",
+  "note": "The control: Jace Beleren in Grist's slot, so the hand holds no creature card and Entomber's ability is not offered.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "PlayLand Mountain"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

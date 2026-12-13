@@ -1,0 +1,87 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Bloodletter of Aclazotz",
+            "ready": true
+          },
+          {
+            "card": "Mirror Universe",
+            "label": "mu",
+            "ready": true
+          }
+        ],
+        "life": 30,
+        "name": "alice"
+      },
+      {
+        "life": 20,
+        "name": "bob"
+      },
+      {
+        "life": 13,
+        "name": "carol"
+      }
+    ],
+    "step": "Upkeep"
+  },
+  "description": "CR 701.12c alice's own side of an exchange is a loss of 10 that her Bloodletter does not resize (CR 109.5: she is not her own opponent), so she ends at 20 and bob gains 10 to 30",
+  "note": "The mirror of cr-701-12c-an-exchange-s-lowered-side-is-a-life-loss-the-row-resizes, with alice above bob.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$mu",
+          "targets": [
+            "$bob"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 30,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 20,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 13,
+          "player": "carol"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}

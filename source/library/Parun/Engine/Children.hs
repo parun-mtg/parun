@@ -1522,7 +1522,7 @@ effectChildren c effect = case effect of
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds across) -> fmap Effect.RepeatIf (RepeatIf.MkRepeatIf <$> traverse (onEffect c) process <*> onCondition c condition <*> traverse (onEffect c) ifHolds <*> traverseSet (onSlot c) across)
   Effect.Heal ref -> fmap Effect.Heal (onObjectRef c ref)
   Effect.ChooseNewTargets ref -> fmap Effect.ChooseNewTargets (onObjectRef c ref)
-  Effect.ChangeTargets (ChangeTargets.MkChangeTargets objects count onto) -> fmap Effect.ChangeTargets (ChangeTargets.MkChangeTargets <$> onObjectRef c objects <*> pure count <*> traverse (recipientRefChildren c) onto)
+  Effect.ChangeTargets (ChangeTargets.MkChangeTargets objects count onto selection) -> fmap Effect.ChangeTargets (ChangeTargets.MkChangeTargets <$> onObjectRef c objects <*> pure count <*> traverse (recipientRefChildren c) onto <*> pure selection)
 
 -- | A damage clause's children: its recipients and its amount (CR 120.1).
 damagePartChildren :: (Applicative f) => EffectChildren card ability f -> DamagePart.DamagePart -> f DamagePart.DamagePart
@@ -1846,6 +1846,7 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.SpellCast (SpellCast.MkSpellCast spell turn zone ordinal phase copies while_) ->
     fmap TriggerCondition.SpellCast (SpellCast.MkSpellCast <$> actingChildren c spell <*> triggerTurn c turn <*> pure zone <*> traverse (triggerOrdinal c HistoryRead.Casts) ordinal <*> pure phase <*> pure copies <*> traverse (triggerState c) while_)
   TriggerCondition.AbilityActivated filter_ -> fmap TriggerCondition.AbilityActivated (triggerFilter c filter_)
+  TriggerCondition.PutOntoStack filter_ -> fmap TriggerCondition.PutOntoStack (triggerFilter c filter_)
   TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger subject relation kinds batching zones frequency sourceKeyword sourceFilter) ->
     fmap
       (\renamed frequency' sourceFilter' -> TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger renamed relation kinds batching zones frequency' sourceKeyword sourceFilter'))
@@ -3648,7 +3649,7 @@ objectRefChildren c ref = case ref of
   ObjectRef.EachCardInYourHand -> pure ref
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone hidden zoneScope filter_) -> fmap ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone hidden <$> refZones c zoneScope <*> traverse (refFilter c) filter_)
   ObjectRef.EachCard filter_ -> ObjectRef.EachCard <$> refFilter c filter_
-  ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile pile filter_) -> fmap ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile pile <$> traverse (refFilter c) filter_)
+  ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile pile filter_ top) -> fmap ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile pile <$> traverse (refFilter c) filter_ <*> pure top)
   ObjectRef.EachCardEncodedOnSource filter_ -> ObjectRef.EachCardEncodedOnSource <$> traverse (refFilter c) filter_
   ObjectRef.EachSpell filter_ -> ObjectRef.EachSpell <$> refFilter c filter_
   ObjectRef.EachAbility filter_ -> ObjectRef.EachAbility <$> refFilter c filter_
@@ -4334,9 +4335,10 @@ traverseCounters c =
     . Map.toList
 
 -- | An entry's riders (CR 614.1c). Whether it enters tapped, transformed or
--- flipped, exiled face down or noted are left as they are.
+-- flipped, exiled face down, noted or admitting an instant or sorcery are left
+-- as they are.
 entryRidersChildren :: (Applicative f) => CopyChildren ability effect f -> EntryRiders.EntryRiders Quantity.Quantity ability -> f (EntryRiders.EntryRiders Quantity.Quantity ability)
-entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking transformed counters under exiledFaceDown attachedTo faceDown flipped noted characteristics) =
+entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking transformed counters under exiledFaceDown attachedTo faceDown flipped noted characteristics admitsInstantOrSorcery) =
   let -- Kind and gate (CR 614.12) alike; traverseCounters' merge on collision.
       traverseEntryCounters =
         fmap (Map.fromListWith (\greater lesser -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus lesser greater))))
@@ -4365,6 +4367,7 @@ entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking trans
         <*> pure flipped
         <*> pure noted
         <*> traverse (copyModification c) characteristics
+        <*> pure admitsInstantOrSorcery
 
 -- | Whose control an entry is under (CR 110.2a): the instructed player, by the
 -- walk's player visit. An owner is left as it is.

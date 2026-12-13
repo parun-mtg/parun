@@ -474,6 +474,12 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
       TriggerCondition.codec
       (TriggerCondition.AbilityActivated (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))
       " {\"type\":\"AbilityActivated\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}} "
+  Spec.it s "PutOntoStack round-trips its payload" $
+    Common.assertCodec
+      s
+      TriggerCondition.codec
+      (TriggerCondition.PutOntoStack Filter.HasSingleTarget)
+      " {\"type\":\"PutOntoStack\",\"value\":{\"type\":\"HasSingleTarget\"}} "
   -- CR 709.5h. The payload is the DOOR's own name (CR 709.4a), which is what
   -- separates two unlock triggers printed on one Room.
   Spec.it s "SelfHalfUnlocked round-trips its door" $

@@ -1,0 +1,301 @@
+{
+  "description": "CR 510.1e an assignment asked again is offered what a later attacker announced",
+  "note": "alice's Panglacial Wurm (9/5 trample) and Llanowar Elves (1/1) attack. bob's Palace Guard blocks both and his Shield Bearer (banding) blocks the Wurm, so bob divides the Wurm's damage (CR 702.22j). The Elves' forced 1 on the Guard is announced after the Wurm's first answer. bob's first division, all 9 to himself, is no division (CR 702.19b: lethal damage to the blockers first) and is asked again (CR 510.1e), now offered the Elves' 1 as paid on the Guard, which the first offer did not show. 3 + 3 + 3 then pays the Guard's remaining 3, the Bearer's 3 and bob's 3: bob goes 20 to 17.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Panglacial Wurm",
+            "label": "wurm",
+            "ready": true
+          },
+          {
+            "card": "Llanowar Elves",
+            "label": "elves",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Palace Guard",
+            "label": "guard"
+          },
+          {
+            "card": "Shield Bearer",
+            "label": "bearer"
+          }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "DeclareAttackers"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "$wurm",
+          "$elves"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "bob",
+      "do": {
+        "Block": {
+          "$guard": [
+            "$wurm",
+            "$elves"
+          ],
+          "$bearer": [
+            "$wurm"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "AssignCombatDamage",
+            "offer": {
+              "source": "$wurm",
+              "lethal": [
+                [
+                  [
+                    "Creature",
+                    "$guard"
+                  ],
+                  4
+                ],
+                [
+                  [
+                    "Creature",
+                    "$bearer"
+                  ],
+                  3
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "paid": [],
+              "hint": [
+                [
+                  [
+                    "Creature",
+                    "$guard"
+                  ],
+                  4
+                ],
+                [
+                  [
+                    "Creature",
+                    "$bearer"
+                  ],
+                  3
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "total": 9
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "bob",
+      "source": "$wurm",
+      "refuse": {
+        "AssignDamage": {
+          "$guard": 0,
+          "$bearer": 0,
+          "$bob": 9
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "AssignCombatDamage",
+            "offer": {
+              "source": "$wurm",
+              "lethal": [
+                [
+                  [
+                    "Creature",
+                    "$guard"
+                  ],
+                  4
+                ],
+                [
+                  [
+                    "Creature",
+                    "$bearer"
+                  ],
+                  3
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "paid": [
+                [
+                  [
+                    "Creature",
+                    "$guard"
+                  ],
+                  1
+                ]
+              ],
+              "hint": [
+                [
+                  [
+                    "Creature",
+                    "$guard"
+                  ],
+                  4
+                ],
+                [
+                  [
+                    "Creature",
+                    "$bearer"
+                  ],
+                  3
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
+              "total": 9
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "bob",
+      "source": "$wurm",
+      "do": {
+        "AssignDamage": {
+          "$guard": 3,
+          "$bearer": 3,
+          "$bob": 3
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "AssignCombatDamage",
+            "offer": {
+              "source": "$guard",
+              "lethal": [
+                [
+                  [
+                    "Creature",
+                    "$wurm"
+                  ],
+                  0
+                ],
+                [
+                  [
+                    "Creature",
+                    "$elves"
+                  ],
+                  0
+                ]
+              ],
+              "paid": [],
+              "hint": [
+                [
+                  [
+                    "Creature",
+                    "$wurm"
+                  ],
+                  5
+                ],
+                [
+                  [
+                    "Creature",
+                    "$elves"
+                  ],
+                  1
+                ]
+              ],
+              "total": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "CombatDamage",
+      "player": "bob",
+      "source": "$guard",
+      "do": {
+        "AssignDamage": {
+          "$elves": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "EndOfCombat",
+      "player": "alice",
+      "check": {
+        "Life": {
+          "player": "bob",
+          "life": 17
+        }
+      }
+    }
+  ]
+}

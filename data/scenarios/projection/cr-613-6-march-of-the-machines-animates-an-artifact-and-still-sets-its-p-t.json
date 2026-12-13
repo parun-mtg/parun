@@ -1,0 +1,53 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Bonesplitter",
+            "label": "splitter"
+          },
+          {
+            "card": "March of the Machines"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.6: March of the Machines animates an artifact AND still sets its P/T",
+  "note": "March's affected set is each noncreature artifact and its own layer 4 part makes them creatures; CR 613.6 keeps the set for its layer 7b part, so Bonesplitter is a 1/1 (its mana value) rather than a 0/0 buried by CR 704.5f.",
+  "timeline": [
+    {
+      "check": {
+        "Types": {
+          "object": "$splitter",
+          "types": [
+            "Artifact",
+            "Creature"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$splitter",
+          "power": 1,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

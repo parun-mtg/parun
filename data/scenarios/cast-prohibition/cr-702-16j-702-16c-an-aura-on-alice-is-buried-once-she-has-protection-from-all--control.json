@@ -1,0 +1,78 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "a1"
+          },
+          {
+            "card": "Plains",
+            "label": "a2"
+          },
+          {
+            "card": "The Stasis Coffin",
+            "label": "coffin"
+          }
+        ],
+        "library": [
+          {
+            "card": "Swamp"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "attached": "alice",
+            "card": "Curse of Vitality",
+            "label": "aura"
+          }
+        ],
+        "library": [
+          {
+            "card": "Swamp"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.16j / 702.16c an Aura already enchanting alice is buried once she gains protection from everything (control: the ability is not activated)",
+  "final": [
+    {
+      "View": {
+        "is": "alice",
+        "object": "$aura",
+        "of": "AttachedTo"
+      }
+    },
+    {
+      "Count": {
+        "card": "Curse of Vitality",
+        "count": 0,
+        "player": "bob",
+        "zone": "Graveyard"
+      }
+    }
+  ],
+  "note": "The control: the Coffin is not activated and the Curse stays on alice.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": "alice",
+          "object": "$aura",
+          "of": "AttachedTo"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

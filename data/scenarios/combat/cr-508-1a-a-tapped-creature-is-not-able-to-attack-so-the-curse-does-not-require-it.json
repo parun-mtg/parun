@@ -1,0 +1,52 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true,
+            "tapped": true
+          },
+          {
+            "attached": "alice",
+            "card": "Curse of the Nightly Hunt",
+            "label": "curse"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 508.1a a tapped creature is not able to attack, so the Curse does not require it",
+  "note": "The Piker is tapped, so CR 508.1a never offers it and the requirement 'if able' (CR 508.1d) has nothing to bind; declining is legal. curse-forces-attack is the untapped control.",
+  "timeline": [
+    {
+      "check": {
+        "Attackers": {
+          "attackers": {}
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 20,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}

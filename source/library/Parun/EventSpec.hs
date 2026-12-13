@@ -7,7 +7,6 @@ module Parun.EventSpec where
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
@@ -17,7 +16,6 @@ import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Delayed as Event
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Mint as Event
-import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mint as Mint
@@ -36,13 +34,11 @@ import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.DamageTrigger as DamageTrigger
 import qualified Parun.Types.Departure as Departure.Type
-import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Printing as Printing
@@ -50,7 +46,6 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
-import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -71,44 +66,8 @@ counteringsOf gs =
         _ -> Nothing
    in Maybe.mapMaybe counteringOf (S.eventsOf gs)
 
--- CR 513.1 / 603.7b: hand the board its end step, so a delayed ability armed
--- "at the beginning of the next end step" has its trigger event. The three
--- helpers below are kept local because the Protean Hydra cases are this
--- module's only users.
-beginEndStep :: GameState.GameState -> GameState.GameState
-beginEndStep gs =
-  let endStep = Phase.Ending EndingStep.EndStep
-   in Event.recordEvent
-        (GameEvent.StepBegan (StepBegan.MkStepBegan endStep S.alice))
-        ( gs
-            { GameState.turn =
-                (GameState.turn gs)
-                  { TurnRegisters.phase = endStep
-                  }
-            }
-        )
-
--- CR 117.5: state-based actions, then the trigger scan -- the pass that performs
--- rule 704.5q's annihilation and puts what it triggers on the stack.
-settle :: GameState.GameState -> GameState.GameState
-settle gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
-
-settleAndResolve :: GameState.GameState -> GameState.GameState
-settleAndResolve gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
-
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Event" $ do
-  Spec.it s "CR 614: with Rest in Peace out, a creature sent to the graveyard is exiled" $ do
-    restInPeace <- S.printingOf s registry "Rest in Peace"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (_, g0) = S.addPermanent restInPeace S.alice (Setup.emptyGame S.bothPlayers)
-        (theCreature, g1) = S.addPermanent piker S.bob g0
-        after = S.runPure S.identityAnswer g1 (Event.changeZone Settle.none theCreature Zone.Graveyard)
-        inExile = Set.size (GameState.exile after)
-        gyCount = length (Game.zoneMembers Zone.Graveyard S.bob after)
-    Spec.assertEqWith s "exiled, not in graveyard" gyCount 0
-    Spec.assertEqWith s "one object in exile" inExile 1
-
   Spec.it s "CR 603.2g: the emitted event records the RESOLVED destination (exile)" $ do
     restInPeace <- S.printingOf s registry "Rest in Peace"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -124,22 +83,6 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
     let (theCreature, g1) = S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers)
         after = S.runPure S.identityAnswer g1 (Event.changeZone Settle.none theCreature Zone.Graveyard)
     Spec.assertEq s (length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
-
-  Spec.it s "CR 608.2n: a resolving spell is exiled from the stack under Rest in Peace" $ do
-    restInPeace <- S.printingOf s registry "Rest in Peace"
-    lightningBolt <- S.printingOf s registry "Lightning Bolt"
-    let (_, g0) = S.addPermanent restInPeace S.alice (Setup.emptyGame S.bothPlayers)
-        (bolt, g1) = S.addLibraryCard lightningBolt S.bob g0
-        onStack =
-          g1
-            { GameState.turn =
-                (GameState.turn g1)
-                  { TurnRegisters.stack = bolt : TurnRegisters.stack (GameState.turn g1)
-                  },
-              GameState.objects = Map.adjust (\o -> o {Object.zone = Zone.Stack}) bolt (GameState.objects g1)
-            }
-        after = S.runPure S.identityAnswer onStack (Event.changeZone Settle.none bolt Zone.Graveyard)
-    Spec.assertEqWith s "spell exiled, graveyard empty" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 0
 
   Spec.it s "CR 701.6a Event.counter Settle.none puts a countered spell into its owner's graveyard" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -174,15 +117,6 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
     -- gate must record nothing at all -- which is what keeps Baral, Chief of
     -- Compliance silent in Parun.TriggerSpec's composition case.
     Spec.assertEqWith s "and no countering event was recorded" (counteringsOf after) []
-
-  Spec.it s "CR 614 a countered spell is exiled under Rest in Peace" $ do
-    restInPeace <- S.printingOf s registry "Rest in Peace"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (_, g0) = S.addPermanent restInPeace S.alice (Setup.emptyGame S.bothPlayers)
-        (spellId, onStack) = S.spellOnStack piker S.bob g0
-        after = S.runPure S.identityAnswer onStack (Event.counter Settle.none S.noSource S.alice spellId)
-    Spec.assertEqWith s "not in the graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 0
-    Spec.assertEqWith s "exiled instead" (length (Game.zoneMembers Zone.Exile S.bob after)) 1
 
   -- CR 800.4b, sentence 2: "If a token would be created under the control of
   -- a player who has left the game, no token is created." NOT "is created and
@@ -307,20 +241,6 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
           (fmap ZoneChange.to (S.zoneChangesOf after))
           [Zone.Battlefield]
       _ -> Spec.assertFailure s "expected exactly one token"
-
-  Spec.it s "CR 614 + 704.5d a token dies under Rest in Peace: exiled, then ceases" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    restInPeace <- S.printingOf s registry "Rest in Peace"
-    let base = Setup.emptyGame S.bothPlayers
-        goblinCard = Printing.card piker
-        (_, withRip) = S.addPermanent restInPeace S.bob base
-        (tokId, gs) = S.addToken goblinCard S.alice withRip
-        -- Kill the token: route it to the graveyard; RiP redirects to exile.
-        dying = S.runPure S.identityAnswer gs (Event.changeZone Settle.none tokId Zone.Graveyard)
-        settled = S.settleSba dying
-    Spec.assertEqWith s "the token never entered a graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice dying)) 0
-    Spec.assertEqWith s "it was redirected to exile" (length (Game.zoneMembers Zone.Exile S.alice dying)) 1
-    Spec.assertEqWith s "after the SBA it has ceased to exist (gone from exile)" (length (Game.zoneMembers Zone.Exile S.alice settled)) 0
 
   -- CR 614.1a: Anafenza, the Foremost -- "If a nontoken creature an opponent
   -- owns would die or a creature card not on the battlefield would be put into
@@ -465,64 +385,6 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
     -- Net P/T unchanged by annihilation: base 2/1 + net +1/+1 = 3/2.
     Spec.assertEqWith s "power still 3" (Projection.powerOf oid after) (Just 3)
     Spec.assertEqWith s "toughness still 2" (Projection.toughnessOf oid after) (Just 2)
-
-  -- CR 704.5q / 122.3's annihilation is a REMOVAL -- rule 122.3 uses the word --
-  -- so it records a GameEvent.CountersRemoved like every other removal, and a
-  -- card watching counters come off sees it (see #900). Protean Hydra {X}{G}
-  -- Creature -- Hydra, printed 0/0, is the pool's reader: "whenever a +1/+1 counter is
-  -- removed from this creature, put two +1/+1 counters on it at the beginning of
-  -- the next end step."
-  --
-  -- The assertion is the CARD's, never the log's: what the delayed ability puts
-  -- back is what proves the event reached a trigger, where an assertion over
-  -- TurnRegisters.events would pass off an event nothing reads.
-  --
-  -- Every board here leaves +1/+1 counters BEHIND after the annihilation, so the
-  -- Hydra survives its own state-based check and the end step can be reached.
-  Spec.it s "CR 704.5q the annihilated pair fires Protean Hydra's removal trigger, and two counters come back at the end step" $ do
-    forest <- S.printingOf s registry "Forest"
-    hydra <- S.printingOf s registry "Protean Hydra"
-    let (oid, gs0) = S.addPermanent hydra S.alice (S.landsInPlay forest 0)
-        gs1 = S.addCounter CounterKind.MinusOneMinusOne 1 oid (S.addCounter CounterKind.PlusOnePlusOne 2 oid gs0)
-        armed = settleAndResolve (settle gs1)
-        after = settleAndResolve (settle (beginEndStep armed))
-    Spec.assertEqWith s "the end step put two back: 2 - 1 annihilated, then + 2" (S.counterOf CounterKind.PlusOnePlusOne oid after) 3
-    Spec.assertEqWith s "one delayed ability was armed by the removal" (Seq.length (StoredEffects.delayedTriggers (GameState.stored armed))) 1
-    Spec.assertEqWith s "CR 704.5q took the -1/-1 counter with it" (S.counterOf CounterKind.MinusOneMinusOne oid after) 0
-
-  -- The control for the case above, one board differing in exactly one thing: no
-  -- -1/-1 counter, so rule 704.5q annihilates nothing and there is no removal to
-  -- watch. Same card, same +1/+1 count, same two settles.
-  Spec.it s "CR 704.5q with nothing to annihilate, Protean Hydra's trigger does not fire" $ do
-    forest <- S.printingOf s registry "Forest"
-    hydra <- S.printingOf s registry "Protean Hydra"
-    let (oid, gs0) = S.addPermanent hydra S.alice (S.landsInPlay forest 0)
-        gs1 = S.addCounter CounterKind.PlusOnePlusOne 2 oid gs0
-        armed = settleAndResolve (settle gs1)
-        after = settleAndResolve (settle (beginEndStep armed))
-    Spec.assertEqWith s "the two it was given are the two it has" (S.counterOf CounterKind.PlusOnePlusOne oid after) 2
-    Spec.assertEqWith s "nothing was armed" (Seq.length (StoredEffects.delayedTriggers (GameState.stored armed))) 0
-
-  -- CR 704.3's simultaneity, which is the property the before/after diff in
-  -- Parun.Engine.Sba exists to keep: FOUR +1/+1 counters against two -1/-1
-  -- counters annihilate TWO pairs in one check, so two +1/+1 counters came off in
-  -- ONE removal. "Whenever A +1/+1 counter is removed" is CR 603.2c's second
-  -- sentence -- that one event holds two occurrences -- so the Hydra triggers
-  -- twice (its ruling: "If multiple +1/+1 counters are removed from Protean
-  -- Hydra at once, its last ability will trigger that many times").
-  --
-  -- Every number is distinct -- four given, two annihilated, two left, six at
-  -- the end step -- so a once-per-removal reading, which ends at four, cannot
-  -- land on the right total by coincidence.
-  Spec.it s "CR 603.2c two counters annihilated in one removal trigger Protean Hydra twice" $ do
-    forest <- S.printingOf s registry "Forest"
-    hydra <- S.printingOf s registry "Protean Hydra"
-    let (oid, gs0) = S.addPermanent hydra S.alice (S.landsInPlay forest 0)
-        gs1 = S.addCounter CounterKind.MinusOneMinusOne 2 oid (S.addCounter CounterKind.PlusOnePlusOne 4 oid gs0)
-        armed = settleAndResolve (settle gs1)
-        after = settleAndResolve (settle (beginEndStep armed))
-    Spec.assertEqWith s "4 - 2 annihilated, then + 2 for each counter removed" (S.counterOf CounterKind.PlusOnePlusOne oid after) 6
-    Spec.assertEqWith s "one delayed ability per counter removed" (Seq.length (StoredEffects.delayedTriggers (GameState.stored armed))) 2
 
   Spec.it s "CR 603.2 DealsDamage matches the bearer's combat damage to a player" $ do
     let bearer = ObjectId.MkObjectId 1

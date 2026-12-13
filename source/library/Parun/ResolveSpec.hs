@@ -27,7 +27,6 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Cast as Cast
-import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Propose as Event
@@ -36,7 +35,6 @@ import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.Mint as Mint
-import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replay as Replay
@@ -65,7 +63,6 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChangeText as ChangeText
-import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
@@ -92,7 +89,6 @@ import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
-import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntryBlock as EntryBlock
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
@@ -164,10 +160,6 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TextWord as TextWord
-import qualified Parun.Types.Timestamp as Timestamp
-import qualified Parun.Types.TriggerCondition as TriggerCondition
-import qualified Parun.Types.TriggeredAbility as TriggeredAbility
-import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.WordFamily as WordFamily
@@ -286,24 +278,6 @@ targetSpec s registry = Spec.describe s "Target" $ do
         legal = Map.findWithDefault Set.empty slot (Target.legalSets StackObjectKind.Spell Nothing Nothing False Map.empty S.noSource (Map.singleton slot (TargetSlot.required Pool.Creatures (Just (Filter.Type.HasSubtype Subtype.Wall)))) gs)
     Spec.assertBool s (Set.member (Recipient.ToCreature wallId) legal) "the Wall is legal"
     Spec.assertBool s (not (Set.member (Recipient.ToCreature pikerId) legal)) "the non-Wall creature is not legal"
-  -- The same "target Wall", against a Wall that Ashaya animated into a land
-  -- and Blood Moon then set to Mountain. CR 305.7 retires the land's OLD LAND
-  -- TYPES and nothing else on the subtype axis, and its fourth sentence keeps
-  -- the card types -- so the Wall is still a creature, still a Wall, and still
-  -- a legal target. This is the gameplay-level half of Parun.ProjectionSpec's
-  -- "a Blood Moon'd creature-land keeps its creature types".
-  Spec.it s "CR 305.7 an Ashaya-animated, Blood Moon'd Wall of Stone is still a legal \"target Wall\"" $ do
-    wallOfStone <- S.printingOf s registry "Wall of Stone"
-    ashaya <- S.printingOf s registry "Ashaya, Soul of the Wild"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let (wallId, g1) = S.addPermanent wallOfStone S.alice (Setup.emptyGame S.bothPlayers)
-        (_, g2) = S.addPermanent ashaya S.alice g1
-        (_, gs) = S.addPermanent bloodMoon S.alice g2
-        slot = SlotName.MkSlotName (Text.pack "target")
-        legal = Map.findWithDefault Set.empty slot (Target.legalSets StackObjectKind.Spell Nothing Nothing False Map.empty S.noSource (Map.singleton slot (TargetSlot.required Pool.Creatures (Just (Filter.Type.HasSubtype Subtype.Wall)))) gs)
-    Spec.assertBool s (Set.member Subtype.Mountain (Projection.subtypesOf wallId gs)) "it really is a Mountain"
-    Spec.assertBool s (Projection.isCreatureOf wallId gs) "and still a creature (CR 305.7 removes no card types)"
-    Spec.assertBool s (Set.member (Recipient.ToCreature wallId) legal) "so \"target Wall\" still offers it"
   Spec.it s "CR 115.1a ArtifactTarget is the battlefield's projected artifacts" $ do
     -- boardWithCreatureArtifactLand: alice has a Piker, a Mindslaver
     -- (Legendary Artifact) and a Mountain.
@@ -323,56 +297,6 @@ targetSpec s registry = Spec.describe s "Target" $ do
         legal = Target.legalRecipients StackObjectKind.Spell (Just S.alice) mine (TargetSlot.required Pool.Creatures (Just (Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)))) gs2
     Spec.assertEqWith s "only the opponent's creature" legal (Set.singleton (Recipient.ToCreature theirs))
     Spec.assertBool s (not (Set.member (Recipient.ToCreature mine) legal)) "not the source's controller's own"
-  -- CR 115.1 / 109.5: "target OPPONENT". Until Ravenous Rats there was no
-  -- card in the pool that narrowed a PLAYER target, so Target.legalRecipients
-  -- kept every player unconditionally (#168). Three seats, so "an opponent"
-  -- is a real set rather than the only other player.
-  Spec.it s "CR 115.1 a Players pool narrowed by IsPlayer Opponent excludes the source's controller" $ do
-    ravenousRats <- S.printingOf s registry "Ravenous Rats"
-    let (src, gs) = S.addPermanent ravenousRats S.alice (Setup.emptyGame S.threePlayers)
-        theSlot = TargetSlot.required Pool.Players (Just (Filter.Type.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent)))
-        legal = Target.legalRecipients StackObjectKind.Spell (Just S.alice) src theSlot gs
-    Spec.assertEqWith
-      s
-      "exactly bob and carol, never alice"
-      legal
-      (Set.fromList [Recipient.ToPlayer S.bob, Recipient.ToPlayer S.carol])
-  -- The card itself, so the narrowing is proven through the real target slot
-  -- the JSON carries rather than one hand-built in the test.
-  Spec.it s "CR 115.1 Ravenous Rats' entry trigger may only target an opponent" $ do
-    ravenousRats <- S.printingOf s registry "Ravenous Rats"
-    let (src, gs) = S.addPermanent ravenousRats S.bob (Setup.emptyGame S.threePlayers)
-        -- The slot lives on the ENTRY TRIGGER, not the spell, so
-        -- Card.allTargetSlots (which covers the spell and the enchant slot)
-        -- is the wrong door -- read the ability the card actually prints.
-        slots = fmap (Modal.allTargetSlots . TriggeredAbility.modal) (Face.triggeredAbilities (S.combinedFace ravenousRats))
-    case concatMap Map.elems slots of
-      [theSlot] ->
-        Spec.assertEqWith
-          s
-          "bob is excluded from his own Rats' trigger"
-          (Target.legalRecipients StackObjectKind.Spell (Just S.bob) src theSlot gs)
-          (Set.fromList [Recipient.ToPlayer S.alice, Recipient.ToPlayer S.carol])
-      _ -> Spec.assertFailure s "Ravenous Rats should declare exactly one target slot"
-  -- The gameplay-level proof design.md section 4 asks for: an opcode is not
-  -- done until a card exercises it end to end. Ravenous Rats enters, its
-  -- trigger is placed and targeted from the narrowed set, and an OPPONENT
-  -- loses a card from hand -- not alice, who cast it.
-  Spec.it s "CR 115.1 Ravenous Rats' entry trigger makes an opponent discard, never its own controller" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    piker <- S.printingOf s registry "Goblin Piker"
-    ravenousRats <- S.printingOf s registry "Ravenous Rats"
-    let base0 = S.landsInPlay swamp 2
-        -- Both players hold a card, so "whose hand shrank" is a real question.
-        (_, base1) = S.addHandCard piker S.bob base0
-        (gs, spellId) = S.handOne ravenousRats base1
-        aliceBefore = S.handSize S.alice gs
-        bobBefore = S.handSize S.bob gs
-        cast = snd (Engine.runGamePure S.identityAnswer gs (S.cast S.alice spellId))
-        settled = snd (Engine.runGamePure S.identityAnswer cast Engine.priorityLoop)
-    Spec.assertEqWith s "bob discarded one" (S.handSize S.bob settled) (bobBefore - 1)
-    Spec.assertEqWith s "alice lost only the Rats she cast" (S.handSize S.alice settled) (aliceBefore - 1)
-    Spec.assertEqWith s "the Rats resolved onto the battlefield" (S.countOnBattlefieldByName (CardName.MkCardName $ Text.pack "Ravenous Rats") S.alice settled) 1
   Spec.it s "CR 806.1 at three seats a HeldBy Controller Opponent pool spans BOTH opponents' creatures" $ do
     -- Palace Jailer's second trigger targets a creature an opponent controls.
     -- At three seats that is a choice across two boards, and the engine must
@@ -466,41 +390,6 @@ targetSpec s registry = Spec.describe s "Target" $ do
       "source is its own legal target"
       (Target.legalSets StackObjectKind.Spell Nothing Nothing False Map.empty srcId slots gs)
       (Map.singleton slot (Set.singleton (Recipient.ToCreature srcId)))
-  -- Gate cards for P9 Task 5: Terror and Reprisal. Both cards' printed text ends
-  -- "It can't be regenerated.", which both card files carry as
-  -- CantBeRegenerated; CR 701.19c's half is proved by Parun.ReplacementSpec's
-  -- "CR 701.19c a shield does not save a creature from a destruction that
-  -- forbids regeneration", not here. The cases below are about the TARGET
-  -- filters only.
-  Spec.it s "Terror: And of Not(HasColor Black) and Not(HasCardType Artifact) excludes black and artifact creatures" $ do
-    terror <- S.printingOf s registry "Terror"
-    typhoidRats <- S.printingOf s registry "Typhoid Rats"
-    darksteelMyr <- S.printingOf s registry "Darksteel Myr"
-    piker <- S.printingOf s registry "Goblin Piker"
-    case S.spellTargetSlot terror of
-      Nothing -> Spec.assertFailure s "Terror's printing carries no 'target' slot"
-      Just theSlot -> do
-        let gs0 = Setup.emptyGame S.bothPlayers
-            (blackOid, gs1) = S.addPermanent typhoidRats S.bob gs0
-            (artifactOid, gs2) = S.addPermanent darksteelMyr S.bob gs1
-            (plainOid, gs) = S.addPermanent piker S.alice gs2
-            legal = Target.legalRecipients StackObjectKind.Spell Nothing S.noSource theSlot gs
-        Spec.assertBool s (not (Set.member (Recipient.ToCreature blackOid) legal)) "black creature illegal"
-        Spec.assertBool s (not (Set.member (Recipient.ToCreature artifactOid) legal)) "artifact creature illegal"
-        Spec.assertBool s (Set.member (Recipient.ToCreature plainOid) legal) "nonblack, nonartifact creature legal"
-  Spec.it s "Reprisal: power 4 or greater legality tracks a projected power pump" $ do
-    reprisal <- S.printingOf s registry "Reprisal"
-    piker <- S.printingOf s registry "Goblin Piker"
-    case S.spellTargetSlot reprisal of
-      Nothing -> Spec.assertFailure s "Reprisal's printing carries no 'target' slot"
-      Just theSlot -> do
-        let gs0 = Setup.emptyGame S.bothPlayers
-            (smallOid, gs) = S.addPermanent piker S.bob gs0 -- power 2, {1}{R}
-            legalBefore = Target.legalRecipients StackObjectKind.Spell Nothing S.noSource theSlot gs
-            pumped = S.withEffect smallOid (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Literal 2) (Quantity.Literal 0))) gs
-            legalAfter = Target.legalRecipients StackObjectKind.Spell Nothing S.noSource theSlot pumped
-        Spec.assertBool s (not (Set.member (Recipient.ToCreature smallOid) legalBefore)) "power 2 is illegal (below the power 4 floor)"
-        Spec.assertBool s (Set.member (Recipient.ToCreature smallOid) legalAfter) "pumped to power 4 becomes legal"
 
 resolveSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 resolveSpec s registry = Spec.describe s "Resolve" $ do
@@ -614,84 +503,6 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     let named = ManaAddition.MkManaAddition (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))) (ManaProduction.AnyColor ColorSpread.OneColor) (Quantity.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False
     Spec.assertEqWith s "a named recipient does not disqualify" (ManaAbility.manaProduced (Effect.AddMana named)) (Just named)
     Spec.assertEqWith s "damage produces no mana" (ManaAbility.manaProduced (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "x"))) (Quantity.Literal 1))) Nothing Nothing Nothing Nothing Nothing Nothing False))) Nothing
-  Spec.it s "CR 612.1 a text change reaches a Filter carried by an effect" $ do
-    -- Boil ("Destroy all Islands") is the first card whose effect selects by
-    -- a BASIC LAND TYPE, so it is the first that can tell whether CR 612.1's
-    -- "any words or symbols printed on that object" reaches inside an
-    -- effect's Filter. The stored ChangeWord is what a resolved
-    -- Magical Hack leaves on the spell.
-    --
-    -- The Filter half of read-point 3 (Resolve.modesOf) rests on this case
-    -- alone: no real instant or sorcery SETS a land's subtype. The Modification
-    -- half of the same read-point is Turn to Frog's CreatureSubtype Replace under an
-    -- Artificial Evolution (Parun.CounterspellSpec's ArtificialEvolution group), and
-    -- Parun.ActivateSpec's Tidal Warrior chain reaches the same
-    -- Projection.rewriteEffect ModifyTarget arm through an ACTIVATED ability.
-    island <- S.printingOf s registry "Island"
-    forest <- S.printingOf s registry "Forest"
-    boil <- S.printingOf s registry "Boil"
-    let base = Setup.emptyGame S.bothPlayers
-        (islandId, g1) = S.addPermanent island S.alice base
-        (forestId, g2) = S.addPermanent forest S.alice g1
-        (boilPrintingId, g2b) = Game.intern boil g2
-        (boilId, g3) = Game.freshObjectId g2b
-        boilObj =
-          (Game.cardObject boilId S.alice boilPrintingId Zone.Stack (Timestamp.MkTimestamp 0))
-            { Object.sickness = Sickness.Settled S.alice,
-              -- CR 700.2: Boil has one mode, and a directly-built stack object
-              -- (bypassing Cast.castSpell) must stamp it chosen (mode 0), or
-              -- Resolve.modesOf and Resolve.targetSlotsOf -- both scoped to the
-              -- CHOSEN modes through Binding.modesOf -- would see no effects and
-              -- no target slots at all.
-              Object.bindings = Binding.fromChoices Map.empty Nothing (Seq.singleton (ModeIndex.MkModeIndex 0))
-            }
-        g4 =
-          g3
-            { GameState.objects = Map.insert boilId boilObj (GameState.objects g3),
-              GameState.turn =
-                (GameState.turn g3)
-                  { TurnRegisters.stack = boilId : TurnRegisters.stack (GameState.turn g3)
-                  }
-            }
-        resolve g = snd (Engine.runGamePure S.identityAnswer g (Resolve.resolveSpell boilId))
-        onBattlefield oid g = Set.member oid (GameState.battlefield g)
-        plain = resolve g4
-        hacked = resolve (S.withEffectAt boilId (Timestamp.MkTimestamp 1) (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Island) (TextWord.SubtypeWord Subtype.Forest))) g4)
-    -- The control: unhacked, Boil does what it prints.
-    Spec.assertBool s (not (onBattlefield islandId plain)) "unhacked, the Island dies"
-    Spec.assertBool s (onBattlefield forestId plain) "unhacked, the Forest lives"
-    -- And hacked, the word swap moves which lands the filter admits.
-    Spec.assertBool s (not (onBattlefield forestId hacked)) "hacked, the Forest dies"
-    Spec.assertBool s (onBattlefield islandId hacked) "hacked, the Island lives"
-  Spec.it s "CR 400.7a hacking Blood Moon on the stack carries onto the permanent" $ do
-    urborg <- S.printingOf s registry "Urborg, Tomb of Yawgmoth"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let base = Setup.emptyGame S.bothPlayers
-        (nonbasicId, g1) = S.addPermanent urborg S.alice base
-        (bloodMoonPrintingId, g1b) = Game.intern bloodMoon g1
-        (bloodMoonSpellId, g2) = Game.freshObjectId g1b
-        bmObj =
-          (Game.cardObject bloodMoonSpellId S.alice bloodMoonPrintingId Zone.Stack (Timestamp.MkTimestamp 0))
-            { Object.sickness = Sickness.Settled S.alice
-            }
-        g3 =
-          g2
-            { GameState.objects = Map.insert bloodMoonSpellId bmObj (GameState.objects g2),
-              GameState.turn =
-                (GameState.turn g2)
-                  { TurnRegisters.stack = bloodMoonSpellId : TurnRegisters.stack (GameState.turn g2)
-                  }
-            }
-        hacked = S.withEffectAt bloodMoonSpellId (Timestamp.MkTimestamp 1) (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Mountain) (TextWord.SubtypeWord Subtype.Island))) g3
-        after = snd (Engine.runGamePure S.identityAnswer hacked Stack.resolveTop)
-    -- CR 400.7 mints a NEW object for the permanent, but CR 400.7a is the
-    -- exception: an effect that changes a PERMANENT SPELL's characteristics
-    -- keeps applying to the permanent that spell becomes, and rules text is a
-    -- characteristic (CR 109.3). So the hacked Blood Moon reads "Nonbasic lands
-    -- are Islands" on the battlefield, and Urborg -- a nonbasic land -- is an
-    -- Island. Event.carryOver, which the move calls, is what re-keys the stored
-    -- effect.
-    Spec.assertEqWith s "hack carried over: nonbasic land is Island" (Projection.subtypesOf nonbasicId after) (Set.singleton Subtype.Island)
   Spec.it s "CR 608.2n a resolving ability deals its damage and ceases" $ do
     prodigalSorcerer <- S.printingOf s registry "Prodigal Sorcerer"
     let (srcId, g0) = S.addPermanent prodigalSorcerer S.alice (Setup.emptyGame S.bothPlayers)
@@ -1249,46 +1060,6 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     -- too, and a link that lost the name returns nothing.
     Spec.assertEqWith s "the warden ability's Piker came back to her hand, and nothing else" (handNames settled) [CardName.MkCardName (Text.pack "Goblin Piker")]
     Spec.assertEqWith s "the scholar ability's Forest is still in exile" (exileNames settled) [CardName.MkCardName (Text.pack "Forest")]
-  Spec.it s "CR 603/608.2n Rest in Peace's ETB exiles graveyards and ceases" $ do
-    restInPeace <- S.printingOf s registry "Rest in Peace"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let g0 = Setup.emptyGame S.bothPlayers
-        (ripId, g1) = S.addPermanent restInPeace S.alice g0
-        (deadId, g2) = S.addLibraryCard piker S.bob g1
-        -- move the Piker into bob's graveyard
-        g3 = S.runPure S.identityAnswer g2 (Event.changeZone Settle.none deadId Zone.Graveyard)
-        ability =
-          Mint.trigger (TriggerCondition.Enters EntersTrigger.defaultValue) (Seq.fromList [Effect.ExileAllGraveyards])
-        (abilId, g4) = Game.freshObjectId g3
-        (ts, g5) = Game.freshTimestamp g4
-        abilObj =
-          ( Object.newSettled
-              S.alice
-              ( Source.OfTrigger
-                  TriggeredAbilitySource.MkTriggeredAbilitySource
-                    { TriggeredAbilitySource.source = ripId,
-                      TriggeredAbilitySource.ability = ability,
-                      TriggeredAbilitySource.createdAt = Nothing,
-                      TriggeredAbilitySource.delayed = Map.empty,
-                      TriggeredAbilitySource.acquisition = Acquisition.Own
-                    }
-              )
-              Zone.Stack
-              ts
-          )
-            { Object.bindings = Binding.fromChoices Map.empty Nothing (Seq.singleton (ModeIndex.MkModeIndex 0))
-            }
-        g6 =
-          g5
-            { GameState.objects = Map.insert abilId abilObj (GameState.objects g5),
-              GameState.turn =
-                (GameState.turn g5)
-                  { TurnRegisters.stack = abilId : TurnRegisters.stack (GameState.turn g5)
-                  }
-            }
-        resolved = snd (Engine.runGamePure S.identityAnswer g6 Stack.resolveTop)
-    Spec.assertEqWith s "bob's graveyard is empty" (length (Game.zoneMembers Zone.Graveyard S.bob resolved)) 0
-    Spec.assertEqWith s "ability ceased" (Game.lookupObject abilId resolved) Nothing
   Spec.it s "CR 103.5b ExileHandThenDraw exiles the whole hand, then draws that many" $ do
     mountain <- S.printingOf s registry "Mountain"
     swamp <- S.printingOf s registry "Swamp"
@@ -1302,64 +1073,6 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     Spec.assertEqWith s "the hand is refilled to the size it had" (S.handSize S.alice after) 2
     Spec.assertEqWith s "both old cards went to exile" (length (Game.zoneMembers Zone.Exile S.alice after)) 2
     Spec.assertEqWith s "and the library is two shorter" (length (Game.zoneMembers Zone.Library S.alice after)) 3
-  Spec.it s "CR 724.1: Mindslaver's ability installs pending control, promoted next turn" $ do
-    mindslaver <- S.printingOf s registry "Mindslaver"
-    let g0 = Setup.emptyGame S.bothPlayers
-        (srcId, g1) = S.addPermanent mindslaver S.alice g0
-        slot = SlotName.MkSlotName (Text.pack "target")
-        ability =
-          ActivatedAbility.MkActivatedAbility
-            { ActivatedAbility.costChoices = [],
-              ActivatedAbility.cost =
-                Cost.Type.MkCost
-                  { Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 4]),
-                    Cost.Type.components = [CostComponent.TapThis, CostComponent.SacrificeThis]
-                  },
-              ActivatedAbility.modal =
-                Mint.oneModeTargeting (Map.singleton slot (TargetSlot.required Pool.Players Nothing)) (Seq.fromList [Effect.ControlPlayerNext (ControlPlayerNext.MkControlPlayerNext slot ControlSpan.NextTurn)]),
-              ActivatedAbility.maximumX = [],
-              ActivatedAbility.definedX = Nothing,
-              ActivatedAbility.restrictions = [],
-              ActivatedAbility.activator = Activator.Related PlayerRelation.You,
-              ActivatedAbility.condition = Nothing,
-              ActivatedAbility.name = Nothing,
-              ActivatedAbility.keyword = Nothing,
-              ActivatedAbility.copyability = Copyability.Copyable,
-              ActivatedAbility.chosenPlayer = Nothing
-            }
-        (abilId, g2) = Game.freshObjectId g1
-        (ts, g3) = Game.freshTimestamp g2
-        abilObj =
-          ( Object.newSettled
-              S.alice
-              ( Source.OfAbility
-                  ActivatedAbilitySource.MkActivatedAbilitySource
-                    { ActivatedAbilitySource.source = srcId,
-                      ActivatedAbilitySource.ability = ability,
-                      ActivatedAbilitySource.delayed = Map.empty,
-                      ActivatedAbilitySource.acquisition = Acquisition.Own
-                    }
-              )
-              Zone.Stack
-              ts
-          )
-            { Object.bindings = Binding.fromChoices (Map.singleton slot (Set.singleton (Recipient.ToPlayer S.bob))) Nothing (Seq.singleton (ModeIndex.MkModeIndex 0))
-            }
-        g4 =
-          g3
-            { GameState.objects = Map.insert abilId abilObj (GameState.objects g3),
-              GameState.turn =
-                (GameState.turn g3)
-                  { TurnRegisters.stack = abilId : TurnRegisters.stack (GameState.turn g3)
-                  }
-            }
-        resolved = snd (Engine.runGamePure S.identityAnswer g4 Stack.resolveTop)
-        bobsTurn = snd (Engine.runGamePure S.identityAnswer resolved Engine.handoffTurn)
-        afterBob = snd (Engine.runGamePure S.identityAnswer bobsTurn Engine.handoffTurn)
-    Spec.assertEqWith s "control pending for bob" (fmap (fmap PlayerControl.decider . NonEmpty.toList) (Map.lookup S.bob (GameState.pendingControl resolved))) (Just [Decider.MkDecider S.alice])
-    Spec.assertEqWith s "promoted on bob's turn" (S.unstamped (GameState.control bobsTurn)) (S.turnControl S.alice S.bob)
-    Spec.assertEqWith s "bob's decisions route to alice" (Decide.deciderFor S.bob bobsTurn) (Decider.MkDecider S.alice)
-    Spec.assertEqWith s "control expired after bob's turn" (Decide.deciderFor S.bob afterBob) (Decider.MkDecider S.bob)
   Spec.it s "CR 724.1a: a second player-controlling effect overwrites the first (last created wins)" $ do
     mindslaver <- S.printingOf s registry "Mindslaver"
     let base = Setup.emptyGame S.bothPlayers
@@ -1472,25 +1185,6 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     Spec.assertEqWith s "carol, a genuine subgame participant who did not win, lost 3" (S.lifeOf S.carol after) (Just 17)
     Spec.assertEqWith s "bob departed before the subgame and never played it, so he pays nothing" (S.lifeOf S.bob after) (Just 20)
     Spec.assertEqWith s "alice won" (S.lifeOf S.alice after) (Just 20)
-  -- Sudden Impact: "deals damage to target player equal to the number of
-  -- cards in THAT player's hand." Cast through the real path (Cast.castSpell
-  -- + resolveTop), not S.spellOnStack -- that helper sets Object.bindings =
-  -- Map.empty and so does not fill the target slot the InSlot count reads.
-  Spec.it s "Sudden Impact reads the TARGET's hand, not the caster's" $ do
-    -- THE FALSIFIER for a perspective baked into the count: Alice holds
-    -- five and Bob holds two, and Bob takes two. A count whose "you" were
-    -- the resolving controller (Alice) would deal five instead.
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    suddenImpact <- S.printingOf s registry "Sudden Impact"
-    let gs0 = S.landsInPlay mountain 4
-        fill pid n g0 = List.foldl' (\g _ -> snd (S.addHandCard piker pid g)) g0 [1 .. (n :: Int)]
-        gs1 = fill S.alice 5 (fill S.bob 2 gs0)
-        (spellId, gs2) = S.addHandCard suddenImpact S.alice gs1
-        cast = snd (Engine.runGamePure atBobAnswer gs2 (S.cast S.alice spellId))
-        before = S.lifeOf S.bob cast
-        after = snd (Engine.runGamePure atBobAnswer cast Stack.resolveTop)
-    Spec.assertEqWith s "two damage" (S.lifeOf S.bob after) (fmap (subtract 2) before)
   Spec.it s "the same count with Relative You reads the caster's hand" $ do
     -- The direct contrast: the SAME Count shape (InZone Hand, Members) that
     -- Sudden Impact scopes with PlayerRef.InSlot also serves Inner Calm,
@@ -1510,37 +1204,6 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
       "Alice's five"
       (S.countOf (\oid -> Just (Projection.viewOfObject oid gs)) (Filter.contextFor Teams.none (Just S.alice) Nothing) gs yourHand)
       (Just 5)
-  -- CR 205.4g, end to end: "any permanent with the supertype 'snow' is a
-  -- snow permanent." Skred deals damage equal to the number of snow
-  -- permanents YOU control, cast through the real path (Cast.castSpell +
-  -- resolveTop) so the count is read at resolution off a real projection.
-  --
-  -- THE FALSIFIER, in both directions at once, which is why the board is
-  -- lopsided. Alice has two Snow-Covered Mountains and two plain Mountains;
-  -- Bob has one Snow-Covered Mountain and the Wall of Stone that takes the
-  -- damage. The right answer is 2. A count blind to the supertype would see
-  -- four permanents Alice controls and deal 4; a count blind to CR 109.5's
-  -- controller would see three snow permanents and deal 3. All three numbers
-  -- differ, so no single wrong reading can pass.
-  --
-  -- Wall of Stone is 0/8, so it survives and carries the damage as a mark
-  -- (CR 120.3e, removed at CR 514.2's cleanup) that the assertion can read
-  -- exactly -- a dead creature would only tell us the damage was at least
-  -- its toughness.
-  Spec.it s "CR 205.4g Skred counts the snow permanents YOU control, and nothing else" $ do
-    snowMountain <- S.printingOf s registry "Snow-Covered Mountain"
-    mountain <- S.printingOf s registry "Mountain"
-    wallOfStone <- S.printingOf s registry "Wall of Stone"
-    skred <- S.printingOf s registry "Skred"
-    let gs0 = S.landsInPlay snowMountain 2
-        gs1 = snd (S.addPermanent mountain S.alice (snd (S.addPermanent mountain S.alice gs0)))
-        gs2 = snd (S.addPermanent snowMountain S.bob gs1)
-        (wall, gs3) = S.addPermanent wallOfStone S.bob gs2
-        (spellId, gs4) = S.addHandCard skred S.alice gs3
-        cast = snd (Engine.runGamePure (atCreature wall) gs4 (S.cast S.alice spellId))
-        after = snd (Engine.runGamePure (atCreature wall) cast Stack.resolveTop)
-    Spec.assertEqWith s "no damage before it resolves" (S.damageOf wall cast) (Just 0)
-    Spec.assertEqWith s "two snow permanents you control, so two damage" (S.damageOf wall after) (Just 2)
   -- CR 608.2h: the answer "is determined only once, when the effect is
   -- applied", so a quantity Projection.freezeQuantities cannot evaluate at
   -- that one moment has no later moment to be evaluated in. Storing the raw
@@ -2130,20 +1793,6 @@ findNothing p = case p of
 namesIn :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [Maybe CardName.CardName]
 namesIn zone pid gs = fmap (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zoneMembers zone pid gs)
 
--- Answers ChooseTargets by pointing every slot at bob (the opponent), otherwise
--- behaves like identityAnswer. Used to aim a player-targeting spell at bob.
-atBobAnswer :: Prompt.Prompt r -> r
-atBobAnswer p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToPlayer S.bob))) sets
-  _ -> S.identityAnswer p
-
--- atBobAnswer's creature counterpart: aim every target slot at one named
--- creature, rather than at whatever Set.lookupMin happens to offer first.
-atCreature :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-atCreature oid p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToCreature oid))) sets
-  _ -> S.identityAnswer p
-
 -- CR 730.1b's plumbing, as a card face would write it: run the subgame, then make
 -- every player who did not win lose 3. A flat 3 rather than Shahrazad's half-life
 -- rider because what these three cases pin is WHO is in the set, and a per-player
@@ -2399,67 +2048,6 @@ wormsSpec s registry =
               after = S.runPure preferringSacrifice onStack Stack.resolveTop
           Spec.assertEqWith s "CR 608.2d carol took the damage, kept her one Mountain, and the enchantment is gone" (lives after, lands after, wormsStands after) ((Just 20, Just 20, Just 15), (3, 3, 1), 0)
 
--- CR 608.2d's battlefield choice put to somebody other than the resolving
--- controller, with Wormfang Crab {3}{U} Creature -- Nightmare Crab 3/6: "When
--- this creature enters, an opponent chooses a permanent you control other than
--- this creature and exiles it." CR 608.2c makes alice the player who follows the
--- instruction; the sentence still hands the ANNOUNCEMENT to a seat she names.
---
--- THREE seats, so "an opponent" is a real choice and the chooser is neither the
--- resolving controller nor the table's only other player.
---
--- A PAIR OF RUNS differing in exactly one thing -- which permanent carol names --
--- so that "the Ornithopter went" cannot be read as a fixed order over the
--- candidates.
-crabSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-crabSpec s registry =
-  let -- The answers pinned by IDENTITY and FILTERED from the offer (#222), the
-      -- Prompt.ChoosePermanent posture. `byOthers` is what ANY seat but carol
-      -- names, which is how the resolving controller's own pick is spelled: a run
-      -- that put the question to the wrong player answers differently rather than
-      -- alike, which is what makes the seat observable at gameplay level.
-      picking :: ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-      picking byCarol byOthers p = case p of
-        Prompt.ChooseOpponent _ _ _ _ seats
-          | List.elem S.carol (NonEmpty.toList seats) -> S.carol
-        Prompt.ChoosePermanent _ asked _ offered _ _ ->
-          let wanted = if asked == S.carol then byCarol else byOthers
-           in if List.elem wanted (NonEmpty.toList offered) then wanted else NonEmpty.head offered
-        _ -> S.identityAnswer p
-      -- alice's Crab entering in front of her Llanowar Elves and her Ornithopter.
-      -- The candidates are those two: the Crab is excluded by the card's "other
-      -- than this creature", and bob and carol control nothing, which is what
-      -- "you control" excludes.
-      crabBoard = do
-        crab <- S.printingOf s registry "Wormfang Crab"
-        elves <- S.printingOf s registry "Llanowar Elves"
-        thopter <- S.printingOf s registry "Ornithopter"
-        let (elvesId, withElves) = S.addPermanent elves S.alice S.threePlayerGame
-            (thopterId, withBoth) = S.addPermanent thopter S.alice withElves
-            (_, entered) = S.entersWithTrigger crab S.alice withBoth
-        pure (S.nameOf (Printing.card elves), S.nameOf (Printing.card thopter), elvesId, thopterId, entered)
-      resolved :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
-      resolved answer board = S.runPure answer board (Engine.settleForPriority >> Engine.priorityLoop)
-      -- Each exiled object is a CR 400.7 incarnation with an id of its own, so the
-      -- board's ids cannot be compared against; the names are what the sentence
-      -- talks about. alice OWNS all three, so the owner-keyed zone read reaches
-      -- them.
-      owned zone gs = List.sort (Maybe.catMaybes (namesIn zone S.alice gs))
-   in Spec.describe s "CR 608.2d who chooses a permanent on the battlefield" $ do
-        Spec.it s "CR 608.2d the opponent the sentence addresses announces the choice, not the resolving controller" $ do
-          (elvesName, thopterName, elvesId, thopterId, entered) <- crabBoard
-          let carolTakesThopter = resolved (picking thopterId elvesId) entered
-              carolTakesElves = resolved (picking elvesId thopterId) entered
-          Spec.assertEqWith s "CR 608.2d carol named the Ornithopter, so the Ornithopter is what alice exiled" (owned Zone.Exile carolTakesThopter) [thopterName]
-          Spec.assertEqWith s "and the Llanowar Elves the resolving controller would have named still stands" (elem elvesName (owned Zone.Battlefield carolTakesThopter)) True
-          Spec.assertEqWith s "the same board with carol naming the Elves instead exiles the Elves" (owned Zone.Exile carolTakesElves) [elvesName]
-          Spec.assertEqWith s "and leaves the Ornithopter standing, so no fixed order over the candidates explains either run" (elem thopterName (owned Zone.Battlefield carolTakesElves)) True
-          -- Anti-vacuity: both permanents really were alice's and really were on
-          -- the battlefield before the trigger resolved, so each run had two
-          -- candidates to tell apart and exile was empty to begin with.
-          Spec.assertEqWith s "setup: alice controlled both candidates and the Crab, and exile was empty" (owned Zone.Exile entered, length (owned Zone.Battlefield entered)) ([], 3)
-          Spec.assertEqWith s "setup: the entry trigger really went on the stack" (length (TurnRegisters.stack (GameState.turn (S.runPure S.identityAnswer entered Engine.settleForPriority)))) 1
-
 -- CR 118.12a over the WHOLE TABLE: "unless any player pays {2}" is "each player
 -- may pay {2}; if no player does, [do something]", with the offers in CR 101.4's
 -- APNAP order (Rhystic Shield's and Rhystic Cave's rulings). The "each player"
@@ -2471,7 +2059,7 @@ crabSpec s registry =
 -- "each player" alice and carol declining would still run the clause. In the
 -- Tutor cases every seat can still pay after the cast, so no decline is CR
 -- 118.3's "can't".
-rhysticSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+rhysticSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 rhysticSpec s registry =
   let -- The one seat that pays, if any; every search takes the first match.
       paysFor :: Maybe PlayerId.PlayerId -> Prompt.Prompt r -> r
@@ -2502,14 +2090,6 @@ rhysticSpec s registry =
           Spec.assertEqWith s "and her hand is empty" (S.handSize S.alice after) 0
           -- Every player is offered, in APNAP order, alice first.
           Spec.assertEqWith s "CR 101.4: alice declined, bob paid, carol declined" (payResponses transcript) [Response.ChoseToPay PaymentDecision.Declines, Response.ChoseToPay PaymentDecision.Pays, Response.ChoseToPay PaymentDecision.Declines]
-        -- The same board, differing only in bob's answer.
-        Spec.it s "CR 118.12a nobody pays, so alice searches, unrevealed" $ do
-          (_, onStack) <- tutorBoard
-          let ((_, after), transcript) = Replay.record (paysFor Nothing) onStack Stack.resolveTop
-          Spec.assertEqWith s "CR 118.12a: the Piker left alice's library" (Game.zoneMembers Zone.Library S.alice after) []
-          Spec.assertEqWith s "into her hand" (fmap (\x -> S.soleFaceName x after) (Game.zoneMembers Zone.Hand S.alice after)) [CardName.MkCardName (Text.pack "Goblin Piker")]
-          Spec.assertEqWith s "CR 701.23e: \"put that card into your hand\" reveals nothing" (S.revealsOf after) []
-          Spec.assertEqWith s "all three declined" (payResponses transcript) (replicate 3 (Response.ChoseToPay PaymentDecision.Declines))
 
 -- CR 101.4b over a choice of costs: Perforating Artist's "each opponent loses 3
 -- life unless that player sacrifices a nonland permanent of their choice or
@@ -2519,7 +2099,7 @@ rhysticSpec s registry =
 -- permanent and a card in hand. bob pays with the option the case names, and
 -- carol pays with whichever option her ChooseCost says bob paid with, so what
 -- she is told is read off her board.
-perforatingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+perforatingSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 perforatingSpec s registry =
   let endStep = Phase.Ending EndingStep.EndStep
       board = do
@@ -2578,226 +2158,6 @@ perforatingSpec s registry =
           Spec.assertEqWith s "CR 101.4b carol was told bob sacrificed, naming the Bears" (toldOf toldSacrifice) [[(S.bob, Just (True, Set.singleton bearsId))]]
           Spec.assertEqWith s "CR 101.4a carol was told bob discarded, naming no card" (toldOf toldDiscard) [[(S.bob, Just (False, Set.empty))]]
           Spec.assertEqWith s "setup: the trigger is on the stack and bob's Bears with it" (length (TurnRegisters.stack (GameState.turn onStack)), S.onBattlefield bearsId onStack) (1, True)
-        -- carol holds a second card, an Island, so her ChooseDiscard is asked;
-        -- she discards it exactly when that prompt names what bob took.
-        Spec.it s "CR 101.4b a later payer's discard prompt names what earlier payers took" $ do
-          (bearsId, giantId, onStack) <- board
-          island <- S.printingOf s registry "Island"
-          let (islandId, held) = S.addHandCard island S.carol onStack
-              discarding :: Prompt.Prompt r -> State.State [[(PlayerId.PlayerId, Set.Set ObjectId.ObjectId)]] r
-              discarding p = case p of
-                Prompt.ChooseCost (Decider.MkDecider d) player _ candidates _ _ | d == player -> pure (Maybe.fromMaybe (S.identityAnswer p) (List.find ((== (player == S.bob)) . sacrifices . CandidateCost.cost) candidates))
-                Prompt.ChooseToPay (Decider.MkDecider d) player _ _ _ _ | d == player -> pure PaymentDecision.Pays
-                Prompt.ChooseDiscard (Decider.MkDecider d) player cards _ earlier | d == player && player == S.carol -> do
-                  State.modify' (<> [Foldable.toList earlier])
-                  pure (take 1 (if null earlier then filter (/= islandId) cards else filter (== islandId) cards))
-                _ -> pure (S.identityAnswer p)
-              ((_, after), toldDiscards) = State.runState (Engine.runGame discarding held Stack.resolveTop) []
-          Spec.assertEqWith s "told bob sacrificed, carol discarded the Island and kept her Swamp and Giant" (elem islandId (Game.zoneMembers Zone.Hand S.carol after), S.handSize S.carol after, S.onBattlefield giantId after) (False, 1, True)
-          Spec.assertEqWith s "CR 101.4b carol's ChooseDiscard named bob's Bears" toldDiscards [[(S.bob, Set.singleton bearsId)]]
-
--- CR 101.4b inside a payment: Bellowing Mauler's "each player loses 4 life
--- unless they sacrifice a nontoken creature of their choice". alice's end
--- step; alice declines, bob sacrifices his one creature (the case's), and
--- carol, holding Grizzly Bears and a Hill Giant, sacrifices whichever shares a
--- name with what her ChooseSacrifices says the earlier payers took.
-maulerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-maulerSpec s registry =
-  let endStep = Phase.Ending EndingStep.EndStep
-      board bobsName = do
-        mauler <- S.printingOf s registry "Bellowing Mauler"
-        bobs <- S.printingOf s registry bobsName
-        bears <- S.printingOf s registry "Grizzly Bears"
-        giant <- S.printingOf s registry "Hill Giant"
-        let (_, g0) = S.addPermanent mauler S.alice S.threePlayerGame
-            (bobsId, g1) = S.addPermanent bobs S.bob g0
-            (bearsId, g2) = S.addPermanent bears S.carol g1
-            (giantId, g3) = S.addPermanent giant S.carol g2
-            begun =
-              Event.recordEvent
-                (GameEvent.StepBegan (StepBegan.MkStepBegan endStep S.alice))
-                ( g3
-                    { GameState.turn =
-                        (GameState.turn g3)
-                          { TurnRegisters.phase = endStep,
-                            TurnRegisters.activePlayer = S.alice
-                          }
-                    }
-                )
-        pure (bobsId, bearsId, giantId, snd (Engine.runGamePure S.identityAnswer begun Engine.settleForPriority))
-      -- carol logs what her ChooseSacrifices told her and copies its names.
-      copying :: GameState.GameState -> Prompt.Prompt r -> State.State [[(PlayerId.PlayerId, Set.Set ObjectId.ObjectId)]] r
-      copying onStack p = case p of
-        Prompt.ChooseToPay (Decider.MkDecider d) player _ _ _ _ | d == player -> pure (if player == S.alice then PaymentDecision.Declines else PaymentDecision.Pays)
-        Prompt.ChooseSacrifices (Decider.MkDecider d) player _ candidates _ earlier | d == player && player == S.carol -> do
-          State.modify' (<> [Foldable.toList earlier])
-          let taken = foldMap (Set.map (\x -> S.soleFaceName x onStack) . snd) earlier
-          pure (Set.fromList (take 1 (filter ((\x -> Set.member x taken) . (\x -> S.soleFaceName x onStack)) candidates <> candidates)))
-        _ -> pure (S.identityAnswer p)
-      resolveWith onStack = State.runState (Engine.runGame (copying onStack) onStack Stack.resolveTop) []
-   in Spec.describe s "CR 101.4b a later payer's own payment prompts" $ do
-        -- A pair differing only in bob's creature.
-        Spec.it s "CR 101.4b a later payer's sacrifice prompt names what earlier payers took" $ do
-          (bobsBears, bearsId, giantId, bearsBoard) <- board "Grizzly Bears"
-          (bobsGiant, _, _, giantBoard) <- board "Hill Giant"
-          let ((_, afterBears), toldBears) = resolveWith bearsBoard
-              ((_, afterGiant), toldGiant) = resolveWith giantBoard
-          Spec.assertEqWith s "told bob sacrificed Grizzly Bears, carol sacrificed hers and kept her Giant" (S.onBattlefield bearsId afterBears, S.onBattlefield giantId afterBears) (False, True)
-          Spec.assertEqWith s "told bob sacrificed a Hill Giant, carol sacrificed hers and kept her Bears" (S.onBattlefield bearsId afterGiant, S.onBattlefield giantId afterGiant) (True, False)
-          Spec.assertEqWith s "bob sacrificed, alice declined" (fmap (\gs -> (S.lifeOf S.alice gs, S.lifeOf S.bob gs, S.lifeOf S.carol gs)) [afterBears, afterGiant], S.onBattlefield bobsBears afterBears, S.onBattlefield bobsGiant afterGiant) ([(Just 16, Just 20, Just 20), (Just 16, Just 20, Just 20)], False, False)
-          Spec.assertEqWith s "CR 101.4b carol's ChooseSacrifices named bob's creature, and nothing of alice's" (toldBears, toldGiant) ([[(S.bob, Set.singleton bobsBears)]], [[(S.bob, Set.singleton bobsGiant)]])
-
--- CR 118.12 / 118.12a over a cost printed as a CHOICE: Torment of Venom's
--- "Its controller loses 3 life unless they sacrifice another nonland permanent
--- of their choice or discard a card." bob controls the target and is the payer.
---
--- The answerer is a State log of every ChooseCost (how many options it offered)
--- and ChooseToPay (the cost it offered), answering ChooseCost by INDEX so a
--- mutation cannot be repaired by a search for the "right" option. Test-local
--- because the scenario harness matches a ChooseCost answer by its mana part
--- alone, and neither option here has one.
-tormentSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-tormentSpec s registry =
-  let -- alice: four Swamps and Torment of Venom, cast at bob's Hill Giant. bob:
-      -- a Swamp in hand and, when `withOther`, an Ornithopter -- the one other
-      -- nonland permanent he could sacrifice.
-      board withOther = do
-        swamp <- S.printingOf s registry "Swamp"
-        giant <- S.printingOf s registry "Hill Giant"
-        thopter <- S.printingOf s registry "Ornithopter"
-        torment <- S.printingOf s registry "Torment of Venom"
-        let (target, g1) = S.addPermanent giant S.bob (S.landsFor swamp S.alice 4 S.threePlayerGame)
-            (other, g2) = if withOther then S.addPermanent thopter S.bob g1 else (target, g1)
-            (_, g3) = S.addHandCard swamp S.bob g2
-            (gs, tormentId) = S.handOne torment g3
-            aim :: Prompt.Prompt r -> r
-            aim p = case p of
-              Prompt.ChooseTargets _ _ _ sets -> S.preferring ((== Just target) . Recipient.objectOf) sets
-              _ -> S.identityAnswer p
-        pure (other, S.runPure aim gs (S.cast S.alice tormentId))
-      logging :: Int -> PaymentDecision.PaymentDecision -> Prompt.Prompt r -> State.State [Either Int (Cost.Type.Cost Keyword.Keyword)] r
-      logging pick decision p = case p of
-        Prompt.ChooseCost (Decider.MkDecider d) player _ candidates _ _ | d == player && player == S.bob -> do
-          State.modify' (<> [Left (length candidates)])
-          pure
-            ( case drop pick candidates of
-                chosen : _ -> chosen
-                [] -> S.identityAnswer p
-            )
-        Prompt.ChooseToPay (Decider.MkDecider d) player _ _ cost _ | d == player && player == S.bob -> do
-          State.modify' (<> [Right cost])
-          pure decision
-        _ -> pure (S.identityAnswer p)
-      resolveWith pick decision onStack = State.runState (Engine.runGame (logging pick decision) onStack Stack.resolveTop) []
-      discards cost = any (\c -> case c of CostComponent.DiscardCards {} -> True; _ -> False) (Cost.Type.components cost)
-      outcome other gs = (S.onBattlefield other gs, S.handSize S.bob gs, S.lifeOf S.bob gs)
-   in Spec.describe s "CR 118.12 a choice of costs" $ do
-        -- A pair differing only in bob's ChooseCost answer.
-        Spec.it s "CR 118.12a the payer picks which option to pay" $ do
-          (thopter, onStack) <- board True
-          let ((_, sacrificed), asked) = resolveWith 0 PaymentDecision.Pays onStack
-              ((_, discarded), _) = resolveWith 1 PaymentDecision.Pays onStack
-          Spec.assertEqWith s "picking the sacrifice: the Ornithopter is gone, the Swamp kept, no life lost" (outcome thopter sacrificed) (False, 1, Just 20)
-          Spec.assertEqWith s "picking the discard: the Ornithopter stays, the Swamp is gone, no life lost" (outcome thopter discarded) (True, 0, Just 20)
-          Spec.assertEqWith s "asked which of two options, then whether to pay" (fmap (either Just (const Nothing)) asked) [Just 2, Nothing]
-        Spec.it s "CR 118.12a declining both options loses the life" $ do
-          (thopter, onStack) <- board True
-          let ((_, declined), _) = resolveWith 1 PaymentDecision.Declines onStack
-          Spec.assertEqWith s "bob went 20 -> 17 and kept both" (outcome thopter declined) (True, 1, Just 17)
-        -- The board above less the Ornithopter: the target is not "another"
-        -- permanent, so only the discard is payable.
-        Spec.it s "CR 118.3 an option the payer cannot pay is not offered" $ do
-          (_, onStack) <- board False
-          let ((_, after), asked) = resolveWith 0 PaymentDecision.Pays onStack
-          Spec.assertEqWith s "CR 118.3 no ChooseCost, and the one offer is the discard" (fmap (either (const Nothing) (Just . discards)) asked) [Just True]
-          Spec.assertEqWith s "bob discarded the Swamp and lost no life" (S.handSize S.bob after, S.lifeOf S.bob after) (0, Just 20)
-
--- Tariff: "each player sacrifices the creature they control with the greatest
--- mana value unless they pay that creature's mana cost". Its 2008-04-01 ruling
--- puts each player's pick (CR 608.2d) and offer (CR 118.12a) before the next
--- player's pick, and every sacrifice after the last offer. The answerer logs
--- every pick and every offer, picks the LAST candidate (not the fallback), and
--- declines every offer.
-tariffSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-tariffSpec s registry =
-  Spec.it s "CR 101.4 / 118.12a each Tariff player picks among their tied creatures and is offered its mana cost before the next player picks" $ do
-    plains <- S.printingOf s registry "Plains"
-    forest <- S.printingOf s registry "Forest"
-    lions <- S.printingOf s registry "Savannah Lions"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    elves <- S.printingOf s registry "Llanowar Elves"
-    tariff <- S.printingOf s registry "Tariff"
-    -- alice: four Plains, two Savannah Lions ({W}). bob: two Forests, two
-    -- Grizzly Bears ({1}{G}) and a Llanowar Elves, which the greatest mana value
-    -- leaves out. carol: nothing.
-    let withLands = S.landsFor forest S.bob 2 (S.landsFor plains S.alice 4 S.threePlayerGame)
-        (lionA, g1) = S.addPermanent lions S.alice withLands
-        (lionB, g2) = S.addPermanent lions S.alice g1
-        (bearA, g3) = S.addPermanent bears S.bob g2
-        (bearB, g4) = S.addPermanent bears S.bob g3
-        (elf, g5) = S.addPermanent elves S.bob g4
-        (gs, tariffId) = S.handOne tariff g5
-        onStack = S.runPure S.identityAnswer gs (S.cast S.alice tariffId)
-        logging :: Prompt.Prompt r -> State.State [(PlayerId.PlayerId, Either [ObjectId.ObjectId] (Maybe ManaCost.ManaCost))] r
-        logging p = case p of
-          Prompt.ChoosePermanent _ who _ candidates _ _ -> do
-            State.modify' (<> [(who, Left (NonEmpty.toList candidates))])
-            pure (NonEmpty.last candidates)
-          Prompt.ChooseToPay _ who _ _ cost _ -> do
-            State.modify' (<> [(who, Right (Cost.Type.mana cost))])
-            pure PaymentDecision.Declines
-          _ -> pure (S.identityAnswer p)
-        ((_, after), asked) = State.runState (Engine.runGame logging onStack Stack.resolveTop) []
-        standing = List.sort (filter (\x -> elem x [lionA, lionB, bearA, bearB, elf]) (Game.zoneMembers Zone.Battlefield S.alice after <> Game.zoneMembers Zone.Battlefield S.bob after))
-    Spec.assertEqWith s "CR 701.21a the picked Lion and Bears were sacrificed, and the rest stand" standing (List.sort [lionA, bearA, elf])
-    Spec.assertEqWith
-      s
-      "CR 101.4 alice picks and is offered {W}, then bob picks between his Bears and is offered {1}{G}"
-      asked
-      [ (S.alice, Left (List.sort [lionA, lionB])),
-        (S.alice, Right (Face.manaCost (S.combinedFace lions))),
-        (S.bob, Left (List.sort [bearA, bearB])),
-        (S.bob, Right (Face.manaCost (S.combinedFace bears)))
-      ]
-
--- CR 607.2d: Brass Herald's "When this creature enters, reveal the top four
--- cards of your library. Put all creature cards of the chosen type revealed this
--- way into your hand and the rest on the bottom of your library in any order" is
--- linked to its "As this creature enters, choose a creature type", so the
--- resolution's own filter reads the type the Herald chose
--- (Resolve.Slots.effectContext through Parun.Engine.SourceContext; Oracle checked
--- against Scryfall on 2026-10-01). The choice is stamped, as Parun.TargetSpec's
--- From the Rubble does.
---
--- alice's library, top first: Goblin Piker, Hill Giant, Goblin Piker, Plains,
--- Island. A PAIR OF BOARDS differing only in the type chosen, each taking a
--- distinct number of cards: Goblin 2, Giant 1. The Island, never revealed, ends
--- on top either way.
-brassHeraldSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-brassHeraldSpec s registry =
-  Spec.it s "CR 607.2d Brass Herald puts only the revealed creature cards of the type it chose into its controller's hand" $ do
-    herald <- S.printingOf s registry "Brass Herald"
-    piker <- S.printingOf s registry "Goblin Piker"
-    giant <- S.printingOf s registry "Hill Giant"
-    plains <- S.printingOf s registry "Plains"
-    island <- S.printingOf s registry "Island"
-    let (islandId, g0) = S.addLibraryCard island S.alice (Setup.emptyGame S.bothPlayers)
-        (_, g1) = S.addLibraryCard plains S.alice g0
-        (_, g2) = S.addLibraryCard piker S.alice g1
-        (_, g3) = S.addLibraryCard giant S.alice g2
-        (_, g4) = S.addLibraryCard piker S.alice g3
-        (heraldId, g5) = S.entersWithTrigger herald S.alice g4
-        resolved chosen =
-          let chose = g5 {GameState.objects = Map.adjust (\o -> o {Object.chosenSubtype = Map.singleton Acquisition.Own (NonEmpty.singleton chosen)}) heraldId (GameState.objects g5)}
-              placed = S.runPure S.identityAnswer chose (Engine.placePendingTriggers [])
-           in S.runPure S.identityAnswer placed Stack.resolveTop
-        top g = Seq.lookup 0 =<< Map.lookup S.alice (GameState.library g)
-        goblins = resolved Subtype.Goblin
-        giants = resolved Subtype.Giant
-    Spec.assertEqWith s "having chosen Goblin, both revealed Pikers go to hand and nothing else" (S.handSize S.alice goblins) 2
-    Spec.assertEqWith s "having chosen Giant, only the Hill Giant does" (S.handSize S.alice giants) 1
-    Spec.assertEqWith s "the rest went to the bottom, so the unrevealed Island is on top" (top goblins, top giants) (Just islandId, Just islandId)
-    Spec.assertEqWith s "and the library keeps every card that did not go to hand" (fmap Seq.length (Map.lookup S.alice (GameState.library goblins)), fmap Seq.length (Map.lookup S.alice (GameState.library giants))) (Just 3, Just 4)
 
 -- Truce {2}{W} Instant: "Each player may draw up to two cards. For each card
 -- less than two a player draws this way, that player gains 2 life." A CR 608.2f
@@ -2853,33 +2213,13 @@ truceSpec s registry =
         Spec.it s "CR 121.1 a card a seat chose but could not draw counts toward its life" $ do
           ((_, after), _) <- fmap resolved (board 1)
           Spec.assertEqWith s "carol chose two off a one-card library, drew one, and gains 2" (S.lifeOf S.carol after, S.handSize S.carol after) (Just 22, 1)
-        -- Diminishing Returns' ruling (2016-06-08): each player chooses and
-        -- draws before the next. bob's Darkblast (dredge 3) offers to replace
-        -- the card he draws. If the draws waited until every seat had chosen,
-        -- that offer would come after carol's and alice's numbers instead of
-        -- between bob's and carol's.
-        Spec.it s "CR 608.2f a seat's draw, dredge included, happens before the next seat chooses" $ do
-          darkblast <- S.printingOf s registry "Darkblast"
-          (truceId, gs) <- board 3
-          let ((_, after), transcript) = resolved (truceId, snd (S.addGraveyardCard darkblast S.bob gs))
-          Spec.assertEqWith
-            s
-            "CR 608.2f bob chose, then was offered dredge for his draw, and only then did carol and alice choose"
-            (filter (\r -> case r of Response.ChoseNumber _ -> True; Response.ChoseDredge _ -> True; _ -> False) transcript)
-            [Response.ChoseNumber 1, Response.ChoseDredge OptionalDecision.Exercises, Response.ChoseNumber 2, Response.ChoseNumber 0]
-          Spec.assertEqWith s "CR 614.1a bob dredged instead of drawing, so he drew none this way and gains 4" (S.lifeOf S.bob after) (Just 24)
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
-  brassHeraldSpec s registry
-  tariffSpec s registry
-  tormentSpec s registry
   perforatingSpec s registry
-  maulerSpec s registry
   targetSpec s registry
   resolveSpec s registry
   wormsSpec s registry
-  crabSpec s registry
   rhysticSpec s registry
   truceSpec s registry
 

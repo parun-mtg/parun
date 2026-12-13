@@ -1,0 +1,135 @@
+{
+  "description": "CR 303.4k the destinations offered are read off the face-up Aura's enchant ability, not the face-down 2/2",
+  "note": "Gift of Doom is a face-down creature with no enchant ability, so CR 708.2a would offer nothing; read face up it admits exactly the creatures: alice's Mammoth and bob's Piker, neither the sacrificed Piker nor the Aura itself (CR 303.4k, 614.1e).",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "swamp-1",
+            "tapped": true
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp-2",
+            "tapped": true
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp-3",
+            "tapped": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "fodder",
+            "ready": true
+          },
+          {
+            "card": "War Mammoth",
+            "label": "mammoth",
+            "ready": true
+          },
+          {
+            "card": "Gift of Doom",
+            "label": "gift",
+            "faceDown": "Morphed",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "theirs",
+            "ready": true
+          }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Take": {
+          "action": "TurnFaceUp $gift"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$fodder"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseTurnUpAttachment",
+          "with": "Exercises"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseAttachment",
+            "offer": {
+              "source": "$gift",
+              "options": [
+                "$mammoth",
+                "$theirs"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseAttachment",
+          "with": "$theirs"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "AttachedTo",
+          "object": "$gift",
+          "is": "$theirs"
+        }
+      }
+    }
+  ]
+}

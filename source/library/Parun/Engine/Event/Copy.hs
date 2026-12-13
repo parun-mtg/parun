@@ -298,10 +298,10 @@ copiedReading src gs =
       -- one, whose own mana value was settled when it was stamped -- leaves its
       -- shown face out of it. A merge's stamp is the exception, since its
       -- topmost component's face is what it copies (CR 731.2a), until a later
-      -- copy effect replaces it. Parun.CopySpec's "CR 202.3b a Clone of a
-      -- transformed Thallid that Mirrorweave made a Hill Giant has mana value 4"
-      -- and Parun.MutateSpec's "CR 202.3b a Clone of a transformed pile that
-      -- became a Hill Giant has mana value 4" prove it.
+      -- copy effect replaces it. data/scenarios/copy's
+      -- cr-202-3b-a-clone-of-a-transformed-thallid-* and Parun.MutateSpec's "CR
+      -- 202.3b a Clone of a transformed pile that became a Hill Giant has mana
+      -- value 4" prove it.
       copiedOver obj = case Object.source obj of
         Source.OfMerge _ -> Maybe.isJust (Game.storedCopyOf src gs) || not (Binding.mergeStampHolds (Object.bindings obj))
         _ -> Maybe.isJust (Game.lookupLayerOne src gs >>= Game.copyStampOf)

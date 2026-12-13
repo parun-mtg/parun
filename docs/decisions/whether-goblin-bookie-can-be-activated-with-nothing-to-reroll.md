@@ -12,6 +12,6 @@
   207.2), so CR 117.1b lets it be activated at any priority: CR 207.2a's reminder
   text summarizes a rule, and no rule says this.
 - **Site**: `Parun.Types.ActivationRestriction.DuringThrow`, gated in
-  `Parun.Engine.ActivationRestriction`, proved by `Parun.DiceSpec`'s "CR 117.1b
-  the Bookie cannot be activated at priority".
+  `Parun.Engine.ActivationRestriction`, proved by the scenario
+  `data/scenarios/dice/cr-117-1b-goblin-bookie-is-not-offered-at-priority-when-no-roll-is-under-way.json`.
 - **Issue**: PR #4020.

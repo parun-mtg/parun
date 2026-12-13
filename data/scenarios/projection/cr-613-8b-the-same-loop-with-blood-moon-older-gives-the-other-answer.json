@@ -1,0 +1,74 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Bayou",
+            "label": "bayou"
+          },
+          {
+            "card": "Shroofus Sproutsire",
+            "label": "shroofus"
+          },
+          {
+            "card": "Blood Moon"
+          },
+          {
+            "card": "Life and Limb"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.8b Life and Limb and Blood Moon form a loop: the older one applies first (blood-moon older)",
+  "note": "Each permanent shows one dependency edge only (Blood Moon on Life and Limb at the Bayou, the reverse at Shroofus), so a per-object relation answers an order no timestamp gives; the loop hands the tie to CR 613.7 and the two timestamp orders differ. Older Life and Limb: the Bayou is a Saproling creature, then a Mountain. Older Blood Moon: it took the Forest type first and Life and Limb never reaches it.",
+  "timeline": [
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$bayou",
+          "subtypes": [
+            "Mountain"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Types": {
+          "object": "$bayou",
+          "types": [
+            "Land"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$shroofus",
+          "subtypes": [
+            "Forest",
+            "Saproling"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

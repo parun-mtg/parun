@@ -3,8 +3,8 @@
 module Parun.Types.Sacrificer where
 
 -- | CR 701.21a: which player a sacrifice instruction is addressed to. That rule
--- lets only a permanent's controller sacrifice it, so the two arms are two
--- printed templates rather than two policies.
+-- lets only a permanent's controller sacrifice it, so the arms are printed
+-- templates rather than policies.
 data Sacrificer
   = -- | "Sacrifice it", addressed to the resolving object's controller (CR
     -- 109.5). Rule 701.21a's second sentence is then a real gate: a permanent
@@ -17,4 +17,8 @@ data Sacrificer
     -- three-temptation tier is the pooled producer, and rule 701.21a's second
     -- sentence can never refuse this one.
     PermanentController
+  | -- | "[That card]'s owner sacrifices it" (Animate Spell), addressed to the
+    -- named permanent's owner (CR 108.3), whom rule 701.21a refuses where
+    -- they do not control it.
+    PermanentOwner
   deriving (Bounded, Enum, Eq, Ord, Show)

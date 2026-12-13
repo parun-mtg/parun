@@ -738,8 +738,8 @@ castMatching pid source criterion gs cast =
 -- the offer is per (half, facing) pair and this predicate is asked once per pair
 -- on that pair's own proposal. CR 708.2a's empty name is what a morph cast
 -- brings, which is why a Null Chamber naming the card stops its face-up cast and
--- not its face-down one -- Parun.FaceDownSpec's "CR 708.4 a prohibition naming
--- the card stops the face-up cast and not the morph one".
+-- not its face-down one -- the scenario
+-- data/scenarios/face-down/cr-708-4-a-prohibition-naming-the-card-stops-the-face-up-cast-and-not-the-morph-one.json.
 prohibitsCasting :: PlayerId.PlayerId -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> Bool
 prohibitsCasting pid oid variable gs =
   let prohibits (source, effect) = case effect of
@@ -2640,7 +2640,7 @@ activationCostAdjustmentsGiven effects pid targets stamp named kind loyalty srcI
       -- the rule's and not an effect's, so it is asked of the ability's stamp
       -- rather than gathered off a row. Read off the projection, so a copy
       -- reduces by the mana cost it copied (CR 707.2); CR 107.3g's {X} is 0.
-      -- Parun.ActivateSpec's "Power-up (CR 702.193)" group proves it.
+      -- data/scenarios/activate/cr-702-193a-whole-card-hulk-powers-up-once-for-3-and-is-refused-the-second-time.json proves it.
       ruleReduction
         | any Keyword.reducesByManaCostOnEntry stamp && matchesObjectFrom (liveSource (Just srcId)) (Filter.Type.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}) srcId gs =
             fmap (\manaCost -> AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost (filter (/= ManaSymbol.Variable) (ManaCost.unwrap manaCost))) 0 Nothing) (Maybe.maybeToList (PC.manaCost (Projection.project srcId gs)))

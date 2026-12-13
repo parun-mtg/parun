@@ -46,6 +46,7 @@ import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.AbilityPutOntoStack as AbilityPutOntoStack
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.ActingPermanent as ActingPermanent
@@ -592,9 +593,9 @@ delayedAsTriggered board oid gs = maybe (Projection.delayedSnapshotOf oid gs) (P
 -- CR 603.10: the board "immediately after" a permanent entered includes what its
 -- as-enters effects did, since they are part of the entry (CR 614.1c). So the
 -- CR 603.10 sample filed under the entry's event group is taken again now --
--- a watcher Ixidron turned face down sees nothing enter. Parun.FaceDownSpec's "CR
--- 614.1c / 603.10 a watcher Ixidron turns face down does not see it enter" proves
--- it. CR 613.7m's chosen stamps are part of the entry too, so
+-- a watcher Ixidron turned face down sees nothing enter. the scenario
+-- data/scenarios/face-down/cr-614-1c-603-10-a-watcher-ixidron-turns-face-down-does-not-see-it-enter.json
+-- proves it. CR 613.7m's chosen stamps are part of the entry too, so
 -- Parun.Engine.Restamp.settle resamples after it reassigns them. Only an existing
 -- sample is replaced; a group without one reads the live board anyway
 -- (`battlefieldAt`).
@@ -645,6 +646,7 @@ movedOf event = case event of
   GameEvent.StepBegan {} -> Nothing
   GameEvent.SpellCast {} -> Nothing
   GameEvent.SpellCopied _ -> Nothing
+  GameEvent.AbilityPutOntoStack _ -> Nothing
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing
@@ -821,6 +823,7 @@ participants event =
         GameEvent.StepBegan b -> player (StepBegan.player b)
         GameEvent.SpellCast c -> ([SpellWasCast.spell c], [SpellWasCast.player c])
         GameEvent.SpellCopied c -> ([SpellWasCopied.copy c], [SpellWasCopied.player c])
+        GameEvent.AbilityPutOntoStack c -> ([AbilityPutOntoStack.ability c], [AbilityPutOntoStack.controller c])
         GameEvent.BecameMonarch crowned -> player (Crowned.player crowned)
         GameEvent.TookInitiative pid -> player pid
         GameEvent.MulliganDeclared d -> player (MulliganDeclared.player d)
@@ -989,8 +992,8 @@ looksBack condition = case condition of
   -- CR 603.6c's family too: CR 708.9's reveal happens only as the permanent
   -- leaves the battlefield, by a move or with its owner, so this triggers on
   -- that departure. A watcher swept
-  -- up in the same batch is offered it (Parun.FaceDownSpec's Day of Judgment
-  -- case).
+  -- up in the same batch is offered it (the Day of Judgment scenario in
+  -- data/scenarios/face-down).
   TriggerCondition.FaceDownPermanentLeavesRevealed -> True
   -- CR 603.10a's third family, named in that rule's own list: "abilities that
   -- trigger when a card leaves a graveyard", and its fourth, where the trigger
@@ -1111,6 +1114,7 @@ looksBack condition = case condition of
   TriggerCondition.SelfBecomesClassLevel _ -> False
   TriggerCondition.SpellCast {} -> False
   TriggerCondition.AbilityActivated _ -> False
+  TriggerCondition.PutOntoStack _ -> False
   -- CR 601.2c makes a permanent a target while it is still on the battlefield,
   -- so there is nothing gone for CR 603.10a to look back at, whatever the
   -- subject or batching.
@@ -1364,6 +1368,7 @@ batchScoped condition = case condition of
   TriggerCondition.SelfBecomesClassLevel _ -> False
   TriggerCondition.SpellCast {} -> False
   TriggerCondition.AbilityActivated _ -> False
+  TriggerCondition.PutOntoStack _ -> False
   -- A True beside a OneOrMore Leaves and a OneOrMore LifeChanges, and the whole of
   -- what separates this constructor from the two singular arms above: CR 603.2c's
   -- FIRST sentence, "one or more creatures you control become the target of an
@@ -1726,6 +1731,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.StepBegan {} -> Map.empty
         GameEvent.SpellCast {} -> Map.empty
         GameEvent.SpellCopied _ -> Map.empty
+        GameEvent.AbilityPutOntoStack _ -> Map.empty
         GameEvent.BecameMonarch _ -> Map.empty
         GameEvent.TookInitiative _ -> Map.empty
         GameEvent.MulliganDeclared _ -> Map.empty
@@ -2043,6 +2049,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.StepBegan {} -> Map.empty
         GameEvent.SpellCast {} -> Map.empty
         GameEvent.SpellCopied _ -> Map.empty
+        GameEvent.AbilityPutOntoStack _ -> Map.empty
         GameEvent.BecameMonarch _ -> Map.empty
         GameEvent.TookInitiative _ -> Map.empty
         GameEvent.MulliganDeclared _ -> Map.empty
@@ -2282,6 +2289,7 @@ eventTriggersGiven scope standing events gs =
                   abilities -> Map.singleton spell (caster, abilities)
         -- CR 707.10: a copy is not cast, so no "when you cast this spell" fires.
         GameEvent.SpellCopied _ -> Map.empty
+        GameEvent.AbilityPutOntoStack _ -> Map.empty
         GameEvent.Discarded {} -> Map.empty
         GameEvent.Drew {} -> Map.empty
         GameEvent.Moved {} -> Map.empty
@@ -2425,6 +2433,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.StepBegan {} -> Map.empty
         GameEvent.SpellCast {} -> Map.empty
         GameEvent.SpellCopied _ -> Map.empty
+        GameEvent.AbilityPutOntoStack _ -> Map.empty
         GameEvent.BecameMonarch _ -> Map.empty
         GameEvent.TookInitiative _ -> Map.empty
         GameEvent.MulliganDeclared _ -> Map.empty
@@ -3336,6 +3345,7 @@ zonesTriggeredFrom cond =
           ActingPermanent.Self -> Set.singleton Zone.Stack
           ActingPermanent.Matching _ -> battlefield
         TriggerCondition.AbilityActivated _ -> battlefield
+        TriggerCondition.PutOntoStack _ -> battlefield
         -- CR 113.6's default, unlike a Self SpellCast just above: rule 702.21a prints ward on a
         -- permanent, so the bearer watches the announcement from the battlefield. A
         -- bearer on the stack could too, and no card in the pool watches from
@@ -3594,6 +3604,7 @@ stateTriggersOn given gs =
               TriggerCondition.SelfBecomesClassLevel _ -> False
               TriggerCondition.SpellCast {} -> False
               TriggerCondition.AbilityActivated _ -> False
+              TriggerCondition.PutOntoStack _ -> False
               TriggerCondition.BecomesTargeted {} -> False
               -- CR 709.5i is an EVENT trigger, for CR 709.5h's reason one arm up:
               -- it fires on the LAST designation arriving, and CR 709.5c leaves
@@ -4340,6 +4351,7 @@ resnapshot gs without event =
         GameEvent.Transformed t -> fmap (\(pc, lapsed) -> GameEvent.Transformed t {Transformed.characteristics = pc, Transformed.lapsedGrants = lapsed}) (resample (Transformed.object t) (Transformed.characteristics t) (Transformed.lapsedGrants t))
         GameEvent.CardArrived {} -> Just event
         GameEvent.SpellCopied {} -> Just event
+        GameEvent.AbilityPutOntoStack {} -> Just event
         GameEvent.DamageDealt {} -> Just event
         GameEvent.DamagePrevented {} -> Just event
         GameEvent.StepBegan {} -> Just event

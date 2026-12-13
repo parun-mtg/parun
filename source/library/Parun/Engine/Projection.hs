@@ -6250,9 +6250,9 @@ project oid gs = projectFrom (gather gs) oid gs
 -- data/scenarios/visibility proves each road: the CR 708.10 Cytoshape case the
 -- stored one, the CR 701.20a Clone case the stamped one, the CR 111.3 token
 -- cases the kept own values, and the CR 731.2a Clone case a merge's over an
--- earlier stamp. Parun.MutateSpec's "CR 731.2a a face-down pile Infinite
--- Reflection made a copy is revealed with its merge" proves a merge's under a
--- later one.
+-- earlier stamp.
+-- data/scenarios/mutate/cr-731-2a-a-face-down-pile-infinite-reflection-made-a-copy-is-revealed-with-its-.json
+-- proves a merge's under a later one.
 projectShown :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 projectShown oid gs = project oid (shownBoard oid gs)
 
@@ -7599,13 +7599,13 @@ type AffectingRow = (Bool, (ObjectId.ObjectId, ReplacementProvenance.Replacement
 -- The disjuncts that read a face are copy-aware -- through copiableReplacementsOf,
 -- copiableMintsType, anyCopiableKeyword and staticAbilitiesOf -- so a copy
 -- answers off the text it copied rather than the copier's (CR 707.2), which is
--- what Parun.CopySpec's copiedAbilitySpec proves a disjunct at a time.
+-- what the data/scenarios/copy scenarios on an Unstable Shapeshifter's copy prove a disjunct at a time.
 --
 -- CR 731.2a's MERGE is inside that same copy-awareness and needs no route of its
 -- own: Parun.Engine.Event.Merge.merge stamps the merged copiable record where a copy
 -- effect stamps its snapshot (CR 613.2a puts the two in one sublayer), so all
--- four readers see an under component's replacement effect. Parun.MutateSpec's
--- Corpsejack Menace case is what proves it; before #3371 the merge WAS an
+-- four readers see an under component's replacement effect. data/scenarios/mutate/cr-702-140e-a-replacement-effect-under-the-topmost-component-still-applies.json
+-- is what proves it; before #3371 the merge WAS an
 -- uncovered route, and this enumeration was false.
 --
 -- The three grantor limbs (grantorHas) are asked of the BATTLEFIELD, which is

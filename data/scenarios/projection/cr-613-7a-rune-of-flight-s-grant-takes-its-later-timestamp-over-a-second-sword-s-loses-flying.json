@@ -1,0 +1,64 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "attached": "piker",
+            "card": "Starforged Sword",
+            "label": "sword"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker"
+          },
+          {
+            "attached": "piker",
+            "card": "Starforged Sword",
+            "label": "laterSword"
+          },
+          {
+            "attached": "sword",
+            "card": "Rune of Flight"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.7a Rune of Flight's granted flying takes the grant's later timestamp, so it outlasts both Swords' loses-flying",
+  "note": "Rune of Flight on Starforged Sword is CR 613.7a's Colossus Hammer example. Goblin Piker prints no flying; the only flying on it is the Rune's, and survives only when the granted ability applies after both Swords' removals (Sword, Piker, later Sword, Rune are placed in timestamp order).",
+  "timeline": [
+    {
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "Flying"
+          },
+          "object": "$piker"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$piker",
+          "power": 8,
+          "toughness": 7
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

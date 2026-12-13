@@ -94,6 +94,7 @@ import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.UntapRestriction as UntapRestriction
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Types.AbilityPutOntoStack as AbilityPutOntoStack
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActingPermanent as ActingPermanent
@@ -773,8 +774,8 @@ advanceSagas phase pid = do
 -- CR 800.4d, SECOND sentence, needs no separate filter: `orderPending` groups by
 -- `apnapPlayers`, which restricts every group to a still-playing controller. Two
 -- carriers can still reach it with a departed controller -- a DELAYED ability,
--- proved by Parun.TriggerSpec's "CR 800.4d a departed player's delayed ability
--- triggers, is consumed, and is not put on the stack", and an OBJECT-BORNE one
+-- proved by data/scenarios/trigger/cr-800-4d-a-departed-player-s-tidal-wave-delayed-ability-is-not-put-on-the-stack.json,
+-- and an OBJECT-BORNE one
 -- reading CR 603.3a's controller from Snapshots.battlefieldWhenTriggered, proved
 -- by Parun.DepartureSpec's "CR 603.3a/800.4d a borrowed permanent's trigger is
 -- the departing player's, so it is never put on the stack". CR 800.4d's FIRST
@@ -1147,8 +1148,9 @@ placeBorne srcId pending = do
       -- ability reads the X chosen as the morph or disguise special action was
       -- taken, which Parun.Engine.Event.Binding.eventBindings binds off the event
       -- itself. The same binding reaches the ability object below, so its
-      -- effects read the number too. Parun.FaceDownSpec's Aurelia's Vindicator
-      -- case is the proof.
+      -- effects read the number too. the scenario
+      -- data/scenarios/face-down/cr-702-168e-aurelia-s-vindicator-exiles-up-to-the-x-paid-to-turn-it-face-up.json
+      -- is the proof.
       --
       -- CR 107.3i is the third: a "when you cast this spell" ability is an
       -- instance of X on the spell itself, so it reads the X the spell
@@ -1390,6 +1392,11 @@ placeBorne srcId pending = do
               Event.becameTarget announced abilId StackObjectKind.TriggeredAbility controller chosen
               -- CR 700.13: and putting it on the stack may be a crime.
               Event.committedCrime announced abilId controller chosen
+              -- CR 603.3: the ability is on the stack, its targets announced, which
+              -- Grip of Chaos's "a spell or ability is put onto the stack" watches
+              -- (TriggerCondition.PutOntoStack). placeSourceless records none: no
+              -- inherent ability targets, and Grip's is the one printing.
+              State.modify' (Event.recordEvent (GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack controller abilId)))
 
 -- CR 101.4 / 603.3b: the players who control a pending trigger, active player
 -- first and then the rest in turn order, grouped by controller because the

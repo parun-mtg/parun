@@ -1,0 +1,125 @@
+{
+  "description": "CR 614.1c / 603.10 a watcher Ixidron turns face down does not see it enter",
+  "note": "Ixidron's as-enters sweep (CR 614.1c) turns bob's Soul Warden face down before it enters, so the Warden sees nothing (CR 603.10); a token Warden, which the sweep skips, does trigger: exactly one trigger waits on the stack.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "UUUUU",
+        "hand": [
+          {
+            "card": "Ixidron",
+            "label": "ix"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Soul Warden",
+            "label": "warden",
+            "ready": true
+          },
+          {
+            "card": "Soul Warden",
+            "label": "tokenwarden",
+            "ready": true,
+            "token": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$ix"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Names": {
+          "object": "$warden",
+          "names": []
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Names": {
+          "object": "$tokenwarden",
+          "names": [
+            "Soul Warden"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Stack",
+          "is": [
+            "trigger of $tokenwarden"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker"
+          },
+          {
+            "card": "Ashaya, Soul of the Wild",
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 1
+              }
+            ],
+            "label": "ashaya"
+          },
+          {
+            "card": "Blood Moon"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 305.7/208.5 Blood Moon takes Ashaya's CDA, and the creature with no value reads 0",
+  "note": "Blood Moon strips Ashaya's characteristic-defining ability (CR 305.7) and CR 208.5 gives a creature with no value 0, so her +1/+1 counter makes her 1/1 though a Forest is out for her CDA to count; the printed 2/1 Piker beside her is untouched. The counter keeps state-based actions from burying a 0/0 (CR 704.5f).",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$ashaya",
+          "power": 1,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$piker",
+          "power": 2,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

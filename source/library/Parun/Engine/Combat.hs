@@ -2422,7 +2422,7 @@ combatants c = Set.unions [Map.keysSet (Combat.attackers c), Combat.blockingNoth
 -- Battlefield-scoped, so this stays these two clauses: an object that has LEFT the
 -- battlefield is a separate clause of CR 506.4, in Parun.Engine.Departure and
 -- Parun.Engine.Damage. Creatures only, which is what `combatants` gathers -- CR
--- 506.4d falls out of that split (Parun.PlaneswalkerCombatSpec's CreaturePlaneswalkerInCombat
+-- 506.4d falls out of that split (data/scenarios/planeswalker-combat/cr-506-4d-*
 -- is the proof), and the phases-out clause is Parun.Engine.Phasing.phaseOut's. CR
 -- 506.4e, an attacked permanent that is both a planeswalker and a battle, is about
 -- the ATTACKED object and so belongs to noteAttackingNothing below rather than to
@@ -3545,8 +3545,8 @@ putOntoBattlefieldAttacking choice oid = do
   -- CR 508.4e: this effect's specification applies to the entry whatever a
   -- queued EntryRewrite.EntersAttacking (Kira Nerys, Firebrand) would add, so
   -- that row's own CR 508.4 choice is spent here, met or failed (CR 508.4a).
-  -- Parun.ActivateSpec's Ninjutsu group proves a ninja whose planeswalker left
-  -- enters unattacking under Kira.
+  -- data/scenarios/activate/cr-508-4e-the-ninja-is-not-attacking-under-kira-nerys-when-the-pikers-jace-has-left.json
+  -- proves a ninja whose planeswalker left enters unattacking under Kira.
   State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.pendingEntryEffects = fmap (\pending -> if PendingEntryEffect.object pending == oid then pending {PendingEntryEffect.attacking = False} else pending) (StoredEffects.pendingEntryEffects (GameState.stored g))}})
   gs <- State.get
   let c = TurnRegisters.combat (GameState.turn gs)

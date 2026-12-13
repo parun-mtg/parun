@@ -1,0 +1,76 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Slivdrazi Monstrosity",
+            "label": "sliv",
+            "ready": true
+          },
+          {
+            "card": "Culling Drone",
+            "label": "token",
+            "ready": true,
+            "token": true
+          },
+          {
+            "card": "Ashaya, Soul of the Wild",
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 1
+              }
+            ],
+            "label": "ashaya",
+            "ready": true
+          },
+          {
+            "card": "Blood Moon",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 305.7/613.8b Blood Moon strips an Ashaya-animated Slivdrazi, so the Eldrazi token is no Sliver (slivdrazi older)",
+  "note": "Ashaya makes Slivdrazi a Forest land, so Blood Moon (depending on Ashaya) reaches it and strips its text. Slivdrazi's 'Eldrazi you control are Slivers' depends on Blood Moon for its existence and never starts applying; the token is no land, so only that ability could have made it a Sliver. The control file leaves Blood Moon out and the token is a Sliver.",
+  "timeline": [
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$token",
+          "subtypes": [
+            "Eldrazi",
+            "Drone"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Types": {
+          "object": "$sliv",
+          "types": [
+            "Creature",
+            "Land"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

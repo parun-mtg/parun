@@ -1,0 +1,87 @@
+{
+  "board": {
+    "active": "alice",
+    "monarch": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "m",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Firebolt",
+            "label": "fb"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Jared Carthalion, True Heir",
+            "label": "jared"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 604.2 the clause is asked of the ability's controller: bob is the monarch, so Jared's damage is prevented",
+  "final": [
+    {
+      "Damage": {
+        "damage": 0,
+        "object": "$jared"
+      }
+    },
+    {
+      "Counters": {
+        "count": 2,
+        "kind": {
+          "type": "PlusOnePlusOne"
+        },
+        "object": "$jared"
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "$jared",
+        "power": 5,
+        "toughness": 5
+      }
+    }
+  ],
+  "note": "Three seats, so 'the monarch' and 'an opponent' differ. Bob controls Jared Carthalion and holds the crown: alice's Firebolt (2) is prevented and becomes two +1/+1 counters, a 5/5 (CR 615.5, 615.6).",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$m"
+          ],
+          "object": "$fb",
+          "targets": [
+            "$jared"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

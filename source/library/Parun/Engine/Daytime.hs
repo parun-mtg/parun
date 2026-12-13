@@ -132,8 +132,8 @@ dueToTurn pcs gs = case GameState.daytime gs of
 -- ranked by CR 616.1d (EntryRewrite.EntersTransformed, minted by
 -- Parun.Engine.Keyword.mintedReplacementsFor), applied as the permanent enters.
 -- This sweep is CR 702.145c and CR 702.145f, and reaches only permanents already
--- on the battlefield. Parun.DaytimeSpec's entrySpec proves the pair apart, on the
--- face the permanent shows when its spell finishes resolving.
+-- on the battlefield. data/scenarios/daytime's cr-701-27j-702-145b scenario proves the pair apart,
+-- by the back face's trigger the permanent entered with.
 --
 -- This is the ONE turn CR 702.145b's and CR 702.145e's transform restriction
 -- permits, and it reaches Game.turnFaceOver DIRECTLY for exactly that reason:
@@ -144,7 +144,7 @@ dueToTurn pcs gs = case GameState.daytime gs of
 -- CR 701.27a's event is recorded through Event.transformed, so the CR
 -- 702.145c/f sweep is not a second, silent way to turn a permanent over.
 --
--- Proved at gameplay level by Parun.TransformSpec's nightfall case, whose fixture
+-- Proved at gameplay level by data/scenarios/transform/cr-702-145c-701-27f-nightfall-turns-the-piper-over-and-the-back-face-s-trigger-fires.json, whose fixture
 -- is Howlpack Piper // Wildsong Howler: its back face prints "whenever this
 -- creature enters or transforms into Wildsong Howler", and the permanent is
 -- placed rather than cast so only the transform limb can fire. Removing the

@@ -35,6 +35,7 @@ import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityAddsMana as AbilityAddsMana
 import qualified Parun.Types.AbilityFacts as AbilityFacts
+import qualified Parun.Types.AbilityPutOntoStack as AbilityPutOntoStack
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.AbilityWatch as AbilityWatch
@@ -1175,6 +1176,7 @@ anyTriggerReads event = case event of
   GameEvent.StepBegan {} -> True
   GameEvent.SpellCast {} -> True
   GameEvent.SpellCopied {} -> True
+  GameEvent.AbilityPutOntoStack {} -> True
   GameEvent.BecameMonarch {} -> True
   GameEvent.TookInitiative {} -> True
   GameEvent.MulliganDeclared {} -> False
@@ -2127,6 +2129,20 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                   Just abilId -> Maybe.isJust (Game.lookupObject abilId gs) && Filter.matches bearerContext (Projection.viewOfSpell activator abilId gs) f
                   Nothing -> Filter.matches bearerContext (Projection.viewOfUnstackedAbility activator (AbilityWasActivated.source activated) (AbilityWasActivated.facts activated) (AbilityWasActivated.activationCost activated) gs) f
           _ -> False
+        -- CR 601.2i / 602.2b / 603.3 / 707.10: whatever arrived on the stack, read live off
+        -- the stack for SpellCast's reason, as its controller sees it -- a cast,
+        -- an activation that reached the stack, a copy, or a triggered ability
+        -- placed. One event per arrival, so CR 603.2c fires it once. An object
+        -- gone by the gather (CR 603.3d's ability with no legal target) admits
+        -- nothing. data/scenarios/grip-of-chaos proves each road.
+        TriggerCondition.PutOntoStack f ->
+          let arrived controller oid = Maybe.isJust (Game.lookupObject oid gs) && Filter.matches bearerContext (Projection.viewOfSpell controller oid gs) f
+           in case event of
+                GameEvent.SpellCast cast -> arrived (SpellWasCast.player cast) (SpellWasCast.spell cast)
+                GameEvent.SpellCopied copied -> arrived (SpellWasCopied.player copied) (SpellWasCopied.copy copied)
+                GameEvent.AbilityActivated activated -> maybe False (arrived (AbilityWasActivated.player activated)) (AbilityWasActivated.ability activated)
+                GameEvent.AbilityPutOntoStack put -> arrived (AbilityPutOntoStack.controller put) (AbilityPutOntoStack.ability put)
+                _ -> False
         -- CR 601.2c / 603.2c: a permanent or a player became the target of a spell or
         -- ability. A Self subject is the bearer, a bare comparison of ids in a Self
         -- SpellCast's shape and for its reason -- nothing about the targeted bearer is
@@ -2230,8 +2246,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- permanent's characteristics read, so no CR 608.2h fallback is reachable.
         --
         -- The BEARER check is what keeps one player's face-up Skirk Marauder from
-        -- firing off a different permanent turning over; Parun.FaceDownSpec seats a
-        -- second face-down permanent on the same board to prove it.
+        -- firing off a different permanent turning over; the Skirk Marauder scenario
+        -- cr-603-2 in data/scenarios/face-down seats a second face-down permanent
+        -- on the same board to prove it.
         --
         -- Nothing here asks whether the permanent had ALREADY entered the battlefield.
         -- CR 708.7 leaves turning face up something only a permanent can be doing, and
@@ -2249,8 +2266,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- NO comparison against the bearer at all, which is the whole difference from
         -- the Self subject: Aven Farseer bears no morph ability and so can never be the
         -- permanent that turned over, and a bearer check here would make its ability
-        -- dead text. Parun.FaceDownSpec's "a permanent turning face up puts Aven
-        -- Farseer's counter on the FARSEER" is what proves the scope, asserting the
+        -- dead text. the Aven Farseer scenario in data/scenarios/face-down
+        -- (cr-708-7) is what proves the scope, asserting the
         -- counter's landing place by object id on a board where the watcher and the
         -- subject are two permanents.
         --
@@ -2328,8 +2345,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- board this arm is handed has had state-based actions run over it (CR 117.5),
         -- and CR 704.5n is the one that moves -- an Equipment on a permanent that just
         -- turned into a noncreature has already fallen off. Proved by
-        -- Parun.TransformSpec's "CR 603.10 / 704.5n the Heirloom turns over though the
-        -- unattach beat the scan".
+        -- data/scenarios/transform/cr-603-10-704-5n-the-heirloom-turns-over-though-the-unattach-beat-the-scan.json.
         --
         -- The controller is written over the LIVE view before the snapshot is folded in
         -- rather than after, so Count.viewOfSnapshot derives its half against the same

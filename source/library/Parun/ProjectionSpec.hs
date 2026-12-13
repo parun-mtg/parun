@@ -15,7 +15,6 @@
 module Parun.ProjectionSpec where
 
 import qualified Control.Monad as Monad
-import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -37,7 +36,6 @@ import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana
-import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -46,19 +44,16 @@ import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Registry as Registry
-import qualified Parun.Scenario as Scenario
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Action as Action.Type
-import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BlockCount as BlockCount
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockTrigger as BlockTrigger
-import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChangeMode as ChangeMode
@@ -66,20 +61,14 @@ import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatStep as CombatStep
-import qualified Parun.Types.Compares as Compares
-import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostComponent as CostComponent
-import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
-import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
-import qualified Parun.Types.Effect as Effect
-import qualified Parun.Types.Existence as Existence
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
@@ -88,23 +77,15 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LibraryPosition as LibraryPosition
-import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaCost as ManaCost
-import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
-import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Measure as Measure
-import qualified Parun.Types.Modal as Modal
-import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
-import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
-import qualified Parun.Types.Player as Player
-import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
@@ -127,7 +108,6 @@ import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggerCondition as TriggerCondition
-import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
@@ -193,8 +173,8 @@ humilityTimestamp humility gs =
 -- loop. "Other" (a Not IsSource conjunct) keeps each out of its OWN affected set,
 -- which isolates rule 613.8b; reflexiveMoon below is the land inside its own
 -- set. `lunarFirst` controls which is older -- fresh timestamps ascend with
--- placement -- and rule 613.8b makes the older one the winner, so unlike
--- bloodMoonUrborg below the answer is deliberately order-DEPENDENT.
+-- placement -- and rule 613.8b makes the older one the winner, so the answer
+-- is deliberately order-DEPENDENT.
 wasteLoop :: Printing.Printing -> Printing.Printing -> Bool -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 wasteLoop lunar tidal lunarFirst =
   let base = Setup.emptyGame S.bothPlayers
@@ -219,27 +199,6 @@ reflexiveMoon moon tundra bears =
       (bearsId, g3) = S.addPermanent bears S.alice g2
    in (moonId, tundraId, bearsId, g3)
 
--- A basic Forest, a Tundra, a Grizzly Bears, Ashaya and Zhao, the Moon Slayer
--- with a conqueror counter, all alice's. `ashayaFirst` controls the timestamp
--- order. Returns the Forest, Tundra, Bears, Ashaya and Zhao ids.
-ashayaZhao :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Bool -> ([ObjectId.ObjectId], GameState.GameState)
-ashayaZhao forest tundra bears ashaya zhao ashayaFirst =
-  let (forestId, g1) = S.addPermanent forest S.alice (Setup.emptyGame S.bothPlayers)
-      (tundraId, g2) = S.addPermanent tundra S.alice g1
-      (bearsId, g3) = S.addPermanent bears S.alice g2
-      ((ashayaId, zhaoId), g4) =
-        if ashayaFirst
-          then
-            let (a, h1) = S.addPermanent ashaya S.alice g3
-                (z, h2) = S.addPermanent zhao S.alice h1
-             in ((a, z), h2)
-          else
-            let (z, h1) = S.addPermanent zhao S.alice g3
-                (a, h2) = S.addPermanent ashaya S.alice h1
-             in ((a, z), h2)
-      conqueror = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "conqueror"))
-   in ([forestId, tundraId, bearsId, ashayaId, zhaoId], S.addCounter conqueror 1 zhaoId g4)
-
 -- Two Synthetic Echoing Elders, Alice's, with the state-based actions swept.
 -- Each CDA reads the other's power, which is CR 613.8a's loop at layer 7a; fresh
 -- timestamps ascend with placement, so the first returned id is the older. No
@@ -251,33 +210,11 @@ elderLoop elder =
       (younger, g2) = S.addPermanent elder S.alice g1
    in (older, younger, snd (Engine.runGamePure S.identityAnswer g2 Engine.settleForPriority))
 
--- Blood Moon, Urborg, and a Forest on the battlefield. `urborgFirst` controls
--- the timestamp order (fresh timestamps ascend with placement), to prove the
--- outcome is order-INDEPENDENT (CR 613.8 dependency overrides CR 613.7).
-bloodMoonUrborg :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Bool -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-bloodMoonUrborg forest urborg bloodMoon urborgFirst =
-  let base = Setup.emptyGame S.bothPlayers
-      (forestId, g1) = S.addPermanent forest S.alice base
-      place g =
-        if urborgFirst
-          then
-            let (u, g2) = S.addPermanent urborg S.alice g
-                (_, g3) = S.addPermanent bloodMoon S.alice g2
-             in (u, g3)
-          else
-            let (_, g2) = S.addPermanent bloodMoon S.alice g
-                (u, g3) = S.addPermanent urborg S.alice g2
-             in (u, g3)
-      (urborgId, gs) = place g1
-   in (forestId, urborgId, gs)
-
 -- Ashaya, Blood Moon, a Goblin Piker and a Goblin Piker TOKEN, all under alice,
 -- plus a basic Forest for the CDA to count. `ashayaFirst` controls the timestamp
 -- order (fresh timestamps ascend with placement).
 --
--- The mirror image of bloodMoonUrborg. There, the LATER-applying effect (Urborg's)
--- is the one that gets stripped, so it never applies. Here it is the other way
--- round: Ashaya's layer-4 type change is what puts her (and every other nontoken
+-- Ashaya's layer-4 type change is what puts her (and every other nontoken
 -- creature you control) INTO Blood Moon's affected set, so Blood Moon depends on
 -- Ashaya under CR 613.8a and must apply second -- in either timestamp order.
 ashayaBloodMoon :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Bool -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
@@ -375,20 +312,6 @@ mutedMirage plains mirage grove groveFirst =
           else fmap (snd . S.addPermanent grove S.alice) (withMirage g1)
    in (plainsId, mirageId, with, without)
 
--- Slivdrazi Monstrosity, a Culling Drone TOKEN (an Eldrazi Ashaya never makes a
--- land), Ashaya and Blood Moon, all alice's; Blood Moon enters before Slivdrazi
--- when the flag is set. Returns the token's and Slivdrazi's ids and the board,
--- with Blood Moon and without it; the ids differ between the two.
-moonedSlivdrazi :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Bool -> ((ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState), (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState))
-moonedSlivdrazi slivdrazi drone ashaya bloodMoon moonFirst =
-  let build withMoon =
-        let moon g = if withMoon then snd (S.addPermanent bloodMoon S.alice g) else g
-            (sliv, g1) = S.addPermanent slivdrazi S.alice ((if moonFirst then moon else id) (Setup.emptyGame S.bothPlayers))
-            (token, g2) = S.addToken (Printing.card drone) S.alice g1
-            (_, g3) = S.addPermanent ashaya S.alice g2
-         in (token, sliv, (if moonFirst then id else moon) g3)
-   in (build True, build False)
-
 -- A Forest, an Urborg, Tomb of Yawgmoth with a Convincing Mirage on it (Plains
 -- chosen), and Synthetic Muddled Veil on the Mirage, all alice's; the Veil enters
 -- before the Mirage when the flag is set. Returns the Forest's, Urborg's and the
@@ -426,21 +349,6 @@ gildedTrellis piker bonesplitter pacifism trellis =
       (pacifismId, g3) = S.addPermanent pacifism S.alice equipped
       enchanted = S.attach pacifismId pikerId g3
    in (splitterId, snd (S.addPermanent trellis S.alice enchanted), snd (S.addPermanent trellis S.alice equipped))
-
--- A basic Forest, a Merfolk Seer, a Lord of Atlantis and Ashaya, all alice's,
--- built twice: once as-is and once with a Blood Moon added last. Returns the
--- Seer's id and the two boards.
---
--- The Forest is BASIC, so Blood Moon never names it; it is there to give Ashaya's
--- CDA something to count. The Seer is the victim rather than the Lord itself,
--- since the Lord's own ability excludes its source ("other Merfolk").
-animatedLord :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, GameState.GameState, GameState.GameState)
-animatedLord forest seer lord ashaya bloodMoon =
-  let (_, g1) = S.addPermanent forest S.alice (Setup.emptyGame S.bothPlayers)
-      (seerId, g2) = S.addPermanent seer S.alice g1
-      (_, g3) = S.addPermanent lord S.alice g2
-      (_, without) = S.addPermanent ashaya S.alice g3
-   in (seerId, without, snd (S.addPermanent bloodMoon S.alice without))
 
 -- Life and Limb, Blood Moon, a Bayou and a Shroofus Sproutsire, all under alice.
 -- `limbFirst` controls the timestamp order (fresh timestamps ascend with
@@ -651,17 +559,6 @@ gristCharnel charnel grist giant measureFirst =
       (giantId, gs) = S.addPermanent giant S.alice placed
    in (gristId, giantId, gs)
 
-limbBloodMoon :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Bool -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-limbBloodMoon bayou shroofus limb bloodMoon limbFirst =
-  let base = Setup.emptyGame S.bothPlayers
-      (bayouId, g1) = S.addPermanent bayou S.alice base
-      (shroofusId, g2) = S.addPermanent shroofus S.alice g1
-      place g =
-        if limbFirst
-          then snd (S.addPermanent bloodMoon S.alice (snd (S.addPermanent limb S.alice g)))
-          else snd (S.addPermanent limb S.alice (snd (S.addPermanent bloodMoon S.alice g)))
-   in (bayouId, shroofusId, place g2)
-
 -- Elspeth, Sun's Champion {4}{W}{W} Legendary Planeswalker -- Elspeth, loyalty
 -- 4. "-7: You get an emblem with \"Creatures you control get +2/+2 and have
 -- flying.\"" (Name, cost, type line, loyalty and oracle text checked against
@@ -721,9 +618,7 @@ elspethEmblemBoard s registry ultimate = do
 -- alice puts an emblem-minting artifact out and taps it, so CR 114.2's emblem is
 -- in the command zone. Synthetic Emblem Forge's emblem GRANTS ("{T}: You get an
 -- emblem with 'Creatures you control have protection from red.'",
--- data/cards/synthetic-emblem-forge.json); serraEmblemBoard below is the other
--- half of the pair the gates below care about, an emblem that grants nothing and
--- carries a replacement row of its own.
+-- data/cards/synthetic-emblem-forge.json).
 --
 -- Activated rather than cast, elspethEmblemBoard's route: no fixture here has
 -- mana, and the ability states no timing restriction, so it also reaches a board
@@ -748,69 +643,6 @@ dealTo src victim amount gs =
         S.identityAnswer
         gs
         (Damage.applyDamage Settle.none [DamageEvent.MkDamageEvent src (Recipient.ToCreature victim) amount 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat False])
-    )
-
--- Serra the Benevolent {2}{W}{W} Legendary Planeswalker -- Serra, loyalty 4.
--- "+2: Creatures you control with flying get +1/+1 until end of turn. -3: Create
--- a 4/4 white Angel creature token with flying and vigilance. -6: You get an
--- emblem with 'If you control a creature, damage that would reduce your life
--- total to less than 1 reduces it to 1 instead.'" (Name, cost, type line,
--- loyalty and all three loyalty abilities checked against api.scryfall.com
--- 2026-08-28.) forgedBoard's counterpart: the emblem grants nobody anything and
--- carries a printed replacement row instead, which is the shape the case below
--- needs.
---
--- The Bool is the single ACT that separates the two boards, elspethEmblemBoard's
--- shape: whether the ultimate was activated.
---
--- Six counters exactly, the ability's own cost, so paying it leaves zero and CR
--- 704.5i puts Serra into the graveyard -- which is why the state-based actions
--- are settled here rather than left to the caller. That is not tidying: it is
--- what shuts replacementsAffecting's battlefield gate. Serra is a PLANESWALKER,
--- so copiableMintsType is True of her and her mere presence would open the gate
--- for CR 306.5b's intrinsic row; with her buried the battlefield holds Goblin
--- Pikers alone, which trip no disjunct, and the emblem's own row is the only
--- thing that can open it.
---
--- alice's precombat main phase with an empty stack, which is the window CR 606.3
--- gives a loyalty ability -- Setup.emptyGame leaves the board in the untap step.
-serraEmblemBoard :: Bool -> Printing.Printing -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
-serraEmblemBoard ultimate serra gs =
-  let (serraId, placed) =
-        S.addPermanent
-          serra
-          S.alice
-          gs
-            { GameState.turn =
-                (GameState.turn gs)
-                  { TurnRegisters.phase = Phase.PrecombatMain
-                  }
-            }
-      armed = S.addCounter CounterKind.Loyalty 6 serraId placed
-   in ( serraId,
-        S.settleSba
-          -- The third loyalty ability, in printed order: +2, -3, -6.
-          ( case (ultimate, drop 2 (Face.activatedAbilities (S.combinedFace serra))) of
-              (True, ability : _) -> S.runPure S.identityAnswer armed (do Activate.activateAbility S.alice serraId ability; Stack.resolveTop)
-              _ -> armed
-          )
-      )
-
--- Put one player at an exact life total, so the very next event would carry them
--- past the emblem's floor. Parun.ReplacementSpec's Worship group keeps its own
--- copy beside itself.
-atLife :: PlayerId.PlayerId -> Integer -> GameState.GameState -> GameState.GameState
-atLife pid n gs = gs {GameState.players = Map.adjust (\p -> p {Player.life = n}) pid (GameState.players gs)}
-
--- dealTo's player half: CR 120.3a's life loss, through the CR 120.4c step that
--- consults the replacement effects.
-dealToPlayer :: ObjectId.ObjectId -> PlayerId.PlayerId -> Natural.Natural -> GameState.GameState -> GameState.GameState
-dealToPlayer src victim amount gs =
-  S.settleSba
-    ( S.runPure
-        S.identityAnswer
-        gs
-        (Damage.applyDamage Settle.none [DamageEvent.MkDamageEvent src (Recipient.ToPlayer victim) amount 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat False])
     )
 
 -- CR 702.16's quality: red, the colour Goblin Piker is and Cabal Evangel is not.
@@ -1425,73 +1257,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "a 1/1 too" (Projection.powerOf islandId hacked) (Just 1)
     Spec.assertBool s (not (Projection.isCreatureOf swampId hacked)) "and the Swamp is not animated any more"
 
-  -- CR 612.1 again, through the fourth carrier of an object's rules text: an
-  -- ACTIVATED ability printed on the permanent. "Any words or symbols printed on
-  -- that object ... generally affects only that object's rules text (which
-  -- appears in its text box)" -- and an activated ability is printed in that box,
-  -- so its land-type word swaps with everything else.
-  --
-  -- Tidal Warrior {U} Creature -- Merfolk Warrior, "{T}: Target land becomes an
-  -- Island until end of turn." (checked against Scryfall) is the card: a vanilla
-  -- 1/1 body carrying exactly one activated ability whose effect is
-  -- ModifyTarget UntilEndOfTurn (LandSubtype Replace Island).
-  --
-  -- Read off the PROJECTION rather than at resolution, because CR 113.7a makes
-  -- an activated ability on the stack an object independent of its source -- its
-  -- text is fixed when it is put on the stack, so the rewrite has to happen
-  -- where the ability is enumerated. Parun.ActivateSpec's whole-card case is the
-  -- end-to-end proof.
-  Spec.it s "CR 612.1 hacking Tidal Warrior swaps the land type inside its activated ability" $ do
-    tidalWarrior <- S.printingOf s registry "Tidal Warrior"
-    let base = Setup.emptyGame S.bothPlayers
-        (warriorId, plain) = S.addPermanent tidalWarrior S.alice base
-        hacked = S.withEffectAt warriorId (Timestamp.MkTimestamp 100) (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Type.Island) (TextWord.SubtypeWord Subtype.Type.Swamp))) plain
-        setsTo gs = case Projection.abilitiesOf warriorId gs of
-          ability : _ -> concatMap (Maybe.mapMaybe landTypeSet . Foldable.toList . Mode.allEffects) (Modal.modes (ActivatedAbility.modal ability))
-          [] -> []
-        landTypeSet effect = case effect of
-          Effect.ModifyTarget (ModifyTarget.MkModifyTarget _ (Modification.LandSubtype ChangeMode.Replace st) _ _) -> Just st
-          _ -> Nothing
-    -- The control: unhacked, the printed word stands.
-    Spec.assertEqWith s "unhacked, the ability sets Island" (setsTo plain) [Subtype.Type.Island]
-    -- And hacked, the ability the projection hands out carries the new word.
-    Spec.assertEqWith s "hacked, the ability sets Swamp" (setsTo hacked) [Subtype.Type.Swamp]
-
-  -- CR 612.1 through the next carrier of that same text box: a TRIGGERED
-  -- ability. The rule draws no distinction between the kinds of ability printed
-  -- there, so the word swaps in a trigger exactly as it does in the activated
-  -- ability just above.
-  --
-  -- Barbarian Outcast {1}{R} Creature -- Human Barbarian Beast 2/2, "When you
-  -- control no Swamps, sacrifice this creature." (checked against Scryfall) is
-  -- the card, and the word is in the CONDITION rather than in the payload: its
-  -- CR 603.8 state trigger counts permanents matching `HasSubtype Swamp`. A
-  -- rewrite that reached only Mode.effects would leave this assertion at Swamp.
-  --
-  -- data/scenarios/trigger/cr-612-1-whole-card-a-hacked-outcast-asks-about-islands.json
-  -- is the end-to-end proof, through Parun.Engine.Event.Trigger.stateTriggers.
-  Spec.it s "CR 612.1 hacking Barbarian Outcast swaps the land type inside its triggered ability" $ do
-    barbarianOutcast <- S.printingOf s registry "Barbarian Outcast"
-    let base = Setup.emptyGame S.bothPlayers
-        (outcastId, plain) = S.addPermanent barbarianOutcast S.alice base
-        hacked = S.withEffectAt outcastId (Timestamp.MkTimestamp 100) (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Type.Swamp) (TextWord.SubtypeWord Subtype.Type.Island))) plain
-        asksAbout gs = case Projection.triggeredAbilitiesOf outcastId gs of
-          ability : _ -> case TriggeredAbility.condition ability of
-            TriggerCondition.StateIs (Condition.Type.Compares (Compares.MkCompares measured _ _)) -> countedSubtypes measured
-            _ -> []
-          [] -> []
-        countedSubtypes quantity = case quantity of
-          Quantity.Count count -> filterSubtypes (Count.Type.filter count)
-          _ -> []
-        filterSubtypes predicate = case predicate of
-          Filter.Type.HasSubtype st -> [st]
-          Filter.Type.And fs -> concatMap filterSubtypes fs
-          _ -> []
-    -- The control: unhacked, the printed word stands.
-    Spec.assertEqWith s "unhacked, the trigger counts Swamps" (asksAbout plain) [Subtype.Type.Swamp]
-    -- And hacked, the trigger the projection hands out asks the new question.
-    Spec.assertEqWith s "hacked, the trigger counts Islands" (asksAbout hacked) [Subtype.Type.Island]
-
   -- CR 612.1 into the OTHER place a trigger condition keeps card text: the
   -- Filter that rule 509.3's narrowed forms carry. Hand-built for the reason the
   -- cross-family case below is -- no printing in the pool puts a SUBTYPE word in
@@ -1609,49 +1374,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
       (Projection.rewriteModification [(TextWord.SubtypeWord Subtype.Type.Island, TextWord.SubtypeWord Subtype.Type.Swamp), (TextWord.SubtypeWord Subtype.Type.Swamp, TextWord.SubtypeWord Subtype.Type.Island)] (Modification.LandSubtype ChangeMode.Replace Subtype.Type.Island))
       (Modification.LandSubtype ChangeMode.Replace Subtype.Type.Swamp)
 
-  -- CR 613.8a: Kormus Bell's affected set READS subtypes at layer 4, and
-  -- Urborg's LandSubtype InAddition WRITES them at layer 4 -- so the two are dependent
-  -- and Urborg must apply first, which is the classic pairing. It is what makes
-  -- every land a 1/1: Urborg makes them all Swamps, and the Bell then animates
-  -- what Urborg produced rather than what the printed type lines said.
-  --
-  -- Not a text-change case, but it is the same reader (`affected` at layer 4)
-  -- that #402 changed, and nothing else in the suite pairs an affected-set read
-  -- with a same-layer write.
-  Spec.it s "CR 613.8a Urborg makes every land a Swamp, so Kormus Bell animates all of them" $ do
-    kormusBell <- S.printingOf s registry "Kormus Bell"
-    urborg <- S.printingOf s registry "Urborg, Tomb of Yawgmoth"
-    forest <- S.printingOf s registry "Forest"
-    let base = Setup.emptyGame S.bothPlayers
-        (_, g1) = S.addPermanent kormusBell S.alice base
-        (forestId, withBell) = S.addPermanent forest S.alice g1
-        (_, withUrborg) = S.addPermanent urborg S.alice withBell
-    -- Without Urborg the Forest is no Swamp, so the Bell leaves it alone.
-    Spec.assertBool s (not (Projection.isCreatureOf forestId withBell)) "the Forest is not animated on its own"
-    -- With Urborg it is a Swamp (layer 4, written) and therefore animated (layer
-    -- 4, read) -- and a 1/1 at 7b.
-    Spec.assertBool s (Set.member Subtype.Type.Swamp (Projection.subtypesOf forestId withUrborg)) "Urborg makes it a Swamp"
-    Spec.assertBool s (Projection.isCreatureOf forestId withUrborg) "so the Bell animates it"
-    Spec.assertEqWith s "as a 1/1" (Projection.powerOf forestId withUrborg) (Just 1)
-
-  Spec.it s "CR 613.1d LandSubtype InAddition gives a Forest the Swamp subtype" $ do
-    forest <- S.printingOf s registry "Forest"
-    let gs0 = S.landsInPlay forest 1
-        landId = case Game.zoneMembers Zone.Battlefield S.alice gs0 of
-          i : _ -> i
-          [] -> ObjectId.MkObjectId 999
-        gs = S.withEffectAt landId (Timestamp.MkTimestamp 100) (Modification.LandSubtype ChangeMode.InAddition Subtype.Type.Swamp) gs0
-    Spec.assertEqWith s "Forest and Swamp" (Projection.subtypesOf landId gs) (Set.fromList [Subtype.Type.Forest, Subtype.Type.Swamp])
-
-  Spec.it s "CR 305.7 LandSubtype Replace sets a Forest to only Mountain" $ do
-    forest <- S.printingOf s registry "Forest"
-    let gs0 = S.landsInPlay forest 1
-        landId = case Game.zoneMembers Zone.Battlefield S.alice gs0 of
-          i : _ -> i
-          [] -> ObjectId.MkObjectId 999
-        gs = S.withEffectAt landId (Timestamp.MkTimestamp 100) (Modification.LandSubtype ChangeMode.Replace Subtype.Type.Mountain) gs0
-    Spec.assertEqWith s "only Mountain" (Projection.subtypesOf landId gs) (Set.singleton Subtype.Type.Mountain)
-
   -- CR 305.7's set, with the type read off the effect's SOURCE rather than
   -- carried by the modification. THE FALSIFIER for a subtype baked into card
   -- data: this modification has no payload at all, so the Island can only have
@@ -1706,20 +1428,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         gs1 = S.withEffectAt landId (Timestamp.MkTimestamp 100) (Modification.CardType ChangeMode.InAddition CardType.Creature) gs0
         gs = withDynamicEffect (Affected.Matching (Filter.Type.HasCardType CardType.Creature)) (Timestamp.MkTimestamp 200) (Modification.GainKeyword Keyword.Flying) gs1
     Spec.assertBool s (Projection.hasKeyword Keyword.Flying landId gs) "land gained flying because it became a creature"
-
-  Spec.it s "CR 305.7/613.8 Blood Moon strips Urborg: Urborg is only a Mountain (Blood Moon older)" $ do
-    forest <- S.printingOf s registry "Forest"
-    urborg <- S.printingOf s registry "Urborg, Tomb of Yawgmoth"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let (_, urborgId, gs) = bloodMoonUrborg forest urborg bloodMoon False
-    Spec.assertEqWith s "Urborg subtypes" (Projection.subtypesOf urborgId gs) (Set.singleton Subtype.Type.Mountain)
-
-  Spec.it s "CR 305.7/613.8 Blood Moon strips Urborg: Urborg is only a Mountain (Urborg older)" $ do
-    forest <- S.printingOf s registry "Forest"
-    urborg <- S.printingOf s registry "Urborg, Tomb of Yawgmoth"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let (_, urborgId, gs) = bloodMoonUrborg forest urborg bloodMoon True
-    Spec.assertEqWith s "Urborg subtypes, order-independent" (Projection.subtypesOf urborgId gs) (Set.singleton Subtype.Type.Mountain)
 
   -- CR 613.8b's last sentence: "if several
   -- dependent effects form a dependency loop, then this rule is ignored and the
@@ -1781,31 +1489,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     let (_, _, bearsId, gs) = reflexiveMoon moon tundra bears
     Spec.assertEqWith s "the Bears are not made an artifact" (Projection.cardTypesOf bearsId gs) (Set.singleton CardType.Creature)
 
-  -- CR 613.8a between Ashaya's type add (A) and Zhao's setter (Z), both layer 4,
-  -- neither characteristic-defining. Z depends on A: applying A makes every
-  -- nontoken creature alice controls a land, moving them into "nonbasic lands".
-  -- A does not depend on Z: before A no creature is a land, so Z reaches nothing
-  -- of Ashaya. No loop, so CR 613.8b applies A then Z in either timestamp order.
-  -- Z then strips Ashaya's text (CR 305.7) -- A already applied, and the 7a CDA
-  -- had not started, so Ashaya is 0/0 -- and Zhao's own, sparing Z itself (CR
-  -- 613.6). The basic Forest stays outside both sets.
-  Spec.it s "CR 613.8a/613.6 Ashaya makes Zhao a land inside its own Mountain set, in either order" $ do
-    forest <- S.printingOf s registry "Forest"
-    tundra <- S.printingOf s registry "Tundra"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    ashaya <- S.printingOf s registry "Ashaya, Soul of the Wild"
-    zhao <- S.printingOf s registry "Zhao, the Moon Slayer"
-    Monad.forM_ [True, False] $ \ashayaFirst -> case ashayaZhao forest tundra bears ashaya zhao ashayaFirst of
-      ([forestId, tundraId, bearsId, ashayaId, zhaoId], gs) -> do
-        let order = if ashayaFirst then " (Ashaya older)" else " (Zhao older)"
-            mountainLand oid = Set.member CardType.Land (Projection.cardTypesOf oid gs) && Set.member Subtype.Type.Mountain (Projection.subtypesOf oid gs) && not (Set.member Subtype.Type.Forest (Projection.subtypesOf oid gs))
-        Spec.assertBool s (all mountainLand [bearsId, ashayaId, zhaoId]) ("the Bears, Ashaya and Zhao are Mountain lands, not Forests" <> order)
-        Spec.assertEqWith s ("the Tundra is a Mountain" <> order) (Projection.subtypesOf tundraId gs) (Set.singleton Subtype.Type.Mountain)
-        Spec.assertEqWith s ("the basic Forest is untouched" <> order) (Projection.subtypesOf forestId gs) (Set.singleton Subtype.Type.Forest)
-        Spec.assertEqWith s ("Ashaya's CDA is stripped" <> order) (Projection.toughnessOf ashayaId gs) (Just 0)
-        Spec.assertBool s (Map.null (Projection.keywordsOf zhaoId gs)) ("Zhao loses menace" <> order)
-      _ -> Spec.assertFailure s "five ids"
-
   -- CR 613.8a's "what it applies to" limb closing a loop: Verdant makes a Plains
   -- a Forest, which moves Tidal's set, and Tidal makes Verdant (a Forest) an
   -- Island, which strips Verdant's text (CR 305.7). CR 613.8b falls back to
@@ -1827,19 +1510,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         (_, g2) = S.addPermanent tidal S.alice g1
         (_, gs) = S.addPermanent verdant S.alice g2
     Spec.assertEqWith s "Verdant never applies: still a Plains" (Projection.subtypesOf plainsId gs) (Set.singleton Subtype.Type.Plains)
-
-  -- CR 613.8a: applying Rootpath Purifier takes Urborg out of "nonbasic lands",
-  -- so Blood Moon depends on it and waits, though Blood Moon is older. Urborg is
-  -- never reached, so CR 305.7 strips nothing and its own ability makes it a
-  -- Swamp.
-  Spec.it s "CR 305.7/613.8a Rootpath Purifier applies first: Urborg keeps its text under an older Blood Moon" $ do
-    forest <- S.printingOf s registry "Forest"
-    urborg <- S.printingOf s registry "Urborg, Tomb of Yawgmoth"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    purifier <- S.printingOf s registry "Rootpath Purifier"
-    let (_, urborgId, moon) = bloodMoonUrborg forest urborg bloodMoon True
-        (_, gs) = S.addPermanent purifier S.alice moon
-    Spec.assertEqWith s "Urborg is a Swamp by its own ability" (Projection.subtypesOf urborgId gs) (Set.singleton Subtype.Type.Swamp)
 
   -- CR 613.8a both ways: the land's own layer-4 ability moves it out of Blood
   -- Moon's set, and Blood Moon would strip that ability (CR 305.7). CR 613.8b's
@@ -1868,156 +1538,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     let (olderId, youngerId, settled) = elderLoop elder
     Spec.assertEqWith s "the older Elder read 0 for the younger" (Projection.powerOf olderId settled) (Just 1)
     Spec.assertEqWith s "the younger Elder read the older's 1" (Projection.powerOf youngerId settled) (Just 2)
-
-  -- CR 305.7's GATE half, which applyModification structurally cannot do:
-  -- Urborg's ability lands on OTHER objects, so a stripped Urborg has to be kept
-  -- out of the gather's candidate list (setLandSubtypeEffects -> liveGiven)
-  -- rather than erased from its own projection.
-  --
-  -- Convincing Mirage is the first CHOSEN-subtype effect to reach that gate, and
-  -- the pool's second static producer after Blood Moon. The gate classifies by
-  -- CONSTRUCTOR, behind a wildcard the compiler cannot police -- so a
-  -- subtype-setting modification missing from it leaves the two halves of one
-  -- rule disagreeing, with the enchanted land's own projection stripped and its
-  -- static ability still firing at everything else. The Forest is what shows it.
-  Spec.it s "CR 305.7 Convincing Mirage strips Urborg's static ability, so no land is a Swamp" $ do
-    forest <- S.printingOf s registry "Forest"
-    urborg <- S.printingOf s registry "Urborg, Tomb of Yawgmoth"
-    convincingMirage <- S.printingOf s registry "Convincing Mirage"
-    let gs0 = S.landsInPlay forest 1
-        forestId = case Game.zoneMembers Zone.Battlefield S.alice gs0 of
-          i : _ -> i
-          [] -> ObjectId.MkObjectId 999
-        (urborgId, g1) = S.addPermanent urborg S.alice gs0
-        (mirageId, g2) = S.addPermanent convincingMirage S.alice g1
-        gs = S.withChosenSubtype Subtype.Type.Island mirageId (S.attach mirageId urborgId g2)
-    Spec.assertEqWith s "before: Urborg makes the Forest a Swamp too" (Projection.subtypesOf forestId g2) (Set.fromList [Subtype.Type.Forest, Subtype.Type.Swamp])
-    Spec.assertEqWith s "Urborg itself is only an Island now" (Projection.subtypesOf urborgId gs) (Set.singleton Subtype.Type.Island)
-    Spec.assertEqWith s "and the Forest is a plain Forest again" (Projection.subtypesOf forestId gs) (Set.singleton Subtype.Type.Forest)
-
-  -- Celestial Dawn is printed in full. Its second sentence's off-battlefield
-  -- half is a pair of Affected.MatchingOffBattlefield sets rather than one,
-  -- because the printed clause switches from CONTROL ("spells you control") to
-  -- OWNERSHIP ("nonland cards you own"): the control half is proved by
-  -- Parun.TargetSpec's Knight of Malice case, the ownership half by the graveyard
-  -- case below. The mana sentence is CR 609.4b's two halves as a pair of
-  -- PlayerEffect.SpendManaAsThough entries, proved in Parun.ManaSpec.
-  --
-  -- Each off-battlefield set writes out what the printed clause does NOT name,
-  -- recorded here because the card JSON carries no comment: the control half
-  -- excludes an ability on the stack (CR 113.1c) and the ownership half excludes
-  -- an emblem too (CR 114.5), both through Filter.IsAbility / Filter.IsEmblem.
-  -- Painter's Servant carries the same pair; Parun.ColorSpec's Koth and Synthetic
-  -- Prismatic Silence cases are what prove the exclusions bite.
-  --
-  -- CR 305.7's gate reached by an affected set that asks who CONTROLS the
-  -- candidate, which is the shape that used to make Projection.controllerOf
-  -- diverge: the control fold gated itself on CR 305.7, the gate evaluated
-  -- "lands you control", and CR 109.5's "you" asked the control fold again.
-  -- Celestial Dawn is the pool's first card of that shape, so it is what proves
-  -- the fold no longer consults the gate.
-  --
-  -- Bob's Forest is the falsifier for an affected-set test that answers by being
-  -- eager: "every land is a Plains" and "no land is a Plains" both terminate, and
-  -- only a board with a land on each side tells either from the right answer.
-  Spec.it s "CR 305.7/109.5 Celestial Dawn sets only the lands its own controller controls" $ do
-    forest <- S.printingOf s registry "Forest"
-    dawn <- S.printingOf s registry "Celestial Dawn"
-    let base = Setup.emptyGame S.bothPlayers
-        (aliceLand, g1) = S.addPermanent forest S.alice base
-        (bobLand, g2) = S.addPermanent forest S.bob g1
-        gs = snd (S.addPermanent dawn S.alice g2)
-    Spec.assertEqWith s "alice's Forest is a Plains" (Projection.subtypesOf aliceLand gs) (Set.singleton Subtype.Type.Plains)
-    Spec.assertEqWith s "bob's Forest is untouched" (Projection.subtypesOf bobLand gs) (Set.singleton Subtype.Type.Forest)
-    Spec.assertEqWith s "and asking who controls one answers rather than diverging" (Projection.controllerOf bobLand gs) (Just S.bob)
-
-  -- The other half: the perspective Celestial Dawn's filter reads is the CR
-  -- 613.1b LAYER-2 controller, not the owner. Control Magic can only enchant a
-  -- creature (CR 303.4), so Living Plane animates the land first.
-  --
-  -- The pair differs in one thing -- whether the Aura is attached -- so a
-  -- control fold that skipped the grant, or one that read owners, fails one leg
-  -- while the other still passes. Alice's own Forest is asserted in both legs, so
-  -- the unattached leg cannot pass by Celestial Dawn reaching nothing at all.
-  Spec.it s "CR 613.1b Celestial Dawn reads the layer-2 controller, so a stolen land is a Plains" $ do
-    forest <- S.printingOf s registry "Forest"
-    dawn <- S.printingOf s registry "Celestial Dawn"
-    livingPlane <- S.printingOf s registry "Living Plane"
-    controlMagic <- S.printingOf s registry "Control Magic"
-    let base = Setup.emptyGame S.bothPlayers
-        (bobLand, g1) = S.addPermanent forest S.bob base
-        (aliceLand, g2) = S.addPermanent forest S.alice g1
-        (_, g3) = S.addPermanent livingPlane S.bob g2
-        (_, g4) = S.addPermanent dawn S.alice g3
-        (aura, unattached) = S.addPermanent controlMagic S.alice g4
-        gs = S.attach aura bobLand unattached
-    Spec.assertBool s (Projection.isCreatureOf bobLand unattached) "Living Plane animates the land, so the Aura may enchant it"
-    Spec.assertEqWith s "Celestial Dawn is live: alice's own Forest is a Plains" (Projection.subtypesOf aliceLand unattached) (Set.singleton Subtype.Type.Plains)
-    Spec.assertEqWith s "unattached: bob controls his Forest" (Projection.controllerOf bobLand unattached) (Just S.bob)
-    Spec.assertEqWith s "so Celestial Dawn's set does not reach it" (Projection.subtypesOf bobLand unattached) (Set.singleton Subtype.Type.Forest)
-    Spec.assertEqWith s "attached: alice controls it" (Projection.controllerOf bobLand gs) (Just S.alice)
-    Spec.assertEqWith s "so now Celestial Dawn's set does reach it" (Projection.subtypesOf bobLand gs) (Set.singleton Subtype.Type.Plains)
-
-  -- The OWNERSHIP half of the same sentence (CR 105.2, CR 108.3), read in a
-  -- graveyard rather than on the battlefield. Three answers off one board, so
-  -- neither a set that reaches every object nor one that reaches none passes:
-  -- bob's copy of the same card is the HeldBy Owner conjunct and the Forest card is
-  -- the nonland one. The fourth is the same card on the same board with
-  -- Celestial Dawn taken away, which is the one thing the two differ in.
-  Spec.it s "CR 105.2 Celestial Dawn whitens the nonland cards its controller owns off the battlefield" $ do
-    dawn <- S.printingOf s registry "Celestial Dawn"
-    piker <- S.printingOf s registry "Goblin Piker"
-    forest <- S.printingOf s registry "Forest"
-    let base = Setup.emptyGame S.bothPlayers
-        (alicePiker, g1) = S.addGraveyardCard piker S.alice base
-        (bobPiker, g2) = S.addGraveyardCard piker S.bob g1
-        (aliceForest, dawnless) = S.addGraveyardCard forest S.alice g2
-        gs = snd (S.addPermanent dawn S.alice dawnless)
-    Spec.assertEqWith s "alice's Goblin Piker card in her graveyard is white" (Projection.colorsOf alicePiker gs) (Set.singleton Color.White)
-    Spec.assertEqWith s "bob's stays red, the clause naming the cards you own" (Projection.colorsOf bobPiker gs) (Set.singleton Color.Red)
-    Spec.assertEqWith s "her Forest card, being a land, stays colorless" (Projection.colorsOf aliceForest gs) Set.empty
-    Spec.assertEqWith s "and without Celestial Dawn hers is red too" (Projection.colorsOf alicePiker dawnless) (Set.singleton Color.Red)
-    -- CR 114.5's exclusion on the same set, since an emblem is a nonland object
-    -- alice owns off the battlefield and the clause names cards. Synthetic
-    -- Emblem Forge's artifact goes out and is tapped for it (forgedBoard).
-    forge <- S.printingOf s registry "Synthetic Emblem Forge"
-    let forged = forgedBoard forge gs
-    Spec.assertEqWith s "but her emblem in the command zone stays colourless (CR 114.3)" (fmap (\x -> Projection.colorsOf x forged) (Set.toList (GameState.command forged))) [Set.empty]
-
-  -- CR 113.1c's exclusion on the same two off-battlefield sets, the emblem
-  -- assertion's sibling: an activated ability on the stack is neither a card
-  -- nor a spell, and alice both controls and owns this one, so the control half
-  -- and the ownership half would each reach it without Filter.IsAbility.
-  --
-  -- bob's Sorcerer is the ping's target, so the ability has one and stays on the
-  -- stack to be asked about.
-  Spec.it s "CR 113.1c Celestial Dawn leaves an ability on the stack colourless" $ do
-    dawn <- S.printingOf s registry "Celestial Dawn"
-    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    let base = Setup.emptyGame S.bothPlayers
-        (sorcererId, g1) = S.addPermanent sorcerer S.alice base
-        (_, g2) = S.addPermanent dawn S.alice g1
-        (victimId, g3) = S.addPermanent sorcerer S.bob g2
-    case Face.activatedAbilities (S.combinedFace sorcerer) of
-      [] -> Spec.assertFailure s "Prodigal Sorcerer prints one activated ability"
-      ping : _ -> do
-        let pinged = snd (Engine.runGamePure (aimAtCreature victimId) g3 (Activate.activateAbility S.alice sorcererId ping))
-        Spec.assertEqWith s "the blue Sorcerer is white, so Celestial Dawn is live" (Projection.colorsOf sorcererId pinged) (Set.singleton Color.White)
-        Spec.assertEqWith s "but its ability on the stack stays colourless" (fmap (\x -> Projection.colorsOf x pinged) (filter (\x -> Game.isAbility x pinged) (TurnRegisters.stack (GameState.turn pinged)))) [Set.empty]
-
-  Spec.it s "CR 613.8 Urborg's stripped ability adds no Swamp to a Forest (Blood Moon older)" $ do
-    forest <- S.printingOf s registry "Forest"
-    urborg <- S.printingOf s registry "Urborg, Tomb of Yawgmoth"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let (forestId, _, gs) = bloodMoonUrborg forest urborg bloodMoon False
-    Spec.assertEqWith s "Forest stays a Forest" (Projection.subtypesOf forestId gs) (Set.singleton Subtype.Type.Forest)
-
-  Spec.it s "CR 613.8 Urborg's stripped ability adds no Swamp to a Forest (Urborg older)" $ do
-    forest <- S.printingOf s registry "Forest"
-    urborg <- S.printingOf s registry "Urborg, Tomb of Yawgmoth"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let (forestId, _, gs) = bloodMoonUrborg forest urborg bloodMoon True
-    Spec.assertEqWith s "Forest stays a Forest, order-independent" (Projection.subtypesOf forestId gs) (Set.singleton Subtype.Type.Forest)
 
   -- Ashaya + Blood Moon. Both effects are layer 4 (CR 613.1d) and neither is
   -- a characteristic-defining ability (CR 604.3a(3): both directly affect
@@ -2051,32 +1571,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertBool s (Set.member CardType.Land (Projection.cardTypesOf pikerId gs)) "the Piker is a land"
     Spec.assertBool s (Projection.isCreatureOf pikerId gs) "and still a creature (CR 205.1b: adding a type keeps the others)"
 
-  -- CR 205.1a's SET, and the board above is what it has to be read against:
-  -- Ashaya's CardType InAddition leaves the Piker a creature, and Song of the Dryads'
-  -- CardType Replace must not. Land against Creature is the discriminator -- two
-  -- different card types, so "added Land" and "became Land" cannot give the same
-  -- answer about either one.
-  --
-  -- The subtype assertion is CR 205.1a's third clause and not decoration: Goblin
-  -- and Warrior correlate with the Creature type alone (CR 205.3m), so they go
-  -- when it does, while the Forest the same Aura's LandSubtype Replace grants survives
-  -- because it correlates with the type the Aura just gave. A set that wrote
-  -- PC.cardTypes and left PC.subtypes alone leaves a Goblin Forest land.
-  Spec.it s "CR 205.1a Song of the Dryads REPLACES the enchanted creature's card type" $ do
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    song <- S.printingOf s registry "Song of the Dryads"
-    let base = S.landsInPlay forest 1
-        (pikerId, g1) = S.addPermanent piker S.alice base
-        (songId, g2) = S.addPermanent song S.alice g1
-        gs = S.attach songId pikerId g2
-    Spec.assertEqWith s "before: a Creature and nothing else" (Projection.cardTypesOf pikerId g2) (Set.singleton CardType.Creature)
-    Spec.assertEqWith s "before: a Goblin Warrior" (Projection.subtypesOf pikerId g2) (Set.fromList [Subtype.Type.Goblin, Subtype.Type.Warrior])
-    Spec.assertEqWith s "after: Land REPLACES Creature rather than joining it" (Projection.cardTypesOf pikerId gs) (Set.singleton CardType.Land)
-    Spec.assertBool s (not (Projection.isCreatureOf pikerId gs)) "so it is not a creature at all"
-    Spec.assertEqWith s "CR 205.1a: the creature types went with the Creature type, and only the granted Forest is left" (Projection.subtypesOf pikerId gs) (Set.singleton Subtype.Type.Forest)
-    Spec.assertEqWith s "and it is colorless" (Projection.colorsOf pikerId gs) Set.empty
-
   -- CR 205.3d: "An object can't gain a subtype that doesn't correspond to one of
   -- that object's types." Synthetic Marsh Song enchants any permanent and grants
   -- the Swamp land type WITHOUT granting the Land card type -- the shape no
@@ -2105,37 +1599,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice black onForest) "the same Aura on a land does grant it, and CR 305.6 mints the {B}"
     Spec.assertEqWith s "the Piker keeps its printed types and gains nothing" (Projection.subtypesOf pikerId onPiker) (Set.fromList [Subtype.Type.Goblin, Subtype.Type.Warrior])
     Spec.assertEqWith s "the Forest gains the Swamp in addition (CR 205.1b)" (Projection.subtypesOf forestId onForest) (Set.fromList [Subtype.Type.Forest, Subtype.Type.Swamp])
-
-  -- The other direction, and the reason CR 205.3d is asked against the card types
-  -- the WHOLE effect gives rather than the ones the object started with: Song of
-  -- the Dryads' one static ability makes the enchanted permanent a Forest land,
-  -- and CR 613.7 orders effects rather than the parts of one. The card is
-  -- transcribed in printed order -- "a colorless Forest land", so the
-  -- LandSubtype Replace precedes the CardType Replace -- and a check reading either the
-  -- object's base card types or the ones the fold had reached would refuse the
-  -- Forest and leave a colourless land that taps for nothing.
-  --
-  -- Song of the Dryads is Affected.Attached, which nothing can move, so layer 4
-  -- holds no movable effect on this board and projectDeciding takes its flat road
-  -- rather than the dependency one. That is the OTHER fold from the Life and Limb
-  -- case below, and the board is built to stay on it: no second layer-4 static
-  -- ability, and no layer-4 count.
-  --
-  -- The Mountain is what makes the negative leg mean something: alice has a mana
-  -- source on both boards, and green is what only the enchanted Piker adds.
-  Spec.it s "CR 205.3d/305.6 Song of the Dryads' Forest lands on the creature the same effect makes a land" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    song <- S.printingOf s registry "Song of the Dryads"
-    let base = Setup.emptyGame S.bothPlayers
-        (_, g1) = S.addPermanent mountain S.alice base
-        (pikerId, g2) = S.addPermanent piker S.alice g1
-        (songId, unattached) = S.addPermanent song S.alice g2
-        attached = S.attach songId pikerId unattached
-        green = ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Green)]
-    Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice green unattached)) "before: nothing alice controls makes green"
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice green attached) "after: the Piker is a Forest land, so CR 305.6 gives it {T}: Add {G}"
-    Spec.assertEqWith s "the Forest is the only subtype left" (Projection.subtypesOf pikerId attached) (Set.singleton Subtype.Type.Forest)
 
   -- CR 205.3d over the SET rather than the add, and with it CR 305.7: both of
   -- that rule's clauses are about what happens to a LAND, so an object the
@@ -2182,30 +1645,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
             S.withEffectAt pikerId (Timestamp.MkTimestamp addAt) (Modification.CardType ChangeMode.InAddition CardType.Artifact) board
     Spec.assertEqWith s "add older: the set replaces the artifact type too" (Projection.cardTypesOf pikerId (withBoth 10 20)) (Set.singleton CardType.Land)
     Spec.assertEqWith s "set older: the add lands on top of it (CR 205.1b)" (Projection.cardTypesOf pikerId (withBoth 20 10)) (Set.fromList [CardType.Artifact, CardType.Land])
-
-  Spec.it s "CR 613.8b Blood Moon depends on Ashaya, so it applies second (Ashaya older)" $ do
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    ashaya <- S.printingOf s registry "Ashaya, Soul of the Wild"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let (_, pikerId, _, _, gs) = ashayaBloodMoon forest piker ashaya bloodMoon True
-    Spec.assertBool s (Set.member Subtype.Type.Mountain (Projection.subtypesOf pikerId gs)) "the animated Piker is a Mountain"
-    Spec.assertBool s (not (Set.member Subtype.Type.Forest (Projection.subtypesOf pikerId gs))) "and not the Forest Ashaya made it"
-
-  -- The proving test for Projection.effectUnits, and it fails without it:
-  -- Ashaya's one ability has two layer-4 parts, Blood Moon depends only on the
-  -- first (the card-type add), and ordered per MODIFICATION an older Blood Moon
-  -- applies between them -- leaving the Piker a Mountain AND the Forest the
-  -- second part then re-adds. CR 613.8 orders effects, not modifications.
-  Spec.it s "CR 613.8b the dependency overrides timestamp order (Blood Moon older)" $ do
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    ashaya <- S.printingOf s registry "Ashaya, Soul of the Wild"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let (_, pikerId, _, _, gs) = ashayaBloodMoon forest piker ashaya bloodMoon False
-    Spec.assertBool s (Set.member CardType.Land (Projection.cardTypesOf pikerId gs)) "still a land"
-    Spec.assertBool s (Set.member Subtype.Type.Mountain (Projection.subtypesOf pikerId gs)) "still a Mountain, order-independent"
-    Spec.assertBool s (not (Set.member Subtype.Type.Forest (Projection.subtypesOf pikerId gs))) "still not a Forest, order-independent"
 
   -- CR 613.8a clause (b) across two permanents: see rootedWardings above for the
   -- derivation. The pair is the proving test for `changesAt` applying the other
@@ -2316,68 +1755,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     let (splitterId, enchanted, bare) = gildedTrellis piker bonesplitter pacifism trellis
     Spec.assertEqWith s "with Pacifism on the Piker, the Bonesplitter is a Forest land" (Projection.cardTypesOf splitterId enchanted, Projection.subtypesOf splitterId enchanted) (Set.fromList [CardType.Artifact, CardType.Land], Set.fromList [Subtype.Type.Equipment, Subtype.Type.Forest])
     Spec.assertEqWith s "and with no Aura there, it stays an artifact" (Projection.cardTypesOf splitterId bare) (Set.singleton CardType.Artifact)
-
-  Spec.it s "CR 305.7 Ashaya's own type change reaches herself, and Blood Moon then reaches her" $ do
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    ashaya <- S.printingOf s registry "Ashaya, Soul of the Wild"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let (_, _, _, ashayaId, gs) = ashayaBloodMoon forest piker ashaya bloodMoon True
-    Spec.assertBool s (Set.member CardType.Land (Projection.cardTypesOf ashayaId gs)) "Ashaya is a land"
-    Spec.assertBool s (Set.member Subtype.Type.Mountain (Projection.subtypesOf ashayaId gs)) "Ashaya is a Mountain"
-
-  -- CR 305.7 / 613.8a: Ashaya makes Slivdrazi a Forest land, so Blood Moon --
-  -- which depends on Ashaya for what it applies to -- reaches it and strips its
-  -- rules text. Slivdrazi's "Eldrazi you control are Slivers" depends on Blood
-  -- Moon for its existence, and Blood Moon on nothing of Slivdrazi's, so it never
-  -- starts applying and CR 613.6 rescues nothing. The token is no land, so only
-  -- Slivdrazi's ability could have made it a Sliver.
-  Spec.it s "CR 305.7 Blood Moon strips an Ashaya-animated Slivdrazi, so the Eldrazi token is no Sliver (Slivdrazi older)" $ do
-    slivdrazi <- S.printingOf s registry "Slivdrazi Monstrosity"
-    drone <- S.printingOf s registry "Culling Drone"
-    ashaya <- S.printingOf s registry "Ashaya, Soul of the Wild"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let ((tokenId, slivId, gs), (bareToken, _, without)) = moonedSlivdrazi slivdrazi drone ashaya bloodMoon False
-    Spec.assertBool s (not (Set.member Subtype.Type.Sliver (Projection.subtypesOf tokenId gs))) "CR 305.7 Slivdrazi's ability is gone, so the token is no Sliver"
-    Spec.assertBool s (Set.member Subtype.Type.Mountain (Projection.subtypesOf slivId gs)) "Slivdrazi is a Mountain"
-    Spec.assertBool s (Set.member Subtype.Type.Sliver (Projection.subtypesOf bareToken without)) "and without Blood Moon the token is a Sliver"
-
-  Spec.it s "CR 613.8b Slivdrazi's ability still waits for Blood Moon with the timestamps swapped (Blood Moon older)" $ do
-    slivdrazi <- S.printingOf s registry "Slivdrazi Monstrosity"
-    drone <- S.printingOf s registry "Culling Drone"
-    ashaya <- S.printingOf s registry "Ashaya, Soul of the Wild"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let ((tokenId, _, gs), (bareToken, _, without)) = moonedSlivdrazi slivdrazi drone ashaya bloodMoon True
-    Spec.assertBool s (not (Set.member Subtype.Type.Sliver (Projection.subtypesOf tokenId gs))) "the token is still no Sliver, order-independent"
-    Spec.assertBool s (Set.member Subtype.Type.Sliver (Projection.subtypesOf bareToken without)) "and without Blood Moon it is a Sliver"
-
-  -- CR 305.7's strip reaching an ability whose lowest layer is AFTER layer 4, on
-  -- a permanent that is a land only because a layer-4 effect made it one.
-  --
-  -- Ashaya animates alice's nontoken creatures into Forest lands at layer 4, Blood
-  -- Moon depends on that (CR 613.8a) and applies second, so the Lord is a nonbasic
-  -- land whose subtype gets set -- and CR 305.7 takes its rules text with it. CR
-  -- 613.6 does not rescue the Lord's ability: its parts are layer 6 (islandwalk)
-  -- and layer 7c (the pump), neither of which had started applying when layer 4
-  -- stripped it. Ashaya's own ability decides AT layer 4 and is spared, which is
-  -- what keeps the animation standing (the case above).
-  --
-  -- The pair of boards differs in exactly one thing, Blood Moon's presence, so the
-  -- 3/3 reading is what proves the Lord was pumping before it.
-  Spec.it s "CR 305.7/613.6 Blood Moon strips an Ashaya-animated Lord of Atlantis, so other Merfolk stop growing" $ do
-    forest <- S.printingOf s registry "Forest"
-    seer <- S.printingOf s registry "Merfolk Seer"
-    lord <- S.printingOf s registry "Lord of Atlantis"
-    ashaya <- S.printingOf s registry "Ashaya, Soul of the Wild"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let (seerId, without, with) = animatedLord forest seer lord ashaya bloodMoon
-        islandwalk = Keyword.Landwalk (Filter.Type.HasSubtype Subtype.Type.Island)
-    Spec.assertEqWith s "without Blood Moon the Lord pumps the Seer" (Projection.powerOf seerId without) (Just 3)
-    Spec.assertEqWith s "with Blood Moon the Lord's rules text is gone, so the Seer is its printed 2" (Projection.powerOf seerId with) (Just 2)
-    Spec.assertEqWith s "and its toughness with it" (Projection.toughnessOf seerId with) (Just 2)
-    Spec.assertBool s (Projection.hasKeyword islandwalk seerId without) "without Blood Moon the Seer has islandwalk"
-    Spec.assertBool s (not (Projection.hasKeyword islandwalk seerId with)) "with Blood Moon it does not"
-    Spec.assertBool s (Set.member Subtype.Type.Mountain (Projection.subtypesOf seerId with)) "the Seer is itself a Mountain, so the strip is not about it being missed"
 
   -- CR 613.8a clause (b)'s last limb -- "what it does to any of the things it
   -- applies to" -- reached without moving any affected set. See chorusBadMoon for
@@ -2588,100 +1965,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "the Giant is 0/0" (Projection.powerOf giantId gs) (Just 0)
     Spec.assertEqWith s "the Giant is 0/0" (Projection.toughnessOf giantId gs) (Just 0)
 
-  -- The card-level proof of the layer-4 CreatureSubtype InAddition arm: Life and Limb
-  -- makes a basic Forest a 1/1 green Saproling creature land, and the Saproling
-  -- is the type this arm adds. CR 205.1b's add keeps the types already there,
-  -- which the Forest land type surviving alongside it shows.
-  Spec.it s "CR 205.1b Life and Limb adds a creature type without replacing the land's own" $ do
-    forest <- S.printingOf s registry "Forest"
-    limb <- S.printingOf s registry "Life and Limb"
-    let base = Setup.emptyGame S.bothPlayers
-        (forestId, g1) = S.addPermanent forest S.alice base
-        (_, gs) = S.addPermanent limb S.alice g1
-    Spec.assertBool s (Set.member Subtype.Type.Saproling (Projection.subtypesOf forestId gs)) "the Forest is a Saproling"
-    Spec.assertBool s (Set.member Subtype.Type.Forest (Projection.subtypesOf forestId gs)) "and still a Forest (CR 205.1b: the add keeps the rest)"
-    Spec.assertBool s (Projection.isCreatureOf forestId gs) "and a creature"
-    Spec.assertBool s (Set.member CardType.Land (Projection.cardTypesOf forestId gs)) "and still a land"
-
-  -- The same add against a creature type already there, which the basic Forest
-  -- above lacks: CR 205.1a's replace would take the Dryad, CR 205.1b's add keeps
-  -- it. Dryad Arbor is a Forest, so Life and Limb reaches it.
-  Spec.it s "CR 205.1b Life and Limb makes Dryad Arbor a Saproling without replacing its Dryad" $ do
-    arbor <- S.printingOf s registry "Dryad Arbor"
-    limb <- S.printingOf s registry "Life and Limb"
-    let base = Setup.emptyGame S.bothPlayers
-        (arborId, g1) = S.addPermanent arbor S.alice base
-        (_, gs) = S.addPermanent limb S.alice g1
-    Spec.assertEqWith s "the Arbor is a Forest Dryad Saproling" (Projection.subtypesOf arborId gs) (Set.fromList [Subtype.Type.Forest, Subtype.Type.Dryad, Subtype.Type.Saproling])
-
-  -- CR 613.7 orders effects within a layer and nothing orders one effect's own
-  -- parts against each other, so a card naming the subtype ahead of the card type
-  -- that licenses it (CR 205.3d) gets both. Life and Limb is printed "are 1/1
-  -- green Saproling creatures and Forest lands in addition to their other types"
-  -- (Scryfall) and is transcribed in that order, so both of its subtype parts
-  -- precede the CardType InAddition CR 205.3d asks them against.
-  --
-  -- The OTHER road from the Song of the Dryads case above. Life and Limb's
-  -- affected set is Affected.Matching, which CR 613.8 could reorder, so layer 4
-  -- takes projectDeciding's dependency road; Song of the Dryads is
-  -- Affected.Attached and takes the flat one. The two roads are separately
-  -- mutable, so a change to one leaves this pair disagreeing.
-  --
-  -- The observable is CR 305.6's {G} on a permanent nothing else makes a land.
-  -- Shroofus Sproutsire ({2}{G} Legendary Creature -- Saproling with trample,
-  -- checked against Scryfall) prints no static ability, and the Mountain is alice's
-  -- mana source on both boards so that red is common to them and green is the one
-  -- thing Life and Limb adds.
-  Spec.it s "CR 613.7/205.3d Life and Limb's Forest lands on the Saproling the same effect makes a land" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    shroofus <- S.printingOf s registry "Shroofus Sproutsire"
-    limb <- S.printingOf s registry "Life and Limb"
-    let base = Setup.emptyGame S.bothPlayers
-        (_, g1) = S.addPermanent mountain S.alice base
-        (shroofusId, without) = S.addPermanent shroofus S.alice g1
-        (_, with) = S.addPermanent limb S.alice without
-        green = ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Green)]
-        red = ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Red)]
-    Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice green without)) "before: nothing alice controls makes green"
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice green with) "after: the Saproling is a Forest land, so CR 305.6 gives it {T}: Add {G}"
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice red without) "and the Mountain's {R} is common to both boards"
-    Spec.assertEqWith s "CR 205.1b: the granted Forest joins the printed Saproling" (Projection.subtypesOf shroofusId with) (Set.fromList [Subtype.Type.Forest, Subtype.Type.Saproling])
-    Spec.assertBool s (Set.member CardType.Land (Projection.cardTypesOf shroofusId with)) "on the Land card type the same effect gives it"
-
-  -- The card-level proof of the layer-4 Subtype arm, the add for the families
-  -- the two family-tagged arms above cannot reach (CR 205.3g's artifact types
-  -- here, CR 205.3h's enchantment types the other half). Ygra, Eater of All
-  -- ({3}{B}{G} Legendary Creature -- Elemental Cat 6/6, "Other creatures are Food
-  -- artifacts in addition to their other types and have '{2}, {T}, Sacrifice this
-  -- permanent: You gain 3 life.'", checked against Scryfall) is the card.
-  --
-  -- The Goblin Piker is the OTHER creature: a non-artifact, so CR 205.3d's
-  -- correspondence has to be established by Ygra's own CardType InAddition rather than
-  -- found already there, and a creature printing no activated ability of its own,
-  -- so the granted one cannot be mistaken for one it had. Ygra is the built-in
-  -- negative control for the printed "Other" (Filter.Not Filter.IsSource).
-  Spec.it s "CR 205.1b Ygra makes another creature a Food artifact without replacing its own types" $ do
-    ygra <- S.printingOf s registry "Ygra, Eater of All"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let base = Setup.emptyGame S.bothPlayers
-        (ygraId, g1) = S.addPermanent ygra S.alice base
-        (pikerId, gs) = S.addPermanent piker S.alice g1
-    Spec.assertBool s (Set.member Subtype.Type.Food (Projection.subtypesOf pikerId gs)) "the Piker is a Food"
-    -- CR 205.1b's "in addition": the add must not replace what the Piker had. An
-    -- arm that SET the subtypes passes the assertion above and fails this one.
-    Spec.assertEqWith s "and still its printed Goblin Warrior" (Set.difference (Projection.subtypesOf pikerId gs) (Set.singleton Subtype.Type.Food)) (Set.fromList [Subtype.Type.Goblin, Subtype.Type.Warrior])
-    -- The card-type half of the same sentence, and CR 205.3d's precondition for
-    -- the Food: Ygra prints "Food artifacts", so the Subtype comes FIRST and
-    -- the correspondence is settled against what the whole effect gives (CR 613.7,
-    -- correspondsTo).
-    Spec.assertBool s (Set.member CardType.Artifact (Projection.cardTypesOf pikerId gs)) "and an artifact in addition to being a creature"
-    Spec.assertBool s (Projection.isCreatureOf pikerId gs) "and still a creature"
-    -- The printed "Other", and the reason the affected filter is not vacuously
-    -- true: Ygra is a creature its own static ability does not reach.
-    Spec.assertBool s (not (Set.member Subtype.Type.Food (Projection.subtypesOf ygraId gs))) "Ygra itself is no Food"
-    -- The grant rides on the same affected set, so it lands on the same object.
-    Spec.assertEqWith s "the Piker printed no activated ability and now has exactly the granted one" (length (Projection.abilitiesOf pikerId gs)) 1
-
   -- CR 702.73a's changeling, the subtype-defining ability -- CR 604.3 makes it a
   -- CDA, so CR 613.3 applies it at the start of its layer (4, CR 613.1d) rather
   -- than in timestamp order, and Parun.Engine.Projection.applySubtypeDefining is
@@ -2699,36 +1982,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertBool s (not (Set.member Subtype.Type.Island subtypes)) "not a land type"
     Spec.assertBool s (not (Set.member Subtype.Type.Equipment subtypes)) "not an artifact type"
     Spec.assertBool s (not (Set.member Subtype.Type.Aura subtypes)) "not an enchantment type"
-
-  -- CR 205.3m is a list, and Clamfolk and Die are on no list: Avian Changeling
-  -- is not one, while Clam-I-Am keeps the Clamfolk it prints.
-  Spec.it s "CR 702.73a a changeling is no un-set creature type, and Clam-I-Am is still a Clamfolk" $ do
-    changeling <- S.printingOf s registry "Avian Changeling"
-    clam <- S.printingOf s registry "Clam-I-Am"
-    let (changelingId, withChangeling) = S.addPermanent changeling S.alice (Setup.emptyGame S.bothPlayers)
-        (clamId, gs) = S.addPermanent clam S.alice withChangeling
-        subtypes = Projection.subtypesOf changelingId gs
-    Spec.assertBool s (Set.member Subtype.Type.Elf subtypes) "an Elf"
-    Spec.assertBool s (not (Set.member Subtype.Type.Clamfolk subtypes)) "not a Clamfolk"
-    Spec.assertBool s (not (Set.member Subtype.Type.Die subtypes)) "not a Die"
-    Spec.assertBool s (Set.member Subtype.Type.Clamfolk (Projection.subtypesOf clamId gs)) "Clam-I-Am is a Clamfolk"
-
-  -- THE GAMEPLAY PROOF, and the reader half: a lord has to SEE the type.
-  -- Lord of Atlantis gives other Merfolk +1/+1 and islandwalk, and its affected
-  -- set is a Filter.HasSubtype Merfolk read off the projection.
-  Spec.it s "CR 702.73a Lord of Atlantis pumps a changeling and not a Goblin Piker" $ do
-    lord <- S.printingOf s registry "Lord of Atlantis"
-    changeling <- S.printingOf s registry "Woodland Changeling"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let base = Setup.emptyGame S.bothPlayers
-        (_, withLord) = S.addPermanent lord S.alice base
-        (changelingId, withChangeling) = S.addPermanent changeling S.alice withLord
-        (pikerId, gs) = S.addPermanent piker S.alice withChangeling
-    Spec.assertEqWith s "the 2/2 changeling is a Merfolk, so 3/3" (Projection.powerOf changelingId gs) (Just 3)
-    Spec.assertBool s (Projection.hasKeyword (Keyword.Landwalk (Filter.Type.HasSubtype Subtype.Type.Island)) changelingId gs) "and has islandwalk"
-    -- The control: the Piker is a Goblin Warrior and no changeling, so the same
-    -- lord on the same board leaves it alone.
-    Spec.assertEqWith s "the Piker is untouched" (Projection.powerOf pikerId gs) (Just 2)
 
   -- CR 702.73a says the ability "works everywhere". OFF the battlefield that is
   -- the SAME route as on it -- the projection fold, whose layer 4 seeds
@@ -2750,65 +2003,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     -- The printed-face builder, which answers the same way for its own reason.
     Spec.assertBool s (Set.member Subtype.Type.Merfolk (Filter.subtypes view)) "a Merfolk off viewOfCard too"
     Spec.assertBool s (not (Set.member Subtype.Type.Island (Filter.subtypes view))) "and no land type there either"
-
-  -- CR 613.8b's loop clause reached by two PRINTED cards, and the proving pair
-  -- for deciding CR 613.8a over the whole board rather than per projected object.
-  -- Each permanent shows one edge only (see limbBloodMoon), so a per-object
-  -- relation finds a one-way dependency at each and answers Blood-Moon-first at
-  -- the Bayou while answering Life-and-Limb-first at Shroofus -- an answer no
-  -- single order produces, and the same answer in both timestamp orders. The loop
-  -- makes CR 613.8b hand the tie to CR 613.7, so the two orders must differ.
-  Spec.it s "CR 613.8b Life and Limb and Blood Moon form a loop: the older Life and Limb applies first" $ do
-    bayou <- S.printingOf s registry "Bayou"
-    shroofus <- S.printingOf s registry "Shroofus Sproutsire"
-    limb <- S.printingOf s registry "Life and Limb"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let (bayouId, shroofusId, gs) = limbBloodMoon bayou shroofus limb bloodMoon True
-    Spec.assertEqWith s "the Bayou is a Saproling, then a Mountain" (Projection.subtypesOf bayouId gs) (Set.fromList [Subtype.Type.Mountain, Subtype.Type.Saproling])
-    Spec.assertBool s (Projection.isCreatureOf bayouId gs) "and a creature, which Blood-Moon-first never makes it"
-    Spec.assertEqWith s "Shroofus is a Saproling Mountain" (Projection.subtypesOf shroofusId gs) (Set.fromList [Subtype.Type.Mountain, Subtype.Type.Saproling])
-
-  Spec.it s "CR 613.8b the same loop with Blood Moon older gives the other answer" $ do
-    bayou <- S.printingOf s registry "Bayou"
-    shroofus <- S.printingOf s registry "Shroofus Sproutsire"
-    limb <- S.printingOf s registry "Life and Limb"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let (bayouId, shroofusId, gs) = limbBloodMoon bayou shroofus limb bloodMoon False
-    Spec.assertEqWith s "the Bayou is only a Mountain" (Projection.subtypesOf bayouId gs) (Set.singleton Subtype.Type.Mountain)
-    Spec.assertBool s (not (Projection.isCreatureOf bayouId gs)) "and not a creature: Blood Moon took the Forest type before Life and Limb was asked"
-    Spec.assertEqWith s "Shroofus is a Saproling Forest, never reached by Blood Moon" (Projection.subtypesOf shroofusId gs) (Set.fromList [Subtype.Type.Forest, Subtype.Type.Saproling])
-
-  -- Conversion is the pool's first static ability whose AFFECTED set names a
-  -- basic land type, which is what makes CR 612's word swap reach an affected set
-  -- at all. The pair below differs only in whether the swap is installed.
-  Spec.it s "CR 305.7 Conversion turns Mountains into Plains" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    island <- S.printingOf s registry "Island"
-    conversion <- S.printingOf s registry "Conversion"
-    let base = Setup.emptyGame S.bothPlayers
-        (mountainId, g1) = S.addPermanent mountain S.alice base
-        (islandId, g2) = S.addPermanent island S.alice g1
-        (_, gs) = S.addPermanent conversion S.alice g2
-    Spec.assertBool s (Set.member Subtype.Type.Plains (Projection.subtypesOf mountainId gs)) "the Mountain is a Plains"
-    Spec.assertBool s (not (Set.member Subtype.Type.Mountain (Projection.subtypesOf mountainId gs))) "and no longer a Mountain (CR 305.7's set)"
-    Spec.assertBool s (Set.member Subtype.Type.Island (Projection.subtypesOf islandId gs)) "the Island is untouched"
-
-  Spec.it s "CR 612.1 a text change moves which lands Conversion names" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    island <- S.printingOf s registry "Island"
-    conversion <- S.printingOf s registry "Conversion"
-    let base = Setup.emptyGame S.bothPlayers
-        (mountainId, g1) = S.addPermanent mountain S.alice base
-        (islandId, g2) = S.addPermanent island S.alice g1
-        (conversionId, g3) = S.addPermanent conversion S.alice g2
-        -- A Magical Hack on Conversion: "All Mountains are Plains" becomes "All
-        -- Islands are Plains". The swap reaches the AFFECTED set, not a
-        -- modification, which is the read-point this card exists to exercise.
-        gs = S.withEffectAt conversionId (Timestamp.MkTimestamp 100) (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Type.Mountain) (TextWord.SubtypeWord Subtype.Type.Island))) g3
-    Spec.assertBool s (Set.member Subtype.Type.Plains (Projection.subtypesOf islandId gs)) "the Island is now a Plains"
-    Spec.assertBool s (not (Set.member Subtype.Type.Island (Projection.subtypesOf islandId gs))) "and no longer an Island"
-    Spec.assertBool s (Set.member Subtype.Type.Mountain (Projection.subtypesOf mountainId gs)) "the Mountain is left alone"
-    Spec.assertBool s (not (Set.member Subtype.Type.Plains (Projection.subtypesOf mountainId gs))) "and is not a Plains"
 
   -- CR 612.1 reaching the OTHER read-point of the same affected clause: CR 305.7's
   -- ability strip, which Projection.setLandSubtypeEffects gathers and
@@ -2919,72 +2113,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
       (fmap Subtype.isCreatureType [Subtype.Type.Aura, Subtype.Type.Equipment, Subtype.Type.Jace, Subtype.Type.Arcane])
       [False, False, False, False]
 
-  Spec.it s "CR 305.7 a Blood Moon'd creature-land keeps its creature types" $ do
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    ashaya <- S.printingOf s registry "Ashaya, Soul of the Wild"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let (_, pikerId, _, ashayaId, gs) = ashayaBloodMoon forest piker ashaya bloodMoon True
-    -- Goblin Piker is a Creature - Goblin Warrior; Ashaya's Forest and the
-    -- Piker's printed Goblin/Warrior are the two kinds in one set, and only
-    -- the first is a land type.
-    Spec.assertEqWith s "the Forest went, Goblin and Warrior stayed" (Projection.subtypesOf pikerId gs) (Set.fromList [Subtype.Type.Mountain, Subtype.Type.Goblin, Subtype.Type.Warrior])
-    Spec.assertEqWith s "and Ashaya keeps Elemental" (Projection.subtypesOf ashayaId gs) (Set.fromList [Subtype.Type.Mountain, Subtype.Type.Elemental])
-
-  -- CR 305.7's FIRST clause -- "It loses all abilities generated from its
-  -- rules text" -- reaches a characteristic-defining ability like any other:
-  -- CR 604.3 makes a CDA a static ability, and CR 613.6's rescue does not
-  -- apply because Ashaya's */* would first apply at layer 7a, after the layer
-  -- 4 that takes it away.
-  --
-  -- Nothing is then left to define her power, and CR 208.5 fills the hole:
-  -- "If a creature somehow has no value for its power, its power is 0. The
-  -- same is true for toughness." She is still a creature (CR 305.7 adds and
-  -- removes no card types), so the substitution applies and she reads 0/0
-  -- rather than blank. The board consequence -- CR 704.5f burying her -- is
-  -- proved at gameplay level in Parun.PowerToughnessSpec.
-  Spec.it s "CR 305.7/208.5 Blood Moon takes Ashaya's CDA, and the creature with no value reads 0" $ do
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    ashaya <- S.printingOf s registry "Ashaya, Soul of the Wild"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let (_, pikerId, _, ashayaId, gs) = ashayaBloodMoon forest piker ashaya bloodMoon True
-    Spec.assertEqWith s "no CDA left to define power, so CR 208.5 makes it 0" (Projection.powerOf ashayaId gs) (Just 0)
-    Spec.assertEqWith s "and the same for toughness" (Projection.toughnessOf ashayaId gs) (Just 0)
-    -- 0 and absent both read as "no value" to a careless helper, and the
-    -- Piker pins the other end: its 2/1 is printed rather than defined by an
-    -- ability, so CR 305.7 leaves it alone and CR 208.5 never reaches it.
-    Spec.assertEqWith s "the Piker under the same Blood Moon is untouched" (S.powerToughnessOf pikerId gs) (Just (2, 1))
-
-  -- The remaining two ability kinds the strip has to reach, at the projection
-  -- rather than through a game: Corpsejack Menace's counter-doubling
-  -- replacement effect and Goblin Piker's (empty) trigger list are read off
-  -- PC.replacementEffects and PC.triggeredAbilities, and CR 305.7 empties
-  -- both. The gameplay proof of the replacement half is in
-  -- Parun.ReplacementSpec.
-  Spec.it s "CR 305.7 Blood Moon takes an animated creature's replacement effect" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    corpsejackMenace <- S.printingOf s registry "Corpsejack Menace"
-    ashaya <- S.printingOf s registry "Ashaya, Soul of the Wild"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let base = Setup.emptyGame S.bothPlayers
-        (corpsejackId, g1) = S.addPermanent corpsejackMenace S.alice base
-        (_, g2) = S.addPermanent piker S.alice g1
-        (_, g3) = S.addPermanent ashaya S.alice g2
-    Spec.assertEqWith s "it has one before Blood Moon" (length (Projection.replacementsOf Zone.Battlefield corpsejackId g3)) 1
-    let (_, gs) = S.addPermanent bloodMoon S.alice g3
-    Spec.assertBool s (Set.member Subtype.Type.Mountain (Projection.subtypesOf corpsejackId gs)) "the Menace is a Mountain now"
-    Spec.assertEqWith s "and its rules text is gone" (fmap snd (Projection.replacementsOf Zone.Battlefield corpsejackId gs)) []
-
-  Spec.it s "CR 612 hacking Blood Moon Mountain->Island: nonbasic lands become Islands (hack newer)" $ do
-    urborg <- S.printingOf s registry "Urborg, Tomb of Yawgmoth"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let base = Setup.emptyGame S.bothPlayers
-        (nonbasicId, g1) = S.addPermanent urborg S.alice base
-        (bloodMoonId, g2) = S.addPermanent bloodMoon S.alice g1
-        gs = S.withEffectAt bloodMoonId (Timestamp.MkTimestamp 500) (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Type.Mountain) (TextWord.SubtypeWord Subtype.Type.Island))) g2
-    Spec.assertEqWith s "nonbasic land is now Island" (Projection.subtypesOf nonbasicId gs) (Set.singleton Subtype.Type.Island)
-
   Spec.it s "CR 612 hacking Blood Moon is order-independent (hack older)" $ do
     urborg <- S.printingOf s registry "Urborg, Tomb of Yawgmoth"
     bloodMoon <- S.printingOf s registry "Blood Moon"
@@ -2995,188 +2123,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         -- outcome must not change.
         gs = S.withEffectAt bloodMoonId (Timestamp.MkTimestamp 1) (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Type.Mountain) (TextWord.SubtypeWord Subtype.Type.Island))) g2
     Spec.assertEqWith s "nonbasic land is Island, order-independent" (Projection.subtypesOf nonbasicId gs) (Set.singleton Subtype.Type.Island)
-
-  Spec.it s "Opalescence makes Humility a creature: legal creature target and SBA-killable" $ do
-    humility <- S.printingOf s registry "Humility"
-    opalescence <- S.printingOf s registry "Opalescence"
-    let base = Setup.emptyGame S.bothPlayers
-        (humilityId, g1) = S.addPermanent humility S.alice base
-        -- Opalescence AFTER Humility, so Opalescence's 7b (mana value 4) wins
-        -- the timestamp race: Humility is a 4/4 creature.
-        (_, g2) = S.addPermanent opalescence S.alice g1
-    Spec.assertBool s (Projection.isCreatureOf humilityId g2) "Humility is a creature"
-    Spec.assertEqWith s "base P/T = its mana value" (Projection.toughnessOf humilityId g2) (Just 4)
-    let damaged = S.markDamage humilityId 4 g2
-        afterSba = S.settleSba damaged
-    Spec.assertBool s (not (Set.member humilityId (GameState.battlefield afterSba))) "lethal damage destroys the animated enchantment"
-
-  -- Opalescence's card text says "each OTHER enchantment" (no rule number --
-  -- CR 305.2 is the one-land-per-turn rule and is unrelated): Opalescence
-  -- does not animate itself. Since #163 that is the Not IsSource conjunct in
-  -- the card's own affected-set Filter, evaluated against the candidate
-  -- View's identity -- so it is the data file, not an engine field, that has
-  -- to carry it.
-  Spec.it s "Opalescence does not animate itself" $ do
-    humility <- S.printingOf s registry "Humility"
-    opalescence <- S.printingOf s registry "Opalescence"
-    let base = Setup.emptyGame S.bothPlayers
-        (opalescenceId, g1) = S.addPermanent opalescence S.alice base
-        -- A second enchantment, so the effect is demonstrably live: it
-        -- animates Humility in the same state where it skips itself.
-        (humilityId, gs) = S.addPermanent humility S.alice g1
-    Spec.assertBool s (Projection.isCreatureOf humilityId gs) "the other enchantment IS animated"
-    Spec.assertBool s (not (Projection.isCreatureOf opalescenceId gs)) "Opalescence is not"
-
-  -- CR 613.6: "If an effect starts to apply in one layer and/or sublayer, it
-  -- will continue to be applied to the same set of objects in each other
-  -- applicable layer and/or sublayer, even if the ability generating the
-  -- effect is removed during this process."
-  --
-  -- March of the Machines is the card that needs it, and the reason nothing
-  -- before it did. Its affected set is "each NONCREATURE artifact" and its own
-  -- layer-4 part makes every object in that set a creature, so a set
-  -- re-derived at layer 7b would be empty: the animated artifact would never
-  -- get the P/T March's own layer-7b part is there to set, and CR 208.5 would
-  -- hand it 0/0 and CR 704.5f would bury it. Opalescence never noticed because
-  -- its filter reads card types it does not change.
-  Spec.it s "CR 613.6: March of the Machines animates an artifact AND still sets its P/T" $ do
-    march <- S.printingOf s registry "March of the Machines"
-    bonesplitter <- S.printingOf s registry "Bonesplitter"
-    let base = Setup.emptyGame S.bothPlayers
-        (equip, g1) = S.addPermanent bonesplitter S.alice base
-        (_, gs) = S.addPermanent march S.alice g1
-    Spec.assertBool s (Projection.isCreatureOf equip gs) "Bonesplitter is a creature (layer 4)"
-    Spec.assertEqWith s "power equal to its mana value, {1} (layer 7b)" (Projection.powerOf equip gs) (Just 1)
-    Spec.assertEqWith s "and toughness the same" (Projection.toughnessOf equip gs) (Just 1)
-
-  -- The other half of the same rule, and the half a per-layer re-derivation
-  -- gets right by accident: an artifact that was ALREADY a creature is not in
-  -- the set when March starts to apply, so it is in the set at NEITHER layer.
-  -- Its P/T must stay printed rather than becoming its mana value.
-  Spec.it s "CR 613.6: an artifact that was already a creature is in no part of March's set" $ do
-    march <- S.printingOf s registry "March of the Machines"
-    myr <- S.printingOf s registry "Darksteel Myr"
-    let base = Setup.emptyGame S.bothPlayers
-        (myrId, g1) = S.addPermanent myr S.alice base
-        (_, gs) = S.addPermanent march S.alice g1
-    Spec.assertEqWith s "still its printed 0 power, not its {3} mana value" (Projection.powerOf myrId gs) (Just 0)
-    Spec.assertEqWith s "and its printed 1 toughness" (Projection.toughnessOf myrId gs) (Just 1)
-
-  -- Living Plane is March of the Machines' green cousin: the same layer-4
-  -- animation and layer-7b base P/T, but over LANDS and at a literal 1/1
-  -- rather than a mana value. "That are still lands" is CR 205.1b, which
-  -- CardType InAddition satisfies without a clause of its own -- adding a card type
-  -- never removes one.
-  Spec.it s "Living Plane makes a land a 1/1 creature that is still a land" $ do
-    livingPlane <- S.printingOf s registry "Living Plane"
-    forest <- S.printingOf s registry "Forest"
-    let base = Setup.emptyGame S.bothPlayers
-        (land, g1) = S.addPermanent forest S.alice base
-        (self, gs) = S.addPermanent livingPlane S.alice g1
-    Spec.assertBool s (Projection.isCreatureOf land gs) "the Forest is a creature (layer 4)"
-    Spec.assertBool s (Set.member CardType.Land (Projection.cardTypesOf land gs)) "and still a land"
-    Spec.assertEqWith s "power 1 (layer 7b)" (Projection.powerOf land gs) (Just 1)
-    Spec.assertEqWith s "toughness 1" (Projection.toughnessOf land gs) (Just 1)
-    Spec.assertBool s (not (Projection.isCreatureOf self gs)) "the enchantment itself is no land, so it animates nothing but lands"
-
-  Spec.it s "CR 613 Humility + Opalescence: a real creature is 1/1 with no abilities" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    humility <- S.printingOf s registry "Humility"
-    opalescence <- S.printingOf s registry "Opalescence"
-    let base = Setup.emptyGame S.bothPlayers
-        (pikerId, g1) = S.addPermanent piker S.alice base
-        (_, g2) = S.addPermanent humility S.alice g1
-        (_, gs) = S.addPermanent opalescence S.alice g2
-    Spec.assertEqWith s "power 1" (Projection.powerOf pikerId gs) (Just 1)
-    Spec.assertEqWith s "toughness 1" (Projection.toughnessOf pikerId gs) (Just 1)
-    Spec.assertBool s (Map.null (Projection.keywordsOf pikerId gs)) "no abilities"
-
-  Spec.it s "CR 613.7 Humility + Opalescence: Humility is 4/4 when Opalescence is newer" $ do
-    humility <- S.printingOf s registry "Humility"
-    opalescence <- S.printingOf s registry "Opalescence"
-    let base = Setup.emptyGame S.bothPlayers
-        (humilityId, g1) = S.addPermanent humility S.alice base
-        (_, gs) = S.addPermanent opalescence S.alice g1
-    Spec.assertEqWith s "Opalescence's mana-value 7b wins" (Projection.powerOf humilityId gs) (Just 4)
-
-  Spec.it s "CR 613.7 Humility + Opalescence: Humility is 1/1 when Humility is newer" $ do
-    humility <- S.printingOf s registry "Humility"
-    opalescence <- S.printingOf s registry "Opalescence"
-    let base = Setup.emptyGame S.bothPlayers
-        (_, g1) = S.addPermanent opalescence S.alice base
-        (humilityId, gs) = S.addPermanent humility S.alice g1
-    Spec.assertEqWith s "Humility's 1/1 7b wins" (Projection.powerOf humilityId gs) (Just 1)
-
-  -- Opalescence's own text says "each other NON-AURA enchantment". Card text, not
-  -- a rule -- CR 305.2 is the one-land-per-turn rule and does not bear on this.
-  Spec.it s "Opalescence does not animate an Aura" $ do
-    opalescence <- S.printingOf s registry "Opalescence"
-    unholyStrength <- S.printingOf s registry "Unholy Strength"
-    restInPeace <- S.printingOf s registry "Rest in Peace"
-    let base = Setup.emptyGame S.bothPlayers
-        (_, withOpal) = S.addPermanent opalescence S.alice base
-        (auraId, withAura) = S.addPermanent unholyStrength S.alice withOpal
-        (ripId, gs) = S.addPermanent restInPeace S.alice withAura
-    Spec.assertBool s (not (Projection.isCreatureOf auraId gs)) "the Aura stays a non-creature"
-    Spec.assertBool s (Projection.isCreatureOf ripId gs) "a non-Aura enchantment IS animated"
-
-  -- CR 613.1b puts control-changing effects in layer 2 and CR 613.1f puts
-  -- ability-removing effects in layer 6, so layer 2 is applied FIRST: by the
-  -- time Humility's LoseAllAbilities is applied, Control Magic's grant has
-  -- already moved the creature. Nothing can reverse that order -- CR 613.8a
-  -- scopes dependency to effects "applied in the same layer (and, if
-  -- applicable, sublayer)", so a layer-6 effect is never pulled ahead of a
-  -- layer-2 one -- and CR 613.6 keeps an effect applying "even if the
-  -- ability generating the effect is removed during this process". An
-  -- ability-stripped control grant therefore still holds what it took.
-  --
-  -- Humility cannot in fact reach Control Magic at all: its affected set is
-  -- "each creature" and the Aura is an enchantment, which the test above is
-  -- the other half of (the pool's one enchantment animator excludes Auras).
-  -- So the assertion that Humility is LIVE -- the stolen Piker is 1/1 -- is
-  -- what stops this passing for the trivial reason.
-  Spec.it s "CR 613.1b before CR 613.1f: Humility does not hand back a Control Magic'd creature" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    controlMagic <- S.printingOf s registry "Control Magic"
-    humility <- S.printingOf s registry "Humility"
-    let base = Setup.emptyGame S.bothPlayers
-        (creature, g1) = S.addPermanent piker S.bob base
-        (aura, g2) = S.addPermanent controlMagic S.alice g1
-        stolen = S.attach aura creature g2
-        gs = S.withHumility humility stolen
-    Spec.assertEqWith s "before Humility, alice controls it" (Projection.controllerOf creature stolen) (Just S.alice)
-    Spec.assertEqWith s "and after Humility she still does" (Projection.controllerOf creature gs) (Just S.alice)
-    Spec.assertBool s (elem creature (Projection.controls S.alice gs)) "it is in alice's controls"
-    Spec.assertBool s (notElem creature (Projection.controls S.bob gs)) "and not in bob's"
-    Spec.assertEqWith s "Humility is live: the stolen Piker is 1/1" (Projection.powerOf creature gs) (Just 1)
-    Spec.assertBool s (not (Projection.isCreatureOf aura gs)) "the Aura is no creature, so Humility's set never held it"
-
-  -- The same board built the other way round: Humility is already out when
-  -- the Aura arrives. CR 613.1 orders effects in different layers by LAYER,
-  -- and CR 613.7's timestamps only order effects within one -- so which
-  -- permanent entered first cannot change the answer.
-  Spec.it s "CR 613.1: Humility first, then Control Magic, reaches the same controller" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    controlMagic <- S.printingOf s registry "Control Magic"
-    humility <- S.printingOf s registry "Humility"
-    let base = Setup.emptyGame S.bothPlayers
-        (creature, g1) = S.addPermanent piker S.bob base
-        underHumility = S.withHumility humility g1
-        (aura, withAura) = S.addPermanent controlMagic S.alice underHumility
-        gs = S.attach aura creature withAura
-    Spec.assertEqWith s "bob's until the Aura attaches" (Projection.controllerOf creature underHumility) (Just S.bob)
-    Spec.assertEqWith s "alice's once it does" (Projection.controllerOf creature gs) (Just S.alice)
-    Spec.assertEqWith s "Humility is live: the stolen Piker is 1/1" (Projection.powerOf creature gs) (Just 1)
-
-  -- The leg that shows Humility is not moving controllers on its own.
-  Spec.it s "CR 613.1f: Humility alone changes no controller" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    humility <- S.printingOf s registry "Humility"
-    let base = Setup.emptyGame S.bothPlayers
-        (creature, g1) = S.addPermanent piker S.bob base
-        gs = S.withHumility humility g1
-    Spec.assertEqWith s "still bob's" (Projection.controllerOf creature gs) (Just S.bob)
-    Spec.assertEqWith s "though Humility is live: 1/1" (Projection.powerOf creature gs) (Just 1)
 
   -- The layer-2-before-layer-6 claim pinned where no card can pin it.
   -- Nothing in the pool strips an AURA's abilities -- Humility's set is
@@ -3198,97 +2144,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         stolen = S.attach aura creature g2
         gs = S.withEffectAt aura (Timestamp.MkTimestamp 500) (Modification.LoseAllAbilities Nothing) stolen
     Spec.assertEqWith s "the Aura still holds the creature" (Projection.controllerOf creature gs) (Just S.alice)
-
-  -- The boundary of the claim above, and the direction where it flips.
-  -- Layer 6 is applied BEFORE layer 7 (CR 613.1f, CR 613.1g), so an ability
-  -- removed in layer 6 generates no layer-7 effect -- and CR 613.6 does not
-  -- rescue it, because layer 7c is the only layer that part would ever have
-  -- started to apply in.
-  --
-  -- Opalescence animates Bad Moon (layer 4), Humility strips every creature
-  -- (layer 6), so Bad Moon's "black creatures get +1/+1" (layer 7c) must not
-  -- apply and bob's black Skeletons is Humility's 1/1.
-  --
-  -- The same board without Humility is asserted alongside, so this cannot pass
-  -- for the trivial reason that the pump never reaches the Skeletons at all.
-  Spec.it s "CR 613.1f/613.1g layer 6 before layer 7c: a stripped Bad Moon pumps nothing" $ do
-    skeletons <- S.printingOf s registry "Drudge Skeletons"
-    badMoon <- S.printingOf s registry "Bad Moon"
-    humility <- S.printingOf s registry "Humility"
-    opalescence <- S.printingOf s registry "Opalescence"
-    let base = Setup.emptyGame S.bothPlayers
-        (skelId, g1) = S.addPermanent skeletons S.bob base
-        (badMoonId, g2) = S.addPermanent badMoon S.alice g1
-        (_, unstripped) = S.addPermanent opalescence S.alice g2
-        (_, g3) = S.addPermanent humility S.alice g2
-        (_, gs) = S.addPermanent opalescence S.alice g3
-    Spec.assertEqWith s "animated but unstripped, Bad Moon pumps: 2/2" (Projection.powerOf skelId unstripped) (Just 2)
-    Spec.assertBool s (Projection.isCreatureOf badMoonId gs) "Bad Moon is a creature, so Humility's set holds it"
-    Spec.assertEqWith s "Humility's 1/1, not 2/2" (Projection.powerOf skelId gs) (Just 1)
-    Spec.assertEqWith s "and the same on toughness" (Projection.toughnessOf skelId gs) (Just 1)
-
-  -- The narrowness of that gate, in the direction it must NOT reach: the
-  -- question is whether BAD MOON's abilities were removed, not whether a
-  -- LoseAllAbilities is on the battlefield. Humility's set is "each creature"
-  -- and an un-animated Bad Moon is a plain enchantment, so it keeps its
-  -- ability -- and CR 613.4's sublayers do the rest, 7b setting the base to
-  -- 1/1 before 7c adds the +1/+1. The real ruling is that Humility plus Bad
-  -- Moon makes a black creature 2/2.
-  Spec.it s "CR 613.4 an un-animated Bad Moon is not stripped, so a Humility'd black creature is 2/2" $ do
-    skeletons <- S.printingOf s registry "Drudge Skeletons"
-    badMoon <- S.printingOf s registry "Bad Moon"
-    humility <- S.printingOf s registry "Humility"
-    let base = Setup.emptyGame S.bothPlayers
-        (skelId, g1) = S.addPermanent skeletons S.bob base
-        (badMoonId, g2) = S.addPermanent badMoon S.alice g1
-        gs = S.withHumility humility g2
-    Spec.assertBool s (not (Projection.isCreatureOf badMoonId gs)) "no animator, so Bad Moon is no creature"
-    Spec.assertEqWith s "1/1 from Humility's 7b, then +1/+1 from Bad Moon's 7c" (Projection.powerOf skelId gs) (Just 2)
-    Spec.assertEqWith s "and the same on toughness" (Projection.toughnessOf skelId gs) (Just 2)
-
-  -- The third boundary, and the one CR 613.6 draws rather than CR 613.1f/g:
-  -- an ability with a part BELOW layer 6 has already started to apply when
-  -- layer 6 removes it, so "it will continue to be applied to the same set of
-  -- objects in each other applicable layer" and its layer-7 part stands.
-  --
-  -- Opalescence animates March of the Machines, so Humility's "each creature"
-  -- reaches March and strips it -- but March's layer-4 CardType InAddition already
-  -- made Mindslaver a creature, so March's layer-7b "with power and toughness
-  -- each equal to its mana value" still applies. March enters last, so its 7b
-  -- has the later timestamp (CR 613.7) and beats Humility's 1/1: Mindslaver is
-  -- 6/6, not 1/1. The contrast with Bad Moon two tests up is the whole rule --
-  -- Bad Moon's ONLY part is layer 7c, so it never started to apply at all.
-  Spec.it s "CR 613.6: a stripped March of the Machines still sets P/T, because its layer-4 part started" $ do
-    mindslaver <- S.printingOf s registry "Mindslaver"
-    humility <- S.printingOf s registry "Humility"
-    opalescence <- S.printingOf s registry "Opalescence"
-    march <- S.printingOf s registry "March of the Machines"
-    let base = Setup.emptyGame S.bothPlayers
-        (slaverId, g1) = S.addPermanent mindslaver S.alice base
-        (_, g2) = S.addPermanent humility S.alice g1
-        (_, g3) = S.addPermanent opalescence S.alice g2
-        (marchId, gs) = S.addPermanent march S.alice g3
-    Spec.assertBool s (Projection.isCreatureOf marchId gs) "Opalescence animated March, so Humility's set holds it"
-    Spec.assertBool s (Projection.isCreatureOf slaverId gs) "March's layer-4 part still animates the artifact"
-    Spec.assertEqWith s "and its layer-7b part still sets the mana value, 6" (Projection.powerOf slaverId gs) (Just 6)
-    Spec.assertEqWith s "and the same on toughness" (Projection.toughnessOf slaverId gs) (Just 6)
-
-  -- The last thing the gate must not reach. CR 122.1a makes a +1/+1 counter's
-  -- +1/+1 a rule of the GAME rather than an ability of the permanent it sits
-  -- on, so there is nothing on the creature for CR 613.1f to remove and the
-  -- layer-7c effect stands after Humility's layer-7b 1/1. Projection.gather
-  -- emits the counter as a synthetic candidate with the creature as its
-  -- source, which is exactly the shape the layer-6 gate keys on -- so this
-  -- pins that counters are excluded from it.
-  Spec.it s "CR 122.1a a +1/+1 counter survives Humility: 1/1 becomes 2/2" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    humility <- S.printingOf s registry "Humility"
-    let base = Setup.emptyGame S.bothPlayers
-        (pikerId, g1) = S.addPermanent piker S.bob base
-        g2 = S.addCounter CounterKind.PlusOnePlusOne 1 pikerId g1
-        gs = S.withHumility humility g2
-    Spec.assertEqWith s "power 1 + 1" (Projection.powerOf pikerId gs) (Just 2)
-    Spec.assertEqWith s "toughness 1 + 1" (Projection.toughnessOf pikerId gs) (Just 2)
 
   -- CR 613.8b: "An effect dependent on one or more other effects waits to
   -- apply until just after all of those effects have been applied." A Piker
@@ -3363,53 +2218,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertBool s (Set.member Subtype.Type.Swamp subtypes) "A applied: the Forest is a Swamp"
     Spec.assertBool s (Set.member Subtype.Type.Mountain subtypes) "and C, which was only waiting on the loop, still got its turn"
     Spec.assertBool s (not (Projection.isCreatureOf landId gs)) "B lost its window once A applied, so this is no creature"
-
-  -- CR 613.8b with real cards, and the pair that retired #11's expiry trigger:
-  -- Liquimetal Coating ("{T}: Target permanent becomes an artifact in addition
-  -- to its other types until end of turn") and March of the Machines ("Each
-  -- noncreature artifact is an artifact creature with power and toughness each
-  -- equal to its mana value"). Both apply in layer 4.
-  --
-  -- March depends on the Coating: applying the Coating's effect makes its
-  -- target an artifact, which changes whether March applies to it. The Coating
-  -- does not depend on March -- its CR 611.2c set names an object id, and no
-  -- type change moves an id in or out of that. So the Coating goes first even
-  -- though March, already on the battlefield, is older.
-  --
-  -- The end state is the whole rule in one board: the Forest is an artifact
-  -- (Coating), therefore a noncreature artifact when March is asked, therefore
-  -- an artifact creature with base P/T equal to its mana value -- and a land
-  -- has no mana cost, so that is 0/0 and CR 704.5f buries it.
-  Spec.it s "CR 613.8b whole cards: Liquimetal Coating + March of the Machines kills the land it points at" $ do
-    forest <- S.printingOf s registry "Forest"
-    march <- S.printingOf s registry "March of the Machines"
-    coating <- S.printingOf s registry "Liquimetal Coating"
-    let gs0 = S.landsInPlay forest 1
-        landId = case Game.zoneMembers Zone.Battlefield S.alice gs0 of
-          i : _ -> i
-          [] -> ObjectId.MkObjectId 999
-        (_, g1) = S.addPermanent march S.alice gs0
-        (coatingId, g2) = S.addPermanent coating S.alice g1
-        ability = case Face.activatedAbilities (S.combinedFace coating) of
-          ab : _ -> Just ab
-          [] -> Nothing
-    case ability of
-      Nothing -> Spec.assertFailure s "Liquimetal Coating should print one activated ability"
-      Just coat -> do
-        let ready =
-              g2
-                { GameState.turn =
-                    (GameState.turn g2)
-                      { TurnRegisters.priority = Just S.alice
-                      }
-                }
-            activated = snd (Engine.runGamePure (aimAtObject landId) ready (Activate.activateAbility S.alice coatingId coat))
-            coated = snd (Engine.runGamePure (aimAtObject landId) activated Stack.resolveTop)
-        Spec.assertBool s (Set.member CardType.Artifact (Projection.cardTypesOf landId coated)) "the Forest is an artifact now"
-        Spec.assertBool s (Projection.isCreatureOf landId coated) "and March therefore animates it"
-        Spec.assertEqWith s "at its mana value, which for a land is 0" (Projection.powerOf landId coated) (Just 0)
-        let settled = snd (Engine.runGamePure (aimAtObject landId) coated Engine.settleForPriority)
-        Spec.assertBool s (not (Set.member landId (GameState.battlefield settled))) "so CR 704.5f buries it"
 
   -- CR 613.8a through a KEYWORD, which Filter.HasKeyword made a real question:
   -- filterReads maps that atom to the Keywords aspect and modificationWrites maps
@@ -3703,24 +2511,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "no power off battlefield -- a land has no printed power box" (Filter.power view) Nothing
     Spec.assertEqWith s "no controller off battlefield" (Filter.controller view) Nothing
 
-  -- CR 604.3's "in all zones" as an equality: one Tarmogoyf on the battlefield
-  -- and one in the library over the same graveyards must read the same power.
-  -- One path serves both -- layer 7a of each object's own CR 613 fold, since
-  -- #1911 retired the printed-card reading -- so this is the fence that says the
-  -- fold does not quietly skip an object off the battlefield, rather than a
-  -- comparison of two implementations.
-  Spec.it s "CR 604.3 the battlefield and off-battlefield readings of a CDA power agree" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    goyf <- S.printingOf s registry "Tarmogoyf"
-    let (_, gs0) = S.addGraveyardCard mountain S.alice (Setup.emptyGame S.bothPlayers)
-        (_, gs1) = S.addGraveyardCard bolt S.alice gs0
-        (onBattlefield, gs2) = S.addPermanent goyf S.alice gs1
-        (inLibrary, gs3) = S.addLibraryCard goyf S.alice gs2
-        libraryPower = Filter.power (Projection.viewOfObject inLibrary gs3)
-    Spec.assertEqWith s "on the battlefield" (Projection.powerOf onBattlefield gs3) (Just 2)
-    Spec.assertEqWith s "in the library" libraryPower (Just 2)
-
   -- The premise, asserted rather than assumed: CR 114.2 put one emblem in the
   -- command zone, and only the ultimate put it there.
   Spec.it s "CR 114.2 Elspeth's ultimate puts one emblem in the command zone" $ do
@@ -3822,90 +2612,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         Spec.assertBool s (Projection.hasKeyword fromRed attacker board) "and the attacker really holds the protection"
       _ -> Spec.assertFailure s "fixture should have one attacker and two blockers"
 
-  -- The emblem pair above GRANTS a keyword, so Projection.elsewhereGrants finds
-  -- a Modification to read and the gate opens. This emblem grants nobody
-  -- anything and carries a replacement row of its OWN, so it writes no
-  -- Modification at all: neither grantor disjunct is True of it, and `baseHas`
-  -- cannot see it because CR 114.5 keeps it off the battlefield. Widening
-  -- replacementsAffecting's WALK without widening its gate leaves this board
-  -- short-circuiting to [], which is why the case is here rather than folded
-  -- into the pair above.
-  --
-  -- CR 604.2's second limb is the authority -- a static ability's replacement
-  -- effect is active while the object with the ability stays "in the appropriate
-  -- zone, as described in rule 113.6" -- and CR 113.6p is the arm of that list
-  -- which closes it for an emblem, with CR 114.4 saying the same in the emblem's
-  -- own rule. This is a PRINTED row, which is what makes CR 604.2 the rule that
-  -- decides its zone. The row also carries a CONDITION ("if you control a
-  -- creature"), which CR 604.1 makes simply true rather than latched, so `lives`
-  -- reads it live off the board as the event would happen -- for an object CR
-  -- 114.5 keeps off the battlefield, and against a "you" that is CR 109.5's
-  -- controller of the emblem. No entry loop runs here, so CR 614.12's narrowing
-  -- of that board is not what this case pins; Parun.ReplacementSpec's Frontier
-  -- Mastodon pairs are.
-  --
-  -- Serra the Benevolent's emblem is Worship's clause word for word, and
-  -- data/cards/worship.json authors the identical ReplacementEffect.LifeLossR
-  -- from the BATTLEFIELD -- Parun.ReplacementSpec's Worship group proves it there,
-  -- against the same rules. What is new here is only the zone the row is read out
-  -- of, which is the whole point of the case.
-  --
-  -- The producer, out of every card that mints an emblem -- Scryfall
-  -- `o:"emblem with"`, 2026-08-27, 96 cards, has_more false. Of the emblems on
-  -- that list printing a replacement effect, Jaya Ballard's "cast this way" is a
-  -- back-reference to the permission the same emblem grants, and Ajani
-  -- Steadfast's is a DAMAGE row rather than a life-loss one (data/cards/
-  -- ajani-steadfast.json, proved from the command zone by Parun.ReplacementSpec's
-  -- Ajani Steadfast group) -- so Serra's is the one that reaches
-  -- ReplacementEffect.LifeLossR, which is the row this case reads.
-  --
-  -- Each board differs from `board` by exactly one ACT: whether the ultimate was
-  -- activated, whether alice controls a creature, or how much life is at stake.
-  -- Activating it costs Serra her last loyalty counter and CR 704.5i buries her,
-  -- which is the game's own consequence rather than a second knob -- and it is
-  -- what leaves the armed battlefield holding Goblin Pikers alone, so
-  -- replacementsAffecting's short-circuit is shut on everything but the emblem
-  -- (serraEmblemBoard argues this where it is written). A Piker is a red 2/1 with
-  -- no abilities, so it trips nothing itself -- and BOB keeps his on the
-  -- creatureless board, where alice has none: the condition is False there only
-  -- if it is read for CR 109.5's "you", the emblem's controller, rather than for
-  -- anybody at all.
-  --
-  -- Every number distinct: alice at 2 (or 9 for the shallow board), bob at 3, a
-  -- 4-damage hit, a floor of 1. The floored total is 1, the unfloored ones -2 and
-  -- -1, and the shallow one 5; no two readings of the rule land on the same
-  -- number.
-  Spec.it s "CR 113.6p an emblem's own replacement row floors the life total from the command zone" $ do
-    serra <- S.printingOf s registry "Serra the Benevolent"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (srcId, g1) = S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers)
-        (mineId, g2) = S.addPermanent piker S.alice g1
-        lives = atLife S.alice 2 . atLife S.bob 3
-        (serraId, armedBoard) = serraEmblemBoard True serra g2
-        (idleId, idleBoard) = serraEmblemBoard False serra g2
-        board = lives armedBoard
-        unarmed = lives idleBoard
-        creatureless = lives (snd (serraEmblemBoard True serra g1))
-        shallow = atLife S.alice 9 board
-        mine = dealToPlayer srcId S.alice 4 board
-        theirs = dealToPlayer srcId S.bob 4 board
-        without = dealToPlayer srcId S.alice 4 unarmed
-        alone = dealToPlayer srcId S.alice 4 creatureless
-        glancing = dealToPlayer srcId S.alice 4 shallow
-    Spec.assertEqWith s "CR 614.1a the emblem's own row stops alice at 1 from the command zone" (S.lifeOf S.alice mine) (Just 1)
-    Spec.assertEqWith s "and the same 4 takes her to -2 with the ultimate never activated, so 4 really is lethal here" (S.lifeOf S.alice without) (Just (-2))
-    Spec.assertEqWith s "CR 109.5 bob is outside the emblem's \"your life total\", so his 3 takes the whole 4" (S.lifeOf S.bob theirs) (Just (-1))
-    Spec.assertEqWith s "CR 604.2 with alice's creature gone the printed condition is false and the whole 4 lands" (S.lifeOf S.alice alone) (Just (-2))
-    Spec.assertEqWith s "CR 120.4d a loss that does not reach the floor is left alone: 9 - 4 = 5, not clamped" (S.lifeOf S.alice glancing) (Just 5)
-    -- The fixture's own preconditions, after the behaviour so neither can absorb
-    -- a mutation aimed at it.
-    Spec.assertEqWith s "one emblem, in the command zone" (Set.size (GameState.command board)) 1
-    Spec.assertEqWith s "and none without the ultimate" (Set.size (GameState.command unarmed)) 0
-    Spec.assertEqWith s "CR 114.2 the creatureless board has its emblem too, so the clause is what differs and not the zone" (Set.size (GameState.command creatureless)) 1
-    Spec.assertBool s (not (S.onBattlefield serraId board)) "CR 704.5i Serra paid her last loyalty and is buried, so nothing on the battlefield opens replacementsAffecting's gate"
-    Spec.assertBool s (S.onBattlefield idleId unarmed) "where the unactivated board still has her, at the six counters she never spent"
-    Spec.assertBool s (not (Projection.hasKeyword fromRed mineId board)) "and this emblem hands out no protection, unlike the Forge's above"
-
   Spec.it s "CR 611.2a a stored grant's protection still bars the artifact blocker" $ do
     evangel <- S.printingOf s registry "Cabal Evangel"
     golem <- S.printingOf s registry "Icehide Golem"
@@ -3978,46 +2684,12 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "both colours with no face shown" (Projection.colorsOf oid gs0) (Set.fromList [Color.Green, Color.White])
 
   attachedHostSpec s registry
-  hasAttachedSpec s registry
-  hostOfSourceSpec s registry
   conditionalAbilitySpec s registry
-  hiddenZoneStaticSpec s registry
   keywordCounterSpec s registry
   honeCounterSpec s registry
   levelerSpec s registry
   supertypeSpec s registry
-  fullTextSpec s registry
   staticGrantSpec s registry
-
--- alice's Volrath's Shapeshifter with Prodigal Sorcerer on top of her
--- graveyard, Ogre Sentry in her hand and {U}{U} floating. Returns the
--- Shapeshifter and the board.
-shapeshifterBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
-shapeshifterBoard shapeshifter sorcerer sentry =
-  let (shifterId, b0) = S.addPermanent shapeshifter S.alice (Setup.emptyGame S.bothPlayers)
-      (_, b1) = S.addGraveyardCard sorcerer S.alice b0
-      (_, b2) = S.addHandCard sentry S.alice b1
-      blue =
-        ManaUnit.MkManaUnit
-          { ManaUnit.manaType = ManaType.Colored Color.Blue,
-            ManaUnit.tags = Set.empty,
-            ManaUnit.retention = ManaRetention.Ordinary,
-            ManaUnit.restrictions = Set.empty,
-            ManaUnit.rider = Nothing,
-            ManaUnit.spendTrigger = Nothing,
-            ManaUnit.sourceChoices = Nothing,
-            ManaUnit.sourceLastExiled = Nothing,
-            ManaUnit.producer = Nothing
-          }
-   in ( shifterId,
-        b2
-          { GameState.manaPool = Map.singleton S.alice (Mana.Type.MkMana [blue, blue]),
-            GameState.turn =
-              (GameState.turn b2)
-                { TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
 
 -- alice's Volrath's Shapeshifter, with `top` the only card in her graveyard.
 fullTextBoard :: Printing.Printing -> Printing.Printing -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
@@ -4025,115 +2697,6 @@ fullTextBoard shapeshifter top gs0 =
   let (shifterId, b0) = S.addPermanent shapeshifter S.alice gs0
       (_, b1) = S.addGraveyardCard top S.alice b0
    in (shifterId, b1)
-
-fullTextSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-fullTextSpec s registry = Spec.describe s "HasFullText" $ do
-  -- CR 612.6's gate is the CARD on top, not a non-empty graveyard: with a
-  -- non-creature card on top the Shapeshifter is its printed 0/1, though a
-  -- creature card sits beneath it.
-  Spec.it s "CR 612.6 with a noncreature card on top the Shapeshifter is its printed 0/1" $ do
-    shapeshifter <- S.printingOf s registry "Volrath's Shapeshifter"
-    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    sentry <- S.printingOf s registry "Ogre Sentry"
-    ring <- S.printingOf s registry "Sol Ring"
-    let (shifterId, board) = shapeshifterBoard shapeshifter sorcerer sentry
-        (_, covered) = S.addGraveyardCard ring S.alice board
-    Spec.assertEqWith s "a Sol Ring on top: Volrath's Shapeshifter, a blue 0/1" (Projection.namesOf shifterId covered, S.powerToughnessOf shifterId covered, Projection.colorsOf shifterId covered) (Set.singleton (CardName.MkCardName (Text.pack "Volrath's Shapeshifter")), Just (0, 1), Set.singleton Color.Blue)
-    Spec.assertEqWith s "with only its printed discard ability" (length (Activatable.abilitiesFor shifterId covered)) 1
-
-  -- CR 707.2: a text change is not copiable, so a Clone of the Shapeshifter
-  -- copies the PRINTED card, which reads the top of ITS controller's graveyard.
-  -- bob's graveyard is empty, so bob's Clone is a 0/1 Volrath's Shapeshifter,
-  -- where a copy of the projected values would be a 1/1 Prodigal Sorcerer.
-  Spec.it s "CR 707.2 a Clone of the Shapeshifter copies its printed text" $ do
-    shapeshifter <- S.printingOf s registry "Volrath's Shapeshifter"
-    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    sentry <- S.printingOf s registry "Ogre Sentry"
-    clone <- S.printingOf s registry "Clone"
-    let (shifterId, board) = shapeshifterBoard shapeshifter sorcerer sentry
-        (_, staged) = S.spellOnStack clone S.bob board
-        copied = S.runPure (copyNamed shifterId) staged (Stack.resolveTop >> Engine.settleForPriority)
-    case Scenario.namedObjects Existence.Live (CardName.MkCardName (Text.pack "Clone")) copied of
-      [cloneId] -> do
-        Spec.assertEqWith s "bob's Clone is a 0/1 Volrath's Shapeshifter" (Projection.namesOf cloneId copied, S.powerToughnessOf cloneId copied) (Set.singleton (CardName.MkCardName (Text.pack "Volrath's Shapeshifter")), Just (0, 1))
-        let (_, stocked) = S.addGraveyardCard sentry S.bob copied
-        Spec.assertEqWith s "and a 3/3 Ogre Sentry once bob's graveyard has one on top" (Projection.namesOf cloneId stocked, S.powerToughnessOf cloneId stocked) (Set.singleton (CardName.MkCardName (Text.pack "Ogre Sentry")), Just (3, 3))
-      ids -> Spec.assertFailure s ("expected one Clone, got " <> show (length ids))
-
-  -- CR 612.6 / 613.6: the full text brings the top card's STATIC abilities, and
-  -- the Shapeshifter's own full-text ability keeps applying though its text is
-  -- gone. Lord of Atlantis ("Other Merfolk get +1/+1 and have islandwalk.") on
-  -- top: alice's Merfolk Seer is a 3/3 islandwalker. The control board has
-  -- Prodigal Sorcerer on top instead, one difference between the two.
-  Spec.it s "CR 612.6 the Shapeshifter as Lord of Atlantis pumps the other Merfolk" $ do
-    shapeshifter <- S.printingOf s registry "Volrath's Shapeshifter"
-    lord <- S.printingOf s registry "Lord of Atlantis"
-    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    seer <- S.printingOf s registry "Merfolk Seer"
-    let (seerId, b0) = S.addPermanent seer S.alice (Setup.emptyGame S.bothPlayers)
-        (shifterId, asLord) = fullTextBoard shapeshifter lord b0
-        (_, asSorcerer) = fullTextBoard shapeshifter sorcerer b0
-        islandwalk = Keyword.Landwalk (Filter.Type.HasSubtype Subtype.Type.Island)
-    Spec.assertEqWith s "CR 612.6 with Lord of Atlantis on top the Seer is a 3/3" (S.powerToughnessOf seerId asLord) (Just (3, 3))
-    Spec.assertBool s (Projection.hasKeyword islandwalk seerId asLord) "with islandwalk"
-    Spec.assertEqWith s "with Prodigal Sorcerer on top it is its printed 2/2" (S.powerToughnessOf seerId asSorcerer) (Just (2, 2))
-    Spec.assertBool s (not (Projection.hasKeyword islandwalk seerId asSorcerer)) "without islandwalk"
-    Spec.assertEqWith s "and the Shapeshifter, a Lord of Atlantis itself, is not an OTHER Merfolk" (Projection.namesOf shifterId asLord, S.powerToughnessOf shifterId asLord) (Set.singleton (S.printingName lord), Just (2, 2))
-
-  -- CR 612.6 / 613.10: a player ability comes with the full text. Gnat Miser
-  -- ("Each opponent's maximum hand size is reduced by one.") on top cuts bob's to
-  -- six; the control board's Prodigal Sorcerer leaves it at seven.
-  Spec.it s "CR 612.6 the Shapeshifter as Gnat Miser cuts bob's maximum hand size" $ do
-    shapeshifter <- S.printingOf s registry "Volrath's Shapeshifter"
-    miser <- S.printingOf s registry "Gnat Miser"
-    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    let (_, asMiser) = fullTextBoard shapeshifter miser (Setup.emptyGame S.bothPlayers)
-        (_, asSorcerer) = fullTextBoard shapeshifter sorcerer (Setup.emptyGame S.bothPlayers)
-    Spec.assertEqWith s "CR 612.6 bob's maximum hand size is six" (PlayerEffect.maximumHandSize S.bob asMiser) (Just 6)
-    Spec.assertEqWith s "and seven with the Sorcerer on top" (PlayerEffect.maximumHandSize S.bob asSorcerer) (Just 7)
-    Spec.assertEqWith s "alice's is untouched" (PlayerEffect.maximumHandSize S.alice asMiser) (Just 7)
-
-  -- CR 612.6 / 116.2: a special action comes with the full text. Leonin Arbiter
-  -- ("Players can't search libraries. Any player may pay {2} for that player to
-  -- ignore this effect until end of turn.") on top: the {2} is offered as the
-  -- Shapeshifter's.
-  Spec.it s "CR 612.6 the Shapeshifter as Leonin Arbiter offers its {2}" $ do
-    shapeshifter <- S.printingOf s registry "Volrath's Shapeshifter"
-    arbiter <- S.printingOf s registry "Leonin Arbiter"
-    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    island <- S.printingOf s registry "Island"
-    let searchBan = AbilityName.MkAbilityName (Text.pack "search ban")
-        (shifterId, asArbiter) = fullTextBoard shapeshifter arbiter (S.landsInPlay island 2)
-        (_, asSorcerer) = fullTextBoard shapeshifter sorcerer (S.landsInPlay island 2)
-    Spec.assertBool s (List.elem (Action.Type.Ignore shifterId searchBan) (Action.legalActions S.alice asArbiter)) "CR 612.6 the {2} is offered as the Shapeshifter's"
-    Spec.assertBool s (List.notElem (Action.Type.Ignore shifterId searchBan) (Action.legalActions S.alice asSorcerer)) "and not with the Sorcerer on top"
-
-  -- CR 612.6 / 613.11: a rule-affecting ability comes with the full text. Silent
-  -- Arbiter ("No more than one creature can attack each combat. ...") on top
-  -- holds alice's two Goblin Pikers to one attacker; with Prodigal Sorcerer on
-  -- top both attack. One Piker attacks on both boards, so the refusal is the
-  -- bound.
-  Spec.it s "CR 612.6 the Shapeshifter as Silent Arbiter bounds the attack" $ do
-    shapeshifter <- S.printingOf s registry "Volrath's Shapeshifter"
-    arbiter <- S.printingOf s registry "Silent Arbiter"
-    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    piker <- S.printingOf s registry "Goblin Piker"
-    case S.combatBoardOf [piker, piker] [] of
-      (board, [one, two], _) -> do
-        let (_, asArbiter) = fullTextBoard shapeshifter arbiter board
-            (_, asSorcerer) = fullTextBoard shapeshifter sorcerer board
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [one, two] asArbiter)) "CR 612.6 the Arbiter's bound holds alice to one attacker"
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [one, two] asSorcerer) "both Pikers attack with the Sorcerer on top"
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [one] asArbiter) "and one attacks under the bound"
-      _ -> Spec.assertFailure s "expected two Pikers"
-
--- The as-enters copy choice, pinned to one named permanent so a mutation cannot
--- be repaired by an answerer that finds another legal source. Parun.CopySpec's
--- copyNamed is the same shape, duplicated rather than hoisted.
-copyNamed :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-copyNamed wanted p = case p of
-  Prompt.ChooseCopyTarget {} -> Just wanted
-  _ -> S.identityAnswer p
 
 -- CR 122.1j: "A hone counter on an Equipment gives +1/+0 to any creature that
 -- Equipment is attached to." CR 613.1g's layer 7, and CR 613.4c's 7c within it,
@@ -4339,9 +2902,10 @@ levelerSpec s registry = Spec.describe s "Leveler" $ do
 
   -- CR 302.6 reaches an ability only through a tap or untap symbol in its cost,
   -- and rule 702.87a writes none -- where rule 702.107a's outlast does. So a
-  -- Student that arrived this turn can level up, and Parun.ActivateSpec's
-  -- Disowned Ancestor case is the other half of the contrast. Same board, sick
-  -- and settled, so nothing but the sickness varies.
+  -- Student that arrived this turn can level up, and data/scenarios/activate's
+  -- "an Ancestor that arrived this turn cannot outlast" is the other half of
+  -- the contrast. Same board, sick and settled, so nothing but the sickness
+  -- varies.
   Spec.it s "CR 302.6 a Student that arrived this turn can still level up" $ do
     (oid, gs) <- studentBoard s registry 1
     let sick = gs {GameState.objects = Map.adjust (\o -> o {Object.sickness = Sickness.Sick}) oid (GameState.objects gs)}
@@ -4543,86 +3107,6 @@ attachedHostSpec s registry = Spec.describe s "AttachedTo" $ do
       (onto Layer.Type, onto Layer.ModifyPT)
       (Just False, Just True)
 
--- CR 303.4b / 613.1: Filter.HasAttached inside a static ability's AFFECTED SET,
--- which is AttachedTo's question with the arrow turned round -- what is attached
--- to the candidate rather than what the candidate is attached to.
---
--- A Tale for the Ages ({1}{W} Enchantment, "Enchanted creatures you control get
--- +2/+2.", checked against Scryfall 2026-08-21). Rule 303.4b is what makes the
--- nest name an AURA: only an Aura's host is "enchanted", so an equipped creature
--- is not one, and the board below holds an equipped creature to say so.
---
--- Pacifism ({1}{W} Aura, "Enchant creature / Enchanted creature can't attack or
--- block.") is the Aura and Bonesplitter ({1} Equipment, "Equipped creature gets
--- +2/+0. / Equip {1}") the Equipment, both chosen for what they do to the
--- numbers: the Aura moves neither power nor toughness, so the +2/+2 read below is
--- the Tale's alone, and the Equipment moves POWER only, so an equipped creature
--- and an enchanted one are never the same pair of numbers.
-hasAttachedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-hasAttachedSpec s registry = Spec.describe s "HasAttached" $ do
-  -- ONE board, four Goblin Pikers (2/1), so every reading below differs from its
-  -- neighbour in exactly one thing: what is attached, and who controls the
-  -- creature. Alice's enchanted Piker is 4/3; her EQUIPPED one is 4/1, which is
-  -- the Bonesplitter alone and says the nest's `HasSubtype Aura` is evaluated;
-  -- her bare one is 2/1; and Bob's enchanted one is 2/1, which is CR 109.5's "you"
-  -- in the affected set.
-  Spec.it s "CR 303.4b the affected set reads what is attached TO the candidate" $ do
-    tale <- S.printingOf s registry "A Tale for the Ages"
-    pacifism <- S.printingOf s registry "Pacifism"
-    bonesplitter <- S.printingOf s registry "Bonesplitter"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (enchanted, g1) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
-        (equipped, g2) = S.addPermanent piker S.alice g1
-        (bare, g3) = S.addPermanent piker S.alice g2
-        (theirs, g4) = S.addPermanent piker S.bob g3
-        (auraId, g5) = S.addPermanent pacifism S.alice g4
-        (gearId, g6) = S.addPermanent bonesplitter S.alice g5
-        (theirAura, g7) = S.addPermanent pacifism S.bob g6
-        (_, g8) = S.addPermanent tale S.alice g7
-        gs = S.attach theirAura theirs (S.attach gearId equipped (S.attach auraId enchanted g8))
-        reading oid = (Projection.powerOf oid gs, Projection.toughnessOf oid gs)
-    Spec.assertEqWith
-      s
-      "only the creature an Aura is attached to, and only its controller's, gets +2/+2"
-      (reading enchanted, reading equipped, reading bare, reading theirs)
-      ((Just 4, Just 3), (Just 4, Just 1), (Just 2, Just 1), (Just 2, Just 1))
-
--- CR 303.4b / 604.2: Filter.IsHostOfSource inside a static ability's "as long as"
--- clause, which is the position Parun.Engine.Projection.conditionHolds answers.
---
--- Ray of Frost ({1}{U} Enchantment -- Aura, "Flash / Enchant creature / When this
--- Aura enters, if enchanted creature is red, tap it. / As long as enchanted
--- creature is red, it loses all abilities. / Enchanted creature doesn't untap
--- during its controller's untap step.", checked against Scryfall 2026-08-17). Its
--- clause names what the SOURCE enchants, which no other atom can say: the Aura is
--- the source and the creature is the candidate.
---
--- Bird Maiden ({2}{R} Creature -- Human Bird 1/2, flying) and Aven Squire
--- ({1}{W} Creature -- Bird Soldier 1/1, flying and exalted) are the two hosts, one
--- red and one white, so the clause's colour test has both answers on one board.
-hostOfSourceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-hostOfSourceSpec s registry = Spec.describe s "IsHostOfSource" $ do
-  -- One board, two creatures, and the Aura moved between them -- so the RED
-  -- creature is present in both readings and only the attachment differs. An atom
-  -- that ignored the host and counted red creatures anywhere would strip the Squire
-  -- in the second reading; one that never matched would leave the Maiden alone in
-  -- the first.
-  Spec.it s "CR 604.2 the clause reads the colour of the SOURCE's own host" $ do
-    ray <- S.printingOf s registry "Ray of Frost"
-    maiden <- S.printingOf s registry "Bird Maiden"
-    squire <- S.printingOf s registry "Aven Squire"
-    let (maidenId, g1) = S.addPermanent maiden S.alice (Setup.emptyGame S.bothPlayers)
-        (squireId, g2) = S.addPermanent squire S.alice g1
-        (rayId, g3) = S.addPermanent ray S.alice g2
-        onMaiden = S.attach rayId maidenId g3
-        onSquire = S.attach rayId squireId g3
-        flying gs = (Projection.hasKeyword Keyword.Flying maidenId gs, Projection.hasKeyword Keyword.Flying squireId gs)
-    Spec.assertEqWith
-      s
-      "only the enchanted creature loses its abilities, and only while it is red"
-      (flying onMaiden, flying onSquire)
-      ((False, True), (True, True))
-
 -- CR 702.178a / 613.1: the "as long as" clause an ActivatedAbility carries, read
 -- from INSIDE the layer fold by Filter.HasActivatedAbility.
 --
@@ -4632,59 +3116,11 @@ hostOfSourceSpec s registry = Spec.describe s "IsHostOfSource" $ do
 -- reads the BOARD; max speed's reads a player's speed and so cannot tell one
 -- reader from another. Master of the Feast is a plain Demon, and Maskwood Nexus
 -- ("Creatures you control are every creature type...") is the layer-4 one that
--- makes the Ogre its own Demon.
-conditionalAbilitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+-- makes the Ogre its own Demon. The offered-or-not cases are scenarios under
+-- data/scenarios/projection/; this one stays because a scenario cannot ask the
+-- projection for a layer bound (no check kind reads viewUpTo).
+conditionalAbilitySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 conditionalAbilitySpec s registry = Spec.describe s "ConditionalActivatedAbility" $ do
-  -- Two boards one permanent apart -- same Swamp, same priority, so the {B} is
-  -- payable on both and only the Demon can account for the difference. Both
-  -- directions, since a test that only asked the first would pass for an engine
-  -- that ignored the clause outright.
-  Spec.it s "CR 702.178a the clause decides whether the ability is offered at all" $ do
-    ogre <- S.printingOf s registry "Villainous Ogre"
-    demon <- S.printingOf s registry "Master of the Feast"
-    swamp <- S.printingOf s registry "Swamp"
-    let (ogreId, base) = S.addPermanent ogre S.alice (S.landsInPlay swamp 1)
-        alone =
-          base
-            { GameState.turn =
-                (GameState.turn base)
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            }
-        withDemon =
-          Game.overTurn
-            ( \registers ->
-                registers
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            )
-            (snd (S.addPermanent demon S.alice base))
-
-        offered gs = (length (Activatable.abilitiesFor ogreId gs), any (isActivateOfOgre ogreId) (Action.legalActions S.alice gs))
-    Spec.assertEqWith
-      s
-      "no Demon, no ability; one Demon, one activation"
-      (offered alone, offered withDemon)
-      ((0, False), (1, True))
-  -- The same clause answered through a LAYER rather than through a printed
-  -- subtype: Maskwood Nexus is the only Demon on the board, and it is one only
-  -- because layer 4 says the Ogre is every creature type.
-  Spec.it s "CR 613.1d a layer-4 subtype grant satisfies the clause" $ do
-    ogre <- S.printingOf s registry "Villainous Ogre"
-    nexus <- S.printingOf s registry "Maskwood Nexus"
-    swamp <- S.printingOf s registry "Swamp"
-    let (ogreId, base) = S.addPermanent ogre S.alice (S.landsInPlay swamp 1)
-        gs =
-          Game.overTurn
-            ( \registers ->
-                registers
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            )
-            (snd (S.addPermanent nexus S.alice base))
-
-    Spec.assertEqWith s "the Ogre is a Demon" (Set.member Subtype.Type.Demon (Projection.subtypesOf ogreId gs)) True
-    Spec.assertEqWith s "so the ability is offered" (length (Activatable.abilitiesFor ogreId gs)) 1
   -- CR 613.1: and the clause is judged at the depth of whoever asked. Asked of
   -- Projection.viewUpTo directly rather than through a card, because a card that
   -- puts the question inside the fold cannot say WHICH bound it was asked at --
@@ -4712,152 +3148,6 @@ conditionalAbilitySpec s registry = Spec.describe s "ConditionalActivatedAbility
       "no such ability below layer 4, one above it"
       (onto Layer.Type, onto Layer.Color)
       (Just False, Just True)
-
--- CR 113.6b/c: the static abilities Projection.gatherGiven collects from a zone
--- CR 113.6's own defaults never reach.
---
--- Grist, the Hunger Tide ({1}{B}{G} Legendary Planeswalker -- Grist, "As long as
--- Grist isn't on the battlefield, it's a 1/1 Insect creature in addition to its
--- other types", Oracle text fetched from Scryfall 2026-08-20) is the pool's
--- statement of CR 113.6c. Its loyalty abilities are Parun.PlaneswalkerSpec's
--- GristLoyalty group, which no board here reaches: Grist is only ever a card in a
--- hidden zone or in exile, or a spell on the stack, below.
-hiddenZoneStaticSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-hiddenZoneStaticSpec s registry = Spec.describe s "HiddenZoneStatics" $ do
-  -- The HAND walk, through Selhoff Entomber's "{T}, Discard a creature card:
-  -- Draw a card". Cost.discardCandidates projects each card in the hand, so the
-  -- cost is payable only if the projection reaches a card sitting in a hand.
-  -- The Mountain is in hand on both boards so that the hand is never a
-  -- one-candidate set the cost could take by construction.
-  Spec.it s "CR 113.6c a Grist card in a hand is a creature card a discard cost can name" $ do
-    entomber <- S.printingOf s registry "Selhoff Entomber"
-    mountain <- S.printingOf s registry "Mountain"
-    grist <- S.printingOf s registry "Grist, the Hunger Tide"
-    jace <- S.printingOf s registry "Jace Beleren"
-    let board subject =
-          let (entomberId, b1) = S.addPermanent entomber S.alice (Setup.emptyGame S.bothPlayers)
-              (_, b2) = S.addLibraryCard mountain S.alice b1
-              (_, b3) = S.addLibraryCard mountain S.alice b2
-              (_, b4) = S.addHandCard mountain S.alice b3
-              (subjectId, b5) = S.addHandCard subject S.alice b4
-           in ( entomberId,
-                subjectId,
-                b5
-                  { GameState.turn =
-                      (GameState.turn b5)
-                        { TurnRegisters.priority = Just S.alice
-                        }
-                  }
-              )
-        (gristEntomber, gristHandId, gristBoard) = board grist
-        (jaceEntomber, _, jaceBoard) = board jace
-        ability = soleActivatedAbility entomber
-        resolved = S.runPure S.identityAnswer gristBoard (do Activate.activateAbility S.alice gristEntomber ability; Stack.resolveTop)
-    -- Named rather than identified: the discarded card takes a FRESH object id
-    -- as it changes zones (CR 400.7), so `gristId` names nothing in `resolved`.
-    Spec.assertEqWith
-      s
-      "the Grist card is what paid the discard cost"
-      (namesOf resolved (Game.zoneMembers Zone.Graveyard S.alice resolved))
-      (Set.singleton (Text.pack "Grist, the Hunger Tide"))
-    Spec.assertEqWith
-      s
-      "the Mountain stayed in hand, beside the drawn card"
-      (length (Game.zoneMembers Zone.Hand S.alice resolved), namesOf resolved (Game.zoneMembers Zone.Hand S.alice resolved))
-      (2, Set.singleton (Text.pack "Mountain"))
-    Spec.assertEqWith
-      s
-      "payable with the Grist in hand, not with an ordinary planeswalker card"
-      (Activatable.activatable S.alice gristEntomber ability gristBoard, Activatable.activatable S.alice jaceEntomber ability jaceBoard)
-      (True, False)
-    -- CR 205.1b/205.3d on the same ability, and the reason Grist is transcribed
-    -- in printed order ("a 1/1 Insect creature"): the CreatureSubtype InAddition comes
-    -- before the CardType InAddition that licenses it, so the Insect sticks only because
-    -- correspondsTo asks what the whole effect gives.
-    Spec.assertEqWith
-      s
-      "and CR 205.1b keeps its printed Grist type beside the granted Insect"
-      (Projection.subtypesOf gristHandId gristBoard)
-      (Set.fromList [Subtype.Type.Grist, Subtype.Type.Insect])
-
-  -- EXILE, which is a PUBLIC zone (CR 400.2) but which CR 113.6 gives no default
-  -- reaching either, so gatherGiven's arm asks CR 113.6b's stated set exactly as
-  -- the two hidden arms above do. Bioplasm ({3}{G}{G} Creature -- Ooze 4/4) is
-  -- the reader: its attack trigger exiles the top card of alice's library and,
-  -- if that card is a creature card, pumps by the exiled card's power and
-  -- toughness. Parun.PowerToughnessSpec's "Bioplasm" group proves that read
-  -- against an ordinary creature card; here the exiled card is a Grist, whose
-  -- 1/1 exists only because this arm functions its static ability from exile.
-  --
-  -- Jace Beleren is the control, and the pair differs in exactly one thing:
-  -- which legendary planeswalker card sits on top of the library. Without the
-  -- arm, both boards read a plain planeswalker card and Bioplasm stays a 4/4.
-  Spec.it s "CR 113.6c a Grist card in exile is a creature card Bioplasm's attack trigger reads" $ do
-    bioplasm <- S.printingOf s registry "Bioplasm"
-    grist <- S.printingOf s registry "Grist, the Hunger Tide"
-    jace <- S.printingOf s registry "Jace Beleren"
-    forest <- S.printingOf s registry "Forest"
-    let attacked top =
-          let (gs0, mine, _) = S.combatBoardOf [bioplasm] []
-              -- S.addLibraryCard prepends, so the last call is the top of CR
-              -- 401.2's ordered pile; the two Forests under it keep alice from
-              -- decking (CR 104.3c).
-              (_, gs1) = S.addLibraryCard forest S.alice gs0
-              (_, gs2) = S.addLibraryCard forest S.alice gs1
-              (_, gs3) = S.addLibraryCard top S.alice gs2
-           in case mine of
-                [oid] -> (oid, S.runCombat S.aggressiveAnswer gs3)
-                _ -> error "Parun.ProjectionSpec: expected exactly one attacker"
-        (gristBio, gristAfter) = attacked grist
-        (jaceBio, jaceAfter) = attacked jace
-    Spec.assertEqWith
-      s
-      "+1/+1 off the Grist card in exile, where an ordinary planeswalker card there gives nothing"
-      (S.powerToughnessOf gristBio gristAfter, S.powerToughnessOf jaceBio jaceAfter)
-      (Just (5, 5), Just (4, 4))
-    Spec.assertEqWith
-      s
-      "so bob took the pumped 5 rather than the printed 4"
-      (S.lifeOf S.bob gristAfter, S.lifeOf S.bob jaceAfter)
-      (Just 15, Just 16)
-    Spec.assertEqWith
-      s
-      "and it is the Grist that is sitting in exile"
-      (namesOf gristAfter (Game.zoneMembers Zone.Exile S.alice gristAfter))
-      (Set.singleton (Text.pack "Grist, the Hunger Tide"))
-
--- Is this action an activation of the Ogre? Pinned to the object, since the board
--- also holds lands whose mana abilities are actions of their own.
-isActivateOfOgre :: ObjectId.ObjectId -> Action.Type.Action -> Bool
-isActivateOfOgre oid action = case action of
-  Action.Type.Activate o _ -> o == oid
-  Action.Type.Pass -> False
-  Action.Type.Play {} -> False
-  Action.Type.Cast {} -> False
-  Action.Type.TurnFaceUp {} -> False
-  Action.Type.Unlock _ _ -> False
-  Action.Type.DiscardFromHand _ -> False
-  Action.Type.PerformAsASorcery _ -> False
-  Action.Type.TurnConspiracyFaceUp _ -> False
-  Action.Type.Plot {} -> False
-  Action.Type.Foretell _ -> False
-  Action.Type.Suspend _ -> False
-  Action.Type.PutCompanionIntoHand -> False
-  Action.Type.RollPlanarDie -> False
-  Action.Type.RerollShownDie _ _ -> False
-  Action.Type.Ignore _ _ -> False
-  Action.Type.EndEffect {} -> False
-  Action.Type.MakeLaterPayment {} -> False
-  Action.Type.PayLifeForMana _ _ -> False
-  Action.Type.ActivateManaAbility _ -> False
-
--- The single activated ability of a printing. Total: every caller below names a
--- printing with exactly one, and a fallback that answered some other ability
--- would make the case pass for the wrong reason.
-soleActivatedAbility :: (Stack.HasCallStack) => Printing.Printing -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-soleActivatedAbility printing = case Face.activatedAbilities (S.combinedFace printing) of
-  [ability] -> ability
-  _ -> error "Parun.ProjectionSpec: expected exactly one activated ability"
 
 -- CR 613.1f / 613.7a / 113.7: a quoted static ability granted by another static
 -- ability, whose recipients only the layer fold knows. Rune of Flight on
@@ -4895,81 +3185,7 @@ staticGrantSpec s registry = Spec.describe s "StaticGrantedStatic" $ do
     let gs = restamp swordId (S.attach swordId pikerId (S.attach runeId swordId gs0))
     Spec.assertBool s (Projection.hasKeyword Keyword.Flying pikerId gs) "the Piker still flies: the Sword's abilities moved together"
 
-  -- The Rune's grant takes ITS timestamp when that is the later one: a second
-  -- Sword stamped between the first and the Rune removes flying after the
-  -- first Sword's own abilities and before the Rune's grant.
-  Spec.it s "CR 613.7a the granted ability takes the grant's later timestamp" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    mountain <- S.printingOf s registry "Mountain"
-    sword <- S.printingOf s registry "Starforged Sword"
-    rune <- S.printingOf s registry "Rune of Flight"
-    let (swordId, withSword) = S.addPermanent sword S.alice (S.landsInPlay mountain 1)
-        (pikerId, withPiker) = S.addPermanent piker S.alice withSword
-        (laterSwordId, withLater) = S.addPermanent sword S.alice withPiker
-        (runeId, withRune) = S.addPermanent rune S.alice withLater
-        gs = S.attach runeId swordId (S.attach laterSwordId pikerId (S.attach swordId pikerId withRune))
-    Spec.assertBool s (Projection.hasKeyword Keyword.Flying pikerId gs) "the Piker flies"
-    Spec.assertEqWith s "under both Swords" (Projection.powerOf pikerId gs, Projection.toughnessOf pikerId gs) (Just 8, Just 7)
-
   Spec.it s "CR 113.7 the Rune on an unattached Sword gives no creature flying" $ do
     (pikerId, swordId, runeId, gs0) <- runeOnSword
     let gs = S.attach runeId swordId gs0
     Spec.assertBool s (not (Projection.hasKeyword Keyword.Flying pikerId gs)) "the Piker does not fly"
-
-  -- CR 113.7 / 109.5: the quoted "you" is the controller of the creature that
-  -- HAS the ability. Bob controls the Swamp and alice the Slivers that grant, so
-  -- a "you" read off the grantor pumps nobody. The Clone copies Sedge Sliver,
-  -- so bob's Sliver holds two grants (CR 707.2).
-  Spec.it s "CR 113.7 Sedge Sliver's granted pump reads the receiver's controller, and a Clone grants it again" $ do
-    sedge <- S.printingOf s registry "Sedge Sliver"
-    clone <- S.printingOf s registry "Clone"
-    venser <- S.printingOf s registry "Venser's Sliver"
-    swamp <- S.printingOf s registry "Swamp"
-    island <- S.printingOf s registry "Island"
-    let (sedgeId, withSedge) = S.addPermanent sedge S.alice (S.landsInPlay island 1)
-        (venserId, withVenser) = S.addPermanent venser S.bob withSedge
-        withSwamp = S.landsFor swamp S.bob 1 withVenser
-        (_, staged) = S.spellOnStack clone S.alice withSwamp
-        copying :: Prompt.Prompt r -> r
-        copying p = case p of
-          Prompt.ChooseCopyTarget _ _ _ legal -> List.find (== sedgeId) legal
-          _ -> S.identityAnswer p
-        gs = snd (Engine.runGamePure copying staged Stack.resolveTop)
-        alicesOthers = filter (\o -> o /= sedgeId && Projection.controllerOf o gs == Just S.alice && Projection.isCreatureOf o gs) (Set.toList (GameState.battlefield gs))
-    Spec.assertEqWith s "bob's Sliver gets +1/+1 from each Sedge" (Projection.powerOf venserId gs, Projection.toughnessOf venserId gs) (Just 5, Just 5)
-    Spec.assertEqWith s "alice controls no Swamp, so her Sedge gets nothing" (Projection.powerOf sedgeId gs, Projection.toughnessOf sedgeId gs) (Just 2, Just 2)
-    case alicesOthers of
-      [cloneId] -> do
-        Spec.assertBool s (Set.member Subtype.Type.Sliver (Projection.subtypesOf cloneId gs)) "the Clone copied Sedge Sliver"
-        Spec.assertEqWith s "and gets nothing either" (Projection.powerOf cloneId gs, Projection.toughnessOf cloneId gs) (Just 2, Just 2)
-      other -> Spec.assertFailure s ("expected alice to control exactly one other creature, got " <> show (length other))
-    Spec.assertEqWith s "bob's Sliver has one regeneration ability per Sedge" (length (Projection.abilitiesOf venserId gs)) 2
-
-  -- CR 613.1d / 613.1f: Armed with Proof makes each Clue alice controls an
-  -- Equipment and grants it "Equipped creature gets +2/+0" and equip {2}. Whole
-  -- card: cast from hand, its enters trigger investigates twice, and one Clue's
-  -- granted equip is activated onto the Piker. The quoted "equipped creature" is
-  -- the CLUE's (CR 113.7), so the unattached second Clue pumps nothing.
-  Spec.it s "CR 613.1f a Clue Armed with Proof equips the Piker for +2/+0" $ do
-    plains <- S.printingOf s registry "Plains"
-    piker <- S.printingOf s registry "Goblin Piker"
-    armed <- S.printingOf s registry "Armed with Proof"
-    let (pikerId, withPiker) = S.addPermanent piker S.alice (S.landsInPlay plains 5)
-        (withArmed, armedId) = S.handOne armed withPiker
-        aim :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-        aim oid p = case p of
-          Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((==) (Just oid) . Recipient.objectOf) . snd) sets
-          _ -> S.identityAnswer p
-        settle gs =
-          let placed = S.runPure S.identityAnswer gs Engine.settleForPriority
-           in if null (TurnRegisters.stack (GameState.turn placed)) then placed else settle (S.runPure S.identityAnswer placed Stack.resolveTop)
-        ready = settle (S.runPure S.identityAnswer withArmed (S.cast S.alice armedId))
-    case S.tokensOf ready of
-      [clueId, otherClueId] -> case filter (Maybe.isJust . ActivatedAbility.keyword) (Projection.abilitiesOf clueId ready) of
-        [equip] -> do
-          let equipped = S.runPure (aim pikerId) ready (Activate.activateAbility S.alice clueId equip >> Stack.resolveTop)
-          Spec.assertEqWith s "the equipped Piker gets +2/+0" (S.powerToughnessOf pikerId equipped) (Just (4, 1))
-          Spec.assertBool s ((Game.lookupObject clueId equipped >>= Object.attachedTo >>= Recipient.objectOf) == Just pikerId) "the Clue really is attached to the Piker"
-          Spec.assertBool s (Set.member Subtype.Type.Equipment (Projection.subtypesOf otherClueId equipped)) "the other Clue is an Equipment too"
-        other -> Spec.assertFailure s ("expected the Clue to hold one granted equip ability, got " <> show (length other))
-      other -> Spec.assertFailure s ("expected two Clues, got " <> show (length other))

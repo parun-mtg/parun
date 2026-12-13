@@ -67,7 +67,7 @@
     "step": "PrecombatMain"
   },
   "description": "Animal Magnetism leaves on top of the library a chosen creature card Grafdigger's Cage keeps off the battlefield, putting only the rest into the graveyard",
-  "note": "Alice reveals Grizzly Bears, Hill Giant, Island, Forest, Swamp, and bob chooses the Bears, a creature card the Cage keeps in the library: choosing it is legal, only the put is barred (CR 608.2d). It is that card, not one of the rest (CR 608.2c), so it stays on top and the other four go to the graveyard.",
+  "note": "Alice reveals Grizzly Bears, Hill Giant, Island, Forest, Swamp, and bob chooses the Bears, a creature card the Cage keeps in the library: choosing it is legal, only the put is barred (docs/decisions/whether-a-choose-then-put-offers-a-card-that-cannot-enter.md). It is that card, not one of the rest (CR 608.2c), so it stays on top and the other four go to the graveyard.",
   "timeline": [
     {
       "do": {

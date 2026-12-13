@@ -121,7 +121,7 @@ adjustOffers sides modifiers =
 -- die one player's own effect reaches, `roller` being that player (CR 608.2d,
 -- throwSettled's `offeringAll`).
 --
--- Asked whenever two or more stand, the roller's own included (Parun.DiceSpec's
+-- Asked whenever two or more stand, the roller's own included (the scenario
 -- "CR 706.2b the roller picks among their own modifiers").
 --
 -- FILTERED, NOT TRUSTED: an index past the end takes the first.

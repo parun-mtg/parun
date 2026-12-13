@@ -2976,8 +2976,8 @@ componentStatesHiddenQuality component = case component of
   -- than whether it forces one, so the battlefield half it offers instead does
   -- not take this arm out. The card half's zone decides the first conjunct:
   -- Close Encounter's exile is public (CR 400.2), so its cost has no hidden
-  -- half. Parun.InvestigateSpec's "CR 118.8c a behold offering exile and the
-  -- battlefield is not excused" proves it.
+  -- half. the scenario
+  -- data/scenarios/investigate/cr-118-8c-a-behold-offering-exile-and-the-battlefield-is-not-excused.json proves it.
   CostComponent.Behold behold -> Game.isHiddenZone (Behold.cardZone behold) && Filter.statesAQuality (Behold.whichObjects behold)
   -- The sixth, Behold's arm above: the exile after the behold changes nothing
   -- about which cards the cost is described by.
@@ -6363,7 +6363,7 @@ criteriaOf component = case component of
 -- `closed`'s value by rule, so the composed state IS `closed` there.
 --
 -- CostSpec's "Reversal" group proves it at CR 118.12's payment,
--- Parun.FaceDownSpec's "Reversal at a special action" group at a special
+-- the cr-734-1 scenarios in data/scenarios/face-down at a special
 -- action's, CostSpec's "Reversal after an announcement" group at a cast, an
 -- activation and a mana ability's own cost, CombatCostSpec's "Reversal at a
 -- combat toll" group at CR 508.1's and CR 509.1's declarations, CostSpec's
@@ -6839,8 +6839,7 @@ pay perform began moment subject announced spending pid oid cost = fmap fst (pay
 -- `before` is where the action began, and CR 734.1's reversal returns there
 -- inside Cost.pay, offering the payer back the mana abilities the CR 605.3a
 -- window activated: the special action IS the whole of what failed, so nothing
--- is left for the caller to restore. Parun.FaceDownSpec's "Reversal at a special
--- action" group proves it. The payment's bound slots are dropped: a special
+-- is left for the caller to restore. The cr-734-1 scenarios in data/scenarios/face-down prove it. The payment's bound slots are dropped: a special
 -- action puts nothing on the stack (CR 116.1), so no resolving object can read
 -- one.
 --

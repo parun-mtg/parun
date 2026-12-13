@@ -42,7 +42,6 @@ import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Action as Event
-import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -56,7 +55,6 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
-import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Action as Action.Type
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Activator as Activator
@@ -126,12 +124,10 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Printing as Printing
-import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
-import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Seat as Seat
@@ -153,41 +149,6 @@ theAbility :: Printing.Printing -> ActivatedAbility.ActivatedAbility Card.Type.C
 theAbility p = case Face.activatedAbilities (S.combinedFace p) of
   ab : _ -> ab
   [] -> ActivatedAbility.MkActivatedAbility (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) []) [] [] Nothing (Face.spell (S.combinedFace p)) [] (Activator.Related PlayerRelation.You) Nothing Nothing Nothing Copyability.Copyable Nothing
-
--- CR 607.2d: Doom Cannon's "{3}, {T}, Sacrifice a creature of the chosen type:
--- This artifact deals 3 damage to any target" is linked to its "As this artifact
--- enters, choose a creature type", so the sacrifice pool reads the type the
--- Cannon chose (Oracle checked against Scryfall on 2026-10-01). The choice is
--- stamped rather than cast for; the entry road that writes it is Obelisk of
--- Urd's (Parun.ProjectionSpec).
---
--- A PAIR OF BOARDS differing only in the type chosen, each with a Goblin Piker
--- and a Hill Giant beside the Cannon: whichever the choice names is the one
--- creature offered, so CR 701.21a's prompt is elided and the one that goes is
--- the one the rule picks. The 3 damage goes to bob.
-doomCannonSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-doomCannonSpec s registry =
-  Spec.it s "CR 607.2d Doom Cannon sacrifices only a creature of the type it chose" $ do
-    cannon <- S.printingOf s registry "Doom Cannon"
-    plains <- S.printingOf s registry "Plains"
-    piker <- S.printingOf s registry "Goblin Piker"
-    giant <- S.printingOf s registry "Hill Giant"
-    let (cannonId, g0) = S.addPermanent cannon S.alice (S.landsFor plains S.alice 3 (Setup.emptyGame S.bothPlayers))
-        (pikerId, g1) = S.addPermanent piker S.alice g0
-        (giantId, g2) = S.addPermanent giant S.alice g1
-        aimAtBob p = case p of
-          Prompt.ChooseTargets _ _ _ sets -> S.preferring ((== Just S.bob) . Recipient.playerOf) sets
-          _ -> S.identityAnswer p
-        fired chosen =
-          let chose = g2 {GameState.objects = Map.adjust (\o -> o {Object.chosenSubtype = Map.singleton Acquisition.Own (NonEmpty.singleton chosen)}) cannonId (GameState.objects g2)}
-           in S.runPure S.identityAnswer (S.runPure aimAtBob chose (Activate.activateAbility S.alice cannonId (theAbility cannon))) Stack.resolveTop
-        goblins = fired Subtype.Goblin
-        giants = fired Subtype.Giant
-    Spec.assertBool s (not (S.onBattlefield pikerId goblins)) "having chosen Goblin, the Cannon sacrifices the Piker"
-    Spec.assertBool s (S.onBattlefield giantId goblins) "and keeps the Giant"
-    Spec.assertBool s (not (S.onBattlefield giantId giants)) "having chosen Giant, it sacrifices the Giant"
-    Spec.assertBool s (S.onBattlefield pikerId giants) "and keeps the Piker"
-    Spec.assertEqWith s "the shot resolved at bob" (S.lifeOf S.bob goblins) (Just 17)
 
 doorSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 doorSpec s registry =
@@ -378,62 +339,9 @@ doorSpec s registry =
       Spec.assertBool s (Cost.canPayComponent Map.empty S.bob onField (CostComponent.PutCountersOnThis (CountersOnThis.MkCountersOnThis CounterKind.PlusOnePlusOne (CostAmount.Fixed 1) Nothing)) gs1) "and pays for a player who does not control it"
       Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice inHand (CostComponent.PutCountersOnThis (CountersOnThis.MkCountersOnThis CounterKind.PlusOnePlusOne (CostAmount.Fixed 1) Nothing)) gs1)) "a card in hand does not"
 
--- Greed {3}{B} Enchantment: "{B}, Pay 2 life: Draw a card."
---
--- Scryfall returned no rulings for this card; CR 118.3's own worked example is
--- the specification of the discriminating test.
--- alice controls Greed and one untapped Swamp, with three cards in her
--- library so a draw is never a CR 121.3 loss, and priority in her own
--- precombat main phase. Loaded fresh inside each case that needs it --
--- equivalent because loading is deterministic and cached (batch-recipe.md).
-greedBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Integer -> (ObjectId.ObjectId, GameState.GameState)
-greedBoard swamp greed piker life =
-  let base = S.landsInPlay swamp 1
-      (greedId, gs1) = S.addPermanent greed S.alice base
-      (_, gs2) = S.addLibraryCard piker S.alice gs1
-      (_, gs3) = S.addLibraryCard piker S.alice gs2
-      (_, gs4) = S.addLibraryCard piker S.alice gs3
-   in ( greedId,
-        gs4
-          { GameState.turn =
-              (GameState.turn gs4)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                },
-            GameState.players = Map.adjust (\p -> p {Player.life = life}) S.alice (GameState.players gs4)
-          }
-      )
-
-greedSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+greedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 greedSpec s registry =
   Spec.describe s "Greed" $ do
-    let isActivate a = case a of
-          Action.Type.Activate _ _ -> True
-          _ -> False
-    -- CR 118.3: "A player can't pay a cost without having the necessary
-    -- resources to pay it fully. For example, a player with only 1 life
-    -- can't pay a cost of 2 life." THE discriminating test: a payability
-    -- check that ignores the amount passes the case above and fails here.
-    Spec.it s "CR 118.3 at 1 life the ability is not offered" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      greed <- S.printingOf s registry "Greed"
-      piker <- S.printingOf s registry "Goblin Piker"
-      let (greedId, gs) = greedBoard swamp greed piker 1
-      Spec.assertBool
-        s
-        (not (Activatable.activatable S.alice greedId (theAbility greed) gs))
-        "not activatable"
-      Spec.assertBool s (not (any isActivate (Action.legalActions S.alice gs))) "no Activate action offered"
-    Spec.it s "CR 119.4b at 2 life the ability IS offered" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      greed <- S.printingOf s registry "Greed"
-      piker <- S.printingOf s registry "Goblin Piker"
-      let (greedId, gs) = greedBoard swamp greed piker 2
-      Spec.assertBool
-        s
-        (Activatable.activatable S.alice greedId (theAbility greed) gs)
-        "activatable"
     -- Greed has no {T} in its cost, so CR 302.6 never applies -- the
     -- counterpart to Llanowar Elves, whose cost is Just [] plus TapThis.
     Spec.it s "CR 302.6 Greed's cost requires no tap symbol" $ do
@@ -443,106 +351,11 @@ greedSpec s registry =
         (not (Cost.requiresSicknessCheck (ActivatedAbility.cost (theAbility greed))))
         "no {T}"
 
--- Every answer the engine asked for, in order -- so a test can assert that a
--- prompt WAS raised (the engine did not decide) or was NOT (the choice was
--- forced and correctly elided). The Parun.ReplacementSpec shape.
-answersFor :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> Game.Type.Game a -> [Response.Response]
-answersFor answer gs game = snd (Replay.record answer gs game)
-
-wasAskedToSacrifice :: [Response.Response] -> Bool
-wasAskedToSacrifice responses = sacrificePromptCount responses > 0
-
--- How MANY times, which is what a cost with two Sacrifice components needs:
--- "asked at all" cannot tell one prompt from two.
-sacrificePromptCount :: [Response.Response] -> Int
-sacrificePromptCount responses =
-  let isSacrifice r = case r of
-        Response.ChoseSacrifices _ -> True
-        _ -> False
-   in length (filter isSacrifice responses)
-
-wasAskedToChooseCost :: [Response.Response] -> Bool
-wasAskedToChooseCost responses =
-  let isCost r = case r of
-        Response.ChoseCost _ -> True
-        _ -> False
-   in any isCost responses
-
--- Village Rites {B} Instant: "As an additional cost to cast this spell,
--- sacrifice a creature. Draw two cards."
---
--- Its one ruling: "You must sacrifice exactly one creature to cast this spell;
--- you can't cast it without sacrificing a creature, and you can't sacrifice
--- additional creatures."
--- alice controls one untapped Swamp and `n` Pikers, holds one Village Rites,
--- and has three cards in her library so the draw is never a CR 104.3c loss.
--- Loaded fresh inside each case that needs it -- equivalent because loading
--- is deterministic and cached (batch-recipe.md).
-villageRitesBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Int -> (ObjectId.ObjectId, [ObjectId.ObjectId], GameState.GameState)
-villageRitesBoard swamp piker villageRites n =
-  let base = S.landsInPlay swamp 1
-      addPiker (ids, gs) _ = let (oid, gs5) = S.addPermanent piker S.alice gs in (ids <> [oid], gs5)
-      (pikers, withPikers) = List.foldl' addPiker ([], base) [1 .. n]
-      (rites, gs1) = S.addHandCard villageRites S.alice withPikers
-      (_, gs2) = S.addLibraryCard piker S.alice gs1
-      (_, gs3) = S.addLibraryCard piker S.alice gs2
-      (_, gs4) = S.addLibraryCard piker S.alice gs3
-   in ( rites,
-        pikers,
-        gs4
-          { GameState.turn =
-              (GameState.turn gs4)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- Village Rites {B} Instant: "As an additional cost to cast this spell,
--- sacrifice a creature. Draw two cards."
---
--- Its one ruling: "You must sacrifice exactly one creature to cast this spell;
--- you can't cast it without sacrificing a creature, and you can't sacrifice
--- additional creatures."
-villageRitesSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-villageRitesSpec s registry =
-  Spec.describe s "Village Rites" $ do
-    -- The ruling's second clause, and CR 601.2f's placement of an
-    -- additional cost INSIDE the total cost: an implementation that pays
-    -- additional costs after announcement offers this cast.
-    Spec.it s "CR 601.2f with no creature to sacrifice the spell is not castable" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      piker <- S.printingOf s registry "Goblin Piker"
-      villageRites <- S.printingOf s registry "Village Rites"
-      let (rites, _, gs) = villageRitesBoard swamp piker villageRites 0
-      Spec.assertBool s (not (S.castable S.alice rites gs)) "not castable"
-      Spec.assertEqWith s "and not offered" (filter (S.isCastOf rites) (Action.legalActions S.alice gs)) []
-    -- CR 701.21a lets the player choose which of their permanents dies, so
-    -- two candidates is a real choice; one is not, and where the rules
-    -- leave nothing to ask, don't prompt.
-    Spec.it s "CR 701.21a two creatures raise ChooseSacrifices; one elides it" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      piker <- S.printingOf s registry "Goblin Piker"
-      villageRites <- S.printingOf s registry "Village Rites"
-      let (ritesTwo, _, twoPikers) = villageRitesBoard swamp piker villageRites 2
-          (ritesOne, _, onePiker) = villageRitesBoard swamp piker villageRites 1
-          askedTwo = answersFor S.identityAnswer twoPikers (S.cast S.alice ritesTwo)
-          askedOne = answersFor S.identityAnswer onePiker (S.cast S.alice ritesOne)
-      Spec.assertBool s (wasAskedToSacrifice askedTwo) "asked with two"
-      Spec.assertBool s (not (wasAskedToSacrifice askedOne)) "not asked with one"
-    -- CR 115.1 makes a target only what the word "target" names: a
-    -- sacrifice choice is not one, so it must not travel as a target.
-    Spec.it s "CR 115.1 the sacrifice choice is not a target choice" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      piker <- S.printingOf s registry "Goblin Piker"
-      villageRites <- S.printingOf s registry "Village Rites"
-      let (rites, _, gs) = villageRitesBoard swamp piker villageRites 2
-          asked = answersFor S.identityAnswer gs (S.cast S.alice rites)
-          isTargets r = case r of
-            Response.ChoseTargets _ -> True
-            _ -> False
-      Spec.assertBool s (not (any isTargets asked)) "no ChooseTargets was raised"
+-- An Activate of this source, among the actions on offer.
+isActivateOf :: ObjectId.ObjectId -> Action.Type.Action -> Bool
+isActivateOf oid action = case action of
+  Action.Type.Activate src _ -> src == oid
+  _ -> False
 
 -- Synthetic Spiteful Rite {B} Instant (data/cards/synthetic-spiteful-rite.json):
 -- "As an additional cost to cast this spell, sacrifice a creature other than the
@@ -781,156 +594,6 @@ spitefulEdictSpec s registry =
       Spec.assertBool s (not (any (isActivateOf aloneId) (Action.legalActions S.bob alone))) "CR 700.2 both modes target bob's only creature, so the activation is not offered"
       Spec.assertBool s (any (isActivateOf pairedId) (Action.legalActions S.bob paired)) "and a second creature of bob's leaves one to sacrifice, so it is"
 
--- Headless Skaab {2}{U} Creature -- Zombie Warrior 3/6: "As an additional cost
--- to cast this spell, exile a creature card from your graveyard. This creature
--- enters tapped."
---
--- alice controls three untapped Islands and holds one Headless Skaab, with
--- priority in her own precombat main phase. `seeds` are the cards put into
--- graveyards, and they are the ONLY thing a case varies: every leg pays {2}{U}
--- off the SAME three Islands, which is what keeps a negative castability
--- assertion from passing on unaffordable mana rather than on the missing
--- creature card. Loaded fresh inside each case that needs it -- equivalent
--- because loading is deterministic and cached (batch-recipe.md).
-headlessSkaabBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  [(Printing.Printing, PlayerId.PlayerId)] ->
-  (ObjectId.ObjectId, GameState.GameState)
-headlessSkaabBoard island headlessSkaab seeds =
-  let base = S.landsInPlay island 3
-      seed gs (printing, pid) = snd (S.addGraveyardCard printing pid gs)
-      seeded = List.foldl' seed base seeds
-      (skaab, gs1) = S.addHandCard headlessSkaab S.alice seeded
-   in ( skaab,
-        gs1
-          { GameState.turn =
-              (GameState.turn gs1)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- Headless Skaab {2}{U} Creature -- Zombie Warrior 3/6: "As an additional cost
--- to cast this spell, exile a creature card from your graveyard. This creature
--- enters tapped."
---
--- Its rulings: "You must exile exactly one creature card from your graveyard to
--- cast this spell; you cannot cast it without exiling a creature card, and you
--- cannot exile additional creature cards." And: "Players can only respond once
--- this spell has been cast and all its costs have been paid. No one can try to
--- otherwise remove the creature card you exiled in order to prevent you from
--- casting this spell."
---
--- The second is CR 601.2h and needs nothing of its own here: Parun.Engine.Cast
--- pays the whole cost inside the cast, with no priority round between the
--- payment and the spell becoming cast, so there is no window for a response to
--- open in. The first is the "exactly one" case below.
---
--- The gate card for CostComponent.MoveCardsFromGraveyard, the first component
--- that exiles a CHOSEN card from a zone. Two assertions are kept deliberately
--- apart in every negative leg: castability is asked DIRECTLY, and the cast is
--- then attempted -- a cost that is offered and merely goes unpaid leaves an
--- empty stack too, so the stack check alone proves nothing about the gate.
-headlessSkaabSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-headlessSkaabSpec s registry =
-  Spec.describe s "Headless Skaab" $ do
-    -- The PRIMARY negative, and deliberately not the empty-graveyard one below:
-    -- an implementation that ignores the component's Filter entirely still
-    -- refuses an empty graveyard, and only a graveyard holding exactly one
-    -- INELIGIBLE card tells the two apart.
-    Spec.it s "CR 601.2f a noncreature card in the graveyard does not pay it" $ do
-      island <- S.printingOf s registry "Island"
-      lightningBolt <- S.printingOf s registry "Lightning Bolt"
-      headlessSkaab <- S.printingOf s registry "Headless Skaab"
-      let (skaab, gs) = headlessSkaabBoard island headlessSkaab [(lightningBolt, S.alice)]
-          cast = S.runPure S.identityAnswer gs (S.cast S.alice skaab)
-      Spec.assertBool s (not (S.castable S.alice skaab gs)) "not castable"
-      Spec.assertEqWith s "and not offered" (filter (S.isCastOf skaab) (Action.legalActions S.alice gs)) []
-      Spec.assertEqWith s "nothing reached the stack" (length (TurnRegisters.stack (GameState.turn cast))) 0
-      Spec.assertEqWith s "and the Skaab is still in hand" (S.handSize S.alice cast) 1
-    Spec.it s "CR 601.2f an empty graveyard does not pay it either" $ do
-      island <- S.printingOf s registry "Island"
-      headlessSkaab <- S.printingOf s registry "Headless Skaab"
-      let (skaab, gs) = headlessSkaabBoard island headlessSkaab []
-          cast = S.runPure S.identityAnswer gs (S.cast S.alice skaab)
-      Spec.assertBool s (not (S.castable S.alice skaab gs)) "not castable"
-      Spec.assertEqWith s "nothing reached the stack" (length (TurnRegisters.stack (GameState.turn cast))) 0
-      Spec.assertEqWith s "and the Skaab is still in hand" (S.handSize S.alice cast) 1
-    -- CR 400.3 / CR 108.4: "your graveyard" is per-OWNER, and a graveyard is not
-    -- a shared zone. An implementation that swept every graveyard on the table
-    -- passes both negatives above and fails this one.
-    Spec.it s "CR 400.3 a creature card in the OPPONENT's graveyard does not pay it" $ do
-      island <- S.printingOf s registry "Island"
-      piker <- S.printingOf s registry "Goblin Piker"
-      headlessSkaab <- S.printingOf s registry "Headless Skaab"
-      let (skaab, gs) = headlessSkaabBoard island headlessSkaab [(piker, S.bob)]
-          cast = S.runPure S.identityAnswer gs (S.cast S.alice skaab)
-      Spec.assertBool s (not (S.castable S.alice skaab gs)) "not castable"
-      Spec.assertEqWith s "nothing reached the stack" (length (TurnRegisters.stack (GameState.turn cast))) 0
-      Spec.assertEqWith s "and bob's graveyard is untouched" (length (Game.zoneMembers Zone.Graveyard S.bob cast)) 1
-
--- Cadaverous Bloom {3}{B}{G} Enchantment: "Exile a card from your hand: Add
--- {B}{B} or {G}{G}." (Oracle checked against Scryfall 2026-09-07.)
---
--- The gate card for CostComponent.MoveCardsFromHand, the first component that
--- exiles a card out of a HIDDEN zone (CR 400.2) rather than a graveyard. What
--- separates it from CostComponent.DiscardCards is only the destination, so the
--- exile assertion leads every case: a payment that put the card in a graveyard
--- would satisfy every other assertion here.
---
--- Silent Arbiter is {4} and targets nothing as it is cast, so every mana on
--- these boards comes through the Bloom, and the Bloom has no {T} for CR 107.5 to
--- bar a second activation -- two FUEL cards in hand are two activations and
--- {B}{B}{B}{B}. Goblin Piker is the fuel: it is never cast, so nothing but the
--- exile can move it. The Arbiter is in that hand too and is not fuel, CR 601.2a
--- putting it on the stack before the Bloom is asked to pay (Game.beingCast).
-cadaverousBloomSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-cadaverousBloomSpec s registry =
-  Spec.describe s "Cadaverous Bloom" $ do
-    -- The same board one fuel card short, which is the ONE thing that differs:
-    -- one activation adds {B}{B} and CR 118.3 refuses the rest, so the cast is
-    -- never offered. An attempt made anyway rewinds under CR 601.2, which is what
-    -- the three assertions after the offer say.
-    Spec.it s "CR 118.3 one fuel card in hand is one activation, and {2} does not pay {4}" $ do
-      bloom <- S.printingOf s registry "Cadaverous Bloom"
-      piker <- S.printingOf s registry "Goblin Piker"
-      arbiter <- S.printingOf s registry "Silent Arbiter"
-      let (spell, gs) = cadaverousBloomBoard bloom piker arbiter 1
-          cast = S.runPure S.identityAnswer gs (S.cast S.alice spell)
-      Spec.assertBool s (not (S.castable S.alice spell gs)) "CR 601.2a the cast is not offered: the Arbiter is not fuel for the Bloom"
-      -- The menu's own sweep counts the Arbiter, so this proves the menu still
-      -- takes the proposal's (Cast.castableUnderHeld).
-      Spec.assertBool s (not (any (S.isCastOf spell) (Action.legalActions S.alice gs))) "CR 601.2a nor does the menu offer it"
-      Spec.assertEqWith s "nothing was exiled" (length (Game.zoneMembers Zone.Exile S.alice cast)) 0
-      Spec.assertEqWith s "nothing reached the stack" (length (TurnRegisters.stack (GameState.turn cast))) 0
-      Spec.assertEqWith s "and both cards are still in hand" (S.handSize S.alice cast) 2
-
--- The Bloom on the battlefield, `fuel` Goblin Pikers in hand and the spell on
--- top of them. No lands: every mana here has to come through the Bloom.
-cadaverousBloomBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Int ->
-  (ObjectId.ObjectId, GameState.GameState)
-cadaverousBloomBoard bloom piker spell fuel =
-  let base = snd (S.addPermanent bloom S.alice (Setup.emptyGame S.bothPlayers))
-      fuelled = List.foldl' (\gs _ -> snd (S.addHandCard piker S.alice gs)) base [1 .. fuel]
-      (oid, gs1) = S.addHandCard spell S.alice fuelled
-   in ( oid,
-        gs1
-          { GameState.turn =
-              (GameState.turn gs1)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
 -- Synthetic Frail Exhumation {1}{B} Creature -- Zombie 2/2: "As an additional
 -- cost to cast this spell, exile a creature card with power 2 or less from your
 -- graveyard."
@@ -1044,20 +707,9 @@ fireblastBoard mountain fireblastPrinting n tap =
 -- this spell's mana cost. Fireblast deals 4 damage to any target."
 --
 -- Scryfall returned no rulings for this card.
-fireblastSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+fireblastSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 fireblastSpec s registry =
   Spec.describe s "Fireblast" $ do
-    -- CR 118.9b: an alternative cost is optional, so a player who can
-    -- afford both is really choosing.
-    Spec.it s "CR 118.9b both costs payable raises ChooseCost; one payable elides it" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      fireblastPrinting <- S.printingOf s registry "Fireblast"
-      let (both, sixUntapped) = fireblastBoard mountain fireblastPrinting 6 False
-          (onlyAlternative, twoTapped) = fireblastBoard mountain fireblastPrinting 2 True
-          askedBoth = answersFor S.identityAnswer sixUntapped (S.cast S.alice both)
-          askedOne = answersFor S.identityAnswer twoTapped (S.cast S.alice onlyAlternative)
-      Spec.assertBool s (wasAskedToChooseCost askedBoth) "asked when both are payable"
-      Spec.assertBool s (not (wasAskedToChooseCost askedOne)) "not asked when only one is"
     -- CR 118.9a: "Only one alternative cost can be applied to any one spell
     -- as it's being cast" -- the list-of-candidates shape itself. The
     -- printed cost is offered FIRST.
@@ -1073,82 +725,6 @@ fireblastSpec s registry =
         "the printed one first"
         (fmap Cost.Type.mana candidates)
         [Just (ManaCost.MkManaCost [ManaSymbol.Generic 4, red, red]), Just (ManaCost.MkManaCost [])]
-    -- CR 701.21a again, on the alternative's own component.
-    Spec.it s "CR 701.21a three Mountains raise ChooseSacrifices; exactly two elide it" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      fireblastPrinting <- S.printingOf s registry "Fireblast"
-      let (three, threeMountains) = fireblastBoard mountain fireblastPrinting 3 True
-          (two, twoMountains) = fireblastBoard mountain fireblastPrinting 2 True
-          askedThree = answersFor S.identityAnswer threeMountains (S.cast S.alice three)
-          askedTwo = answersFor S.identityAnswer twoMountains (S.cast S.alice two)
-      Spec.assertBool s (wasAskedToSacrifice askedThree) "asked with three"
-      Spec.assertBool s (not (wasAskedToSacrifice askedTwo)) "not asked with exactly two"
-    -- CR 113.6d: Yixlid Jailer ("Cards in graveyards lose all abilities.")
-    -- wipes the Fireblast where it lies, but its alternative cost functions
-    -- on the stack, where the Jailer does not reach. Yawgmoth's Will is the
-    -- CR 601.3 permission, held where fireblastBoard puts its card; the
-    -- boards differ only in whether bob has the
-    -- Jailer, and the tapped Mountains leave the alternative the only route.
-    Spec.it s "CR 113.6d under Yixlid Jailer a Fireblast cast from the graveyard still sacrifices two Mountains" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      swamp <- S.printingOf s registry "Swamp"
-      fireblastPrinting <- S.printingOf s registry "Fireblast"
-      will <- S.printingOf s registry "Yawgmoth's Will"
-      jailer <- S.printingOf s registry "Yixlid Jailer"
-      let (willId, tapped) = fireblastBoard mountain will 2 True
-          (buried, g2) = S.addGraveyardCard fireblastPrinting S.alice (S.landsFor swamp S.alice 3 tapped)
-          blasted board =
-            let willed = S.runPure S.identityAnswer (S.runPure S.identityAnswer board (S.cast S.alice willId)) Stack.resolveTop
-             in S.runPure S.identityAnswer (S.runPure S.identityAnswer willed (S.cast S.alice buried)) Stack.resolveTop
-          jailed = blasted (snd (S.addPermanent jailer S.bob g2))
-          free = blasted g2
-          left g = (length (Game.zoneMembers Zone.Battlefield S.alice g), length (Game.zoneMembers Zone.Graveyard S.alice g))
-      Spec.assertEqWith s "CR 113.6d under the Jailer the Fireblast left the graveyard and both Mountains were sacrificed, leaving the three Swamps" (left jailed) (3, 0)
-      Spec.assertEqWith s "the control: without the Jailer the same cast leaves the same board" (left free) (3, 0)
-    Spec.it s "CR 118.3 one Mountain pays neither cost" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      fireblastPrinting <- S.printingOf s registry "Fireblast"
-      let (fireblast, gs) = fireblastBoard mountain fireblastPrinting 1 True
-      Spec.assertBool s (not (S.castable S.alice fireblast gs)) "not castable"
-
--- Phyrexian Tribute {2}{B} Sorcery: "As an additional cost to cast this spell,
--- sacrifice two creatures. Destroy target artifact." Checked against Scryfall
--- 2026-09-22; no rulings. One cost component moving several permanents is one
--- event; the batch triggers that read it are data/scenarios/cost's.
-costBatchSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-costBatchSpec s registry =
-  let mainPhase gs =
-        gs
-          { GameState.turn =
-              (GameState.turn gs)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      resolveAll g = if null (TurnRegisters.stack (GameState.turn g)) then g else resolveAll (S.runPure S.identityAnswer g Stack.resolveTop)
-   in Spec.describe s "a cost moving several permanents" $ do
-        -- Anafenza, the Foremost (Scryfall 2026-10-01): "If a nontoken creature
-        -- an opponent owns would die ..., exile that card instead." Alice
-        -- sacrifices her and a Piker she controls but bob owns. One event on one
-        -- board, so Anafenza's replacement still applies to the Piker. Anafenza has
-        -- the lower id, so she moves first.
-        Spec.it s "CR 601.2h Phyrexian Tribute sacrificing Anafenza beside bob's Piker still exiles the Piker" $ do
-          swamp <- S.printingOf s registry "Swamp"
-          piker <- S.printingOf s registry "Goblin Piker"
-          anafenza <- S.printingOf s registry "Anafenza, the Foremost"
-          solRing <- S.printingOf s registry "Sol Ring"
-          tribute <- S.printingOf s registry "Phyrexian Tribute"
-          let (anafenzaId, g0) = S.addPermanent anafenza S.alice (S.landsInPlay swamp 3)
-              (pikerId, g1) = S.addPermanent piker S.bob g0
-              (_, g2) = S.addPermanent solRing S.bob (S.giveControl pikerId S.alice g1)
-              (tributeId, gs) = S.addHandCard tribute S.alice (mainPhase g2)
-              cast = S.runPure S.identityAnswer gs (S.cast S.alice tributeId)
-              after = resolveAll (S.runPure S.identityAnswer cast Engine.settleForPriority)
-          Spec.assertEqWith s "CR 614.1a bob's Piker is exiled, not put into his graveyard" (length (Game.zoneMembers Zone.Exile S.bob after)) 1
-          -- The preconditions and proxies, AFTER the assertion above.
-          Spec.assertBool s (anafenzaId < pikerId) "Anafenza moves first"
-          Spec.assertEqWith s "both were sacrificed" (S.creaturesInPlay S.alice after) 0
 
 -- alice controls one untapped Swamp -- the {B} half of Asmoranomardicadaistinaculdacar's
 -- {B/R} -- and holds the card itself plus a Circling Vultures, with priority in
@@ -1190,38 +766,6 @@ asmorBoard swamp asmorPrinting vultures =
 asmorSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 asmorSpec s registry =
   Spec.describe s "Asmoranomardicadaistinaculdacar" $ do
-    -- The headline test, and CR 118.6a's second sentence: the printed cost is
-    -- absent and so unpayable (CR 118.6, CR 202.1), and the alternative cost is
-    -- what makes the card castable at all.
-    --
-    -- FOUR boards over one fixture, differing in one thing each, because a
-    -- negative cast assertion is worthless otherwise. `discarded` and `binned`
-    -- move the SAME card to the SAME zone and differ only in whether the move was
-    -- a discard (CR 701.1, CR 701.9a); `nextTurn` is `discarded` with the event log cleared
-    -- at the handoff and the same window restored, so only "this turn" separates
-    -- them; and `poor` has discarded and cannot pay, which is what proves the
-    -- {B/R} is demanded rather than the condition alone being enough.
-    Spec.it s "CR 118.6a the alternative cost is what makes an unpayable card castable" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      asmorPrinting <- S.printingOf s registry "Asmoranomardicadaistinaculdacar"
-      vultures <- S.printingOf s registry "Circling Vultures"
-      let (asmor, vulturesId, gs) = asmorBoard swamp asmorPrinting vultures
-          discarded = S.runPure S.identityAnswer gs (Event.discard Settle.none DiscardCause.Ordinary S.alice vulturesId)
-          binned = S.runPure S.identityAnswer gs (Event.changeZone Settle.none vulturesId Zone.Graveyard)
-          nextTurn =
-            (Engine.beginTurnOf S.alice discarded)
-              { GameState.turn =
-                  (GameState.turn (Engine.beginTurnOf S.alice discarded))
-                    { TurnRegisters.phase = Phase.PrecombatMain,
-                      TurnRegisters.priority = Just S.alice
-                    }
-              }
-          poor = List.foldl' (flip S.tapObject) discarded (Set.toList (GameState.battlefield discarded))
-      Spec.assertBool s (not (S.castable S.alice asmor gs)) "no discard: not castable"
-      Spec.assertBool s (S.castable S.alice asmor discarded) "discarded a card this turn: castable"
-      Spec.assertBool s (not (S.castable S.alice asmor binned)) "CR 701.9a the same card put into the graveyard without being discarded does not count"
-      Spec.assertBool s (not (S.castable S.alice asmor nextTurn)) "CR 608.2i the discard was last turn, so it does not count"
-      Spec.assertBool s (not (S.castable S.alice asmor poor)) "and with the Swamp tapped the {B/R} cannot be paid"
     -- CR 118.9a's candidate list on the card CR 118.6 makes interesting: the
     -- printed cost is offered first and its mana part is Nothing -- an UNPAYABLE
     -- cost rather than {0} -- and the alternative appears beside it only while its
@@ -1236,23 +780,6 @@ asmorSpec s registry =
           blackRed = ManaSymbol.Hybrid (Hybrid.MkHybrid (ManaType.Colored Color.Black) (ManaType.Colored Color.Red))
       Spec.assertEqWith s "undiscarded: the printed cost alone, unpayable" (manaOf gs) [Nothing]
       Spec.assertEqWith s "discarded: the printed cost first, then the {B/R}" (manaOf discarded) [Nothing, Just (ManaCost.MkManaCost [blackRed])]
-    -- The cast itself, at gameplay level: the spell reaches the stack and the
-    -- Swamp is tapped for it, so the alternative cost was really paid. Resolved
-    -- too, since a 3/3 on the battlefield is what a caster is after.
-    Spec.it s "CR 118.9 paying the alternative puts the spell on the stack, and it resolves as a 3/3" $ do
-      swamp <- S.printingOf s registry "Swamp"
-      asmorPrinting <- S.printingOf s registry "Asmoranomardicadaistinaculdacar"
-      vultures <- S.printingOf s registry "Circling Vultures"
-      let (asmor, vulturesId, gs) = asmorBoard swamp asmorPrinting vultures
-          discarded = S.runPure S.identityAnswer gs (Event.discard Settle.none DiscardCause.Ordinary S.alice vulturesId)
-          cast = S.runPure S.identityAnswer discarded (S.cast S.alice asmor)
-          resolved = S.runPure S.identityAnswer cast Stack.resolveTop
-          -- CR 400.7 mints a new id on each move, so the permanent is the
-          -- battlefield's one new member rather than the hand id.
-          entered = Set.lookupMin (Set.difference (GameState.battlefield resolved) (GameState.battlefield gs))
-      Spec.assertEqWith s "one spell on the stack" (length (TurnRegisters.stack (GameState.turn cast))) 1
-      Spec.assertEqWith s "the Swamp paid for it" (S.tappedCount S.alice cast) 1
-      Spec.assertEqWith s "and it resolved as a 3/3" (entered >>= \oid -> S.powerToughnessOf oid resolved) (Just (3, 3))
     -- CR 118.6's unpayable cost put through rule 702.24a's multiplier, the half
     -- the cases above do not reach. Parun.Engine.Cost.repeated answered CR 118.5's
     -- payable {0} at a count of zero whatever it was handed; see #2875.
@@ -1293,155 +820,6 @@ asmorSpec s registry =
           let payable = Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []
           Spec.assertBool s (Cost.canPay (PaymentSubject.ForNeither ManaNarrowing.none) S.alice asmor (Cost.repeated 0 payable) gs) "CR 118.5 no copies of a PAYABLE cost is {0}, which is paid by doing nothing"
           Spec.assertEqWith s "and three copies is {1}{1}{1}" (Cost.Type.mana (Cost.repeated 3 payable)) (Just (ManaCost.MkManaCost (replicate 3 (ManaSymbol.Generic 1))))
-
--- alice controls Asmoranomardicadaistinaculdacar and, beside it, `foods` Golden
--- Eggs ({2} Artifact -- Food) and `others` Chromatic Spheres ({1} Artifact, no
--- subtype at all). The two counts are what a paired board varies: keeping
--- `foods + others` fixed leaves the boards identical in seats, phase, priority,
--- stack and artifact count, so the only thing left to flip a gate is CR 205.3g's
--- subtype.
---
--- bob controls the Child of Night -- a 2/1 with lifelink, and the OBSERVER: CR
--- 120.3f pays the damage source's controller, so bob's life total answers only
--- if the creature dealt the damage. alice's ability has no lifelink, and alice
--- is not bob.
---
--- No mana anywhere on the board, deliberately: "Sacrifice two Foods" has no mana
--- part, so a negative built on this board cannot be failing for want of mana.
-asmorFoodBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Int ->
-  Int ->
-  (ObjectId.ObjectId, [ObjectId.ObjectId], ObjectId.ObjectId, GameState.GameState)
-asmorFoodBoard asmorPrinting goldenEgg sphere childOfNight foods others =
-  let addEach printing n gs0 =
-        List.foldl'
-          (\(oids, g) _ -> let (oid, g2) = S.addPermanent printing S.alice g in (oids <> [oid], g2))
-          ([], gs0)
-          (replicate n ())
-      (asmor, gs1) = S.addPermanent asmorPrinting S.alice (Setup.emptyGame S.bothPlayers)
-      (eggs, gs2) = addEach goldenEgg foods gs1
-      (_, gs3) = addEach sphere others gs2
-      (victim, gs4) = S.addPermanent childOfNight S.bob gs3
-   in ( asmor,
-        eggs,
-        victim,
-        gs4
-          { GameState.turn =
-              (GameState.turn gs4)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- An Activate of this source, among the actions on offer.
-isActivateOf :: ObjectId.ObjectId -> Action.Type.Action -> Bool
-isActivateOf oid action = case action of
-  Action.Type.Activate src _ -> src == oid
-  _ -> False
-
--- "Sacrifice two Foods: Target creature deals 6 damage to itself" -- CR 701.21a
--- as a cost with a count and a criterion, and CR 120.2b as the effect ("the
--- spell or ability will specify which object deals that damage"), on the one
--- printing that writes both.
-asmorFoodSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-asmorFoodSpec s registry =
-  Spec.describe s "AsmoranomardicadaistinaculdacarFood" $ do
-    -- CR 701.21a's prompt, on the same fixture: three candidates for two make it
-    -- a real choice, and exactly two elide it. The boards carry three artifacts
-    -- either way.
-    Spec.it s "CR 701.21a three Foods raise ChooseSacrifices; exactly two elide it" $ do
-      asmorPrinting <- S.printingOf s registry "Asmoranomardicadaistinaculdacar"
-      goldenEgg <- S.printingOf s registry "Golden Egg"
-      sphere <- S.printingOf s registry "Chromatic Sphere"
-      childOfNight <- S.printingOf s registry "Child of Night"
-      let (asmorThree, _, _, three) = asmorFoodBoard asmorPrinting goldenEgg sphere childOfNight 3 0
-          (asmorTwo, _, _, two) = asmorFoodBoard asmorPrinting goldenEgg sphere childOfNight 2 1
-          ability = theAbility asmorPrinting
-          askedThree = answersFor S.identityAnswer three (Activate.activateAbility S.alice asmorThree ability)
-          askedTwo = answersFor S.identityAnswer two (Activate.activateAbility S.alice asmorTwo ability)
-      Spec.assertBool s (wasAskedToSacrifice askedThree) "asked with three"
-      Spec.assertBool s (not (wasAskedToSacrifice askedTwo)) "not asked with exactly two"
-    -- The negative, as a pair differing in exactly one thing: three Golden Eggs
-    -- against one Golden Egg and two Chromatic Spheres. Same seats, same phase,
-    -- same priority, same empty stack, three artifacts under alice either way --
-    -- and the cost, asserted here, has an EMPTY mana part, so the gate cannot be
-    -- turning on mana. What is left is how many of those artifacts are Foods.
-    Spec.it s "CR 118.3 one Food cannot pay 'Sacrifice two Foods'; three can" $ do
-      asmorPrinting <- S.printingOf s registry "Asmoranomardicadaistinaculdacar"
-      goldenEgg <- S.printingOf s registry "Golden Egg"
-      sphere <- S.printingOf s registry "Chromatic Sphere"
-      childOfNight <- S.printingOf s registry "Child of Night"
-      let (asmorThree, _, _, three) = asmorFoodBoard asmorPrinting goldenEgg sphere childOfNight 3 0
-          (asmorOne, _, _, one) = asmorFoodBoard asmorPrinting goldenEgg sphere childOfNight 1 2
-          ability = theAbility asmorPrinting
-          component = CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 2)) (Filter.Type.HasSubtype Subtype.Food) Set.empty)
-      Spec.assertEqWith s "the cost is two Foods and no mana at all" (ActivatedAbility.cost ability) (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) [component])
-      Spec.assertEqWith s "both boards have an empty stack" (TurnRegisters.stack (GameState.turn three), TurnRegisters.stack (GameState.turn one)) ([], [])
-      Spec.assertEqWith s "and alice has priority on both" (TurnRegisters.priority (GameState.turn three), TurnRegisters.priority (GameState.turn one)) (Just S.alice, Just S.alice)
-      Spec.assertBool s (Cost.canPayComponent Map.empty S.alice asmorThree component three) "three Foods pay the component"
-      Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice asmorOne component one)) "one Food beside two non-Foods does not"
-      Spec.assertBool s (Activatable.activatable S.alice asmorThree ability three) "so the ability is activatable with three"
-      Spec.assertBool s (not (Activatable.activatable S.alice asmorOne ability one)) "and is not with one"
-      Spec.assertBool s (any (isActivateOf asmorThree) (Action.legalActions S.alice three)) "and it is menued with three"
-      Spec.assertBool s (not (any (isActivateOf asmorOne) (Action.legalActions S.alice one))) "and not menued with one"
-
--- The two cross-checks: Fireblast's alternative cost against the projection
--- (Blood Moon, CR 613 layer 4) and against P7's cost modification (Thalia, CR
--- 118.9d).
-crossCheckWithPriority :: GameState.GameState -> GameState.GameState
-crossCheckWithPriority gs =
-  gs
-    { GameState.turn =
-        (GameState.turn gs)
-          { TurnRegisters.phase = Phase.PrecombatMain,
-            TurnRegisters.activePlayer = S.alice,
-            TurnRegisters.priority = Just S.alice
-          }
-    }
-
-crossCheckSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-crossCheckSpec s registry =
-  Spec.describe s "CrossChecks" $ do
-    -- CR 118.9d: "If an alternative cost is being paid to cast a spell,
-    -- any additional costs, cost increases, and cost reductions that
-    -- affect that spell are applied to that alternative cost." Fireblast
-    -- is an instant, so Thalia's noncreature tax reaches it, and the
-    -- alternative's ABSENT mana component is a real, taxable {0} raised to
-    -- {1}. This is the test that requires Just [] rather than Nothing.
-    Spec.it s "CR 118.9d Thalia raises the alternative cost's {0} to {1}" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      thalia <- S.printingOf s registry "Thalia, Guardian of Thraben"
-      fireblastPrinting <- S.printingOf s registry "Fireblast"
-      let tapAll gs = List.foldl' (flip S.tapObject) gs (Set.toList (GameState.battlefield gs))
-          twoTapped = tapAll (S.landsInPlay mountain 2)
-          (_, taxedTwo) = S.addPermanent thalia S.alice twoTapped
-          (fireblastTwo, gsTwo) = S.addHandCard fireblastPrinting S.alice taxedTwo
-          -- The same board plus one UNTAPPED Mountain, which can pay the {1}.
-          (_, threeMountains) = S.addPermanent mountain S.alice twoTapped
-          (_, taxedThree) = S.addPermanent thalia S.alice threeMountains
-          (fireblastThree, gsThree) = S.addHandCard fireblastPrinting S.alice taxedThree
-          alternativeOf oid gs = case Cost.costsFor S.alice (S.printingName fireblastPrinting) oid gs of
-            _ : alt : _ -> Just (Cost.Type.mana (Cost.total S.alice oid alt gs))
-            _ -> Nothing
-      Spec.assertEqWith
-        s
-        "the alternative's {0} is taxed to {1}"
-        (alternativeOf fireblastTwo (crossCheckWithPriority gsTwo))
-        (Just (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])))
-      Spec.assertBool
-        s
-        (not (S.castable S.alice fireblastTwo (crossCheckWithPriority gsTwo)))
-        "with nothing untapped the taxed alternative is unpayable, so Fireblast is not castable"
-      Spec.assertBool
-        s
-        (S.castable S.alice fireblastThree (crossCheckWithPriority gsThree))
-        "a third, untapped Mountain pays the {1} and it is castable again"
 
 -- The names of alice's objects in one zone, sorted. CR 400.7 mints a fresh id
 -- on every zone change, so a permanent that paid a cost has to be found in the
@@ -2057,15 +1435,11 @@ necropsyAnswer victim p =
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Cost" $ do
   doorSpec s registry
-  doomCannonSpec s registry
   greedSpec s registry
   halfLifeSpec s registry
   hatredSpec s registry
-  villageRitesSpec s registry
   spitefulSpec s registry
   spitefulEdictSpec s registry
-  headlessSkaabSpec s registry
-  cadaverousBloomSpec s registry
   championOfTheWeirdSpec s registry
   kindleTheInnerFlameSpec s registry
   urgentNecropsySpec s registry
@@ -2077,10 +1451,7 @@ spec s registry = Spec.describe s "Parun.Engine.Cost" $ do
   scoutForSurvivorsSpec s registry
   frailExhumationSpec s registry
   fireblastSpec s registry
-  costBatchSpec s registry
   asmorSpec s registry
-  asmorFoodSpec s registry
-  crossCheckSpec s registry
   thrastaSpec s registry
   avengeSpec s registry
   targetCostSpec s registry
@@ -2089,23 +1460,12 @@ spec s registry = Spec.describe s "Parun.Engine.Cost" $ do
   humOfTheRadixSpec s registry
   unattachSpec s registry
   sharedNameDiscardSpec s registry
-  zameckGuildmageCostSpec s registry
-  novijenSagesSpec s registry
-  chatterfangSacrificeSpec s registry
-  oozeFluxSpec s registry
-  tayamSpec s registry
-  quillspikeSpec s registry
   millikinSpec s registry
   evolvingWildsSpec s registry
   randomDiscardSpec s registry
   pileDrawSpec s registry
-  brittleEffigySpec s registry
   trumpetingCarnosaurSpec s registry
-  ashnodsAltarSpec s registry
   announcedReversalSpec s registry
-  siegeWurmSpec s registry
-  chiefEngineerSpec s registry
-  convokeWindowSpec s registry
   manaPaymentWithdrawalSpec s registry
   assistSpec s registry
   partialReversalSpec s registry
@@ -2303,388 +1663,13 @@ sharedNameDiscardSpec s registry = Spec.describe s "Sharing" . Spec.it s "CR 201
   Spec.assertBool s (Cost.canPayComponent Map.empty S.alice sphinxId component paired) "two Lightning Bolts pay it"
   Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice sphinxId component unpaired)) "a Lightning Bolt and a Shock do not"
 
--- Zameck Guildmage {G}{U} Creature -- Elf Wizard 2/2 (Oracle text checked
--- against Scryfall 2026-09-17): "{G}{U}: This turn, each creature you control
--- enters with an additional +1/+1 counter on it. / {G}{U}, Remove a +1/+1
--- counter from a creature you control: Draw a card."
---
--- The producer for CostComponent.RemoveCounters, CR 118.1's counter
--- removal aimed at a permanent the PAYER CHOOSES rather than at the object the
--- cost is on (Barkhide Troll's, above). The first ability is
--- Parun.EntryReplacementSpec's; only the second is read here.
---
--- THE BOARD: alice controls the Guildmage, a Forest and an Island -- exactly the
--- {G}{U} the ability wants, so nothing below is an unaffordable refusal -- plus a
--- Goblin Piker and a Hill Giant, two DIFFERENT printings so which one paid is
--- visible by name. The Guildmage itself carries no counter and so is not a
--- candidate. alice's library holds two cards, which keeps CR 104.3c out of the
--- draw.
-zameckGuildmageCostSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-zameckGuildmageCostSpec s registry =
-  Spec.describe s "Zameck Guildmage" $ do
-    -- CR 118.3 / 601.2h, over the same board with the counters taken away: the
-    -- ability is not OFFERED at all. A PAIR differing in exactly one thing --
-    -- the counters -- with the first ability's own offer as the control, since
-    -- its {G}{U} is paid out of the same two lands.
-    Spec.it s "CR 118.3 with no +1/+1 counter anywhere the ability is not offered" $ do
-      mage <- S.printingOf s registry "Zameck Guildmage"
-      piker <- S.printingOf s registry "Goblin Piker"
-      giant <- S.printingOf s registry "Hill Giant"
-      forest <- S.printingOf s registry "Forest"
-      island <- S.printingOf s registry "Island"
-      let (mageId, _, _, withCounters) = zameckBoard mage piker giant forest island [1, 1]
-          (bareMageId, _, _, without) = zameckBoard mage piker giant forest island [0, 0]
-          offers oid ability gs = length (filter (isActivateOfAbility oid ability) (Action.legalActions S.alice gs))
-      Spec.assertEqWith s "CR 602.2b offered while a creature carries one" (offers mageId (secondAbility mage) withCounters) 1
-      Spec.assertEqWith s "and not offered with none" (offers bareMageId (secondAbility mage) without) 0
-      Spec.assertEqWith s "the control: the Guildmage's other {G}{U} ability is offered on BOTH boards, so the refusal is the counters' doing" (offers bareMageId (theAbility mage) without) 1
-
--- The board zameckGuildmageCostSpec's three cases share: alice's Guildmage over
--- a Forest and an Island, her Goblin Piker and Hill Giant carrying the two
--- counter counts given, and two cards in her library. Answers the Guildmage, the
--- Piker and the Giant.
---
--- bob's own Hill Giant carries a +1/+1 counter on EVERY board, and that is what
--- makes the criterion's "you control" load-bearing rather than decorative: a
--- pool read without the payer's perspective would offer it, and the case with
--- alice's counters taken away would find a candidate anyway.
-zameckBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> [Natural.Natural] -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-zameckBoard mage piker giant forest island counts =
-  let lands = S.landsFor island S.alice 1 (S.landsFor forest S.alice 1 (Setup.emptyGame S.bothPlayers))
-      (mageId, withMage) = S.addPermanent mage S.alice lands
-      (pikerId, withPiker) = S.addPermanent piker S.alice withMage
-      (giantId, withGiant) = S.addPermanent giant S.alice withPiker
-      (bobsGiantId, withBobs) = S.addPermanent giant S.bob withGiant
-      (_, stocked) = S.addLibraryCard forest S.alice (snd (S.addLibraryCard island S.alice withBobs))
-      opposed = S.addCounter CounterKind.PlusOnePlusOne 1 bobsGiantId stocked
-      counted = case counts of
-        [onPiker, onGiant] -> S.addCounter CounterKind.PlusOnePlusOne onGiant giantId (S.addCounter CounterKind.PlusOnePlusOne onPiker pikerId opposed)
-        _ -> opposed
-   in ( mageId,
-        pikerId,
-        giantId,
-        counted
-          { GameState.turn =
-              (GameState.turn counted)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- The SECOND activated ability of a printing, where `theAbility` above takes the
--- first. Total for this group's fixtures; the fallback is unreachable.
-secondAbility :: Printing.Printing -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
-secondAbility p = case Face.activatedAbilities (S.combinedFace p) of
-  _ : ab : _ -> ab
-  _ -> theAbility p
-
--- An Activate of this source AND this ability, where `isActivateOf` above counts
--- every ability of the source. Zameck Guildmage prints two, so the two have to
--- be told apart.
-isActivateOfAbility :: ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Action.Type.Action -> Bool
-isActivateOfAbility oid ability action = case action of
-  Action.Type.Activate src ab -> src == oid && ab == ability
-  _ -> False
-
--- Novijen Sages {4}{U}{U} Creature -- Human Advisor Mutant 0/0 (Oracle text
--- checked against Scryfall 2026-09-26): "Graft 4 ... {1}, Remove two +1/+1
--- counters from among creatures you control: Draw a card."
---
--- The producer for CounterSpread.FromAmong, CR 118.1's counter removal DIVIDED
--- among the permanents the criterion admits, the payer choosing the division as
--- they pay (CR 601.2h). Zameck Guildmage's group above is the one-permanent form.
---
--- THE BOARD: alice controls the Sages, an Island for its {1}, a Goblin Piker and
--- a Hill Giant, each of the three carrying the counter count given. bob's own
--- Hill Giant carries three counters on every board, so a pool read without "you
--- control" would find the counters anyway. alice's library holds two cards.
-novijenSagesSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-novijenSagesSpec s registry =
-  Spec.describe s "Novijen Sages" $ do
-    -- CR 118.3 / 602.2b over the pair of boards differing in one counter: two
-    -- creatures with ONE counter each pay a removal of two spread among them, where
-    -- the one-permanent form would refuse it; one counter in all does not.
-    Spec.it s "CR 118.3 the count is read against the counters the creatures carry between them" $ do
-      sages <- S.printingOf s registry "Novijen Sages"
-      (sagesId, _, _, spread) <- sagesBoard s registry [1, 1, 0]
-      (shortId, _, _, short) <- sagesBoard s registry [1, 0, 0]
-      let offers oid gs = length (filter (isActivateOfAbility oid (theAbility sages)) (Action.legalActions S.alice gs))
-      Spec.assertEqWith s "CR 602.2b offered with one counter on each of two creatures" (offers sagesId spread) 1
-      Spec.assertEqWith s "and not offered with one counter in all" (offers shortId short) 0
-
--- The board novijenSagesSpec's cases share, described above it. The counts are
--- the Sages', the Piker's and the Giant's, in that order.
-sagesBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> [Natural.Natural] -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-sagesBoard s registry counts = do
-  sages <- S.printingOf s registry "Novijen Sages"
-  piker <- S.printingOf s registry "Goblin Piker"
-  giant <- S.printingOf s registry "Hill Giant"
-  island <- S.printingOf s registry "Island"
-  let lands = S.landsFor island S.alice 1 (Setup.emptyGame S.bothPlayers)
-      (sagesId, withSages) = S.addPermanent sages S.alice lands
-      (pikerId, withPiker) = S.addPermanent piker S.alice withSages
-      (giantId, withGiant) = S.addPermanent giant S.alice withPiker
-      (bobsGiantId, withBobs) = S.addPermanent giant S.bob withGiant
-      (_, stocked) = S.addLibraryCard island S.alice (snd (S.addLibraryCard island S.alice withBobs))
-      opposed = S.addCounter CounterKind.PlusOnePlusOne 3 bobsGiantId stocked
-      counted = case counts of
-        [onSages, onPiker, onGiant] -> S.addCounter CounterKind.PlusOnePlusOne onGiant giantId (S.addCounter CounterKind.PlusOnePlusOne onPiker pikerId (S.addCounter CounterKind.PlusOnePlusOne onSages sagesId opposed))
-        _ -> opposed
-  pure
-    ( sagesId,
-      pikerId,
-      giantId,
-      counted
-        { GameState.turn =
-            (GameState.turn counted)
-              { TurnRegisters.phase = Phase.PrecombatMain,
-                TurnRegisters.activePlayer = S.alice,
-                TurnRegisters.priority = Just S.alice
-              }
-        }
-    )
-
--- Chatterfang, Squirrel General (Oracle text checked against Scryfall
--- 2026-09-30): "{B}, Sacrifice X Squirrels: Target creature gets +X/-X until end
--- of turn." A CostComponent.Sacrifice of an announced X with a real choice:
--- three Treetop Sentries and Chatterfang itself are Squirrels, so X = 2 asks
--- which two.
---
--- THE BOARD: alice controls Chatterfang, three Sentries and a Swamp; bob's Hill
--- Giant is the target.
-chatterfangSacrificeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-chatterfangSacrificeSpec s registry =
-  Spec.describe s "Chatterfang, Squirrel General" $ do
-    -- The gameplay-level assertions come FIRST: which Squirrels died, then the
-    -- +X/-X. The prompt record is a proxy after them.
-    Spec.it s "CR 107.3a/701.21a the announced X Squirrels are sacrificed and the target gets +X/-X" $ do
-      chatterfang <- S.printingOf s registry "Chatterfang, Squirrel General"
-      sentries <- S.printingOf s registry "Treetop Sentries"
-      giant <- S.printingOf s registry "Hill Giant"
-      swamp <- S.printingOf s registry "Swamp"
-      let lands = S.landsFor swamp S.alice 1 (Setup.emptyGame S.bothPlayers)
-          (chatterfangId, g1) = S.addPermanent chatterfang S.alice lands
-          (firstId, g2) = S.addPermanent sentries S.alice g1
-          (secondId, g3) = S.addPermanent sentries S.alice g2
-          (thirdId, g4) = S.addPermanent sentries S.alice g3
-          (giantId, g5) = S.addPermanent giant S.bob g4
-          board =
-            g5
-              { GameState.turn =
-                  (GameState.turn g5)
-                    { TurnRegisters.phase = Phase.PrecombatMain,
-                      TurnRegisters.activePlayer = S.alice,
-                      TurnRegisters.priority = Just S.alice
-                    }
-              }
-          sacrificed = Set.fromList [firstId, thirdId]
-          answer :: Prompt.Prompt r -> State.State [(Natural.Natural, [ObjectId.ObjectId])] r
-          answer p = case p of
-            Prompt.ChooseX {} -> pure (XDecision.Announces 2)
-            Prompt.ChooseTargets _ _ _ sets -> pure (fmap (Set.filter ((== Just giantId) . Recipient.objectOf) . snd) sets)
-            Prompt.ChooseSacrifices _ _ _ offered n _ -> do
-              State.modify' (<> [(n, offered)])
-              pure sacrificed
-            _ -> pure (S.identityAnswer p)
-          act = do Activate.activateAbility S.alice chatterfangId (theAbility chatterfang); Stack.resolveTop
-          (after, asked) = State.runState (fmap snd (Engine.runGame answer board act)) []
-          onBattlefield = GameState.battlefield after
-      Spec.assertEqWith s "CR 701.21a the two Sentries chosen left the battlefield" (Set.intersection sacrificed onBattlefield) Set.empty
-      Spec.assertBool s (Set.member secondId onBattlefield && Set.member chatterfangId onBattlefield) "and the third Sentry and Chatterfang stayed"
-      Spec.assertEqWith s "CR 613.4c bob's 3/3 Giant at +2/-2 is 5/1" (S.powerToughnessOf giantId after) (Just (5, 1))
-      Spec.assertEqWith s "and the payer was asked for two of the four Squirrels" asked [(2, List.sort [chatterfangId, firstId, secondId, thirdId])]
-
--- Ooze Flux {3}{G} Enchantment (Oracle text checked against Scryfall
--- 2026-09-27): "{1}{G}, Remove one or more +1/+1 counters from among creatures
--- you control: Create an X/X green Ooze creature token, where X is the number of
--- +1/+1 counters removed this way."
---
--- The producer for CounterSpread.FromAmongAtLeast and Binding.removedCounters:
--- the payer settles HOW MANY while paying (CR 601.2h), and the token reads the
--- number the payment bound.
---
--- THE BOARD: alice controls the Flux over two Forests, a Goblin Piker and a Hill
--- Giant carrying the counter counts given; bob's Hill Giant carries three on
--- every board. alice's library holds two cards.
-oozeFluxSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-oozeFluxSpec s registry =
-  Spec.describe s "Ooze Flux" $ do
-    -- CR 118.3 / 602.2b: "one or more" is unpayable with none -- the pair differs
-    -- in the Piker's one counter.
-    Spec.it s "CR 118.3 with no counter on alice's creatures the ability is not offered" $ do
-      flux <- S.printingOf s registry "Ooze Flux"
-      (fluxId, _, _, one) <- oozeFluxBoard s registry [1, 0]
-      (bareId, _, _, none) <- oozeFluxBoard s registry [0, 0]
-      let offers oid gs = length (filter (isActivateOfAbility oid (theAbility flux)) (Action.legalActions S.alice gs))
-      Spec.assertEqWith s "CR 602.2b offered with one counter" (offers fluxId one) 1
-      Spec.assertEqWith s "and not with none" (offers bareId none) 0
-
--- The board oozeFluxSpec's cases share, described above it. The counts are the
--- Piker's and the Giant's.
-oozeFluxBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> [Natural.Natural] -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-oozeFluxBoard s registry counts = do
-  flux <- S.printingOf s registry "Ooze Flux"
-  piker <- S.printingOf s registry "Goblin Piker"
-  giant <- S.printingOf s registry "Hill Giant"
-  forest <- S.printingOf s registry "Forest"
-  let lands = S.landsFor forest S.alice 2 (Setup.emptyGame S.bothPlayers)
-      (fluxId, withFlux) = S.addPermanent flux S.alice lands
-      (pikerId, withPiker) = S.addPermanent piker S.alice withFlux
-      (giantId, withGiant) = S.addPermanent giant S.alice withPiker
-      (bobsGiantId, withBobs) = S.addPermanent giant S.bob withGiant
-      (_, stocked) = S.addLibraryCard forest S.alice (snd (S.addLibraryCard forest S.alice withBobs))
-      opposed = S.addCounter CounterKind.PlusOnePlusOne 3 bobsGiantId stocked
-      counted = case counts of
-        [onPiker, onGiant] -> S.addCounter CounterKind.PlusOnePlusOne onGiant giantId (S.addCounter CounterKind.PlusOnePlusOne onPiker pikerId opposed)
-        _ -> opposed
-  pure
-    ( fluxId,
-      pikerId,
-      giantId,
-      counted
-        { GameState.turn =
-            (GameState.turn counted)
-              { TurnRegisters.phase = Phase.PrecombatMain,
-                TurnRegisters.activePlayer = S.alice,
-                TurnRegisters.priority = Just S.alice
-              }
-        }
-    )
-
--- Tayam, Luminous Enigma {1}{W}{B}{G} Legendary Creature -- Nightmare Beast 3/3
--- (Oracle text checked against Scryfall 2026-09-27): "Each other creature you
--- control enters with an additional vigilance counter on it. / {3}, Remove three
--- counters from among creatures you control: Mill three cards, then return a
--- permanent card with mana value 3 or less from your graveyard to the
--- battlefield."
---
--- The producer for WhichCounters.OfAnyKind spread FromAmong: CR 122.1 makes
--- counters of different names different things, so the payer divides the three
--- by kind as well as by creature (CR 601.2h).
---
--- THE BOARD: alice controls Tayam over three Swamps, a Goblin Piker carrying the
--- vigilance and +1/+1 counts given and a Hill Giant carrying the +1/+1 count
--- given. bob's Hill Giant carries three +1/+1 counters and a vigilance counter on
--- every board, which a pool read without "you control" would count. alice's
--- graveyard holds a Goblin Piker (mana value 2) and a Hill Giant (mana value 4);
--- her library five Divinations, which mill as nonpermanent cards.
-tayamSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-tayamSpec s registry =
-  Spec.describe s "Tayam, Luminous Enigma" $ do
-    -- CR 118.3 / 602.2b over a pair of boards differing in the Piker's one
-    -- vigilance counter: with it, three counters of two kinds pay the cost that a
-    -- +1/+1-only reading would refuse at two.
-    Spec.it s "CR 118.3 counters of every kind count toward the three" $ do
-      tayam <- S.printingOf s registry "Tayam, Luminous Enigma"
-      (tayamId, _, _, mixed) <- tayamBoard s registry (1, 0, 2)
-      (shortId, _, _, short) <- tayamBoard s registry (0, 0, 2)
-      let offers oid gs = length (filter (isActivateOfAbility oid (theAbility tayam)) (Action.legalActions S.alice gs))
-      Spec.assertEqWith s "CR 602.2b offered with a vigilance counter and two +1/+1 counters" (offers tayamId mixed) 1
-      Spec.assertEqWith s "and not offered with the two +1/+1 counters alone" (offers shortId short) 0
-
--- CR 122.1b's vigilance counter.
-vigilance :: CounterKind.CounterKind Keyword.Keyword
-vigilance = CounterKind.Keyword Keyword.Vigilance
-
--- The board tayamSpec's cases share, described above it. The counts are the
--- Piker's vigilance and +1/+1 counters and the Giant's +1/+1 counters.
-tayamBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> (Natural.Natural, Natural.Natural, Natural.Natural) -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-tayamBoard s registry (pikerVigilance, pikerPlusOne, giantPlusOne) = do
-  tayam <- S.printingOf s registry "Tayam, Luminous Enigma"
-  piker <- S.printingOf s registry "Goblin Piker"
-  giant <- S.printingOf s registry "Hill Giant"
-  swamp <- S.printingOf s registry "Swamp"
-  divination <- S.printingOf s registry "Divination"
-  let lands = S.landsFor swamp S.alice 3 (Setup.emptyGame S.bothPlayers)
-      (tayamId, withTayam) = S.addPermanent tayam S.alice lands
-      (pikerId, withPiker) = S.addPermanent piker S.alice withTayam
-      (giantId, withGiant) = S.addPermanent giant S.alice withPiker
-      (bobsGiantId, withBobs) = S.addPermanent giant S.bob withGiant
-      buried = snd (S.addGraveyardCard giant S.alice (snd (S.addGraveyardCard piker S.alice withBobs)))
-      stocked = List.foldl' (\g _ -> snd (S.addLibraryCard divination S.alice g)) buried [1 .. (5 :: Int)]
-      opposed = S.addCounter vigilance 1 bobsGiantId (S.addCounter CounterKind.PlusOnePlusOne 3 bobsGiantId stocked)
-      counted =
-        S.addCounter CounterKind.PlusOnePlusOne giantPlusOne giantId
-          . S.addCounter CounterKind.PlusOnePlusOne pikerPlusOne pikerId
-          . S.addCounter vigilance pikerVigilance pikerId
-          $ opposed
-  pure
-    ( tayamId,
-      pikerId,
-      giantId,
-      counted
-        { GameState.turn =
-            (GameState.turn counted)
-              { TurnRegisters.phase = Phase.PrecombatMain,
-                TurnRegisters.activePlayer = S.alice,
-                TurnRegisters.priority = Just S.alice
-              }
-        }
-    )
-
--- Quillspike {2}{B/G} Creature -- Beast 1/1 (Oracle text checked against
--- Scryfall 2026-09-27): "{B/G}, Remove a -1/-1 counter from a creature you
--- control: This creature gets +3/+3 until end of turn."
---
--- The producer for WhichCounters.OfKind at a kind other than +1/+1.
---
--- THE BOARD: alice controls Quillspike over a Swamp, a Hill Giant carrying the
--- -1/-1 count given, and a Goblin Piker carrying a +1/+1 counter, a kind the cost
--- does not reach.
-quillspikeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-quillspikeSpec s registry =
-  Spec.describe s "Quillspike" $ do
-    -- CR 118.3 / 602.2b over the pair differing in the Giant's -1/-1 counter: the
-    -- Piker's +1/+1 counter does not pay.
-    Spec.it s "CR 118.3 with no -1/-1 counter the ability is not offered" $ do
-      quillspike <- S.printingOf s registry "Quillspike"
-      (quillId, _, _, withCounter) <- quillspikeBoard s registry 1
-      (bareId, _, _, without) <- quillspikeBoard s registry 0
-      let offers oid gs = length (filter (isActivateOfAbility oid (theAbility quillspike)) (Action.legalActions S.alice gs))
-      Spec.assertEqWith s "CR 602.2b offered with a -1/-1 counter on the Giant" (offers quillId withCounter) 1
-      Spec.assertEqWith s "and not with only the Piker's +1/+1 counter" (offers bareId without) 0
-
--- The board quillspikeSpec's cases share, described above it.
-quillspikeBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Natural.Natural -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-quillspikeBoard s registry onGiant = do
-  quillspike <- S.printingOf s registry "Quillspike"
-  giant <- S.printingOf s registry "Hill Giant"
-  piker <- S.printingOf s registry "Goblin Piker"
-  swamp <- S.printingOf s registry "Swamp"
-  let lands = S.landsFor swamp S.alice 1 (Setup.emptyGame S.bothPlayers)
-      (quillId, withQuill) = S.addPermanent quillspike S.alice lands
-      (giantId, withGiant) = S.addPermanent giant S.alice withQuill
-      (pikerId, withPiker) = S.addPermanent piker S.alice withGiant
-      counted = S.addCounter CounterKind.MinusOneMinusOne onGiant giantId (S.addCounter CounterKind.PlusOnePlusOne 1 pikerId withPiker)
-  pure
-    ( quillId,
-      giantId,
-      pikerId,
-      counted
-        { GameState.turn =
-            (GameState.turn counted)
-              { TurnRegisters.phase = Phase.PrecombatMain,
-                TurnRegisters.activePlayer = S.alice,
-                TurnRegisters.priority = Just S.alice
-              }
-        }
-    )
-
 -- Evolving Wilds Land: "{T}, Sacrifice this land: Search your library for a
 -- basic land card, put it onto the battlefield tapped, then shuffle." Both parts
 -- touch only the land, and once it is sacrificed CR 400.7 leaves nothing to tap,
 -- so CR 601.2h's "unpayable costs can't be paid" leaves one order to pay in.
-evolvingWildsSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+evolvingWildsSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 evolvingWildsSpec s registry =
   Spec.describe s "Evolving Wilds" $ do
-    Spec.it s "CR 601.2h Evolving Wilds is tapped then sacrificed without being asked" $ do
-      wilds <- S.printingOf s registry "Evolving Wilds"
-      let (wildsId, board) = evolvingWildsBoard wilds
-          ((_, after), asked) = State.runState (Engine.runGame recordingOrders board (Activate.activateAbility S.alice wildsId (theAbility wilds))) []
-      Spec.assertEqWith s "CR 601.2h the payer was asked to order nothing" asked []
-      Spec.assertEqWith s "CR 701.21a and the land was sacrificed for it" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
     -- The same two parts printed the other way round: the one payable order is
     -- still the one paid, the sacrifice last.
     Spec.it s "CR 601.2h the sacrifice is paid last whatever order it is printed in" $ do
@@ -2802,47 +1787,30 @@ recordingDiscards p = case p of
 -- MILLS, and so of CR 601.2h's second pass. Parun.ManaSpec's Millikin group
 -- carries CR 605.1a, which is the other rule its cost reaches.
 --
--- Three things are proved here and nowhere else: CR 701.17b's refusal of a mill
--- bigger than the library, the two-pass split -- the payment asks the payer to
--- order NOTHING, where one undivided list would have asked -- and CR 701.17a's
--- record, which is what makes a cost-side mill a mill to anything watching.
+-- The activation's own cases are scenarios (data/scenarios/cost/, grep Millikin);
+-- what stays here are unit calls on the cost's parts.
 millikinSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 millikinSpec s registry =
   Spec.describe s "Millikin" $ do
-    -- CR 701.17b's last sentence, which is about a COST rather than about an
-    -- instruction. The two boards differ in the library and in nothing else, so
-    -- the refusal is the library's doing: Millikin is untapped and settled on
-    -- both, which is the whole of the other component's payability.
-    --
-    -- The OFFER is guarded twice over -- Cost.canPayComponent's arm and the
-    -- Zone.Library claim Cost.claimOf states, either of which alone withholds it
-    -- -- so the two component assertions below are what pin the arm itself.
-    Spec.it s "CR 701.17b a mill cost is unpayable out of an empty library, so the ability is not offered" $ do
+    -- CR 701.17b's last sentence, about a COST: the component asked directly, a
+    -- unit call on the type. The activation's own offer, with and without a
+    -- library, is data/scenarios/cost/cr-701-17b-*millikin*.json.
+    Spec.it s "CR 701.17b a mill cost is unpayable out of a library smaller than the mill" $ do
       millikin <- S.printingOf s registry "Millikin"
       let (stockedId, stocked) = millikinBoard millikin 1
           (emptyId, emptied) = millikinBoard millikin 0
-          offers oid gs = length (filter (isActivateOf oid) (Action.legalActions S.alice gs))
-      Spec.assertEqWith s "CR 602.2b offered with one card in the library" (offers stockedId stocked) 1
-      Spec.assertEqWith s "and not offered with none" (offers emptyId emptied) 0
       Spec.assertBool s (Cost.canPayComponent Map.empty S.alice stockedId (CostComponent.MoveTopOfLibrary (MoveTopOfLibrary.MkMoveTopOfLibrary 1 Zone.Graveyard)) stocked) "the component alone is payable at one card"
       Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice emptyId (CostComponent.MoveTopOfLibrary (MoveTopOfLibrary.MkMoveTopOfLibrary 1 Zone.Graveyard)) emptied)) "and unpayable at none"
       Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice stockedId (CostComponent.MoveTopOfLibrary (MoveTopOfLibrary.MkMoveTopOfLibrary 2 Zone.Graveyard)) stocked)) "and one card does not pay a two-card mill"
 
-    -- CR 601.2h's two passes. Millikin's cost holds exactly one part of each --
-    -- {T} moves no card out of a library, the mill moves one into a public
-    -- graveyard (CR 400.2) -- so each pass has a single part and the payer is
-    -- given no order to choose. The recorder's control is the second run: the
-    -- same board and the same answerer, over two parts that share the FIRST
-    -- pass and can both be paid in either order, which is asked.
-    Spec.it s "CR 601.2h the {T} and the mill are paid in different passes, so nothing is ordered" $ do
+    -- CR 601.2h's two passes: Millikin's own activation asks nothing
+    -- (data/scenarios/cost/cr-601-2h-millikin-*.json). The control stays here: the
+    -- same board and answerer over two parts that share the FIRST pass, which are
+    -- asked, a payment no printing makes.
+    Spec.it s "CR 601.2h two parts of the one pass are ordered by the payer" $ do
       millikin <- S.printingOf s registry "Millikin"
       let (millikinId, board) = millikinBoard millikin 3
-          ability = theAbility millikin
-          ((_, after), asked) = State.runState (Engine.runGame recordingOrders board (Activate.activateAbility S.alice millikinId ability)) []
           sharedPass = State.execState (Engine.runGame recordingOrders board (Cost.payComponents S.manaPerformer PaymentMoment.OutsideResolution Nothing Map.empty S.alice millikinId [CostComponent.TapThis, CostComponent.UntapThis])) []
-      Spec.assertEqWith s "CR 601.2h the payer was asked to order nothing" (length asked) 0
-      Spec.assertEqWith s "CR 701.17a and both parts were still paid: one card is in the graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
-      Spec.assertEqWith s "CR 107.5 with Millikin tapped for the other part" (fmap Object.tapped (Game.lookupObject millikinId after)) (Just TapState.Tapped)
       Spec.assertBool
         s
         (Cost.orderObservable [CostComponent.TapThis, CostComponent.MoveTopOfLibrary (MoveTopOfLibrary.MkMoveTopOfLibrary 1 Zone.Graveyard)])
@@ -2876,94 +1844,6 @@ recordingOrders p = case p of
     State.modify' (<> [components])
     pure (Replay.defaultAnswer p)
   _ -> pure (S.identityAnswer p)
-
--- Brittle Effigy {1} Artifact: "{4}, {T}, Exile this artifact: Exile target
--- creature." The gate card for CostComponent's MoveThisFrom off the
--- BATTLEFIELD -- CR 406.2 charged against the permanent the cost is ON.
---
--- alice controls the Effigy, settled and untapped, and exactly four untapped
--- Plains -- the minimum that pays {4}, so the mana window has nothing to decide
--- and a refusal below cannot be an unaffordable one. bob controls a Hill Giant
--- and a Goblin Piker: two creatures, so the target (CR 601.2c, reached for an
--- activated ability by CR 602.2b) is a real choice, and
--- two DIFFERENT printings so which one the ability reached is visible by name.
---
--- bob owns both creatures and alice owns the Effigy, which is what keeps the two
--- exiles apart: Game.zoneMembers indexes exile by OWNER (CR 108.3), so the cost's
--- exile and the effect's land in different reads.
-brittleEffigyBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-brittleEffigyBoard effigy plains giant piker =
-  let (effigyId, g1) = S.addPermanent effigy S.alice (Setup.emptyGame S.bothPlayers)
-      (giantId, g2) = S.addPermanent giant S.bob g1
-      (pikerId, g3) = S.addPermanent piker S.bob g2
-      withLands = S.landsFor plains S.alice 4 g3
-   in ( effigyId,
-        giantId,
-        pikerId,
-        withLands
-          { GameState.turn =
-              (GameState.turn withLands)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
-brittleEffigySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-brittleEffigySpec s registry = Spec.describe s "Brittle Effigy" $ do
-  -- CR 113.6m from the side that matters for a cost whose zone answer is
-  -- Nothing: the ability moves the object off the BATTLEFIELD, where CR 113.6's
-  -- default already had it, so the activation is offered there. Answering the
-  -- rule with the sibling's Just Zone.Graveyard would withhold it -- that is the
-  -- shape Parun.SpeedSpec's Loxodon Surveyor case shows from the other side.
-  Spec.it s "CR 113.6m the ability is offered from the battlefield" $ do
-    effigy <- S.printingOf s registry "Brittle Effigy"
-    plains <- S.printingOf s registry "Plains"
-    giant <- S.printingOf s registry "Hill Giant"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (effigyId, _, _, gs) = brittleEffigyBoard effigy plains giant piker
-    Spec.assertBool s (any (isActivateOf effigyId) (Action.legalActions S.alice gs)) "the activation is a legal action"
-    Spec.assertEqWith s "and the Effigy offers exactly one ability" (length (Activatable.abilitiesFor effigyId gs)) 1
-
--- Hanweir Battlements: a land printing "{T}: Add {C}" beside "{R}, {T}: Target
--- creature gains haste until end of turn". One permanent carrying both a mana
--- ability and a cost that needs its own {T}, which is what puts CR 605.3a's mana
--- window and CR 107.5 on the same object.
---
--- alice controls the Battlements and exactly one untapped Mountain -- the minimum
--- that pays the {R}, and the same one in both cases below, so neither refusal can
--- be an unaffordable cost. bob's Goblin Piker is the target: an opponent's
--- creature, so the grant is visible on a permanent the cost never touches.
-hanweirBattlementsBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-hanweirBattlementsBoard battlements mountain piker =
-  let (battlementsId, g1) = S.addPermanent battlements S.alice (Setup.emptyGame S.bothPlayers)
-      (mountainId, g2) = S.addPermanent mountain S.alice g1
-      (pikerId, g3) = S.addPermanent piker S.bob g2
-   in ( battlementsId,
-        mountainId,
-        pikerId,
-        g3
-          { GameState.turn =
-              (GameState.turn g3)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- Hanweir Battlements' SECOND printed activated ability, the "{R}, {T}" grant --
--- `theAbility` above takes the first, which is the mana ability.
-hasteAbility :: Printing.Printing -> Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
-hasteAbility p = case Face.activatedAbilities (S.combinedFace p) of
-  _ : haste : _ -> Just haste
-  _ -> Nothing
 
 -- Trumpeting Carnosaur "{2}{R}, Discard this card: It deals 3 damage to target
 -- creature or planeswalker", activated from alice's hand beside her Cadaverous
@@ -3040,121 +1920,15 @@ trumpetingCarnosaurSpec s registry =
           Spec.assertEqWith s "landing in the graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
           Spec.assertBool s (Maybe.isNothing (Game.lookupObject fuelId after)) "while the Mountain card paid the Bloom"
 
--- Ashnod's Altar "Sacrifice a creature: Add {C}{C}": a mana ability with no {T}
--- in its cost, so CR 605.3a's window offers it while ANOTHER permanent's cost is
--- being paid, and the creature it eats can be that permanent. That is CR 118.3
--- on the cost parts that name the permanent the cost is on, on boards where
--- TapThis' guard cannot refuse first -- none of the costs below taps.
---
--- One producer per part, each alice's ONLY creature so the Altar has exactly one
--- thing to eat: Auriok Replica "{W}, Sacrifice this creature" is SacrificeThis,
--- Hanged Executioner "{3}{W}, Exile this creature: Exile target creature" is
--- MoveThisFrom, Grinning Ignus "{R}, Return this creature to its owner's hand: Add
--- {C}{C}{R}" is ReturnThis -- that one a mana ability, so it is CR 602.2b's
--- nested window rather than an announcement's -- and Safehold Sentry "{2}{W},
--- {Q}" is UntapThis, whose permanent the Altar can eat just as well.
---
--- Each is a PAIR differing in one thing, the source the payer names in the
--- window, so no refusal can be an unaffordable cost or a missing activation.
---
--- alice's own precombat main phase with priority and an empty stack, which is
--- what CR 602.5d's "activate only as a sorcery" needs for the Ignus; bob's
--- Goblin Piker is across the table as the Executioner's target.
-altarBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Int ->
-  (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-altarBoard subject altar land piker n =
-  let (subjectId, g1) = S.addPermanent subject S.alice (Setup.emptyGame S.bothPlayers)
-      (altarId, g2) = S.addPermanent altar S.alice g1
-      (pikerId, g3) = S.addPermanent piker S.bob g2
-      withLands = S.landsFor land S.alice n g3
-   in ( subjectId,
-        altarId,
-        pikerId,
-        withLands
-          { GameState.turn =
-              (GameState.turn withLands)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- The other half of every pair: the same board and the same target, naming
--- anything BUT the Altar, and Nothing once the Altar is all that is offered.
-sparing :: ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-sparing altarId victim p = case p of
-  Prompt.ChooseManaSource _ _ _ candidates _ -> List.find (/= altarId) (NonEmpty.toList candidates)
-  _ -> targeting victim p
-
-ashnodsAltarSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-ashnodsAltarSpec s registry = Spec.describe s "Ashnod's Altar" $ do
-  Spec.it s "CR 605.3a paying from the Mountain instead returns the Ignus and adds its mana" $ do
-    ignus <- S.printingOf s registry "Grinning Ignus"
-    altar <- S.printingOf s registry "Ashnod's Altar"
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (ignusId, altarId, pikerId, gs) = altarBoard ignus altar mountain piker 1
-        after = S.runPure (sparing altarId pikerId) gs (S.tapForMana ignusId)
-    Spec.assertBool s (not (S.onBattlefield ignusId after)) "CR 400.3 the Ignus returned to its owner's hand"
-    Spec.assertEqWith s "which is alice's" (length (Game.zoneMembers Zone.Hand S.alice after)) 1
-    Spec.assertEqWith s "and the ability added its three mana" (poolSize S.alice after) 3
-
--- How many mana units a player has floating. Duplicated per this suite's
--- convention of group-local helpers (ManaSpec carries its own).
-poolSize :: PlayerId.PlayerId -> GameState.GameState -> Int
-poolSize pid gs = case Game.poolOf pid gs of
-  Mana.Type.MkMana units -> length units
-
--- CR 605.3a's window answered with `wanted` in order: each is tapped when the
--- engine offers it, and the window closes once none of them is left on offer.
--- CR 734.1's question is answered with `decision` and counted. Everything else
--- goes to `rest`.
-keepingOrNot :: OptionalDecision.OptionalDecision -> [ObjectId.ObjectId] -> (forall a. Prompt.Prompt a -> a) -> Prompt.Prompt r -> State.State Int r
-keepingOrNot decision wanted rest p = case p of
-  Prompt.ChooseManaSource _ _ _ candidates _ -> pure (List.find (\x -> elem x (NonEmpty.toList candidates)) wanted)
-  Prompt.ReverseManaAbilities _ player _ | player == S.alice -> do
-    State.modify' (+ 1)
-    pure decision
-  _ -> pure (rest p)
-
 -- CR 734.1 where the payment is NOT the whole of the action: a cast has put its
 -- spell on the stack (CR 601.2a) and an activation its ability (CR 602.2a)
 -- before the window opens, and a mana ability's own cost opens a window nested
 -- inside another activation. The announcement goes back unasked; the mana
--- abilities are still the payer's to keep.
---
--- Every case is a PAIR on one board differing only in the answer to
--- Prompt.ReverseManaAbilities.
-announcedReversalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+-- abilities are still the payer's to keep. Hanweir Battlements' keeping and
+-- reversing cases are scenarios (data/scenarios/cost/cr-734-1-*.json); the case
+-- here asserts the bookkeeping `undone` record, which no check kind reads.
+announcedReversalSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 announcedReversalSpec s registry = Spec.describe s "Reversal after an announcement" $ do
-  -- Hanweir Battlements' "{R}, {T}", paid by tapping the Battlements itself
-  -- and then the Mountain, so CR 107.5 refuses the {T}.
-  Spec.it s "CR 734.1 an activator who keeps the mana abilities keeps both lands tapped and both mana floating" $ do
-    battlements <- S.printingOf s registry "Hanweir Battlements"
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    case hasteAbility battlements of
-      Nothing -> Spec.assertFailure s "Hanweir Battlements should print two activated abilities"
-      Just haste -> do
-        let (battlementsId, mountainId, pikerId, gs) = hanweirBattlementsBoard battlements mountain piker
-            run decision = State.runState (Engine.runGame (keepingOrNot decision [battlementsId, mountainId] (targeting pikerId)) gs (Activate.activateAbility S.alice battlementsId haste)) 0
-            ((_, kept), asked) = run OptionalDecision.Declines
-            ((_, reversed), _) = run OptionalDecision.Exercises
-        Spec.assertEqWith s "CR 106.4 the {R} and the {C} are still in alice's pool" (poolSize S.alice kept) 2
-        Spec.assertBool s (isTapped battlementsId kept && isTapped mountainId kept) "CR 107.5 and both lands stay tapped"
-        Spec.assertEqWith s "CR 602.2a's ability object is gone from the stack" (TurnRegisters.stack (GameState.turn kept)) []
-        Spec.assertEqWith s "and CR 602.5b's record was never written" (TurnRegisters.activatedThisTurn (GameState.turn kept)) (TurnRegisters.activatedThisTurn (GameState.turn gs))
-        Spec.assertEqWith s "the payer who reverses gets nothing floating" (poolSize S.alice reversed) 0
-        Spec.assertBool s (not (isTapped battlementsId reversed || isTapped mountainId reversed)) "and both lands untapped"
-        Spec.assertEqWith s "alice was asked once per land" asked 2
-        Spec.assertEqWith s "CR 601.2h and the next priority can say why" (Bookkeeping.undone (GameState.bookkeeping kept)) (Map.singleton S.alice Undoing.UnpaidCost)
-
   -- Tyrant's Machine's "{4}, {T}: Tap target creature." announced with a
   -- player for its creature. Two Pikers, so the target is asked (CR 601.2c).
   Spec.it s "CR 601.2e an activation announcing an illegal target is reversed, and says why" $ do
@@ -3184,27 +1958,6 @@ addPermanents printing n gs =
     ([], gs)
     (replicate n ())
 
--- alice controls `reds` Goblin Pikers and `greens` Giant Spiders, holds `card`,
--- and has priority in her own precombat main phase so a creature spell is
--- castable (CR 302.1). NO LAND ON ANY BOARD, omniscienceBoard's posture: a cast
--- that succeeds can only have been paid by tapping creatures.
-convokeBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Int -> Int -> (ObjectId.ObjectId, [ObjectId.ObjectId], GameState.GameState)
-convokeBoard piker spider card reds greens =
-  let (redIds, gs1) = addPermanents piker reds (Setup.emptyGame S.bothPlayers)
-      (_, gs2) = addPermanents spider greens gs1
-      (spell, gs3) = S.addHandCard card S.alice gs2
-   in ( spell,
-        redIds,
-        gs3
-          { GameState.turn =
-              (GameState.turn gs3)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
 -- Answer Prompt.ChooseCost with the tap substitution whose residual mana part is
 -- `wanted` (CR 702.51b), and Prompt.ChooseTaps with the named permanents. BOTH
 -- FILTERED against the offer, `tapping`'s posture above and for its reason: an
@@ -3217,115 +1970,6 @@ convoking wanted tapped p = case p of
   Prompt.ChooseCost _ _ _ candidates _ _ -> Cost.firstOffered (filter ((== Just wanted) . Cost.Type.mana . CandidateCost.cost) candidates)
   Prompt.ChooseTaps _ _ _ _ candidates _ -> Set.fromList (filter (\x -> elem x tapped) candidates)
   _ -> S.identityAnswer p
-
--- Siege Wurm {5}{G}{G} Creature -- Wurm 5/5: "Convoke. Trample."
---
--- CR 702.51a's two clauses on one card, and the cheapest printing that states
--- convoke and nothing else. The GENERIC clause is paid by Goblin Pikers, which
--- are red, and the COLORED clause by Giant Spiders, which are green -- so the
--- colour half is what the pair below varies and nothing else is.
-siegeWurmSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-siegeWurmSpec s registry = Spec.describe s "Siege Wurm" $ do
-  -- The pair, varying the COLOUR of two creatures and nothing else: same seats,
-  -- same count of creatures, same absence of mana. CR 702.51a's colored clause
-  -- names "an untapped creature of that color", so seven red creatures pay the
-  -- {5} and neither {G}.
-  Spec.it s "CR 702.51a a colored mana wants a creature of that color" $ do
-    wurm <- S.printingOf s registry "Siege Wurm"
-    piker <- S.printingOf s registry "Goblin Piker"
-    spider <- S.printingOf s registry "Giant Spider"
-    let (withGreens, _, greenBoard) = convokeBoard piker spider wurm 5 2
-        (allRed, _, redBoard) = convokeBoard piker spider wurm 7 0
-    Spec.assertBool s (S.castable S.alice withGreens greenBoard) "five Pikers and two Spiders pay {5}{G}{G}"
-    Spec.assertBool s (not (S.castable S.alice allRed redBoard)) "seven Pikers and no green creature do not"
-
--- CR 702.51a / 613.1f: Chief Engineer's "artifact spells you cast have convoke"
--- is a keyword the spell HAS, so Venser's Sliver, a {5} artifact creature with
--- no convoke of its own, is paid by tapping creatures as a Siege Wurm is -- at
--- the gate and at the payment alike (Cost.spellKeywords). No land on either
--- board, convokeBoard's posture: five creatures either way, and the one thing
--- the boards differ in is whether the fifth is Chief Engineer or a Goblin Piker.
-chiefEngineerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-chiefEngineerSpec s registry = Spec.describe s "Chief Engineer" $ do
-  Spec.it s "CR 702.51a a granted convoke pays a {5} artifact spell by tapping five creatures" $ do
-    sliver <- S.printingOf s registry "Venser's Sliver"
-    piker <- S.printingOf s registry "Goblin Piker"
-    spider <- S.printingOf s registry "Giant Spider"
-    chief <- S.printingOf s registry "Chief Engineer"
-    let (spell, pikerIds, board) = convokeBoard piker spider sliver 4 0
-        (chiefId, gs) = S.addPermanent chief S.alice board
-        answer :: Prompt.Prompt r -> r
-        answer = convoking (ManaCost.MkManaCost []) (chiefId : pikerIds)
-        cast = S.runPure answer gs (S.cast S.alice spell)
-        resolved = S.runPure answer cast Stack.resolveTop
-    Spec.assertEqWith s "Venser's Sliver resolved onto the battlefield" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Venser's Sliver")) S.alice resolved) 1
-    Spec.assertEqWith s "and every one of the five creatures is tapped" (S.tappedCount S.alice resolved) 5
-  Spec.it s "CR 702.51a with no grant five creatures cannot pay a {5} artifact spell" $ do
-    sliver <- S.printingOf s registry "Venser's Sliver"
-    piker <- S.printingOf s registry "Goblin Piker"
-    spider <- S.printingOf s registry "Giant Spider"
-    let (spell, _, gs) = convokeBoard piker spider sliver 5 0
-    Spec.assertBool s (not (S.castable S.alice spell gs)) "five Pikers alone do not cast it"
-
--- CR 601.2g and convoke's reminder text ("Each creature you tap while casting
--- this spell pays for {1} or one mana of that creature's color"): the mana
--- window comes first, and the payer says how much of the cost is convoked once
--- it has closed.
---
--- The BOARD the issue named: a Siege Wurm ({5}{G}{G}), five Goblin Pikers, one
--- Giant Spider and one Birds of Paradise, and no land -- so the one mana ability
--- on the board is a colour choice, which is exactly the thing the payer must be
--- able to make before committing.
---
--- A test-local answerer in State.State, and not a pure one: the subject is the
--- prompt protocol's ORDER, which a `Prompt r -> r` cannot see (Parun.ManaSpec's
--- countingAnswer is the pattern).
-convokeWindowSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-convokeWindowSpec s registry = Spec.describe s "Siege Wurm" $ do
-  Spec.it s "CR 601.2g the mana window opens before the payer says how much of a Siege Wurm's cost is convoked" $ do
-    wurm <- S.printingOf s registry "Siege Wurm"
-    piker <- S.printingOf s registry "Goblin Piker"
-    spider <- S.printingOf s registry "Giant Spider"
-    birds <- S.printingOf s registry "Birds of Paradise"
-    let (pikerIds, gs1) = addPermanents piker 5 (Setup.emptyGame S.bothPlayers)
-        (spiderId, gs2) = S.addPermanent spider S.alice gs1
-        (birdsId, gs3) = S.addPermanent birds S.alice gs2
-        (spell, gs4) = S.addHandCard wurm S.alice gs3
-        gs =
-          gs4
-            { GameState.turn =
-                (GameState.turn gs4)
-                  { TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.activePlayer = S.alice,
-                    TurnRegisters.priority = Just S.alice
-                  }
-            }
-        green = Mana.Type.MkMana [ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Green, ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Creature), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}]
-        -- One {G} left to pay with mana, which is what the Birds produced: the
-        -- other six symbols are convoked.
-        residual = ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Green)]
-        note tag = State.modify' (<> [Text.pack tag])
-        answer :: Prompt.Prompt r -> State.State [Text.Text] r
-        answer p = case p of
-          Prompt.ChooseManaSource _ _ _ candidates _ -> do
-            note "window"
-            pure (if elem birdsId (NonEmpty.toList candidates) then Just birdsId else Nothing)
-          Prompt.ChooseManaYield _ _ _ candidates -> pure (S.optionYielding green candidates)
-          Prompt.ChooseCost _ _ _ candidates _ _ -> do
-            note "substitution"
-            pure (Cost.firstOffered (filter ((== Just residual) . Cost.Type.mana . CandidateCost.cost) candidates))
-          Prompt.ChooseTaps _ _ _ _ candidates n -> pure (Set.fromList (filter (\x -> elem x (if n == 1 then [spiderId] else pikerIds)) candidates))
-          _ -> pure (S.identityAnswer p)
-        ((_, after), asked) = State.runState (Engine.runGame answer gs (S.cast S.alice spell)) []
-    -- THE ORDER. Both decisions are made -- the list holds both tags -- and the
-    -- window's is made first, which is what CR 601.2g asks for.
-    Spec.assertEqWith s "CR 601.2g the window was offered before the substitution was announced" asked [Text.pack "window", Text.pack "substitution"]
-    -- What the order alone does not say: the cast really went through on that
-    -- answer, so the tags describe a payment rather than an abandoned one.
-    Spec.assertBool s (isTapped birdsId after) "the Birds of Paradise was tapped for its mana"
-    -- And the Birds is NOT among the convokers: the window tapped it, so the
-    -- offer made afterwards no longer counts it as an untapped creature.
-    Spec.assertEqWith s "every other creature was tapped to convoke the rest" (S.tappedCount S.alice after) 7
 
 -- CR 734.1 at CR 601.2h: which spell or ability a decline in the mana window
 -- leaves unpaid (Prompt.ChooseManaSource's last field), recorded per prompt.

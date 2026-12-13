@@ -1,0 +1,50 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Elbrus, the Binding Blade",
+            "face": "Withengar Unbound",
+            "label": "elbrus"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      },
+      {
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 603.9 Withengar Unbound, Elbrus's back face, gets thirteen +1/+1 counters when bob concedes",
+  "final": [
+    {
+      "Counters": {
+        "count": 13,
+        "kind": {
+          "type": "PlusOnePlusOne"
+        },
+        "object": "$elbrus"
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Concede",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

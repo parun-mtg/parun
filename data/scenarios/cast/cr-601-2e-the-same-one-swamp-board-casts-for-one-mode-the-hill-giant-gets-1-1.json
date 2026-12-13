@@ -1,0 +1,119 @@
+{
+  "description": "CR 601.2e: the same one-Swamp board casts for one mode: the Hill Giant gets +1/+1 and the Wall is untouched",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "l0",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Borrowed Malevolence",
+            "label": "spell"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "ready": true
+          },
+          {
+            "card": "Wall of Stone",
+            "label": "wall",
+            "ready": true
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseModes",
+          "with": [
+            0
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$spell",
+          "targetsBySlot": {
+            "boosted": [
+              "$giant"
+            ]
+          },
+          "mana": [
+            "$l0"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "ManaPool",
+          "player": "alice",
+          "is": []
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": "Pass"
+    }
+  ],
+  "final": [
+    {
+      "PowerToughness": {
+        "object": "$giant",
+        "power": 4,
+        "toughness": 4
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "$wall",
+        "power": 0,
+        "toughness": 8
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$l0",
+        "tapped": true
+      }
+    }
+  ]
+}

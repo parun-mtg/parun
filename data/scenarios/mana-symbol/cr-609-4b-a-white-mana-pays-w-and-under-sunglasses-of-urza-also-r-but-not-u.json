@@ -1,0 +1,76 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Sunglasses of Urza"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Goblin Guide",
+            "label": "guide"
+          },
+          {
+            "card": "Holy Day",
+            "label": "day"
+          },
+          {
+            "card": "Delver of Secrets",
+            "label": "delver"
+          }
+        ],
+        "manaPool": "W",
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 609.4b a white mana pays {W} and under Sunglasses of Urza also {R} but not {U}",
+  "note": "The clause names red only: one white mana pays Goblin Guide's {R} and Holy Day's {W}, and not Delver of Secrets's {U}. The --control file has no Sunglasses of Urza, where it pays only {W}.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $guide",
+            "Cast $day"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$guide"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "ManaPool",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

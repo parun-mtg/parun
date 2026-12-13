@@ -2840,8 +2840,8 @@ permitsCastFromGraveyard pid oid face gs =
 -- The FRONT face's keywords are PROJECTED where the card lies (CR 613.1f), with
 -- the object stamped as that face, since the caller's stamp is the back half and
 -- carries the back face's keywords: Yixlid Jailer's "lose all abilities" takes
--- disturb away there. Parun.TransformSpec's "CR 702.146a / 613.1f under Yixlid
--- Jailer a buried Baithook Angler offers no disturb cast" proves it.
+-- disturb away there. data/scenarios/transform/cr-702-146a-613-1f-under-yixlid-jailer-a-buried-baithook-angler-offers-no-disturb-cast.json
+-- proves it.
 -- A GRANTED one counts the same way, and castableFacesFor below is what
 -- proposes the face it reaches.
 permitsDisturb :: ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool

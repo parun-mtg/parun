@@ -587,7 +587,7 @@ expansionOf keyword = case keyword of
           -- TurnUpR.requiring and TurnUpR.paying: CR 702.37e's procedure, at THIS
           -- megamorph cost. CR 701.40c gives a manifested megamorph card a second road
           -- face up at its MANA cost, down which Replacement.applies refuses the row
-          -- (Parun.FaceDownSpec's Misthoof Kirin pair), and a card with a plain morph
+          -- (the Misthoof Kirin scenario in data/scenarios/face-down), and a card with a plain morph
           -- cost beside it pays that one down the same procedure (Parun.FaceDownSpec's
           -- Synthetic Twice-Veiled Adept pair). On the row rather than on the
           -- WithCounters class, because a CARD's own CR 614.1e counter clause carries no
@@ -2109,8 +2109,8 @@ searchForSameManaValue cost filter_ destination =
 -- removed from combat", so it is attacking and not returnable at the same time.
 -- And UNBLOCKED rather than not blocked: rule 509.1h confers either status only
 -- as blockers are declared, so in the declare attackers step there is nothing
--- to return. Parun.ActivateSpec's "CR 509.1h ninjutsu waits for blockers" proves
--- it.
+-- to return. data/scenarios/activate/cr-702-49a-ninjutsu-is-offered-from-the-hand.json
+-- and cr-509-1h-ninjutsu-is-not-offered-for-a-blocked-attacker.json prove it.
 -- The creature conjunct is rule 702.49a's own word: CR 506.4 removes an attacking
 -- permanent from combat when it stops being a creature, so it is not redundant
 -- with IsAttacking so much as the same fact asked from the other side.
@@ -2947,8 +2947,9 @@ battlefieldAbilitiesFor keyword count = fmap (mintedBy keyword) (KeywordExpansio
 -- taps, so writing the atom into rule 702.122a's own criterion is what tells a
 -- crew cost from the same component printed outside one
 -- (data/cards/synthetic-crewed-battery.json). Parun.Engine.Cost.tapCandidates is
--- what supplies the set it reads, and Parun.CrewSpec's "CR 702.122d a creature
--- Revoke Privileges enchants is not offered to pay" is the proving test.
+-- what supplies the set it reads, and data/scenarios/crew's
+-- "CR 702.122d a creature Revoke Privileges enchants is not offered to pay" is the
+-- proving test.
 crew :: Crew.Crew -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 crew payload =
   let criterion =
@@ -3761,7 +3762,7 @@ beamMeUpCosts keywords =
 -- last sentence asks whether "you CAST a creature spell this way", and a copy of
 -- a spell isn't cast, so the copy is not the thing that gains the haste. A
 -- REGRESSION FENCE rather than a proved line: the suite's two spell-copying
--- boards (Parun.CastSpec's and Parun.MutateSpec's Double Major) copy no suspended
+-- boards (Parun.CastSpec's and data/scenarios/mutate's Double Major) copy no suspended
 -- spell, so nothing observes this arm.
 --
 -- CR 702.188a's web-slinging is dropped for escape's reason: every card reading
@@ -9539,7 +9540,7 @@ championLeaves =
   let effect =
         Effect.MoveToZone
           ( MoveToZone.MkMoveToZone
-              (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing))
+              (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing False))
               Zone.Battlefield
               championRiders {EntryRiders.under = EntryController.Owner}
               Nothing

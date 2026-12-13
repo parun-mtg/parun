@@ -143,38 +143,13 @@ afterOdds face (boltId, oddsId, board) =
           let cast2 = S.runPure (pinTarget (Recipient.ToObject boltSpell)) cast1 (Cast.castSpell S.manaPerformer S.alice oddsId oddsName Facing.FaceUp)
            in S.settleSba (drain 8 cast2)
 
--- How many CR 705.2 CALLS the whole run asked. Not readable off the board, so it
--- takes a State-counting answerer.
-oddsCalls :: CoinFace.CoinFace -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState) -> Int
-oddsCalls face (boltId, oddsId, board) =
-  let counting :: Prompt.Prompt r -> State.State Int r
-      counting p = case p of
-        Prompt.CallCoin {} -> do
-          State.modify' (+ 1)
-          pure (S.identityAnswer p)
-        Prompt.FlipCoin -> pure face
-        _ -> pure (S.identityAnswer p)
-      drain :: Int -> GameState.GameState -> State.State Int GameState.GameState
-      drain n g =
-        if n <= 0 || null (TurnRegisters.stack (GameState.turn g))
-          then pure g
-          else do
-            (_, next) <- Engine.runGame counting g Stack.resolveTop
-            drain (n - 1) next
-      cast1 = S.runPure (pinTarget (Recipient.ToPlayer S.bob)) board (Cast.castSpell S.manaPerformer S.alice boltId boltName Facing.FaceUp)
-   in case TurnRegisters.stack (GameState.turn cast1) of
-        [] -> 0
-        boltSpell : _ ->
-          let cast2 = S.runPure (pinTarget (Recipient.ToObject boltSpell)) cast1 (Cast.castSpell S.manaPerformer S.alice oddsId oddsName Facing.FaceUp)
-           in State.execState (drain 8 cast2) 0
-
 boltName :: CardName.CardName
 boltName = CardName.MkCardName (Text.pack "Lightning Bolt")
 
 oddsName :: CardName.CardName
 oddsName = CardName.MkCardName (Text.pack "Odds")
 
-faceReadingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+faceReadingSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 faceReadingSpec s registry = Spec.describe s "FlipCoin read for its face (CR 705.2)" $ do
   Spec.it s "CR 705.2 an effect that cares only about the face reads the face" $ do
     board <- oddsBoard s registry
@@ -194,13 +169,6 @@ faceReadingSpec s registry = Spec.describe s "FlipCoin read for its face (CR 705
       "CR 705.2: heads counters the Bolt, so bob takes nothing"
       (S.lifeOf S.bob (afterOdds CoinFace.Heads board))
       (Just 20)
-  Spec.it s "CR 705.2 no call is made for a flip nobody wins" $ do
-    board <- oddsBoard s registry
-    -- "No player wins or loses a coin flip for this kind of effect", so there is
-    -- nothing to call and nothing for a CR 724 controller to usurp. Not readable
-    -- off the board -- both legs above leave the same board whether or not a
-    -- call was asked and thrown away.
-    Spec.assertEqWith s "CR 705.2: Odds asks no call" (oddsCalls CoinFace.Tails board) 0
 
 -- CR 705.2's OTHER tally: Mutalith Vortex Beast ({4}{U}{R} Creature -- Mutant
 -- Beast 6/6, Trample, "Warp Vortex -- When this creature enters, flip a coin for
@@ -283,31 +251,6 @@ missesSpec s registry = Spec.describe s "FlipCoin tallies the flips lost (CR 705
       "CR 705.2: no flip lost, so no damage and two cards drawn"
       (let settled = afterMutalith [CoinFace.Heads, CoinFace.Heads] board in (S.lifeOf S.bob settled, S.lifeOf S.carol settled, S.handSize S.alice settled))
       (Just 20, Just 16, 2)
-  -- CR 608.2e: the flips are one sentence and the draws the next, so every
-  -- coin is flipped before the first draw. Darkblast's dredge is the read:
-  -- CR 702.52a offers it at the draw, and the answerer notes how many coins
-  -- had been flipped by then. Bob's flip is won, so taking the opponents one
-  -- at a time would offer it after one flip.
-  Spec.it s "CR 608.2e every coin is flipped before the first draw" $ do
-    beast <- S.printingOf s registry "Mutalith Vortex Beast"
-    maiden <- S.printingOf s registry "Bird Maiden"
-    darkblast <- S.printingOf s registry "Darkblast"
-    let stocked = foldr (\_ g -> snd (S.addLibraryCard maiden S.alice g)) (snd (S.addGraveyardCard darkblast S.alice S.threePlayerGame)) [1 :: Int .. 4]
-        board = snd (S.entersWithTrigger beast S.alice stocked)
-        answer :: Prompt.Prompt r -> State.State (Int, [Int]) r
-        answer p = case p of
-          Prompt.CallCoin {} -> pure CoinFace.Heads
-          Prompt.FlipCoin -> do
-            State.modify' (\(flipped, seen) -> (flipped + 1, seen))
-            State.gets (\(flipped, _) -> if flipped == 1 then CoinFace.Heads else CoinFace.Tails)
-          Prompt.ChooseDredge {} -> do
-            State.modify' (\(flipped, seen) -> (flipped, seen <> [flipped]))
-            pure (S.identityAnswer p)
-          _ -> pure (S.identityAnswer p)
-        run :: GameState.GameState -> Game.Type.Game a -> State.State (Int, [Int]) GameState.GameState
-        run g game = fmap snd (Engine.runGame answer g game)
-        offers = snd (State.execState (run board (Engine.placePendingTriggers []) >>= \placed -> run placed Stack.resolveTop) (0, []))
-    Spec.assertEqWith s "CR 608.2e the one draw's dredge is offered after both flips" offers [2]
 
 -- CR 608.2c: each branch of Game of Chaos is two instructions in written order,
 -- so two events, and CR 603.4's board for the first does not hold the second.

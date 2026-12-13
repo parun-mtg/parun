@@ -1,0 +1,93 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Temple Altisaur"
+          },
+          {
+            "card": "Putrid Raptor",
+            "label": "ra"
+          },
+          {
+            "card": "Putrid Raptor",
+            "label": "rb"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Excruciator",
+            "label": "avatar",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "DeclareAttackers"
+  },
+  "description": "CR 615.12 the Excruciator's damage lands whole where an ordinary source's is cut to all but 1",
+  "note": "Temple Altisaur prevents all but 1 of damage to another Dinosaur alice controls. Blocked by one Putrid Raptor each, the Goblin Piker's 2 is cut to 1, while the Excruciator's 7 can't be prevented and kills its 4/4 (cut to 1 it would survive).",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$avatar",
+          "$piker"
+        ]
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$ra": [
+            "$avatar"
+          ],
+          "$rb": [
+            "$piker"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Putrid Raptor",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "bob",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Damage": {
+          "damage": 1,
+          "object": "$rb"
+        }
+      },
+      "player": "bob",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}

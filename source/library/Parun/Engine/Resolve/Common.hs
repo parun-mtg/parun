@@ -1080,8 +1080,9 @@ turnPermanentsOver legal chosen resolving controller source ref = do
   -- AFTER the fold, and the order is load-bearing: Parun.Engine.Card gives a
   -- transforming permanent only the SHOWN face's abilities, so a trigger
   -- printed on the face just turned to is among recordEvent's candidates only
-  -- because the write has already happened. Parun.TransformSpec's CR 701.27f
-  -- group is what proves it.
+  -- because the write has already happened. the data/scenarios/transform/
+  -- cr-702-145c-701-27f-nightfall-* and cr-701-27g-a-turn-that-was-ignored-* scenarios
+  -- are what prove it.
   --
   -- ONE fresh timestamp for the whole instruction (CR 701.27g), minted even
   -- when nothing turns over, and ONE whole-board projection, CR 702.145b's
@@ -1490,7 +1491,7 @@ recipientSeat gs recipient = case recipient of
 -- than a performance -- the whole sweep goes to Event.sacrificeAll as one CR
 -- 608.2f batch, so this names each member's sacrificing player and performs
 -- nothing. The rule's second sentence -- "a player can't sacrifice ... something
--- that's a permanent they don't control" -- is what makes the two arms observably
+-- that's a permanent they don't control" -- is what makes the arms observably
 -- different rather than two spellings of one thing.
 --
 -- EffectController names this effect's controller and lets the funnel REFUSE,
@@ -1506,10 +1507,15 @@ recipientSeat gs recipient = case recipient of
 -- the board the BATCH was swept from, which is the same board the funnel judges
 -- its two refusals against (CR 608.2f). Nothing to pair for an object that is
 -- gone or has no controller (CR 400.7), which is also how the funnel answers.
+--
+-- PermanentOwner names the permanent's owner (CR 108.3), Animate Spell's
+-- "enchanted card's owner sacrifices it", and lets the funnel refuse as
+-- EffectController does where the owner does not control it.
 sacrificerFor :: Sacrificer.Sacrificer -> PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Maybe (PlayerId.PlayerId, ObjectId.ObjectId)
 sacrificerFor sacrificer controller gs oid = case sacrificer of
   Sacrificer.EffectController -> Just (controller, oid)
   Sacrificer.PermanentController -> fmap (\pid -> (pid, oid)) (Projection.controllerOf oid gs)
+  Sacrificer.PermanentOwner -> fmap (\obj -> (Object.owner obj, oid)) (Game.lookupObject oid gs)
 
 -- slotGroup's singular: the ONE object bound at a slot, read live off the
 -- resolving object rather than out of `chosen`, which is a PROJECTION -- CR
@@ -3150,7 +3156,7 @@ chooseNewTargetsFor unannounced source chooser controller copyId = do
         -- source. Parun.TargetSpec's "a Lithoform Engine copy of the Paladin's
         -- ability" is the proof.
         aimer = Maybe.fromMaybe copyId (Game.abilitySourceOf copyId gs)
-        fresh = Target.legalSets (Slots.resolvingKind copyId gs) (Slots.resolvingAbilityName copyId gs) (Just controller) False seed aimer slots gs
+        fresh = Target.withoutItself copyId (Target.legalSets (Slots.resolvingKind copyId gs) (Slots.resolvingAbilityName copyId gs) (Just controller) False seed aimer slots gs)
         -- CR 406.4: what this player may not name specifically is offered as
         -- the pile it sits in, exactly as at CR 601.2c. The targets already
         -- CHOSEN are offered unchanged whatever they are, rule 707.10c letting
@@ -3257,15 +3263,26 @@ retargetEach reaim legal resolving controller source ref = do
 -- admits (Ricochet's "to the player with the lowest result"); Nothing admits
 -- any. The scenario "CR 115.7a Ricochet moves both of Ashling's Command's
 -- target words off the one player" proves the narrowed CR 115.7a change.
-changeTargetsFor :: ChangeCount.ChangeCount -> Maybe (Recipient.Recipient -> Bool) -> ObjectId.ObjectId -> PlayerId.PlayerId -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
-changeTargetsFor count onto source chooser controller oid = do
+--
+-- AtRandom under Every draws each slot's targets among every recipient legal
+-- in it now, the current ones included, one Prompt.RandomTarget per target,
+-- and asks no one (Grip of Chaos's rulings of 2004-10-04: the original may be
+-- drawn again, and a lone legal target is kept). A slot offering fewer than
+-- its count, or a draw CR 601.2c's joint check refuses, leaves every target
+-- unchanged, as above: REGRESSION FENCES, since a target with no legal
+-- recipient left fizzles its object either way and Grip's lone slot reads no
+-- other. data/scenarios/grip-of-chaos proves the draw. Unprinted:
+-- AtRandom under One; Parun.EffectLintSpec's "no card changes one target at
+-- random" keeps it out of card data.
+changeTargetsFor :: ChangeCount.ChangeCount -> Maybe (Recipient.Recipient -> Bool) -> CardSelection.CardSelection -> ObjectId.ObjectId -> PlayerId.PlayerId -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
+changeTargetsFor count onto selection source chooser controller oid = do
   gs <- State.get
   Monad.forM_ (Game.lookupObject oid gs) $ \obj -> do
     let slots = Slots.stackTargetSlots obj oid gs
         current = Map.filter (not . Set.null) (Slots.targetsOnStack oid gs)
         seed = Map.withoutKeys (Object.bindings obj) (Map.keysSet slots)
         aimer = Maybe.fromMaybe oid (Game.abilitySourceOf oid gs)
-        fresh = Target.legalSets (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Just controller) False seed aimer slots gs
+        fresh = Target.withoutItself oid (Target.legalSets (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Just controller) False seed aimer slots gs)
         another old = Set.filter (\r -> not (any (Recipient.sameReferent r) old))
         named = Maybe.fromMaybe (const True) onto
         rebind divide picked = do
@@ -3313,6 +3330,13 @@ changeTargetsFor count onto source chooser controller oid = do
           first : _ -> do
             answer <- Game.choose (Prompt.ChooseTargets (Decide.deciderFor chooser gs) chooser oid asked)
             rebind (reaimDivisions chooser oid Map.empty) (if elem answer options then answer else first)
+      ChangeCount.Every | selection == CardSelection.AtRandom -> do
+        let offer slot old = (Natural.length old, Set.toAscList (Target.inChooserRange source chooser gs (Set.filter named (Map.findWithDefault Set.empty slot fresh))))
+            asked = Map.mapWithKey offer current
+        Monad.when (not (Map.null asked) && all (\(n, offered) -> Natural.length offered >= n) asked) $ do
+          drawn <- traverse (\(n, offered) -> fmap Set.fromList (Game.drawDistinct Prompt.RandomTarget n offered)) asked
+          let coherent = all Set.null (Target.jointlyIllegal (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Just controller) seed aimer slots drawn gs)
+          Monad.when coherent (rebind (changeDivisions chooser oid) drawn)
       ChangeCount.Every -> do
         let -- CR 406.4's draws capped at the slot's count, chooseNewTargetsFor's
             -- cap. A REGRESSION FENCE: no test drives a pile through this road.
@@ -3933,9 +3957,8 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.DoesNotUntapNext {} -> False
         -- CR 701.27a/c-f and CR 701.28a/c-f: turnPermanentsOver's own membership
         -- test, so "you may transform" is not offered where nothing named turns over
-        -- -- a Clone of a double-faced permanent (CR 701.27d) above all. Parun.TransformSpec's
-        -- "CR 608.2d a Clone of Aang, Master of Elements is not offered the
-        -- transform" proves it.
+        -- -- a Clone of a double-faced permanent (CR 701.27d) above all. data/scenarios/transform/
+        -- cr-608-2d-a-clone-of-aang-master-of-elements-is-not-offered-the-transform.json proves it.
         Effect.Transform ref -> nothingTurnsOver ref
         Effect.Convert ref -> nothingTurnsOver ref
         Effect.Flip {} -> False
@@ -4458,8 +4481,8 @@ modalCarryingDelayed reader source gs = Identity.runIdentity . Children.modalChi
 -- battlefield as its entry's replacement effects apply. Ixidron's ruling: "If
 -- Ixidron and another creature are entering at the same time, the other creature
 -- enters face up." Read off the log at the drain, since a later member of the
--- batch has not entered when the rewrite queues the effects. Parun.FaceDownSpec's
--- "CR 614.12 a creature entering beside Ixidron enters face up" (one MoveToZone)
+-- batch has not entered when the rewrite queues the effects. the scenario
+-- data/scenarios/face-down/cr-614-12-a-creature-entering-beside-ixidron-enters-face-up.json (one MoveToZone)
 -- and Parun.TargetPerPlayerSpec's Sepulchral Primordial pair (a ForEach) prove it.
 enteredBeside :: ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 enteredBeside oid gs = case Game.entryGroup oid gs of
@@ -4853,23 +4876,24 @@ outsideArrival destination = case destination of
   SearchDestination.BattlefieldAttached -> Nothing
   SearchDestination.Stay -> Nothing
   SearchDestination.RevealThenTop -> Nothing
-  SearchDestination.Top -> Nothing
+  SearchDestination.Top {} -> Nothing
 
 -- CR 701.24b: whether the found cards stay in the library, left out of its
--- shuffle, to be put on top after it.
-putsOnTop :: SearchDestination.SearchDestination -> Bool
+-- shuffle, to be put on top after it -- and how many cards then go back above
+-- them (CR 401.7).
+putsOnTop :: SearchDestination.SearchDestination -> Maybe Natural.Type.Natural
 putsOnTop destination = case destination of
-  SearchDestination.RevealThenTop -> True
-  SearchDestination.Top -> True
-  SearchDestination.Battlefield -> False
-  SearchDestination.BattlefieldTapped -> False
-  SearchDestination.RevealThenHand -> False
-  SearchDestination.Exile -> False
-  SearchDestination.BattlefieldAttachedOrHand -> False
-  SearchDestination.BattlefieldAttached -> False
-  SearchDestination.Reveal -> False
-  SearchDestination.Stay -> False
-  SearchDestination.Hand -> False
+  SearchDestination.RevealThenTop -> Just 0
+  SearchDestination.Top beneath -> Just beneath
+  SearchDestination.Battlefield -> Nothing
+  SearchDestination.BattlefieldTapped -> Nothing
+  SearchDestination.RevealThenHand -> Nothing
+  SearchDestination.Exile -> Nothing
+  SearchDestination.BattlefieldAttachedOrHand -> Nothing
+  SearchDestination.BattlefieldAttached -> Nothing
+  SearchDestination.Reveal -> Nothing
+  SearchDestination.Stay -> Nothing
+  SearchDestination.Hand -> Nothing
 
 -- CR 701.24: whether the search's own sentence shuffles the library it read --
 -- every arm but the two that leave the found cards for a later clause.
@@ -4884,7 +4908,7 @@ shufflesAfter destination = case destination of
   SearchDestination.BattlefieldAttachedOrHand -> True
   SearchDestination.BattlefieldAttached -> True
   SearchDestination.RevealThenTop -> True
-  SearchDestination.Top -> True
+  SearchDestination.Top {} -> True
   SearchDestination.Hand -> True
 
 -- Search.differentIn and ChosenCardFromAmong.differentIn: the cards, in order,
@@ -5000,7 +5024,7 @@ putFound settle resolving asOf searcher under subject destination counters cardI
   -- Cruel Tutor's: the same, with no reveal (CR 701.23e). The scenario
   -- visibility/cr-701-23e-private-look-cruel-tutor-puts-its-find-on-top-unrevealed
   -- is the proof.
-  SearchDestination.Top -> pure [cardId]
+  SearchDestination.Top {} -> pure [cardId]
   -- Rhystic Tutor's "put that card into your hand": the move alone, with no
   -- reveal, CR 701.23e.
   SearchDestination.Hand -> Foldable.toList <$> Event.changeZoneInBatchReturning settle asOf cardId Zone.Hand

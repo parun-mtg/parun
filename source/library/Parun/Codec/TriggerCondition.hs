@@ -101,6 +101,7 @@ codec =
           Arm.payload "SelfBecomesClassLevel" ClassLevel.codec TriggerCondition.SelfBecomesClassLevel (\x -> case x of TriggerCondition.SelfBecomesClassLevel y -> Just y; _ -> Nothing),
           Arm.payload "SpellCast" SpellCast.codec TriggerCondition.SpellCast (\x -> case x of TriggerCondition.SpellCast y -> Just y; _ -> Nothing),
           Arm.payload "AbilityActivated" filterCodec TriggerCondition.AbilityActivated (\x -> case x of TriggerCondition.AbilityActivated y -> Just y; _ -> Nothing),
+          Arm.payload "PutOntoStack" filterCodec TriggerCondition.PutOntoStack (\x -> case x of TriggerCondition.PutOntoStack y -> Just y; _ -> Nothing),
           Arm.payload "BecomesTargeted" BecomesTargetedTrigger.codec TriggerCondition.BecomesTargeted (\x -> case x of TriggerCondition.BecomesTargeted y -> Just y; _ -> Nothing),
           Arm.payload "SelfHalfUnlocked" CardName.codec TriggerCondition.SelfHalfUnlocked (\x -> case x of TriggerCondition.SelfHalfUnlocked y -> Just y; _ -> Nothing),
           Arm.payload "RoomFullyUnlocked" PlayerRelation.codec TriggerCondition.RoomFullyUnlocked (\x -> case x of TriggerCondition.RoomFullyUnlocked y -> Just y; _ -> Nothing),
@@ -176,6 +177,7 @@ tagOf x = case x of
   TriggerCondition.SelfBecomesClassLevel {} -> "SelfBecomesClassLevel"
   TriggerCondition.SpellCast {} -> "SpellCast"
   TriggerCondition.AbilityActivated {} -> "AbilityActivated"
+  TriggerCondition.PutOntoStack {} -> "PutOntoStack"
   TriggerCondition.BecomesTargeted {} -> "BecomesTargeted"
   TriggerCondition.SelfHalfUnlocked {} -> "SelfHalfUnlocked"
   TriggerCondition.RoomFullyUnlocked {} -> "RoomFullyUnlocked"

@@ -384,8 +384,8 @@ performTurnFaceUp pid road announcedX oid = do
       -- BEFORE the event record, and that half is observable: a CR 614.1e
       -- ability and a turned-face-up trigger on one card would otherwise be
       -- ordered the wrong way round, and CR 708.11's "not afterward" is
-      -- exactly the sentence that decides it. Parun.FaceDownSpec's second
-      -- turnFaceUp call is what proves this body is reached only from
+      -- exactly the sentence that decides it. Parun.FaceDownSpec's "Asking again"
+      -- group is what proves this body is reached only from
       -- turnFaceUp's PAID branch rather than on every ask: a permanent that
       -- is already face up has its megamorph row too, so a loop run on the
       -- refused call would put a second counter on.
@@ -409,8 +409,8 @@ performTurnFaceUp pid road announcedX oid = do
       -- already-face-up permanent -- turnFaceUp's canTurnFaceUp, and
       -- turnFaceUpByEffect's own face-down guard -- and THAT is observable:
       -- such a permanent has its text back, so an event recorded on a
-      -- refused call would fire the ability again. Parun.FaceDownSpec asks
-      -- twice to prove it.
+      -- refused call would fire the ability again. Parun.FaceDownSpec's "Asking again"
+      -- group asks twice to prove it.
       --
       -- The X chosen for the cost rides the event for CR 702.37f and CR
       -- 702.168e, and the player who turned it for Growing Dread's "whenever
@@ -856,8 +856,9 @@ applyClaimed settle asOf batch diverting allowances applied prevented exiledBy s
   -- its card components moves those, and the rest of the event -- the
   -- permanent and its token components, which is how it still dies (CR 700.4)
   -- -- keeps its destination and goes on through the loop. The row's own
-  -- rewrite says where the cards go. Parun.MutateSpec's Cubwarden under a Cat
-  -- token with Leyline of the Void proves it.
+  -- rewrite says where the cards go.
+  -- data/scenarios/mutate/cr-731-3e-a-token-topped-merged-permanent-dies-while-leyline-of-the-void-exiles-.json
+  -- proves it.
   | Replacement.cardComponentsOnly asOf gs event candidate = do
       stepped <- stepChosen settle batch applied prevented exiledBy shuffling arriving split candidate event
       case stepped of
@@ -4828,8 +4829,8 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
         -- object is never deleted and never re-minted
         -- (CR 400.7), so the card in the graveyard or the library is the SAME
         -- object it always was. That is what separates a refusal from a redirect,
-        -- and Parun.EntryRestrictionSpec's "each card remains in its previous zone,
-        -- as the same object" is the proof.
+        -- and data/scenarios/entry-restriction's "CR 101.2 no creature card in a
+        -- graveyard can enter the battlefield" is the proof.
         --
         -- BEFORE placeObject and before the CR 614.1c entry loop, changeZoneEntering's
         -- `refused` reason: running the loop first would fire as-enters abilities
@@ -4957,7 +4958,7 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
               -- becomes a permanent is put onto the battlefield with the same face
               -- up that was face up on the stack" -- and Parun.Engine.Stack's
               -- permanent branch is what passes it, through
-              -- Parun.Engine.Card.enteringFace. Parun.ModalDoubleFacedSpec's
+              -- Parun.Engine.Card.enteringFace. data/scenarios/modal-double-faced's
               -- "casting the back face puts the artifact onto the battlefield"
               -- proves it for a modal card, and Parun.BattleSpec's "she may then
               -- cast it TRANSFORMED and FREE" for a transforming one.

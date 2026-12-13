@@ -1,0 +1,83 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Phyrexian Vindicator",
+            "label": "vind"
+          },
+          {
+            "card": "Spider-Punk",
+            "label": "punk"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "m",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Lightning Bolt",
+            "label": "bolt"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 615.13 the Vindicator's 'prevented this way' trigger stays silent where Spider-Punk makes the damage unpreventable",
+  "final": [
+    {
+      "View": {
+        "is": [],
+        "of": "Stack"
+      }
+    },
+    {
+      "Life": {
+        "life": 20,
+        "player": "bob"
+      }
+    },
+    {
+      "Damage": {
+        "damage": 3,
+        "object": "$vind"
+      }
+    }
+  ],
+  "note": "Bob Bolts alice's Phyrexian Vindicator (4/4) with Spider-Punk out: nothing is prevented, so CR 615.13's trigger is never gathered. The stack stays empty, bob takes nothing and the Vindicator is marked 3.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$m"
+          ],
+          "object": "$bolt",
+          "targets": [
+            "$vind"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

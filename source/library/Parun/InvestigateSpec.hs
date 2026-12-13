@@ -8,19 +8,15 @@
 -- and CR 608.2g's offers to cast. The machinery is Parun.ResolveSpec.
 module Parun.InvestigateSpec where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
-import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
-import qualified Parun.Engine.Activate as Activate
-import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Record as Event
@@ -42,7 +38,6 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Face as Face
-import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -72,68 +67,6 @@ import qualified Parun.Types.Zone as Zone
 -- move, so an id taken before a zone change never matches the one after it.
 namesIn :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [Maybe CardName.CardName]
 namesIn zone pid gs = fmap (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zoneMembers zone pid gs)
-
--- CR 701.16a: "'Investigate' means 'Create a Clue token.' See rule 111.10f."
--- The keyword action is pure shorthand for a Create, which is why Thraben
--- Inspector needs no opcode of its own: the card data spells CR 111.10f's
--- predefined Clue out literally ("a colorless Clue artifact token with '{2},
--- Sacrifice this token: Draw a card.'"), which is the "given, not derived" side
--- of Effect.Create's own doc comment rather than a lookup of the predefined
--- definition.
---
--- Gameplay level throughout: the Inspector is cast from hand for {W}, its
--- CR 603.6a enters trigger is placed by the settle and resolved off the stack,
--- and the Clue's own ability is then activated and resolved.
---
--- Alice keeps THREE Plains so that after the {W} exactly two stay untapped --
--- the Clue's {2} -- and a Goblin Piker sits in her library so the draw has
--- something to find (CR 104.3c would otherwise decide the game first) and so
--- the drawn card is identifiable by name rather than by a count that the
--- Inspector's own 1/2 could coincide with.
-investigateBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
-investigateBoard s registry = do
-  plains <- S.printingOf s registry "Plains"
-  piker <- S.printingOf s registry "Goblin Piker"
-  inspector <- S.printingOf s registry "Thraben Inspector"
-  let (gs0, spellId) = S.handOne inspector (S.landsInPlay plains 3)
-      (_, gs1) = S.addLibraryCard piker S.alice gs0
-      cast = S.runPure S.identityAnswer gs1 (S.cast S.alice spellId)
-      -- The settle is what places the CR 603.6a trigger; the second resolveTop
-      -- is the trigger itself.
-      entered = S.runPure S.identityAnswer cast (Stack.resolveTop >> Engine.settleForPriority)
-  pure (S.runPure S.identityAnswer entered (Stack.resolveTop >> Engine.settleForPriority))
-
--- The one Clue on the board, by the fact that it is the only token there.
-clueOf :: GameState.GameState -> Maybe ObjectId.ObjectId
-clueOf gs = case S.tokensOf gs of
-  [oid] -> Just oid
-  _ -> Nothing
-
-investigateSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-investigateSpec s registry = Spec.describe s "Investigate" $ do
-  Spec.it s "CR 111.10f cracking the Clue draws a card, and the token ceases to exist (CR 111.7)" $ do
-    before <- investigateBoard s registry
-    case clueOf before of
-      Nothing -> Spec.assertFailure s "expected exactly one token on the battlefield"
-      Just clueId -> case Activatable.abilitiesFor clueId before of
-        [ability] -> do
-          let activated = S.runPure S.identityAnswer before (Activate.activateAbility S.alice clueId ability)
-              after = S.runPure S.identityAnswer activated (Stack.resolveTop >> Engine.settleForPriority)
-          Spec.assertEqWith s "alice's hand was empty before" (S.handSize S.alice before) 0
-          -- Named, not counted -- and NOT through S.countByName, which spans
-          -- hand and library together and so cannot tell "drawn" from "still
-          -- in the library". The hand's own member is what says the Piker
-          -- moved, and the emptied library is the other half of it.
-          Spec.assertEqWith s "alice drew the Goblin Piker" (fmap (\x -> S.soleFaceName x after) (Game.zoneMembers Zone.Hand S.alice after)) [CardName.MkCardName $ Text.pack "Goblin Piker"]
-          Spec.assertEqWith s "and her library is empty" (length (Game.zoneMembers Zone.Library S.alice after)) 0
-          Spec.assertBool s (not (S.onBattlefield clueId after)) "the Clue was sacrificed as a cost"
-          -- CR 111.7: a token in any zone other than the battlefield ceases to
-          -- exist, so the honest assertion is that it exists nowhere -- NOT
-          -- that it reached the graveyard.
-          Spec.assertBool s (Maybe.isNothing (Game.lookupObject clueId after)) "CR 111.7: and no longer exists in any zone"
-          Spec.assertEqWith s "alice's graveyard is empty" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
-          Spec.assertEqWith s "three Plains are now tapped: the {W} and the {2}" (S.tappedCount S.alice after) 3
-        other -> Spec.assertFailure s ("expected exactly one activated ability on the Clue, got " <> show (length other))
 
 -- CR 701.60, proved by Person of Interest {3}{R} Creature -- Human Rogue 2/2,
 -- "When this creature enters, suspect it. Create a 2/2 white and blue Detective
@@ -197,20 +130,6 @@ personOfInterestSpec s registry = Spec.describe s "PersonOfInterest" $ do
         let after = S.runPure S.aggressiveAnswer gs (Combat.declareBlockers S.manaPerformer)
         Spec.assertEqWith s "and both block" (Combat.blockersOf poiId after) (Set.fromList [first, second])
       other -> Spec.assertFailure s ("expected one token and two blockers, got " <> show other)
-  Spec.it s "CR 701.60c a suspected creature can't block, where the Detective beside it can" $ do
-    -- The designation on the DEFENDING side, so rule 701.60c's second half is the
-    -- only thing separating the two creatures bob could block with. Both are his,
-    -- both entered this turn, and only one is suspected.
-    (entered, poiId, attackers, _) <- board 1 0 S.bob
-    let gs = S.runPure S.aggressiveAnswer entered (Combat.declareAttackers S.manaPerformer S.alice)
-    case (S.tokensOf gs, attackers) of
-      ([tokenId], [attackerId]) -> do
-        Spec.assertEqWith s "alice's Piker is attacking" (S.attackerDeclarationsOf gs) [attackerId]
-        Spec.assertBool s (not (Combat.legalBlockDeclaration S.bob (Map.singleton poiId (Set.singleton attackerId)) gs)) "the Person cannot block"
-        Spec.assertBool s (Combat.legalBlockDeclaration S.bob (Map.singleton tokenId (Set.singleton attackerId)) gs) "the Detective can"
-        let after = S.runPure S.aggressiveAnswer gs (Combat.declareBlockers S.manaPerformer)
-        Spec.assertEqWith s "so only the Detective blocks" (Combat.blockersOf attackerId after) (Set.singleton tokenId)
-      other -> Spec.assertFailure s ("expected one token and one attacker, got " <> show other)
 
 -- Angelic Sleuth {2}{W} Creature -- Angel Advisor 2/3, flying (New Capenna
 -- Commander; name, cost, type line, power, toughness and oracle text checked
@@ -225,7 +144,7 @@ personOfInterestSpec s registry = Spec.describe s "PersonOfInterest" $ do
 -- own intervening "if" in data/scenarios/put-counter/cr-603-4-resourceful-defense-a-permanent-that-had-no-counters-puts-none.json -- the SAME
 -- Quantity.ObjectCountersOfAnyKind arm, a different clause behind it. The
 -- resolution itself is CR 701.16a's plain Create, proved gameplay-level
--- already by investigateSpec above; this group's subject is the trigger
+-- already by data/scenarios/investigate/cr-111-10f-cracking-the-clue-draws-a-card-and-the-token-ceases-to-exist-cr-111-7.json; this group's subject is the trigger
 -- condition's two-part filter -- "another" (Filter.Not IsSource) and "you
 -- control" (Filter.HeldBy Holder.Controller) -- and the intervening "if" gating it.
 --
@@ -289,32 +208,6 @@ angelicSleuthSpec s registry = Spec.describe s "AngelicSleuth" $ do
     let (settled, after) = killAndResolve opponentId before
     Spec.assertEqWith s "nothing reached the stack" (TurnRegisters.stack (GameState.turn settled)) []
     Spec.assertEqWith s "no Clue" (S.tokensOf after) []
-
--- CR 701.60b read as a number, proved by Repeat Offender {1}{B} Creature -- Human
--- Assassin 2/1, "{2}{B}: If this creature is suspected, put a +1/+1 counter on
--- it. Otherwise, suspect it."
---
--- The card is its own pair: the same activation on the same board takes the other
--- branch once the designation is there, so the two clause conditions are the only
--- thing that can separate the two outcomes.
-repeatOffenderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-repeatOffenderSpec s registry = Spec.describe s "RepeatOffender" $ do
-  Spec.it s "CR 701.60b the first activation suspects and the second adds a counter" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    offender <- S.printingOf s registry "Repeat Offender"
-    let (offenderId, board) = S.addPermanent offender S.alice (S.landsInPlay swamp 6)
-        activate gs = case Activatable.abilitiesFor offenderId gs of
-          [ability] -> Right (S.runPure S.identityAnswer gs (Activate.activateAbility S.alice offenderId ability >> Stack.resolveTop >> Engine.settleForPriority))
-          other -> Left (length other)
-        state gs = (suspectedOf offenderId gs, S.counterOf CounterKind.PlusOnePlusOne offenderId gs, S.powerToughnessOf offenderId gs)
-    case activate board of
-      Left n -> Spec.assertFailure s ("expected exactly one activated ability, got " <> show n)
-      Right once -> do
-        Spec.assertEqWith s "it starts unsuspected, with no counter" (state board) (Just False, 0, Just (2, 1))
-        Spec.assertEqWith s "the first activation suspects it and places NOTHING" (state once) (Just True, 0, Just (2, 1))
-        case activate once of
-          Left n -> Spec.assertFailure s ("expected exactly one activated ability, got " <> show n)
-          Right twice -> Spec.assertEqWith s "the second finds it suspected and places a counter" (state twice) (Just True, 1, Just (3, 2))
 
 -- CR 701.60b read as a CRITERION, proved by Rune-Brand Juggler {B}{R} Creature --
 -- Human Shaman 2/2 (data/cards/rune-brand-juggler.json): "When this creature
@@ -439,28 +332,6 @@ neighborhoodWatchSpec s registry =
           let after = resolveDown (takingTargets 1 [pikerId]) gs
           Spec.assertEqWith s "the Watch drew nothing" (handSize after) 0
           Spec.assertEqWith s "though the Piker is still suspected" (suspectedOf pikerId after) (Just True)
-        -- "a permanent", not "a permanent you control": bob's Juggler suspects his
-        -- own Wall, and alice's Watch still draws her the card. alice's Juggler is
-        -- not on this board, so bob's is the only suspect.
-        Spec.it s "CR 701.60a an opponent's permanent becoming suspected draws alice a card" $ do
-          swamp <- S.printingOf s registry "Swamp"
-          wall <- S.printingOf s registry "Wall of Stone"
-          juggler <- S.printingOf s registry "Rune-Brand Juggler"
-          let (wallId, g1) = S.addPermanent wall S.bob (S.landsInPlay swamp 4)
-              (_, g2) = S.entersWithTrigger juggler S.bob g1
-          gs <-
-            watching
-              g2
-                { GameState.turn =
-                    (GameState.turn g2)
-                      { TurnRegisters.phase = Phase.PrecombatMain,
-                        TurnRegisters.activePlayer = S.alice,
-                        TurnRegisters.priority = Just S.alice
-                      }
-                }
-          let after = resolveDown (takingTargets 1 [wallId]) gs
-          Spec.assertEqWith s "the Watch drew one card" (handSize gs, handSize after) (0, 1)
-          Spec.assertEqWith s "because bob's Wall became suspected" (suspectedOf wallId after, Projection.controllerOf wallId after) (Just True, Just S.bob)
 
 -- The library alice searches, the ids of whichever of its cards the ability
 -- names, and every id in it. The last is what lets an assertion say which SUBSET
@@ -565,65 +436,6 @@ cookbookSpec s registry = Spec.describe s "TheUnderworldCookbook" $ do
     Spec.assertEqWith s "one search, offering nothing" searches [[]]
     Spec.assertEqWith s "and alice's hand is empty" (length (Game.zoneMembers Zone.Hand S.alice after)) 0
 
--- Aven Windreader's "{1}{U}: Target player reveals the top card of their
--- library", activated by alice. The SEAT is the assertion: rule 701.20a's shower
--- is the player carrying the instruction out, the targeted one, so aimed at bob
--- it is bob and not the ability's controller alice. Each seat's library holds a
--- different card, so the name says whose top was shown.
-libraryRevealSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-libraryRevealSpec s registry = Spec.describe s "LibraryReveal" $ do
-  Spec.it s "CR 701.20a a target player reveals the top of their own library" $ do
-    windreader <- S.printingOf s registry "Aven Windreader"
-    island <- S.printingOf s registry "Island"
-    giant <- S.printingOf s registry "Hill Giant"
-    piker <- S.printingOf s registry "Goblin Piker"
-    case Face.activatedAbilities (S.combinedFace windreader) of
-      [ability] -> do
-        let (aven, gs1) = S.addPermanent windreader S.alice (S.landsInPlay island 2)
-            (_, gs2) = S.addLibraryCard piker S.alice gs1
-            (_, gs3) = S.addLibraryCard giant S.bob gs2
-            ready =
-              gs3
-                { GameState.turn =
-                    (GameState.turn gs3)
-                      { TurnRegisters.phase = Phase.PrecombatMain,
-                        TurnRegisters.activePlayer = S.alice,
-                        TurnRegisters.priority = Just S.alice
-                      }
-                }
-            aimed :: PlayerId.PlayerId -> Prompt.Prompt r -> r
-            aimed pid p = case p of
-              Prompt.ChooseTargets _ _ _ sets -> S.preferring (== Recipient.ToPlayer pid) sets
-              _ -> S.identityAnswer p
-            activated pid = S.runPure (aimed pid) ready (Activate.activateAbility S.alice aven ability >> Stack.resolveTop)
-            revealed gs = fmap (fmap (fmap (Text.unpack . CardName.unwrap) . Set.toList)) (S.revealsOf gs)
-        Spec.assertEqWith s "aimed at bob, bob reveals his Hill Giant" (revealed (activated S.bob)) [(S.bob, ["Hill Giant"])]
-        Spec.assertEqWith s "aimed at alice, alice reveals her Goblin Piker" (revealed (activated S.alice)) [(S.alice, ["Goblin Piker"])]
-      _ -> Spec.assertFailure s "Aven Windreader should print one activated ability"
-  -- Prophecy's "Reveal the top card of target opponent's library. If it's a
-  -- land, you gain 1 life." is the reveal Reveal.revealer names: alice, who
-  -- casts it, shows bob's top card. Bob's one-card library makes the top the
-  -- card shown either side of the shuffle.
-  Spec.it s "CR 701.20a a controller reveals the top of an opponent's library" $ do
-    prophecy <- S.printingOf s registry "Prophecy"
-    plains <- S.printingOf s registry "Plains"
-    forest <- S.printingOf s registry "Forest"
-    giant <- S.printingOf s registry "Hill Giant"
-    let aimed :: Prompt.Prompt r -> r
-        aimed p = case p of
-          Prompt.ChooseTargets _ _ _ sets -> S.preferring (== Recipient.ToPlayer S.bob) sets
-          _ -> S.identityAnswer p
-        resolved top =
-          let (_, stocked) = S.addLibraryCard top S.bob (S.landsInPlay plains 1)
-              (gs, oid) = S.handOne prophecy stocked
-              cast = snd (Engine.runGamePure aimed gs (Cast.castSpell S.manaPerformer S.alice oid (CardName.MkCardName (Text.pack "Prophecy")) Facing.FaceUp))
-           in snd (Engine.runGamePure aimed cast Stack.resolveTop)
-        revealed gs = fmap (fmap (fmap (Text.unpack . CardName.unwrap) . Set.toList)) (S.revealsOf gs)
-    Spec.assertEqWith s "alice reveals bob's Forest" (revealed (resolved forest)) [(S.alice, ["Forest"])]
-    Spec.assertEqWith s "and gains 1 life for the land" (S.lifeOf S.alice (resolved forest)) (Just 21)
-    Spec.assertEqWith s "alice reveals bob's Hill Giant" (revealed (resolved giant)) [(S.alice, ["Hill Giant"])]
-    Spec.assertEqWith s "and gains nothing for the creature" (S.lifeOf S.alice (resolved giant)) (Just 20)
-
 -- Merfolk Spy is the card: {U} Creature -- Merfolk Rogue 1/1, "Islandwalk /
 -- Whenever this creature deals combat damage to a player, that player reveals a
 -- card at random from their hand." It is the pool's first Effect.Reveal inside a
@@ -656,14 +468,6 @@ randomRevealSpec s registry =
           h : _ -> h
           [] -> NonEmpty.head offered
         _ -> S.aggressiveAnswer p
-      -- rolling, with every target aimed at bob: Fall names a target PLAYER and
-      -- Lumbering Lightshield a target opponent, and on the first of those a
-      -- two-seat board would otherwise let the answerer take alice and leave the
-      -- reveal reading her own emptied hand.
-      aiming :: Int -> Prompt.Prompt r -> r
-      aiming i p = case p of
-        Prompt.ChooseTargets _ _ _ sets -> S.preferring (== Recipient.ToPlayer S.bob) sets
-        _ -> rolling i p
       -- Who showed what, by name. The SEAT is asserted alongside the name in
       -- every leg: rule 701.20a's shower is the player carrying out the
       -- instruction, which here is bob and not the trigger's controller alice,
@@ -704,20 +508,6 @@ randomRevealSpec s registry =
                 Spec.assertEqWith s "bob showed the Wraith" (revealed after) [(S.bob, ["Bog Wraith"])]
               _ -> Spec.assertFailure s "fixture should give alice one attacker and bob none"
             _ -> Spec.assertFailure s "four printings"
-        -- CR 101.3 and CR 609.3 at both ends. S.aggressiveAnswer is deliberate
-        -- here and nowhere above: it bottoms out in Replay.defaultAnswer, which
-        -- answers a RandomObject with the head of the offer -- so this leg
-        -- asserts only that a reveal happened, never which card it was.
-        Spec.it s "CR 609.3 a one-card hand is revealed with nothing to determine, and an empty hand reveals nothing" $ do
-          spy <- S.printingOf s registry "Merfolk Spy"
-          piker <- S.printingOf s registry "Goblin Piker"
-          case board spy [piker] of
-            ([_], [], one) -> case board spy [] of
-              ([_], [], none) -> do
-                Spec.assertEqWith s "the lone card was revealed" (revealed (S.runCombat S.aggressiveAnswer one)) [(S.bob, ["Goblin Piker"])]
-                Spec.assertEqWith s "an empty hand reveals nothing" (revealed (S.runCombat S.aggressiveAnswer none)) []
-              _ -> Spec.assertFailure s "fixture should give alice one attacker and bob none"
-            _ -> Spec.assertFailure s "fixture should give alice one attacker and bob none"
         -- CR 104.4b, GameSpec's lastChoiceSpec one effect over: being asked for
         -- randomness is not being offered a CHOICE, so the ask must go through
         -- Game.ask and leave Bookkeeping.lastChoice alone -- otherwise a loop
@@ -735,66 +525,6 @@ randomRevealSpec s registry =
               after = S.runPure (rolling 1) gs (Resolve.applyEffect S.noSource S.noSource S.alice Map.empty Map.empty effect)
           Spec.assertEqWith s "the roll was honoured here too" (revealed after) [(S.bob, ["Bog Wraith"])]
           Spec.assertEqWith s "and nobody was recorded as having been offered a choice" (Bookkeeping.lastChoice (GameState.bookkeeping after)) (Timestamp.MkTimestamp 0)
-        -- Fall (the right half of Rise // Fall, {B}{R} Sorcery) is the card:
-        -- "Target player reveals two cards at random from their hand, then
-        -- discards each nonland card revealed this way."
-        --
-        -- Bob's hand is stocked so that the zone order is Forest, Bog Wraith,
-        -- Goblin Piker -- the land FIRST, which is what makes the roll below
-        -- discriminating. `rolling 2` takes the Piker out of the three offered,
-        -- and then the SECOND ask offers two, where the same index clamps to the
-        -- Wraith. Three broken readings fail here and each fails differently:
-        -- a count of one leaves the Wraith in hand; a pick that does not drop
-        -- what it already named offers three again and answers the Piker twice,
-        -- so the Wraith survives too; and an engine revealing the head of the
-        -- offer names the Forest, which the discard clause then passes over.
-        Spec.it s "CR 701.20a two cards at random are two DISTINCT cards, and CR 701.9a both nonlands go to the graveyard" $ do
-          swamp <- S.printingOf s registry "Swamp"
-          mountain <- S.printingOf s registry "Mountain"
-          forest <- S.printingOf s registry "Forest"
-          fall <- S.printingOf s registry "Fall"
-          piker <- S.printingOf s registry "Goblin Piker"
-          wraith <- S.printingOf s registry "Bog Wraith"
-          let stocked = List.foldl' (\g pr -> snd (S.addHandCard pr S.bob g)) (S.landsFor mountain S.alice 1 (S.landsInPlay swamp 1)) [piker, wraith, forest]
-              (gs, oid) = S.handOne fall stocked
-              cast = snd (Engine.runGamePure (aiming 2) gs (Cast.castSpell S.manaPerformer S.alice oid (CardName.MkCardName (Text.pack "Fall")) Facing.FaceUp))
-              after = snd (Engine.runGamePure (aiming 2) cast Stack.resolveTop)
-          Spec.assertEqWith s "bob's hand starts as the Forest, the Wraith and the Piker" (namesIn Zone.Hand S.bob gs) (fmap (Just . CardName.MkCardName . Text.pack) ["Forest", "Bog Wraith", "Goblin Piker"])
-          Spec.assertEqWith s "CR 701.9a both nonland cards revealed this way are in bob's graveyard" (List.sort (namesIn Zone.Graveyard S.bob after)) (fmap (Just . CardName.MkCardName . Text.pack) ["Bog Wraith", "Goblin Piker"])
-          Spec.assertEqWith s "and the Forest randomness did not name is all that is left in his hand" (namesIn Zone.Hand S.bob after) [Just (CardName.MkCardName (Text.pack "Forest"))]
-          Spec.assertEqWith s "CR 701.20a bob showed them one at a time, in the order randomness named them" (revealed after) [(S.bob, ["Goblin Piker"]), (S.bob, ["Bog Wraith"])]
-        -- Lumbering Lightshield is the card: {1}{W} Creature -- Illusion 1/4,
-        -- "When this creature enters, target opponent reveals a nonland
-        -- card at random from their hand. It perpetually gains ..." The perpetual
-        -- tax is proven by the scenario
-        -- cr-601-2f-the-piker-lightshield-revealed-costs-1-more-and-its-twin-does-not.
-        --
-        -- The same hand as the Fall case, and the same reason for its order: with
-        -- the filter the candidates are the Wraith and the Piker, so `rolling 1`
-        -- names the Piker. Without it the Forest heads a three-card offer and the
-        -- same index names the Wraith instead -- so a dropped filter and an engine
-        -- taking the head of the offer both fail here, and they fail with
-        -- different names.
-        Spec.it s "CR 701.20a a narrowed random reveal draws only from the cards the filter admits" $ do
-          shield <- S.printingOf s registry "Lumbering Lightshield"
-          forest <- S.printingOf s registry "Forest"
-          piker <- S.printingOf s registry "Goblin Piker"
-          wraith <- S.printingOf s registry "Bog Wraith"
-          let stocked = List.foldl' (\g pr -> snd (S.addHandCard pr S.bob g)) (Setup.emptyGame S.bothPlayers) [piker, wraith, forest]
-              after = S.runPure (aiming 1) (snd (S.entersWithTrigger shield S.alice stocked)) (Engine.settleForPriority >> Stack.resolveTop)
-          Spec.assertEqWith s "bob showed the Piker, which only the filtered offer reaches" (revealed after) [(S.bob, ["Goblin Piker"])]
-          Spec.assertEqWith s "CR 701.20b: revealing moved nothing" (S.handSize S.bob after) 3
-        -- CR 101.3 and CR 609.3 from the other side: a hand the filter admits
-        -- nothing out of is a hand with no candidates at all, so the reveal is
-        -- skipped rather than falling back to a land. The control for the case
-        -- above, and the leg a filter dropped in the OTHER direction fails.
-        Spec.it s "CR 609.3 a hand holding only lands has nothing the filter admits, so nothing is revealed" $ do
-          shield <- S.printingOf s registry "Lumbering Lightshield"
-          forest <- S.printingOf s registry "Forest"
-          let stocked = List.foldl' (\g pr -> snd (S.addHandCard pr S.bob g)) (Setup.emptyGame S.bothPlayers) [forest, forest]
-              after = S.runPure (aiming 1) (snd (S.entersWithTrigger shield S.alice stocked)) (Engine.settleForPriority >> Stack.resolveTop)
-          Spec.assertEqWith s "two lands in hand and nothing shown" (revealed after) []
-          Spec.assertEqWith s "and both are still there" (S.handSize S.bob after) 2
 
 -- Wild Evocation is the card: {5}{R} Enchantment, "At the beginning of each
 -- player's upkeep, that player reveals a card at random from their hand. If it's
@@ -884,19 +614,6 @@ wildEvocationSpec s registry =
          in State.execState
               (Engine.runGame counting (atBobsUpkeep gs) (Engine.settleForPriority >> Engine.priorityLoop))
               0
-      -- The halves CR 709.3's prompt actually offered, one entry per prompt
-      -- raised, in the order the prompt carried them.
-      halvesOffered :: GameState.GameState -> [[CardName.CardName]]
-      halvesOffered gs =
-        let recording :: Prompt.Prompt r -> State.State [[CardName.CardName]] r
-            recording p = case p of
-              Prompt.ChooseOfferedCastSpell _ _ options -> do
-                State.modify (<> [fmap snd (NonEmpty.toList options)])
-                pure (NonEmpty.head options)
-              _ -> pure (rolling 0 p)
-         in State.execState
-              (Engine.runGame recording (atBobsUpkeep gs) (Engine.settleForPriority >> Engine.priorityLoop))
-              []
       -- Test B's answerer, pinning CR 709.3's half BY NAME. Returns the wanted
       -- name whether or not it was offered: Resolve.offerCast rejects rather than
       -- repairs, so a leg whose half stopped being offered goes red instead of
@@ -906,14 +623,6 @@ wildEvocationSpec s registry =
       choosingHalf want p = case p of
         Prompt.ChooseOfferedCastSpell _ _ options -> (fst (NonEmpty.head options), want)
         _ -> rolling 0 p
-      -- choosingHalf with CR 601.2c pinned as well, for a board where a half's
-      -- slot admits more than one permanent: S.identityAnswer would take the
-      -- least Recipients instead, and alice's own Wild Evocation is an
-      -- enchantment Tear could be aimed at.
-      choosingHalfAimed :: [ObjectId.ObjectId] -> CardName.CardName -> Prompt.Prompt r -> r
-      choosingHalfAimed wanted want p = case p of
-        Prompt.ChooseOfferedCastSpell _ _ options -> (fst (NonEmpty.head options), want)
-        _ -> takingTargets 1 wanted p
       -- CR 118.8c's question alone, counted, with CR 709.3's half pinned by name:
       -- "bob was asked whether to cast" on a board whose offered card has two
       -- castable halves, only one of them excused.
@@ -935,166 +644,14 @@ wildEvocationSpec s registry =
       takingHalf want p = case p of
         Prompt.OfferedCast {} -> OptionalDecision.Exercises
         _ -> choosingHalf want p
-      -- The same again, TAKING the offer. S.identityAnswer bottoms out in
-      -- Replay.defaultAnswer, whose Prompt.OfferedCast arm declines, so a leg
-      -- asserting a cast HAPPENED on an excused branch would otherwise pass
-      -- because nothing happens either way.
-      exercising :: Int -> Prompt.Prompt r -> r
-      exercising i p = case p of
-        Prompt.OfferedCast {} -> OptionalDecision.Exercises
-        _ -> rolling i p
       named n = CardName.MkCardName (Text.pack n)
-      -- WHO controls the permanent bob's card became, which is the one reading
-      -- that separates "that player casts it" from "the resolving controller
-      -- casts it". NOT the owner: S.countOnBattlefieldByName indexes the
-      -- battlefield by owner (CR 108.3), and the card is bob's whoever cast it,
-      -- so a count alone is green under either reading.
-      controllerOfNamed n gs =
-        Maybe.listToMaybe
-          ( do
-              oid <- Game.zoneMembers Zone.Battlefield S.bob gs
-              Monad.guard (fmap Face.name (Game.faceOf oid gs) == Just (named n))
-              Maybe.maybeToList (Projection.controllerOf oid gs)
-          )
       zoneOf zone gs = fmap (\oid -> maybe "?" (Text.unpack . CardName.unwrap . Face.name) (Game.faceOf oid gs)) (Game.zoneMembers zone S.bob gs)
       bobsHand = zoneOf Zone.Hand
       bobsGraveyard = zoneOf Zone.Graveyard
-      revealed gs = fmap (fmap (List.sort . fmap (Text.unpack . CardName.unwrap) . Set.toList)) (S.revealsOf gs)
       -- Three distinct printings, none of them a land, so every index is a
       -- different card and the "otherwise" branch is the one taken.
       spells = ["Goblin Piker", "Bog Wraith", "Bird Maiden"]
    in Spec.describe s "WildEvocation" $ do
-        -- The unit's whole point. Rule 608.2g's "instructs" is not a decision, so
-        -- the cast happens with no Prompt.OfferedCast raised at all -- and it is
-        -- BOB's cast, which the seat the permanent lands under is what says.
-        Spec.it s "CR 608.2g a mandatory offer casts without asking, and the caster is the named player" $ do
-          evocation <- S.printingOf s registry "Wild Evocation"
-          ps <- traverse (S.printingOf s registry) spells
-          let gs = board evocation ps
-              after = runBobsUpkeep (rolling 0) gs
-          Spec.assertEqWith s "CR 608.2g: BOB controls the resulting permanent, not alice who controls the enchantment" (controllerOfNamed "Goblin Piker" after) (Just S.bob)
-          Spec.assertEqWith s "and it really did resolve" (S.countOnBattlefieldByName (named "Goblin Piker") S.bob after) 1
-          Spec.assertEqWith s "the other two are still in hand" (bobsHand after) ["Bog Wraith", "Bird Maiden"]
-          Spec.assertEqWith s "bob showed the card he cast" (revealed after) [(S.bob, ["Goblin Piker"])]
-          Spec.assertEqWith s "stack empty: the trigger and the spell both resolved" (length (TurnRegisters.stack (GameState.turn after))) 0
-          Spec.assertEqWith s "and nobody was asked whether to cast" (offersUnder 0 gs) 0
-        -- The same board, one different roll: the cast is of the card the reveal
-        -- NAMED rather than of whatever the hand happens to hold. Without this
-        -- leg an implementation casting the head of the hand passes the case
-        -- above.
-        Spec.it s "CR 608.2g the card cast is the one the reveal bound" $ do
-          evocation <- S.printingOf s registry "Wild Evocation"
-          ps <- traverse (S.printingOf s registry) spells
-          let after = runBobsUpkeep (rolling 2) (board evocation ps)
-          Spec.assertEqWith s "the Maiden resolved onto bob's battlefield" (S.countOnBattlefieldByName (named "Bird Maiden") S.bob after) 1
-          Spec.assertEqWith s "and the Piker never left bob's hand" (bobsHand after) ["Goblin Piker", "Bog Wraith"]
-        -- The land branch, and the pair that proves the branch reads the BOUND
-        -- card rather than the zone. One Forest sits in the hand in both legs,
-        -- so an implementation counting lands in the hand passes the first and
-        -- fails the second.
-        --
-        -- The nonland is a Lightning Bolt rather than a creature deliberately:
-        -- a creature is on the battlefield either way, so it cannot tell a CAST
-        -- from the land branch's MoveToZone. The Bolt separates them -- cast, it
-        -- resolves, deals its damage and reaches a graveyard (CR 608.2n); moved,
-        -- it would sit on the battlefield with alice's life untouched.
-        Spec.it s "CR 701.20a a revealed land is put onto the battlefield instead of cast" $ do
-          evocation <- S.printingOf s registry "Wild Evocation"
-          forest <- S.printingOf s registry "Forest"
-          bolt <- S.printingOf s registry "Lightning Bolt"
-          maiden <- S.printingOf s registry "Bird Maiden"
-          let gs = board evocation [forest, bolt, maiden]
-              after = runBobsUpkeep (rolling 0) gs
-          Spec.assertEqWith s "the Forest is on bob's battlefield" (S.countOnBattlefieldByName (named "Forest") S.bob after) 1
-          Spec.assertEqWith s "nothing was cast: the Bolt is still in hand and nobody was burned" (bobsHand after, S.lifeOf S.alice after) (["Lightning Bolt", "Bird Maiden"], Just 20)
-          Spec.assertEqWith s "and no cast was offered either" (offersUnder 0 gs) 0
-        Spec.it s "CR 608.2g the same hand with a nonland revealed casts it and leaves the land alone" $ do
-          evocation <- S.printingOf s registry "Wild Evocation"
-          forest <- S.printingOf s registry "Forest"
-          bolt <- S.printingOf s registry "Lightning Bolt"
-          maiden <- S.printingOf s registry "Bird Maiden"
-          let after = runBobsUpkeep (rolling 1) (board evocation [forest, bolt, maiden])
-          Spec.assertEqWith s "the Bolt was CAST: it resolved and dealt its damage" (S.lifeOf S.alice after) (Just 17)
-          Spec.assertEqWith s "so it reached a graveyard rather than the battlefield (CR 608.2n)" (bobsGraveyard after, S.countOnBattlefieldByName (named "Lightning Bolt") S.bob after) (["Lightning Bolt"], 0)
-          Spec.assertEqWith s "and the Forest is still in hand, unplayed" (bobsHand after) ["Forest", "Bird Maiden"]
-          Spec.assertEqWith s "so nothing entered the battlefield as a land" (S.countOnBattlefieldByName (named "Forest") S.bob after) 0
-        -- CR 118.8's "if able", read through Cast.castableWhenOffered: a Plummet
-        -- with no flier anywhere to target cannot be cast, so a MANDATORY offer
-        -- is simply not made. Bob's hand is otherwise identical to the first
-        -- case's, and the board carries no creature with flying.
-        Spec.it s "CR 601.3 an uncastable card is not cast and raises no prompt" $ do
-          evocation <- S.printingOf s registry "Wild Evocation"
-          plummet <- S.printingOf s registry "Plummet"
-          piker <- S.printingOf s registry "Goblin Piker"
-          maiden <- S.printingOf s registry "Bird Maiden"
-          let gs = board evocation [plummet, piker, maiden]
-              after = runBobsUpkeep (rolling 0) gs
-          Spec.assertEqWith s "the Plummet is still in bob's hand" (bobsHand after) ["Plummet", "Goblin Piker", "Bird Maiden"]
-          Spec.assertEqWith s "bob still showed it, though (CR 701.20a)" (revealed after) [(S.bob, ["Plummet"])]
-          Spec.assertEqWith s "stack empty: the trigger resolved and did nothing" (length (TurnRegisters.stack (GameState.turn after))) 0
-          Spec.assertEqWith s "and no question was put on the wire" (offersUnder 0 gs) 0
-        -- CR 118.8c, and the pair below it. Magmatic Insight's mandatory
-        -- additional cost is "discard a land card": an action involving cards
-        -- with a STATED QUALITY (CR 701.23b's phrase) in the HAND, CR 400.2's
-        -- hidden zone. So the "if able" instruction stops being an instruction
-        -- and becomes a may -- one Prompt.OfferedCast, which the stock answerer
-        -- declines.
-        --
-        -- The Forest is in hand throughout, so the cost is payable: this is CR
-        -- 118.8c's "even if those cards are present in that zone" and not the CR
-        -- 601.3 guard the Plummet leg above exercises. The leg after next proves
-        -- payability by taking the offer on this very board.
-        Spec.it s "CR 118.8c a mandatory cast whose cost names a card of a stated quality in hand is offered, not forced" $ do
-          evocation <- S.printingOf s registry "Wild Evocation"
-          insight <- S.printingOf s registry "Magmatic Insight"
-          forest <- S.printingOf s registry "Forest"
-          piker <- S.printingOf s registry "Goblin Piker"
-          wraith <- S.printingOf s registry "Bog Wraith"
-          let gs = withLibrary [wraith] (board evocation [insight, forest, piker])
-              after = runBobsUpkeep (rolling 0) gs
-          Spec.assertEqWith s "bob was ASKED, which is the whole of CR 118.8c" (offersUnder 0 gs) 1
-          Spec.assertEqWith s "and declining left the Insight in hand with the land undiscarded" (bobsHand after) ["Magmatic Insight", "Forest", "Goblin Piker"]
-          Spec.assertEqWith s "so nothing was discarded and nothing resolved" (bobsGraveyard after) []
-          Spec.assertEqWith s "bob still showed the card (CR 701.20a runs before the offer)" (revealed after) [(S.bob, ["Magmatic Insight"])]
-          Spec.assertEqWith s "stack empty: the trigger resolved and the cast was declined" (length (TurnRegisters.stack (GameState.turn after))) 0
-          Spec.assertEqWith s "and no card was drawn, so the library is untouched" (length (Game.zoneMembers Zone.Library S.bob after)) 1
-        -- The discriminating negative, one Filter apart. Cathartic Reunion's cost
-        -- is "discard two cards" -- the same component, the same hidden zone, but
-        -- a bare QUANTITY (CR 701.23d), which states no quality. So CR 118.8c does
-        -- not reach it and the cast stays mandatory. This is what proves the
-        -- classification reads the component's own criterion rather than which
-        -- card is being cast.
-        Spec.it s "CR 118.8c a cost naming a bare quantity of cards is not excused" $ do
-          evocation <- S.printingOf s registry "Wild Evocation"
-          reunion <- S.printingOf s registry "Cathartic Reunion"
-          piker <- S.printingOf s registry "Goblin Piker"
-          maiden <- S.printingOf s registry "Bird Maiden"
-          wraith <- S.printingOf s registry "Bog Wraith"
-          bolt <- S.printingOf s registry "Lightning Bolt"
-          plummet <- S.printingOf s registry "Plummet"
-          let gs = withLibrary [wraith, bolt, plummet] (board evocation [reunion, piker, maiden])
-              after = runBobsUpkeep (rolling 0) gs
-          Spec.assertEqWith s "nobody was asked: this cast is still an instruction" (offersUnder 0 gs) 0
-          Spec.assertEqWith s "the two discards joined the Reunion in the graveyard (CR 608.2n)" (List.sort (bobsGraveyard after)) ["Bird Maiden", "Cathartic Reunion", "Goblin Piker"]
-          Spec.assertEqWith s "and the three drawn cards are what bob holds, so he did not deck himself (CR 704.5b)" (List.sort (bobsHand after)) ["Bog Wraith", "Lightning Bolt", "Plummet"]
-          Spec.assertEqWith s "stack empty: the trigger and the Reunion both resolved" (length (TurnRegisters.stack (GameState.turn after))) 0
-        -- The payability witness for the first leg: the SAME board, the offer
-        -- taken. Without it "bob was asked" would be consistent with an excuse
-        -- gated on the cost being unpayable, which is a different rule (CR 601.3,
-        -- the Plummet leg above) that raises no prompt at all.
-        Spec.it s "CR 118.8c the excused cast can still be taken, and the stated-quality cost paid" $ do
-          evocation <- S.printingOf s registry "Wild Evocation"
-          insight <- S.printingOf s registry "Magmatic Insight"
-          forest <- S.printingOf s registry "Forest"
-          piker <- S.printingOf s registry "Goblin Piker"
-          wraith <- S.printingOf s registry "Bog Wraith"
-          bolt <- S.printingOf s registry "Lightning Bolt"
-          let gs = withLibrary [wraith, bolt] (board evocation [insight, forest, piker])
-              after = runBobsUpkeep (exercising 0) gs
-          Spec.assertEqWith s "the Forest was discarded to pay the cost, and the Insight resolved after it" (List.sort (bobsGraveyard after)) ["Forest", "Magmatic Insight"]
-          Spec.assertEqWith s "bob drew two, so the spell really resolved" (List.sort (bobsHand after)) ["Bog Wraith", "Goblin Piker", "Lightning Bolt"]
-          Spec.assertEqWith s "and nothing was put onto the battlefield as a land" (S.countOnBattlefieldByName (named "Forest") S.bob after) 0
-          Spec.assertEqWith s "stack empty: the trigger and the Insight both resolved" (length (TurnRegisters.stack (GameState.turn after))) 0
         -- CR 118.8's "or applied to a spell ... from another effect": Synthetic
         -- Curator's Levy (alice's) makes every spell cost an additional "Discard
         -- a creature card", a stated quality in bob's hand. The Piker prints no
@@ -1111,137 +668,6 @@ wildEvocationSpec s registry =
           Spec.assertEqWith s "with the Levy out, bob was ASKED whether to cast the Piker" (offersUnder 0 levied) 1
           Spec.assertEqWith s "and declining left his whole hand in place" (bobsHand after) ["Goblin Piker", "Bog Wraith", "Bird Maiden"]
           Spec.assertEqWith s "without it, the same hand is still instructed" (offersUnder 0 without) 0
-        -- CR 118.8c's first conjunct on a behold: Close Encounter's choice spans
-        -- bob's battlefield and his exile, both public (CR 400.2), so the "if
-        -- able" stays an instruction. The Hill Giant is bob's only creature, so
-        -- it is both the beheld creature and the target, and its own 3 kills it.
-        Spec.it s "CR 118.8c a behold offering exile and the battlefield is not excused" $ do
-          evocation <- S.printingOf s registry "Wild Evocation"
-          encounter <- S.printingOf s registry "Close Encounter"
-          giant <- S.printingOf s registry "Hill Giant"
-          let gs = snd (S.addPermanent giant S.bob (board evocation [encounter]))
-              after = runBobsUpkeep (rolling 0) gs
-          Spec.assertEqWith s "the Encounter was cast and resolved, killing the Giant" (bobsHand after, List.sort (bobsGraveyard after)) ([], ["Close Encounter", "Hill Giant"])
-          Spec.assertEqWith s "because nobody was asked" (offersUnder 0 gs) 0
-        -- The pair: Caustic Exhale's behold reveals out of the hand, so the same
-        -- arm still excuses it. The Shivan Dragon is the Dragon it can behold.
-        Spec.it s "CR 118.8c a behold revealing from the hand is still excused" $ do
-          evocation <- S.printingOf s registry "Wild Evocation"
-          exhale <- S.printingOf s registry "Caustic Exhale"
-          dragon <- S.printingOf s registry "Shivan Dragon"
-          let gs = snd (S.addPermanent dragon S.bob (board evocation [exhale]))
-              after = runBobsUpkeep (rolling 0) gs
-          Spec.assertEqWith s "declining left the Exhale in hand" (bobsHand after) ["Caustic Exhale"]
-          Spec.assertEqWith s "because bob was ASKED whether to cast it" (offersUnder 0 gs) 1
-        -- CR 709.3a / 716.3a: the offer is evaluated PER HALF, so a prohibition
-        -- that stops one half leaves the other on offer. Void Winnower forbids
-        -- bob casting a spell with an even mana value; Embereth Shieldbreaker's
-        -- {1}{R} is 2 and its Adventure half Battle Display's {R} is 1, so exactly
-        -- one half survives -- and one legal option is one outcome, so CR 709.3's
-        -- choice is not put to anyone.
-        --
-        -- The Bonesplitter is alice's, and it is what makes Battle Display's
-        -- "destroy target artifact" fillable (CR 601.2c): without it the Adventure
-        -- half would be gated out too and the case would prove nothing.
-        Spec.it s "CR 709.3a an offered cast reaches the half the front face's prohibition leaves alone" $ do
-          evocation <- S.printingOf s registry "Wild Evocation"
-          winnower <- S.printingOf s registry "Void Winnower"
-          bonesplitter <- S.printingOf s registry "Bonesplitter"
-          shieldbreaker <- S.printingOf s registry "Embereth Shieldbreaker"
-          piker <- S.printingOf s registry "Goblin Piker"
-          maiden <- S.printingOf s registry "Bird Maiden"
-          let (_, withWinnower) = S.addPermanent winnower S.alice (board evocation [shieldbreaker, piker, maiden])
-              (bonesplitterId, gs) = S.addPermanent bonesplitter S.alice withWinnower
-              after = runBobsUpkeep (rolling 0) gs
-          Spec.assertEqWith s "the Adventure half was cast, and it destroyed the Bonesplitter" (S.onBattlefield bonesplitterId gs, S.onBattlefield bonesplitterId after) (True, False)
-          -- BY NAME, and CR 716.4 is why the exiled card answers to the creature's
-          -- name. Transcribed from Parun.AdventureSpec's CR 716.3d case, with bob's
-          -- exile because bob owns the card (CR 108.3).
-          Spec.assertEqWith
-            s
-            "CR 716.3d: the adventurer card was exiled rather than put into a graveyard"
-            (fmap (\o -> Projection.namesOf o after) (Game.zoneMembers Zone.Exile S.bob after))
-            [Set.singleton (named "Embereth Shieldbreaker")]
-          Spec.assertEqWith s "the front half was never cast, so no creature entered" (S.countOnBattlefieldByName (named "Embereth Shieldbreaker") S.bob after) 0
-          Spec.assertEqWith s "bob's other two cards never moved" (bobsHand after) ["Goblin Piker", "Bird Maiden"]
-          Spec.assertEqWith s "one surviving half is one outcome, so nothing was asked" (offersUnder 0 gs) 0
-          Spec.assertEqWith s "stack empty: the trigger and the spell both resolved" (length (TurnRegisters.stack (GameState.turn after))) 0
-        -- The same board minus the Winnower, which is the pair that proves the
-        -- gate above is doing the choosing rather than the fan-out always taking
-        -- the last half: both halves are castable here, so CR 709.3's choice is
-        -- real and is put to BOB, the player the offer names.
-        --
-        -- Two legs off one board differing only in the answer, so neither
-        -- direction of a hard-coded pick survives.
-        Spec.it s "CR 709.3 two castable halves are offered to the caster, and the answer decides which is cast" $ do
-          evocation <- S.printingOf s registry "Wild Evocation"
-          bonesplitter <- S.printingOf s registry "Bonesplitter"
-          shieldbreaker <- S.printingOf s registry "Embereth Shieldbreaker"
-          piker <- S.printingOf s registry "Goblin Piker"
-          maiden <- S.printingOf s registry "Bird Maiden"
-          let (bonesplitterId, gs) = S.addPermanent bonesplitter S.alice (board evocation [shieldbreaker, piker, maiden])
-              adventureLeg = runBobsUpkeep (choosingHalf (named "Battle Display")) gs
-              creatureLeg = runBobsUpkeep (choosingHalf (named "Embereth Shieldbreaker")) gs
-          Spec.assertEqWith s "the Adventure answer destroys the Bonesplitter and the creature answer leaves it" (S.onBattlefield bonesplitterId adventureLeg, S.onBattlefield bonesplitterId creatureLeg) (False, True)
-          Spec.assertEqWith s "CR 608.2g: the creature half resolved under BOB's control, not alice's" (controllerOfNamed "Embereth Shieldbreaker" creatureLeg) (Just S.bob)
-          Spec.assertEqWith
-            s
-            "CR 716.3d: only the leg that cast the Adventure exiles the card"
-            ( fmap (\o -> Projection.namesOf o adventureLeg) (Game.zoneMembers Zone.Exile S.bob adventureLeg),
-              Game.zoneMembers Zone.Exile S.bob creatureLeg
-            )
-            ([Set.singleton (named "Embereth Shieldbreaker")], [])
-          Spec.assertEqWith s "exactly one half-choice, carrying both halves in printed order" (halvesOffered gs) [[named "Embereth Shieldbreaker", named "Battle Display"]]
-          Spec.assertEqWith s "and that is the only question: CR 608.2g's may is not asked of a mandatory offer" (offersUnder 0 gs) 1
-          Spec.assertEqWith s "stack empty in both legs" (length (TurnRegisters.stack (GameState.turn adventureLeg)), length (TurnRegisters.stack (GameState.turn creatureLeg))) (0, 0)
-        -- CR 118.9a, which the pair above never had to ask: this offer CARRIES
-        -- an alternative cost ("without paying its mana cost"), and a spell takes
-        -- only one, so rule 702.162a's converted cast is not on offer beside it.
-        -- Ratchet, Field Medic prints more than meets the eye, so
-        -- Parun.Engine.Card.castableFaces hands Resolve.offerCast two faces (CR
-        -- 712.8d) and the back one is reachable only by paying the keyword's own
-        -- alternative cost. CR 712.8 leaves the front face as the whole answer.
-        --
-        -- The answerer ASKS for the back face and must not get it: Resolve
-        -- rejects rather than repairs, so a leg whose half stopped being offered
-        -- casts the front face instead of quietly going green.
-        Spec.it s "CR 118.9a a free offer does not also offer the converted face" $ do
-          evocation <- S.printingOf s registry "Wild Evocation"
-          ratchet <- S.printingOf s registry "Ratchet, Field Medic"
-          let gs = board evocation [ratchet]
-              after = runBobsUpkeep (choosingHalf (named "Ratchet, Rescue Racer")) gs
-          Spec.assertEqWith s "the FRONT face is the permanent, though the back was asked for" (zoneOf Zone.Battlefield after) ["Ratchet, Field Medic"]
-          Spec.assertEqWith s "and it really was cast: bob's hand is empty and the stack is clear" (bobsHand after, length (TurnRegisters.stack (GameState.turn after))) ([], 0)
-          Spec.assertEqWith s "one option is no CR 709.3 choice, so no half was offered at all" (halvesOffered gs) []
-          Spec.assertEqWith s "and CR 608.2g's instruction asked nothing either" (offersUnder 0 gs) 0
-        -- CR 702.102a: "if a player casts a split card with fuse FROM THEIR HAND,
-        -- the player may choose to cast both halves of that split card rather
-        -- than choose one half". The permission is about the zone the card is in,
-        -- so CR 608.2g's offer of a card in a hand reaches it exactly as the
-        -- ordinary cast action does, and the fused spell is a THIRD option beside
-        -- the two halves rather than a replacement for either.
-        --
-        -- Wear // Tear is the pool's fuse card: its halves destroy DIFFERENT
-        -- permanents, so "both halves resolved" is a board neither half alone
-        -- reaches, and all three answers are legal on one board.
-        --
-        -- THREE legs off that one board, differing only in the half answered,
-        -- because each of the two wrong shapes -- the fused spell missing, and
-        -- the fused spell standing in place of a half -- is green under a
-        -- narrower pair.
-        Spec.it s "CR 702.102a an offered cast from a hand offers the fused spell beside both halves" $ do
-          evocation <- S.printingOf s registry "Wild Evocation"
-          sphere <- S.printingOf s registry "Chromatic Sphere"
-          prison <- S.printingOf s registry "Ghostly Prison"
-          wearTear <- S.printingOf s registry "Wear"
-          let (sphereId, withSphere) = S.addPermanent sphere S.alice (board evocation [wearTear])
-              (prisonId, gs) = S.addPermanent prison S.alice withSphere
-              leg want = runBobsUpkeep (choosingHalfAimed [sphereId, prisonId] (named want)) gs
-              standing g = (S.onBattlefield sphereId g, S.onBattlefield prisonId g)
-          Spec.assertEqWith s "CR 702.102d: the fused answer destroys the artifact AND the enchantment" (standing (leg "Wear//Tear")) (False, False)
-          Spec.assertEqWith s "CR 709.3a: Wear alone leaves the Prison and Tear alone leaves the Sphere" (standing (leg "Wear"), standing (leg "Tear")) ((False, True), (True, False))
-          Spec.assertEqWith s "both start on the battlefield, so each leg is a change" (standing gs) (True, True)
-          Spec.assertEqWith s "and the one CR 709.3 choice carried three casts" (halvesOffered gs) [[named "Wear", named "Tear", named "Wear//Tear"]]
         -- CR 118.8c is a property of the HALF being cast, which CR 709.3a is what
         -- makes it: "only the chosen half is evaluated to see if it can be
         -- cast". So one mandatory offer of a two-halved card can excuse one half
@@ -1309,12 +735,9 @@ decliningTargets p = case p of
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   cookbookSpec s registry
-  investigateSpec s registry
   personOfInterestSpec s registry
   angelicSleuthSpec s registry
-  repeatOffenderSpec s registry
   runeBrandJugglerSpec s registry
   neighborhoodWatchSpec s registry
   randomRevealSpec s registry
-  libraryRevealSpec s registry
   wildEvocationSpec s registry

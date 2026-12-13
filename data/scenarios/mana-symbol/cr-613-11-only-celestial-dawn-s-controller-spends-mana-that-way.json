@@ -1,0 +1,70 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Celestial Dawn"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Goblin Guide",
+            "label": "a-guide"
+          }
+        ],
+        "manaPool": "R",
+        "name": "alice"
+      },
+      {
+        "hand": [
+          {
+            "card": "Lightning Bolt",
+            "label": "b-bolt"
+          },
+          {
+            "card": "Opt",
+            "label": "b-opt"
+          }
+        ],
+        "manaPool": "RW",
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.11 only Celestial Dawn's controller spends mana that way",
+  "note": "Under alice's Celestial Dawn her red mana pays no {R} cast; bob's red mana still pays his Lightning Bolt's {R}, and his white mana does not pay Opt's {U}.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $b-bolt"
+          ],
+          "of": "Offered",
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

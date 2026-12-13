@@ -375,9 +375,8 @@ data Filter keyword
   | -- | CR 508.1b: the candidate is an attacking creature AND the CONTROLLER of
     -- the planeswalker it is attacking stands in this relation to the perspective
     -- (CR 109.5), the second subject of CR 509.1a's and CR 802.4a's list.
-    -- Parun.CombatEffectSpec's "CR 508.1b whole card: Soul Snare reaches a creature
-    -- attacking a planeswalker you CONTROL" is what proves it reads the controller
-    -- and not CR 108.3's owner.
+    -- data/scenarios/planeswalker-combat/cr-508-1b-whole-card-soul-snare-* is what
+    -- proves it reads the controller and not CR 108.3's owner.
     IsAttackingPlaneswalker PlayerRelation.PlayerRelation
   | -- | CR 508.1b: the candidate is an attacking creature AND the PROTECTOR of
     -- the battle it is attacking stands in this relation to the perspective (CR

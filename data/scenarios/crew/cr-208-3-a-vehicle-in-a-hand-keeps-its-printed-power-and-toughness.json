@@ -1,0 +1,37 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "hand": [
+          {
+            "card": "Consulate Dreadnought",
+            "label": "vehicle",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 208.3 a Vehicle in a hand keeps its printed power and toughness",
+  "note": "Consulate Dreadnought is printed 7/11 and only becomes a creature on the battlefield once crewed (CR 301.7); in a hand the printed numbers stand.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$vehicle",
+          "power": 7,
+          "toughness": 11
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

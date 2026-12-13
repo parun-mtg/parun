@@ -21,7 +21,6 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.CastProhibitionSpec as CastProhibitionSpec
 import qualified Parun.Engine.Action as Action
-import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Engine as Engine
@@ -40,12 +39,10 @@ import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Action as Action.Type
 import qualified Parun.Types.ActivePlayerEffect as ActivePlayerEffect
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
-import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.CounterKind as CounterKind
-import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
@@ -66,8 +63,6 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OptionalDecision as OptionalDecision
-import qualified Parun.Types.Parity as Parity
-import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
@@ -86,42 +81,6 @@ import qualified Parun.Types.VariableChoice as VariableChoice
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
-
--- Exploration {G} Enchantment: "You may play an additional land on each of your
--- turns." Azusa, Lost but Seeking {2}{G} Legendary Creature -- Human Monk: "You
--- may play two additional lands on each of your turns."
---
--- TWO producers with DIFFERENT numbers, and that is the point of the group
--- rather than redundancy: one card cannot tell a real count from a
--- boolean-plus-one, because both readings answer "two". Azusa's three is what
--- separates them, and the two of them together answer four, which separates a
--- SUM from a maximum.
-extraLandDropsSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-extraLandDropsSpec s registry =
-  Spec.describe s "ExtraLandDrops" $ do
-    -- CR 604.2: the grant is re-read from the battlefield on every look, so
-    -- destroying Exploration between the second land and the third takes the
-    -- extra play back. The already-played tally is untouched by that, which is
-    -- CR 305.2b's comparison landing on "equal" and refusing.
-    Spec.it s "CR 604.2 destroying Exploration mid-turn drops the allowance back to one" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      exploration <- S.printingOf s registry "Exploration"
-      let (explorationId, board) = S.addPermanent exploration S.alice (Setup.emptyGame S.bothPlayers)
-          add g _ = snd (S.addHandCard mountain S.alice g)
-          withHand = List.foldl' add board [1 .. 5 :: Int]
-          ready =
-            withHand
-              { GameState.turn =
-                  (GameState.turn withHand)
-                    { TurnRegisters.phase = Phase.PrecombatMain,
-                      TurnRegisters.activePlayer = S.alice,
-                      TurnRegisters.priority = Just S.alice
-                    }
-              }
-          gone = S.runPure S.identityAnswer (CastProhibitionSpec.playEveryLand ready) (Event.destroy Settle.none Regenerability.Regenerable [explorationId])
-      Spec.assertEqWith s "two lands were played while it stood" (GameState.landsPlayed gone) (Map.singleton S.alice 2)
-      Spec.assertEqWith s "the allowance is back to one" (PlayerEffect.landPlaysAllowed (PlayerEffect.applying S.alice gone) S.alice gone) (Just 1)
-      Spec.assertEqWith s "and CR 305.2b refuses a third" (filter CastProhibitionSpec.isPlay (Action.legalActions S.alice gone)) []
 
 vedalkenOrrerySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 vedalkenOrrerySpec s registry =
@@ -142,73 +101,12 @@ vedalkenOrrerySpec s registry =
       Spec.assertBool s (not (S.castable S.alice oid board)) "not castable"
       Spec.assertBool s (not (any (S.isCastOf oid) (Action.legalActions S.alice board))) "not offered"
 
-    -- The whole card, on the board that just refused: CR 601.3b's permission is
-    -- read beside Cast.instantSpeed, so the sorcery-speed window opens for a card
-    -- that has no flash of its own.
-    Spec.it s "CR 601.3b with Vedalken Orrery it is castable on the opponent's turn" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      orrery <- S.printingOf s registry "Vedalken Orrery"
-      let (oid, _, board) = CastProhibitionSpec.flashBoard mountain piker [orrery]
-      Spec.assertBool s (S.castable S.alice oid board) "castable"
-      Spec.assertBool s (any (S.isCastOf oid) (Action.legalActions S.alice board)) "offered"
-
-    -- CR 702.8a's keyword is untouched: the card the Orrery let through never
-    -- gained flash, and nothing was written onto it.
-    Spec.it s "CR 702.8a the Piker still has no flash of its own" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      orrery <- S.printingOf s registry "Vedalken Orrery"
-      let (oid, _, board) = CastProhibitionSpec.flashBoard mountain piker [orrery]
-      Spec.assertBool s (not (Cast.instantSpeed (Projection.project oid board) (S.combinedFace piker))) "no flash on the card"
-      Spec.assertBool s (PlayerEffect.mayCastAsThoughItHadFlash (PlayerEffect.applying S.alice board) S.alice oid board) "the permission is the player's"
-
-    -- CR 604.2: the permission is gathered live off the battlefield, so removing
-    -- the Orrery shuts the window again with nothing to unwind.
-    Spec.it s "CR 604.2 with the Orrery gone the window shuts again" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      orrery <- S.printingOf s registry "Vedalken Orrery"
-      let (oid, extras, board) = CastProhibitionSpec.flashBoard mountain piker [orrery]
-          without = board {GameState.battlefield = foldr Set.delete (GameState.battlefield board) extras}
-      Spec.assertBool s (S.castable S.alice oid board) "castable with it"
-      Spec.assertBool s (not (S.castable S.alice oid without)) "not castable without it"
-
-    -- CR 305.1: playing a land is a special action and is never a cast, so a
-    -- permission about the timing of a CAST does not reach the Mountain in
-    -- alice's hand. Action.legalActions gates a land play on being the active
-    -- player, and the Orrery leaves that alone.
-    Spec.it s "CR 305.1 the land in hand is still unplayable on the opponent's turn" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      orrery <- S.printingOf s registry "Vedalken Orrery"
-      let (_, _, board) = CastProhibitionSpec.flashBoard mountain piker [orrery]
-          (_, ownTurn) = CastProhibitionSpec.flashOnOwnTurn mountain piker [orrery]
-      Spec.assertBool s (any CastProhibitionSpec.isPlay (Action.legalActions S.alice ownTurn)) "playable on her own turn"
-      Spec.assertBool s (not (any CastProhibitionSpec.isPlay (Action.legalActions S.alice board))) "not on bob's"
-
-    -- CR 109.5 / PlayerScope.Related You: the Orrery says "you", so alice's does nothing
-    -- for bob. The pair differs only in who controls it.
-    Spec.it s "CR 109.5 alice's Orrery does not widen bob's window" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      orrery <- S.printingOf s registry "Vedalken Orrery"
-      let (bobsPiker, board) = CastProhibitionSpec.orreryScopeBoard mountain piker orrery S.alice
-      Spec.assertBool s (not (S.castable S.bob bobsPiker board)) "not castable"
-
-    Spec.it s "CR 109.5 bob's own Orrery does" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      orrery <- S.printingOf s registry "Vedalken Orrery"
-      let (bobsPiker, board) = CastProhibitionSpec.orreryScopeBoard mountain piker orrery S.bob
-      Spec.assertBool s (S.castable S.bob bobsPiker board) "castable"
-
     -- CR 307.5: the reason the permission is read BESIDE Cast.instantSpeed and
     -- not inside it, nor inside Turn.sorcerySpeedWindow under it. Bonesplitter's
     -- equip ability is sorcery-speed, and the Orrery is not about abilities at
     -- all. Three boards triangulate it: the ability is genuinely offered, the
     -- opponent's turn genuinely takes it away, and the Orrery does not give it
-    -- back.
+    -- back (data/scenarios/cast-permission/cr-307-5-vedalken-orrery-*).
     Spec.it s "CR 307.5 the equip ability is offered on alice's own turn" $ do
       mountain <- S.printingOf s registry "Mountain"
       piker <- S.printingOf s registry "Goblin Piker"
@@ -223,93 +121,9 @@ vedalkenOrrerySpec s registry =
       let (equipment, board) = CastProhibitionSpec.equipBoard mountain piker bonesplitter [] S.bob
       Spec.assertBool s (not (any (CastProhibitionSpec.isActivateOf equipment) (Action.legalActions S.alice board))) "not offered"
 
-    Spec.it s "CR 307.5 Vedalken Orrery does not give it back" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      bonesplitter <- S.printingOf s registry "Bonesplitter"
-      orrery <- S.printingOf s registry "Vedalken Orrery"
-      let (equipment, board) = CastProhibitionSpec.equipBoard mountain piker bonesplitter [orrery] S.bob
-          (onOwnTurn, ownBoard) = CastProhibitionSpec.equipBoard mountain piker bonesplitter [orrery] S.alice
-      Spec.assertBool s (not (any (CastProhibitionSpec.isActivateOf equipment) (Action.legalActions S.alice board))) "still not offered"
-      Spec.assertBool s (any (CastProhibitionSpec.isActivateOf onOwnTurn) (Action.legalActions S.alice ownBoard)) "and still offered on her own turn"
-
-sigardasAidSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+sigardasAidSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 sigardasAidSpec s registry =
   Spec.describe s "SigardasAid" $ do
-    -- The control, flashBoard's: without it every refusal below would also be
-    -- true of a board where the Rollicker was unaffordable or unoffered. The
-    -- Piker on the battlefield is what bestow would enchant, and it is on every
-    -- board here, so the Aid stays the only difference.
-    Spec.it s "CR 117.1a on alice's own turn the bestow creature spell is castable already" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      rollicker <- S.printingOf s registry "Nyxborn Rollicker"
-      let (oid, board) = CastProhibitionSpec.flashOnOwnTurn mountain rollicker [piker]
-      Spec.assertBool s (S.castable S.alice oid board) "castable"
-      Spec.assertBool s (any (S.isCastOf oid) (Action.legalActions S.alice board)) "offered"
-
-    Spec.it s "CR 117.1a on the opponent's turn it is not" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      rollicker <- S.printingOf s registry "Nyxborn Rollicker"
-      let (oid, _, board) = CastProhibitionSpec.flashBoard mountain rollicker [piker]
-      Spec.assertBool s (not (S.castable S.alice oid board)) "not castable"
-      Spec.assertBool s (not (any (S.isCastOf oid) (Action.legalActions S.alice board))) "not offered"
-
-    -- CR 601.3b's SECOND SENTENCE, and rule 601.3b's own example: the Aid names
-    -- Aura spells, the card in hand is a Satyr creature card and no Aura at all,
-    -- and what carries it is the bestow choice CR 601.2b has yet to be made.
-    -- Nothing on the board says Aura until that choice is considered.
-    Spec.it s "CR 601.3b with Sigarda's Aid the bestow creature spell is castable on the opponent's turn" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      rollicker <- S.printingOf s registry "Nyxborn Rollicker"
-      aid <- S.printingOf s registry "Sigarda's Aid"
-      let (oid, _, board) = CastProhibitionSpec.flashBoard mountain rollicker [piker, aid]
-      Spec.assertBool s (any (S.isCastOf oid) (Action.legalActions S.alice board)) "offered"
-      Spec.assertBool s (S.castable S.alice oid board) "castable"
-      Spec.assertBool s (PlayerEffect.mayCastAsThoughItHadFlash (PlayerEffect.applying S.alice board) S.alice oid board) "the permission reaches it"
-
-    -- CR 601.3b's FIRST sentence still holds the line: the permission is read,
-    -- rather than the sorcery-speed window being opened for everything. The pair
-    -- differs only in which creature card is in the hand, and the Piker has no
-    -- bestow, so no choice in its proposal can make it an Aura.
-    Spec.it s "CR 601.3b a creature card with no bestow is still refused" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      aid <- S.printingOf s registry "Sigarda's Aid"
-      let (oid, _, board) = CastProhibitionSpec.flashBoard mountain piker [piker, aid]
-      Spec.assertBool s (not (any (S.isCastOf oid) (Action.legalActions S.alice board))) "not offered"
-      Spec.assertBool s (not (S.castable S.alice oid board)) "not castable"
-      Spec.assertBool s (not (PlayerEffect.mayCastAsThoughItHadFlash (PlayerEffect.applying S.alice board) S.alice oid board)) "the permission does not reach it"
-
-    -- The gameplay half, driven through the priority loop rather than by calling
-    -- Cast.castSpell: S.castAnswer takes whatever Cast action it is OFFERED, so
-    -- the two runs differ in the Aid and in nothing a test wrote by hand. Without
-    -- it alice is offered no cast at all and simply passes.
-    Spec.it s "CR 601.3b the offered cast resolves and the bestow creature enters on the opponent's turn" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      rollicker <- S.printingOf s registry "Nyxborn Rollicker"
-      aid <- S.printingOf s registry "Sigarda's Aid"
-      let (_, _, board) = CastProhibitionSpec.flashBoard mountain rollicker [piker, aid]
-          (_, _, bare) = CastProhibitionSpec.flashBoard mountain rollicker [piker]
-          play gs = S.runPure S.castAnswer gs Engine.priorityLoop
-          after = play board
-      Spec.assertEqWith s "the Rollicker is on the battlefield" (S.countOnBattlefieldByName (S.printingName rollicker) S.alice after) 1
-      Spec.assertEqWith s "bob is still the active player" (TurnRegisters.activePlayer (GameState.turn after)) S.bob
-      Spec.assertEqWith s "and without the Aid it never left her hand" (S.countOnBattlefieldByName (S.printingName rollicker) S.alice (play bare)) 0
-
-    -- CR 702.103b is what the lookahead consults and nothing else: with the
-    -- bestow card in hand and NO Aid, the window stays shut, so the choice space
-    -- is not a permission of its own.
-    Spec.it s "CR 601.3b without the Aid the bestow choice opens nothing" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      rollicker <- S.printingOf s registry "Nyxborn Rollicker"
-      let (oid, _, board) = CastProhibitionSpec.flashBoard mountain rollicker [piker]
-      Spec.assertBool s (not (PlayerEffect.mayCastAsThoughItHadFlash (PlayerEffect.applying S.alice board) S.alice oid board)) "no permission to read"
-
     -- CR 601.2b: the choice is only CONSIDERED. Nothing is stamped by asking, so
     -- the card in the hand is still a creature card and no Aura, on the very
     -- board that just let it through.
@@ -354,7 +168,7 @@ untimelyAlurenSpec s registry =
 -- its CR 601.2e re-check reaches it. Synthetic Glacial Blessing lets alice cast
 -- from her library while searching; it is bob's turn, so every window a flash
 -- permission could open is shut and only the exception lets the card through.
-searchIsUntimedSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+searchIsUntimedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 searchIsUntimedSpec s registry =
   let board land card grant = do
         lands <- S.printingOf s registry land
@@ -389,12 +203,6 @@ searchIsUntimedSpec s registry =
           gs <- board "Forest" "Protean Hydra" "Synthetic Untimely Aluren"
           Spec.assertEqWith s "the Hydra is on the stack" (length (TurnRegisters.stack (GameState.turn (castThere 2 gs)))) 1
 
-        -- The Aid names the Rollicker only bestowed, and there is no creature to
-        -- enchant; the search still offers the printed cost.
-        Spec.it s "CR 601.3 Nyxborn Rollicker is cast from the library at its printed cost beside Sigarda's Aid" $ do
-          gs <- board "Mountain" "Nyxborn Rollicker" "Sigarda's Aid"
-          Spec.assertEqWith s "the Rollicker is on the stack" (length (TurnRegisters.stack (GameState.turn (castThere 0 gs)))) 1
-
 -- ONE board for Yawgmoth's Will, built once and branched. alice has six untapped
 -- Swamps -- three for the Will's {2}{B} and three left over, so no assertion
 -- below can turn on mana -- the Will in hand, and a Sign in Blood ({B}{B}, no
@@ -426,10 +234,6 @@ willBoard swamp will signInBlood =
           }
       )
 
--- The same board with the Will cast and resolved.
-willResolved :: (Stack.HasCallStack) => ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-willResolved willId gs = S.runPure S.identityAnswer (S.runPure S.identityAnswer gs (S.cast S.alice willId)) Stack.resolveTop
-
 -- CR 601.3 / Yawgmoth's Will {2}{B} Sorcery: "Until end of turn, you may play
 -- lands and cast spells from your graveyard. If a card would be put into your
 -- graveyard from anywhere this turn, exile that card instead."
@@ -444,7 +248,7 @@ willResolved willId gs = S.runPure S.identityAnswer (S.runPure S.identityAnswer 
 -- naming the caster's own graveyard. The last case here is the play half; the
 -- unrestricted producer of that arm is Crucible of Worlds, in its own group
 -- below.
-yawgmothsWillSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+yawgmothsWillSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 yawgmothsWillSpec s registry =
   let board = do
         swamp <- S.printingOf s registry "Swamp"
@@ -459,20 +263,6 @@ yawgmothsWillSpec s registry =
           Spec.assertBool s (S.castable S.alice willId gs) "the Will itself is castable"
           Spec.assertBool s (not (S.castable S.alice hers gs)) "but the card in the graveyard is not"
           Spec.assertBool s (not (any (S.isCastOf hers) (Action.legalActions S.alice gs))) "and not offered"
-
-        -- The whole card, end to end: graveyard -> stack -> EXILE. The exile is
-        -- the second sentence, and the card would be back in the graveyard
-        -- without it.
-        Spec.it s "CR 601.3 with the Will resolved the graveyard card is cast, resolves and is exiled" $ do
-          (willId, hers, _, gs) <- board
-          let after = willResolved willId gs
-          Spec.assertBool s (S.castable S.alice hers after) "castable from the graveyard"
-          Spec.assertBool s (any (S.isCastOf hers) (Action.legalActions S.alice after)) "and offered"
-          let cast = S.runPure S.identityAnswer after (S.cast S.alice hers)
-              resolved = S.runPure S.identityAnswer cast Stack.resolveTop
-          Spec.assertEqWith s "it drew and cost 2 life" (S.lifeOf S.alice resolved) (Just 18)
-          Spec.assertEqWith s "it is not back in the graveyard" (Game.zoneMembers Zone.Graveyard S.alice resolved) []
-          Spec.assertEqWith s "it was exiled instead, beside the Will" (length (Game.zoneMembers Zone.Exile S.alice resolved)) 2
 
 -- THREE SEATS, each with a Mountain in hand and a Swamp in their own graveyard,
 -- and `present` says whether alice also controls a Crucible of Worlds. It is
@@ -619,20 +409,6 @@ crucibleSpec s registry =
           Spec.assertBool s (elem (Zone.Graveyard, S.alice) (PlayerEffect.playLandPiles (PlayerEffect.applying S.alice played) S.alice played)) "though the permission is still standing"
           Spec.assertBool s (notElem (Action.Type.Play hers Nothing) (Action.legalActions S.alice played)) "so the Swamp is refused by the count"
 
-        -- CR 305.1's window. The same board one phase earlier: a grant that
-        -- widened the zone must not widen the moment.
-        Spec.it s "CR 305.1 the grant does not open the sorcery-speed window" $ do
-          (hers, _, _, _, _, _, with) <- board True
-          let upkeep =
-                with
-                  { GameState.turn =
-                      (GameState.turn with)
-                        { TurnRegisters.phase = Phase.Beginning BeginningStep.Upkeep
-                        }
-                  }
-          Spec.assertEqWith s "no land play is offered in her upkeep" (filter CastProhibitionSpec.isPlay (Action.legalActions S.alice upkeep)) []
-          Spec.assertBool s (notElem (Action.Type.Play hers Nothing) (Action.legalActions S.alice upkeep)) "the graveyard Swamp included"
-
 -- Cast ONE named object and pass at every other prompt -- playOnly above for a
 -- cast. Pinned to an id rather than to "whichever cast is offered", so a board
 -- that stopped offering it passes rather than repairing the case with some other
@@ -737,21 +513,6 @@ garruksHordeSpec s registry =
           Spec.assertBool s (not (S.castable S.alice herDeep gs)) "nor castable"
           Spec.assertBool s (PlayerEffect.mayCastFrom S.alice Zone.Library herDeep gs) "so the refusal is not the permission's own filter"
           Spec.assertBool s (any (S.isCastOf herTop) (Action.legalActions S.alice gs)) "while the card above it is offered"
-
-        -- CR 601.3's OTHER limb, on the new road: a permission widens the zone
-        -- and a prohibition still closes it. Grafdigger's Cage is the pair's
-        -- second permanent, under BOB, so the refusal is its PlayerScope.Related AnyPlayer
-        -- rather than anything about who controls the Horde. Parun.CastSpec's
-        -- Grafdigger's Cage group proves the same disjunct on the mid-search road.
-        Spec.it s "CR 601.3 a prohibition still closes the zone the permission opened" $ do
-          cage <- S.printingOf s registry "Grafdigger's Cage"
-          (herTop, _, _, _, herHand, gs) <- board "Llanowar Elves" True
-          let caged = snd (S.addPermanent cage S.bob gs)
-          Spec.assertBool s (not (any (S.isCastOf herTop) (Action.legalActions S.alice caged))) "the top card is not offered with the Cage out"
-          Spec.assertBool s (not (S.castable S.alice herTop caged)) "nor castable"
-          Spec.assertBool s (PlayerEffect.mayCastFrom S.alice Zone.Library herTop caged) "so the refusal is the prohibition, not the permission"
-          Spec.assertBool s (any (S.isCastOf herTop) (Action.legalActions S.alice gs)) "and the same cast is offered on the same board without it"
-          Spec.assertBool s (any (S.isCastOf herHand) (Action.legalActions S.alice caged)) "while the hand the sentence does not name is untouched"
 
         -- CR 109.5 at three seats. Each opponent is asked in their OWN main
         -- phase, so CR 307.1's window is open and the refusal is the scope.
@@ -871,47 +632,19 @@ futureSightSpec s registry =
           Spec.assertBool s (elem (Action.Type.Play herTop Nothing) (Action.legalActions S.alice with)) "while the card above it is"
           Spec.assertBool s (elem (Zone.Library, S.alice) (PlayerEffect.playLandPiles (PlayerEffect.applying S.alice with) S.alice with)) "so the refusal is not the permission, which names her library"
 
-        -- CR 109.5 at three seats. Each opponent is asked in their OWN main
-        -- phase, so CR 305.1's window is open and the refusal is the scope. A
-        -- library is one player's (CR 400.1), so the seat that HOLDS the
-        -- permission cannot reach anybody else's top card either.
-        Spec.it s "CR 109.5 the You scope reaches neither opponent's library" $ do
-          (_, _, hisTop, theirTop, _, with) <- board True
-          let bobsTurn =
-                with
-                  { GameState.turn =
-                      (GameState.turn with)
-                        { TurnRegisters.activePlayer = S.bob,
-                          TurnRegisters.priority = Just S.bob
-                        }
-                  }
-              carolsTurn =
-                with
-                  { GameState.turn =
-                      (GameState.turn with)
-                        { TurnRegisters.activePlayer = S.carol,
-                          TurnRegisters.priority = Just S.carol
-                        }
-                  }
-          Spec.assertBool s (notElem (Action.Type.Play hisTop Nothing) (Action.legalActions S.bob bobsTurn)) "bob is not offered his own top card"
-          Spec.assertBool s (notElem (Action.Type.Play theirTop Nothing) (Action.legalActions S.carol carolsTurn)) "nor carol hers"
-          Spec.assertBool s (notElem (Action.Type.Play hisTop Nothing) (Action.legalActions S.alice with)) "and alice cannot play bob's top card"
-          Spec.assertBool s (notElem (Zone.Library, S.bob) (PlayerEffect.playLandPiles (PlayerEffect.applying S.alice with) S.alice with)) "her permission names her own library alone"
-
         -- The CAST half of the same sentence, which Future Sight states
         -- unrestricted where Garruk's Horde above narrows it to creature spells.
-        -- A Llanowar Elves put on top of the same library, on the pair of boards
-        -- the rest of this group uses, so the offer is the enchantment's.
-        Spec.it s "CR 601.3 the same sentence's cast half reaches the top card" $ do
+        -- The offer itself is proved by data/scenarios/cast-permission's
+        -- "CR 601.3 the same sentence's cast half reaches the top card" and its
+        -- control; what a scenario cannot see is below. #10761: castableSpells
+        -- rules the card out unprojected there (Cast.unpermittedRowGated), and
+        -- only there, a unit call on the row gate with no check kind of its own.
+        Spec.it s "CR 601.3 only without Future Sight the top card is ruled out unprojected" $ do
           elves <- S.printingOf s registry "Llanowar Elves"
           (_, _, _, _, _, with) <- board True
           (_, _, _, _, _, without) <- board False
           let (withTop, withElves) = S.addLibraryCard elves S.alice with
               (withoutTop, withoutElves) = S.addLibraryCard elves S.alice without
-          Spec.assertBool s (any (S.isCastOf withTop) (Action.legalActions S.alice withElves)) "the top card is offered as a cast"
-          Spec.assertBool s (not (any (S.isCastOf withoutTop) (Action.legalActions S.alice withoutElves))) "and is not offered on the board without Future Sight"
-          -- #10761: castableSpells rules the card out unprojected there
-          -- (Cast.unpermittedRowGated), and only there.
           Spec.assertEqWith s "without it the top card is ruled out unprojected" (Cast.unpermittedRowGated (PlayerEffect.printedRows withoutElves) S.alice withoutElves withoutTop) True
           Spec.assertEqWith s "with it the top card is left to castable" (Cast.unpermittedRowGated (PlayerEffect.printedRows withElves) S.alice withElves withTop) False
 
@@ -1001,27 +734,6 @@ johannSpec s registry =
           (top, _, bare) <- board Nothing
           Spec.assertBool s (not (any (S.isCastOf top) (Action.legalActions S.alice bare))) "the top card is not offered"
           Spec.assertBool s (not (PlayerEffect.mayCastFrom S.alice Zone.Library top bare)) "and the typed question says no"
-
--- Spider-Punk {1}{R} Legendary Creature -- Spider Human Hero 2/1 (Marvel's
--- Spider-Man, 92), "Spells and abilities can't be countered". Its counter runs
--- are in data/scenarios/cast-permission.
---
--- All four of the card's printed clauses are in its file now, and only this one
--- is read here: nothing on this board prevents damage, no other Spider enters,
--- and S.addPermanent inserts Spider-Punk into the battlefield directly rather
--- than raising an entry event, so CR 702.136a's riot has no CR 614.1c
--- replacement to be. CR 615.12's clause is proved in Parun.ReplacementSpec's
--- "Spider-Punk (CR 615.12)" group instead, where a Mending Hands shield gives it
--- something to defeat.
-spiderPunkSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-spiderPunkSpec s registry =
-  Spec.describe s "SpiderPunk" $ do
-    -- CR 113.6g's carrier is untouched, which is what keeps the two apart:
-    -- Spider-Punk's OWN card says nothing about being countered, and the
-    -- protection it hands out comes from the CR 613.11 axis alone.
-    Spec.it s "CR 113.6g Spider-Punk's own card field is Counterable" $ do
-      punk <- S.printingOf s registry "Spider-Punk"
-      Spec.assertEqWith s "the card field" (Face.counterability (S.combinedFace punk)) Counterability.Counterable
 
 -- Jared Carthalion, True Heir {R}{G}{W} Legendary Creature -- Human Warrior 3/3
 -- (Commander Legends, 281): "When Jared Carthalion enters, target opponent
@@ -1205,38 +917,6 @@ askedOf pid gs =
 voidWinnowerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 voidWinnowerSpec s registry =
   Spec.describe s "VoidWinnower" $ do
-    -- CR 601.3a's quality-bearing prohibition on the axis a NAME cannot answer:
-    -- the two cards refused and allowed here are told apart by their mana value
-    -- and by nothing else.
-    Spec.it s "CR 601.3a an opponent's even spell is refused and their odd one is not" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      bolt <- S.printingOf s registry "Lightning Bolt"
-      disaster <- S.printingOf s registry "Molten Disaster"
-      winnower <- S.printingOf s registry "Void Winnower"
-      let (alicesPiker, bobsPiker, bobsBolt, _, board) = voidWinnowerBoard mountain piker bolt disaster [winnower]
-          (_, barePiker, _, _, bare) = voidWinnowerBoard mountain piker bolt disaster []
-      Spec.assertBool s (not (any (S.isCastOf bobsPiker) (askedOf S.bob board))) "the mana value 2 spell is refused"
-      Spec.assertBool s (any (S.isCastOf bobsBolt) (askedOf S.bob board)) "the mana value 1 spell, off the same lands, is not"
-      Spec.assertBool s (any (S.isCastOf alicesPiker) (askedOf S.alice board)) "and the Winnower's own controller may cast that same card"
-      Spec.assertBool s (any (S.isCastOf barePiker) (askedOf S.bob bare)) "the pair: with the Winnower gone bob's Piker is castable"
-
-    -- CR 601.3a's LOOKAHEAD, and the pair is the whole case: both spells have a
-    -- mana value of 2 in bob's hand (CR 202.3e), both are refused by a reading
-    -- that stops at the board, and the {X} one is offered anyway because a choice
-    -- bob has not yet made could take it out of the prohibited class.
-    Spec.it s "CR 601.3a an {X} spell with an even mana value in hand may still be begun" $ do
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      bolt <- S.printingOf s registry "Lightning Bolt"
-      disaster <- S.printingOf s registry "Molten Disaster"
-      winnower <- S.printingOf s registry "Void Winnower"
-      let (_, bobsPiker, _, bobsDisaster, board) = voidWinnowerBoard mountain piker bolt disaster [winnower]
-      Spec.assertBool s (PlayerEffect.matchesObjectFrom (PlayerEffect.liveSource Nothing) (Filter.Type.ManaValueParity (ParityOperand.Printed Parity.Even)) bobsPiker board) "the fixed spell's mana value is even"
-      Spec.assertBool s (PlayerEffect.matchesObjectFrom (PlayerEffect.liveSource Nothing) (Filter.Type.ManaValueParity (ParityOperand.Printed Parity.Even)) bobsDisaster board) "and so is the {X} spell's, while it sits in hand"
-      Spec.assertBool s (not (any (S.isCastOf bobsPiker) (askedOf S.bob board))) "the fixed one is refused"
-      Spec.assertBool s (any (S.isCastOf bobsDisaster) (askedOf S.bob board)) "and the {X} one is offered"
-
     -- The search's REACH, which no card in the pool pins: Void Winnower's own
     -- criterion is answered at the second sample, so a lookahead that only ever
     -- looked one step would pass every case above. A threshold criterion is the
@@ -1268,224 +948,6 @@ voidWinnowerSpec s registry =
           (board, giantId) = S.handOne giant withAssembler
       Spec.assertBool s (not (PlayerEffect.choiceCouldApply (PlayerEffect.liveSource Nothing) Filter.Type.IsPrototyped giantId board)) "Hill Giant has no prototype to cast it with"
       Spec.assertBool s (PlayerEffect.choiceCouldApply (PlayerEffect.liveSource Nothing) Filter.Type.IsPrototyped assemblerId board) "while the Assembler beside it does"
-
--- CR 601.2f / 602.2b: the MANA half of a cost increase, at the activation
--- moment. Oppressive Rays -- "{W} Enchantment -- Aura. Enchant creature.
--- Enchanted creature can't attack or block unless its controller pays {3}.
--- Activated abilities of enchanted creature cost {3} more to activate" (checked
--- against Scryfall) -- is the pool's producer, and its third line is what these
--- cases are about; the other two are Parun.CombatEffectSpec's.
---
--- CR 303.4b is half the point of the group. The criterion is
--- Filter.IsHostOfSource and nothing else, so the tax reaches exactly the object
--- the Aura is attached to -- which the engine can only answer because
--- Parun.Engine.PlayerEffect.matchesObjectFrom is handed the row's own source. It
--- was handed Nothing until then (see #1242), and every case below would have
--- passed the WRONG WAY: the atom would have been vacuously False and the taxed
--- Brothers would have activated for its printed cost.
---
--- TWO Brothers of Fire and not one, which is what separates the three readings a
--- single-creature board cannot tell apart -- the tax reached this object, the tax
--- reached everything, the tax reached nothing. They are the same card, so the
--- Aura is the only difference between them.
---
--- Brothers of Fire is "{1}{R}{R}, {T}: Brothers of Fire deals 1 damage to any
--- target. Brothers of Fire deals 1 damage to you", so the printed activation is
--- three mana and the taxed one is six. THREE Mountains is the discriminating
--- board: it is exactly the printed cost and one short of half the taxed one.
-oppressiveRaysBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Int -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-oppressiveRaysBoard rays brothers mountain n =
-  let (taxed, g1) = S.addPermanent brothers S.alice (S.landsInPlay mountain n)
-      (untaxed, g2) = S.addPermanent brothers S.alice g1
-      (aura, g3) = S.addPermanent rays S.alice g2
-   in ( taxed,
-        untaxed,
-        (S.attach aura taxed g3)
-          { GameState.turn =
-              (GameState.turn (S.attach aura taxed g3))
-                { TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
-oppressiveRaysSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-oppressiveRaysSpec s registry =
-  Spec.describe s "OppressiveRays" $ do
-    -- CR 118.3's offer gate, reached at an activation by CR 602.2b, asked of both
-    -- creatures on ONE board: three Mountains pay the printed {1}{R}{R} and
-    -- cannot pay the taxed {4}{R}{R}, so the two answers are the whole of the
-    -- criterion.
-    Spec.it s "CR 601.2f the enchanted creature's activation is off the menu at its printed cost" $ do
-      rays <- S.printingOf s registry "Oppressive Rays"
-      brothers <- S.printingOf s registry "Brothers of Fire"
-      mountain <- S.printingOf s registry "Mountain"
-      let (taxed, untaxed, gs) = oppressiveRaysBoard rays brothers mountain 3
-          offers = Action.legalActions S.alice gs
-      Spec.assertEqWith s "CR 303.4b three Mountains cannot pay the enchanted creature's {4}{R}{R}" (length (activationsOf taxed offers)) 0
-      Spec.assertEqWith s "CR 303.4b and the identical creature beside it, unenchanted, activates off the same three" (length (activationsOf untaxed offers)) 1
-
-    -- The other side of the same pair: SIX Mountains pay the taxed cost, so the
-    -- refusal above is the {3} and not a "never".
-    Spec.it s "CR 601.2f six Mountains do pay it, so the tax is {3} and not a prohibition" $ do
-      rays <- S.printingOf s registry "Oppressive Rays"
-      brothers <- S.printingOf s registry "Brothers of Fire"
-      mountain <- S.printingOf s registry "Mountain"
-      let (taxed, untaxed, gs) = oppressiveRaysBoard rays brothers mountain 6
-          offers = Action.legalActions S.alice gs
-      Spec.assertEqWith s "the enchanted creature is offered once the mana is there" (length (activationsOf taxed offers)) 1
-      Spec.assertEqWith s "and the unenchanted one still is" (length (activationsOf untaxed offers)) 1
-
-    -- The PAYMENT, which the offer cases cannot reach: CR 601.2f's total is what
-    -- Parun.Engine.Cost charges, and a gate that read the taxed total while the
-    -- payment read the printed one would pass both cases above. Six Mountains on
-    -- both runs, so the tapped count is the only difference.
-    Spec.it s "CR 601.2h the payment charges the taxed total, not the printed one" $ do
-      rays <- S.printingOf s registry "Oppressive Rays"
-      brothers <- S.printingOf s registry "Brothers of Fire"
-      mountain <- S.printingOf s registry "Mountain"
-      let (taxed, untaxed, gs) = oppressiveRaysBoard rays brothers mountain 6
-          activate oid = case Activatable.abilitiesFor oid gs of
-            [ability] -> Just (S.runPure S.identityAnswer gs (Activate.activateAbility S.alice oid ability))
-            _ -> Nothing
-      case (activate taxed, activate untaxed) of
-        (Just afterTaxed, Just afterUntaxed) -> do
-          Spec.assertEqWith s "CR 601.2f the enchanted creature's {1}{R}{R} came to six mana" (S.tappedCount S.alice afterTaxed) 6
-          Spec.assertEqWith s "and the unenchanted one's, off the same six Mountains, came to three" (S.tappedCount S.alice afterUntaxed) 3
-          Spec.assertEqWith s "both activations reached the stack" (length (TurnRegisters.stack (GameState.turn afterTaxed)) + length (TurnRegisters.stack (GameState.turn afterUntaxed))) 2
-        _ -> Spec.assertFailure s "expected exactly one activated ability on each Brothers of Fire"
-
--- The activations offered for ONE source, so a board carrying two activatable
--- permanents can say which of them was offered.
-activationsOf :: ObjectId.ObjectId -> [Action.Type.Action] -> [Action.Type.Action]
-activationsOf oid =
-  let isIt a = case a of
-        Action.Type.Activate o _ -> o == oid
-        _ -> False
-   in filter isIt
-
--- alice has one untapped Plains and `warning`, `secondCard` in hand, in her
--- own precombat main phase with an empty stack -- plus a second Plains ON TOP
--- OF HER LIBRARY, CR 104.3c's own trap: Scout's Warning's second clause is
--- "draw a card", and a fixture that never stocks the library decks her before
--- any assertion below runs.
-scoutsWarningBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-scoutsWarningBoard plains warning secondCard =
-  let base = S.landsInPlay plains 1
-      (_, withLibrary) = S.addLibraryCard plains S.alice base
-      (warningId, g1) = S.addHandCard warning S.alice withLibrary
-      (secondId, g2) = S.addHandCard secondCard S.alice g1
-   in ( warningId,
-        secondId,
-        g2
-          { GameState.turn =
-              (GameState.turn g2)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- scoutsWarningBoard, with `warning` already cast and resolved through the
--- REAL priority loop -- CR 601.2a's move and Parun.Engine.Expiry.arm's
--- Duration.UntilUsed -> Expiry.WhenUsed both run, so the stored grant this
--- proves is the card's own resolution and not a hand-built stand-in.
-scoutsWarningResolved :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
-scoutsWarningResolved plains warning secondCard =
-  let (warningId, secondId, before) = scoutsWarningBoard plains warning secondCard
-      resolveAll gs = S.runPure S.identityAnswer gs Engine.priorityLoop
-   in (secondId, resolveAll (S.runPure S.identityAnswer before (S.cast S.alice warningId)))
-
--- CR 116.2a's window forced shut without touching whose turn it is (CR
--- 305.3's own axis, left alone either way) -- Parun.CastSpec's own busy-stack
--- trick: a nonempty stack fails Turn.sorcerySpeedWindow's empty-stack conjunct
--- and nothing else.
-busyStack :: GameState.GameState -> GameState.GameState
-busyStack gs =
-  gs
-    { GameState.turn =
-        (GameState.turn gs)
-          { TurnRegisters.stack = [ObjectId.MkObjectId 999]
-          }
-    }
-
--- Scout's Warning {W} Instant: "The next creature card you play this turn can
--- be played as though it had flash. Draw a card." Dryad Arbor is a creature
--- LAND, so its play is what #1938 says parun's cast-only permission could not
--- reach; Mountain beside it is a land the grant's HasCardType Creature
--- criterion refuses, and Goblin Piker is an ordinary creature SPELL, proving
--- CR 601.1a's other half -- casting is playing too.
-scoutsWarningSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-scoutsWarningSpec s registry =
-  Spec.describe s "ScoutsWarning" $ do
-    -- The control: outside the sorcery-speed window with no grant in force,
-    -- Dryad Arbor is not offered.
-    Spec.it s "CR 116.2a Dryad Arbor is not offered with the stack busy and no grant" $ do
-      plains <- S.printingOf s registry "Plains"
-      warning <- S.printingOf s registry "Scout's Warning"
-      dryadArbor <- S.printingOf s registry "Dryad Arbor"
-      let (_, arborId, board) = scoutsWarningBoard plains warning dryadArbor
-      Spec.assertBool s (not (any (playing arborId) (Action.legalActions S.alice (busyStack board)))) "not offered"
-
-    -- WotC's own Scout's Warning / Quicken ruling: "until the turn ends or
-    -- until you cast [play] a creature card ... even if you [cast/play] it at
-    -- a time you normally could" -- so playing Dryad Arbor through the REAL
-    -- dispatch (Parun.Engine.Engine's Action.Type.Play arm) consumes the grant,
-    -- not just the sorcery-speed clock (#3008).
-    Spec.it s "CR 611.2a playing Dryad Arbor consumes the grant" $ do
-      plains <- S.printingOf s registry "Plains"
-      warning <- S.printingOf s registry "Scout's Warning"
-      dryadArbor <- S.printingOf s registry "Dryad Arbor"
-      let (_, resolved) = scoutsWarningResolved plains warning dryadArbor
-          played = S.runPure S.playLandAnswer resolved Engine.priorityLoop
-      Spec.assertEqWith s "the grant is gone" (StoredEffects.playerEffects (GameState.stored played)) []
-
-    -- The Filter side of that consumption: Mountain is a land and nothing
-    -- else, so it does not match the grant's HasCardType Creature criterion
-    -- and playing it leaves the grant standing -- consumption reads the
-    -- criterion rather than firing on any play at all.
-    Spec.it s "CR 611.2a playing a non-creature land does not consume it" $ do
-      plains <- S.printingOf s registry "Plains"
-      warning <- S.printingOf s registry "Scout's Warning"
-      mountain <- S.printingOf s registry "Mountain"
-      let (_, resolved) = scoutsWarningResolved plains warning mountain
-          played = S.runPure S.playLandAnswer resolved Engine.priorityLoop
-      Spec.assertEqWith s "the grant survives" (length (StoredEffects.playerEffects (GameState.stored played))) 1
-
-    -- CR 601.3's door into a cast, not Parun.Engine.Engine's: Panglacial Wurm
-    -- cast during a search goes through Cast.castWhileSearching, and the grant
-    -- is spent there exactly as it is by an ordinary cast -- the spend lives in
-    -- Cast.castSpellWith, the one funnel every door reaches.
-    Spec.it s "CR 601.3 a cast made while searching spends the grant" $ do
-      forest <- S.printingOf s registry "Forest"
-      plains <- S.printingOf s registry "Plains"
-      warning <- S.printingOf s registry "Scout's Warning"
-      panglacialWurm <- S.printingOf s registry "Panglacial Wurm"
-      let base = S.landsFor plains S.alice 1 (S.landsInPlay forest 7)
-          -- The Wurm first and the Plains on top of it: Scout's Warning's second
-          -- clause draws the top card (CR 104.3c's trap in scoutsWarningBoard),
-          -- and the Wurm has to still be in the library for the search to offer.
-          (_, withWurm) = S.addLibraryCard panglacialWurm S.alice base
-          (_, withDraw) = S.addLibraryCard plains S.alice withWurm
-          (warningId, g1) = S.addHandCard warning S.alice withDraw
-          before =
-            g1
-              { GameState.turn =
-                  (GameState.turn g1)
-                    { TurnRegisters.phase = Phase.PrecombatMain,
-                      TurnRegisters.activePlayer = S.alice,
-                      TurnRegisters.priority = Just S.alice
-                    }
-              }
-          resolved = S.runPure S.identityAnswer (S.runPure S.identityAnswer before (S.cast S.alice warningId)) Engine.priorityLoop
-          castFirst :: Prompt.Prompt r -> r
-          castFirst p = case p of
-            Prompt.CastWhileSearching _ _ options -> Maybe.listToMaybe options
-            _ -> S.identityAnswer p
-          after = S.runPure castFirst resolved (Cast.castWhileSearching Nothing S.manaPerformer S.alice)
-      Spec.assertEqWith s "CR 611.2a the grant is spent by the search's own cast" (StoredEffects.playerEffects (GameState.stored after)) []
-      Spec.assertEqWith s "the grant stood before it" (length (StoredEffects.playerEffects (GameState.stored resolved))) 1
-      Spec.assertEqWith s "and the Wurm really was cast" (length (TurnRegisters.stack (GameState.turn after))) 1
 
 -- The first action any of `wanted` admits, in the order `wanted` lists them, or
 -- a pass -- castAnyOf above widened to a land play.
@@ -1643,7 +1105,6 @@ serraParagonSpec s registry =
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.PlayerEffect" $ do
-  extraLandDropsSpec s registry
   vedalkenOrrerySpec s registry
   sigardasAidSpec s registry
   untimelyAlurenSpec s registry
@@ -1655,10 +1116,7 @@ spec s registry = Spec.describe s "Parun.Engine.PlayerEffect" $ do
   johannSpec s registry
   serraParagonSpec s registry
   voidWinnowerSpec s registry
-  spiderPunkSpec s registry
   jaredSpec s registry
-  oppressiveRaysSpec s registry
-  scoutsWarningSpec s registry
   dawnhandSpec s registry
   uriangerSpec s registry
 
@@ -1691,12 +1149,6 @@ dawnhandSpec s registry =
       Spec.assertBool s (not (any (S.isCastOf short) (Action.legalActions S.alice shortBoard))) "the linked Cheetah is not offered with two counters"
       (enough, _, _, _, _, _, gs) <- dawnhandBoard s registry 1 S.alice
       Spec.assertBool s (any (S.isCastOf enough) (Action.legalActions S.alice gs)) "and is with three"
-    -- The Cheetah's flash makes the turn observable: the same card in her hand is
-    -- offered on bob's turn.
-    Spec.it s "CR 611.3a on bob's turn the permission does not apply" $ do
-      (linked, _, _, inHand, _, _, gs) <- dawnhandBoard s registry 2 S.bob
-      Spec.assertBool s (not (any (S.isCastOf linked) (Action.legalActions S.alice gs))) "the linked Cheetah is not offered on bob's turn"
-      Spec.assertBool s (any (S.isCastOf inHand) (Action.legalActions S.alice gs)) "though the Cheetah in her hand is"
 
 -- CR 122.1b's vigilance counter.
 dawnhandVigilance :: CounterKind.CounterKind Keyword.Keyword
@@ -1841,18 +1293,6 @@ uriangerSpec s registry =
           racers = filter (\oid -> Projection.namesOf oid cast == Set.singleton racer) (Game.zoneMembers Zone.Battlefield S.alice cast)
       Spec.assertEqWith s "CR 702.162a cast converted from exile, it arrives as Ratchet, Rescue Racer" (length racers) 1
       Spec.assertBool s (elem racer offeredNames) "and the converted face is offered there"
-
-    -- CR 406.3a / 734.1: one Mountain cannot pay the {1}{R} Play Arcanum leaves
-    -- of Hill Giant's {3}{R}, so the cast from exile is reversed; the turn face
-    -- up came before the announcement and stays
-    -- (docs/decisions/whether-a-reversed-cast-turns-a-face-down-card-back-down.md).
-    Spec.it s "CR 406.3a / 734.1 a reversed cast leaves the card Urianger exiled face down face up" $ do
-      (exiledGiant, _, gs) <- uriangerPlayBoard s registry "Hill Giant" 1
-      let faceDown board = fmap Object.exiledFaceDown (Game.lookupObject exiledGiant board)
-          after = S.runPure exilingAnswer gs (Cast.castSpell S.manaPerformer S.alice exiledGiant (CardName.MkCardName (Text.pack "Hill Giant")) Facing.FaceUp)
-      Spec.assertEqWith s "the reversed cast leaves the Hill Giant face up in exile" (faceDown after) (Just False)
-      Spec.assertBool s (Set.member exiledGiant (GameState.exile after)) "the cast was reversed: the Hill Giant is still in exile"
-      Spec.assertEqWith s "and it was exiled face down" (faceDown gs) (Just True)
 
 -- Urianger's play board: alice's Urianger and `mountains` Mountains, one copy
 -- of `name` on top of her library and another in her hand, Draw Arcanum run

@@ -9,15 +9,11 @@
 -- Parun.Engine.Cost.costsFor, Parun.Engine.Event.Move.changeZoneFaceDown and
 -- Parun.Engine.Stack -- rule 708 as far as morph reaches it, plus CR 708.3's
 -- other producer, the EntryRiders.faceDown rider Event.changeZoneEntering reads.
--- Also Parun.Engine.Attach.turnUpHosts, since CR 303.4k's attachment choice is
--- made WHILE a permanent is being turned face up (CR 708.11) and nowhere else.
 --
--- FOUR morph cards carry the CAST and TURN-FACE-UP halves of rule 708, one per
--- part of them this file reaches, another carries the TURN-FACE-DOWN half,
--- Cyber Conversion carries the half where the effect LISTS characteristics of
--- its own, Defenestrated Phantom carries the half where a RULE does, Aven
--- Farseer -- which has no morph ability at all -- is the WATCHER of rule 708.7's
--- other written form, and Soul Summons reaches rule 708 without a cast at all.
+-- Most of rule 708's gameplay cases are scenarios in data/scenarios/face-down;
+-- what stays here is what a scenario cannot express (a unit call on a type, or
+-- a state no card reaches). Defenestrated Phantom carries the half where a RULE
+-- lists characteristics, and Soul Summons reaches rule 708 without a cast at all.
 -- Manifest is no longer Soul Summons' alone: Cloudform manifests too, and
 -- Parun.AuraSpec's GrantedEnchant group is where that one is proved. Manifest
 -- Dread is the third, and the one that reaches CR 701.62 -- manifest of a card
@@ -29,33 +25,6 @@
 -- rule's 2/2, two subtypes against none, a keyword against none, a name against
 -- none, and a mana value of 6 against CR 202.3a's 0. A 2/2 morph creature would
 -- leave the headline assertion passing whether the substitution happened or not.
---
--- Misthoof Kirin is MEGAMORPH's card. {2}{W} Creature -- Kirin 2/1, "Flying,
--- vigilance / Megamorph {1}{W}". Chosen for its P/T and against every 1/1
--- megamorph creature in the pool: 1/1 plus CR 702.37b's counter is 2/2, which is
--- CR 708.2a's face-down printing exactly, so such a card could not tell a
--- counter that landed from one that did not. Misthoof Kirin ends a 3/2, which is
--- neither the face-down 2/2 nor the printed 2/1 -- and differs from the printed
--- pair on BOTH axes, so no single stale read produces it.
---
--- Gift of Doom is CR 303.4k's card, and the rule's ONLY printing: {4}{B}
--- Enchantment - Aura, "Enchant creature / Enchanted creature has deathtouch and
--- indestructible. / Morph-Sacrifice another creature. / As this Aura is turned
--- face up, you may attach it to a creature." It is the only card in Magic that
--- is both an Aura and a morph, which is what makes it the only card that can
--- reach a rule about what an Aura being turned face up attaches to. Its morph
--- cost is a SACRIFICE rather than mana, which the group below leans on twice:
--- it removes a creature from the board between the offer and the choice, and CR
--- 708.2a's face-down 2/2 makes the Aura itself a candidate for its own "another
--- creature" unless the cost's Filter is framed.
---
--- Skirk Marauder is the SELF-SCOPED trigger's card -- rule 708.7's first written
--- form, the one whose bearer is the permanent that turns over.
--- {1}{R} Creature -- Goblin 2/1, "Morph {2}{R} / When this creature is turned
--- face up, it deals 2 damage to any target." Three different 2s meet on it --
--- the damage, CR 708.2a's face-down 2/2 and the printed 2 power -- so the damage
--- is asserted as a LIFE-TOTAL DELTA on the chosen target and never as a board
--- fact, which is the one reading none of the others can fake.
 --
 -- Break Open is the FILTER's card, and reaches rule 708 from the outside: it
 -- turns nothing over itself that Showstopping Surprise above does not, but its
@@ -69,38 +38,6 @@
 -- candidate at a time; the Whisperer asks it of every permanent on the
 -- battlefield and turns the tally into a number, which is the read
 -- Parun.Engine.Count answers and no target slot reaches.
---
--- Aven Farseer is the WATCHER's card, and the only printing rule 708.7's second
--- written form needs. {1}{W} Creature -- Bird Soldier 1/1, "Flying / Whenever a
--- permanent is turned face up, put a +1/+1 counter on this creature." It bears
--- no morph ability, so it can never be the permanent that turns over: the bearer
--- and the event's subject are two different objects by construction, which is
--- the whole content of this form. Ainok Tracker is what turns over in front of
--- it, chosen over Skirk Marauder (which carries a turned-face-up trigger of its
--- own, so the two conditions could not be told apart) and over Misthoof Kirin
--- (whose megamorph puts a SECOND +1/+1 counter on the board, on the permanent
--- the assertions have to prove the Farseer's counter did NOT land on).
---
--- Backslide is the TURN-FACE-DOWN half's card, and the Tracker is its victim
--- again for the same reason. {1}{U} Instant, "Turn target creature with a morph
--- ability face down. / Cycling {U}" -- CR 702.37e's keyword FAMILY on the
--- targeting side, which is what Goblin Piker (2/1, no keywords) is on the board
--- to prove: it is a creature in the same pool and only the family filter keeps
--- Backslide off it.
---
--- Weaver of Lies is the GROUP form's card, and the only one here whose single
--- slot names more than one permanent. {5}{U}{U} Creature -- Beast 4/4, "Morph
--- {4}{U} / When this creature is turned face up, turn any number of target
--- creatures with morph abilities other than this creature face down."
--- Transcribed whole. Backslide's family filter with CR 601.2c's unbounded count
--- on top and "other than this creature" beside it, which is why it can say what
--- Backslide's one slot cannot -- and it says the exclusion about ITSELF, a
--- face-up morph creature by the time its own trigger goes on the stack (CR
--- 708.7). Putrid Raptor (4/4, morph, no abilities to confound anything) is the
--- third candidate the board offers and the announcement leaves alone; Brine
--- Elemental (5/4) is the second victim, its own trigger being a turned-face-UP
--- one that turning it face DOWN cannot fire. Its cases are
--- data/scenarios/face-down's.
 --
 -- Defenestrated Phantom is DISGUISE's card, and the reason the disguise group
 -- below says the rest: {4}{W}{W} Creature -- Spirit 4/3, "Flying / Disguise
@@ -134,7 +71,6 @@
 module Parun.FaceDownSpec where
 
 import qualified Control.Monad as Monad
-import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
@@ -143,13 +79,10 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
-import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Cast as Cast
-import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Move as Event
@@ -158,70 +91,47 @@ import qualified Parun.Engine.FaceDown as FaceDown
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
-import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
-import qualified Parun.Engine.Target as Target
-import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
-import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Action as Action.Type
 import qualified Parun.Types.CandidateCost as CandidateCost
-import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost
-import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Departure as Departure.Type
-import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.EntryRiders as EntryRiders
-import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
-import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryPosition as LibraryPosition
-import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
-import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.Revealed as Revealed
-import qualified Parun.Types.RoomHalf as RoomHalf
-import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Settle as Settle
-import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.Subtype as Subtype
-import qualified Parun.Types.TapState as TapState
-import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
-import qualified Parun.Types.TurnUpR as TurnUpR
-import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
-import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Ward as Ward
-import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -229,411 +139,12 @@ spec s registry = Spec.describe s "FaceDown" $ do
   offerSpec s registry
   castSpec s registry
   turnFaceUpSpec s registry
-  turnUpReversalSpec s registry
-  turnUpAttachSpec s registry
-  turnFaceDownSpec s registry
-  restampSpec s registry
-  asEntersSpec s registry
-  listedSpec s registry
+  turnUpAgainSpec s registry
   turnedFaceDownSpec s registry
   manifestSpec s registry
-  enteringFaceDownSpec s registry
   primalWhispererSpec s registry
   unmaskingSpec s registry
   disguiseSpec s registry
-  turnedUpXSpec s registry
-
--- CR 303.4k: an Aura turned face up, choosing what it becomes attached to.
---
--- Gift of Doom is the whole group's card and the rule's only printing --
--- {4}{B} Enchantment - Aura, "Enchant creature / Enchanted creature has
--- deathtouch and indestructible. / Morph-Sacrifice another creature. / As this
--- Aura is turned face up, you may attach it to a creature." That last line is
--- the "effect [that] allows an Aura that's being turned face up to become
--- attached" CR 303.4k is conditional on, and no other card prints one.
---
--- THE BOARD, and every piece of it is a vacuity trap closed:
---
---   * TWO legal hosts, one under EACH player -- alice's War Mammoth and bob's
---     Goblin Piker. One host would let CR 303.4k's choice be elided as a
---     single-candidate one and never asked, so every assertion about the
---     destination would pass without a prompt ever being issued.
---   * A THIRD creature under alice, the Piker her morph cost sacrifices. It is
---     gone by the time the destinations are built, which is why the two hosts
---     above are the whole list.
---   * The face-down 2/2 is asserted BEFORE the turn-up. A cast that never
---     happened would leave every later assertion vacuous.
---   * The Aura is read again after a state-based pass. CR 303.4d buries an Aura
---     that is also a creature and CR 704.5m buries an unattached one; a
---     destination that was chosen and then not stored would go green here and
---     land in the graveyard on the next pass.
-turnUpAttachSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-turnUpAttachSpec s registry = Spec.describe s "Turning an Aura face up" $ do
-  Spec.it s "CR 303.4k Gift of Doom turned face up attaches to a creature its face-up enchant ability admits" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    piker <- S.printingOf s registry "Goblin Piker"
-    mammoth <- S.printingOf s registry "War Mammoth"
-    gift <- S.printingOf s registry "Gift of Doom"
-    case giftBoard swamp piker mammoth gift of
-      Nothing -> Spec.assertFailure s "the morph cast of Gift of Doom did not reach the battlefield"
-      Just (before, fodder, mine, theirs, aura) -> do
-        -- CR 708.2a: a 2/2 CREATURE with no text, which is the state CR 303.4k's
-        -- "as it would exist if it were face up" is measured against.
-        Spec.assertEqWith s "CR 708.2a a 2/2 before" (S.powerToughnessOf aura before) (Just (2, 2))
-        Spec.assertBool s (Projection.isCreatureOf aura before) "CR 708.2a a creature before"
-        Spec.assertBool s (not (Set.member Subtype.Aura (Projection.subtypesOf aura before))) "CR 708.2a no Aura subtype before"
-        Spec.assertEqWith s "and attached to nothing" (fmap Object.attachedTo (Game.lookupObject aura before)) (Just Nothing)
-        Spec.assertEqWith s "CR 702.37e the action is available" (FaceDown.turnableFaceUp S.alice before) [(aura, TurnUpProcedure.Morph)]
-        -- The destination answered is BOB's creature, which is neither the
-        -- lowest-sorting candidate nor alice's own: an implementation that
-        -- offered one candidate, or that fell back to the head of the list,
-        -- lands the Aura on the Mammoth instead and fails here.
-        let after = S.runPure (giftAnswer fodder theirs) before (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph aura)
-            settled = S.settleSba (S.settleSba after)
-        Spec.assertEqWith s "CR 303.4k attached to the creature alice chose" (fmap Object.attachedTo (Game.lookupObject aura after)) (Just (Just (Recipient.ToCreature theirs)))
-        -- CR 613.1f: the Aura's own static ability, which is what says the
-        -- attachment is real rather than a field nothing reads.
-        Spec.assertBool s (Projection.hasKeyword Keyword.Deathtouch theirs after) "the enchanted creature has deathtouch"
-        Spec.assertBool s (Projection.hasKeyword Keyword.Indestructible theirs after) "and indestructible"
-        Spec.assertBool s (not (Projection.hasKeyword Keyword.Deathtouch mine after)) "and the creature nobody chose has neither"
-        -- CR 303.4d and CR 704.5m, the two state-based actions that would bury
-        -- this Aura: it is no longer a creature, and it is attached.
-        Spec.assertBool s (Set.member aura (GameState.battlefield settled)) "CR 704.5m the Aura is still on the battlefield"
-        Spec.assertEqWith s "and still attached" (fmap Object.attachedTo (Game.lookupObject aura settled)) (Just (Just (Recipient.ToCreature theirs)))
-        -- THE OTHER LEG of the same choice. Answering with alice's Mammoth puts
-        -- the Aura there instead, so both candidates really were offered and the
-        -- answer above was not the only outcome this board can produce.
-        let mineInstead = S.settleSba (S.runPure (giftAnswer fodder mine) before (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph aura))
-        Spec.assertEqWith s "CR 303.4k the other candidate is equally available" (fmap Object.attachedTo (Game.lookupObject aura mineInstead)) (Just (Just (Recipient.ToCreature mine)))
-        Spec.assertBool s (Projection.hasKeyword Keyword.Deathtouch mine mineInstead) "and it is that creature that gains deathtouch"
-  -- CR 303.4k's "AS IT WOULD EXIST IF IT WERE FACE UP", read directly off the
-  -- destination builder. THE DISCRIMINATOR for the rule's actual content: the
-  -- same board, the same Filter and the same function, asked once of the
-  -- face-down permanent and once of the face-up one.
-  --
-  -- Face down it is CR 708.2a's 2/2 creature with no text -- no Aura subtype and
-  -- no enchant ability -- so the list is EMPTY and, had the rewrite been applied
-  -- before the status write, CR 704.5m would have buried the Aura. Face up the
-  -- list is exactly the creatures its enchant ability admits.
-  Spec.it s "CR 303.4k the destinations are read off the face-UP Aura, not the face-down 2/2" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    piker <- S.printingOf s registry "Goblin Piker"
-    mammoth <- S.printingOf s registry "War Mammoth"
-    gift <- S.printingOf s registry "Gift of Doom"
-    case giftBoard swamp piker mammoth gift of
-      Nothing -> Spec.assertFailure s "the morph cast of Gift of Doom did not reach the battlefield"
-      Just (before, fodder, mine, theirs, aura) -> case giftDestinationFilter gift of
-        Nothing -> Spec.assertFailure s "Gift of Doom should print one CR 614.1e attach rewrite"
-        Just filter_ -> do
-          Spec.assertEqWith s "CR 708.2a face down, no enchant ability, so nothing is admitted" (Attach.turnUpHosts S.alice aura filter_ before) []
-          -- The turn-up, which sacrifices the fodder; the list is then read on
-          -- the face-up permanent, before the attachment it goes on to make.
-          let up = S.runPure (giftAnswer fodder theirs) before (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph aura)
-              unattached = up {GameState.objects = Map.adjust (\o -> o {Object.attachedTo = Nothing}) aura (GameState.objects up)}
-          Spec.assertEqWith
-            s
-            "CR 303.4k face up, exactly the creatures the enchant ability admits"
-            (Attach.turnUpHosts S.alice aura filter_ unattached)
-            (List.sort [mine, theirs])
-          -- The Swamps are on the same battlefield and are not creatures; the
-          -- fodder was sacrificed. Neither shows up, so the list above is a
-          -- narrowing rather than "every permanent".
-          Spec.assertBool s (notElem fodder (Attach.turnUpHosts S.alice aura filter_ unattached)) "the sacrificed creature is not a candidate"
-          Spec.assertEqWith s "and the whole battlefield is bigger than that" (length (Set.toList (GameState.battlefield unattached)) > 2) True
-  -- CR 303.4k's "you MAY attach it": declining leaves the Aura attached to
-  -- nothing, and CR 704.5m puts an unattached Aura into its owner's graveyard.
-  -- The pair with the case above is what says the prompt is a real fork rather
-  -- than a formality -- and S.identityAnswer's Script.declining is what answers
-  -- it here, so this is also the control for "the may is asked at all".
-  Spec.it s "CR 704.5m declining Gift of Doom's may leaves it unattached, and it is buried" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    piker <- S.printingOf s registry "Goblin Piker"
-    mammoth <- S.printingOf s registry "War Mammoth"
-    gift <- S.printingOf s registry "Gift of Doom"
-    case giftBoard swamp piker mammoth gift of
-      Nothing -> Spec.assertFailure s "the morph cast of Gift of Doom did not reach the battlefield"
-      Just (before, fodder, mine, _, aura) -> do
-        let after = S.runPure (declining fodder) before (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph aura)
-            settled = S.settleSba (S.settleSba after)
-        Spec.assertEqWith s "CR 110.5 it did turn face up" (fmap Object.facing (Game.lookupObject aura after)) (Just Facing.FaceUp)
-        Spec.assertEqWith s "CR 303.4k and attached to nothing" (fmap Object.attachedTo (Game.lookupObject aura after)) (Just Nothing)
-        Spec.assertBool s (not (Set.member aura (GameState.battlefield settled))) "CR 704.5m so the Aura is buried"
-        Spec.assertBool s (not (Projection.hasKeyword Keyword.Deathtouch mine settled)) "and no creature gained deathtouch"
-  -- CR 701.21a with CR 702.37e: Gift of Doom's morph cost is "sacrifice ANOTHER
-  -- creature", and while it is face down the permanent paying that cost is
-  -- itself a creature (CR 708.2a). "Another" is `Not IsSource`, so the candidate
-  -- list is only right if the cost's Filter is matched against a context that
-  -- knows what the source is -- the same fact Parun.Engine.Cost.tapCandidates
-  -- records for crew, where a Vehicle could otherwise crew itself.
-  --
-  -- ASSERTED EXACTLY. The Mammoth is on the same battlefield under the same
-  -- player and is admitted; only the Aura is taken off, so a list that dropped
-  -- everything would fail here too.
-  Spec.it s "CR 701.21a a face-down Aura is not 'another creature' for its own morph cost" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    piker <- S.printingOf s registry "Goblin Piker"
-    mammoth <- S.printingOf s registry "War Mammoth"
-    gift <- S.printingOf s registry "Gift of Doom"
-    case giftBoard swamp piker mammoth gift of
-      Nothing -> Spec.assertFailure s "the morph cast of Gift of Doom did not reach the battlefield"
-      Just (before, fodder, mine, _, aura) ->
-        case FaceDown.morphCostsOf aura before of
-          [cost] -> case Cost.components cost of
-            [CostComponent.Sacrifice (Sacrifice.MkSacrifice _ criterion _)] ->
-              Spec.assertEqWith
-                s
-                "CR 701.21a every creature alice controls except the Aura itself"
-                (Replacement.sacrificeCandidates (Just S.alice) Map.empty S.alice (Just aura) criterion before)
-                (List.sort [fodder, mine])
-            _ -> Spec.assertFailure s "Gift of Doom's morph cost should be one sacrifice component"
-          _ -> Spec.assertFailure s "Gift of Doom should have one morph cost"
-
--- CR 708.2a in the OTHER direction: a face-up permanent turned face down, which
--- is Backslide's Effect.TurnFaceDown.
---
--- ONE board carries every case. alice controls Ainok Tracker -- 3/3, first
--- strike, morph {4}{R} -- and Goblin Piker -- 2/1, no keywords at all -- and
--- holds Backslide, {1}{U} "Turn target creature with a morph ability face down".
--- The Tracker is the victim on purpose: 3/3 differs from CR 708.2a's 2/2 on BOTH
--- axes, so "it became a 2/2" cannot pass on a permanent nothing touched.
-turnFaceDownSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-turnFaceDownSpec s registry = Spec.describe s "Turning face down" $ do
-  -- THE PROVING TEST, and its discriminating leg is the target set: CR 702.37e's
-  -- "a morph ability" is a keyword FAMILY, so Backslide reaches the Tracker
-  -- whatever its morph cost happens to be and never reaches the Piker. Asserted
-  -- EXACTLY rather than by membership, which is what makes the exclusion mean
-  -- something -- the Piker is a creature on the same battlefield and the pool
-  -- offers it; only the filter takes it off.
-  Spec.it s "CR 702.37e / 708.2a Backslide turns the morph creature face down and leaves the other alone" $ do
-    island <- S.printingOf s registry "Island"
-    backslide <- S.printingOf s registry "Backslide"
-    ainok <- S.printingOf s registry "Ainok Tracker"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, spell, morphling, vanilla) = backslideBoard island backslide ainok piker
-    case S.spellTargetSlot backslide of
-      Nothing -> Spec.assertFailure s "Backslide declares no target slot"
-      Just theSlot ->
-        Spec.assertEqWith
-          s
-          "CR 702.37e only the creature with a morph ability is a legal target"
-          (Target.legalRecipients StackObjectKind.Spell (Just S.alice) spell theSlot gs)
-          (Set.singleton (Recipient.ToCreature morphling))
-    -- THE BEFORE control: the Tracker really is its printed self to begin with,
-    -- so every assertion below is about the resolution and not about the fixture.
-    Spec.assertEqWith s "the printed 3/3 before" (S.powerToughnessOf morphling gs) (Just (3, 3))
-    Spec.assertEqWith s "face up before" (fmap Object.facing (Game.lookupObject morphling gs)) (Just Facing.FaceUp)
-    let after = S.runPure (aimAtCreature morphling) gs (Cast.castSpell S.manaPerformer S.alice spell (S.printingName backslide) Facing.FaceUp >> Stack.resolveTop)
-    Spec.assertEqWith s "CR 708.2a it is face down" (fmap Object.facing (Game.lookupObject morphling after)) (Just (Facing.faceDown FaceDownReason.TurnedFaceDown))
-    Spec.assertEqWith s "CR 708.2a a 2/2, not the printed 3/3" (S.powerToughnessOf morphling after) (Just (2, 2))
-    Spec.assertEqWith s "CR 708.2a no name" (Projection.namesOf morphling after) noNames
-    Spec.assertEqWith s "CR 708.2a no subtypes, not Dog Scout" (Projection.subtypesOf morphling after) Set.empty
-    Spec.assertBool s (not (Projection.hasKeyword Keyword.FirstStrike morphling after)) "CR 708.2a no text, so no first strike"
-    -- The untargeted creature is untouched, which is CR 115.1 as much as rule 708:
-    -- one target, one victim.
-    Spec.assertEqWith s "the Piker is still face up" (fmap Object.facing (Game.lookupObject vanilla after)) (Just Facing.FaceUp)
-    Spec.assertEqWith s "and still the printed 2/1" (S.powerToughnessOf vanilla after) (Just (2, 1))
-    Spec.assertEqWith s "and still named" (Projection.namesOf vanilla after) (Set.singleton (S.printingName piker))
-
-  -- CR 708.2a lists the copiable CHARACTERISTICS and nothing else, so everything
-  -- that is not a characteristic rides through: marked damage, counters and the
-  -- tap state all belong to the permanent rather than to its face.
-  --
-  -- THE DISCRIMINATOR for the opcode writing one status field rather than minting
-  -- a CR 400.7 incarnation -- a fresh object would arrive undamaged, uncountered
-  -- and untapped, and every assertion here would fail at once.
-  --
-  -- The +1/+1 counter is also CR 613.4c over the substituted values: 2/2 base
-  -- plus the counter is 3/3, where the untouched permanent would have been 4/4.
-  Spec.it s "CR 708.2a damage, counters and tap state survive the turn face down" $ do
-    island <- S.printingOf s registry "Island"
-    backslide <- S.printingOf s registry "Backslide"
-    ainok <- S.printingOf s registry "Ainok Tracker"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (base, spell, morphling, _) = backslideBoard island backslide ainok piker
-        gs = tap morphling (S.addCounter CounterKind.PlusOnePlusOne 1 morphling (S.markDamage morphling 1 base))
-    Spec.assertEqWith s "the printed 3/3 plus a counter before" (S.powerToughnessOf morphling gs) (Just (4, 4))
-    let after = S.runPure (aimAtCreature morphling) gs (Cast.castSpell S.manaPerformer S.alice spell (S.printingName backslide) Facing.FaceUp >> Stack.resolveTop)
-    Spec.assertEqWith s "CR 708.2a it is face down" (fmap Object.facing (Game.lookupObject morphling after)) (Just (Facing.faceDown FaceDownReason.TurnedFaceDown))
-    Spec.assertEqWith s "CR 708.2a the marked damage survives" (S.damageOf morphling after) (Just 1)
-    Spec.assertEqWith s "CR 708.2a the +1/+1 counter survives" (S.counterOf CounterKind.PlusOnePlusOne morphling after) 1
-    Spec.assertEqWith s "CR 708.2a it is still tapped" (fmap Object.tapped (Game.lookupObject morphling after)) (Just TapState.Tapped)
-    Spec.assertEqWith s "CR 613.4c the counter applies over the 2/2" (S.powerToughnessOf morphling after) (Just (3, 3))
-
--- Every permanent on the battlefield whose face is down. Read off Object.facing
--- rather than counted, so an assertion says WHICH permanents turned over and not
--- merely how many.
-faceDownIds :: GameState.GameState -> Set.Set ObjectId.ObjectId
-faceDownIds gs =
-  Set.filter
-    (\oid -> maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid gs))
-    (GameState.battlefield gs)
-
--- alice with two untapped Islands, Backslide in hand, and two creatures on the
--- battlefield: the morph printing and the one with no keywords.
-backslideBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
-backslideBoard island backslide ainok piker =
-  let (gs0, spell) = S.handOne backslide (S.landsInPlay island 2)
-      (morphling, gs1) = S.addPermanent ainok S.alice gs0
-      (vanilla, gs2) = S.addPermanent piker S.alice gs1
-   in (gs2, spell, morphling, vanilla)
-
--- CR 701.26a's state, written straight onto the permanent: this file is about
--- rule 708 rather than about how the permanent came to be tapped.
-tap :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-tap oid gs =
-  gs {GameState.objects = Map.adjust (\o -> o {Object.tapped = TapState.Tapped}) oid (GameState.objects gs)}
-
--- Backslide's one target slot, answered with the named creature. Not left to
--- S.identityAnswer: the point of the case is which creature was chosen.
-aimAtCreature :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-aimAtCreature oid p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToCreature oid))) sets
-  _ -> S.identityAnswer p
-
--- CR 613.7f: "a permanent receives a new timestamp each time it turns face up or
--- face down". Both directions are data/scenarios/face-down's cr-613-7f pairs,
--- where a turning-over restamps a suspect past Turn to Frog's removal. What
--- stays here is their board's negative: Ixidron turns bob's Ainok Tracker face
--- down, and Turn to Frog takes the morph cost it would turn up with.
-restampSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-restampSpec s registry = Spec.describe s "Timestamps (CR 613.7f)" $ do
-  -- CR 702.37e's parenthetical, with CR 708.8: "if the permanent wouldn't have a
-  -- morph cost if it were face up, it can't be turned face up this way", and an
-  -- effect applied to the face-down permanent still applies face up. The MKM and
-  -- DSK rulings say it outright: "If a face-down creature loses its abilities, it
-  -- can't be turned face up with a disguise or morph ability because it will no
-  -- longer have that ability (or the associated cost) once face up." A pair of
-  -- moments of one board, differing only in Turn to Frog, with bob holding the
-  -- Tracker's {4}{R}.
-  Spec.it s "CR 702.37e / 708.8 a face-down permanent that lost its abilities can't be turned up by morph" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    mountain <- S.printingOf s registry "Mountain"
-    ainok <- S.printingOf s registry "Ainok Tracker"
-    frog <- S.printingOf s registry "Turn to Frog"
-    ixidron <- S.printingOf s registry "Ixidron"
-    island <- S.printingOf s registry "Island"
-    let (board, suspect, _, _) = suspectedBoard piker ainok [island, island, mountain, mountain, mountain, mountain, mountain]
-        (hidden, _) = entering ixidron board
-        frogged = frogging frog suspect hidden
-    Spec.assertEqWith s "under Turn to Frog the morph procedure is closed" (FaceDown.turnableFaceUp S.bob frogged) []
-    Spec.assertEqWith s "and without it bob may turn the Tracker up for {4}{R}" (FaceDown.turnableFaceUp S.bob hidden) [(suspect, TurnUpProcedure.Morph)]
-
--- CR 614.1c / 608.2h: an as-enters effect is part of the entry, so a later
--- instruction of the same resolution reads the board it left.
---
--- Too Greedily, Too Deep ({5}{B}{R} Sorcery, LTC; Oracle checked against
--- api.scryfall.com 2026-09-29): "Put target creature card from a graveyard onto
--- the battlefield under your control. That creature deals damage equal to its
--- power to each other creature." Reanimating Ixidron with it is the pair: the
--- second sentence reads Ixidron's power, which IS the count its own as-enters
--- sweep changes.
---
--- bob controls Goblin Piker, Hill Giant and Russet Wolves, all nontoken, and a
--- token copy of Jedit Ojanen (5/5) the sweep skips. So Ixidron arrives a 3/3 and
--- deals 3 to each other creature: the three face-down 2/2s die and the token
--- keeps 3 damage. Were the sweep run only after the resolution, nothing would be
--- face down when the power is read, and Ixidron would deal 0.
-asEntersSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-asEntersSpec s registry = Spec.describe s "As-enters inside a resolution (CR 614.1c)" $ do
-  -- CR 614.1c / 603.10: the sweep is part of Ixidron's entry, so the board
-  -- "immediately after" it has bob's Soul Warden face down, abilityless, and its
-  -- "whenever another creature enters" never triggers. A token Warden beside it,
-  -- which the sweep skips, is the control: it does trigger, so exactly one
-  -- ability waits on the stack.
-  Spec.it s "CR 614.1c / 603.10 a watcher Ixidron turns face down does not see it enter" $ do
-    warden <- S.printingOf s registry "Soul Warden"
-    ixidron <- S.printingOf s registry "Ixidron"
-    island <- S.printingOf s registry "Island"
-    let (wardenId, g1) = S.addPermanent warden S.bob (S.landsInPlay island 1)
-        (tokenId, board) = S.addToken (Printing.card warden) S.bob g1
-        (after, _) = entering ixidron board
-    Spec.assertEqWith s "CR 603.10 only the face-up token Warden saw Ixidron enter" (length (TurnRegisters.stack (GameState.turn after))) 1
-    Spec.assertEqWith s "CR 708.2a the sweep turned the card Warden face down and not the token" (faceDownIds after) (Set.singleton wardenId)
-    Spec.assertBool s (Set.member tokenId (GameState.battlefield after)) "the token Warden is still on the battlefield"
-
-  -- CR 614.12 and Ixidron's ruling ("If Ixidron and another creature are entering
-  -- at the same time, the other creature enters face up"), on one MoveToZone
-  -- batch. Exhume ({1}{B} Sorcery, "Each player puts a creature card from their
-  -- graveyard onto the battlefield") returns alice's Ixidron beside bob's Soul
-  -- Warden, while bob's Hill Giant stands on the battlefield as the control the
-  -- sweep does reach. CR 603.6a: the Warden, face up and entering with Ixidron,
-  -- sees it enter.
-  Spec.it s "CR 614.12 a creature entering beside Ixidron enters face up" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    exhume <- S.printingOf s registry "Exhume"
-    ixidron <- S.printingOf s registry "Ixidron"
-    warden <- S.printingOf s registry "Soul Warden"
-    giant <- S.printingOf s registry "Hill Giant"
-    let (held, spell) = S.handOne exhume (S.landsInPlay swamp 2)
-        (_, g1) =
-          S.addGraveyardCard
-            ixidron
-            S.alice
-            held
-              { GameState.turn =
-                  (GameState.turn held)
-                    { TurnRegisters.phase = Phase.PrecombatMain
-                    }
-              }
-        (_, g2) = S.addGraveyardCard warden S.bob g1
-        (giantId, gs) = S.addPermanent giant S.bob g2
-        after = S.runPure S.identityAnswer gs (S.cast S.alice spell >> Stack.resolveTop >> Engine.settleForPriority)
-        named name = Set.filter (\oid -> fmap S.nameOf (Game.cardOf oid after) == Just (CardName.MkCardName (Text.pack name))) (GameState.battlefield after)
-    -- THE assertion, gameplay level and first: only the Giant was turned over.
-    Spec.assertEqWith s "CR 614.12 the sweep turned over the Giant and not the Warden entering beside Ixidron" (faceDownIds after) (Set.singleton giantId)
-    Spec.assertEqWith s "both creature cards entered" (Set.size (named "Ixidron") + Set.size (named "Soul Warden")) 2
-    Spec.assertEqWith s "Ixidron is a 1/1, counting the Giant alone" (fmap (\x -> S.powerToughnessOf x after) (Set.toList (named "Ixidron"))) [Just (1, 1)]
-    Spec.assertEqWith s "CR 603.6a the face-up Warden saw Ixidron enter" (length (TurnRegisters.stack (GameState.turn after))) 1
-
--- alice attacks with one Goblin Piker into bob's suspect, a second Piker beside it
--- and `lands`. Returns the board with attackers declared, the suspect, the Piker
--- beside it and alice's attacker.
---
--- `suspected` is the printing the designation lands on: a Goblin Piker for the
--- face-down case, an Ainok Tracker for the face-up one, which needs a permanent CR
--- 702.37e's procedure can reach.
-suspectedBoard :: Printing.Printing -> Printing.Printing -> [Printing.Printing] -> (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
-suspectedBoard piker suspected lands =
-  let (gs0, mine, _) = S.combatBoardOf [piker] []
-      (suspect, gs1) = S.addPermanent suspected S.bob gs0
-      (other, gs2) = S.addPermanent piker S.bob gs1
-      gs3 = List.foldl' (\g p -> snd (S.addPermanent p S.bob g)) gs2 lands
-      declared = S.runPure S.aggressiveAnswer (suspecting suspect gs3) (Combat.declareAttackers S.manaPerformer S.alice)
-      attacker = case mine of
-        a : _ -> a
-        [] -> S.noSource
-   in (declared, suspect, other, attacker)
-
--- CR 701.60b's designation, written straight onto the permanent -- a FIXTURE, the
--- posture `tap` above takes. The road that sets it is Reasonable Doubt's, and
--- the cr-613-7 Humility scenario pair in data/scenarios/combat
--- proves it; what this file needs is only that a designation outlives a
--- turning-over and carries the permanent's own timestamp into layer 6.
-suspecting :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-suspecting oid gs =
-  gs
-    { GameState.objects =
-        Map.adjust (\o -> o {Object.designations = Set.insert Designation.Suspected (Object.designations o)}) oid (GameState.objects gs)
-    }
-
--- Cast Turn to Frog at `victim` and let it resolve, so CR 613.7b stamps its
--- removal at that moment. bob casts it, since it is his creature the case is
--- about and his lands the board carries.
-frogging :: (Stack.HasCallStack) => Printing.Printing -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-frogging frog victim gs =
-  let (oid, withCard) = S.addHandCard frog S.bob gs
-   in S.runPure (aimAtCreature victim) withCard (S.cast S.bob oid >> Stack.resolveTop >> Engine.settleForPriority)
-
--- Resolve a permanent spell of alice's off the stack, then settle. PUT rather than
--- cast, because nothing here is about paying for Ixidron; the settle is what
--- matters, since a permanent spell's CR 614.1c effects are queued as it enters
--- and Parun.Engine.Resolve.Effect.runEntryEffects drains them at the start of the
--- next one.
-entering :: Printing.Printing -> GameState.GameState -> (GameState.GameState, Maybe ObjectId.ObjectId)
-entering printing gs =
-  let (_, onStack) = S.spellOnStack printing S.alice gs
-      after = S.runPure S.identityAnswer onStack (Stack.resolveTop >> Engine.settleForPriority)
-   in (after, enteredOne gs after)
 
 -- CR 708.2a's "no name", which a set says by being EMPTY: a face-down object
 -- has no name for CR 709.4a's membership test to find, rather than one that
@@ -667,143 +178,6 @@ castAndResolve morph facing gs oid =
           gs
           (Cast.castSpell S.manaPerformer S.alice oid (S.printingName morph) facing >> Stack.resolveTop)
    in (after, enteredOne gs after)
-
--- CR 708.2's real shape: an effect that LISTS characteristics for the permanent
--- it turns face down, so what the object becomes is neither its printed self nor
--- CR 708.2a's default.
---
--- Cyber Conversion is the card, and the only printing that turns a creature face
--- down without naming a morph ability: {U}{U} Instant, "Turn target creature
--- face down. It's a 2/2 Cyberman artifact creature." Transcribed whole -- there
--- is no clause of it parun cannot express.
---
--- ONE board carries every case. alice controls Ainok Tracker -- {5}{R} 3/3 Dog
--- Scout with first strike and morph {4}{R} -- and Goblin Piker -- 2/1 Goblin,
--- no keywords -- with four Islands and five Mountains, and holds the
--- Conversion and a Backslide. The Backslide is the CR 708.2b leg's first half:
--- it lists nothing, so it is what puts a permanent face down with a list the
--- Conversion would visibly overwrite.
---
--- THE TRACKER IS THE VICTIM because the listing has to be told apart from TWO
--- other readings at once, and it differs from both on every axis the rule names:
---
---   * against the PRINTED values -- 3/3 to the listed 2/2, Dog Scout to
---     Cyberman, creature to artifact creature, first strike to no text, a name
---     to none, red to colourless, mana value 6 to 0;
---   * against CR 708.2a's DEFAULTS -- no subtypes to Cyberman, creature alone to
---     artifact creature. The 2/2 is the same either way and proves nothing
---     against the defaults, which is why the subtype and the card type carry the
---     case.
---
--- The Piker is the untouched control on the same board, and the turn-face-up leg
--- is the same permanent differing in one thing: CR 708.8 reverts the copiable
--- values, so the listing has to disappear as cleanly as it arrived.
-listedSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-listedSpec s registry = Spec.describe s "Listed characteristics" $ do
-  -- THE PROVING TEST.
-  Spec.it s "CR 708.2 Cyber Conversion's listed characteristics replace both the printed ones and CR 708.2a's defaults" $ do
-    island <- S.printingOf s registry "Island"
-    mountain <- S.printingOf s registry "Mountain"
-    cyber <- S.printingOf s registry "Cyber Conversion"
-    ainok <- S.printingOf s registry "Ainok Tracker"
-    piker <- S.printingOf s registry "Goblin Piker"
-    backslide <- S.printingOf s registry "Backslide"
-    let (gs, spell, _, victim, bystander) = cyberBoard island mountain cyber backslide ainok piker
-    -- THE BEFORE control: the Tracker is its printed self, so every assertion
-    -- below is about the resolution rather than about the fixture.
-    Spec.assertEqWith s "the printed 3/3 before" (S.powerToughnessOf victim gs) (Just (3, 3))
-    Spec.assertEqWith s "the printed subtypes before" (Projection.subtypesOf victim gs) (Set.fromList [Subtype.Dog, Subtype.Scout])
-    Spec.assertEqWith s "the printed card types before" (Projection.cardTypesOf victim gs) (Set.singleton CardType.Creature)
-    let after = S.runPure (aimAtByFiltering victim) gs (Cast.castSpell S.manaPerformer S.alice spell (S.printingName cyber) Facing.FaceUp >> Stack.resolveTop)
-    Spec.assertBool s (maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject victim after)) "CR 708.2 it is face down"
-    -- The two axes the listing wins on, and neither reading of the rule produces
-    -- the other's answer.
-    Spec.assertEqWith s "CR 708.2 the listed subtype, not Dog Scout and not CR 708.2a's none" (Projection.subtypesOf victim after) (Set.singleton Subtype.Cyberman)
-    Spec.assertEqWith s "CR 708.2 the listed card types, not CR 708.2a's creature alone" (Projection.cardTypesOf victim after) (Set.fromList [CardType.Artifact, CardType.Creature])
-    -- The listing's own 2/2, which is also CR 708.2a's, so it discriminates
-    -- against the printed 3/3 alone.
-    Spec.assertEqWith s "CR 708.2 the listed 2/2, not the printed 3/3" (S.powerToughnessOf victim after) (Just (2, 2))
-    -- Everything the listing does NOT name is still CR 708.2's "no
-    -- characteristics other than those listed".
-    Spec.assertEqWith s "CR 708.2 no name" (Projection.namesOf victim after) noNames
-    Spec.assertBool s (not (Projection.hasKeyword Keyword.FirstStrike victim after)) "CR 708.2 no text, so no first strike"
-    Spec.assertEqWith s "CR 708.2 no mana cost, so colourless" (Projection.colorsOf victim after) Set.empty
-    Spec.assertEqWith s "CR 202.3a no mana cost, so mana value 0" (Filter.manaValue (Projection.viewOfObject victim after)) (Just 0)
-    -- CR 115.1: one target, one victim.
-    Spec.assertEqWith s "the Piker is still face up" (fmap Object.facing (Game.lookupObject bystander after)) (Just Facing.FaceUp)
-    Spec.assertEqWith s "and still the printed 2/1 Goblin" (S.powerToughnessOf bystander after) (Just (2, 1))
-    Spec.assertEqWith s "and no Cyberman" (Projection.subtypesOf bystander after) (Set.fromList [Subtype.Goblin, Subtype.Warrior])
-
-  -- CR 708.8: "as a face-down permanent is turned face up, its copiable values
-  -- revert to its normal copiable values". The SAME permanent differing in one
-  -- thing, which is what makes the case above about the facing: the listed set
-  -- goes away entire and the printed one comes back entire.
-  --
-  -- CR 702.37e is what licenses the turn-up at all -- the Tracker's morph cost is
-  -- what it "WOULD BE if it were face up", and the rule does not ask how the
-  -- permanent came to be face down.
-  Spec.it s "CR 708.8 turning it face up reverts the listed characteristics to the printed ones" $ do
-    island <- S.printingOf s registry "Island"
-    mountain <- S.printingOf s registry "Mountain"
-    cyber <- S.printingOf s registry "Cyber Conversion"
-    ainok <- S.printingOf s registry "Ainok Tracker"
-    piker <- S.printingOf s registry "Goblin Piker"
-    backslide <- S.printingOf s registry "Backslide"
-    let (gs, spell, _, victim, _) = cyberBoard island mountain cyber backslide ainok piker
-        down = S.runPure (aimAtByFiltering victim) gs (Cast.castSpell S.manaPerformer S.alice spell (S.printingName cyber) Facing.FaceUp >> Stack.resolveTop)
-    Spec.assertEqWith s "the listed subtype while face down" (Projection.subtypesOf victim down) (Set.singleton Subtype.Cyberman)
-    let up = S.runPure S.identityAnswer down (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph victim)
-    Spec.assertEqWith s "CR 708.8 face up again" (fmap Object.facing (Game.lookupObject victim up)) (Just Facing.FaceUp)
-    Spec.assertEqWith s "CR 708.8 the printed 3/3 is back" (S.powerToughnessOf victim up) (Just (3, 3))
-    Spec.assertEqWith s "CR 708.8 the printed subtypes are back, and no Cyberman" (Projection.subtypesOf victim up) (Set.fromList [Subtype.Dog, Subtype.Scout])
-    Spec.assertEqWith s "CR 708.8 the printed card types are back" (Projection.cardTypesOf victim up) (Set.singleton CardType.Creature)
-    Spec.assertEqWith s "CR 708.8 the printed name is back" (Projection.namesOf victim up) (Set.singleton (S.printingName ainok))
-    Spec.assertBool s (Projection.hasKeyword Keyword.FirstStrike victim up) "CR 708.8 and first strike"
-
-  -- CR 708.2b: "a face-down permanent can't be turned face down ... nothing
-  -- happens and that effect doesn't change any of its characteristics or their
-  -- copiable values".
-  --
-  -- Backslide FIRST, and that ordering is the whole discriminator: it lists
-  -- nothing, so the Tracker goes face down with CR 708.2a's subtype-less
-  -- default, and a Conversion that wrongly took effect would overwrite it with
-  -- Cyberman. Two listings that differed in nothing could not tell "the rule
-  -- stopped it" from "it happened again".
-  --
-  -- THE PAIR, and both halves run from the SAME post-Backslide board with the
-  -- same spell, the same mana and the same answerer -- only the target's facing
-  -- differs. A negative on its own board here would pass for want of the second
-  -- {U}{U} rather than for the rule, which is what the control leg rules out:
-  -- the Conversion demonstrably resolves against the face-up Piker off this very
-  -- state. The offered set is asserted EXACTLY as well, since a face-down
-  -- permanent that was never a legal target would make the case vacuous a second
-  -- way.
-  Spec.it s "CR 708.2b Cyber Conversion does nothing to a permanent that is already face down" $ do
-    island <- S.printingOf s registry "Island"
-    mountain <- S.printingOf s registry "Mountain"
-    cyber <- S.printingOf s registry "Cyber Conversion"
-    backslide <- S.printingOf s registry "Backslide"
-    ainok <- S.printingOf s registry "Ainok Tracker"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, spell, slide, victim, bystander) = cyberBoard island mountain cyber backslide ainok piker
-        down = S.runPure (aimAtByFiltering victim) gs (Cast.castSpell S.manaPerformer S.alice slide (S.printingName backslide) Facing.FaceUp >> Stack.resolveTop)
-    Spec.assertEqWith s "CR 708.2a Backslide's default list, no subtypes" (Projection.subtypesOf victim down) Set.empty
-    case S.spellTargetSlot cyber of
-      Nothing -> Spec.assertFailure s "Cyber Conversion declares no target slot"
-      Just theSlot ->
-        Spec.assertEqWith
-          s
-          "CR 115.2 both creatures are legal targets, the face-down one included"
-          (Target.legalRecipients StackObjectKind.Spell (Just S.alice) spell theSlot down)
-          (Set.fromList [Recipient.ToCreature victim, Recipient.ToCreature bystander])
-    -- THE CONTROL: the same cast off the same state against the face-UP Piker.
-    let control = S.runPure (aimAtByFiltering bystander) down (Cast.castSpell S.manaPerformer S.alice spell (S.printingName cyber) Facing.FaceUp >> Stack.resolveTop)
-    Spec.assertEqWith s "the Conversion resolves off this board and lists its Cyberman" (Projection.subtypesOf bystander control) (Set.singleton Subtype.Cyberman)
-    -- THE CASE: one thing differs, and it is the target's facing.
-    let after = S.runPure (aimAtByFiltering victim) down (Cast.castSpell S.manaPerformer S.alice spell (S.printingName cyber) Facing.FaceUp >> Stack.resolveTop)
-    Spec.assertEqWith s "CR 708.2b still no subtypes, not Cyberman" (Projection.subtypesOf victim after) Set.empty
-    Spec.assertEqWith s "CR 708.2b still creature alone, not artifact creature" (Projection.cardTypesOf victim after) (Set.singleton CardType.Creature)
-    Spec.assertEqWith s "CR 708.2b the copiable values are untouched" (fmap Object.facing (Game.lookupObject victim after)) (Just (Facing.faceDown FaceDownReason.TurnedFaceDown))
 
 -- alice with four untapped Islands -- {U}{U} for the Conversion and {1}{U} for
 -- the Backslide, whose generic the auto-tapper also pays in blue -- five
@@ -1056,37 +430,6 @@ offerSpec s registry = Spec.describe s "Offer" $ do
     Spec.assertBool s (elem (Action.Type.Cast oid (S.printingName piker) Facing.FaceUp) offered) "the ordinary cast is offered"
     Spec.assertBool s (notElem (Action.Type.Cast oid (S.printingName piker) (Facing.faceDown FaceDownReason.Morphed)) offered) "and no face-down one is"
 
-  -- CR 708.4: "effects that care about the characteristics of a spell will see
-  -- only the face-down spell's characteristics", and CR 702.37c says the same of
-  -- the prohibitions applied to the cast. A Null Chamber whose chosen name is
-  -- "Ainok Tracker" therefore stops the {5}{R} cast and does not stop the morph
-  -- one -- the face-down spell has no name (CR 708.2a) for the prohibition to
-  -- match.
-  --
-  -- THE POSITIVE CONTROL is the face-up half of the same assertion: the same
-  -- Chamber on the same board really does stop a cast, so "the morph cast is
-  -- offered" is not passing because the Chamber does nothing.
-  Spec.it s "CR 708.4 a prohibition naming the card stops the face-up cast and not the morph one" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    ainok <- S.printingOf s registry "Ainok Tracker"
-    nullChamber <- S.printingOf s registry "Null Chamber"
-    let (base, oid) = morphBoard mountain ainok 6
-        (chamber, withChamber) = S.addPermanent nullChamber S.alice base
-        -- CR 614.1c's as-enters choice, written straight onto the permanent:
-        -- the Chamber's own entry replacement prompts for it, and this file is
-        -- about rule 708 rather than about that prompt (Parun.PlayerEffectSpec
-        -- covers the choice itself).
-        gs = withChosenNames chamber (Map.singleton S.alice (S.printingName ainok)) withChamber
-        offered = Action.legalActions S.alice gs
-        name = S.printingName ainok
-    Spec.assertBool s (notElem (Action.Type.Cast oid name Facing.FaceUp) offered) "the named card cannot be cast face up"
-    Spec.assertBool s (elem (Action.Type.Cast oid name (Facing.faceDown FaceDownReason.Morphed)) offered) "but the morph cast is nameless and still offered"
-
--- Put chosen card names, keyed by chooser, onto a permanent (CR 201.4 / 614.1c).
-withChosenNames :: ObjectId.ObjectId -> Map.Map PlayerId.PlayerId CardName.CardName -> GameState.GameState -> GameState.GameState
-withChosenNames oid names gs =
-  gs {GameState.objects = Map.adjust (\o -> o {Object.chosenNames = Map.singleton Acquisition.Own (fmap Set.singleton names)}) oid (GameState.objects gs)}
-
 -- CR 708.2a / 708.4: what the face-down spell and the permanent it becomes are.
 castSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 castSpec s registry = Spec.describe s "Cast" $ do
@@ -1222,198 +565,6 @@ turnFaceUpSpec s registry = Spec.describe s "Turning face up" $ do
         Spec.assertBool s (S.onBattlefield permanent settled) "CR 708.8 the 3/3 survives the same two damage"
         Spec.assertEqWith s "CR 708.8 and the damage is still marked" (S.damageOf permanent settled) (Just 2)
 
-  -- THE PROVING TEST for CR 708.7. Skirk Marauder is cast face down for CR
-  -- 702.37a's {3}, turned face up for its {2}{R} morph cost, and the ability it
-  -- regains as it turns over deals its 2 to bob.
-  --
-  -- The damage is read as a LIFE-TOTAL DELTA and never off the board: 2 damage,
-  -- CR 708.2a's face-down 2/2 and the printed 2 power are all the same number, so
-  -- an assertion about the creature could not tell them apart. bob's 20 -> 18 can
-  -- come from nothing else on this board.
-  --
-  -- bob is answered explicitly rather than left to S.identityAnswer, which picks
-  -- the lowest-sorting candidate -- alice, the controller, which would make the
-  -- positive case indistinguishable from the "no target was chosen" control.
-  --
-  -- THE BEFORE assertion is CR 708.4 through CR 708.2a: the face-down spell became
-  -- a face-down permanent, which has no text at all, so neither the cast nor the
-  -- battlefield entry could fire anything. That is what makes 18 the TURNING's
-  -- doing rather than the entry's.
-  Spec.it s "CR 708.7 turning Skirk Marauder face up deals its 2 to the chosen target" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    marauder <- S.printingOf s registry "Skirk Marauder"
-    case faceDownWith mountain marauder 6 of
-      Nothing -> Spec.assertFailure s "the morph cast did not reach the battlefield"
-      Just (before, permanent) -> do
-        Spec.assertEqWith s "CR 708.3 the face-down entry fired nothing" (S.lifeOf S.bob before) (Just 20)
-        -- The control: the action really is on offer, so a silent engine below
-        -- cannot be a permanent that simply never turned over.
-        Spec.assertEqWith s "CR 702.37e the action is available" (FaceDown.turnableFaceUp S.alice before) [(permanent, TurnUpProcedure.Morph)]
-        let after = S.runPure (aimAt S.bob) before (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph permanent >> Engine.priorityLoop)
-        Spec.assertEqWith s "CR 708.7 bob took the 2" (S.lifeOf S.bob after) (Just 18)
-        -- CR 115.1: the ability TARGETS, so the damage went where it was aimed
-        -- and was not broadcast at the table.
-        Spec.assertEqWith s "and alice took none" (S.lifeOf S.alice after) (Just 20)
-        Spec.assertEqWith s "CR 708.8 the printed 2/1" (S.powerToughnessOf permanent after) (Just (2, 1))
-        Spec.assertEqWith s "CR 708.8 the printed name" (Projection.namesOf permanent after) (Set.singleton (S.printingName marauder))
-        Spec.assertEqWith s "CR 110.5 face up" (fmap Object.facing (Game.lookupObject permanent after)) (Just Facing.FaceUp)
-        -- {3} for the cast and {2}{R} for the morph cost: six, which is a
-        -- multiple of neither printed cost alone.
-        Spec.assertEqWith s "CR 702.37a/702.37e six mana in all" (S.tappedCount S.alice after) 6
-        -- CR 702.37e's "a FACE-DOWN permanent you control", and the guard on the
-        -- whole action: the permanent is face up now, so there is nothing left to
-        -- turn over and asking again is a no-op. THE DISCRIMINATOR for the event
-        -- being recorded inside FaceDown.turnFaceUp's paid branch rather than on
-        -- entry -- record it unconditionally and this second call fires the
-        -- ability again, since by now the permanent has its text back to see it
-        -- with.
-        let again = S.runPure (aimAt S.bob) after (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph permanent >> Engine.priorityLoop)
-        Spec.assertEqWith s "CR 702.37e asking again turns nothing over and fires nothing" (S.lifeOf S.bob again) (Just 18)
-
-  -- CR 708.8's last sentence, said the way Skirk Marauder can say it: a permanent
-  -- that entered the battlefield FACE UP was never TURNED face up, so the same
-  -- ability on the same card stays silent. Cast for the printed {1}{R} this time.
-  --
-  -- The stronger half of the pair with the case above. An engine that fired this
-  -- ability on any arrival -- an entry, a Moved event into the battlefield --
-  -- would pass every assertion up there and fail here.
-  --
-  -- Answered with aimAt as well, so a trigger that DID go on the stack would find
-  -- its target and reach bob. Nothing is being kept quiet by an unanswerable
-  -- prompt.
-  Spec.it s "CR 708.8 a Skirk Marauder cast FACE UP was never turned face up" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    marauder <- S.printingOf s registry "Skirk Marauder"
-    let (gs, oid) = morphBoard mountain marauder 2
-        (cast, entered) = castAndResolve marauder Facing.FaceUp gs oid
-        settled = S.runPure (aimAt S.bob) cast Engine.priorityLoop
-    case entered of
-      Nothing -> Spec.assertFailure s "the ordinary cast did not reach the battlefield"
-      Just permanent -> do
-        -- The control: it really did arrive, face up and printed, so the silence
-        -- below is CR 708.7 and not an empty battlefield.
-        Spec.assertEqWith s "CR 110.5b the printed 2/1 arrived" (S.powerToughnessOf permanent settled) (Just (2, 1))
-        Spec.assertEqWith s "face up" (fmap Object.facing (Game.lookupObject permanent settled)) (Just Facing.FaceUp)
-        Spec.assertEqWith s "CR 702.37a the printed {1}{R} was paid, not {3}" (S.tappedCount S.alice settled) 2
-    Spec.assertEqWith s "CR 708.7 nothing was turned face up, so bob took nothing" (S.lifeOf S.bob settled) (Just 20)
-
-  -- CR 702.37e's "pay that cost", on the failure side: two Mountains left after
-  -- the {3} cast cannot pay {2}{R}, FaceDown.turnFaceUp restores the state it
-  -- began with, and a permanent that never turned over fires nothing.
-  --
-  -- The silence here is NOT evidence about where the event is recorded, and the
-  -- case does not claim to be: CR 708.2a leaves the still-face-down permanent
-  -- with no ability that could see the event, so an engine recording it in the
-  -- unpaid branch too would pass this anyway. What this pins is the reject: the
-  -- permanent is still face down, and mana that could not pay bought nothing. The
-  -- second call in the proving test above is what discriminates the placement.
-  Spec.it s "CR 702.37e an unpayable morph cost turns nothing over and fires nothing" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    marauder <- S.printingOf s registry "Skirk Marauder"
-    case faceDownWith mountain marauder 5 of
-      Nothing -> Spec.assertFailure s "the morph cast did not reach the battlefield"
-      Just (before, permanent) -> do
-        Spec.assertEqWith s "two Mountains cannot pay {2}{R}" (FaceDown.turnableFaceUp S.alice before) []
-        let after = S.runPure (aimAt S.bob) before (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph permanent >> Engine.priorityLoop)
-        Spec.assertEqWith s "CR 702.37e it is still face down" (fmap Object.facing (Game.lookupObject permanent after)) (Just (Facing.faceDown FaceDownReason.Morphed))
-        Spec.assertEqWith s "and bob took nothing" (S.lifeOf S.bob after) (Just 20)
-
-  -- CR 603.2 through the bearer: the ability fires for the permanent it is ON and
-  -- not for any permanent turning face up.
-  --
-  -- TWO Skirk Marauders, flipped one after the other. By the second flip the
-  -- FIRST one is face up and carrying its ability again (CR 708.2a took it away
-  -- only while it was face down), so a matcher that ignored the bearer would fire
-  -- both abilities on that one event and cost bob 4 instead of 2. The running
-  -- total is asserted after each flip, so the two flips are told apart.
-  --
-  -- Twelve Mountains: {3} + {3} for the casts and {2}{R} + {2}{R} for the morph
-  -- costs.
-  Spec.it s "CR 603.2 a face-up Skirk Marauder does not fire off the OTHER one turning face up" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    marauder <- S.printingOf s registry "Skirk Marauder"
-    let (base, firstCard) = S.handOne marauder (S.landsInPlay mountain 12)
-        (secondCard, both) = S.addHandCard marauder S.alice base
-        (afterFirst, firstEntered) = castAndResolve marauder (Facing.faceDown FaceDownReason.Morphed) both firstCard
-        (afterSecond, secondEntered) = castAndResolve marauder (Facing.faceDown FaceDownReason.Morphed) afterFirst secondCard
-    case (firstEntered, secondEntered) of
-      (Just one, Just two) -> do
-        let flippedOne = S.runPure (aimAt S.bob) afterSecond (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph one >> Engine.priorityLoop)
-            flippedTwo = S.runPure (aimAt S.bob) flippedOne (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph two >> Engine.priorityLoop)
-        Spec.assertEqWith s "the first flip is worth 2" (S.lifeOf S.bob flippedOne) (Just 18)
-        -- Both are face up now, and only the one that turned over fired.
-        Spec.assertEqWith s "CR 603.2 the second flip is worth 2 more and not 4" (S.lifeOf S.bob flippedTwo) (Just 16)
-        Spec.assertEqWith s "both are face up" (fmap Object.facing (Game.lookupObject two flippedTwo)) (Just Facing.FaceUp)
-        Spec.assertEqWith s "CR 702.37a/702.37e twelve mana in all" (S.tappedCount S.alice flippedTwo) 12
-      _ -> Spec.assertFailure s "both morph casts did not reach the battlefield"
-
-  -- THE PROVING TEST for CR 702.37b and CR 708.11. Misthoof Kirin is cast face
-  -- down for CR 702.37a's {3}, turned face up for its megamorph {1}{W}, and
-  -- arrives with the +1/+1 counter rule 702.37b's second clause puts on it.
-  --
-  -- MISTHOOF KIRIN AND NOT ANOTHER MEGAMORPH CREATURE, and the reason is a
-  -- vacuity trap rather than taste: Gudul Lurker and Marang River Skeleton are
-  -- 1/1, so 1/1 plus a +1/+1 counter is 2/2 -- exactly CR 708.2a's face-down
-  -- printing. A test on either would read 2/2 whether the counter landed or not.
-  -- Misthoof Kirin's 2/1 becomes 3/2, which differs from the face-down 2/2 on
-  -- BOTH axes. Ainok Survivalist and Den Protector were rejected for a different
-  -- reason: each carries a turned-face-up trigger, which would confound this with
-  -- the CR 708.7 machinery the Skirk Marauder cases above already prove.
-  --
-  -- THE BEFORE assertions are the anti-vacuity control for the whole case. If
-  -- Cast.castableSpells could not see a megamorph ability, no face-down cast
-  -- would happen at all and every assertion after the turn-up would pass by
-  -- never reaching a board -- so the 2/2 with no name and neither keyword is
-  -- asserted explicitly first.
-  --
-  -- Five Plains: {3} for the face-down cast and {1}{W} for the megamorph cost.
-  Spec.it s "CR 702.37b turning Misthoof Kirin face up for its megamorph cost puts a +1/+1 counter on it" $ do
-    plains <- S.printingOf s registry "Plains"
-    kirin <- S.printingOf s registry "Misthoof Kirin"
-    case faceDownWith plains kirin 5 of
-      Nothing -> Spec.assertFailure s "the megamorph cast did not reach the battlefield"
-      Just (before, permanent) -> do
-        -- CR 708.2a, on a card that differs from the rule's values on every axis
-        -- asserted: a 2/1 read as 2/2, a name read as none, two keywords read as
-        -- none.
-        Spec.assertEqWith s "CR 708.2a a 2/2 before, not the printed 2/1" (S.powerToughnessOf permanent before) (Just (2, 2))
-        Spec.assertEqWith s "CR 708.2a no name before" (Projection.namesOf permanent before) noNames
-        Spec.assertBool s (not (Projection.hasKeyword Keyword.Flying permanent before)) "CR 708.2a no flying before"
-        Spec.assertBool s (not (Projection.hasKeyword Keyword.Vigilance permanent before)) "CR 708.2a no vigilance before"
-        Spec.assertEqWith s "CR 702.37b no counter before" (S.counterOf CounterKind.PlusOnePlusOne permanent before) 0
-        -- The control: the action really is on offer, so nothing below is a
-        -- permanent that simply never turned over.
-        Spec.assertEqWith s "CR 702.37e the action is available" (FaceDown.turnableFaceUp S.alice before) [(permanent, TurnUpProcedure.Morph)]
-        let after = S.runPure S.identityAnswer before (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph permanent)
-        -- CR 702.37b: "put a +1/+1 counter on it". ONE, not two -- CR 614.5 gives
-        -- the minted row one opportunity.
-        Spec.assertEqWith s "CR 702.37b exactly one +1/+1 counter" (S.counterOf CounterKind.PlusOnePlusOne permanent after) 1
-        -- CR 122.1a with CR 613.4c: the printed 2/1 plus the counter. 3/2 is
-        -- neither the face-down 2/2 (the power differs) nor the printed 2/1 (both
-        -- halves differ), so no reading that skipped either the turn-up or the
-        -- counter produces it.
-        Spec.assertEqWith s "CR 702.37b a 3/2, not the printed 2/1 and not the face-down 2/2" (S.powerToughnessOf permanent after) (Just (3, 2))
-        -- CR 708.8: the face-up characteristics really came back, which is what
-        -- makes the 3/2 above the printed 2/1 plus a counter rather than some
-        -- other 3/2.
-        Spec.assertEqWith s "CR 708.8 the printed name after" (Projection.namesOf permanent after) (Set.singleton (S.printingName kirin))
-        Spec.assertBool s (Projection.hasKeyword Keyword.Flying permanent after) "CR 708.8 flying after"
-        Spec.assertBool s (Projection.hasKeyword Keyword.Vigilance permanent after) "CR 708.8 vigilance after"
-        Spec.assertEqWith s "CR 110.5 face up after" (fmap Object.facing (Game.lookupObject permanent after)) (Just Facing.FaceUp)
-        -- {3} for the cast and {1}{W} for the megamorph cost: five, which is a
-        -- multiple of neither alone.
-        Spec.assertEqWith s "CR 702.37a/702.37b five mana in all" (S.tappedCount S.alice after) 5
-        -- THE DISCRIMINATOR for CR 708.11's "while that permanent is being turned
-        -- face up, NOT AFTERWARD". The permanent is face up now and so carries
-        -- its megamorph ability again, so a replacement loop run outside
-        -- FaceDown.turnFaceUp's paid branch -- after the turning rather than
-        -- during it -- would find the same row on this second ask and put a
-        -- SECOND counter on. The count staying at 1 is what says the counter was
-        -- applied as part of the turning over.
-        let again = S.runPure S.identityAnswer after (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph permanent)
-        Spec.assertEqWith s "CR 708.11 asking again adds no second counter" (S.counterOf CounterKind.PlusOnePlusOne permanent again) 1
-        Spec.assertEqWith s "CR 708.11 and it is still a 3/2" (S.powerToughnessOf permanent again) (Just (3, 2))
-
   -- THE PROVING TEST for CR 702.37b's "if its MEGAMORPH cost was paid", and for
   -- CR 702.37e's choice between two morph costs. Synthetic Twice-Veiled Adept
   -- prints Morph {1}{G} and Megamorph {4}{G}; one board, cast face down for {3},
@@ -1443,206 +594,11 @@ turnFaceUpSpec s registry = Spec.describe s "Turning face up" $ do
         Spec.assertEqWith s "CR 702.37e {3} then {1}{G}" (S.tappedCount S.alice plain) 5
         Spec.assertEqWith s "CR 702.37e {3} then {4}{G}" (S.tappedCount S.alice mega) 8
 
-  -- THE PROVING TEST for CR 708.7's SECOND written form -- the watcher-scoped
-  -- one. Aven Farseer stands on the battlefield doing nothing; Ainok Tracker is
-  -- cast face down for CR 702.37a's {3} in front of it and turned face up for its
-  -- {4}{R} morph cost, and the counter Aven Farseer's ability puts on lands on
-  -- THE FARSEER.
-  --
-  -- ASSERTED BY OBJECT ID on both permanents, which is the vacuity trap this case
-  -- is built around: the Farseer is a 1/1 and a face-down permanent is CR 708.2a's
-  -- 2/2, so "some permanent is a 2/2" is true of this board before anything
-  -- happens at all. The two are read separately and the Tracker's own counter
-  -- count is asserted at zero, so a counter that landed on the wrong permanent
-  -- fails here rather than passing as the right answer on the wrong object.
-  --
-  -- AINOK TRACKER AND NOT SKIRK MARAUDER, and not by taste: the Marauder bears a
-  -- Self TurnedFaceUp trigger, so on a board with both, a bug that fired the
-  -- Farseer's ability under the self-scoped condition would be invisible. The
-  -- Tracker bears no triggered ability at all, so the only condition that can
-  -- fire on this board is the Farseer's. Misthoof Kirin was rejected for the
-  -- other reason: CR 702.37b's megamorph counter would put a +1/+1 counter on the
-  -- permanent that turned over, which is exactly the object this case has to show
-  -- receives none.
-  --
-  -- THE BEFORE assertions are the negative: the Farseer entered the battlefield,
-  -- the face-down Tracker entered it, and a whole priority round was run over
-  -- both -- and the Farseer is still the printed 1/1 with no counter. A permanent
-  -- ENTERING is not a permanent being TURNED face up (CR 708.8's last sentence),
-  -- and nothing about the face-down entry (CR 708.3) is this condition's event.
-  --
-  -- Eight Mountains: {3} for the face-down cast and {4}{R} for the morph cost.
-  -- The Farseer is seated on the battlefield rather than cast, its own {1}{W}
-  -- being no part of what this proves.
-  Spec.it s "CR 708.7 a permanent turning face up puts Aven Farseer's counter on the FARSEER" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    ainok <- S.printingOf s registry "Ainok Tracker"
-    farseer <- S.printingOf s registry "Aven Farseer"
-    case farseerBoard mountain farseer ainok S.alice 8 of
-      Nothing -> Spec.assertFailure s "the morph cast did not reach the battlefield"
-      Just (board, watcher, morphling) -> do
-        -- The bearer and the event's subject are two different objects, which is
-        -- the whole content of this written form. Stated outright so no assertion
-        -- below can quietly be about one permanent twice.
-        Spec.assertBool s (watcher /= morphling) "the watcher and the permanent that turns over are two objects"
-        let before = S.runPure S.identityAnswer board Engine.priorityLoop
-        Spec.assertEqWith s "CR 708.8 two entries and a priority round fired nothing" (S.counterOf CounterKind.PlusOnePlusOne watcher before) 0
-        Spec.assertEqWith s "so the Farseer is still the printed 1/1" (S.powerToughnessOf watcher before) (Just (1, 1))
-        Spec.assertEqWith s "CR 708.2a and the Tracker is the face-down 2/2" (S.powerToughnessOf morphling before) (Just (2, 2))
-        -- The control: the action really is on offer, so a silent engine below
-        -- cannot be a permanent that simply never turned over.
-        Spec.assertEqWith s "CR 702.37e the action is available" (FaceDown.turnableFaceUp S.alice before) [(morphling, TurnUpProcedure.Morph)]
-        let after = S.runPure S.identityAnswer before (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph morphling >> Engine.priorityLoop)
-        -- CR 708.7 through CR 603.2: the counter is on the WATCHER.
-        Spec.assertEqWith s "CR 708.7 the Farseer took the +1/+1 counter" (S.counterOf CounterKind.PlusOnePlusOne watcher after) 1
-        Spec.assertEqWith s "CR 613.4c so the 1/1 is a 2/2" (S.powerToughnessOf watcher after) (Just (2, 2))
-        -- And NOT on the permanent that turned over, which is what separates a
-        -- Matching subject from a Self one.
-        Spec.assertEqWith s "CR 708.7 the Tracker took none" (S.counterOf CounterKind.PlusOnePlusOne morphling after) 0
-        Spec.assertEqWith s "CR 708.8 so it is the printed 3/3 and not a 4/4" (S.powerToughnessOf morphling after) (Just (3, 3))
-        Spec.assertEqWith s "CR 110.5 face up" (fmap Object.facing (Game.lookupObject morphling after)) (Just Facing.FaceUp)
-        -- {3} for the cast and {4}{R} for the morph cost: eight, which is a
-        -- multiple of neither printed cost alone.
-        Spec.assertEqWith s "CR 702.37a/702.37e eight mana in all" (S.tappedCount S.alice after) 8
-
-  -- CR 708.8's last sentence again, from the WATCHER's side and with the stronger
-  -- fixture: the same Ainok Tracker cast FACE UP for its printed {5}{R} was never
-  -- turned face up, so the Farseer's ability stays silent.
-  --
-  -- The pair to the case above, and the second leg ruling out an arm that matched
-  -- a battlefield ENTRY. It is the leg that survives the fixture: the case above
-  -- catches such an arm on its before assertions, but only because the Tracker is
-  -- cast face down on the same board -- move that cast out of the fixture and the
-  -- before assertions go quiet, while this case still fails. A creature that
-  -- arrived face up was never turned over, however it got there.
-  Spec.it s "CR 708.8 an Ainok Tracker cast FACE UP was never turned face up" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    ainok <- S.printingOf s registry "Ainok Tracker"
-    farseer <- S.printingOf s registry "Aven Farseer"
-    let (base, card) = morphBoard mountain ainok 6
-        (watcher, seated) = S.addPermanent farseer S.alice base
-        (cast, entered) = castAndResolve ainok Facing.FaceUp seated card
-        settled = S.runPure S.identityAnswer cast Engine.priorityLoop
-    case entered of
-      Nothing -> Spec.assertFailure s "the ordinary cast did not reach the battlefield"
-      Just permanent -> do
-        -- The control: it really did arrive, face up and printed, so the silence
-        -- below is CR 708.7 and not an empty battlefield.
-        Spec.assertEqWith s "CR 110.5b the printed 3/3 arrived" (S.powerToughnessOf permanent settled) (Just (3, 3))
-        Spec.assertEqWith s "face up" (fmap Object.facing (Game.lookupObject permanent settled)) (Just Facing.FaceUp)
-        Spec.assertEqWith s "CR 708.7 nothing was turned face up, so the Farseer took no counter" (S.counterOf CounterKind.PlusOnePlusOne watcher settled) 0
-        Spec.assertEqWith s "and is still the printed 1/1" (S.powerToughnessOf watcher settled) (Just (1, 1))
-
--- `who` with the watcher printing already on the battlefield and one of alice's
--- face-down permanents of the morph printing beside it, on a board of `n` lands
--- three of which CR 702.37a's {3} has tapped. Nothing if the morph cast did not
--- land.
---
--- The watcher is seated BEFORE the cast on purpose: it is therefore watching when
--- the face-down permanent enters, which is what makes the before assertions a
--- real negative rather than a permanent that was not there yet.
---
--- The watcher's CONTROLLER is a parameter because CR 109.5 is what the Pine
--- Walker pair in data/scenarios/face-down turns on: the same board with the
--- watcher under bob is the negative, differing from the positive in exactly that one thing. The morph cast
--- stays alice's either way (castAndResolve is hers).
-farseerBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> PlayerId.PlayerId -> Int -> Maybe (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
-farseerBoard land farseer morph who n =
-  let (gs0, card) = morphBoard land morph n
-      (watcher, gs1) = S.addPermanent farseer who gs0
-      (after, entered) = castAndResolve morph (Facing.faceDown FaceDownReason.Morphed) gs1 card
-   in fmap (\permanent -> (after, watcher, permanent)) entered
-
--- The one target slot of Skirk Marauder's ability, answered with `who` rather
--- than left to S.identityAnswer's lowest-sorting candidate -- which is alice, the
--- ability's own controller, and so the control rather than the positive case.
-aimAt :: PlayerId.PlayerId -> Prompt.Prompt r -> r
-aimAt who p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToPlayer who))) sets
-  _ -> S.identityAnswer p
-
--- CR 303.4k's board. alice holds the Aura and has three Swamps for CR 702.37a's
--- {3}, a Goblin Piker her morph cost will sacrifice and a War Mammoth to
--- enchant; bob has a Goblin Piker of his own. Answers with the face-down
--- permanent, the fodder, and the two hosts. Nothing if the morph cast did not
--- land.
---
--- The hosts are a 3/3 and a 2/1 under DIFFERENT players, so neither "the only
--- candidate" nor "the only one alice controls" can produce the right answer by
--- accident.
-giftBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Maybe (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
-giftBoard land piker mammoth gift =
-  let (gs0, card) = morphBoard land gift 3
-      (fodder, gs1) = S.addPermanent piker S.alice gs0
-      (mine, gs2) = S.addPermanent mammoth S.alice gs1
-      (theirs, gs3) = S.addPermanent piker S.bob gs2
-      (after, entered) = castAndResolve gift (Facing.faceDown FaceDownReason.Morphed) gs3 card
-   in fmap (\aura -> (after, fodder, mine, theirs, aura)) entered
-
--- Both of Gift of Doom's turn-up questions: the morph cost's CR 701.21a
--- sacrifice, answered with the fodder rather than the Mammoth, and CR 303.4k's
--- destination, answered with the named host.
---
--- Neither is left to S.identityAnswer, and for opposite reasons: its
--- Script.declining would refuse CR 303.4k's printed "may" outright, and the
--- sacrifice it picked would decide which creature is left to enchant.
-giftAnswer :: ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-giftAnswer fodder host p = case p of
-  Prompt.ChooseSacrifices {} -> Set.singleton fodder
-  Prompt.ChooseAttachment {} -> host
-  Prompt.ChooseTurnUpAttachment {} -> OptionalDecision.Exercises
-  _ -> S.identityAnswer p
-
--- The morph cost paid and CR 303.4k's "may" refused. Everything else is
--- S.identityAnswer's, which is where the refusal comes from -- Script.declining
--- answers every optional that way -- so this differs from giftAnswer above in
--- exactly the one arm the case under it is about.
-declining :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-declining fodder p = case p of
-  Prompt.ChooseSacrifices {} -> Set.singleton fodder
-  _ -> S.identityAnswer p
-
--- Gift of Doom's CR 614.1e destination text, read off the committed card rather
--- than restated here: a test asserting what the rewrite admits is then asserting
--- what the card really says.
-giftDestinationFilter :: Printing.Printing -> Maybe (Filter.Type.Filter Keyword.Keyword)
-giftDestinationFilter printing =
-  case Face.replacementEffects (S.combinedFace printing) of
-    [PrintedReplacement.MkPrintedReplacement _ (ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR _ _ _ (TurnUpRewrite.MayAttachTo f))) _ _] -> Just f
-    _ -> Nothing
-
 -- CR 701.40a / 708.3: a permanent PUT onto the battlefield face down, which is
 -- the other half of rule 708 from the morph cast above -- the object never
 -- passes through the stack, so nothing in castSpec's route touches it.
 manifestSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 manifestSpec s registry = Spec.describe s "Manifest" $ do
-  -- THE PAIR. The same board, the same card, the same door -- everything held
-  -- fixed but the one rider -- driven through Event.changeZoneEntering rather
-  -- than through a cast, because that is the narrowest path the rule is visible
-  -- on. Face up, Thragtusk enters as itself and the trigger pays 5 life; face
-  -- down, it is a nameless 2/2 and nothing happens. A board with no permanent on
-  -- it could not pass either half.
-  Spec.it s "CR 110.5b the same card entering FACE UP is a 5/3 Beast whose trigger does fire" $ do
-    (before, _, topId) <- summonsBoard s registry
-    thragtusk <- S.printingOf s registry "Thragtusk"
-    let (up, upId) = putOntoBattlefield Nothing topId before
-        (down, downId) = putOntoBattlefield (Just (FaceDownState.defaultFor FaceDownReason.Manifested)) topId before
-    case (upId, downId) of
-      (Just faceUp, Just faceDown) -> do
-        Spec.assertEqWith s "the printed 5/3" (S.powerToughnessOf faceUp up) (Just (5, 3))
-        Spec.assertEqWith s "the printed name" (Projection.namesOf faceUp up) (Set.singleton (S.printingName thragtusk))
-        Spec.assertEqWith s "the printed subtype" (Projection.subtypesOf faceUp up) (Set.singleton Subtype.Beast)
-        Spec.assertEqWith s "face up" (fmap Object.facing (Game.lookupObject faceUp up)) (Just Facing.FaceUp)
-        Spec.assertEqWith s "and the enters trigger paid 5 life" (S.lifeOf S.alice up) (Just 25)
-        Spec.assertEqWith s "CR 708.2a the 2/2 on the other board" (S.powerToughnessOf faceDown down) (Just (2, 2))
-        Spec.assertEqWith s "CR 708.3 whose trigger paid nothing" (S.lifeOf S.alice down) (Just 20)
-      _ -> Spec.assertFailure s "the card did not reach the battlefield"
-
   -- THE PRICE PAIR as a gate, so the six is the rule's and not the fixture's:
   -- five lands left after the sorcery pay {4}{R} and not {5}{R}, so only the
   -- morph procedure is offered; six pay either. Everything else is held fixed.
@@ -1703,61 +659,6 @@ manifestSpec s registry = Spec.describe s "Manifest" $ do
       Nothing -> Spec.assertFailure s "the manifest did not reach the battlefield"
       Just permanent -> Spec.assertEqWith s "CR 701.40b the manifest procedure is offered for {5}{R}" (FaceDown.turnableFaceUp S.alice gs) [(permanent, TurnUpProcedure.Manifest)]
 
-  -- A copy STAMP rather than a stored copy: Infinite Reflection's "each other
-  -- nontoken creature you control becomes a copy of that creature" has no
-  -- duration, and Opalescence has made Spiked Corridor // Torture Pit, its left
-  -- door open, the creature it enchants. The manifested Grizzly Bears becomes a
-  -- copy of that Room (CR 708.10), whose halves are copiable (CR 709.5b); the
-  -- card underneath is still the Bears at {1}{G}, which two Forests pay.
-  Spec.it s "CR 701.40b a manifested creature stamped a copy of a Room is priced at its own card's mana cost" $ do
-    bears <- S.printingOf s registry "Grizzly Bears"
-    island <- S.printingOf s registry "Island"
-    forest <- S.printingOf s registry "Forest"
-    corridor <- S.printingOf s registry "Spiked Corridor"
-    opalescence <- S.printingOf s registry "Opalescence"
-    reflection <- S.printingOf s registry "Infinite Reflection"
-    (manifested, entered) <- manifestedWith s registry island bears 0
-    let (_, g1) = S.addPermanent opalescence S.alice (S.landsFor island S.alice 6 manifested)
-        (corridorId, g2) = S.addPermanent corridor S.alice g1
-        opened = g2 {GameState.objects = Map.adjust (\o -> o {Object.unlockedHalves = Set.singleton RoomHalf.LeftHalf}) corridorId (GameState.objects g2)}
-        (staged, auraId) = S.handOne reflection opened
-        answer :: Prompt.Prompt r -> r
-        answer p = case p of
-          Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((== Just corridorId) . Recipient.objectOf) . snd) sets
-          _ -> S.identityAnswer p
-        reflected = S.runPure answer staged (S.cast S.alice auraId >> Stack.resolveTop >> Engine.settleForPriority >> Stack.resolveTop)
-        gs = S.landsFor forest S.alice 2 reflected
-    case entered of
-      Nothing -> Spec.assertFailure s "the manifest did not reach the battlefield"
-      Just permanent -> do
-        Spec.assertEqWith s "CR 701.40b the manifest procedure is offered for {1}{G}" (FaceDown.turnableFaceUp S.alice gs) [(permanent, TurnUpProcedure.Manifest)]
-        Spec.assertBool s (Maybe.isJust (PC.halves =<< Game.copyStampOf =<< Game.lookupObject permanent gs)) "CR 709.5b the permanent is stamped with the Room's halves"
-
--- alice with two Plains and Soul Summons in hand, her library holding Thragtusk
--- on top of a Goblin Piker, returned as (the board before the cast, the board
--- after it has fully resolved, the library card that was on top).
---
--- Thragtusk is the card underneath and every one of its printed values is
--- chosen against CR 708.2a's: a 5/3 where the rule says 2/2, a Beast where it
--- says no subtypes, a name where it says none, and an enters-the-battlefield
--- trigger paying 5 life where CR 708.3 says silence. A 2/2 with no trigger could
--- not tell the rule from the fixture.
---
--- The Piker underneath it keeps CR 104.3c off the board and gives the library a
--- second member, so "one card left the library" is a delta rather than an
--- emptying.
-summonsBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, GameState.GameState, ObjectId.ObjectId)
-summonsBoard s registry = do
-  summons <- S.printingOf s registry "Soul Summons"
-  plains <- S.printingOf s registry "Plains"
-  thragtusk <- S.printingOf s registry "Thragtusk"
-  piker <- S.printingOf s registry "Goblin Piker"
-  let (g1, summonsId) = S.handOne summons (S.landsInPlay plains 2)
-      (_, g2) = S.addLibraryCard piker S.alice g1
-      (topId, before) = S.addLibraryCard thragtusk S.alice g2
-      cast = S.runPure S.identityAnswer before (S.cast S.alice summonsId)
-  pure (before, S.runPure S.identityAnswer cast Engine.priorityLoop, topId)
-
 -- alice manifests `top` off her library with Soul Summons, off two Plains and
 -- `mountains` Mountains, returned as (the board with the manifested permanent on
 -- it, that permanent). Resolved through Stack.resolveTop rather than the priority
@@ -1809,18 +710,6 @@ alteredManifest s registry top land n = do
       resolved = S.runPure answer g2 (S.cast S.alice auraId >> Stack.resolveTop)
   pure (S.landsFor land S.alice n resolved, entered)
 
--- One card from a library onto the battlefield through the door an
--- Effect.MoveToZone takes, with CR 708.3's rider set or not and nothing else
--- differing -- then settled and run to a stable board so any enters trigger has
--- resolved. Nothing if the move did not land.
-putOntoBattlefield :: Maybe (FaceDownState.FaceDownState (GrantedAbility.GrantedAbility Card.Card)) -> ObjectId.ObjectId -> GameState.GameState -> (GameState.GameState, Maybe ObjectId.ObjectId)
-putOntoBattlefield faceDown oid gs =
-  let riders = EntryRiders.defaultValue {EntryRiders.faceDown = faceDown}
-      (entered, moved) = Engine.runGamePure S.identityAnswer gs (Event.changeZoneEntering Settle.none oid Zone.Battlefield LibraryPosition.defaultValue riders (Just S.alice))
-   in -- At most ONE arrival: the funnel answers with several only for a melded
-      -- permanent leaving the battlefield (CR 713.8), and this move enters one.
-      (S.runPure S.identityAnswer moved Engine.priorityLoop, Maybe.listToMaybe (Foldable.toList entered))
-
 -- A resolved face-down permanent of a morph printing on a board of `n` lands,
 -- three of which CR 702.37a's {3} has tapped. Nothing if the cast did not land.
 faceDownWith :: Printing.Printing -> Printing.Printing -> Int -> Maybe (GameState.GameState, ObjectId.ObjectId)
@@ -1835,70 +724,6 @@ aimedAt :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 aimedAt oid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> S.preferring ((==) (Just oid) . Recipient.objectOf) sets
   _ -> S.identityAnswer p
-
--- CR 708.2a's "unless otherwise specified by the effect that put it onto the
--- battlefield face down", and CR 708.6's "what ability or rules caused the
--- permanents to be face down" -- the two halves the entry rider carries.
---
--- Yedora, Grave Gardener is the producer and the only pooled card that lists
--- characteristics of its own on an ENTRY: {4}{G} Legendary Creature -- Treefolk
--- Druid 5/5, "Whenever another nontoken creature you control dies, you may
--- return it to the battlefield face down under its owner's control. It's a
--- Forest land." Its listing is chosen against CR 708.2a's default on every axis
--- the board can read -- a land where the default is a creature, a Forest where
--- the default has no subtypes, and no power or toughness where the default is
--- 2/2 (CR 208.3) -- and its allower is not manifest, so CR 701.40b's special
--- action must not be on offer.
---
--- Goblin Piker is what dies, and it is a CREATURE CARD WITH A MANA COST on
--- purpose: those are CR 701.40b's two parentheticals, so a permanent wrongly
--- recorded as manifested really would be turnable. The three Mountains are the
--- third condition -- {2}{R} payable -- without which the turn-up would be off
--- the menu for want of mana and the absence below would pass on a bug. That
--- case is data/scenarios/face-down's; forestLand restates its listing below.
-enteringFaceDownSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-enteringFaceDownSpec s registry = Spec.describe s "Entering face down" $ do
-  -- THE PAIR, and the only thing that differs between the two boards is the
-  -- rider's FaceDownState. Same library card, same three Mountains, same door
-  -- (Event.changeZoneEntering), so neither leg can pass for a reason the other
-  -- did not have. Goblin Piker is the card underneath both times, which is what
-  -- keeps CR 701.40b's two parentheticals satisfied on the manifest leg.
-  Spec.it s "CR 708.6 the manifest leg is turnable face up and the entry leg is not" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    mountain <- S.printingOf s registry "Mountain"
-    let (pikerId, base) = S.addLibraryCard piker S.alice (S.landsInPlay mountain 3)
-        (manifested, manifestedId) = putOntoBattlefield (Just (FaceDownState.defaultFor FaceDownReason.Manifested)) pikerId base
-        (entered, enteredId) = putOntoBattlefield (Just forestLand) pikerId base
-    case (manifestedId, enteredId) of
-      (Just m, Just e) -> do
-        -- CR 701.40b IS open on the manifest leg. Without this the assertion
-        -- beside it would pass on a board where nothing was ever offered.
-        Spec.assertBool s (elem (Action.Type.TurnFaceUp m TurnUpProcedure.Manifest) (Action.legalActions S.alice manifested)) "CR 701.40b the manifested permanent is turnable"
-        Spec.assertBool s (notElem (Action.Type.TurnFaceUp e TurnUpProcedure.Manifest) (Action.legalActions S.alice entered)) "CR 708.7 and the entered one is not"
-        -- And the listings differ the same way, off the same one field.
-        Spec.assertEqWith s "CR 708.2a the manifest leg is the default 2/2" (S.powerToughnessOf m manifested) (Just (2, 2))
-        Spec.assertEqWith s "CR 708.2a the entry leg is the listed land" (Projection.subtypesOf e entered) (Set.singleton Subtype.Forest)
-      _ -> Spec.assertFailure s "the card did not reach the battlefield"
-
--- Yedora's "It's a Forest land", as a FaceDownState: CR 708.2a's list under CR
--- 708.3's reason. No power or toughness, which CR 208.3 is the rule for.
-forestLand :: FaceDownState.FaceDownState ability
-forestLand =
-  FaceDownState.MkFaceDownState
-    { FaceDownState.reason = FaceDownReason.EnteredFaceDown,
-      FaceDownState.listed =
-        FaceDownCharacteristics.defaultValue
-          { FaceDownCharacteristics.typeLine =
-              TypeLine.MkTypeLine
-                { TypeLine.supertypes = Set.empty,
-                  TypeLine.types = Set.singleton CardType.Land,
-                  TypeLine.subtypes = [Subtype.Forest]
-                },
-            FaceDownCharacteristics.power = Nothing,
-            FaceDownCharacteristics.toughness = Nothing
-          },
-      FaceDownState.turnsUpBefore = Set.empty
-    }
 
 -- One card from `pid`'s library onto the battlefield FACE DOWN under their own
 -- control, through the EntryRiders.faceDown door putOntoBattlefield above takes
@@ -2014,31 +839,6 @@ primalWhispererSpec s registry = Spec.describe s "Counting face-down creatures (
         Spec.assertEqWith s "CR 701.40a bob's Ainok Tracker is face down" (fmap Object.facing (Game.lookupObject victim board)) (Just (Facing.faceDown FaceDownReason.Manifested))
         Spec.assertEqWith s "CR 708.2a and it is a creature, which is why it counts" (Projection.cardTypesOf victim board) (Set.singleton CardType.Creature)
       Nothing -> Spec.assertFailure s "the face-down permanents did not reach the battlefield"
-
--- The two halves of Dog Walker's {R/W}, named so the assertions below read as
--- colours rather than as constructors.
-redMana, whiteMana :: ManaType.ManaType
-redMana = ManaType.Colored Color.Red
-whiteMana = ManaType.Colored Color.White
-
--- Answers CR 601.2b's colour/colour hybrid announcement with `half` wherever it
--- is on offer, and defers everything else to S.identityAnswer -- Parun.ManaSpec's
--- `announcesHalf`, duplicated rather than hoisted.
---
--- The fall-through matters to the case that uses it: on a board offering only
--- one half this answers the same way whatever `half` says, so two legs that
--- DIFFER are two legs that were each asked.
-announcesRedOrWhite :: ManaType.ManaType -> Prompt.Prompt r -> r
-announcesRedOrWhite half p = case p of
-  Prompt.AnnounceHybridHalf _ _ _ _ offers ->
-    if elem half (NonEmpty.toList offers) then half else NonEmpty.head offers
-  _ -> S.identityAnswer p
-
--- How many of these permanents are tapped. What a case asks of two Mountains and
--- two Plains to read WHICH colour a payment spent, the count being the whole
--- difference between the two announcements.
-tappedAmong :: [ObjectId.ObjectId] -> GameState.GameState -> Int
-tappedAmong oids gs = length (filter (\oid -> fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Tapped) oids)
 
 -- CR 702.168 disguise: rule 702.37's twin, and the one place rule 708.2's "no
 -- characteristics other than those LISTED" has a keyword in the list.
@@ -2194,60 +994,6 @@ disguiseSpec s registry =
               Spec.assertBool s (maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject permanent down)) "the permanent really is face down"
               Spec.assertEqWith s "CR 702.168d no procedure is affordable" (FaceDown.turnableFaceUp S.alice down) []
 
-        -- CR 118.13c: "if the cost associated with a special action contains a
-        -- mana symbol that can be paid in multiple ways, the player taking the
-        -- special action chooses how to pay for that symbol immediately before
-        -- they pay that cost". The moment rule 118.13a's cast and 118.13b's
-        -- resolution-time payment (Parun.ManaSpec's Shu Yun case) do not cover.
-        --
-        -- Dog Walker is the card, {R}{W} 3/1 Human Citizen with vigilance and
-        -- "Disguise {R/W}{R/W}" -- the cheapest of the four printings whose
-        -- morph, megamorph or disguise cost holds a symbol payable more than one
-        -- way, so CR 116.2b's special action is where rule 118.13c is reachable
-        -- at all.
-        --
-        -- The cast happens on a board of three Forests alone, so nothing the
-        -- announcement could spend is tapped paying CR 702.168a's {3}. The two
-        -- Mountains and two Plains arrive afterwards, which makes both halves of
-        -- each {R/W} payable and the prompt a real one: with only one colour on
-        -- the board `announcesRedOrWhite` would fall through to the single offer
-        -- and the two legs would be identical.
-        Spec.it s "CR 118.13c the half announced before the disguise cost is paid is the mana it spends" $ do
-          forest <- S.printingOf s registry "Forest"
-          mountain <- S.printingOf s registry "Mountain"
-          plains <- S.printingOf s registry "Plains"
-          walker <- S.printingOf s registry "Dog Walker"
-          let (gs, oid) = morphBoard forest walker 3
-              (cast, entered) = castAndResolve walker disguised gs oid
-              (mountainOne, m1) = S.addPermanent mountain S.alice cast
-              (mountainTwo, m2) = S.addPermanent mountain S.alice m1
-              (plainsOne, p1) = S.addPermanent plains S.alice m2
-              (plainsTwo, down) = S.addPermanent plains S.alice p1
-              mountains = [mountainOne, mountainTwo]
-              plainses = [plainsOne, plainsTwo]
-          case entered of
-            Nothing -> Spec.assertFailure s "the disguise cast did not reach the battlefield"
-            Just permanent -> do
-              let legOf half = S.runPure (announcesRedOrWhite half) down (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Disguise permanent)
-                  redLeg = legOf redMana
-                  whiteLeg = legOf whiteMana
-              Spec.assertEqWith s "CR 118.13c white was announced, so both Plains paid the disguise cost" (tappedAmong plainses whiteLeg) 2
-              Spec.assertEqWith s "CR 118.13c red was announced on the same board, so neither Plains was touched" (tappedAmong plainses redLeg) 0
-              Spec.assertEqWith s "and the red announcement is what the two Mountains paid" (tappedAmong mountains redLeg) 2
-              -- The white leg tapped the Mountains TOO, and that is Cost.payMana's
-              -- rule rather than a second announcement: S.identityAnswer answers
-              -- every Prompt.ChooseManaSource with the head candidate, a Mountain
-              -- while one is untapped, and a mis-tapped colour is a choice the
-              -- engine must honour. So the white {W}{W} is paid by the Plains
-              -- with the Mountains' {R}{R} left floating, which is the seven
-              -- tapped lands below against the red leg's five.
-              Spec.assertEqWith s "CR 702.168a/CR 118.13c the red leg spent three lands on the cast and two on the cost" (S.tappedCount S.alice redLeg) 5
-              Spec.assertEqWith s "and the white leg spent two more, the red it could not use floating" (S.tappedCount S.alice whiteLeg) 7
-              -- Both legs PAID, so the difference above is the announcement and
-              -- not one leg failing to turn the permanent over at all.
-              Spec.assertEqWith s "CR 702.168d the red leg turned it face up" (fmap Object.facing (Game.lookupObject permanent redLeg)) (Just Facing.FaceUp)
-              Spec.assertEqWith s "and so did the white leg" (fmap Object.facing (Game.lookupObject permanent whiteLeg)) (Just Facing.FaceUp)
-
         -- THE PAIR: a morph card offers CR 702.37e's procedure and never CR
         -- 702.168d's, so the two special actions are told apart by the card's
         -- keyword rather than by the facing. Mountains rather than Plains, and
@@ -2370,29 +1116,6 @@ wardedBoard s registry name facing = do
 -- the observable: nothing else on unmaskBoard draws.
 unmaskingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 unmaskingSpec s registry = Spec.describe s "Revealed as it leaves (CR 708.9)" $ do
-  -- THE PROVING TEST. The negative leg is the same Murder from the same board at
-  -- the face-up Piker.
-  Spec.it s "CR 708.9 the Witness draws when Murder destroys a face-down permanent" $ do
-    (board, murder, _, manifest, piker, _) <- unmaskBoard s registry
-    murderPrinting <- S.printingOf s registry "Murder"
-    let destroyed = castAtAndSettle murderPrinting murder manifest board
-        control = castAtAndSettle murderPrinting murder piker board
-    Spec.assertEqWith s "CR 708.9 the Witness drew one card" (libraryCount board - libraryCount destroyed) 1
-    Spec.assertEqWith s "a face-up Piker destroyed draws nothing" (libraryCount board - libraryCount control) 0
-    Spec.assertEqWith s "CR 708.9 bob, the owner, revealed it" (departureReveals destroyed) [S.bob]
-    Spec.assertBool s (Maybe.isNothing (Game.lookupObject manifest destroyed)) "setup: the manifest left the battlefield"
-    Spec.assertBool s (Maybe.isNothing (Game.lookupObject piker control)) "setup: the Piker left the battlefield"
-
-  -- CR 603.10a: Day of Judgment destroys the Witness beside the face-down
-  -- permanent, and the Witness looks back.
-  Spec.it s "CR 603.10a the Witness destroyed alongside it still draws" $ do
-    (board, _, judgment, manifest, _, witness) <- unmaskBoard s registry
-    judgmentPrinting <- S.printingOf s registry "Day of Judgment"
-    let wiped = castAtAndSettle judgmentPrinting judgment manifest board
-    Spec.assertEqWith s "CR 603.10a the Witness drew one card" (libraryCount board - libraryCount wiped) 1
-    Spec.assertEqWith s "setup: CR 708.9 the manifest was revealed" (departureReveals wiped) [S.bob]
-    Spec.assertBool s (Maybe.isNothing (Game.lookupObject witness wiped)) "setup: the Witness was destroyed too"
-
   -- CR 708.9's third sentence and CR 800.4a: bob concedes a three-player game,
   -- so his permanents leave the game rather than the battlefield's zone. The
   -- negative leg is the same board with the same Forest face up.
@@ -2472,39 +1195,6 @@ unmaskingSpec s registry = Spec.describe s "Revealed as it leaves (CR 708.9)" $ 
     Spec.assertEqWith s "CR 708.9 bob, the owner, revealed it" (departureReveals crossed) [S.bob]
     Spec.assertEqWith s "setup: the crossing took bob's permanent out of the main game" (fmap (Game.zoneMembers Zone.Battlefield S.bob) [crossed, control]) [[], []]
 
--- alice's main phase with priority: three Swamps for Murder, four Plains for
--- Day of Judgment, both in hand, the Witness under her, and her library
--- stocked. bob controls a face-down manifest with a Forest card underneath and a
--- face-up Goblin Piker. Returns the board, Murder, Day of Judgment, the
--- manifest, the Piker and the Witness.
-unmaskBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
-unmaskBoard s registry = do
-  swamp <- S.printingOf s registry "Swamp"
-  forest <- S.printingOf s registry "Forest"
-  plains <- S.printingOf s registry "Plains"
-  murder <- S.printingOf s registry "Murder"
-  judgment <- S.printingOf s registry "Day of Judgment"
-  witness <- S.printingOf s registry "Synthetic Unmasking Witness"
-  piker <- S.printingOf s registry "Goblin Piker"
-  let lands = S.landsFor plains S.alice 4 (S.landsInPlay swamp 3)
-      (g1, murderId) = S.handOne murder lands
-      (g2, judgmentId) = S.handOne judgment g1
-      (witnessId, g3) = S.addPermanent witness S.alice g2
-      (pikerId, g4) = S.addPermanent piker S.bob g3
-      (g5, entered) = enterFaceDown forest S.bob g4
-      board =
-        stockLibrary
-          piker
-          g5
-            { GameState.turn =
-                (GameState.turn g5)
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            }
-  case entered of
-    Just manifest -> pure (board, murderId, judgmentId, manifest, pikerId, witnessId)
-    Nothing -> Spec.assertFailure s "the manifest did not reach the battlefield"
-
 -- A three-player game in alice's main phase with priority: the Witness under
 -- her, her library stocked, and a Forest under bob, face down (a manifest) when
 -- `faceDown` holds and face up otherwise.
@@ -2568,161 +1258,36 @@ departureReveals gs = do
   Monad.guard (Revealed.cause r == RevealCause.LeavingFaceDown)
   pure (Revealed.player r)
 
--- How much mana a player has floating. A group-local helper, this suite's
--- convention (CostSpec carries its own).
-floating :: PlayerId.PlayerId -> GameState.GameState -> Int
-floating pid gs = case Game.poolOf pid gs of
-  Mana.Type.MkMana units -> length units
-
--- Turn `permanent` face up with alice tapping `taps` of the mana sources the CR
--- 605.3a window offers and answering CR 734.1's question with `decision`. The
--- Int counts the CR 734.1 questions raised.
---
--- alice is named on both prompts rather than answered for whoever asks, so an
--- engine that put either question to the wrong player falls through to the
--- declining fallback instead of passing. The tap count is threaded through
--- State rather than keyed off the candidate, because the Plains are
--- interchangeable and the two passes are structurally identical prompts.
-attemptTurnUp :: Int -> OptionalDecision.OptionalDecision -> ObjectId.ObjectId -> GameState.GameState -> (GameState.GameState, Int)
-attemptTurnUp taps decision permanent gs =
-  let answerer :: Prompt.Prompt r -> State.State (Int, Int) r
-      answerer p = case p of
-        Prompt.ChooseManaSource _ player _ candidates _
-          | player == S.alice -> do
-              (taken, questions) <- State.get
-              if taken < taps
-                then do
-                  State.put (taken + 1, questions)
-                  pure (Just (NonEmpty.head candidates))
-                else pure Nothing
-        Prompt.ReverseManaAbilities _ player _
-          | player == S.alice -> do
-              State.modify' (\(taken, questions) -> (taken, questions + 1))
-              pure decision
-        _ -> pure (S.identityAnswer p)
-      ((_, after), (_, asked)) = State.runState (Engine.runGame answerer gs (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph permanent)) (0, 0)
-   in (after, asked)
-
--- CR 734.1: a special action a player starts and cannot legally complete is
--- reversed and its payments cancelled, but "each player may also reverse any
--- legal mana abilities that player activated while making the illegal play" --
--- so that half is a question and not the engine's to settle. Parun.CostSpec's
--- "Reversal" group is the same rule at CR 118.12's moment, and its "Reversal
--- after an announcement" group at a cast's and an activation's.
---
--- Misthoof Kirin is the producer: megamorph {1}{W}, off five Plains with three
--- spent on CR 702.37a's {3} cast. CR 702.37b makes a megamorph cost a morph
--- cost, so the action taken is CR 702.37e's. Two untapped Plains leave the cost
--- payable, so FaceDown.canTurnFaceUp really offers the action -- and tapping ONE
--- of them is a legal choice that then cannot pay it.
---
--- One board and one face-down permanent throughout. The first two cases differ
--- in NOTHING but alice's answer; the third differs only in whether she tapped
--- anything at all.
-turnUpReversalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-turnUpReversalSpec s registry = Spec.describe s "Reversal at a special action" $ do
-  Spec.it s "CR 734.1 the payer may keep the mana ability they activated while making the illegal play" $ do
+-- Asking for the turn-up of a permanent that is already face up, which no
+-- scenario move reaches (CR 702.37e: the action is then no longer offered), so
+-- it stays a direct call. Parun.Engine.Event.Core's paid branch is what these two
+-- prove is reached once and not on every ask.
+turnUpAgainSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+turnUpAgainSpec s registry = Spec.describe s "Asking again" $ do
+  Spec.it s "CR 708.11 asking again adds no second megamorph counter" $ do
     plains <- S.printingOf s registry "Plains"
     kirin <- S.printingOf s registry "Misthoof Kirin"
     case faceDownWith plains kirin 5 of
       Nothing -> Spec.assertFailure s "the megamorph cast did not reach the battlefield"
       Just (before, permanent) -> do
-        Spec.assertEqWith s "three Plains are tapped before the action" (S.tappedCount S.alice before) 3
-        let (after, asked) = attemptTurnUp 1 OptionalDecision.Declines permanent before
-        Spec.assertEqWith s "CR 107.5 the fourth Plains alice tapped for the megamorph cost stays tapped" (S.tappedCount S.alice after) 4
-        Spec.assertEqWith s "CR 106.4 and the {W} it made stays in her pool" (floating S.alice after) 1
-        Spec.assertEqWith s "CR 702.37e the Kirin is still face down, the cost having gone unpaid" (fmap Object.facing (Game.lookupObject permanent after)) (Just (Facing.faceDown FaceDownReason.Morphed))
-        Spec.assertEqWith s "alice was asked once whether to reverse it" asked 1
+        let after = S.runPure S.identityAnswer before (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph permanent)
+            again = S.runPure S.identityAnswer after (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph permanent)
+        Spec.assertEqWith s "CR 702.37b one +1/+1 counter after the first turn-up" (S.counterOf CounterKind.PlusOnePlusOne permanent after) 1
+        Spec.assertEqWith s "CR 708.11 asking again adds no second counter" (S.counterOf CounterKind.PlusOnePlusOne permanent again) 1
+        Spec.assertEqWith s "and it is still a 3/2" (S.powerToughnessOf permanent again) (Just (3, 2))
 
-  Spec.it s "CR 734.1 the payer who reverses it gets the mana and the tap back" $ do
-    plains <- S.printingOf s registry "Plains"
-    kirin <- S.printingOf s registry "Misthoof Kirin"
-    case faceDownWith plains kirin 5 of
-      Nothing -> Spec.assertFailure s "the megamorph cast did not reach the battlefield"
+  Spec.it s "CR 702.37e asking again turns nothing over and fires nothing" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    marauder <- S.printingOf s registry "Skirk Marauder"
+    case faceDownWith mountain marauder 6 of
+      Nothing -> Spec.assertFailure s "the morph cast did not reach the battlefield"
       Just (before, permanent) -> do
-        let (after, asked) = attemptTurnUp 1 OptionalDecision.Exercises permanent before
-        Spec.assertEqWith s "CR 734.1 the fourth Plains is untapped again" (S.tappedCount S.alice after) 3
-        Spec.assertEqWith s "and nothing of alice's is floating" (floating S.alice after) 0
-        Spec.assertEqWith s "CR 702.37e the Kirin is face down either way" (fmap Object.facing (Game.lookupObject permanent after)) (Just (Facing.faceDown FaceDownReason.Morphed))
-        Spec.assertEqWith s "and the same one question was raised" asked 1
-
-  -- The control, and the elision CR 734.1 itself states: what the rule offers
-  -- back is the mana abilities the player ACTIVATED, so a window that activated
-  -- none leaves nothing to decide.
-  Spec.it s "CR 734.1 a window that activated nothing asks nobody" $ do
-    plains <- S.printingOf s registry "Plains"
-    kirin <- S.printingOf s registry "Misthoof Kirin"
-    case faceDownWith plains kirin 5 of
-      Nothing -> Spec.assertFailure s "the megamorph cast did not reach the battlefield"
-      Just (before, permanent) -> do
-        let (after, asked) = attemptTurnUp 0 OptionalDecision.Declines permanent before
-        Spec.assertEqWith s "CR 734.1 nobody was asked whether to reverse anything" asked 0
-        Spec.assertEqWith s "no fourth Plains was tapped" (S.tappedCount S.alice after) 3
-        Spec.assertEqWith s "nothing is floating" (floating S.alice after) 0
-        Spec.assertEqWith s "CR 702.37e and the Kirin is face down all the same" (fmap Object.facing (Game.lookupObject permanent after)) (Just (Facing.faceDown FaceDownReason.Morphed))
-
--- CR 702.37f and CR 702.168e: "if a permanent's [morph / disguise] cost includes
--- X, other abilities of that permanent may also refer to X", valued at the X
--- chosen as the special action was taken (CR 107.3d).
---
--- Aurelia's Vindicator is the disguise card, {2}{W}{W} 4/2, "Disguise {X}{3}{W}"
--- and "When this creature is turned face up, exile up to X other target
--- creatures from the battlefield and/or creature cards from graveyards", so its
--- X counts the TARGETS. Warbreak Trumpeter is the morph card, {R} 1/1, "Morph
--- {X}{X}{R}" and "When this creature is turned face up, create X 1/1 red Goblin
--- creature tokens", so its X is read by the EFFECT as the ability resolves.
-turnedUpXSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-turnedUpXSpec s registry =
-  let disguised = Facing.FaceDown FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.Disguised, FaceDownState.listed = FaceDownCharacteristics.disguisedValue, FaceDownState.turnsUpBefore = Set.empty}
-   in Spec.describe s "Turned-up X" $ do
-        -- THE PROVING TEST for the target count. Nine Plains: {3} for the
-        -- face-down cast and {2}{3}{W} for the disguise cost at X = 2. bob has
-        -- THREE Hill Giants, one more than X, so "up to X" is a real bound and not
-        -- the candidate count; the answerer announces the most the engine offers
-        -- and takes that many.
-        Spec.it s "CR 702.168e Aurelia's Vindicator exiles up to the X paid to turn it face up" $ do
-          plains <- S.printingOf s registry "Plains"
-          vindicator <- S.printingOf s registry "Aurelia's Vindicator"
-          giant <- S.printingOf s registry "Hill Giant"
-          let (board, oid) = morphBoard plains vindicator 9
-              (g1, withOne) = S.addPermanent giant S.bob board
-              (g2, withTwo) = S.addPermanent giant S.bob withOne
-              (g3, withThree) = S.addPermanent giant S.bob withTwo
-              giants = [g1, g2, g3]
-              (down, entered) = castAndResolve vindicator disguised withThree oid
-          case entered of
-            Nothing -> Spec.assertFailure s "the disguise cast did not reach the battlefield"
-            Just permanent -> do
-              let up = S.runPure (choosingX 2) down (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Disguise permanent >> Engine.priorityLoop)
-              Spec.assertEqWith s "CR 702.168e two of bob's three Giants exiled: up to X, and X was 2" (length (filter (\x -> S.onBattlefield x up) giants)) 1
-              Spec.assertEqWith s "CR 702.168d {3} and {2}{3}{W}: nine mana in all" (S.tappedCount S.alice up) 9
-              Spec.assertEqWith s "CR 708.8 the printed 4/2" (S.powerToughnessOf permanent up) (Just (4, 2))
-
-        -- THE PROVING TEST for the effect, and for where the X is kept. Eight
-        -- Mountains: {3} for the cast and {X}{X}{R} at X = 2. The face-down 2/2
-        -- carries one damage, which the printed 1/1 it turns into cannot survive
-        -- (CR 704.5g) -- so the permanent is gone before its ability is put on the
-        -- stack, and the two Goblins can only come from the X the special action
-        -- recorded on its event.
-        Spec.it s "CR 702.37f Warbreak Trumpeter makes X Goblins even when it dies turning face up" $ do
-          mountain <- S.printingOf s registry "Mountain"
-          trumpeter <- S.printingOf s registry "Warbreak Trumpeter"
-          case faceDownWith mountain trumpeter 8 of
-            Nothing -> Spec.assertFailure s "the morph cast did not reach the battlefield"
-            Just (gs, permanent) -> do
-              let damaged = S.markDamage permanent 1 gs
-                  up = S.runPure (choosingX 2) damaged (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph permanent >> Engine.priorityLoop)
-                  goblins = S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Goblin Token")) S.alice up
-              Spec.assertEqWith s "CR 702.37f two Goblins: X was 2" goblins 2
-              Spec.assertBool s (not (S.onBattlefield permanent up)) "CR 704.5g the 1/1 died to the damage the 2/2 carried"
-              Spec.assertEqWith s "CR 702.37e {3} and {2}{2}{R}: eight mana in all" (S.tappedCount S.alice up) 8
-
--- CR 107.3d's X answered with `x`, and CR 601.2c's announcement answered with
--- the most the engine offers, taken in id order. Offering the most is what makes
--- the count the ENGINE's: a wrong X changes the offer, and the answer follows it.
-choosingX :: Natural.Type.Natural -> Prompt.Prompt r -> r
-choosingX x p = case p of
-  Prompt.ChooseX {} -> XDecision.Announces x
-  Prompt.AnnounceTargets _ _ _ offers -> fmap (\(count, legal) -> maybe (Natural.length legal) (min (Natural.length legal)) (TargetCount.most count)) offers
-  Prompt.ChooseTargets _ _ _ sets -> fmap (\(n, legal) -> Set.fromList (take (Natural.toIntSaturating n) (Set.toAscList legal))) sets
-  _ -> S.identityAnswer p
+        let aimAtBob :: Prompt.Prompt r -> r
+            aimAtBob p = case p of
+              Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToPlayer S.bob))) sets
+              _ -> S.identityAnswer p
+            turnUp board = S.runPure aimAtBob board (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph permanent >> Engine.priorityLoop)
+            after = turnUp before
+            again = turnUp after
+        Spec.assertEqWith s "CR 708.7 the first turn-up dealt 2" (S.lifeOf S.bob after) (Just 18)
+        Spec.assertEqWith s "CR 702.37e asking again fires nothing" (S.lifeOf S.bob again) (Just 18)

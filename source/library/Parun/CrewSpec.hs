@@ -53,13 +53,10 @@
 module Parun.CrewSpec where
 
 import qualified Data.List as List
-import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Action as Action
-import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
-import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
@@ -70,17 +67,12 @@ import qualified Parun.Support as S
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardType as CardType
-import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
-import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
-import qualified Parun.Types.Zone as Zone
 
 -- The crew ability, taken from the PROJECTION rather than from the card's face.
 -- That is the wiring under test as much as anything else: rule 702.122a's ability
@@ -124,28 +116,18 @@ crewWith answer vehicleId gs = case crewAbility vehicleId gs of
 isCreature :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isCreature oid gs = Set.member CardType.Creature (Projection.cardTypesOf oid gs)
 
--- Can alice activate the Vehicle's crew ability on this board?
-crewable :: ObjectId.ObjectId -> GameState.GameState -> Bool
-crewable vehicleId gs = case crewAbility vehicleId gs of
-  Nothing -> False
-  Just ability -> Activatable.activatable S.alice vehicleId ability gs
-
--- Tap one permanent in place, without paying anything for it.
-tap :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-tap oid gs =
-  gs {GameState.objects = Map.adjust (\o -> o {Object.tapped = TapState.Tapped}) oid (GameState.objects gs)}
-
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Crew" $ do
   printedPowerSpec s registry
   carriedPowerSpec s registry
-  crewCostSpec s registry
-  crewedVehicleSpec s registry
   cantCrewSpec s registry
 
 -- CR 208.3 and CR 301.7a: the printed numbers are on the card and are not the
--- permanent's characteristics until it is a creature.
-printedPowerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+-- permanent's characteristics until it is a creature. The Vehicle in a hand
+-- (7/11) and the crewed Vehicle's return to an artifact at cleanup are
+-- data/scenarios/crew/'s; this case stays because no `PowerToughness` check can
+-- say "none" for an uncrewed Vehicle on the battlefield.
+printedPowerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 printedPowerSpec s registry = Spec.describe s "PrintedPower" $ do
   Spec.it s "CR 208.3 an uncrewed Vehicle on the battlefield has no power or toughness" $ do
     dreadnought <- S.printingOf s registry "Consulate Dreadnought"
@@ -166,57 +148,6 @@ printedPowerSpec s registry = Spec.describe s "PrintedPower" $ do
           (Projection.powerOf giantId gs, Projection.toughnessOf giantId gs)
           (Just 3, Just 3)
       [] -> Spec.assertFailure s "fixture should have a crewer"
-  -- CR 208.3's SECOND sentence: off the battlefield the printed numbers stand.
-  Spec.it s "CR 208.3 a Vehicle in a hand keeps its printed power and toughness" $ do
-    dreadnought <- S.printingOf s registry "Consulate Dreadnought"
-    let (gs, cardId) = S.handOne dreadnought (Setup.emptyGame S.bothPlayers)
-    Spec.assertEqWith s "in a hand" (fmap Object.zone (Game.lookupObject cardId gs)) (Just Zone.Hand)
-    Spec.assertEqWith
-      s
-      "7/11 in a hand"
-      (Projection.powerOf cardId gs, Projection.toughnessOf cardId gs)
-      (Just 7, Just 11)
-
--- CR 702.122a's cost: which creatures are candidates, and when the threshold is
--- out of reach.
-crewCostSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-crewCostSpec s registry = Spec.describe s "CrewCost" $ do
-  Spec.it s "CR 702.122a crew 6 is out of reach at total power 4 and payable at 7" $ do
-    dreadnought <- S.printingOf s registry "Consulate Dreadnought"
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    blindSpot <- S.printingOf s registry "Blind-Spot Giant"
-    let (aloneId, _, alone) = board dreadnought [blindSpot]
-        (pairId, _, pair) = board dreadnought [blindSpot, hillGiant]
-    Spec.assertBool s (not (crewable aloneId alone)) "power 4 alone cannot crew 6"
-    Spec.assertBool s (crewable pairId pair) "power 4 and power 3 together can"
-  Spec.it s "CR 702.122a a tapped creature is not a candidate" $ do
-    dreadnought <- S.printingOf s registry "Consulate Dreadnought"
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    blindSpot <- S.printingOf s registry "Blind-Spot Giant"
-    let (vehicleId, crewIds, gs) = board dreadnought [blindSpot, hillGiant]
-    case crewIds of
-      -- Tapping the power-4 creature leaves power 3 untapped, which is short of
-      -- 6 -- and short by a different amount than the case above, so the two
-      -- cannot both be passing on one arithmetic accident.
-      bigId : _ -> Spec.assertBool s (not (crewable vehicleId (tap bigId gs))) "3 untapped power cannot crew 6"
-      [] -> Spec.assertFailure s "fixture should have two crewers"
-  -- CR 702.122a's "you control". Three seats, so the creatures that would pay the
-  -- cost are spread across two OTHER players and neither is "the other player".
-  Spec.it s "CR 702.122a creatures an opponent controls cannot crew" $ do
-    dreadnought <- S.printingOf s registry "Consulate Dreadnought"
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    blindSpot <- S.printingOf s registry "Blind-Spot Giant"
-    let (vehicleId, gs0) = S.addPermanent dreadnought S.alice S.threePlayerGame
-        (_, gs1) = S.addPermanent blindSpot S.bob gs0
-        (_, gs2) = S.addPermanent hillGiant S.carol gs1
-        gs =
-          gs2
-            { GameState.turn =
-                (GameState.turn gs2)
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            }
-    Spec.assertBool s (not (crewable vehicleId gs)) "bob's 4 and carol's 3 are not alice's to tap"
 
 -- CR 702.122a: the prompt carries each candidate's power, so an answer picking
 -- the candidates of power 3 or more taps the two Giants (4 and 3, reaching
@@ -240,61 +171,17 @@ strongest p = case p of
       (fmap fst (filter (\(_, power) -> power >= 3) candidates))
   _ -> S.identityAnswer p
 
--- CR 702.122a's effect, and what CR 301.7b and CR 302.6 then say about the
--- permanent it lands on.
-crewedVehicleSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-crewedVehicleSpec s registry = Spec.describe s "CrewedVehicle" $ do
-  Spec.it s "CR 514.2 the Vehicle stops being a creature at cleanup" $ do
-    dreadnought <- S.printingOf s registry "Consulate Dreadnought"
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    blindSpot <- S.printingOf s registry "Blind-Spot Giant"
-    let (vehicleId, _, gs) = board dreadnought [blindSpot, hillGiant]
-        crewed = crewWith S.identityAnswer vehicleId gs
-        afterCleanup = S.runPure S.identityAnswer crewed (Engine.runTurnBasedActions (Phase.Ending EndingStep.Cleanup))
-    Spec.assertBool s (isCreature vehicleId crewed) "a creature during the turn"
-    Spec.assertBool s (not (isCreature vehicleId afterCleanup)) "and not one afterwards"
-    Spec.assertEqWith
-      s
-      "CR 208.3 takes the printed numbers back with it"
-      (Projection.powerOf vehicleId afterCleanup, Projection.toughnessOf vehicleId afterCleanup)
-      (Nothing, Nothing)
-
 -- CR 702.122d: "can't crew Vehicles" -- an effect that forbids TAPPING a
 -- creature to pay a crew cost, carried by Parun.Types.KeywordCostRestriction and
 -- gathered by Parun.Engine.KeywordCostRestriction. Revoke Privileges {2}{W} is the
 -- pool's printing; its other two clauses ("can't attack, block") are Pacifism's
 -- and are proved where Pacifism's are.
 --
--- THREE creatures on the positive board, one of them enchanted, because the
--- reading this has to be told apart from is "the Aura stops the crew" rather than
--- "the Aura stops THIS creature crewing": with the enchanted creature out, the
--- other two still reach crew 6, so the Vehicle is crewed and the case can assert
--- WHICH creatures paid.
---
--- The arithmetic is non-degenerate for the module header's reason. Blind-Spot
--- Giant is 4/3 and Hill Giant is 3/3, so 4+3 = 7 pays crew 6 while either alone
--- falls short -- and where three creatures are wanted the enchanted one is a
--- SECOND Blind-Spot Giant, so the two power-4 creatures differ in the Aura and in
--- nothing else.
-cantCrewSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+-- Revoke Privileges' refusal of an enchanted creature's power is
+-- data/scenarios/crew/'s CR 702.122d scenarios; what stays here is the half they
+-- cannot reach.
+cantCrewSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 cantCrewSpec s registry = Spec.describe s "CantCrew" $ do
-  -- The gate (CR 118.3): with the only power-4 creature enchanted, 3 untapped
-  -- power is left and crew 6 is out of reach. Both boards carry the same two
-  -- creatures, so the refusal is the Aura's and not an arithmetic accident.
-  Spec.it s "CR 702.122d an enchanted creature's power no longer reaches the threshold" $ do
-    dreadnought <- S.printingOf s registry "Consulate Dreadnought"
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    blindSpot <- S.printingOf s registry "Blind-Spot Giant"
-    revoke <- S.printingOf s registry "Revoke Privileges"
-    let (vehicleId, crewIds, gs) = board dreadnought [blindSpot, hillGiant]
-    case crewIds of
-      [bigId, _] -> do
-        let (auraId, unattached) = S.addPermanent revoke S.alice gs
-            enchanted = S.attach auraId bigId unattached
-        Spec.assertBool s (crewable vehicleId gs) "4 and 3 together pay crew 6"
-        Spec.assertBool s (crewable vehicleId unattached) "and an unattached Revoke Privileges changes nothing"
-        Spec.assertBool s (not (crewable vehicleId enchanted)) "with the 4 enchanted, 3 is short of 6"
-      _ -> Spec.assertFailure s "fixture should have exactly two crewers"
   -- CR 702.122d names the CREW cost and nothing else, so the same cost component
   -- printed outside a crew ability is untouched. Synthetic Crewed Battery's "{T},
   -- tap another untapped creature you control, tap any number of other untapped
