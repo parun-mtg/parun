@@ -1,0 +1,135 @@
+{
+  "description": "CR 718.2, 103.3a: the Attraction deck is shuffled before the game begins, the two Bumper Cars printings as its whole prompt",
+  "game": [
+    {
+      "deck": [
+        "20 Forest",
+        "Attraction Deck",
+        "Bumper Cars (UNF) 202a",
+        "Bumper Cars (UNF) 202f"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "20 Forest"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Forest",
+            "Forest#2",
+            "Forest#3",
+            "Forest#4",
+            "Forest#5",
+            "Forest#6",
+            "Forest#7",
+            "Forest#8",
+            "Forest#9",
+            "Forest#10",
+            "Forest#11",
+            "Forest#12",
+            "Forest#13",
+            "Forest#14",
+            "Forest#15",
+            "Forest#16",
+            "Forest#17",
+            "Forest#18",
+            "Forest#19",
+            "Forest#20"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Bumper Cars",
+            "Bumper Cars#2"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Forest#21",
+            "Forest#22",
+            "Forest#23",
+            "Forest#24",
+            "Forest#25",
+            "Forest#26",
+            "Forest#27",
+            "Forest#28",
+            "Forest#29",
+            "Forest#30",
+            "Forest#31",
+            "Forest#32",
+            "Forest#33",
+            "Forest#34",
+            "Forest#35",
+            "Forest#36",
+            "Forest#37",
+            "Forest#38",
+            "Forest#39",
+            "Forest#40"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Bumper Cars",
+          "count": 0,
+          "player": "alice",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}

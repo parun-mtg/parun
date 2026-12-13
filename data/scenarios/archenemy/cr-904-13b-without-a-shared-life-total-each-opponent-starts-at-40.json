@@ -1,0 +1,225 @@
+{
+  "description": "CR 904.13b, 903.7: without the shared life total (the option off) the archenemy still starts at 60 and each opponent at Commander's 40",
+  "game": [
+    {
+      "deck": [
+        "20 Forest",
+        "Commander",
+        "Shimatsu the Bloodcloaked",
+        "Scheme Deck",
+        "2 Look Skyward and Despair"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "20 Forest",
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    },
+    {
+      "deck": [
+        "20 Forest",
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "carol"
+    }
+  ],
+  "settings": {
+    "alternatingTeams": false,
+    "ante": false,
+    "attackOption": "MultiplePlayers",
+    "brawl": false,
+    "deployCreatures": false,
+    "emperors": {},
+    "format": null,
+    "grandMelee": false,
+    "rangeOfInfluence": {},
+    "sharedTeamLife": false,
+    "sharedTeamTurns": false,
+    "singlePlanarDeck": false,
+    "teams": {},
+    "twoHeadedGiant": false
+  },
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Forest",
+            "Forest#2",
+            "Forest#3",
+            "Forest#4",
+            "Forest#5",
+            "Forest#6",
+            "Forest#7",
+            "Forest#8",
+            "Forest#9",
+            "Forest#10",
+            "Forest#11",
+            "Forest#12",
+            "Forest#13",
+            "Forest#14",
+            "Forest#15",
+            "Forest#16",
+            "Forest#17",
+            "Forest#18",
+            "Forest#19",
+            "Forest#20"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Look Skyward and Despair",
+            "Look Skyward and Despair#2"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Forest#21",
+            "Forest#22",
+            "Forest#23",
+            "Forest#24",
+            "Forest#25",
+            "Forest#26",
+            "Forest#27",
+            "Forest#28",
+            "Forest#29",
+            "Forest#30",
+            "Forest#31",
+            "Forest#32",
+            "Forest#33",
+            "Forest#34",
+            "Forest#35",
+            "Forest#36",
+            "Forest#37",
+            "Forest#38",
+            "Forest#39",
+            "Forest#40"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Forest#41",
+            "Forest#42",
+            "Forest#43",
+            "Forest#44",
+            "Forest#45",
+            "Forest#46",
+            "Forest#47",
+            "Forest#48",
+            "Forest#49",
+            "Forest#50",
+            "Forest#51",
+            "Forest#52",
+            "Forest#53",
+            "Forest#54",
+            "Forest#55",
+            "Forest#56",
+            "Forest#57",
+            "Forest#58",
+            "Forest#59",
+            "Forest#60"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "carol",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 60,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 40,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 40,
+          "player": "carol"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}
