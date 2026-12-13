@@ -1814,8 +1814,8 @@ matchesPlayer :: GameState.GameState -> ReplacementCandidate.ReplacementCandidat
 matchesPlayer gs candidate rel pid = relationHolds gs candidate rel (Just pid)
 
 -- CR 109.5 / 614.1: does `oid` satisfy this pattern's controller relation?
--- Controller-based, unlike matchesZoneOwner below. Parun.TeamSpec's "CR 102.4 a
--- your-team replacement reaches a teammate's permanent and not an opponent's"
+-- Controller-based, unlike matchesZoneOwner below. The scenario
+-- data/scenarios/team/cr-102-4-a-your-team-replacement-reaches-a-teammate-s-permanent-and-not-an-opponent-s.json
 -- proves the Related arm through this reader.
 matchesController :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ControllerRelation.ControllerRelation -> ObjectId.ObjectId -> Bool
 matchesController gs candidate rel oid = relationHolds gs candidate rel (Projection.controllerOf oid gs)
@@ -2006,8 +2006,9 @@ matchesDamageRecipient viewOf context de filter_ = case Recipient.objectOf (Dama
 -- Parun.PlayerEffectSpec's YawgmothsWill group.
 --
 -- CR 102.3's opponents and not "not mine": a teammate's card reaches their own
--- graveyard, and Parun.TeamSpec's "CR 102.3 a teammate's card is not put into an
--- opponent's graveyard" is the test that proves it through this reader.
+-- graveyard, and the scenario
+-- data/scenarios/team/cr-102-3-a-teammate-s-card-is-not-put-into-an-opponent-s-graveyard.json
+-- is the test that proves it through this reader.
 -- CR 303.4b's enchanted player is Wheel of Sun and Moon's, and
 -- Parun.ZoneChangeSpec's "Wheel of Sun and Moon reroutes only the enchanted
 -- player's cards" is the proof.
