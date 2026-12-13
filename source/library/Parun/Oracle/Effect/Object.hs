@@ -729,7 +729,7 @@ searched context s =
             Search.quantity s == Just (Quantity.Literal (List.genericLength descriptions)) -> do
               ones <- traverse card descriptions
               gone <- case Search.destination s of
-                SearchDestination.RevealThenHand -> [Text.pack ". Reveal those cards, put them into your hand, then shuffle"]
+                SearchDestination.RevealThenHand -> [Text.pack ". Reveal those cards, put them into your hand, then shuffle", Text.pack ", reveal them, put them into your hand, then shuffle"]
                 SearchDestination.BattlefieldTapped -> [Text.pack ", put them onto the battlefield tapped, then shuffle"]
                 _ -> []
               [Predicate.MkPredicate Nothing (Text.pack "search your library for " <> Prose.listing "and" (fmap (\one -> Prose.article one <> Text.pack " " <> one) ones) <> gone) [] [] Nothing False]
