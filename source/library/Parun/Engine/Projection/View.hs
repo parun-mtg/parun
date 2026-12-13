@@ -2583,7 +2583,7 @@ withPrototype oid gs face pc = case (maybe False Object.prototyped (Game.lookupO
 -- copiable value layer 7a then overrides (CR 613.4a). It stays
 -- characteristic-defining rather than a layer-7b static ability:
 -- docs/decisions/whether-an-ability-a-merge-grafts-is-still-characteristic-defining.md.
--- 
+--
 -- data/scenarios/mutate/cr-702-140e-a-cubwarden-merged-over-or-under-tarmogoyf-keeps-its-power-and-tough.json
 -- proves it.
 --

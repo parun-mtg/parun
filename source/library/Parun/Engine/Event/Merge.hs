@@ -279,7 +279,7 @@ merge sid target side = do
             -- copy at once and is recomputed when it ends" proves both.
             --
             -- The row carries CR 731.2h's flipped reading of the merge as its
-            -- PC.flipped, as the binding does. 
+            -- PC.flipped, as the binding does.
             -- data/scenarios/mutate/cr-731-2h-a-merge-over-mirrorweave-s-copy-of-a-flip-card-flips-with-the-abilitie.json
             -- proves it. CR 731.2i's turned reading rides
             -- as ActiveCopy.turned, flipped reading and all: Parun.MutateSpec's
@@ -385,7 +385,7 @@ mergeComponents permanent =
 --
 -- The COPY arm is a token: a copy of a permanent spell becomes one as it
 -- resolves (CR 111.13, 707.10f), merging included, so CR 731.2d makes the
--- merged permanent a token while the copy is topmost. 
+-- merged permanent a token while the copy is topmost.
 -- data/scenarios/mutate/cr-731-2d-111-13-a-merged-permanent-whose-topmost-component-is-a-spell-copy-is-a.json
 -- proves it.
 --

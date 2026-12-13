@@ -381,6 +381,7 @@ spec s registry = Spec.describe s "Mutate" $ do
     Spec.assertEqWith s "setup: both Cubwardens sit under the Cat" (length (filter (== CardName.MkCardName (Text.pack "Cubwarden")) (componentNames cat withLeyline))) 2
     Spec.assertEqWith s "setup: CR 731.3e both are exiled" (fmap length [stamps canonical, stamps reversed]) [2, 2]
     Spec.assertEqWith s "CR 731.3b bob's order is the one their timestamps take" (stamps reversed) (reverse (stamps canonical))
+
 -- The merged board moved to CR 508.1's declaration, on S.combatBoardOf's terms:
 -- alice active, bob the defending player (CR 506.2), and the beginning of combat
 -- step already past. The merge itself has to happen in a main phase, so the two

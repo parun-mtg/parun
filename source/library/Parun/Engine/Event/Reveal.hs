@@ -259,7 +259,7 @@ leavingSeen asOf oid = Visibility.seenByEveryone oid asOf || not (null (leavingR
 -- owner as the permanent leaves the battlefield, as its owner leaves the game,
 -- or as the game ends, read off `asOf`: one reveal per face-down component of a
 -- FACE-UP merged permanent on the battlefield, a face-down one being revealed
--- whole (RevealCause.LeavingFaceDown). 
+-- whole (RevealCause.LeavingFaceDown).
 -- data/scenarios/mutate/cr-708-9-a-face-down-component-is-revealed-as-its-face-up-pile-is-destroyed-cr-7.json
 -- and
 -- data/scenarios/mutate/cr-708-9-a-face-down-component-is-revealed-as-its-owner-leaves-the-game-cr-800-4.json

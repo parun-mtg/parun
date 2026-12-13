@@ -2846,7 +2846,7 @@ supersedeStoredCopies oids gs =
 -- printed card's otherwise (faceUpCopiable). A copy of anything else has none
 -- whatever card is printed underneath it, and a stored copy effect's row
 -- replaces the merge's stamp, flipped reading and all (Binding.setCopy):
--- 
+--
 -- data/scenarios/mutate/cr-707-3-mirrorweave-makes-a-flipped-merged-permanent-a-copy-of-a-creature-with-.json
 -- proves it.
 --
@@ -2949,7 +2949,7 @@ turnedObject object gs
 -- face is double-faced.
 --
 -- Nothing for a face-down component, which CR 712.12a keeps from turning under
--- a face-up topmost one (CR 731.2e). 
+-- a face-up topmost one (CR 731.2e).
 -- data/scenarios/mutate/cr-712-12a-moonmist-does-not-turn-a-face-down-component-of-a-face-up-pile-cr-701.json
 -- proves it.
 componentTurnsTo :: ShownComponent.ShownComponent -> GameState.GameState -> Maybe CardName.CardName
