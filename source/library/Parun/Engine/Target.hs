@@ -149,7 +149,9 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 -- harmless deviation. Correcting it means a second frame here (the object ON THE
 -- STACK, distinct from the object targeting is relative to) threaded through
 -- legalSets, selectionLegal, chooseTargets, fillableModes and Resolve's CR 608.2b
--- re-check. Parun.TargetSpec's "CR 602.2a/115.5 Adric's ability is not offered its
+-- re-check. Resolve.Common's re-aims (CR 115.7, 707.10c) are post-mint callers
+-- holding that id, so they subtract it themselves (withoutItself).
+-- data/scenarios/target's "CR 602.2a/115.5 Adric's ability is not offered its
 -- own object among the abilities it may counter" fences the half-way state.
 --
 -- The two frames are SEPARATE, and keeping them apart is the whole point:
@@ -1705,6 +1707,15 @@ aimingRanges :: Maybe AbilityName.AbilityName -> Maybe PlayerId.PlayerId -> Obje
 aimingRanges reader perspective source announced slots sets gs =
   let counting = countingBy reader perspective (Binding.fromChoices Map.empty announced Seq.empty) source gs
    in Map.intersectionWith (announcedRange counting announced) slots (slotCapacities counting announced slots sets gs)
+
+-- CR 115.5 for an object re-aimed while it is on the stack: legalSets' sets,
+-- judged from an ability's source permanent, less every recipient naming
+-- @self@, the object on the stack. legalRecipients' gate cannot see it there.
+-- Parun.TargetSpec's "CR 115.5 Grip of Chaos never redraws the Guildmage's
+-- ability onto itself" proves it on CR 115.7's re-aim; CR 707.10c's copy
+-- re-aim (Resolve.Common.chooseNewTargetsFor) is a regression fence.
+withoutItself :: ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
+withoutItself self = fmap (Set.filter (\recipient -> Recipient.objectOf recipient /= Just self))
 
 -- One legal set per named slot; casting prompts with exactly this map. `source`
 -- is the object the targeting is relative to -- the spell object at cast, the
