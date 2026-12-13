@@ -1,0 +1,53 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Birds of Paradise",
+            "label": "b1",
+            "ready": true
+          },
+          {
+            "card": "Birds of Paradise",
+            "label": "b2",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Graveyard Marshal",
+            "label": "marshal"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 two Birds of Paradise can pay {B}{B}",
+  "note": "Each Birds makes one mana, so {B}{B} needs two.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $marshal",
+            "ActivateManaAbility $b1",
+            "ActivateManaAbility $b2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
