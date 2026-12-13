@@ -592,9 +592,9 @@ delayedAsTriggered board oid gs = maybe (Projection.delayedSnapshotOf oid gs) (P
 -- CR 603.10: the board "immediately after" a permanent entered includes what its
 -- as-enters effects did, since they are part of the entry (CR 614.1c). So the
 -- CR 603.10 sample filed under the entry's event group is taken again now --
--- a watcher Ixidron turned face down sees nothing enter. Parun.FaceDownSpec's "CR
--- 614.1c / 603.10 a watcher Ixidron turns face down does not see it enter" proves
--- it. CR 613.7m's chosen stamps are part of the entry too, so
+-- a watcher Ixidron turned face down sees nothing enter. the scenario
+-- data/scenarios/face-down/cr-614-1c-603-10-a-watcher-ixidron-turns-face-down-does-not-see-it-enter.json
+-- proves it. CR 613.7m's chosen stamps are part of the entry too, so
 -- Parun.Engine.Restamp.settle resamples after it reassigns them. Only an existing
 -- sample is replaced; a group without one reads the live board anyway
 -- (`battlefieldAt`).
@@ -989,8 +989,8 @@ looksBack condition = case condition of
   -- CR 603.6c's family too: CR 708.9's reveal happens only as the permanent
   -- leaves the battlefield, by a move or with its owner, so this triggers on
   -- that departure. A watcher swept
-  -- up in the same batch is offered it (Parun.FaceDownSpec's Day of Judgment
-  -- case).
+  -- up in the same batch is offered it (the Day of Judgment scenario in
+  -- data/scenarios/face-down).
   TriggerCondition.FaceDownPermanentLeavesRevealed -> True
   -- CR 603.10a's third family, named in that rule's own list: "abilities that
   -- trigger when a card leaves a graveyard", and its fourth, where the trigger

@@ -142,9 +142,9 @@ changeZoneEnteringIn settle asOf batch seed source oid requestedDest position ri
       -- trigger scanning it see CR 708.2a's 2/2 with no abilities, and "the
       -- permanent's enters-the-battlefield abilities won't trigger (if
       -- triggered) or have any effect (if static)" needs no branch of its own.
-      -- Manifest (CR 701.40a) is what prints it; Parun.FaceDownSpec's Soul
-      -- Summons group is the proof, with Thragtusk's "you gain 5 life" enters
-      -- trigger as the card underneath.
+      -- Manifest (CR 701.40a) is what prints it; the Thragtusk scenario in
+      -- data/scenarios/face-down is the proof (Soul Summons manifests it, and its
+      -- "you gain 5 life" enters trigger stays silent).
       --
       -- BATTLEFIELD-ONLY, which is CR 110.5d's scope for the status and this
       -- door's own responsibility: mkObj's `facing` write serves the stack too

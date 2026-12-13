@@ -4458,8 +4458,8 @@ modalCarryingDelayed reader source gs = Identity.runIdentity . Children.modalChi
 -- battlefield as its entry's replacement effects apply. Ixidron's ruling: "If
 -- Ixidron and another creature are entering at the same time, the other creature
 -- enters face up." Read off the log at the drain, since a later member of the
--- batch has not entered when the rewrite queues the effects. Parun.FaceDownSpec's
--- "CR 614.12 a creature entering beside Ixidron enters face up" (one MoveToZone)
+-- batch has not entered when the rewrite queues the effects. the scenario
+-- data/scenarios/face-down/cr-614-12-a-creature-entering-beside-ixidron-enters-face-up.json (one MoveToZone)
 -- and Parun.TargetPerPlayerSpec's Sepulchral Primordial pair (a ForEach) prove it.
 enteredBeside :: ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 enteredBeside oid gs = case Game.entryGroup oid gs of

@@ -738,8 +738,8 @@ castMatching pid source criterion gs cast =
 -- the offer is per (half, facing) pair and this predicate is asked once per pair
 -- on that pair's own proposal. CR 708.2a's empty name is what a morph cast
 -- brings, which is why a Null Chamber naming the card stops its face-up cast and
--- not its face-down one -- Parun.FaceDownSpec's "CR 708.4 a prohibition naming
--- the card stops the face-up cast and not the morph one".
+-- not its face-down one -- the scenario
+-- data/scenarios/face-down/cr-708-4-a-prohibition-naming-the-card-stops-the-face-up-cast-and-not-the-morph-one.json.
 prohibitsCasting :: PlayerId.PlayerId -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> Bool
 prohibitsCasting pid oid variable gs =
   let prohibits (source, effect) = case effect of

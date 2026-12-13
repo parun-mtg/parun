@@ -1320,7 +1320,7 @@ moltensteelSpec s registry = Spec.describe s "Moltensteel" $ do
   -- rather than at payment. Rule 118.13b announces at its own site
   -- (Parun.Engine.Resolve.Effect.payGatePaidBy, the Shu Yun group above); rule
   -- 118.13c's special action announces at its own
-  -- (Parun.FaceDownSpec's Dog Walker case).
+  -- (the Dog Walker scenarios in data/scenarios/face-down).
   Spec.it s "CR 118.13a/602.2b an activation cost's {R/P} is asked, and mana taps the Mountain" $ do
     mountain <- S.printingOf s registry "Mountain"
     dragon <- S.printingOf s registry "Moltensteel Dragon"
