@@ -3641,7 +3641,7 @@ withCost keyword cost = case keyword of
             Cost.components cost
               <> [ CostComponent.MoveCardsFromGraveyard
                      MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
-                       { MoveCardsFromGraveyard.count = CostAmount.Fixed count,
+                       { MoveCardsFromGraveyard.count = ObjectCount.Exactly (CostAmount.Fixed count),
                          MoveCardsFromGraveyard.whichCards = Filter.And [],
                          MoveCardsFromGraveyard.destination = CostDestination.Exile,
                          MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You,
