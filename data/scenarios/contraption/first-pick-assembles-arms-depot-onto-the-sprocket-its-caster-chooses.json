@@ -114,12 +114,12 @@
           "is": {
             "kind": "ChooseDesignation",
             "offer": {
+              "source": "Arms Depot#2",
               "options": [
                 "Sprocket1",
                 "Sprocket2",
                 "Sprocket3"
-              ],
-              "source": "Arms Depot#2"
+              ]
             }
           },
           "of": "Prompt"

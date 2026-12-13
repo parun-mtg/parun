@@ -110,12 +110,12 @@
           "is": {
             "kind": "ChooseDesignation",
             "offer": {
+              "source": "$depot",
               "options": [
                 "Sprocket1",
                 "Sprocket2",
                 "Sprocket3"
-              ],
-              "source": "$depot"
+              ]
             }
           },
           "of": "Prompt"
