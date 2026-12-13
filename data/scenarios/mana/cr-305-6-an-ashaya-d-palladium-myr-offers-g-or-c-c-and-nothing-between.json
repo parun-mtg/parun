@@ -1,0 +1,131 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashaya, Soul of the Wild",
+            "label": "ashaya",
+            "ready": true
+          },
+          {
+            "card": "Palladium Myr",
+            "label": "myr",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Coalition Relic",
+            "label": "relic"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 305.6 an Ashaya'd Palladium Myr offers {G} or {C}{C}, and nothing between (CR 106.3: each unit carries artifact, creature and land)",
+  "final": [
+    {
+      "Count": {
+        "card": "Coalition Relic",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Coalition Relic",
+        "count": 0,
+        "player": "alice",
+        "zone": "Hand"
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$myr",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$ashaya",
+        "tapped": true
+      }
+    },
+    {
+      "View": {
+        "is": [],
+        "of": "ManaPool",
+        "player": "alice"
+      }
+    }
+  ],
+  "note": "Ashaya makes the Myr a Forest, so the Myr's yields are its Forest's {G} and the artifact's {C}{C}, differing in type as well as length (Sol Ring's single {C}{C} yield would not ask). Coalition Relic's {3} is paid by Ashaya's {G} and the Myr's {C}{C}: the engine asks which yield the Myr adds, and the answer names the {C}{C} unit by unit, tags included (CR 106.3).",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$ashaya",
+            "$myr"
+          ],
+          "object": "$relic",
+          "yields": [
+            [
+              {
+                "manaType": {
+                  "type": "Colorless"
+                },
+                "restriction": null,
+                "retention": "Ordinary",
+                "rider": null,
+                "sourceChoices": null,
+                "tags": [
+                  {
+                    "CardType": "Artifact"
+                  },
+                  {
+                    "CardType": "Creature"
+                  },
+                  {
+                    "CardType": "Land"
+                  }
+                ]
+              },
+              {
+                "manaType": {
+                  "type": "Colorless"
+                },
+                "restriction": null,
+                "retention": "Ordinary",
+                "rider": null,
+                "sourceChoices": null,
+                "tags": [
+                  {
+                    "CardType": "Artifact"
+                  },
+                  {
+                    "CardType": "Creature"
+                  },
+                  {
+                    "CardType": "Land"
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

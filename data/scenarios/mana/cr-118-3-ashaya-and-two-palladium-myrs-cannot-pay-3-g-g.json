@@ -1,0 +1,63 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashaya, Soul of the Wild",
+            "label": "ashaya",
+            "ready": true
+          },
+          {
+            "card": "Palladium Myr",
+            "label": "myr1",
+            "ready": true
+          },
+          {
+            "card": "Palladium Myr",
+            "label": "myr2",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Living Plane",
+            "label": "plane"
+          },
+          {
+            "card": "Meandering Towershell",
+            "label": "shell"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 Ashaya and two Palladium Myrs pay {2}{G}{G} for Living Plane but cannot pay {3}{G}{G} for Meandering Towershell (CR 305.6: Ashaya makes each Myr a Forest)",
+  "note": "Ashaya taps for {G}; each Myr adds {G} or {C}{C}, so every green past the first costs a Myr its colorless pair: five mana with two green is out of reach. Living Plane is the control on the same board, one generic symbol apart.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $plane",
+            "ActivateManaAbility $ashaya",
+            "ActivateManaAbility $myr1",
+            "ActivateManaAbility $myr2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

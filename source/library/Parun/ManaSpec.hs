@@ -32,14 +32,11 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Action as Action
-import qualified Parun.Engine.Activatable as Activatable
-import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Claim as Claim
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
-import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.ManaAbility as ManaAbility
@@ -79,7 +76,6 @@ import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Face as Face
-import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -116,9 +112,7 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
-import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Response as Response
-import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SlotArity as SlotArity
 import qualified Parun.Types.SlotName as SlotName
@@ -211,17 +205,6 @@ manaSpec s registry = Spec.describe s "Mana" $ do
         (_, gs) = S.addPermanent ashaya S.alice g1
     Spec.assertBool s (elem (ManaType.Colored Color.Green) (Mana.manaTypesOf pikerId gs)) "green available"
     Spec.assertBool s (elem pikerId (Mana.manaSources Cost.manaActivations S.alice gs)) "and it is a mana source"
-
-  Spec.it s "CR 305.7 Blood Moon turns that same creature-land red" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    ashaya <- S.printingOf s registry "Ashaya, Soul of the Wild"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let base = Setup.emptyGame S.bothPlayers
-        (pikerId, g1) = S.addPermanent piker S.alice base
-        (_, g2) = S.addPermanent bloodMoon S.alice g1
-        (_, gs) = S.addPermanent ashaya S.alice g2
-    Spec.assertBool s (elem (ManaType.Colored Color.Red) (Mana.manaTypesOf pikerId gs)) "red available"
-    Spec.assertBool s (notElem (ManaType.Colored Color.Green) (Mana.manaTypesOf pikerId gs)) "green gone"
 
   -- Ashaya's reminder text: "(They're still affected by summoning sickness.)"
   -- CR 302.6 gates a CREATURE's {T} ability, and CR 205.1b's "in addition to
@@ -465,18 +448,6 @@ anyColorSpec s registry = Spec.describe s "Mana of any color" $ do
       (fmap ManaType.Colored [Color.White, Color.Blue, Color.Black, Color.Red, Color.Green])
     Spec.assertBool s (elem birdsId (Mana.manaSources Cost.manaActivations S.alice gs)) "it is a mana source"
 
-  -- Not only "any color": a source with two BASIC LAND TYPES has been a real
-  -- choice in this pool since Urborg landed, and tapForMana was silently
-  -- taking the first. Both directions, so the answer is proven to decide.
-  Spec.it s "CR 305.6/305.7 an Urborg'd Mountain's controller chooses red or black" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    urborg <- S.printingOf s registry "Urborg, Tomb of Yawgmoth"
-    let base = Setup.emptyGame S.bothPlayers
-        (mountainId, g1) = S.addPermanent mountain S.alice base
-        (_, gs) = S.addPermanent urborg S.alice g1
-    Spec.assertEqWith s "choosing black" (tappedFor (prefersColor Color.Black) mountainId gs) [ManaType.Colored Color.Black]
-    Spec.assertEqWith s "choosing red" (tappedFor (prefersColor Color.Red) mountainId gs) [ManaType.Colored Color.Red]
-
   -- The elision side of the invariant: where the rules leave nothing to ask,
   -- do not ask. A Forest offers one yield, so no ChooseManaYield is raised.
   Spec.it s "CR 605 a single-yield source is not asked what to produce" $ do
@@ -522,7 +493,7 @@ floatedPools alices forest =
 --
 -- Upwelling ({3}{G} Enchantment, "Players don't lose unspent mana as steps and
 -- phases end.") is the card that stops it, and it stops it for EVERY player.
-upwellingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+upwellingSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 upwellingSpec s registry = Spec.describe s "Upwelling" $ do
   -- The control. Same board, same float, no Upwelling: both pools go.
   Spec.it s "CR 500.5 without Upwelling both players lose their unspent mana" $ do
@@ -533,202 +504,6 @@ upwellingSpec s registry = Spec.describe s "Upwelling" $ do
     Spec.assertEqWith s "bob floated one" (poolSize S.bob floated) 1
     Spec.assertEqWith s "alice lost it" (poolSize S.alice ended) 0
     Spec.assertEqWith s "bob lost it" (poolSize S.bob ended) 0
-
-  Spec.it s "CR 613.11 Upwelling keeps its controller's unspent mana" $ do
-    forest <- S.printingOf s registry "Forest"
-    upwelling <- S.printingOf s registry "Upwelling"
-    let (_, floated) = floatedPools [upwelling] forest
-    Spec.assertEqWith s "alice kept it" (poolSize S.alice (Mana.emptiedManaPools Map.empty floated)) 1
-
-  -- The discriminating half of the scope. Alice controls the Upwelling and
-  -- bob keeps his mana anyway -- that is what PlayerScope.Related AnyPlayer means,
-  -- and a You-scoped implementation passes the test above and fails this one.
-  Spec.it s "CR 613.11 Upwelling is symmetric: an opponent's unspent mana is kept too" $ do
-    forest <- S.printingOf s registry "Forest"
-    upwelling <- S.printingOf s registry "Upwelling"
-    let (_, floated) = floatedPools [upwelling] forest
-    Spec.assertEqWith s "bob kept it, though alice controls the Upwelling" (poolSize S.bob (Mana.emptiedManaPools Map.empty floated)) 1
-
-  -- CR 604.2: a static ability's continuous effect is active only while its
-  -- permanent "remains on the battlefield and has the ability". The effect is
-  -- read LIVE at the moment the pools empty, so destroying the Upwelling in
-  -- the same step restores the emptying with nothing to unwind.
-  Spec.it s "CR 604.2 destroying Upwelling restores the emptying in the same step" $ do
-    forest <- S.printingOf s registry "Forest"
-    upwelling <- S.printingOf s registry "Upwelling"
-    let (extras, floated) = floatedPools [upwelling] forest
-    case extras of
-      [] -> Spec.assertFailure s "fixture should have an Upwelling on the battlefield"
-      oid : _ -> do
-        let gone = S.runPure S.identityAnswer floated (Event.destroy Settle.none Regenerability.Regenerable [oid])
-        Spec.assertEqWith s "kept while it stands" (poolSize S.alice (Mana.emptiedManaPools Map.empty floated)) 1
-        Spec.assertEqWith s "alice loses it once it is gone" (poolSize S.alice (Mana.emptiedManaPools Map.empty gone)) 0
-        Spec.assertEqWith s "and so does bob" (poolSize S.bob (Mana.emptiedManaPools Map.empty gone)) 0
-
-  -- The gameplay-level proof (design.md section 4), end to end through
-  -- Engine.runStep. Alice taps a Birds of Paradise for BLUE toward a green
-  -- spell. CR 105.4 makes that colour HER choice, and blue cannot pay {G}, so
-  -- the Forest is tapped as well and the {U} is genuinely unspent when the
-  -- precombat main phase ends -- CR 106.4's "unspent mana", reached by
-  -- playing rather than by writing a pool into a fixture. Upwelling keeps it,
-  -- and it pays for an Unsummon in the upkeep step that follows.
-  Spec.it s "CR 500.5 whole card: mana Upwelling keeps across a step boundary pays for Unsummon" $ do
-    forest <- S.printingOf s registry "Forest"
-    birds <- S.printingOf s registry "Birds of Paradise"
-    upwelling <- S.printingOf s registry "Upwelling"
-    llanowarElves <- S.printingOf s registry "Llanowar Elves"
-    unsummon <- S.printingOf s registry "Unsummon"
-    let base = Setup.emptyGame S.bothPlayers
-        (_, g1) = S.addPermanent upwelling S.alice base
-        (birdsId, g2) = S.addPermanent birds S.alice g1
-        (_, g3) = S.addPermanent forest S.alice g2
-        (withElves, elvesId) = S.handOne llanowarElves g3
-        (unsummonId, board) = S.addHandCard unsummon S.alice withElves
-        -- Prefer the Birds and take blue from it: it cannot pay {G}, so the
-        -- Forest is tapped next and the {U} is left over.
-        floatBlue :: Prompt.Prompt r -> r
-        floatBlue p = case p of
-          Prompt.ChooseManaSource _ _ _ candidates _ ->
-            Just (if elem birdsId (NonEmpty.toList candidates) then birdsId else NonEmpty.head candidates)
-          _ -> prefersColor Color.Blue p
-        cast = S.runPure floatBlue board (S.cast S.alice elvesId)
-        afterStep = S.runPure S.identityAnswer cast Engine.runStep
-    Spec.assertEqWith s "the Elves are cast off the Forest, floating the Birds' blue" (poolSize S.alice cast) 1
-    Spec.assertEqWith s "both sources tapped" (S.tappedCount S.alice afterStep) 2
-    Spec.assertEqWith s "the float survived the end of the precombat main phase" (poolSize S.alice afterStep) 1
-    Spec.assertEqWith s "Unsummon is still in hand" (Game.zoneMembers Zone.Hand S.alice afterStep) [unsummonId]
-    let spent = S.runPure S.identityAnswer afterStep (S.cast S.alice unsummonId)
-    Spec.assertEqWith s "the retained {U} paid for it" (poolSize S.alice spent) 0
-    Spec.assertEqWith s "and nothing new was tapped" (S.tappedCount S.alice spent) 2
-    Spec.assertEqWith s "Unsummon is on the stack" (length (TurnRegisters.stack (GameState.turn spent))) 1
-
--- CR 500.5 / 106.4 again, one granularity up. Omnath, Locus of Mana ({2}{G}
--- Legendary Creature -- Elemental) says "You don't lose unspent green mana as
--- steps and phases end", which differs from Upwelling on both axes the carrier
--- has: it names a MANA TYPE (CR 106.1a), so the rest of the pool still empties,
--- and its CR 613.11 scope is PlayerScope.Related You, so an opponent's pool still
--- empties. Each axis has its own falsifier below. Oracle text verified against
--- Scryfall.
---
--- The other half of the card -- "Omnath gets +1/+1 for each unspent green mana
--- you have" -- is Parun.PowerToughnessSpec's, since the module under test there
--- is the projection.
-omnathSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-omnathSpec s registry = Spec.describe s "Omnath, Locus of Mana" $ do
-  -- The type axis. Alice floats one green and one blue; only the green is hers
-  -- to keep. A whole-pool retention keeps both and fails the second assertion.
-  Spec.it s "CR 106.1a Omnath keeps the green mana and loses the rest" $ do
-    forest <- S.printingOf s registry "Forest"
-    island <- S.printingOf s registry "Island"
-    omnath <- S.printingOf s registry "Omnath, Locus of Mana"
-    let (_, g1) = S.addPermanent omnath S.alice (Setup.emptyGame S.bothPlayers)
-        (forestId, g2) = S.addPermanent forest S.alice g1
-        (islandId, g3) = S.addPermanent island S.alice g2
-        floated = S.runPure S.identityAnswer (S.runPure S.identityAnswer g3 (S.tapForMana forestId)) (S.tapForMana islandId)
-        ended = Mana.emptiedManaPools Map.empty floated
-    Spec.assertEqWith s "two floated" (poolSize S.alice floated) 2
-    Spec.assertEqWith s "one survives the step's end" (poolSize S.alice ended) 1
-    Spec.assertEqWith
-      s
-      "and it is the green one"
-      (fmap ManaUnit.manaType (poolUnits ended))
-      [ManaType.Colored Color.Green]
-
-  -- The scope axis, and the mirror image of Upwelling's symmetry test above:
-  -- alice controls the Omnath and BOB's green still empties, because CR 613.11's
-  -- carrier here is PlayerScope.Related You. An AnyPlayer implementation passes the
-  -- test above and fails this one.
-  Spec.it s "CR 613.11 Omnath is You-scoped: an opponent's green mana still empties" $ do
-    forest <- S.printingOf s registry "Forest"
-    omnath <- S.printingOf s registry "Omnath, Locus of Mana"
-    let (_, g1) = S.addPermanent omnath S.alice (Setup.emptyGame S.bothPlayers)
-        (alicesForest, g2) = S.addPermanent forest S.alice g1
-        (bobsForest, g3) = S.addPermanent forest S.bob g2
-        floated = S.runPure S.identityAnswer (S.runPure S.identityAnswer g3 (S.tapForMana alicesForest)) (S.tapForMana bobsForest)
-        ended = Mana.emptiedManaPools Map.empty floated
-    Spec.assertEqWith s "alice keeps hers" (poolSize S.alice ended) 1
-    Spec.assertEqWith s "bob loses his" (poolSize S.bob ended) 0
-
-  -- CR 605.3a's permission to activate a mana ability while casting is not
-  -- rationed by what the cost needs, so a player may tap past it. Omnath is why
-  -- they would: floating green is what makes it big, so an engine that stops the
-  -- moment the cost is covered has made the creature smaller on its controller's
-  -- behalf (#218).
-  --
-  -- Four Forests, a {1}{G} Blurred Mongoose, and the same board answered twice.
-  -- Every number differs from every other, so no two readings of the rule land
-  -- on the same one.
-  Spec.it s "CR 605.3a a player may tap more sources than the cost needs, and Omnath reads the float" $ do
-    forest <- S.printingOf s registry "Forest"
-    omnath <- S.printingOf s registry "Omnath, Locus of Mana"
-    mongoose <- S.printingOf s registry "Blurred Mongoose"
-    let (omnathId, g1) = S.addPermanent omnath S.alice (Setup.emptyGame S.bothPlayers)
-        withForests = List.foldl' (\g _ -> snd (S.addPermanent forest S.alice g)) g1 [1 .. 4 :: Int]
-        (board, mongooseId) = S.handOne mongoose withForests
-        castWith :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState
-        castWith answer = S.runPure answer board (S.cast S.alice mongooseId)
-        floats = castWith floatsEverything
-        stops = castWith S.identityAnswer
-    Spec.assertEqWith s "floating: all four Forests tapped" (S.tappedCount S.alice floats) 4
-    Spec.assertEqWith s "floating: two green left over" (poolSize S.alice floats) 2
-    Spec.assertEqWith s "floating: and Omnath counts them" (Projection.powerOf omnathId floats) (Just 3)
-    Spec.assertEqWith s "declining the float: only what the cost needed" (S.tappedCount S.alice stops) 2
-    Spec.assertEqWith s "declining the float: nothing left over" (poolSize S.alice stops) 0
-    Spec.assertEqWith s "declining the float: so Omnath is its printed size" (Projection.powerOf omnathId stops) (Just 1)
-
--- Says yes to the float window as long as anything is left to tap, and
--- answers everything else as S.identityAnswer does -- so the only difference
--- between a game run under this and one run under S.identityAnswer is how much
--- mana was floated.
-floatsEverything :: Prompt.Prompt r -> r
-floatsEverything p = case p of
-  Prompt.ChooseExtraManaSource _ _ candidates -> Just (NonEmpty.head candidates)
-  _ -> S.identityAnswer p
-
--- CR 605.3a's FIRST window: "a player may activate an activated mana ability
--- whenever they have priority", with no cost in flight at all. Its other two
--- windows -- casting or activating something that needs a mana payment, and a
--- rule or effect asking for one -- are Cost.payMana's and are covered above; the
--- difference is only whether a payment is waiting on the mana.
---
--- Offered as Action.ActivateManaAbility and taken in Engine.playGame's priority
--- loop, so the whole proof here is at gameplay level. Omnath, Locus of Mana is
--- what makes the pool VISIBLE on a board: its layer-7c pump counts the unspent
--- green mana its controller has, so three Forests tapped for nothing at all read
--- off the creature as 4/4.
-priorityWindowSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-priorityWindowSpec s registry = Spec.describe s "CR 605.3a the priority window" $ do
-  -- The offer itself, and its one gate. Mana.manaSources is what
-  -- Action.legalActions filters on, so a source already tapped for the turn
-  -- drops off the menu -- which is also what stops the loop above from being
-  -- infinite.
-  Spec.it s "CR 605.3a the menu carries one activation per untapped source" $ do
-    forest <- S.printingOf s registry "Forest"
-    omnath <- S.printingOf s registry "Omnath, Locus of Mana"
-    let (_, board) = priorityWindowBoard omnath forest
-        tappedOne = case Mana.manaSources Cost.manaActivations S.alice board of
-          oid : _ -> S.tapObject oid board
-          [] -> board
-        offers gs = filter isManaActivation (Action.legalActions S.alice gs)
-    Spec.assertEqWith s "one per Forest, and none for the Omnath" (length (offers board)) 3
-    Spec.assertEqWith s "tapping one takes it off the menu" (length (offers tappedOne)) 2
-
--- alice, active, in her precombat main phase with an empty hand and an empty
--- stack: one Omnath and three Forests, so the only mana that can ever reach her
--- pool is mana she activated a mana ability for while holding priority.
-priorityWindowBoard :: Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
-priorityWindowBoard omnath forest =
-  let (omnathId, g1) = S.addPermanent omnath S.alice (Setup.emptyGame S.bothPlayers)
-      board = foldr (\_ gs -> snd (S.addPermanent forest S.alice gs)) g1 [1 :: Int, 2, 3]
-   in ( omnathId,
-        board
-          { GameState.turn =
-              (GameState.turn board)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.remaining = Seq.empty
-                }
-          }
-      )
 
 -- CR 605.3a's two windows, gated by the "activate only ..." rider CR 602.5 makes
 -- a prohibition. Synthetic Ember Spring is the producer -- "{T}: Add {R}.
@@ -744,7 +519,7 @@ priorityWindowBoard omnath forest =
 -- scenarios/mana/cr-307-5-the-sorcery-speed-rider-offers-the-ability-only-in-her-main-phase
 -- is where that card is exercised. Lavinia, Foil to Conspiracy is in the pool and
 -- gates these same two windows, but through CR 102.1's turn axis alone
--- (laviniaTurnRiderSpec below), so she leaves the phase axis unexercised. Vivi
+-- (scenarios/mana/cr-605-3a-the-payment-window-pays-a-wretch-s-cost-from-lavinia-on-bob-s-turn), so she leaves the phase axis unexercised. Vivi
 -- Ornitier and every other hit ride on "only once each turn" -- which is
 -- ActivationRestriction.TimesEachTurn and names no window either
 -- (data/scenarios/mana is where that arm is exercised on this road) -- or on
@@ -805,79 +580,6 @@ springBoard spring bolt =
                 }
           },
         oid
-      )
-
--- CR 102.1's axis with no CR 500.1 window beside it:
--- ActivationRestriction.DuringTurn, the arm a rider naming a turn and no phase
--- needs. Lavinia, Foil to Conspiracy is the producer -- "{T}: Add {C}{C}.
--- Activate only during an opponent's turn" -- and her ability being a MANA
--- ability is why this group sits beside riderWindowSpec above rather than in
--- Parun.ActivateSpec: CR 605.3b keeps it off the stack, so both of CR 605.3a's
--- windows are where the rider is asked.
---
--- THREE SEATS, and both opponents exercised. At two seats @Relative Opponent@
--- and "not the controller's turn" are the same predicate (CR 102.2); at three
--- they are still the same predicate but the board can now tell an enumeration of
--- ONE opponent from "every seat that is not yours" (CR 806.1), which is what
--- carol's turn asserts.
---
--- The Withered Wretch below is the payment window's door: "{1}: Exile target
--- card from a graveyard" is activatable whenever its controller has priority, so
--- the SAME activation is legal on all three turns and Lavinia's rider is the one
--- thing that changes whether it can be paid for. A spell would not do: CR 307.1
--- keeps a sorcery off an opponent's turn, and walking data/cards/ on 2026-08-21
--- for a single-faced Instant whose printed cost is generic-only -- the only
--- shape two colorless mana pay -- turned up none, Lightning Bolt's {R} being
--- the shape every instant in the corpus has. Any generic-only instant added
--- later would serve as the door instead.
-laviniaTurnRiderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-laviniaTurnRiderSpec s registry = Spec.describe s "CR 102.1 a rider naming a turn and no phase" $ do
-  -- CR 605.3a's other window, reached through Activate.activateAbility rather
-  -- than the action menu, so neither assertion here can be passing on the offer
-  -- above. Only Lavinia can pay the Wretch's {1}, so the payment is her rider's
-  -- answer and nothing else's.
-  Spec.it s "CR 605.3a the payment window pays a Wretch's cost from her on either opponent's turn" $ do
-    lavinia <- S.printingOf s registry "Lavinia, Foil to Conspiracy"
-    wretch <- S.printingOf s registry "Withered Wretch"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let ability = theAbility wretch
-        activated active =
-          let (wretchId, gs) = laviniaBoard lavinia wretch piker active
-           in S.runPure S.identityAnswer gs (Activate.activateAbility S.alice wretchId ability)
-        onStack active = length (TurnRegisters.stack (GameState.turn (activated active)))
-        paid active = S.tappedCount S.alice (activated active)
-        gate active =
-          let (wretchId, gs) = laviniaBoard lavinia wretch piker active
-           in Activatable.activatable S.alice wretchId ability gs
-    -- The gameplay-level assertion: CR 602.2a's activation happened, which it
-    -- cannot without CR 601.2h's payment.
-    Spec.assertEqWith s "CR 602.2a the Wretch's ability reaches the stack on both opponents' turns and not on hers" (fmap onStack [S.bob, S.carol, S.alice]) [1, 1, 0]
-    Spec.assertEqWith s "CR 601.2h and Lavinia is what paid for it" (fmap paid [S.bob, S.carol, S.alice]) [1, 1, 0]
-    -- The gate the menu reads, on the same three boards: a payment window that
-    -- disagreed with the offer would show up as these two lists disagreeing.
-    Spec.assertEqWith s "CR 118.3 the offer gate agrees with the payment at all three seats" (fmap gate [S.bob, S.carol, S.alice]) [True, True, False]
-
--- alice, at three seats, controlling one Lavinia and one Withered Wretch, with a
--- Goblin Piker in bob's graveyard for the Wretch's ability to aim at. `active` is
--- whose turn it is and is the ONE thing the three boards differ in; an empty
--- `remaining` pins the phase, so a priority loop cannot wander out of the turn
--- the rider is being asked about. Both permanents arrive Settled and untapped
--- (S.addPermanent), which is the precondition CR 302.6 and CR 107.5 put on
--- Lavinia's {T}.
-laviniaBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> PlayerId.PlayerId -> (ObjectId.ObjectId, GameState.GameState)
-laviniaBoard lavinia wretch piker active =
-  let (_, g1) = S.addPermanent lavinia S.alice S.threePlayerGame
-      (wretchId, g2) = S.addPermanent wretch S.alice g1
-      (_, g3) = S.addGraveyardCard piker S.bob g2
-   in ( wretchId,
-        g3
-          { GameState.turn =
-              (GameState.turn g3)
-                { TurnRegisters.activePlayer = active,
-                  TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.remaining = Seq.empty
-                }
-          }
       )
 
 -- CR 602.5's board condition on the MANA path, which nothing in `data/cards/`
@@ -974,99 +676,6 @@ tapEverything p = case p of
     [] -> Action.Type.Pass
   _ -> S.identityAnswer p
 
--- CR 605.3b: one activation of one mana ability, adding TWO mana. Sol Ring ({1}
--- Artifact, "{T}: Add {C}{C}") is the pool's first source whose yield is not one
--- unit, and it is what separates "the types this source could produce" from "the
--- mana this source produces when it is tapped".
-solRingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-solRingSpec s registry = Spec.describe s "Sol Ring" $ do
-  -- The unit fact. A mode holding two AddMana effects is ONE activation
-  -- yielding two mana, not a choice between two singles.
-  Spec.it s "CR 605 tapping Sol Ring adds two colorless mana, not one" $ do
-    solRing <- S.printingOf s registry "Sol Ring"
-    let (solRingId, gs) = S.addPermanent solRing S.alice (Setup.emptyGame S.bothPlayers)
-    Spec.assertEqWith
-      s
-      "two units of {C}"
-      (tappedFor S.identityAnswer solRingId gs)
-      [ManaType.Colorless, ManaType.Colorless]
-
-  -- The payability half, which reads the same yield through a different door:
-  -- CR 118.3 counts an untapped source as the mana it could make, so one Sol
-  -- Ring is two supplies and pays {2} by itself.
-  Spec.it s "CR 118.3 a lone Sol Ring pays {2} by itself" $ do
-    solRing <- S.printingOf s registry "Sol Ring"
-    let (_, gs) = S.addPermanent solRing S.alice (Setup.emptyGame S.bothPlayers)
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [ManaSymbol.Generic 2]) gs) "{2} is affordable"
-    Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [ManaSymbol.Generic 3]) gs)) "{3} is not"
-
-  -- Both supplies a Sol Ring contributes are COLORLESS, so they swell the
-  -- generic count and serve no typed demand. Discriminating against a supply
-  -- model that merely counted a source twice without keeping its types: that
-  -- one passes the first assertion and fails the second.
-  Spec.it s "CR 118.3 a Sol Ring and a Mountain pay {2}{R}, but not {R}{R}" $ do
-    solRing <- S.printingOf s registry "Sol Ring"
-    mountain <- S.printingOf s registry "Mountain"
-    let (_, g1) = S.addPermanent solRing S.alice (Setup.emptyGame S.bothPlayers)
-        (_, gs) = S.addPermanent mountain S.alice g1
-        red = ManaSymbol.OfType (ManaType.Colored Color.Red)
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [ManaSymbol.Generic 2, red]) gs) "{2}{R} is affordable"
-    Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [red, red]) gs)) "{R}{R} is not"
-
-  -- The elision side of the invariant: Sol Ring offers exactly one yield, so
-  -- there is nothing to ask -- and NOT because its two mana are the same
-  -- type, which would be the engine choosing. "CR 605 a single-yield source
-  -- is not asked what to produce" above is the counterpart that keeps a real
-  -- choice asked.
-  Spec.it s "CR 605 Sol Ring is not asked what to produce" $ do
-    solRing <- S.printingOf s registry "Sol Ring"
-    let countingAnswer :: Prompt.Prompt r -> State.State Int r
-        countingAnswer p = case p of
-          Prompt.ChooseManaYield {} -> do
-            State.modify' (+ 1)
-            pure (S.identityAnswer p)
-          _ -> pure (S.identityAnswer p)
-        (solRingId, gs) = S.addPermanent solRing S.alice (Setup.emptyGame S.bothPlayers)
-    Spec.assertEqWith s "nothing to ask" (State.execState (Engine.runGame countingAnswer gs (S.tapForMana solRingId)) 0) 0
-
--- CR 405.6c: "mana abilities resolve immediately. If a mana ability both
--- produces mana and has another effect, the mana is produced and the other
--- effect happens immediately." Ancient Tomb ("{T}: Add {C}{C}. This land deals
--- 2 damage to you") is the pool's first mana ability with a clause beyond its
--- mana, and CR 605.3b is what makes that clause the payment path's business
--- rather than a resolution's: the ability never goes on the stack, so nothing
--- above Parun.Engine.Cost would run it. Parun.Engine.Resolve.Effect.performManaAbility is
--- the executor the payment path is handed for it.
-ancientTombSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-ancientTombSpec s registry = Spec.describe s "Ancient Tomb" $ do
-  -- The IMMEDIATELY half of CR 405.6c, which is what rules out queueing the
-  -- clause for a caller above the payment. At 2 life the damage empties alice
-  -- before CR 601.2g's window asks again, and CR 119.4 then refuses Mana
-  -- Confluence's "Pay 1 life", so the cost goes unpaid; one life more and the
-  -- same board pays the same {3} the same way.
-  Spec.it s "CR 405.6c the damage lands before the rest of the mana window" $ do
-    ancientTomb <- S.printingOf s registry "Ancient Tomb"
-    manaConfluence <- S.printingOf s registry "Mana Confluence"
-    let (_, withConfluence) = S.addPermanent manaConfluence S.alice (Setup.emptyGame S.bothPlayers)
-        (tombId, board) = S.addPermanent ancientTomb S.alice withConfluence
-        cost = ManaCost.MkManaCost [ManaSymbol.Generic 3]
-        attempt life = fst (S.runPureWith (prefersSource tombId) (atLife life board) (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice cost))
-    Spec.assertBool s (not (attempt 2)) "at 2 life the Confluence can no longer be paid"
-    Spec.assertBool s (attempt 3) "at 3 life the same board pays"
-
-  -- CR 605.1a is unmoved by the clause: what the ability PRODUCES is still its
-  -- mana additions alone (Parun.Engine.ManaAbility.manaProduced), so Ancient Tomb
-  -- is a mana source, its activation uses no stack, and the two colorless are
-  -- the whole of what it adds.
-  Spec.it s "CR 605.1a Ancient Tomb's damage leaves it a mana ability" $ do
-    ancientTomb <- S.printingOf s registry "Ancient Tomb"
-    let (tombId, board) = S.addPermanent ancientTomb S.alice (Setup.emptyGame S.bothPlayers)
-        after = S.runPure S.identityAnswer board (S.tapForMana tombId)
-    Spec.assertEqWith s "the yield is two colorless and nothing else" (tappedFor S.identityAnswer tombId board) [ManaType.Colorless, ManaType.Colorless]
-    Spec.assertBool s (elem tombId (Mana.manaSources Cost.manaActivations S.alice board)) "and it is a mana source"
-    Spec.assertEqWith s "the activation used no stack (CR 605.3b)" (length (TurnRegisters.stack (GameState.turn after))) 0
-    Spec.assertEqWith s "while the damage was still dealt" (S.lifeOf S.alice after) (Just 18)
-
 -- CR 118.3 on a source offering SEVERAL yields, one of which adds more than one
 -- mana. Ashaya, Soul of the Wild ("Each nontoken creature you control is a Forest
 -- land in addition to its other types") turns a Palladium Myr ({3} Artifact
@@ -1107,7 +716,7 @@ firemindVesselSpec s registry =
       (List.sort (fmap (List.sort . fmap ManaUnit.manaType . Mana.Type.unwrap) (Mana.manaYieldsOf vesselId gs)))
       (List.sort (fmap List.sort pairs))
 
-palladiumMyrSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+palladiumMyrSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 palladiumMyrSpec s registry = Spec.describe s "Palladium Myr" $ do
   -- The fixture fact everything below rests on: two yields, and they differ in
   -- TYPE as well as in length. Without Ashaya the Myr is Sol Ring's shape (one
@@ -1127,74 +736,6 @@ palladiumMyrSpec s registry = Spec.describe s "Palladium Myr" $ do
       "the Forest's {G} and the artifact's {C}{C}"
       (Mana.manaYieldsOf myrId gs)
       [Mana.Type.MkMana [green], Mana.Type.MkMana [colorless, colorless]]
-
-  -- THE PROVING CASE. Ashaya taps for {G}; each Myr adds {G} or {C}{C}. Every
-  -- green mana past the first therefore costs a Myr its colorless pair, so the
-  -- board makes three mana all green, or four of which two are green, or five of
-  -- which one is -- and never five with two green. Transposing said otherwise:
-  -- five supplies, three of them able to be green, which passes both of
-  -- payableResolutions' counting clauses.
-  Spec.it s "CR 118.3 Ashaya and two Palladium Myrs cannot pay {3}{G}{G}" $ do
-    ashaya <- S.printingOf s registry "Ashaya, Soul of the Wild"
-    palladiumMyr <- S.printingOf s registry "Palladium Myr"
-    let (_, g1) = S.addPermanent ashaya S.alice (Setup.emptyGame S.bothPlayers)
-        (_, g2) = S.addPermanent palladiumMyr S.alice g1
-        (_, gs) = S.addPermanent palladiumMyr S.alice g2
-        green = ManaSymbol.OfType (ManaType.Colored Color.Green)
-    Spec.assertBool
-      s
-      (not (Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [ManaSymbol.Generic 3, green, green]) gs))
-      "five mana with two green is out of reach"
-
-  -- The control legs, on the SAME board: everything the board really can pay is
-  -- still payable, and each leg needs a different yield out of the same Myr.
-  Spec.it s "CR 118.3 the same board still pays {2}{G}{G}, {5} and {G}{G}{G}" $ do
-    ashaya <- S.printingOf s registry "Ashaya, Soul of the Wild"
-    palladiumMyr <- S.printingOf s registry "Palladium Myr"
-    let (_, g1) = S.addPermanent ashaya S.alice (Setup.emptyGame S.bothPlayers)
-        (_, g2) = S.addPermanent palladiumMyr S.alice g1
-        (_, gs) = S.addPermanent palladiumMyr S.alice g2
-        green = ManaSymbol.OfType (ManaType.Colored Color.Green)
-        pays cost = Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost cost) gs
-    -- One Myr on its Forest, one on its {C}{C}: {G}{G}{C}{C}.
-    Spec.assertBool s (pays [ManaSymbol.Generic 2, green, green]) "{2}{G}{G}"
-    -- Both Myrs on {C}{C}: {G}{C}{C}{C}{C}, the board's largest payment.
-    Spec.assertBool s (pays [ManaSymbol.Generic 5]) "{5}"
-    -- Both Myrs on their Forest: {G}{G}{G}, the board's greenest.
-    Spec.assertBool s (pays [green, green, green]) "{G}{G}{G}"
-    -- And each axis has a real ceiling: five mana, or three green, never both.
-    Spec.assertBool s (not (pays [ManaSymbol.Generic 6])) "but not {6}"
-    Spec.assertBool s (not (pays [green, green, green, green])) "and not {G}{G}{G}{G}"
-
-  -- The gameplay-level proof (design.md section 4), through the door
-  -- Action.legalActions opens: CR 118.3's payability is what decides whether a
-  -- cast is OFFERED at all, so an over-counted supply side offers the player an
-  -- action whose payment then fails and rolls back (CR 601.2h). Two real spells,
-  -- one board, one generic symbol apart.
-  Spec.it s "CR 118.3 Living Plane is offered off Ashaya and two Palladium Myrs, Meandering Towershell is not" $ do
-    ashaya <- S.printingOf s registry "Ashaya, Soul of the Wild"
-    palladiumMyr <- S.printingOf s registry "Palladium Myr"
-    livingPlane <- S.printingOf s registry "Living Plane"
-    towershell <- S.printingOf s registry "Meandering Towershell"
-    let (_, g1) = S.addPermanent ashaya S.alice (Setup.emptyGame S.bothPlayers)
-        (_, g2) = S.addPermanent palladiumMyr S.alice g1
-        (_, g3) = S.addPermanent palladiumMyr S.alice g2
-        (planeId, g4) = S.addHandCard livingPlane S.alice g3
-        (towershellId, g5) = S.addHandCard towershell S.alice g4
-        -- CR 303.1 (the enchantment) and CR 302.1 (the creature) name the same
-        -- window -- a main phase of your own turn, stack empty -- so it has to be
-        -- open for either to be offered at all.
-        gs =
-          g5
-            { GameState.turn =
-                (GameState.turn g5)
-                  { TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.priority = Just S.alice
-                  }
-            }
-        offered = Action.legalActions S.alice gs
-    Spec.assertBool s (elem (Action.Type.Cast planeId (S.printingName livingPlane) Facing.FaceUp) offered) "{2}{G}{G} is offered"
-    Spec.assertBool s (not (any (S.isCastOf towershellId) offered)) "{3}{G}{G} is not"
 
 -- CR 700.2's SELECTION on a mana ability. Synthetic Prismatic Wellspring
 -- (Land, "{T}: Choose two -- * Add {R}. * Add {G}. * Add {W}.") is the pool's
@@ -1292,48 +833,13 @@ circledSpec s registry = Spec.describe s "Mana of the circled colors (CR 207.5)"
     -- THE GAMEPLAY ASSERTION: each copy taps for its own pair alone.
     Spec.assertEqWith s "white or blue, and black or red" tapsFor [[ManaType.Colored Color.White, ManaType.Colored Color.Blue], [ManaType.Colored Color.Black, ManaType.Colored Color.Red]]
     Spec.assertEqWith s "no problem" (DeckList.problems listed) []
-  -- CR 106.5: nothing circled defines no colour, so the ability adds no mana
-  -- rather than one the engine picks. A deck list brings no such copy
-  -- (Parun.DeckList.ChoiceMissing).
-  Spec.it s "CR 207.5 a Cryptic Spires with nothing circled adds no mana" $ do
-    spires <- S.printingOf s registry "Cryptic Spires"
-    let (oid, gs) = S.addPermanent spires S.alice (Setup.emptyGame S.bothPlayers)
-    Spec.assertEqWith s "no option" (Mana.manaTypesOf oid gs) []
-    Spec.assertEqWith s "and tapping it adds none" (tappedFor S.identityAnswer oid gs) []
 
 -- CR 602.2b sends an activation through CR 601.2b-i, so tapping for mana pays the
 -- ability's whole cost -- which is not always just {T}. Mana Confluence (Land,
 -- "{T}, Pay 1 life: Add one mana of any color") is the pool's first mana ability
 -- charging anything beyond the tap, and Cost.tapForMana is where it is charged.
-manaConfluenceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+manaConfluenceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 manaConfluenceSpec s registry = Spec.describe s "Mana Confluence" $ do
-  -- The unit fact: the mana arrives AND the life goes. An engine that taps the
-  -- permanent and adds the yield without routing through the cost passes the
-  -- first assertion and fails the second.
-  Spec.it s "CR 602.2b tapping it adds a mana and pays the 1 life" $ do
-    manaConfluence <- S.printingOf s registry "Mana Confluence"
-    let (oid, gs) = S.addPermanent manaConfluence S.alice (Setup.emptyGame S.bothPlayers)
-        after = S.runPure (prefersColor Color.Black) gs (S.tapForMana oid)
-    Spec.assertEqWith s "the colour asked for" (tappedFor (prefersColor Color.Black) oid gs) [ManaType.Colored Color.Black]
-    Spec.assertEqWith s "exactly 1 life" (S.lifeOf S.alice after) (Just 19)
-    Spec.assertEqWith s "and the land is tapped, by the {T} of that same cost" (S.tappedCount S.alice after) 1
-
-  -- The life is read off THIS ability's cost rather than charged per tap: a
-  -- second Mana Confluence charges again, and a Forest tapped on the same board
-  -- charges nothing. Discriminating against a fixed toll on tapping for mana,
-  -- which passes the case above.
-  Spec.it s "CR 602.2b each activation pays its own cost, and a Forest's is free" $ do
-    manaConfluence <- S.printingOf s registry "Mana Confluence"
-    forest <- S.printingOf s registry "Forest"
-    let (firstId, g1) = S.addPermanent manaConfluence S.alice (Setup.emptyGame S.bothPlayers)
-        (secondId, g2) = S.addPermanent manaConfluence S.alice g1
-        (forestId, g3) = S.addPermanent forest S.alice g2
-        tapEach = List.foldl' (\g oid -> S.runPure (prefersColor Color.Black) g (S.tapForMana oid)) g3
-    Spec.assertEqWith s "one Confluence, 1 life" (S.lifeOf S.alice (tapEach [firstId])) (Just 19)
-    Spec.assertEqWith s "both of them, 2 life" (S.lifeOf S.alice (tapEach [firstId, secondId])) (Just 18)
-    Spec.assertEqWith s "and the Forest adds a third mana for nothing" (S.lifeOf S.alice (tapEach [firstId, secondId, forestId])) (Just 18)
-    Spec.assertEqWith s "three mana in the pool" (poolSize S.alice (tapEach [firstId, secondId, forestId])) 3
-
   -- Two of ONE permanent's mana abilities adding the SAME mana for different
   -- costs, which the pool reaches by putting Urborg beside Mana Confluence: the
   -- land is a Swamp, so CR 305.6's intrinsic "{T}: Add {B}" sits beside the
@@ -2350,15 +1856,10 @@ spec s registry = Spec.describe s "Parun.Engine.Mana" $ do
   anyColorSpec s registry
   rhysticCaveSpec s registry
   circledSpec s registry
-  solRingSpec s registry
-  ancientTombSpec s registry
   palladiumMyrSpec s registry
   firemindVesselSpec s registry
   upwellingSpec s registry
-  omnathSpec s registry
-  priorityWindowSpec s registry
   riderWindowSpec s registry
-  laviniaTurnRiderSpec s registry
   nimbusMazeSpec s registry
   wellspringSpec s registry
   manaConfluenceSpec s registry

@@ -1,0 +1,65 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Nimbus Maze",
+            "label": "maze",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "other",
+            "ready": true,
+            "tapped": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Luminesce",
+            "label": "luminesce"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 602.5 Nimbus Maze's {W} route needs an Island: Luminesce is not offered with only a Swamp",
+  "note": "Nimbus Maze: {T}: Add {W}. Activate only if you control an Island (CR 602.5), beside an unridden {T}: Add {C}. The other land is tapped, so the Maze is the only untapped source and the refusal is the rider's, not the supply's; a tapped land still answers 'you control an Island'. Luminesce costs exactly {W}, so the {C} route pays nothing.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $maze"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Luminesce",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

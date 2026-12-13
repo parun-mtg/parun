@@ -1,0 +1,98 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ancient Tomb",
+            "label": "tomb",
+            "ready": true
+          },
+          {
+            "card": "Mana Confluence",
+            "label": "conf",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Coalition Relic",
+            "label": "relic"
+          }
+        ],
+        "life": 4,
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 405.6c Ancient Tomb's damage lands before the rest of the mana window, so 4 life pays {3} with Mana Confluence (control)",
+  "final": [
+    {
+      "Life": {
+        "life": 1,
+        "player": "alice"
+      }
+    },
+    {
+      "Count": {
+        "card": "Coalition Relic",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$tomb",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$conf",
+        "tapped": true
+      }
+    }
+  ],
+  "note": "Coalition Relic costs {3}, paid by Ancient Tomb's {C}{C} and Mana Confluence's one mana. The 2 damage is dealt as the Tomb's ability resolves (CR 405.6c), then the Confluence's 1 life is paid (CR 119.4): 4 - 2 - 1 = 1. See the twin at 2 life.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$tomb",
+            "$conf"
+          ],
+          "object": "$relic",
+          "yields": [
+            [
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Black"
+                },
+                "restriction": null,
+                "retention": "Ordinary",
+                "rider": null,
+                "sourceChoices": null,
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
