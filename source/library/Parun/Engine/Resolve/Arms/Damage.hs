@@ -1424,17 +1424,30 @@ exileHandThenDraw settle controller = do
 -- ability object as Object.manaSpent (ManaProduction.Noted); Ice Cauldron's
 -- ruling counts the mana spent and not X, so a cost reduction changes nothing.
 -- Number's is its quantity evaluated now (Quantity.NotedNumber): Sigarda's
--- Splendor's live life total (CR 119.3), Soulgorger Orgg's LoseLife tally. An
+-- Splendor's live life total (CR 119.3), replacing the earlier note. With a
+-- player it is no note but CR 607.1's linked action, ADDED to each named
+-- player's running total, so a repeated resolution (Panharmonicon) counts too
+-- (CR 607.3's sum): Soulgorger Orgg's LoseLife tally, read per recipient. An
 -- undetermined number notes nothing, leaving the earlier note.
 noteFor :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> NoteKind.NoteKind -> Game.Type.Game ()
 noteFor resolving source controller legal kind = do
+  let viewOf = Slots.effectViewOf resolving source legal
+      contextOf gs = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
   noted <- case kind of
     NoteKind.ManaSpent -> do
       spent <- State.gets (foldMap (Mana.Type.unwrap . Object.manaSpent) . Game.lookupObject resolving)
       pure (Just (Noted.NotedMana (Seq.fromList (fmap ManaUnit.manaType spent))))
-    NoteKind.Number quantity -> do
+    NoteKind.Number quantity Nothing -> do
       gs <- State.get
-      pure (Noted.NotedNumber <$> Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs) (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) gs resolving source quantity)
+      pure (Noted.NotedNumber <$> Quantity.evaluateFor (viewOf gs) (contextOf gs) gs resolving source quantity)
+    NoteKind.Number quantity (Just ref) -> do
+      gs <- State.get
+      let earlier = case Map.lookup source (GameState.notes gs) of
+            Just (Noted.NotedTally tally) -> tally
+            _ -> Map.empty
+          numberFor pid = (,) pid <$> Common.evaluateForRecipient (viewOf gs) (contextOf gs) gs resolving source pid quantity
+          numbers = Map.fromList (Maybe.mapMaybe numberFor (Slots.playerRefPlayers legal resolving source controller gs ref))
+      pure (if Map.null numbers then Nothing else Just (Noted.NotedTally (Map.unionWith (+) earlier numbers)))
   Foldable.for_ noted $ \value -> State.modify' (\gs -> gs {GameState.notes = Map.insert source value (GameState.notes gs)})
 
 -- CR 728.1/728.1a: restart the game, with this ability's controller as the new

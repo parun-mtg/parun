@@ -997,6 +997,7 @@ playerRefPositions =
         ("firebend", Effect.Firebend (ManaAddition.MkManaAddition (plantedPlayer "fb") (ManaProduction.AnyColor ColorSpread.OneColor) (Quantity.Type.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False), [plantedPlayer "fb"]),
         ("search", Effect.Search (Search.MkSearch (plantedPlayer "se-searcher") (plantedPlayer "se-owner") Set.empty False Nothing (Filter.Type.And []) Seq.empty False SearchDestination.Battlefield Map.empty (Just (EntryController.Instructed (plantedPlayer "se-under"))) Nothing Nothing Nothing Nothing Set.empty False False Nothing CardSelection.ByChoice Nothing), [plantedPlayer "se-searcher", plantedPlayer "se-owner", plantedPlayer "se-under"]),
         ("draw", Effect.Draw (Draw.MkDraw (plantedPlayer "dr") one Nothing Nothing), [plantedPlayer "dr"]),
+        ("note-number", Effect.Note (NoteKind.Number one (Just (plantedPlayer "nn"))), [plantedPlayer "nn"]),
         ("put-counters-putter", Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] one (ObjectRef.EachMatching (Filter.Type.And [])) Nothing Nothing (Just (plantedPlayer "pp"))), [plantedPlayer "pp"]),
         ("mill", Effect.Mill (Mill.MkMill (plantedPlayer "mi") one Nothing Nothing), [plantedPlayer "mi"]),
         ("scry", Effect.Scry (playerQuantity "sc"), [plantedPlayer "sc"]),
@@ -4162,7 +4163,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.TagWasSpentOfOwnColor {} -> []
   Quantity.Type.ChosenColorsItIs -> []
   Quantity.Type.ChosenNumber _ -> []
-  Quantity.Type.NotedNumber -> []
+  Quantity.Type.NotedNumber _ -> []
   Quantity.Type.ManaSpent _ -> []
   Quantity.Type.WasToken -> []
   Quantity.Type.WasAttacking -> []
@@ -6047,7 +6048,7 @@ effectFilters effect = case effect of
   Effect.ManifestDread (ManifestDread.MkManifestDread _ quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Venture {} -> []
   Effect.ExileHandThenDraw -> []
-  Effect.Note (NoteKind.Number quantity) -> frame Unframed (quantityFilters quantity)
+  Effect.Note (NoteKind.Number quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Note NoteKind.ManaSpent -> []
   -- The edict's pool is Replacement.sacrificeCandidates', matched over the
   -- resolution's slots (Fatal Grudge).

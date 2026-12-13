@@ -136,7 +136,7 @@ import qualified Text.Read as Read
 -- Trimmed to the ids the rest of the state holds, as `lastKnown` is (CR
 -- 400.7): the rows of `movedUntil` (CR 610.3), `exiledWith`, `enteredWith`
 -- and `counteredWith`, keyed by the moved or linked object; of `notes`
--- (CR 607.2e), `notedCards` (CR 707.14) and `namedCopyChoices` (CR 707.13),
+-- (CR 607.1, 607.2e), `notedCards` (CR 707.14) and `namedCopyChoices` (CR 707.13),
 -- keyed by the noting source; of `haunting` (CR 702.55b), `encoded` (CR
 -- 702.99b) and `exilePiles` (CR 406.4), keyed by the card in exile; and the
 -- stored rows fixed to TheseObjects (CR 611.2c), each kept while it names one

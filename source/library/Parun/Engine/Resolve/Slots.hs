@@ -1069,7 +1069,8 @@ effectPlayerRefs effect = case effect of
   -- The seat that flips -- Mana Clash's target opponent (CR 705.2).
   Effect.FlipCoin flipCoin -> [FlipCoin.flipper flipCoin]
   Effect.ExileHandThenDraw -> []
-  Effect.Note {} -> []
+  Effect.Note (NoteKind.Number _ for) -> Foldable.toList for
+  Effect.Note NoteKind.ManaSpent -> []
   Effect.Proliferate _ -> []
   Effect.Rethrow -> []
   Effect.RerollStoredResults _ -> []
@@ -1340,7 +1341,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> quantitySlots quantity
   Effect.Venture {} -> Map.empty
   Effect.ExileHandThenDraw -> Map.empty
-  Effect.Note (NoteKind.Number quantity) -> quantitySlots quantity
+  Effect.Note (NoteKind.Number quantity _) -> quantitySlots quantity
   Effect.Note NoteKind.ManaSpent -> Map.empty
   -- The players are effectPlayerRefs' half, joined at the head above.
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ quantity _ _) -> quantitySlots quantity
@@ -2356,7 +2357,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Venture {} -> True
   Effect.ExileHandThenDraw -> True
-  Effect.Note (NoteKind.Number quantity) -> Quantity.slotsAreExhaustive quantity
+  Effect.Note (NoteKind.Number quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Note NoteKind.ManaSpent -> True
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ quantity _ _) -> Quantity.slotsAreExhaustive quantity
   Effect.Vote {} -> True
@@ -2684,7 +2685,7 @@ hasRead wanted =
         Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> Quantity.hasRead wanted quantity
         Effect.Venture {} -> False
         Effect.ExileHandThenDraw -> False
-        Effect.Note (NoteKind.Number quantity) -> Quantity.hasRead wanted quantity
+        Effect.Note (NoteKind.Number quantity _) -> Quantity.hasRead wanted quantity
         Effect.Note NoteKind.ManaSpent -> False
         Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ quantity _ _) -> Quantity.hasRead wanted quantity
         Effect.Vote {} -> False

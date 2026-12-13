@@ -39,10 +39,12 @@
                     "value": {
                       "type": "Number",
                       "value": {
-                        "type": "LifeTotal",
-                        "value": {
-                          "type": "Relative",
-                          "value": "You"
+                        "quantity": {
+                          "type": "LifeTotal",
+                          "value": {
+                            "type": "Relative",
+                            "value": "You"
+                          }
                         }
                       }
                     }
@@ -115,10 +117,12 @@
                         "value": {
                           "type": "Number",
                           "value": {
-                            "type": "LifeTotal",
-                            "value": {
-                              "type": "Relative",
-                              "value": "You"
+                            "quantity": {
+                              "type": "LifeTotal",
+                              "value": {
+                                "type": "Relative",
+                                "value": "You"
+                              }
                             }
                           }
                         }

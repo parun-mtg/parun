@@ -945,7 +945,7 @@ quantityChildren children quantity =
         Quantity.TagWasSpentOfOwnColor _ -> pure quantity
         Quantity.ChosenColorsItIs -> pure quantity
         Quantity.ChosenNumber chooser -> fmap Quantity.ChosenNumber (traverse (player children) chooser)
-        Quantity.NotedNumber -> pure quantity
+        Quantity.NotedNumber reader -> fmap Quantity.NotedNumber (traverse (player children) reader)
         Quantity.ManaSpent _ -> pure quantity
         Quantity.WasToken -> pure quantity
         Quantity.WasAttacking -> pure quantity
@@ -1428,7 +1428,7 @@ effectChildren c effect = case effect of
       Effect.Note
       ( case kind of
           NoteKind.ManaSpent -> pure kind
-          NoteKind.Number quantity -> NoteKind.Number <$> onQuantity c quantity
+          NoteKind.Number quantity for -> NoteKind.Number <$> onQuantity c quantity <*> traverse (onPlayer c) for
       )
   Effect.Proliferate targeted ->
     let onSlotStep (SlotStep.MkSlotStep named step) = (\y -> SlotStep.MkSlotStep y step) <$> onSlot c named

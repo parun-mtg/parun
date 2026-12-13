@@ -2198,8 +2198,10 @@ loseLife settle resolving source controller legal (LifeLoss.MkLifeLoss ref quant
       _ -> pure 0
   -- Rule 702.101a's "the total life lost this way", written where a later
   -- effect of this resolution reads it as Quantity.InSlot. The SETTLED total,
-  -- summed after CR 614.1's replacements had their say, so an opponent whose
-  -- loss was stopped contributes nothing.
+  -- summed after CR 614.1's replacements and CR 101.2's "can't" had their say,
+  -- so a player whose loss was stopped contributes nothing: the scenario
+  -- soulgorger-orgg-under-platinum-emperion-gains-back-only-the-life-actually-lost
+  -- proves it.
   Monad.forM_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot lost)
 
 -- CR 119.3's other half, LoseLife's mirror but for the sign. The `n > 0` guard
