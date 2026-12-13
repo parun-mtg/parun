@@ -1348,12 +1348,22 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                         permission : _ -> case ExilePlayPermission.alternativeCost permission of
                           Nothing -> (True, [])
                           Just alternative -> (False, [untagged (permissionCost alternative face)])
-                   in fmap flashback (filter (stated Keyword.Type.Flashback) (Keyword.flashbackCosts keywords))
-                        <> fmap beamedUp (filter (stated Keyword.Type.BeamMeUp) (Keyword.beamMeUpCosts keywords))
-                        <> fmap escape (Keyword.escapeCosts keywords)
-                        <> (if Game.discardedThisTurnBy (Just pid) oid gs then fmap mayhem (Keyword.mayhemCosts keywords) else [])
-                        <> harmonized
-                        <> ( if Keyword.hasRetrace keywords
+                      -- CR 609.4a: each keyword below opens "your graveyard",
+                      -- the caster's own or one Shaman's Trance makes count as
+                      -- theirs; another permission's cast of somebody else's
+                      -- card is not offered its cost.
+                      -- data/scenarios/cast-permission/shamans-trance-casts-an-opponent-s-flashback-card-for-its-flashback-cost.json
+                      -- and
+                      -- data/scenarios/cast-permission/the-great-work-casts-an-opponent-s-flashback-card-but-not-for-its-flashback-cost.json
+                      -- prove both.
+                      yours = PlayerEffect.inGraveyardAsYours pid oid gs
+                      ifYours candidates = if yours then candidates else []
+                   in ifYours (fmap flashback (filter (stated Keyword.Type.Flashback) (Keyword.flashbackCosts keywords)))
+                        <> ifYours (fmap beamedUp (filter (stated Keyword.Type.BeamMeUp) (Keyword.beamMeUpCosts keywords)))
+                        <> ifYours (fmap escape (Keyword.escapeCosts keywords))
+                        <> (if yours && Game.discardedThisTurnBy (Just pid) oid gs then fmap mayhem (Keyword.mayhemCosts keywords) else [])
+                        <> ifYours harmonized
+                        <> ( if yours && Keyword.hasRetrace keywords
                                then
                                  [ CandidateCost.plain
                                      (Just Keyword.Type.Retrace)
@@ -1365,7 +1375,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                                else []
                            )
                         <> (if Keyword.hasAftermath keywords then [CandidateCost.plain (Just Keyword.Type.Aftermath) printed] else [])
-                        <> ( if Keyword.hasJumpStart keywords
+                        <> ( if yours && Keyword.hasJumpStart keywords
                                then
                                  [ CandidateCost.plain
                                      (Just Keyword.Type.JumpStart)

@@ -63,7 +63,8 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.exiledInstead = False,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
-            CastFromZone.outsideTheGame = False
+            CastFromZone.outsideTheGame = False,
+            CastFromZone.asThoughYours = False
           }
       )
       " {\"from\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"And\",\"value\":[]}} "
@@ -86,7 +87,8 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.exiledInstead = False,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
-            CastFromZone.outsideTheGame = False
+            CastFromZone.outsideTheGame = False,
+            CastFromZone.asThoughYours = False
           }
       )
       " {\"from\":{\"zone\":\"Hand\",\"player\":{\"type\":\"InSlot\",\"value\":\"opponent\"}},\"matching\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
@@ -111,7 +113,8 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.exiledInstead = False,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
-            CastFromZone.outsideTheGame = False
+            CastFromZone.outsideTheGame = False,
+            CastFromZone.asThoughYours = False
           }
       )
       " {\"from\":{\"zone\":\"Library\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"And\",\"value\":[]},\"limit\":\"OnceEachTurn\"} "
@@ -135,10 +138,36 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.exiledInstead = False,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
-            CastFromZone.outsideTheGame = False
+            CastFromZone.outsideTheGame = False,
+            CastFromZone.asThoughYours = False
           }
       )
       " {\"from\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"And\",\"value\":[]},\"limit\":\"OnceEachOfYourTurns\",\"verb\":\"Play\"} "
+  -- Shaman's Trance's shape: other players' graveyards, played from as though
+  -- they were yours (CR 609.4a).
+  Spec.it s "as though yours" $
+    Common.assertCodec
+      s
+      CastFromZone.codec
+      ( CastFromZone.MkCastFromZone
+          { CastFromZone.from = Just (InZone.MkInZone {InZone.zone = Zone.Graveyard, InZone.player = PlayerRef.Relative PlayerRelation.AnotherPlayer}),
+            CastFromZone.matching = Filter.And [],
+            CastFromZone.limit = PermissionLimit.Unlimited,
+            CastFromZone.verb = PermissionVerb.Play,
+            CastFromZone.pool = PermissionPool.EveryCard,
+            CastFromZone.additionalCosts = [],
+            CastFromZone.reduction = 0,
+            CastFromZone.spending = ManaSpending.AsProduced,
+            CastFromZone.alternativeCost = Nothing,
+            CastFromZone.entersWith = Nothing,
+            CastFromZone.exiledInstead = False,
+            CastFromZone.amount = Nothing,
+            CastFromZone.creatureTypes = Set.empty,
+            CastFromZone.outsideTheGame = False,
+            CastFromZone.asThoughYours = True
+          }
+      )
+      " {\"from\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"AnotherPlayer\"}},\"matching\":{\"type\":\"And\",\"value\":[]},\"verb\":\"Play\",\"asThoughYours\":true} "
   -- Tinybones, Bauble Burglar's rider.
   Spec.it s "a spending rider" $
     Common.assertCodec
@@ -158,7 +187,8 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.exiledInstead = False,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
-            CastFromZone.outsideTheGame = False
+            CastFromZone.outsideTheGame = False,
+            CastFromZone.asThoughYours = False
           }
       )
       " {\"from\":{\"zone\":\"Exile\",\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"matching\":{\"type\":\"And\",\"value\":[]},\"spending\":\"AnyType\"} "
@@ -182,6 +212,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
             CastFromZone.outsideTheGame = False,
+            CastFromZone.asThoughYours = False,
             CastFromZone.additionalCosts = [CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents (ObjectCount.Exactly (CostAmount.Fixed 3)) WhichCounters.OfAnyKind (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]) CounterSpread.FromAmong Nothing)]
           }
       )
@@ -206,7 +237,8 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.exiledInstead = False,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
-            CastFromZone.outsideTheGame = False
+            CastFromZone.outsideTheGame = False,
+            CastFromZone.asThoughYours = False
           }
       )
       " {\"from\":{\"zone\":\"Exile\",\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"matching\":{\"type\":\"And\",\"value\":[]},\"verb\":\"Play\",\"pool\":{\"type\":\"InExiledPile\",\"value\":{\"type\":\"OwnAbilities\"}},\"reduction\":2} "
@@ -230,7 +262,8 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.exiledInstead = False,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
-            CastFromZone.outsideTheGame = False
+            CastFromZone.outsideTheGame = False,
+            CastFromZone.asThoughYours = False
           }
       )
       " {\"from\":{\"zone\":\"Hand\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"Or\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Instant\"},{\"type\":\"HasCardType\",\"value\":\"Sorcery\"}]},\"limit\":\"OnceEachOfYourTurns\",\"alternativeCost\":{\"type\":\"InsteadOfManaCost\",\"value\":[]}} "
@@ -254,7 +287,8 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.exiledInstead = False,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
-            CastFromZone.outsideTheGame = False
+            CastFromZone.outsideTheGame = False,
+            CastFromZone.asThoughYours = False
           }
       )
       " {\"from\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"And\",\"value\":[]},\"entersWith\":[{\"kind\":{\"type\":\"Finality\"},\"count\":{\"type\":\"Literal\",\"value\":1}}]} "
@@ -278,7 +312,8 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.exiledInstead = False,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.singleton Subtype.Vampire,
-            CastFromZone.outsideTheGame = False
+            CastFromZone.outsideTheGame = False,
+            CastFromZone.asThoughYours = False
           }
       )
       " {\"from\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"limit\":\"OncePerEffect\",\"entersWith\":[{\"kind\":{\"type\":\"Finality\"},\"count\":{\"type\":\"Literal\",\"value\":1}}],\"creatureTypes\":[\"Vampire\"]} "
@@ -302,7 +337,8 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.exiledInstead = False,
             CastFromZone.amount = Just (Quantity.Literal 2),
             CastFromZone.creatureTypes = Set.empty,
-            CastFromZone.outsideTheGame = False
+            CastFromZone.outsideTheGame = False,
+            CastFromZone.asThoughYours = False
           }
       )
       " {\"from\":{\"zone\":\"Exile\",\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"matching\":{\"type\":\"Measures\",\"value\":{\"measure\":\"ManaValue\",\"comparison\":\"AtMost\",\"operand\":{\"type\":\"EnclosingAmount\"}}},\"limit\":\"OnceEachTurn\",\"pool\":{\"type\":\"InExiledPile\",\"value\":{\"type\":\"OwnAbilities\"}},\"alternativeCost\":{\"type\":\"InsteadOfManaCost\",\"value\":[]},\"amount\":{\"type\":\"Literal\",\"value\":2}} "
@@ -326,7 +362,8 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.exiledInstead = True,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
-            CastFromZone.outsideTheGame = False
+            CastFromZone.outsideTheGame = False,
+            CastFromZone.asThoughYours = False
           }
       )
       " {\"from\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"matching\":{\"type\":\"Or\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Instant\"},{\"type\":\"HasCardType\",\"value\":\"Sorcery\"}]},\"exiledInstead\":true} "
@@ -350,7 +387,8 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.exiledInstead = False,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
-            CastFromZone.outsideTheGame = True
+            CastFromZone.outsideTheGame = True,
+            CastFromZone.asThoughYours = False
           }
       )
       " {\"from\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"limit\":\"OnceEachOfYourTurns\",\"verb\":\"Play\",\"outsideTheGame\":true} "
@@ -373,7 +411,8 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.exiledInstead = False,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
-            CastFromZone.outsideTheGame = True
+            CastFromZone.outsideTheGame = True,
+            CastFromZone.asThoughYours = False
           }
       )
       " {\"matching\":{\"type\":\"And\",\"value\":[]},\"limit\":\"OncePerEffect\",\"verb\":\"Play\",\"outsideTheGame\":true} "
@@ -393,5 +432,12 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
     Spec.assertBool
       s
       (Either.isLeft (Codec.decode CastFromZone.codec =<< Common.parse (Text.pack "{\"from\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"And\",\"value\":[]},\"verb\":\"PlayLand\"}")))
+      "expected a decode failure"
+  -- Unprinted: "as though those cards were in your graveyard" over any zone
+  -- but a graveyard, so refused.
+  Spec.it s "rejects as though yours outside a graveyard" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode CastFromZone.codec =<< Common.parse (Text.pack "{\"from\":{\"zone\":\"Exile\",\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"matching\":{\"type\":\"And\",\"value\":[]},\"asThoughYours\":true}")))
       "expected a decode failure"
   Spec.it s "has a schema" $ Common.assertHasSchema s CastFromZone.codec
