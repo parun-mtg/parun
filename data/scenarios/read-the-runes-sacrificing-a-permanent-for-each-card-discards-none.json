@@ -134,20 +134,6 @@
     },
     {
       "do": {
-        "Answer": {
-          "prompt": "OrderForEach",
-          "with": [
-            0,
-            1
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
         "ChooseToPay": {
           "decision": "Pays"
         }
