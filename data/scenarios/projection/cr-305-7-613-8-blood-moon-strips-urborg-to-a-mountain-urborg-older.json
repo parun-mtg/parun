@@ -1,0 +1,60 @@
+{
+ "description": "CR 305.7 Blood Moon strips Urborg, so it is only a Mountain and adds no Swamp to a Forest (urborg older)",
+ "note": "Blood Moon makes nonbasic Urborg a Mountain and CR 305.7 takes its rules text, so Urborg's own Swamp grant never reaches the basic Forest. The dependency (CR 613.8a/b) makes the answer the same in either timestamp order; the sibling file swaps the order.",
+ "board": {
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Forest",
+      "label": "forest",
+      "ready": true
+     },
+     {
+      "card": "Urborg, Tomb of Yawgmoth",
+      "label": "urborg",
+      "ready": true
+     },
+     {
+      "card": "Blood Moon",
+      "ready": true
+     }
+    ]
+   },
+   {
+    "name": "bob"
+   }
+  ],
+  "active": "alice",
+  "step": "PrecombatMain"
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Subtypes": {
+     "object": "$urborg",
+     "subtypes": [
+      "Mountain"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Subtypes": {
+     "object": "$forest",
+     "subtypes": [
+      "Forest"
+     ]
+    }
+   }
+  }
+ ]
+}

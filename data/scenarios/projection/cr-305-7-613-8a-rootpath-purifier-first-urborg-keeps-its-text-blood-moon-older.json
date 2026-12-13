@@ -1,0 +1,65 @@
+{
+ "description": "CR 305.7/613.8a Rootpath Purifier applies first, so Urborg keeps its text under Blood Moon (blood moon older)",
+ "note": "Rootpath Purifier's effect takes Urborg out of Blood Moon's nonbasic lands, so Blood Moon depends on it (CR 613.8a) and waits. Urborg is never reached, so CR 305.7 strips nothing and its own ability makes it a Swamp.",
+ "board": {
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Forest",
+      "label": "forest",
+      "ready": true
+     },
+     {
+      "card": "Blood Moon",
+      "ready": true
+     },
+     {
+      "card": "Urborg, Tomb of Yawgmoth",
+      "label": "urborg",
+      "ready": true
+     },
+     {
+      "card": "Rootpath Purifier",
+      "ready": true
+     }
+    ]
+   },
+   {
+    "name": "bob"
+   }
+  ],
+  "active": "alice",
+  "step": "PrecombatMain"
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Subtypes": {
+     "object": "$urborg",
+     "subtypes": [
+      "Swamp"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Subtypes": {
+     "object": "$forest",
+     "subtypes": [
+      "Forest",
+      "Swamp"
+     ]
+    }
+   }
+  }
+ ]
+}
