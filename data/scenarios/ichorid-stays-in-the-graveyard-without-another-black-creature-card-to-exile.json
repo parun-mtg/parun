@@ -86,7 +86,7 @@
     "step": "Upkeep",
     "turn": 2
   },
-  "description": "CR 603.8: with no other black creature card in its graveyard Ichorid cannot pay for its upkeep trigger and stays there",
+  "description": "CR 113.6m: with no other black creature card in its graveyard Ichorid cannot pay for its upkeep trigger and stays there",
   "note": "alice's graveyard holds Ichorid and a green Bears only; Ichorid itself does not count as the card to exile.",
   "timeline": [
     {

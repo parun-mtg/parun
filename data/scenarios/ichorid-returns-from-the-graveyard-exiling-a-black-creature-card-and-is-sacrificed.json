@@ -90,7 +90,7 @@
     "step": "Upkeep",
     "turn": 2
   },
-  "description": "CR 603.8 / 702.10a: at its controller's upkeep Ichorid in the graveyard may exile another black creature card from there to return to the battlefield with haste, and is sacrificed at the next end step",
+  "description": "CR 113.6m / 702.10a: at its controller's upkeep Ichorid in the graveyard may exile another black creature card from there to return to the battlefield with haste, and is sacrificed at the next end step",
   "note": "alice's graveyard holds Ichorid, a black Gravedigger and a green Bears; only the Gravedigger can be exiled for it.",
   "timeline": [
     {
