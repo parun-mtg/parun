@@ -15,8 +15,9 @@ import qualified Parun.Types.SourcePlayer as SourcePlayer
 --
 -- Judged in ONE place, Parun.Engine.Replacement.relationHolds, whatever the
 -- pattern reads it for -- a player, an object's controller, or an object's
--- owner (CR 400.3, for a zone change). Each reader supplies only that player. Parun.TeamSpec's "CR 102.3 a teammate's card is not put into
--- an opponent's graveyard" proves Related Opponent is CR 102.3's.
+-- owner (CR 400.3, for a zone change). Each reader supplies only that player. The scenario
+-- data/scenarios/team/cr-102-3-a-teammate-s-card-is-not-put-into-an-opponent-s-graveyard.json
+-- proves Related Opponent is CR 102.3's.
 data ControllerRelation
   = -- | The player in this relation to the candidate's "you" (CR 109.5, 102.3).
     Related PlayerRelation.PlayerRelation

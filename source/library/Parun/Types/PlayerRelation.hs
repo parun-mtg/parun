@@ -44,8 +44,9 @@ data PlayerRelation
     Teammate
   | -- | CR 102.4's "your team": you and/or your teammates, which in a game not
     -- played between teams is just you. Pir, Imaginative Rascal's "a permanent
-    -- your team controls"; Parun.TeamSpec's "CR 102.4 a your-team replacement
-    -- reaches a teammate's permanent and not an opponent's" proves it.
+    -- your team controls"; the scenario
+    -- data/scenarios/team/cr-102-4-a-your-team-replacement-reaches-a-teammate-s-permanent-and-not-an-opponent-s.json
+    -- proves it.
     YourTeam
   | -- | CR 102.1's players other than the perspective, teammates among them: Run
     -- Away Together's "controlled by different players".

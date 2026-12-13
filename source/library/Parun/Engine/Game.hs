@@ -640,7 +640,8 @@ blankHistory =
     { History.pastTurns = Seq.empty,
       History.expiredLastTurns = Set.empty,
       History.triggeredThisGame = Seq.empty,
-      History.resolvedNames = Map.empty
+      History.resolvedNames = Map.empty,
+      History.restartedLastTurn = Seq.empty
     }
 
 -- | Rewrite the turn being worked (GameState.turn).

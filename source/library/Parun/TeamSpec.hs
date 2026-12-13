@@ -13,6 +13,8 @@
 -- matchesZoneOwner (CR 400.3's owner, for a zone-change redirect) and
 -- matchesController (CR 102.4's "your team", for a counter replacement), and
 -- Parun.Engine.Count's playersFor (the same PlayerRef under a Count).
+-- The card cases (Leyline of Sanctity, Leyline of the Void, Pir, Khabál Ghoul,
+-- Norn's Decree, Curse of Vitality, Undercity) are scenarios in data/scenarios/team/.
 -- Parun.BattleSpec holds the seventh, CR 310.12a's protector candidates, beside
 -- its siblings.
 --
@@ -43,19 +45,14 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
-import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Combat as Combat
-import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mulligan as Mulligan
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
-import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
-import qualified Parun.InitiativeSpec as InitiativeSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -64,10 +61,7 @@ import qualified Parun.Types.AttackOption as AttackOption
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
-import qualified Parun.Types.CounterCause as CounterCause
-import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Deck as Deck
-import qualified Parun.Types.Departure as Departure
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
@@ -77,15 +71,10 @@ import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.Phase as Phase
-import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
-import qualified Parun.Types.Recipient as Recipient
-import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Source as Source
-import qualified Parun.Types.StackObjectKind as StackObjectKind
-import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.TriggerEntry as TriggerEntry
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
@@ -143,72 +132,6 @@ spec s registry = Spec.describe s "Teams" $ do
       "CR 802.2 the defending players are the other team"
       (Combat.Type.defenders (TurnRegisters.combat (GameState.turn settled)))
       [S.carol, S.dave]
-  -- CR 702.11c through Parun.Engine.PlayerEffect.inScope's PlayerScope.Related Opponent,
-  -- which is the reader neither the PlayerRef nor the target-slot case above
-  -- touches: "'Hexproof' on a player means 'You can't be the target of spells or
-  -- abilities your opponents control.'"
-  --
-  -- Leyline of Sanctity on BOB, and the three readings come apart on one board:
-  -- his teammate alice may still target him, his opponent carol may not, and he
-  -- may target himself (rule 702.11c names only opponents). Parun.TargetSpec's
-  -- Leyline case is the same card with no teams, where alice is the opponent.
-  Spec.it s "CR 702.11c hexproof from opponents does not stop a teammate" $ do
-    leyline <- S.printingOf s registry "Leyline of Sanctity"
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    let (_, warded) = S.addPermanent leyline S.bob (twoTeams S.fourPlayerGame)
-    case S.spellTargetSlot bolt of
-      Nothing -> Spec.assertFailure s "Lightning Bolt should declare a target slot"
-      Just theSlot -> do
-        let legalFor who = Target.legalRecipients StackObjectKind.Spell (Just who) S.noSource theSlot warded
-        Spec.assertBool s (Set.member (Recipient.ToPlayer S.bob) (legalFor S.alice)) "CR 102.3 alice, bob's teammate, may still bolt him"
-        Spec.assertBool s (not (Set.member (Recipient.ToPlayer S.bob) (legalFor S.carol))) "CR 702.11c carol, his opponent, may not"
-        Spec.assertBool s (Set.member (Recipient.ToPlayer S.bob) (legalFor S.bob)) "and bob may bolt himself"
-  -- CR 102.3 through the zone-owner reader of ControllerRelation.Related Opponent,
-  -- Parun.Engine.Replacement's matchesZoneOwner (judged, like its siblings, by
-  -- relationHolds), which the three cases above do not reach: a zone change
-  -- asks who OWNS the moving card (CR 400.3), not who controls anything.
-  --
-  -- Leyline of the Void, {2}{B}{B} Enchantment: "If a card would be put into an
-  -- opponent's graveyard from anywhere, exile it instead." ONE board and one
-  -- funnel, with two cards differing in nothing but their owner -- bob's, alice's
-  -- teammate, and carol's, her opponent -- so the negative cannot pass for want
-  -- of a working redirect: carol's card is exiled on the same board.
-  Spec.it s "CR 102.3 a teammate's card is not put into an opponent's graveyard" $ do
-    leyline <- S.printingOf s registry "Leyline of the Void"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (_, g0) = S.addPermanent leyline S.alice (twoTeams S.fourPlayerGame)
-        (teammates, g1) = S.addLibraryCard piker S.bob g0
-        (opponents, g2) = S.addLibraryCard piker S.carol g1
-        after = S.runPure S.identityAnswer g2 (Event.changeZone Settle.none teammates Zone.Graveyard)
-        alsoAfter = S.runPure S.identityAnswer after (Event.changeZone Settle.none opponents Zone.Graveyard)
-    Spec.assertEqWith s "CR 102.3 bob's card reached bob's graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob alsoAfter)) 1
-    Spec.assertEqWith s "and nothing of bob's was exiled" (length (Game.zoneMembers Zone.Exile S.bob alsoAfter)) 0
-    Spec.assertEqWith s "CR 614.1a carol's was exiled instead" (length (Game.zoneMembers Zone.Exile S.carol alsoAfter)) 1
-    Spec.assertEqWith s "and never reached carol's graveyard" (length (Game.zoneMembers Zone.Graveyard S.carol alsoAfter)) 0
-  -- CR 102.4's "your team" through Parun.Engine.Replacement's matchesController,
-  -- the one replacement reader the cases above leave: Pir, Imaginative Rascal,
-  -- "If one or more counters would be put on a permanent your team controls,
-  -- that many plus one of each of those kinds of counters are put on that
-  -- permanent instead." Written PlayerRelation.YourTeam, judged by
-  -- PlayerRelation.holds like a filter's or a trigger's relation.
-  --
-  -- ONE board, three Pikers differing only in controller -- alice's (you), bob's
-  -- (her teammate) and carol's (her opponent) -- each given one +1/+1 counter by
-  -- the same cause, so carol's single counter cannot pass for want of a working
-  -- replacement: bob's and alice's get the extra one on the same board.
-  Spec.it s "CR 102.4 a your-team replacement reaches a teammate's permanent and not an opponent's" $ do
-    pir <- S.printingOf s registry "Pir, Imaginative Rascal"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (_, g0) = S.addPermanent pir S.alice (twoTeams S.fourPlayerGame)
-        (alices, g1) = S.addPermanent piker S.alice g0
-        (bobs, g2) = S.addPermanent piker S.bob g1
-        (carols, g3) = S.addPermanent piker S.carol g2
-        place oid = Event.putCounters (CounterCause.ByEffect S.alice) oid CounterKind.PlusOnePlusOne 1
-        after = S.runPure S.identityAnswer g3 (place bobs >> place carols >> place alices)
-        plusOnes oid = Map.findWithDefault 0 CounterKind.PlusOnePlusOne (maybe Map.empty Object.counters (Game.lookupObject oid after))
-    Spec.assertEqWith s "CR 102.4 bob, alice's teammate, is on her team: his Piker got two" (plusOnes bobs) 2
-    Spec.assertEqWith s "CR 102.3 carol, her opponent, is not: her Piker got one" (plusOnes carols) 1
-    Spec.assertEqWith s "CR 102.4 and alice's own Piker got two" (plusOnes alices) 2
   -- CR 808.4 through the whole of Setup.newGame, every draw answered with its
   -- second candidate. Three a side: each team's center seat is offered.
   Spec.it s "CR 808.4 a randomly chosen team's center seat goes first" $ do
@@ -267,30 +190,6 @@ sharedTurnsSpec s registry = Spec.describe s "SharedTeamTurns" $ do
     island <- S.printingOf s registry "Island"
     Spec.assertEqWith s "carol's team, then alice's, then carol's" (takers 3 (stockedWith island sharedTurns)) [S.carol, S.alice, S.carol]
     Spec.assertEqWith s "without the option every seat takes one" (takers 3 (stockedWith island id)) [S.bob, S.carol, S.dave]
-  -- CR 805.4d's other half: an ability that does not refer to "that player"
-  -- triggers once, however many players share the turn.
-  --
-  -- Khabál Ghoul, {2}{B} Creature -- Zombie 1/1: "At the beginning of each end
-  -- step, put a +1/+1 counter on this creature for each creature that died this
-  -- turn."
-  Spec.it s "CR 805.4d an ability not naming that player triggers once for the team" $ do
-    ghoul <- S.printingOf s registry "Khabál Ghoul"
-    let run option =
-          let endStep = Phase.Ending EndingStep.EndStep
-              (_, placed) = S.addPermanent ghoul S.carol (option (twoTeams S.fourPlayerGame))
-              began =
-                S.withEvents
-                  [GameEvent.StepBegan (StepBegan.MkStepBegan endStep S.alice)]
-                  placed
-                    { GameState.turn =
-                        (GameState.turn placed)
-                          { TurnRegisters.phase = endStep,
-                            TurnRegisters.activePlayer = S.alice
-                          }
-                    }
-           in length (TurnRegisters.stack (GameState.turn (snd (Engine.runGamePure S.identityAnswer began (Engine.placePendingTriggers [])))))
-    Spec.assertEqWith s "one trigger with the option" (run sharedTurns) 1
-    Spec.assertEqWith s "and one without" (run id) 1
   -- CR 805.7 / 805.2: the active team's triggers are one set, ordered by its
   -- primary player, interleaved; the nonactive team's go on after. Dave and alice
   -- are a team whose seats wrap the turn order [alice, bob, carol, dave], so dave
@@ -403,91 +302,11 @@ sharedTurnsSpec s registry = Spec.describe s "SharedTeamTurns" $ do
            in fmap (\pid -> Combat.legalAttackDeclarationAs S.alice [(mine, AttackTarget.OfPlayer pid)] settled) [S.bob, S.carol]
     Spec.assertEqWith s "CR 803.1b attacking right, neither bob nor carol" (run AttackOption.Rightward) [False, False]
     Spec.assertEqWith s "CR 803.1a attacking left, bob only" (run AttackOption.Leftward) [True, False]
-  -- CR 603.2c / 805.10a: alice's and bob's Pikers connect with carol in one CR
-  -- 510.2 step, and Norn's Decree's "one or more creatures AN OPPONENT controls"
-  -- is one occurrence per opponent -- so each attacking player gets a poison
-  -- counter, where one trigger for the step would name only one of them.
-  --
-  -- Norn's Decree, {2}{W} Enchantment: "Whenever one or more creatures an
-  -- opponent controls deal combat damage to you, that opponent gets a poison
-  -- counter. ..."
-  Spec.it s "CR 603.2c two opponents' creatures dealing combat damage together are two occurrences" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    decree <- S.printingOf s registry "Norn's Decree"
-    let run option =
-          let (_, withDecree) = S.addPermanent decree S.carol (atCombat (option (twoTeams S.fourPlayerGame)))
-              (_, withAlice) = S.addPermanent piker S.alice withDecree
-              (_, board) = S.addPermanent piker S.bob withAlice
-              after = S.runCombat (S.attackTo S.carol) board
-              poisonOf pid = S.playerCounterOf PlayerCounterKind.Poison pid after
-           in (poisonOf S.alice, poisonOf S.bob, S.lifeOf S.carol after)
-    Spec.assertEqWith s "alice and bob each got a poison counter" (run sharedTurns) (1, 1, Just 16)
-    Spec.assertEqWith s "without the option only alice attacked" (run id) (1, 0, Just 18)
-  -- CR 805.10b / 508.3b: the active team makes ONE combined attack, so carol is
-  -- attacked once however many teammates sent creatures at her.
-  --
-  -- Curse of Vitality, {2}{W} Enchantment -- Aura Curse: "Enchant player /
-  -- Whenever enchanted player is attacked, you gain 2 life. Each opponent
-  -- attacking that player does the same."
-  Spec.it s "CR 508.3b a player two teammates attack is attacked once" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    curse <- S.printingOf s registry "Curse of Vitality"
-    let run option =
-          let (aura, withCurse) = S.addPermanent curse S.dave (atCombat (option (twoTeams S.fourPlayerGame)))
-              (_, withAlice) = S.addPermanent piker S.alice (S.attachTo aura (Recipient.ToPlayer S.carol) withCurse)
-              (_, board) = S.addPermanent piker S.bob withAlice
-              after = S.runCombat (S.attackTo S.carol) board
-           in fmap (\x -> S.lifeOf x after) [S.alice, S.bob, S.carol, S.dave]
-    Spec.assertEqWith s "CR 508.3b one trigger: dave, alice and bob each gained 2" (run sharedTurns) [Just 22, Just 22, Just 16, Just 22]
-    Spec.assertEqWith s "without the option only alice attacked" (run id) [Just 22, Just 20, Just 18, Just 22]
-  -- CR 727.4 / 805.2: the same choice for the initiative, and the taker ventures
-  -- into Undercity (CR 727.2).
-  Spec.it s "CR 727.4 the active team's primary player names who takes the initiative" $ do
-    undercity <- S.printingOf s registry "Undercity"
-    let run option =
-          let board = S.withInitiative S.carol (InitiativeSpec.owningUndercity undercity [S.alice, S.bob, S.carol, S.dave] (option (daveAliceTeams S.fourPlayerGame)))
-              (chosen, gone) = departNaming S.dave S.carol board
-              settled = InitiativeSpec.resolveAll InitiativeSpec.answering gone
-           in (fmap (\x -> InitiativeSpec.dungeonNamesOf x settled) [S.alice, S.dave], GameState.initiative gone, chosen)
-        (dungeons, holder, asked) = run sharedTurns
-        (dungeonsAlone, holderAlone, askedAlone) = run id
-    Spec.assertEqWith s "dave ventured into Undercity, alice did not" dungeons [[], ["\"Undercity\""]]
-    Spec.assertEqWith s "dave has the initiative" holder (Just S.dave)
-    Spec.assertEqWith s "dave, the primary player, chose between alice and him" asked [(S.dave, [S.alice, S.dave])]
-    Spec.assertEqWith s "without the option alice ventured, dave did not" dungeonsAlone [["\"Undercity\""], []]
-    Spec.assertEqWith s "and alice has the initiative" holderAlone (Just S.alice)
-    Spec.assertEqWith s "and nobody was asked" askedAlone []
 
 -- Dave and alice against bob and carol, alice's turn. Their team wraps the turn
 -- order, so dave is its primary player (CR 805.2) while alice is the turn's seat.
 daveAliceTeams :: GameState.GameState -> GameState.GameState
 daveAliceTeams = S.inTeams [[S.dave, S.alice], [S.bob, S.carol]]
-
--- `leaving` concedes, every CR 726.4 / 727.4 active-player choice naming `named`
--- where offered; the answer is each choice's (chooser, candidates).
-departNaming :: PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> ([(PlayerId.PlayerId, [PlayerId.PlayerId])], GameState.GameState)
-departNaming named leaving board =
-  let record :: Prompt.Prompt r -> State.State [(PlayerId.PlayerId, [PlayerId.PlayerId])] r
-      record p = case p of
-        Prompt.ChooseActivePlayer _ pid offer -> do
-          State.modify' (<> [(pid, NonEmpty.toList offer)])
-          pure (Maybe.fromMaybe (NonEmpty.head offer) (List.find (== named) (NonEmpty.toList offer)))
-        _ -> pure (S.identityAnswer p)
-      ((_, gone), asked) = State.runState (Engine.runGame record board (Departure.depart Departure.Conceded leaving)) []
-   in (asked, gone)
-
--- alice's beginning of combat step, the rest of her turn to come.
-atCombat :: GameState.GameState -> GameState.GameState
-atCombat gs =
-  gs
-    { GameState.turn =
-        (GameState.turn gs)
-          { TurnRegisters.activePlayer = S.alice,
-            TurnRegisters.phase = Phase.Combat CombatStep.BeginningOfCombat,
-            TurnRegisters.priority = Just S.alice,
-            TurnRegisters.remaining = S.phasesAfter (Phase.Combat CombatStep.BeginningOfCombat)
-          }
-    }
 
 -- Setup.newGame over `board`, twenty Forests a seat, answering every
 -- Prompt.RandomFirstPlayer with its second candidate and recording each

@@ -79,7 +79,6 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Action as Action
-import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Damage as Damage
@@ -88,7 +87,6 @@ import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Damage as Event
 import qualified Parun.Engine.Event.Destruction as Event
-import qualified Parun.Engine.FaceDown as FaceDown
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable as Interchangeable
 import qualified Parun.Engine.Projection as Projection
@@ -99,7 +97,6 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Action as A
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.CommandZoneDecision as CommandZoneDecision
@@ -107,11 +104,9 @@ import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.DraftBooster as DraftBooster
-import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Format as Format
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -129,7 +124,6 @@ import qualified Parun.Types.Status as Status
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
-import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 import qualified Parun.Types.Zone as Zone
 
 -- Alice's board: `lands` Mountains, and Shimatsu designated as her commander and
@@ -186,32 +180,7 @@ spec s registry = Spec.describe s "Parun.Engine.Commander" $ do
   subgameSpec s registry
   restartSpec s registry
   ninjutsuSpec s registry
-  colorIdentitySpec s registry
   chosenColorSpec s registry
-
--- CR 903.4: a card's colour identity, read off its printing.
-colorIdentitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-colorIdentitySpec s registry = Spec.describe s "Color identity" $ do
-  Spec.it s "CR 903.4 the colours of the mana symbols in a card's mana cost and rules text" $ do
-    garland <- S.printingOf s registry "Garland, Royal Kidnapper"
-    hama <- S.printingOf s registry "Hama, the Bloodbender"
-    codie <- S.printingOf s registry "Codie, Ravenous Codex"
-    Spec.assertEqWith s "Garland's {2}{U}{B}" (Commander.colorIdentity garland) (Set.fromList [Color.Blue, Color.Black])
-    Spec.assertEqWith s "Hama's hybrid {U/B}" (Commander.colorIdentity hama) (Set.fromList [Color.Blue, Color.Black])
-    Spec.assertEqWith s "Codie's {3} and its ability's {W}{U}{B}{R}{G}" (Commander.colorIdentity codie) (Set.fromList [minBound .. maxBound])
-  Spec.it s "CR 903.4c reminder text is ignored" $ do
-    screecher <- S.printingOf s registry "Basilica Screecher"
-    Spec.assertEqWith s "extort's {W/B} is reminder text" (Commander.colorIdentity screecher) (Set.singleton Color.Black)
-  Spec.it s "CR 903.4d the back face is included" $ do
-    ranger <- S.printingOf s registry "Daybreak Ranger"
-    Spec.assertEqWith s "Nightfall Predator's red colour indicator" (Commander.colorIdentity ranger) (Set.fromList [Color.Red, Color.Green])
-  Spec.it s "CR 903.4 the colours a characteristic-defining ability defines" $ do
-    courier <- S.printingOf s registry "Transguild Courier"
-    Spec.assertEqWith s "Transguild Courier's {4} and 'is all colors'" (Commander.colorIdentity courier) (Set.fromList [minBound .. maxBound])
-  Spec.it s "CR 207.5 / 903.4 the colours circled on a Cryptic Spires are in its identity" $ do
-    spires <- S.printingOf s registry "Cryptic Spires"
-    Spec.assertEqWith s "nothing circled, no colour" (Commander.colorIdentity spires) Set.empty
-    Spec.assertEqWith s "blue and black circled" (Commander.colorIdentity spires {Printing.circled = Set.fromList [Color.Blue, Color.Black]}) (Set.fromList [Color.Blue, Color.Black])
 
 -- The objects named as `printing` is in `zone`, in id order.
 namedIn :: Printing.Printing -> Zone.Zone -> GameState.GameState -> [ObjectId.ObjectId]
@@ -369,61 +338,6 @@ designationSpec s registry = Spec.describe s "Designation" $ do
     let deck = Deck.MkDeck {Deck.cards = Map.empty, Deck.commander = Map.singleton shimatsu 1, Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty}
     Spec.assertEqWith s "one card" (Setup.deckSize deck) 1
     Spec.assertEqWith s "and none without a commander" (Setup.deckSize (Deck.fromCards Map.empty)) 0
-  -- CR 113.6: rule 113.6p functions an EMBLEM's and a VANGUARD card's abilities in
-  -- the command zone, and names no commander, so a commander's fall back on the
-  -- rule's own default -- the battlefield. The Walls of Ba Sing Se ({8} Legendary
-  -- Artifact Creature -- Wall 0/30, "Defender / Other permanents you control have
-  -- indestructible" -- checked against Scryfall, 2026-09-01) is the pool's
-  -- commander whose static ability would otherwise reach the whole board from
-  -- there.
-  --
-  -- The pair differs in ONE thing: whether a Walls is also on the battlefield. The
-  -- command-zone one is present in both legs, so the positive leg is what proves
-  -- the ability is expressible at all and the negative is about the zone.
-  Spec.it s "CR 113.6 a commander's static ability does not function from the command zone" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    walls <- S.printingOf s registry "The Walls of Ba Sing Se"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (pikerId, board) = S.addPermanent piker S.alice (commanderBoard mountain walls 0)
-        (_, played) = S.addPermanent walls S.alice board
-    Spec.assertBool s (not (Projection.hasKeyword Keyword.Indestructible pikerId board)) "her Piker is not indestructible while the Walls sits in the command zone"
-    Spec.assertBool s (Projection.hasKeyword Keyword.Indestructible pikerId played) "and is once a Walls is on the battlefield beside it"
-    Spec.assertEqWith s "setup: the command zone holds the Walls on both boards" (fmap (length . inCommandZone) [board, played]) [1, 1]
-  -- CR 113.6b, the OTHER exception this walk has to keep: "an ability that states
-  -- which zones it functions in functions only from those zones". It sits beside
-  -- CR 113.6p in rule 113.6's list rather than under it, so the object's own kind
-  -- decides nothing once a row names a zone. Grist, the Hunger Tide ({1}{B}{G}
-  -- Legendary Planeswalker -- Grist, "As long as Grist isn't on the battlefield,
-  -- it's a 1/1 Insect creature in addition to its other types" -- checked
-  -- against Scryfall, 2026-09-01) is an ordinary commander whose row states this
-  -- zone, so it is a creature there; CR 113.6c is the negative form that row
-  -- expresses, the same one Parun.ProjectionSpec reads in a hand and on the stack.
-  --
-  -- ONE board carrying BOTH commanders, so the two limbs are told apart on a
-  -- single game rather than across boards that differ in more than the rule:
-  -- alice's Grist states the command zone and functions there, bob's Walls states
-  -- nothing and does not. Without the second half a walk that simply stopped
-  -- gating would pass.
-  Spec.it s "CR 113.6b/113.6c a commander's ability that states the command zone functions from there" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    grist <- S.printingOf s registry "Grist, the Hunger Tide"
-    walls <- S.printingOf s registry "The Walls of Ba Sing Se"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let deckFor c = Deck.MkDeck {Deck.cards = Map.empty, Deck.commander = Map.singleton c 1, Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty}
-        seated = S.runPure S.identityAnswer (commanderBoard mountain grist 0) (Setup.createDeck S.bob (deckFor walls))
-        (pikerId, board) = S.addPermanent piker S.bob seated
-        (_, played) = S.addPermanent walls S.bob board
-    case (Game.zoneMembers Zone.Command S.alice board, Game.zoneMembers Zone.Command S.bob board) of
-      ([gristId], [_]) -> do
-        Spec.assertEqWith s "CR 113.6b Grist is a 1/1 in the command zone" (S.powerToughnessOf gristId board) (Just (1, 1))
-        Spec.assertBool s (Set.member CardType.Creature (Projection.cardTypesOf gristId board)) "and a creature there"
-        Spec.assertBool s (Set.member Subtype.Type.Insect (Projection.subtypesOf gristId board)) "an Insect one, CR 205.1b keeping its printed Grist type beside it"
-        Spec.assertBool s (Set.member Subtype.Type.Grist (Projection.subtypesOf gristId board)) "which it still has"
-        -- The other limb on the same board: the Walls states no zone, so CR 113.6p
-        -- decides, and a commander is not on that list.
-        Spec.assertBool s (not (Projection.hasKeyword Keyword.Indestructible pikerId board)) "bob's Piker is not indestructible from a Walls in bob's command zone"
-        Spec.assertBool s (Projection.hasKeyword Keyword.Indestructible pikerId played) "and is once a Walls is on the battlefield beside it"
-      _ -> Spec.assertFailure s "expected one commander in each command zone"
   -- The same two limbs on a PRINTED REPLACEMENT ROW, which
   -- Parun.Engine.Projection.replacementsAffecting gathered by object rather than
   -- by row until this case: rule 113.6p's list filtered the zone before any row's
@@ -502,36 +416,6 @@ castSpec s registry = Spec.describe s "Cast" $ do
     case inCommandZone gs of
       [oid] -> Spec.assertEqWith s "not castable once it is nobody's commander" (S.castable S.alice oid undesignated) False
       _ -> Spec.assertBool s False "expected one commander"
-  -- Disguise Agent {1}{U} 1/3, "Commanders you own have disguise. Their disguise
-  -- cost is equal to their mana cost." Isamaru, Hound of Konda {W} prints no
-  -- disguise, so the face-down cast from the command zone is the grant's (CR
-  -- 613.1f, 702.168a), and the two boards differ only in the Agent.
-  --
-  -- Four Plains: {3} for the cast, then rule 702.168d's "what the permanent's
-  -- disguise cost would be if it were face up" -- Isamaru's own {W}, which no
-  -- face-down permanent has (CR 708.2a) and which the Agent's {1}{U} is not.
-  Spec.it s "CR 702.168a Disguise Agent's disguise casts a commander face down and turns it up for its mana cost" $ do
-    plains <- S.printingOf s registry "Plains"
-    isamaru <- S.printingOf s registry "Isamaru, Hound of Konda"
-    agent <- S.printingOf s registry "Disguise Agent"
-    let bare = commanderBoard plains isamaru 4
-        agented = snd (S.addPermanent agent S.alice bare)
-        isamaruName = CardName.MkCardName (Text.pack "Isamaru, Hound of Konda")
-        faceDownCasts gs = do
-          A.Cast oid _ facing@(Facing.FaceDown _) <- Action.legalActions S.alice gs
-          pure (oid, facing)
-    Spec.assertEqWith s "CR 702.168a the Agent offers the commander face down, and without it nothing does" (fmap fst (faceDownCasts agented), faceDownCasts bare) (inCommandZone bare, [])
-    case (inCommandZone bare, faceDownCasts agented) of
-      ([oid], [(_, facing)]) -> do
-        let cast = S.runPure S.identityAnswer agented (Cast.castSpell S.manaPerformer S.alice oid isamaruName facing >> Stack.resolveTop)
-        case Set.toList (Set.difference (GameState.battlefield cast) (GameState.battlefield agented)) of
-          [permanent] -> do
-            Spec.assertEqWith s "CR 702.168d the disguise procedure is open at Isamaru's {W}" (FaceDown.turnableFaceUp S.alice cast) [(permanent, TurnUpProcedure.Disguise)]
-            let up = S.runPure S.identityAnswer cast (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Disguise permanent)
-            Spec.assertEqWith s "CR 702.168d it is face up" (fmap Object.facing (Game.lookupObject permanent up)) (Just Facing.FaceUp)
-            Spec.assertEqWith s "{3} and then {W}: all four Plains tapped" (tappedCount up) 4
-          entered -> Spec.assertFailure s ("expected one permanent to enter, got " <> show entered)
-      (commanders, offers) -> Spec.assertFailure s ("expected one commander and one face-down offer, got " <> show (commanders, offers))
 
 taxSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 taxSpec s registry = Spec.describe s "Tax" $ do
