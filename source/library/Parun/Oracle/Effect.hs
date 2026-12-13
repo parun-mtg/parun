@@ -459,8 +459,9 @@ clause context c
           pure (Text.pack "it also " <> rest)
       -- Free: the condition trails the instructions instead (Old-Growth
       -- Educator's "put two +1/+1 counters on it if you gained life this
-      -- turn"), with no ability word, which the triggered ability then heads.
-      let trailed = Monad.guard (Text.null word && Text.isSuffixOf (Text.pack ".") body) *> [(Text.dropEnd 1 body <> Text.pack " if " <> words' <> Text.pack ".", ms)]
+      -- turn"), and an ability word then heads the sentence (Swirling
+      -- Sandstorm's threshold).
+      let trailed = Monad.guard (Text.isSuffixOf (Text.pack ".") body) *> [(word <> Text.dropEnd 1 body <> Text.pack " if " <> words' <> Text.pack ".", ms)]
       -- Free: "Then if" after the instructions before it (Tend the Sprigs).
       let thenIf = Monad.guard (Text.null word) *> [(Text.pack "Then if " <> words' <> Text.pack ", " <> opened, ms)]
       -- Free: "unless" and the complement trail the instructions instead (The
