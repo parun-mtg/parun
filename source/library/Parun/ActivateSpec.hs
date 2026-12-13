@@ -33,10 +33,8 @@ import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
-import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Event.Trigger as Event
-import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.ManaAbility as ManaAbility
@@ -56,20 +54,16 @@ import qualified Parun.Types.Action as A
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Activator as Activator
-import qualified Parun.Types.ActiveReplacement as ActiveReplacement
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BeginningStep as BeginningStep
-import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.Board as Board
 import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Choices as Choices
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
-import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostComponent as CostComponent
@@ -77,13 +71,10 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Face as Face
-import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Label as Label
-import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -93,8 +84,6 @@ import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
-import qualified Parun.Types.Modification as Modification
-import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.Move as Move
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -109,14 +98,10 @@ import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
-import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
-import qualified Parun.Types.Regenerability as Regenerability
-import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.ScenarioFailure as ScenarioFailure
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
-import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.Staged as Staged
@@ -191,20 +176,6 @@ spec s registry = Spec.describe s "Parun.Engine.Activate" $ do
   hushedWardenSpec s registry
   tetheringCharmSpec s registry
   rememberedModesGateSpec s registry
-
-  Spec.it s "CR 602 activating Prodigal Sorcerer's {T} puts an ability on the stack and taps it" $ do
-    prodigalSorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    let (srcId, g0) = S.addPermanent prodigalSorcerer S.alice (Setup.emptyGame S.bothPlayers)
-        g1 =
-          g0
-            { GameState.turn =
-                (GameState.turn g0)
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            }
-        after = snd (Engine.runGamePure S.identityAnswer g1 (Activate.activateAbility S.alice srcId (theAbility prodigalSorcerer)))
-    Spec.assertEqWith s "one thing on the stack" (length (TurnRegisters.stack (GameState.turn after))) 1
-    Spec.assertEqWith s "source tapped" (fmap Object.tapped (Game.lookupObject srcId after)) (Just TapState.Tapped)
 
   Spec.it s "CR 602.5/302.6 a summoning-sick creature's {T} ability is not offered" $ do
     prodigalSorcerer <- S.printingOf s registry "Prodigal Sorcerer"
@@ -297,50 +268,6 @@ spec s registry = Spec.describe s "Parun.Engine.Activate" $ do
     Spec.assertBool s (elem spellId (TurnRegisters.stack (GameState.turn gs))) "the stack really is occupied"
     Spec.assertBool s (not (any isActivate (Action.legalActions S.alice gs))) "no equip with a spell on the stack"
 
-  -- CR 702.8a's window is the SPELL's, not an ability's. Rule 307.5's window is
-  -- shared between Parun.Engine.Cast.sorcerySpeed and
-  -- ActivationRestriction.restrictionsOk, so
-  -- the way to lift it for a flash spell and not for an activated ability is to
-  -- lift it in Cast's disjunction and leave Turn.sorcerySpeedWindow alone; this
-  -- is the case that says the shared window really did stay put.
-  --
-  -- ONE state, two questions, and the state is chosen so that only ONE of rule
-  -- 307.5's three conjuncts is doing the refusing. alice is the active player,
-  -- in her own precombat main phase, with a Pouncing Cheetah on the battlefield
-  -- (the equip target), a Bonesplitter, a second Cheetah in hand -- and a spell
-  -- on the stack. So the turn and the phase are right for both questions, the
-  -- Cheetah in hand is castable because flash lifts the empty-stack requirement,
-  -- and the equip is refused because nothing lifted it there.
-  --
-  -- The four cases above make the same refusal from an EMPTY board, so what this
-  -- one adds is a flash permanent in play, one of them the equip's own target:
-  -- an implementation that read the keyword off the ability's source, or off the
-  -- board at all, would offer the equip here.
-  Spec.it s "CR 307.5 flash does not make an activated ability instant-speed" $ do
-    forest <- S.printingOf s registry "Forest"
-    bonesplitter <- S.printingOf s registry "Bonesplitter"
-    pouncingCheetah <- S.printingOf s registry "Pouncing Cheetah"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (_, g0) = S.addPermanent pouncingCheetah S.alice (S.landsInPlay forest 4)
-        (_, g1) = S.addPermanent bonesplitter S.alice g0
-        (g2, inHand) = S.handOne pouncingCheetah g1
-        (spellId, gs) = S.spellOnStack piker S.alice g2
-    Spec.assertBool s (elem spellId (TurnRegisters.stack (GameState.turn gs))) "the stack really is occupied"
-    Spec.assertBool s (S.castable S.alice inHand gs) "the flash spell is castable in response"
-    Spec.assertBool s (not (any isActivate (Action.legalActions S.alice gs))) "but equip is not offered"
-
-  Spec.it s "CR 602 a settled Prodigal Sorcerer's ability IS offered" $ do
-    prodigalSorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    let (_, g0) = S.addPermanent prodigalSorcerer S.alice (Setup.emptyGame S.bothPlayers)
-        g1 =
-          g0
-            { GameState.turn =
-                (GameState.turn g0)
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            }
-    Spec.assertBool s (any isActivate (Action.legalActions S.alice g1)) "Activate offered"
-
   Spec.it s "CR 602 activating then resolving deals 1 damage and the ability ceases" $ do
     prodigalSorcerer <- S.printingOf s registry "Prodigal Sorcerer"
     let (srcId, g0) = S.addPermanent prodigalSorcerer S.alice (Setup.emptyGame S.bothPlayers)
@@ -369,34 +296,6 @@ spec s registry = Spec.describe s "Parun.Engine.Activate" $ do
             }
     Spec.assertBool s (not (any isActivate (Action.legalActions S.alice g1))) "no Activate for the mana ability"
 
-  Spec.it s "CR 302.6 a freshly-added land can tap+sac immediately (no summoning sickness)" $ do
-    evolvingWilds <- S.printingOf s registry "Evolving Wilds"
-    let base = Setup.emptyGame S.bothPlayers
-        (wildsId, g1) = S.addPermanent evolvingWilds S.alice base
-        -- Force it Sick: a land ignores sickness, so the ability is still offered.
-        g2 =
-          g1
-            { GameState.objects = Map.adjust (\o -> o {Object.sickness = Sickness.Sick}) wildsId (GameState.objects g1),
-              GameState.turn =
-                (GameState.turn g1)
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            }
-    Spec.assertBool s (any isActivate (Action.legalActions S.alice g2)) "land ability offered despite sickness"
-
-  Spec.it s "CR 613/602 a Humility'd Prodigal Sorcerer's ability is not offered" $ do
-    prodigalSorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    humility <- S.printingOf s registry "Humility"
-    let (_, g0) = S.addPermanent prodigalSorcerer S.alice (Setup.emptyGame S.bothPlayers)
-        gs =
-          (S.withHumility humility g0)
-            { GameState.turn =
-                (GameState.turn (S.withHumility humility g0))
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            }
-    Spec.assertBool s (not (any isActivate (Action.legalActions S.alice gs))) "no Activate under Humility"
-
   Spec.it s "CR 602.1b: an activation with a mana cost needs the mana" $ do
     mountain <- S.printingOf s registry "Mountain"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -423,114 +322,19 @@ spec s registry = Spec.describe s "Parun.Engine.Activate" $ do
             }
     Spec.assertBool s (not (Activatable.activatable S.alice srcId costlyAbility gs1)) "one Mountain cannot pay {2}"
 
-  Spec.it s "CR 701.19a Drudge Skeletons regenerates: activate, survive Murder, die to the next" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    drudgeSkeletons <- S.printingOf s registry "Drudge Skeletons"
-    let base = S.landsInPlay swamp 1
-        (skel, gs0) = S.addPermanent drudgeSkeletons S.alice base
-        ability = theAbility drudgeSkeletons -- the local ActivateSpec helper
-        activated = snd (Engine.runGamePure S.identityAnswer gs0 (Activate.activateAbility S.alice skel ability))
-        resolved = snd (Engine.runGamePure S.identityAnswer activated Stack.resolveTop)
-        -- First Murder: replaced by the shield.
-        firstKill = S.settleSba (S.runPure S.identityAnswer resolved (Event.destroy Settle.none Regenerability.Regenerable [skel]))
-        -- Second Murder: no shield -> dies.
-        secondKill = S.settleSba (S.runPure S.identityAnswer firstKill (Event.destroy Settle.none Regenerability.Regenerable [skel]))
-    Spec.assertEqWith
-      s
-      "the shield's source is the skeleton itself"
-      (fmap ActiveReplacement.source (StoredEffects.replacements (GameState.stored resolved)))
-      [skel]
-    Spec.assertEqWith s "survived the first destruction (regenerated)" (Set.member skel (GameState.battlefield firstKill)) True
-    Spec.assertEqWith s "died to the second (one-shot shield consumed)" (Set.member skel (GameState.battlefield secondKill)) False
-
-  lastKnownSpec s registry
-
--- Answers every target slot with `who`, so a damage test reads a player's life
--- total rather than whichever recipient happens to sort lowest. The Fire-Eater
--- fixtures need it: their source is itself a legal AnyTarget candidate, and a
--- self-targeting answer would put the damage on an object that the cost has
--- already sacrificed -- observable nowhere.
-aimAt :: PlayerId.PlayerId -> Prompt.Prompt r -> r
-aimAt who p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToPlayer who))) sets
-  _ -> S.identityAnswer p
-
--- CR 113.7a / 608.2h: an ability resolves using its source's LAST KNOWN
--- information once the source is gone. Ghitu Fire-Eater is the card that reaches
--- it -- "{T}, Sacrifice this creature: It deals damage equal to its power to any
--- target" pays a cost that removes the very object the effect then reads.
---
--- CR 113.7a says which moment is read: an ability that "references information
--- about the source for use while announcing" checks it as the ability is put on
--- the stack, "otherwise, it will check that information when it resolves. In both
--- instances, if the source is no longer in the zone it's expected to be in, its
--- last known information is used."
-lastKnownSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-lastKnownSpec s registry = Spec.describe s "LastKnownInformation" $ do
-  Spec.it s "CR 113.7a whole card: a sacrificed Ghitu Fire-Eater still deals damage equal to its power" $ do
-    ghituFireEater <- S.printingOf s registry "Ghitu Fire-Eater"
-    let (srcId, g0) = S.addPermanent ghituFireEater S.alice (Setup.emptyGame S.bothPlayers)
-        g1 =
-          g0
-            { GameState.turn =
-                (GameState.turn g0)
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            }
-        activated = snd (Engine.runGamePure (aimAt S.bob) g1 (Activate.activateAbility S.alice srcId (theAbility ghituFireEater)))
-        resolved = snd (Engine.runGamePure (aimAt S.bob) activated Stack.resolveTop)
-    Spec.assertBool s (not (Set.member srcId (GameState.battlefield activated))) "the cost really sacrificed it"
-    Spec.assertBool s (Maybe.isNothing (Game.lookupObject srcId activated)) "and the id it left behind names nothing"
-    Spec.assertEqWith s "bob took the Fire-Eater's 2" (S.lifeOf S.bob resolved) (Just 18)
-
-  Spec.it s "CR 608.2h leaving a zone files last known information under the OLD id" $ do
-    -- The substrate, on its own. CR 400.7 mints a fresh id for the graveyard
-    -- incarnation, so the id an ability on the stack still holds is the one
-    -- this map has to be keyed by.
-    ghituFireEater <- S.printingOf s registry "Ghitu Fire-Eater"
-    let (srcId, g0) = S.addPermanent ghituFireEater S.alice (Setup.emptyGame S.bothPlayers)
-        pumped = S.withEffect srcId (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Type.Literal 3) (Quantity.Type.Literal 3))) g0
-    Spec.assertEqWith s "nothing filed before it moves" (Map.lookup srcId (Snapshots.lastKnown (GameState.snapshots pumped))) Nothing
-    let moved = S.runPure S.identityAnswer pumped (Event.changeZone Settle.none srcId Zone.Graveyard)
-    Spec.assertEqWith
-      s
-      "the snapshot is the projected power it had, not the printed one"
-      (fmap (PC.power . LastKnown.characteristics) (Map.lookup srcId (Snapshots.lastKnown (GameState.snapshots moved))))
-      (Just (Just 5))
-    -- CR 613.1b / 603.3a: the record keeps who controlled it as it left, not
-    -- only what it looked like -- the half Event.eventTriggers needs to hand
-    -- a dead entrant's trigger to the right player.
-    Spec.assertEqWith
-      s
-      "and who controlled it as it left"
-      (fmap LastKnown.controller (Map.lookup srcId (Snapshots.lastKnown (GameState.snapshots moved))))
-      (Just S.alice)
-
-  Spec.it s "CR 608.2h the fallback is only a fallback: a source still there reads LIVE" $ do
-    -- Discriminating against a viewWithLastKnown that always consults the
-    -- map: a Fire-Eater that has not moved must read its current projection,
-    -- and the map has nothing filed for it at all.
-    ghituFireEater <- S.printingOf s registry "Ghitu Fire-Eater"
-    let (srcId, g0) = S.addPermanent ghituFireEater S.alice (Setup.emptyGame S.bothPlayers)
-        pumped = S.withEffect srcId (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Type.Literal 3) (Quantity.Type.Literal 3))) g0
-    Spec.assertEqWith
-      s
-      "the live projection is what the source-aware view returns"
-      (Projection.viewWithLastKnown srcId pumped srcId >>= Filter.power)
-      (Just 5)
-    Spec.assertEqWith
-      s
-      "and every other id is untouched by the substitution"
-      (Projection.viewWithLastKnown srcId pumped S.noSource >>= Filter.power)
-      (Projection.fullView pumped S.noSource >>= Filter.power)
-
   cyclingSpec s registry
   equipSpec s registry
-  exhaustSpec s registry
   forecastSpec s registry
   powerUpSpec s registry
   reinforceSpec s registry
   ninjutsuSpec s registry
+
+-- Answers every target slot with `who`, so a damage test reads a player's life
+-- total rather than whichever recipient happens to sort lowest.
+aimAt :: PlayerId.PlayerId -> Prompt.Prompt r -> r
+aimAt who p = case p of
+  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToPlayer who))) sets
+  _ -> S.identityAnswer p
 
 -- CR 702.29: cycling, the first activated ability in the pool that is activated
 -- from a zone other than the battlefield. Barkhide Mauler is a {4}{G} 4/4 whose
@@ -557,40 +361,6 @@ cyclingBoard s registry = do
         }
     )
 
--- cyclingBoard's board with the land count opened up and Fluctuator optional:
--- `lands` Forests under alice, the artifact when a printing is passed, a Barkhide
--- Mauler in her hand and a Goblin Piker in her library. The positive and the
--- negative differ in that Maybe and in nothing else, which is what makes an
--- offer or a tapped Forest attributable to the reduction.
-fluctuatorBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Int -> Maybe Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
-fluctuatorBoard forest mauler piker lands mFluctuator =
-  let g0 = S.landsFor forest S.alice lands (Setup.emptyGame S.bothPlayers)
-      g1 = maybe g0 (\fluctuator -> snd (S.addPermanent fluctuator S.alice g0)) mFluctuator
-      (_, g2) = S.addLibraryCard piker S.alice g1
-      (g3, oid) = S.handOne mauler g2
-   in ( oid,
-        g3
-          { GameState.turn =
-              (GameState.turn g3)
-                { TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- CR 702.49: ninjutsu, cycling's neighbour on the hand roster and the first
--- keyword-minted hand ability whose EFFECT puts its own card onto the
--- battlefield. Ninja of the Deep Hours is a {3}{U} 2/2 Human Ninja with
--- "Ninjutsu {1}{U}" and a combat-damage draw trigger; the creature half is never
--- cast below, so every test isolates the keyword.
---
--- The board: alice attacks bob with a Goblin Piker and, in the declare blockers
--- step, nothing blocks it; two Islands pay the {1}{U}, and the Ninja is in her
--- hand. bob controls nothing at all, which is what leaves the Piker unblocked.
-ninjutsuBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-ninjutsuBoard s registry = do
-  (ninjaId, attackerId, gs) <- ninjutsuBeforeAttack s registry
-  pure (ninjaId, attackerId, withBlockersDeclared (S.runPure S.aggressiveAnswer gs (Combat.declareAttackers S.manaPerformer S.alice)))
-
 -- CR 509.1: the declare blockers step's turn-based action, under
 -- aggressiveAnswer, which blocks the first attacker with every creature bob has;
 -- then alice holds priority in that step (CR 509.2). Only now is an attacker
@@ -614,8 +384,8 @@ withBlockersDeclared gs =
         (Combat.declareBlockers S.manaPerformer)
     )
 
--- ninjutsuBoard one turn-based action earlier: the same seats, the same mana and
--- the same hand, with the attack not yet declared. The paired control for every
+-- The ninjutsu board before the attack is declared: two Islands, the Ninja in
+-- hand, a Goblin Piker, bob with nothing. The paired control for every
 -- negative, so an offer that appears is CR 702.49a's return component finding a
 -- payer and nothing else.
 ninjutsuBeforeAttack :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
@@ -725,122 +495,12 @@ ninjutsuSpec s registry = Spec.describe s "Ninjutsu" $ do
         Spec.assertBool s (not (S.onBattlefield jaceId jaceGone)) "Jace left before the ability resolved"
       _ -> Spec.assertFailure s "expected exactly one ninjutsu ability"
 
-  -- CR 508.4e with 508.4a: Kira Nerys, Firebrand also puts the Ninja onto the
-  -- battlefield attacking, but ninjutsu's specification still applies, so with
-  -- the Piker's Jace gone the Ninja is never attacking -- rather than Kira's
-  -- unspecified attack offering bob, the one candidate left. Kira attacks bob,
-  -- keeping her row's "while you control an attacking creature" true, and is
-  -- blocked by the Wall, so the Piker is the only unblocked creature to return.
-  Spec.it s "CR 508.4e the Ninja is not attacking under Kira Nerys when the Piker's Jace has left" $ do
-    ninja <- S.printingOf s registry "Ninja of the Deep Hours"
-    piker <- S.printingOf s registry "Goblin Piker"
-    kira <- S.printingOf s registry "Kira Nerys, Firebrand"
-    wall <- S.printingOf s registry "Wall of Stone"
-    island <- S.printingOf s registry "Island"
-    jace <- S.printingOf s registry "Jace Beleren"
-    let (g0, ours, theirs) = S.combatBoardOf [kira, piker] [wall, jace]
-        (kiraId, pikerId, jaceId) = case (ours, theirs) of
-          ([k, p], [_, j]) -> (k, p, j)
-          -- Unreachable, for ninjutsuBeforeAttack's reason.
-          _ -> (S.noSource, S.noSource, S.noSource)
-        g1 = S.addCounter CounterKind.Loyalty 3 jaceId g0
-        (_, g2) = S.addPermanent island S.alice g1
-        (_, g3) = S.addPermanent island S.alice g2
-        (ninjaId, g4) = S.addHandCard ninja S.alice g3
-        aim :: Prompt.Prompt r -> r
-        aim p = case p of
-          Prompt.ChooseAttackTarget _ _ attacker options ->
-            let wanted = if attacker == pikerId then AttackTarget.OfPlaneswalker jaceId else AttackTarget.OfPlayer S.bob
-             in if List.elem wanted (NonEmpty.toList options) then wanted else NonEmpty.head options
-          _ -> S.aggressiveAnswer p
-        gs = withBlockersDeclared (S.runPure aim g4 {GameState.turn = (GameState.turn g4) {TurnRegisters.priority = Just S.alice}} (Combat.declareAttackers S.manaPerformer S.alice))
-    case Activatable.abilitiesFor ninjaId gs of
-      [ability] -> do
-        let activated = S.runPure aim gs (Activate.activateAbility S.alice ninjaId ability)
-            jaceGone = S.runPure S.identityAnswer activated (Event.changeZone Settle.none jaceId Zone.Graveyard)
-            resolved = S.runPure aim jaceGone Stack.resolveTop
-            arrived = arrivedOnBattlefield jaceGone resolved
-            attackers = Combat.Type.attackers (TurnRegisters.combat (GameState.turn resolved))
-        Spec.assertEqWith s "CR 508.4e the Ninja entered but is not an attacking creature" (fmap (\x -> Map.lookup x attackers) arrived) [Nothing]
-        Spec.assertEqWith s "setup: Kira still attacks bob, blocked, and the Piker went home" (Map.lookup kiraId attackers, Combat.isBlocked kiraId resolved, S.onBattlefield pikerId resolved) (Just (AttackTarget.OfPlayer S.bob), True, False)
-        Spec.assertEqWith s "setup: the Piker was declared at Jace" (Map.lookup pikerId (Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs)))) (Just (AttackTarget.OfPlaneswalker jaceId))
-      _ -> Spec.assertFailure s "expected exactly one ninjutsu ability"
-
   -- The cost's own gate, against the board one turn-based action earlier. Same
   -- Islands, same hand, same seats: the only difference is whether alice has
   -- declared an attack, so nothing to return is the whole reason.
   Spec.it s "CR 702.49a ninjutsu is not offered with no unblocked attacker to return" $ do
     (ninjaId, _, gs) <- ninjutsuBeforeAttack s registry
     Spec.assertBool s (null (activationsOf ninjaId (Action.legalActions S.alice gs))) "no Activate offered before attackers are declared"
-
-  -- CR 509.1h and the glossary's "Unblocked Creature": an attacker becomes
-  -- unblocked only as blockers are declared, so "not blocked" is not enough.
-  -- Three boards with the same seats, mana and hand: the attack declared, then
-  -- blockers declared with none for the Piker, then with bob's Wall of Stone
-  -- blocking it. Only the middle one has an unblocked creature to return.
-  Spec.it s "CR 509.1h ninjutsu waits for blockers, and not for a blocked attacker" $ do
-    ninja <- S.printingOf s registry "Ninja of the Deep Hours"
-    piker <- S.printingOf s registry "Goblin Piker"
-    island <- S.printingOf s registry "Island"
-    wall <- S.printingOf s registry "Wall of Stone"
-    let attackedWith theirs =
-          let (g0, ours, _) = S.combatBoardOf [piker] theirs
-              (_, g1) = S.addPermanent island S.alice g0
-              (_, g2) = S.addPermanent island S.alice g1
-              (ninjaId, g3) = S.addHandCard ninja S.alice g2
-           in ( ninjaId,
-                ours,
-                Game.overTurn
-                  ( \registers ->
-                      registers
-                        { TurnRegisters.priority = Just S.alice
-                        }
-                  )
-                  (S.runPure S.aggressiveAnswer g3 (Combat.declareAttackers S.manaPerformer S.alice))
-              )
-        offered ninjaId gs = not (null (activationsOf ninjaId (Action.legalActions S.alice gs)))
-        (openId, _, attacked) = attackedWith []
-        (walledId, walledPikers, walled) = attackedWith [wall]
-        blocked = withBlockersDeclared walled
-    Spec.assertBool s (not (offered openId attacked)) "CR 509.1h in the declare attackers step the Piker is not yet unblocked, so ninjutsu is not offered"
-    Spec.assertBool s (offered openId (withBlockersDeclared attacked)) "with blockers declared and none for it, the Piker is unblocked and ninjutsu is offered"
-    Spec.assertBool s (not (offered walledId blocked)) "with the Wall declared blocking it, the Piker is blocked and ninjutsu is not offered"
-    Spec.assertEqWith s "setup: the Piker attacked and the Wall blocked it" (fmap (\x -> Combat.isBlocked x blocked) walledPikers) [True]
-
-  -- The ability rule 702.49a MEANS: the printed {1}{U} plus the rule's return
-  -- component. LAST in the group deliberately: it is a shape assertion, so any
-  -- mutation of the minted cost reddens it, and the gameplay cases above
-  -- have to be able to report first.
-  --
-  -- The reveal is NOT in the cost: CR 602.2a reveals a card whose ability is
-  -- activated from a hidden zone anyway, which is what
-  -- Parun.Engine.Activate.revealIfHidden does on this road.
-  Spec.it s "CR 702.49a the minted cost is the printed one plus the return" $ do
-    ninja <- S.printingOf s registry "Ninja of the Deep Hours"
-    (ninjaId, _, gs) <- ninjutsuBoard s registry
-    Spec.assertEqWith s "the card itself prints no activated ability" (Face.activatedAbilities (S.combinedFace ninja)) []
-    case Activatable.abilitiesFor ninjaId gs of
-      [ability] ->
-        Spec.assertEqWith
-          s
-          "the printed {1}{U} plus rule 702.49a's unblocked attacking creature you control"
-          (ActivatedAbility.cost ability)
-          ( Cost.Type.MkCost
-              (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1, ManaSymbol.OfType (ManaType.Colored Color.Blue)]))
-              [ CostComponent.ReturnPermanents
-                  ( ReturnPermanents.MkReturnPermanents
-                      1
-                      ( Filter.Type.And
-                          [ Filter.Type.HasCardType CardType.Creature,
-                            Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You),
-                            Filter.Type.IsAttacking Nothing,
-                            Filter.Type.HasBlockStatus BlockStatus.Unblocked
-                          ]
-                      )
-                  )
-              ]
-          )
-      abilities -> Spec.assertFailure s ("expected exactly one ability, got " <> show (length abilities))
 
 cyclingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 cyclingSpec s registry = Spec.describe s "Cycling" $ do
@@ -849,67 +509,6 @@ cyclingSpec s registry = Spec.describe s "Cycling" $ do
   Spec.it s "CR 702.29a cycling is offered from the hand" $ do
     (_, gs) <- cyclingBoard s registry
     Spec.assertBool s (any isActivate (Action.legalActions S.alice gs)) "an Activate is offered"
-
-  -- The ability rule 702.29a MEANS, rather than any the card prints: Barkhide
-  -- Mauler's own activatedAbilities list is empty, and what is offered is
-  -- minted from the keyword -- printed cost plus the rule's discard.
-  Spec.it s "CR 702.29a the minted ability is '{2}, Discard this card: Draw a card'" $ do
-    mauler <- S.printingOf s registry "Barkhide Mauler"
-    (oid, gs) <- cyclingBoard s registry
-    Spec.assertEqWith s "the card itself prints no activated ability" (Face.activatedAbilities (S.combinedFace mauler)) []
-    case Activatable.abilitiesFor oid gs of
-      [ability] -> do
-        Spec.assertEqWith
-          s
-          "the printed {2} plus rule 702.29a's discard, recorded as CR 702.29c's cycle"
-          (ActivatedAbility.cost ability)
-          (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [CostComponent.DiscardThis DiscardCause.ToPayCyclingCost])
-        Spec.assertEqWith s "instant speed" (ActivatedAbility.restrictions ability) []
-      abilities -> Spec.assertFailure s ("expected exactly one ability, got " <> show (length abilities))
-
-  -- CR 613.1f in a hand: Tectonic Reformation {1}{R} Enchantment, "Each land
-  -- card in your hand has cycling {R}. Cycling {2}" (checked against Scryfall).
-  -- A Forest in alice's hand prints no cycling, so the offer is the grant's;
-  -- the two boards differ only in whether the Reformation is on the
-  -- battlefield, and one Mountain pays the granted {R} on both.
-  Spec.it s "CR 613.1f Tectonic Reformation's granted cycling is offered from the hand" $ do
-    reformation <- S.printingOf s registry "Tectonic Reformation"
-    mountain <- S.printingOf s registry "Mountain"
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (_, stocked) = S.addLibraryCard piker S.alice (S.landsInPlay mountain 1)
-        (bare, forestId) = S.handOne forest stocked
-        granted = snd (S.addPermanent reformation S.alice bare)
-        offered gs =
-          any
-            (isActivationOf forestId)
-            ( Action.legalActions
-                S.alice
-                gs
-                  { GameState.turn =
-                      (GameState.turn gs)
-                        { TurnRegisters.priority = Just S.alice
-                        }
-                  }
-            )
-    Spec.assertEqWith s "the Forest can be cycled with the Reformation out, and not without it" (offered granted, offered bare) (True, False)
-
-  -- The zone gate, from the other side. CR 702.29b: the ability still EXISTS
-  -- on the battlefield ("it continues to exist ... in all other zones"), so
-  -- this is not the ability being absent -- it is not being activatable
-  -- there. A Mauler that resolved as a creature cannot be cycled.
-  Spec.it s "CR 702.29a cycling is NOT offered from the battlefield" $ do
-    mauler <- S.printingOf s registry "Barkhide Mauler"
-    forest <- S.printingOf s registry "Forest"
-    let (_, g0) = S.addPermanent mauler S.alice (S.landsInPlay forest 2)
-        gs =
-          g0
-            { GameState.turn =
-                (GameState.turn g0)
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            }
-    Spec.assertBool s (not (any isActivate (Action.legalActions S.alice gs))) "no Activate offered"
 
   -- "In a PLAYER's hand" is that player's, and CR 108.4 is why this needs
   -- saying: a card in a hand has no controller at all, so an activation gate
@@ -935,77 +534,14 @@ cyclingSpec s registry = Spec.describe s "Cycling" $ do
       )
       "not offered to bob"
 
-  -- CR 118.3: the cost still has to be payable. One Forest is not {2}.
-  Spec.it s "CR 118.3 cycling is not offered without the mana" $ do
-    mauler <- S.printingOf s registry "Barkhide Mauler"
-    forest <- S.printingOf s registry "Forest"
-    let (g0, _) = S.handOne mauler (S.landsInPlay forest 1)
-        gs =
-          g0
-            { GameState.turn =
-                (GameState.turn g0)
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            }
-    Spec.assertBool s (not (any isActivate (Action.legalActions S.alice gs))) "one Forest cannot pay {2}"
-
-  -- The criterion, from the other side, and the case that fails if grantedBy is
-  -- ignored: Withered Wretch's "{1}: Exile target card from a graveyard" is a
-  -- PRINTED activated ability, so rule 702.29a minted nothing and Fluctuator's
-  -- sentence does not name it. On ZERO lands the two readings are different
-  -- offers -- the wide one reduces the {1} to {0} and offers it, the printed cost
-  -- is unpayable.
+  -- The reveal and the move into the hand are read by scenarios/activate/
+  -- cr-701-20a-whole-card-braidwood-sextant-fetches-a-forest-and-reveals-it.json;
+  -- no check kind reads the order of the log.
   --
-  -- The Goblin Piker in bob's graveyard is load-bearing: with every graveyard
-  -- empty the Wretch's target slot is unfillable and it would go unoffered for a
-  -- reason that has nothing to do with the cost.
-  Spec.it s "CR 601.2f Fluctuator does not reduce an ability rule 702.29a did not mint" $ do
-    forest <- S.printingOf s registry "Forest"
-    mauler <- S.printingOf s registry "Barkhide Mauler"
-    piker <- S.printingOf s registry "Goblin Piker"
-    fluctuator <- S.printingOf s registry "Fluctuator"
-    wretch <- S.printingOf s registry "Withered Wretch"
-    let (maulerId, base) = fluctuatorBoard forest mauler piker 0 (Just fluctuator)
-        (wretchId, withWretch) = S.addPermanent wretch S.alice base
-        gs = snd (S.addGraveyardCard piker S.bob withWretch)
-    Spec.assertEqWith s "the Wretch's printed {1} is not reduced away" (length (activationsOf wretchId (Action.legalActions S.alice gs))) 0
-    Spec.assertEqWith s "while the cycling ability on the same board is" (length (activationsOf maulerId (Action.legalActions S.alice gs))) 1
-    Spec.assertBool s (not (null (Activatable.abilitiesFor wretchId gs))) "and the Wretch has an ability to withhold"
-
-  -- CR 702.29f: "typecycling abilities are cycling abilities, and typecycling
-  -- costs are cycling costs." The engine gets that for free by minting both
-  -- from one keyword arm -- the discard is in the cost either way, and the
-  -- only difference is what resolves.
-  Spec.it s "CR 702.29f a typecycling ability is a cycling ability" $ do
-    barrens <- S.printingOf s registry "Ash Barrens"
-    mauler <- S.printingOf s registry "Barkhide Mauler"
-    island <- S.printingOf s registry "Island"
-    let (g0, barrensId) = S.handOne barrens (S.landsInPlay island 2)
-        (g1, maulerId) = S.handOne mauler g0
-        gs =
-          g1
-            { GameState.turn =
-                (GameState.turn g1)
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            }
-    case (Activatable.abilitiesFor barrensId gs, Activatable.abilitiesFor maulerId gs) of
-      ([typecycler], [plain]) -> do
-        Spec.assertEqWith
-          s
-          "both costs end in rule 702.29a's discard"
-          (Maybe.listToMaybe (reverse (Cost.Type.components (ActivatedAbility.cost typecycler))), Maybe.listToMaybe (reverse (Cost.Type.components (ActivatedAbility.cost plain))))
-          (Just (CostComponent.DiscardThis DiscardCause.ToPayCyclingCost), Just (CostComponent.DiscardThis DiscardCause.ToPayCyclingCost))
-        Spec.assertEqWith s "and both are instant speed" (ActivatedAbility.restrictions typecycler, ActivatedAbility.restrictions plain) ([], [])
-      _ -> Spec.assertFailure s "expected one cycling ability on each"
-
-  -- CR 701.20a from the battlefield, and by a card that prints the word
-  -- itself: "{2}, {T}, Sacrifice this artifact: Search your library for a
-  -- basic land card, reveal that card, put it into your hand, then shuffle."
-  -- Ash Barrens above reaches the same destination through rule 702.29e, so
-  -- this is the half that proves the reveal belongs to the CARD's sentence
-  -- (CR 701.23e) rather than to the keyword that happened to arrive first.
-  Spec.it s "CR 701.20a whole card: Braidwood Sextant fetches a Forest and reveals it" $ do
+  -- CR 701.20b: "reveal that card, put it into your hand" is an ORDER, and the
+  -- reveal happens while the card is still in the library, so it precedes the
+  -- move in the log.
+  Spec.it s "CR 701.20b Braidwood Sextant reveals the Forest before it moves to hand" $ do
     sextant <- S.printingOf s registry "Braidwood Sextant"
     forest <- S.printingOf s registry "Forest"
     island <- S.printingOf s registry "Island"
@@ -1018,26 +554,8 @@ cyclingSpec s registry = Spec.describe s "Cycling" $ do
                   { TurnRegisters.priority = Just S.alice
                   }
             }
-        ability = theAbility sextant
-        activated = S.runPure findFirst gs (Activate.activateAbility S.alice sextantId ability)
+        activated = S.runPure findFirst gs (Activate.activateAbility S.alice sextantId (theAbility sextant))
         after = S.runPure findFirst activated Stack.resolveTop
-    Spec.assertBool s (not (Set.member sextantId (GameState.battlefield activated))) "the Sextant sacrificed itself paying the cost"
-    -- ONE reveal, where Ash Barrens' typecycling produces two: the Sextant
-    -- is announced from the BATTLEFIELD, which CR 400.2 makes a public zone,
-    -- so CR 602.2a adds nothing. The contrast between these two tests is the
-    -- whole of what that rule's zone condition does.
-    Spec.assertEqWith s "nothing revealed while the ability is still on the stack" (S.revealsOf activated) []
-    Spec.assertEqWith s "Alice revealed the Forest, and only the Forest" (S.revealsOf after) [(S.alice, Set.singleton . CardName.MkCardName $ Text.pack "Forest")]
-    Spec.assertEqWith s "the Forest is in her hand" (length (Game.zoneMembers Zone.Hand S.alice after)) 1
-    Spec.assertEqWith s "and out of her library" (length (Game.zoneMembers Zone.Library S.alice after)) 0
-    -- CR 701.20b: revealing does not move the card, so the two Islands that
-    -- paid for this are the whole battlefield -- the Forest went to hand.
-    Spec.assertEqWith s "only the two Islands remain on the battlefield" (length (Game.zoneMembers Zone.Battlefield S.alice after)) 2
-    -- "reveal that card, put it into your hand" is an ORDER, not two
-    -- independent facts, and CR 701.20b is what gives it teeth: the reveal
-    -- happens while the card is still in the library, so it precedes the
-    -- move in the log. Swapping the two would leave every other assertion
-    -- here passing.
     case (List.findIndex (Maybe.isJust . Event.revealOf) (S.eventsOf after), List.findIndex ((== Just Zone.Hand) . fmap ZoneChange.to . Event.movedOf) (S.eventsOf after)) of
       (Just revealed, Just moved) -> Spec.assertBool s (revealed < moved) "the reveal is logged before the move into the hand"
       indices -> Spec.assertFailure s ("expected both a reveal and a move into the hand, got " <> show indices)
@@ -1129,22 +647,6 @@ cyclingSpec s registry = Spec.describe s "Cycling" $ do
     Spec.assertEqWith s "so no reveal survives it either" (S.revealsOf after) []
     Spec.assertEqWith s "and the Mauler is still in her hand" (length (Game.zoneMembers Zone.Hand S.alice after)) 1
 
-  -- The control: the gate cannot pass by offering every card in hand. A
-  -- Piker has no cycling and nothing is minted for it.
-  Spec.it s "CR 702.29a a card without cycling offers nothing from the hand" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    forest <- S.printingOf s registry "Forest"
-    let (g0, oid) = S.handOne piker (S.landsInPlay forest 2)
-        gs =
-          g0
-            { GameState.turn =
-                (GameState.turn g0)
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            }
-    Spec.assertEqWith s "no abilities minted" (Activatable.abilitiesFor oid gs) []
-    Spec.assertBool s (not (any isActivate (Action.legalActions S.alice gs))) "and no Activate offered"
-
 -- Answers a target slot with exactly the offered recipient for `oid`, rather
 -- than building one: a Pool.Creatures slot tags its candidates ToCreature, and a
 -- hand-built recipient of another tag is dropped by CR 608.2b's re-read at
@@ -1208,79 +710,6 @@ equipBoard s registry withHeadmaster = do
               }
         }
     )
-
--- CR 702.177: exhaust, the first keyword in the pool whose activated ability is
--- PRINTED rather than minted -- "Exhaust -- [Cost]: [Effect]" means "[Cost]:
--- [Effect]. Activate only once", so rule 702.177a adds rules to an ability the
--- card wrote and no minter ever sees it. Greenbelt Guardian's card file carries
--- the stamp on the ability itself for that reason, and the keyword adds CR
--- 702.177a's rider (Keyword.printedRiders).
---
--- Boom Scholar is the card that NAMES them: "Exhaust abilities of other
--- permanents you control cost {2} less to activate", which reaches
--- Parun.Types.ActivationCriteria's `grantedBy` as a
--- KeywordDesignator.OfKeyword, the arm a keyword with no family needs.
-exhaustSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-exhaustSpec s registry = Spec.describe s "Exhaust (CR 702.177)" $ do
-  -- CR 118.7 narrowed to one rule-702 keyword, on a board carrying both sides of
-  -- the criterion. Greenbelt Guardian prints "{G}: Target creature gains trample
-  -- until end of turn" and "Exhaust -- {3}{G}: Put three +1/+1 counters on this
-  -- creature"; Black Panther, Wakandan King prints "Mine Vibranium -- {3}: Move
-  -- all +1/+1 counters from target land you control onto target creature", an
-  -- ordinary activated ability of another permanent alice controls.
-  --
-  -- TWO FORESTS is the whole measurement. The exhaust ability's {3}{G} is four
-  -- mana and unpayable; reduced by {2} it is {1}{G} and payable. Black Panther's
-  -- {3} is three mana and unpayable; a reducer that ignored `grantedBy` would
-  -- make it {1} and offer it. So "was this an exhaust ability" is offered against
-  -- not offered, on one board, with the same mana.
-  Spec.it s "CR 118.7 Boom Scholar's reduction reaches an exhaust ability and not an ordinary one" $ do
-    forest <- S.printingOf s registry "Forest"
-    guardian <- S.printingOf s registry "Greenbelt Guardian"
-    panther <- S.printingOf s registry "Black Panther, Wakandan King"
-    scholar <- S.printingOf s registry "Boom Scholar"
-    let build withScholar =
-          let g0 = snd (S.addPermanent forest S.alice (Setup.emptyGame S.bothPlayers))
-              g1 = snd (S.addPermanent forest S.alice g0)
-              (theGuardian, g2) = S.addPermanent guardian S.alice g1
-              (thePanther, g3) = S.addPermanent panther S.alice g2
-              g4 = if withScholar then snd (S.addPermanent scholar S.alice g3) else g3
-           in ( theGuardian,
-                thePanther,
-                g4
-                  { GameState.turn =
-                      (GameState.turn g4)
-                        { TurnRegisters.phase = Phase.PrecombatMain,
-                          TurnRegisters.activePlayer = S.alice,
-                          TurnRegisters.priority = Just S.alice
-                        }
-                  }
-              )
-        (guardianId, pantherId, withIt) = build True
-        (_, pantherWithoutId, withoutIt) = build False
-        exhaustAbility = case Face.activatedAbilities (S.combinedFace guardian) of
-          _ : ability : _ -> Just ability
-          _ -> Nothing
-        offered oid mAbility gs =
-          length
-            ( filter
-                (\action -> case action of A.Activate o ability -> o == oid && maybe True (== ability) mAbility; _ -> False)
-                (Action.legalActions S.alice gs)
-            )
-    -- The gameplay assertion this group exists to prove, and it is FIRST: the
-    -- criterion holding is what keeps the Panther's {3} unpayable while the
-    -- exhaust ability on the same board is offered.
-    Spec.assertEqWith s "the Panther's printed {3} is not reduced away" (offered pantherId Nothing withIt) 0
-    Spec.assertEqWith s "while the exhaust ability on the same board is offered" (offered guardianId exhaustAbility withIt) 1
-    -- The control, one Boom Scholar apart: without the reducer the exhaust
-    -- ability's {3}{G} is as unpayable as the Panther's {3}, so the first pair is
-    -- not passing because two Forests pay everything.
-    Spec.assertEqWith s "where the same board one Boom Scholar short cannot pay {3}{G}" (offered guardianId exhaustAbility withoutIt) 0
-    Spec.assertEqWith s "and the Panther's {3} is unpayable there too" (offered pantherWithoutId Nothing withoutIt) 0
-    -- Keeps the negatives above from passing vacuously: the abilities exist to be
-    -- offered, and the stamp the card wrote is what the criterion reads.
-    Spec.assertEqWith s "CR 702.177a the card writes the keyword on the ability it printed" (fmap ActivatedAbility.keyword exhaustAbility) (Just (Just Keyword.Exhaust))
-    Spec.assertBool s (not (null (Projection.abilitiesOf pantherId withIt))) "and the Panther has an ability to withhold"
 
 -- The offer carrying CR 702.193a's keyword, told apart by the stamp the CARD wrote.
 isPowerUp :: A.Action -> Bool

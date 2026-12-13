@@ -2109,8 +2109,8 @@ searchForSameManaValue cost filter_ destination =
 -- removed from combat", so it is attacking and not returnable at the same time.
 -- And UNBLOCKED rather than not blocked: rule 509.1h confers either status only
 -- as blockers are declared, so in the declare attackers step there is nothing
--- to return. Parun.ActivateSpec's "CR 509.1h ninjutsu waits for blockers" proves
--- it.
+-- to return. data/scenarios/activate/cr-702-49a-ninjutsu-is-offered-from-the-hand.json
+-- and cr-509-1h-ninjutsu-is-not-offered-for-a-blocked-attacker.json prove it.
 -- The creature conjunct is rule 702.49a's own word: CR 506.4 removes an attacking
 -- permanent from combat when it stops being a creature, so it is not redundant
 -- with IsAttacking so much as the same fact asked from the other side.
