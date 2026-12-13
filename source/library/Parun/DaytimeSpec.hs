@@ -23,6 +23,10 @@
 -- which is Parun.Engine.Event.Status.restrictsTransform read by Parun.Engine.Resolve's
 -- `turnOver`. See data/scenarios/daytime.
 --
+-- CR 502.2's day-to-night check and CR 701.27j's night entry of an ordinary
+-- double-faced spell are data/scenarios/daytime's (cr-502-2-the-untap-step-counts-
+-- the-spells..., cr-701-27j-702-145b-and-the-transformed-permanent-s-own).
+--
 -- Gameplay-level throughout. Tovolar, Dire Overlord // Tovolar, the Midnight
 -- Scourge is the whole fixture, and one card supplies every half of the rule: a
 -- daybound front face (so a board with it on it becomes day, CR 702.145d), an
@@ -57,7 +61,6 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
-import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
@@ -65,7 +68,6 @@ import qualified Parun.Support as S
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Daytime as Daytime
-import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -75,18 +77,6 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
-
--- The face this permanent is showing, by name (CR 709.4a). What "transformed"
--- means to a reader: Object.face is the one field CR 701.27a writes, and every
--- characteristic follows it.
-faceNameOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe CardName.CardName
-faceNameOf oid gs = fmap Face.name (Game.faceOf oid gs)
-
-frontName :: CardName.CardName
-frontName = CardName.MkCardName (Text.pack "Tovolar, Dire Overlord")
-
-backName :: CardName.CardName
-backName = CardName.MkCardName (Text.pack "Tovolar, the Midnight Scourge")
 
 -- CR 117.5's settle, which is where CR 702.145c/d/f/g are checked. Not
 -- S.settleSba: that runs the state-based actions alone, and these rules are
@@ -99,36 +89,10 @@ settle gs = S.runPure S.identityAnswer gs Engine.settleForPriority
 untapStep :: GameState.GameState -> GameState.GameState
 untapStep gs = S.runPure S.identityAnswer gs (Engine.runTurnBasedActions (Phase.Beginning BeginningStep.Untap))
 
--- Alice's board: Tovolar and `wolves` Russet Wolves, settled. Nothing has
--- happened yet, so the game still has neither designation (CR 732.1).
-tovolarBoard :: Printing.Printing -> Printing.Printing -> Int -> (ObjectId.ObjectId, GameState.GameState)
-tovolarBoard tovolar wolf wolves =
-  let (tovolarId, gs) = S.addPermanent tovolar S.alice (Setup.emptyGame S.bothPlayers)
-   in (tovolarId, foldr (\_ g -> snd (S.addPermanent wolf S.alice g)) gs [1 .. wolves])
-
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Daytime" $ do
   untapCheckSpec s registry
   entrySpec s registry
-
-expertFront :: CardName.CardName
-expertFront = CardName.MkCardName (Text.pack "Infestation Expert")
-
-expertBack :: CardName.CardName
-expertBack = CardName.MkCardName (Text.pack "Infested Werewolf")
-
--- Every face alice's battlefield shows that belongs to Infestation Expert, found
--- by name rather than by an ObjectId: CR 400.7 makes the resolving spell a NEW
--- object, so the id the cast returned is not the permanent's.
---
--- A LIST rather than the first match, so a board that somehow grew two of them
--- fails loudly instead of answering about one.
-expertFaces :: GameState.GameState -> [CardName.CardName]
-expertFaces gs = do
-  oid <- Game.zoneMembers Zone.Battlefield S.alice gs
-  name <- Maybe.maybeToList (faceNameOf oid gs)
-  Monad.guard (name == expertFront || name == expertBack)
-  pure name
 
 -- alice controls Tovolar and five Forests, with Infestation Expert in hand.
 -- `spells` is what the previous turn's active player cast, which is the whole of
@@ -163,33 +127,6 @@ castExpert spellId gs =
 
 entrySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 entrySpec s registry = Spec.describe s "EntersTransformed" $ do
-  -- CR 701.27j through CR 702.145b's FIRST static ability: "if it is night and
-  -- this permanent is represented by a double-faced card, it enters transformed."
-  -- Infestation Expert is cast with its front face up (CR 712.8) and reaches the
-  -- battlefield showing its back face.
-  --
-  -- THE FACE IS THE DISCRIMINATOR, and it is asserted at a moment that tells the
-  -- competing readings apart. Three of them put a permanent on this board showing
-  -- Infested Werewolf:
-  --
-  --   * it entered transformed -- CR 701.27j, the rule;
-  --   * it entered front face up and the CR 702.145c sweep turned it over
-  --     (Parun.Engine.Daytime.turnDue, which is what this engine did before);
-  --   * it was never front face up at all, a back-face cast (CR 712.8a) -- which
-  --     this board rules out by casting the card from hand, where CR 712.6a shows
-  --     only the front face.
-  --
-  -- The first two are separated by asserting on `entered`, the board the spell's
-  -- resolution leaves, which is BEFORE the settle the sweep runs in. Its by-day
-  -- negative is data/scenarios/daytime's CR 702.145b scenario.
-  Spec.it s "CR 701.27j/702.145b a daybound spell cast at night enters transformed" $ do
-    tovolar <- S.printingOf s registry "Tovolar, Dire Overlord"
-    forest <- S.printingOf s registry "Forest"
-    expert <- S.printingOf s registry "Infestation Expert"
-    let (spellId, board) = expertBoard tovolar forest expert 0
-        (entered, _) = castExpert spellId board
-    Spec.assertEqWith s "it is night when the spell resolves" (GameState.daytime board) (Just Daytime.Night)
-    Spec.assertEqWith s "the permanent is showing its back face already" (expertFaces entered) [expertBack]
   -- CR 701.27j's second sentence, on the synthetic Dusklit Conjurer: daybound
   -- makes it enter transformed, its back face is an instant, so it goes to its
   -- owner's graveyard instead of the battlefield. Its by-day control is
@@ -274,26 +211,8 @@ pinTarget recipient p = case p of
   Prompt.ChooseTargets _ _ _ asked -> fmap (\(_, offered) -> Set.filter (== recipient) offered) asked
   _ -> S.identityAnswer p
 
-untapCheckSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+untapCheckSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 untapCheckSpec s registry = Spec.describe s "UntapCheck" $ do
-  -- CR 502.2's first sentence: day, and the previous turn's active player cast
-  -- no spells during it, so it becomes night -- and CR 702.145c turns Tovolar
-  -- over as it does.
-  Spec.it s "CR 502.2 day and no spells last turn becomes night" $ do
-    tovolar <- S.printingOf s registry "Tovolar, Dire Overlord"
-    let (tovolarId, board) = tovolarBoard tovolar tovolar 0
-        after = untapStep (S.afterCasting 0 (settle board))
-    Spec.assertEqWith s "night" (GameState.daytime after) (Just Daytime.Night)
-    Spec.assertEqWith s "and Tovolar turned over" (faceNameOf tovolarId after) (Just backName)
-  -- The discriminator: one spell is not "didn't cast any spells", so the same
-  -- step leaves it day. An implementation that changed the designation every
-  -- untap step passes the case above and fails this one.
-  Spec.it s "CR 502.2 one spell last turn keeps it day" $ do
-    tovolar <- S.printingOf s registry "Tovolar, Dire Overlord"
-    let (tovolarId, board) = tovolarBoard tovolar tovolar 0
-        after = untapStep (S.afterCasting 1 (settle board))
-    Spec.assertEqWith s "still day" (GameState.daytime after) (Just Daytime.Day)
-    Spec.assertEqWith s "and still front face up" (faceNameOf tovolarId after) (Just frontName)
   -- CR 732.2's input, taken through the rules rather than written: alice casts a
   -- Lightning Bolt, the turn is handed on, and the count the next untap step will
   -- read is the one her turn ended with. The event log it is folded from is

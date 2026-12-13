@@ -2947,8 +2947,9 @@ battlefieldAbilitiesFor keyword count = fmap (mintedBy keyword) (KeywordExpansio
 -- taps, so writing the atom into rule 702.122a's own criterion is what tells a
 -- crew cost from the same component printed outside one
 -- (data/cards/synthetic-crewed-battery.json). Parun.Engine.Cost.tapCandidates is
--- what supplies the set it reads, and Parun.CrewSpec's "CR 702.122d a creature
--- Revoke Privileges enchants is not offered to pay" is the proving test.
+-- what supplies the set it reads, and data/scenarios/crew's
+-- "CR 702.122d a creature Revoke Privileges enchants is not offered to pay" is the
+-- proving test.
 crew :: Crew.Crew -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 crew payload =
   let criterion =

@@ -97,8 +97,8 @@ prohibited oid origin gs =
       -- 612.1 rewrite below leaves the suite green. They are copied from
       -- Parun.Engine.ObjectRestriction because the CR states them and an
       -- inconsistency between five carriers is the worse answer. The CR 604.2
-      -- ability-loss gate IS proven -- Parun.EntryRestrictionSpec's Titania's Song
-      -- leg.
+      -- ability-loss gate IS proven -- data/scenarios/entry-restriction's Titania's
+      -- Song scenario.
       fromRestriction source changes restriction =
         let affected = EntryRestriction.affected restriction
          in Set.member origin (EntryRestriction.origins restriction)

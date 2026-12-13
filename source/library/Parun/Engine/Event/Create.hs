@@ -279,7 +279,7 @@ createTokens settle controller shapes die n tapped entering attached marks = do
       -- happen can be replaced only by a self-replacement effect (CR 614.17c),
       -- so no row is offered, nothing is appended and no CR 614.3 use is spent.
       -- Refusing every lot takes the whole event, Queen Allenal's Soldier
-      -- included. Parun.EntryRestrictionSpec's Dryad Arbor case is the proof.
+      -- included. data/scenarios/entry-restriction's Dryad Arbor scenario is the proof.
       --
       -- MINTED AND ROLLED BACK rather than asked of a hypothetical, because the
       -- question is about characteristics the projection answers and
@@ -319,7 +319,7 @@ createTokens settle controller shapes die n tapped entering attached marks = do
           -- that can't enter is not created while the rest of the event is
           -- (CR 614.17d reads the permanent as it would exist). The original lot
           -- passed above, and a replacement only scales it, so what this unmakes
-          -- is an appended one -- Parun.EntryRestrictionSpec's Chatterfang case,
+          -- is an appended one -- data/scenarios/entry-restriction's Chatterfang scenario,
           -- whose Squirrel is a Forest land beside a Treasure that is not.
           barred <- State.gets (\x -> barredIn x ids)
           Monad.mapM_ Mint.unmake barred

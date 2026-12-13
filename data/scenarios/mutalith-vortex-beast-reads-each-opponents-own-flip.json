@@ -48,7 +48,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 608.2f Mutalith Vortex Beast draws for each flip won and damages the loser of each flip lost, at four seats",
-  "note": "Four seats, Darkblast in alice's graveyard. She wins bob's flip, loses carol's and wins dave's. The draws and the damage are later sentences than the flips, each reading every opponent's own flip: two wins draw twice, the dredge and an Island, and carol alone is dealt 3. Three opponents, so the middle one's flip is neither the first nor the last made. That every coin is flipped before the dredge is offered is Parun.CoinSpec's to prove: an answer is matched to its prompt by kind, not by position.",
+  "note": "Four seats, Darkblast in alice's graveyard. She wins bob's flip, loses carol's and wins dave's. The draws and the damage are later sentences than the flips, each reading every opponent's own flip: two wins draw twice, the dredge and an Island, and carol alone is dealt 3. Three opponents, so the middle one's flip is neither the first nor the last made. The Asked view pins CR 608.2e's order: every coin is flipped before the one draw's dredge is offered, though bob's flip is won before carol's is made.",
   "timeline": [
     {
       "do": {
@@ -215,6 +215,46 @@
         "Life": {
           "life": 20,
           "player": "dave"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              "alice",
+              "CallCoin"
+            ],
+            [
+              null,
+              "FlipCoin"
+            ],
+            [
+              "alice",
+              "CallCoin"
+            ],
+            [
+              null,
+              "FlipCoin"
+            ],
+            [
+              "alice",
+              "CallCoin"
+            ],
+            [
+              null,
+              "FlipCoin"
+            ],
+            [
+              "alice",
+              "ChooseDredge"
+            ]
+          ],
+          "of": "Asked"
         }
       },
       "player": "alice",
