@@ -1,0 +1,101 @@
+{
+  "description": "CR 601.2b: Corrosive Gale's ChooseX bound off 2 Forests is 2, counting CR 107.4f's 2-life payment of the {G/P}, not the 1 the mana alone buys",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "l0",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "l1",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Corrosive Gale",
+            "label": "spell"
+          }
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseX",
+            "offer": {
+              "source": "Corrosive Gale",
+              "variable": "X",
+              "least": 0,
+              "greatest": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$spell",
+          "x": 2,
+          "mana": [
+            "$l0",
+            "$l1"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "ManaPool",
+          "player": "alice",
+          "is": []
+        }
+      }
+    }
+  ],
+  "final": [
+    {
+      "Life": {
+        "player": "alice",
+        "life": 18
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$l0",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$l1",
+        "tapped": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "description": "CR 601.2b: Blaze at an X no Mountain can pay for is reversed whole (CR 601.2): it stays in hand, nothing is tapped and bob is unharmed",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "l0",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Blaze",
+            "label": "spell"
+          }
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$spell",
+          "x": 3,
+          "mana": [
+            "$l0"
+          ],
+          "targets": [
+            "$bob"
+          ]
+        }
+      }
+    }
+  ],
+  "final": [
+    {
+      "Count": {
+        "player": "alice",
+        "zone": "Hand",
+        "card": "Blaze",
+        "count": 1
+      }
+    },
+    {
+      "Life": {
+        "player": "bob",
+        "life": 20
+      }
+    },
+    {
+      "Life": {
+        "player": "alice",
+        "life": 20
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$l0",
+        "tapped": false
+      }
+    }
+  ]
+}

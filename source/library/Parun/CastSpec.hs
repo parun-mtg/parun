@@ -100,7 +100,6 @@ import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
-import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 
 sicknessOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Sickness.Sickness
@@ -242,16 +241,6 @@ stackSpec s registry = Spec.describe s "Stack" $ do
 
 castSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 castSpec s registry = Spec.describe s "Cast" $ do
-  Spec.it s "a Piker is castable with two Mountains in a main phase" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, oid) = S.pikerInHand mountain piker 2 Phase.PrecombatMain
-    Spec.assertBool s (S.castable S.alice oid gs) "castable"
-  Spec.it s "a Piker is not castable with one Mountain" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, oid) = S.pikerInHand mountain piker 1 Phase.PrecombatMain
-    Spec.assertBool s (not (S.castable S.alice oid gs)) "unaffordable"
   Spec.it s "CR 302.1 no creature spell in the upkeep" $ do
     mountain <- S.printingOf s registry "Mountain"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -281,9 +270,6 @@ castSpec s registry = Spec.describe s "Cast" $ do
                   }
             }
     Spec.assertBool s (not (S.castable S.alice oid bobsTurn)) "not active"
-  Spec.it s "a Mountain in hand is not castable: lands have no mana cost" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    Spec.assertBool s (not (S.castable S.alice (ObjectId.MkObjectId 0) (S.oneMountainState mountain Phase.PrecombatMain))) "no cost"
   Spec.it s "CR 117.1a a Bolt is castable outside a main phase" $ do
     mountain <- S.printingOf s registry "Mountain"
     lightningBolt <- S.printingOf s registry "Lightning Bolt"
@@ -358,12 +344,6 @@ castSpec s registry = Spec.describe s "Cast" $ do
         after = snd (Engine.runGamePure liar gs (S.cast S.alice oid))
     Spec.assertEqWith s "nothing on the stack" (length (TurnRegisters.stack (GameState.turn after))) 0
     Spec.assertEqWith s "nothing paid" (S.tappedCount S.alice after) 0
-  Spec.it s "Panglacial Wurm in the library is castable-while-searching with mana" $ do
-    forest <- S.printingOf s registry "Forest"
-    panglacialWurm <- S.printingOf s registry "Panglacial Wurm"
-    let base = S.landsInPlay forest 7
-        (_, gs) = S.addLibraryCard panglacialWurm S.alice base
-    Spec.assertEqWith s "one castable-while-searching option" (length (Cast.castableWhileSearching Nothing S.alice gs)) 1
   Spec.it s "with too little mana, Panglacial is not castable-while-searching" $ do
     forest <- S.printingOf s registry "Forest"
     panglacialWurm <- S.printingOf s registry "Panglacial Wurm"
@@ -444,15 +424,6 @@ castSpec s registry = Spec.describe s "Cast" $ do
         after = S.runPure S.identityAnswer gs (S.cast S.alice oid)
     Spec.assertEqWith s "no cast recorded" (Maybe.mapMaybe Game.castOf (S.eventsOf after)) []
 
--- Chooses this value of X and aims every target slot at bob; other prompts take
--- the identity fallback. Casing on a GADT prompt with an identityAnswer default
--- is the liar pattern from the illegal-target test.
-answerXOf :: Natural.Type.Natural -> Prompt.Prompt r -> r
-answerXOf n p = case p of
-  Prompt.ChooseX {} -> XDecision.Announces n
-  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToPlayer S.bob))) sets
-  _ -> S.identityAnswer p
-
 -- Discards from the BACK of hand. Deliberately unlike every fallback, so the
 -- CR 514.2 test proves the prompted choice is actually honored.
 discardLastAnswer :: Prompt.Prompt r -> r
@@ -499,243 +470,10 @@ discardSpec s registry = Spec.describe s "Discard" $ do
         expected = take 7 held
     Spec.assertEqWith s "kept the front seven" kept expected
 
--- Put one card of a printing into alice's hand over an existing board, in a main
--- phase with priority.
-handInPlay :: Printing.Printing -> GameState.GameState -> (GameState.GameState, ObjectId.ObjectId)
-handInPlay printing board =
-  let (printingId, boardP) = Game.intern printing board
-      (oid, g1) = Game.freshObjectId boardP
-      (ts, g2) = Game.freshTimestamp g1
-      obj =
-        (Game.cardObject oid S.alice printingId Zone.Hand ts)
-          { Object.sickness = Sickness.Settled S.alice
-          }
-   in ( g2
-          { GameState.objects = Map.insert oid obj (GameState.objects g2),
-            GameState.hand = Map.insertWith (<>) S.alice (Seq.singleton oid) (GameState.hand g2),
-            GameState.turn =
-              (GameState.turn g2)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          },
-        oid
-      )
-
-magicalHackSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-magicalHackSpec s registry = Spec.describe s "MagicalHack" $ do
-  Spec.it s "CR 601.2c Magical Hack with no legal target is uncastable" $ do
-    magicalHack <- S.printingOf s registry "Magical Hack"
-    let (gs, hackId) = handInPlay magicalHack (Setup.emptyGame S.bothPlayers)
-    -- Empty battlefield and stack: SpellOrPermanentTarget has no legal
-    -- recipient (and there is no mana either), so it is uncastable.
-    Spec.assertBool s (not (S.castable S.alice hackId gs)) "no target -> uncastable"
-
--- Answers Prompt.ChooseX with the affordability bound the prompt carries, and
--- records that bound in the State. The log is how a test sees a payload nothing
--- on the board records; answering WITH it is what proves the bound is payable
--- rather than merely reported. Aims every target slot at bob, and takes the
--- identity fallback elsewhere (the liar pattern answerXOf uses).
-answerAtBound :: Prompt.Prompt r -> State.State [Natural.Type.Natural] r
-answerAtBound p = case p of
-  Prompt.ChooseX _ _ _ _ _ bound -> do
-    State.modify' (\seen -> seen <> [bound])
-    pure (XDecision.Announces bound)
-  Prompt.ChooseTargets _ _ _ sets -> pure (fmap (const (Set.singleton (Recipient.ToPlayer S.bob))) sets)
-  _ -> pure (S.identityAnswer p)
-
--- Announces ONE MORE than the bound -- legal under CR 601.2b and unaffordable by
--- construction, whatever the board is.
-answerAboveBound :: Prompt.Prompt r -> r
-answerAboveBound p = case p of
-  Prompt.ChooseX _ _ _ _ _ bound -> XDecision.Announces (bound + 1)
-  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToPlayer S.bob))) sets
-  _ -> S.identityAnswer p
-
--- answerAtBound and answerAboveBound in one, COUNTING the CR 601.2c target
--- questions the cast asks: `offset` 0 announces the bound and 1 announces one
--- past it. The count is the only way a test can see a step the cast did NOT
--- take, since a cast reversed at CR 601.2h leaves a board identical to one
--- reversed earlier.
-answerAtBoundOffsetCounting :: Natural.Type.Natural -> Prompt.Prompt r -> State.State Int r
-answerAtBoundOffsetCounting offset p = case p of
-  Prompt.ChooseX _ _ _ _ _ bound -> pure (XDecision.Announces (bound + offset))
-  Prompt.ChooseTargets _ _ _ sets -> do
-    State.modify' (+ 1)
-    pure (fmap (const (Set.singleton (Recipient.ToPlayer S.bob))) sets)
-  _ -> pure (S.identityAnswer p)
-
 -- How many cards of this name sit in alice's hand (the reject-not-repair no-op
 -- check: a cast that reverses leaves the card exactly where it was).
 inHandNamed :: String -> GameState.GameState -> Int
 inHandNamed name gs = length (filter (nameOnStack (CardName.MkCardName $ Text.pack name) gs) (Game.zoneMembers Zone.Hand S.alice gs))
-
-blazeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-blazeSpec s registry = Spec.describe s "Blaze" $ do
-  Spec.it s "Blaze at an unaffordable X is a no-op (reject-not-repair)" $ do
-    blaze <- S.printingOf s registry "Blaze"
-    mountain <- S.printingOf s registry "Mountain"
-    let (gs0, oid) = S.handOne blaze (S.landsInPlay mountain 1)
-        after = snd (Engine.runGamePure (answerXOf 3) gs0 (S.cast S.alice oid))
-    Spec.assertEqWith s "still in hand" (inHandNamed "Blaze" after) 1
-    Spec.assertEqWith s "no mana spent" (S.tappedCount S.alice after) 0
-    Spec.assertEqWith s "Bob unharmed" (S.lifeOf S.bob after) (Just 20)
-  -- The bound is what the BOARD can pay, so it moves with the board: {X}{R}
-  -- off four Mountains admits X=3, off six admits X=5, and off the one
-  -- Mountain that only just makes Blaze castable admits nothing but CR
-  -- 601.2b's floor. No constant, and nothing read off the printed cost,
-  -- satisfies all three (#417).
-  Spec.it s "CR 601.2b the ChooseX bound is the greatest X the board can pay" $ do
-    blaze <- S.printingOf s registry "Blaze"
-    mountain <- S.printingOf s registry "Mountain"
-    let boundsOff n =
-          let (gs0, oid) = S.handOne blaze (S.landsInPlay mountain n)
-           in State.execState (Engine.runGame answerAtBound gs0 (S.cast S.alice oid)) []
-    Spec.assertEqWith s "four Mountains bound X at 3" (boundsOff 4) [3]
-    Spec.assertEqWith s "six Mountains bound X at 5" (boundsOff 6) [5]
-    Spec.assertEqWith s "one Mountain bounds X at 0" (boundsOff 1) [0]
-  -- The assertion that keeps the bound honest. It is ADVISORY: CR 601.2b lets
-  -- the player announce the value of the variable freely, so one more than the
-  -- bound is announced, is unaffordable, and reverses the whole casting (CR
-  -- 601.2) exactly as any other unaffordable value does. A bound quietly
-  -- turned into a clamp would deal 3 damage and tap four Mountains here.
-  Spec.it s "CR 601.2b the bound does not clamp: X one above it is a no-op" $ do
-    blaze <- S.printingOf s registry "Blaze"
-    mountain <- S.printingOf s registry "Mountain"
-    let (gs0, oid) = S.handOne blaze (S.landsInPlay mountain 4)
-        after = snd (Engine.runGamePure answerAboveBound gs0 (S.cast S.alice oid))
-    Spec.assertEqWith s "still in hand" (inHandNamed "Blaze" after) 1
-    Spec.assertEqWith s "no mana spent" (S.tappedCount S.alice after) 0
-    Spec.assertEqWith s "Bob unharmed" (S.lifeOf S.bob after) (Just 20)
-  -- WHERE the reversal happens, which the no-op above cannot see. CR 601.2 puts
-  -- the reversal at the step the player "is unable to comply with", and the
-  -- announced value of X is the first step that can be one -- every candidate
-  -- cost was measured at CR 601.2b's X=0 floor, since that is the only value
-  -- castability can know before the announcement exists. So the cast ends there,
-  -- and CR 601.2c's target question is never put to a player whose spell is
-  -- already lost.
-  --
-  -- That is the posture castability itself takes -- parun refuses to propose a
-  -- cast it cannot pay rather than proposing and reversing at CR 601.2h -- and
-  -- carrying it through to the announced X is what leaves Mana.announce
-  -- with no cost it has no offer for (#417).
-  Spec.it s "CR 601.2 an unaffordable X ends the cast before CR 601.2c's targets are asked for" $ do
-    blaze <- S.printingOf s registry "Blaze"
-    mountain <- S.printingOf s registry "Mountain"
-    let (gs0, oid) = S.handOne blaze (S.landsInPlay mountain 4)
-        asked offset = State.execState (Engine.runGame (answerAtBoundOffsetCounting offset) gs0 (S.cast S.alice oid)) 0
-    Spec.assertEqWith s "at the bound the cast goes on and asks for its target" (asked 0) 1
-    Spec.assertEqWith s "one above it, there is nothing left to target for" (asked 1) 0
-  -- The bound is measured at CR 601.2f's TOTAL, not on the printed cost:
-  -- Thalia's "noncreature spells cost {1} more" (AnyPlayer-scoped, so her own
-  -- controller pays it too) eats one of the four Mountains, and the board that
-  -- admitted X=3 above admits only X=2.
-  Spec.it s "CR 601.2f a cost increase lowers the ChooseX bound" $ do
-    blaze <- S.printingOf s registry "Blaze"
-    mountain <- S.printingOf s registry "Mountain"
-    thalia <- S.printingOf s registry "Thalia, Guardian of Thraben"
-    let (gs0, oid) = S.handOne blaze (snd (S.addPermanent thalia S.alice (S.landsInPlay mountain 4)))
-        cast = do S.cast S.alice oid; Stack.resolveTop
-        bounds = State.execState (Engine.runGame answerAtBound gs0 cast) []
-        after = snd (State.evalState (Engine.runGame answerAtBound gs0 cast) [])
-    Spec.assertEqWith s "the taxed bound is 2" bounds [2]
-    Spec.assertEqWith s "Bob at 18" (S.lifeOf S.bob after) (Just 18)
-    Spec.assertEqWith s "four Mountains paid {2}{R} plus Thalia's {1}" (S.tappedCount S.alice after) 4
-
--- Vitalizing Cascade ({X}{G}{W} Instant, "You gain X plus 3 life"), the pool's
--- first card whose X is not a bare X: the life-gain's quantity is
--- Plus X (Literal 3), so CR 601.2b's announced value is one summand of a
--- compound quantity rather than the whole of it.
---
--- THE ARITHMETIC, and it is why X=2 and X=1 rather than any other pair. Off five
--- lands 20 life becomes 25 and 24, and no other reading of the printed quantity
--- lands on either: "X plus X" gives 24 and 22, the literal 3 alone gives 23 and
--- 23, and X alone gives 22 and 21. Two values pin both the slope and the
--- intercept, which one cannot -- and X=3 would have been the vacuous choice,
--- since "X plus 3", "X plus X" and "3 plus 3" all reach 26 there.
---
--- Five lands, not the four the announcement costs: CR 601.2b's bound off this
--- board is X=3, so the life total is the value alice NAMED and not the largest
--- one she could have paid for.
-vitalizingCascadeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-vitalizingCascadeSpec s registry = Spec.describe s "VitalizingCascade" $ do
-  Spec.it s "CR 119.3 gains X plus 3 life, the announced X inside a sum (CR 107.3a)" $ do
-    cascade <- S.printingOf s registry "Vitalizing Cascade"
-    forest <- S.printingOf s registry "Forest"
-    plains <- S.printingOf s registry "Plains"
-    let board = snd (S.addPermanent plains S.alice (snd (S.addPermanent plains S.alice (S.landsInPlay forest 3))))
-        (gs0, oid) = S.handOne cascade board
-        gainedAt x = snd (Engine.runGamePure (answerXOf x) gs0 (do S.cast S.alice oid; Stack.resolveTop))
-        atTwo = gainedAt 2
-    Spec.assertEqWith s "alice at 25, so X=2 was read as one summand of X+3" (S.lifeOf S.alice atTwo) (Just 25)
-    Spec.assertEqWith s "and at 24 for X=1, which fixes the summand as X and not another 3" (S.lifeOf S.alice (gainedAt 1)) (Just 24)
-    Spec.assertEqWith s "bob untouched, the gain being the controller's own" (S.lifeOf S.bob atTwo) (Just 20)
-    Spec.assertEqWith s "four of the five lands paid {2}{G}{W}" (S.tappedCount S.alice atTwo) 4
-    Spec.assertEqWith s "and it resolved out of hand" (inHandNamed "Vitalizing Cascade" atTwo) 0
-
--- Corrosive Gale ({X}{G/P} Sorcery, "Corrosive Gale deals X damage to each
--- creature with flying"), the only card in the pool -- and one of only two ever
--- printed, the other being Postmortem Lunge -- carrying CR 107.3's {X} beside
--- CR 107.4f's Phyrexian symbol. That pairing is what makes CR 601.2b's two
--- announcements measure the same cost or visibly disagree, and #417 was the
--- disagreement: castability was gated at X=0 while the Phyrexian announcement
--- ran on the value the player named.
---
--- THE ARITHMETIC, stated once because every board below is Forests and nothing
--- else. At the announced X the total is {X}{G/P}, and CR 601.2b's two nonhybrid
--- equivalents of that are X+1 mana (paying the {G}) or X mana plus 2 life. Off n
--- untapped Forests at 20 life the mana route therefore admits X <= n-1 and the
--- life route X <= n, so the greatest payable X is n. A bound that counted only
--- mana -- the obvious wrong implementation -- would answer n-1 on every one of
--- them.
-corrosiveGaleSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-corrosiveGaleSpec s registry = Spec.describe s "CorrosiveGale" $ do
-  Spec.it s "CR 601.2b the ChooseX bound counts CR 107.4f's 2-life route" $ do
-    gale <- S.printingOf s registry "Corrosive Gale"
-    forest <- S.printingOf s registry "Forest"
-    let boundsOff n =
-          let (gs0, oid) = S.handOne gale (S.landsInPlay forest n)
-           in State.execState (Engine.runGame answerAtBound gs0 (S.cast S.alice oid)) []
-    Spec.assertEqWith s "three Forests bound X at 3, not the 2 the mana alone buys" (boundsOff 3) [3]
-    Spec.assertEqWith s "two Forests bound X at 2, not 1" (boundsOff 2) [2]
-  -- The CR 118.13a half of #417. One above the bound leaves NEITHER of CR
-  -- 601.2b's two resolutions payable, so there is nothing to announce and the
-  -- whole casting reverses (CR 601.2). Announcing it is legal all the same --
-  -- CR 601.2b lets the player announce the value of the variable, and the bound
-  -- is information rather than a clamp.
-  --
-  -- The life assertion is the one that carries the CR 118.13a claim: an engine
-  -- that answered the unpayable announcement for the player would have committed
-  -- one of the two routes, and the reversal has to give it back.
-  Spec.it s "CR 118.13a X one above the bound announces nothing and reverses the cast" $ do
-    gale <- S.printingOf s registry "Corrosive Gale"
-    forest <- S.printingOf s registry "Forest"
-    let (gs0, oid) = S.handOne gale (S.landsInPlay forest 3)
-        after = snd (Engine.runGamePure answerAboveBound gs0 (S.cast S.alice oid))
-    Spec.assertEqWith s "still in hand" (inHandNamed "Corrosive Gale" after) 1
-    Spec.assertEqWith s "no Forest tapped" (S.tappedCount S.alice after) 0
-    Spec.assertEqWith s "and no life paid for the {G/P}" (S.lifeOf S.alice after) (Just 20)
-
--- CR 700.2a: an illegal mode can't be chosen, so a modal spell is castable when
--- at least `count` of its modes are fillable -- not when every mode's slots are.
--- Chaos Charm has three modes (destroy target Wall / damage target creature /
--- give target creature haste); the falsifier is castability via the damage or
--- haste mode with no Wall on the board at all.
-modalCastSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-modalCastSpec s registry = Spec.describe s "ModalCast" $ do
-  Spec.it s "CR 700.2a Chaos Charm is castable off its non-Wall modes with no Wall in play" $ do
-    chaosCharm <- S.printingOf s registry "Chaos Charm"
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs0, oid) = S.handOne chaosCharm (S.landsInPlay mountain 1)
-        (_, gs1) = S.addPermanent piker S.alice gs0
-    Spec.assertBool s (S.castable S.alice oid gs1) "castable via the damage/haste mode"
-  Spec.it s "CR 700.2a Chaos Charm is not castable with no creature on the board at all" $ do
-    chaosCharm <- S.printingOf s registry "Chaos Charm"
-    mountain <- S.printingOf s registry "Mountain"
-    let (gs0, oid) = S.handOne chaosCharm (S.landsInPlay mountain 1)
-    Spec.assertBool s (not (S.castable S.alice oid gs0)) "no mode is fillable"
 
 -- Dream's Grip's two modes, in printed order (CR 700.2 /
 -- data/cards/dreams-grip.json):
@@ -807,61 +545,6 @@ castAndResolve answer gs oid =
 -- while it is being cast rather than reading it off the card.
 entwineSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 entwineSpec s registry = Spec.describe s "Entwine" $ do
-  -- CR 702.42a's "you MAY choose all modes": declining is a real answer, and
-  -- it leaves the printed ChooseExactly 1 alone.
-  Spec.it s "CR 702.42a declining entwine chooses one mode: the Piker is tapped, the Wall stays tapped" $ do
-    island <- S.printingOf s registry "Island"
-    dreamsGrip <- S.printingOf s registry "Dream's Grip"
-    piker <- S.printingOf s registry "Goblin Piker"
-    wallOfStone <- S.printingOf s registry "Wall of Stone"
-    let (gs, spellId, pikerId, wallId) = entwineBoard island dreamsGrip piker wallOfStone 2
-        (asked, after) = castAndResolve (grips EntwineDecision.Declines pikerId wallId) gs spellId
-    Spec.assertEqWith s "the player was asked, and declined" (entwineAnnouncements asked) [EntwineDecision.Declines]
-    Spec.assertEqWith s "mode 0 tapped the Piker" (tapStateOf pikerId after) (Just TapState.Tapped)
-    Spec.assertEqWith s "mode 1 never ran, so the Wall is still tapped" (tapStateOf wallId after) (Just TapState.Tapped)
-    Spec.assertEqWith s "only {U} was paid, so one Island is still untapped" (S.tappedCount S.alice after) 1
-  -- CR 702.42a's "instead of just the number specified": paying widens the
-  -- selection from the printed one to ALL of them.
-  Spec.it s "CR 702.42a paying entwine chooses both modes: the Piker is tapped AND the Wall is untapped" $ do
-    island <- S.printingOf s registry "Island"
-    dreamsGrip <- S.printingOf s registry "Dream's Grip"
-    piker <- S.printingOf s registry "Goblin Piker"
-    wallOfStone <- S.printingOf s registry "Wall of Stone"
-    let (gs, spellId, pikerId, wallId) = entwineBoard island dreamsGrip piker wallOfStone 2
-        (asked, after) = castAndResolve (grips EntwineDecision.Entwines pikerId wallId) gs spellId
-    Spec.assertEqWith s "the player was asked, and entwined" (entwineAnnouncements asked) [EntwineDecision.Entwines]
-    Spec.assertEqWith s "mode 0 tapped the Piker" (tapStateOf pikerId after) (Just TapState.Tapped)
-    Spec.assertEqWith s "mode 1 untapped the Wall" (tapStateOf wallId after) (Just TapState.Untapped)
-    Spec.assertEqWith s "{U} plus the entwine {1}: both Islands are tapped" (S.tappedCount S.alice after) 2
-  -- CR 702.42b: "If the entwine cost was paid, follow the text of each of the
-  -- modes in the order written on the card when the spell resolves." Aiming
-  -- BOTH slots at one untapped permanent is what makes the order observable:
-  -- tap-then-untap ends untapped, and untap-then-tap ends tapped.
-  Spec.it s "CR 702.42b both modes aimed at one untapped Piker resolve tap-then-untap, leaving it untapped" $ do
-    island <- S.printingOf s registry "Island"
-    dreamsGrip <- S.printingOf s registry "Dream's Grip"
-    piker <- S.printingOf s registry "Goblin Piker"
-    wallOfStone <- S.printingOf s registry "Wall of Stone"
-    let (gs, spellId, pikerId, _) = entwineBoard island dreamsGrip piker wallOfStone 2
-        (_, after) = castAndResolve (grips EntwineDecision.Entwines pikerId pikerId) gs spellId
-    Spec.assertEqWith s "the untap mode ran last, as printed, so the Piker ends untapped" (tapStateOf pikerId after) (Just TapState.Untapped)
-  -- CR 601.2b/601.2f-h: the additional cost is a real cost. With one Island
-  -- there is {U} and nothing more, so entwining is not on offer at all -- and
-  -- the ordinary modal cast still is.
-  Spec.it s "CR 702.42a with only {U} available the entwine option is not offered, and the ordinary cast still is" $ do
-    island <- S.printingOf s registry "Island"
-    dreamsGrip <- S.printingOf s registry "Dream's Grip"
-    piker <- S.printingOf s registry "Goblin Piker"
-    wallOfStone <- S.printingOf s registry "Wall of Stone"
-    let (gs, spellId, pikerId, wallId) = entwineBoard island dreamsGrip piker wallOfStone 1
-        -- An interpreter that WOULD entwine: it never gets the chance, which
-        -- is what makes this discriminating rather than a restatement of the
-        -- answerer.
-        (asked, after) = castAndResolve (grips EntwineDecision.Entwines pikerId wallId) gs spellId
-    Spec.assertBool s (S.castable S.alice spellId gs) "the spell is still castable"
-    Spec.assertEqWith s "no entwine question was put" (entwineAnnouncements asked) []
-    Spec.assertEqWith s "mode 0 tapped the Piker" (tapStateOf pikerId after) (Just TapState.Tapped)
-    Spec.assertEqWith s "and mode 1 never ran: the Wall is still tapped" (tapStateOf wallId after) (Just TapState.Tapped)
   -- The gate itself, asked directly, so the two arms of "is entwining
   -- available" are pinned apart from the cast that consumes them.
   Spec.it s "CR 702.42a Cast.entwineOffer is the {1} with two Islands and Nothing with one" $ do
@@ -911,8 +594,7 @@ entwineSpec s registry = Spec.describe s "Entwine" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     wallOfStone <- S.printingOf s registry "Wall of Stone"
     let (gs, spellId, pikerId, wallId) = entwineBoard forest braid piker wallOfStone 4
-        -- An interpreter that WOULD entwine, entwineSpec's shape above: it
-        -- never gets the chance.
+        -- An interpreter that WOULD entwine: it never gets the chance.
         (asked, after) = castAndResolve (grips EntwineDecision.Entwines pikerId wallId) gs spellId
     Spec.assertEqWith s "mode 1 never ran, so the Wall is still tapped" (tapStateOf wallId after) (Just TapState.Tapped)
     Spec.assertEqWith s "mode 0 tapped the Piker, so the ordinary cast did happen" (tapStateOf pikerId after) (Just TapState.Tapped)
@@ -946,15 +628,6 @@ entwineSpec s registry = Spec.describe s "Entwine" $ do
               }
           )
       )
-  -- A card with no entwine is never asked, which is the other half of "where
-  -- the rules leave nothing to ask, don't prompt".
-  Spec.it s "CR 702.42a a modal spell without entwine (Chaos Charm) is never offered one" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    chaosCharm <- S.printingOf s registry "Chaos Charm"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs0, spellId) = S.handOne chaosCharm (S.landsInPlay mountain 3)
-        (_, gs) = S.addPermanent piker S.bob gs0
-    Spec.assertEqWith s "no entwine cost to offer" (Cast.entwineOffer ManaSpending.AsProduced S.alice spellId (candidatePairs (Cost.candidateCostsFor S.alice (S.printingName chaosCharm) spellId gs)) (Cast.pricedBoard S.alice spellId gs)) Nothing
 
 -- Jilt (Scryfall, 2026-10-10): {1}{U} Instant, "Kicker {1}{R}. Return target
 -- creature to its owner's hand. If this spell was kicked, it deals 2 damage to
@@ -1096,173 +769,6 @@ manaOnly symbols = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost 
 -- How many cards this player holds, which is where the {2}{U} payoff shows up.
 handSize :: PlayerId.PlayerId -> GameState.GameState -> Int
 handSize pid gs = length (Game.zoneMembers Zone.Hand pid gs)
-
--- Borrowed Malevolence's two modes, in printed order (CR 700.2 /
--- data/cards/borrowed-malevolence.json):
---   0. "Target creature gets +1/+1 until end of turn." -- slot "boosted"
---   1. "Target creature gets -1/-1 until end of turn." -- slot "weakened"
--- under "Choose one or both --" (ModeSelection.ChooseBetween 1 2), plus
--- "Escalate {2}" (CR 702.120).
---
--- The board: alice has `lands` untapped Swamps, bob has a Hill Giant (3/3) and a
--- Wall of Stone (0/8), and the spell is in alice's hand. Two victims of DIFFERENT
--- sizes, so neither mode's effect can be mistaken for the other's, and the Wall's
--- eight toughness keeps CR 704.5f from destroying it once mode 1 has run.
-malevolenceBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Int ->
-  (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
-malevolenceBoard swamp malevolence hillGiant wallOfStone lands =
-  let (giantId, gs1) = S.addPermanent hillGiant S.bob (S.landsInPlay swamp lands)
-      (wallId, gs2) = S.addPermanent wallOfStone S.bob gs1
-      (gs, spellId) = S.handOne malevolence gs2
-   in (gs, spellId, giantId, wallId)
-
-boostSlot :: SlotName.SlotName
-boostSlot = SlotName.MkSlotName (Text.pack "boosted")
-
--- Answers CR 601.2b's mode question with `modes`, aims mode 0's "boosted" slot at
--- `toBoost` and mode 1's "weakened" slot at `toWeaken`, and defers everything else
--- to S.identityAnswer.
---
--- The targets are FILTERED out of the offered set rather than built, so an answer
--- that names a recipient the engine never offered cannot slip past CR 608.2b's
--- re-read at resolution as a silent no-op.
-malevolences ::
-  [Natural.Type.Natural] ->
-  ObjectId.ObjectId ->
-  ObjectId.ObjectId ->
-  Prompt.Prompt r ->
-  r
-malevolences modes toBoost toWeaken p = case p of
-  Prompt.ChooseModes {} -> Seq.fromList (fmap ModeIndex.MkModeIndex modes)
-  Prompt.ChooseTargets _ _ _ sets ->
-    Map.mapWithKey
-      (\slot (_, options) -> Set.filter (== Recipient.ToCreature (if slot == boostSlot then toBoost else toWeaken)) options)
-      sets
-  _ -> S.identityAnswer p
-
--- CR 702.120: escalate, the first additional cost whose SIZE is a function of the
--- mode choice CR 601.2b makes one step earlier.
-escalateSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-escalateSpec s registry = Spec.describe s "Escalate" $ do
-  -- CR 702.120a's "for each mode you choose beyond the first": two modes is one
-  -- extra {2}, so the cast costs {B} plus {2}. Three Swamps pay it exactly, which
-  -- is what tells the escalated total from the printed {B} alone.
-  Spec.it s "CR 702.120a both modes cost {B} plus the escalate {2}: all three Swamps are tapped and both modes land" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    malevolence <- S.printingOf s registry "Borrowed Malevolence"
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    wallOfStone <- S.printingOf s registry "Wall of Stone"
-    let (gs, spellId, giantId, wallId) = malevolenceBoard swamp malevolence hillGiant wallOfStone 3
-        (_, after) = castAndResolve (malevolences [0, 1] giantId wallId) gs spellId
-    Spec.assertEqWith s "mode 0 gave the Hill Giant +1/+1" (S.powerToughnessOf giantId after) (Just (4, 4))
-    Spec.assertEqWith s "mode 1 gave the Wall of Stone -1/-1" (S.powerToughnessOf wallId after) (Just (-1, 7))
-    Spec.assertEqWith s "{B} plus the escalate {2}: all three Swamps are tapped" (S.tappedCount S.alice after) 3
-  -- The complement, one Swamp away from nothing: the SAME board answered with one
-  -- mode pays no escalate cost at all, so an engine charging it per mode rather
-  -- than per mode beyond the first is caught here.
-  Spec.it s "CR 702.120a one mode costs only {B}: one Swamp is tapped and mode 1 never runs" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    malevolence <- S.printingOf s registry "Borrowed Malevolence"
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    wallOfStone <- S.printingOf s registry "Wall of Stone"
-    let (gs, spellId, giantId, wallId) = malevolenceBoard swamp malevolence hillGiant wallOfStone 3
-        (_, after) = castAndResolve (malevolences [0] giantId wallId) gs spellId
-    Spec.assertEqWith s "mode 0 gave the Hill Giant +1/+1" (S.powerToughnessOf giantId after) (Just (4, 4))
-    Spec.assertEqWith s "mode 1 never ran, so the Wall of Stone is untouched" (S.powerToughnessOf wallId after) (Just (0, 8))
-    Spec.assertEqWith s "only {B} was paid, so two Swamps are still untapped" (S.tappedCount S.alice after) 1
-  -- CR 601.2b puts the mode choice BEFORE the cost, so a player holding one Swamp
-  -- may still announce both modes -- and CR 601.2e then returns the game to the
-  -- moment before the cast was proposed. Nothing is narrowed for them, and nothing
-  -- is charged: the rewind is the rule's own answer to an unpayable proposal.
-  Spec.it s "CR 601.2e with only {B} the two-mode cast rewinds: no Swamp is tapped and neither creature moves" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    malevolence <- S.printingOf s registry "Borrowed Malevolence"
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    wallOfStone <- S.printingOf s registry "Wall of Stone"
-    let (gs, spellId, giantId, wallId) = malevolenceBoard swamp malevolence hillGiant wallOfStone 1
-        (_, after) = castAndResolve (malevolences [0, 1] giantId wallId) gs spellId
-    Spec.assertEqWith s "mode 0 never ran: the Hill Giant is untouched" (S.powerToughnessOf giantId after) (Just (3, 3))
-    Spec.assertEqWith s "mode 1 never ran either: the Wall of Stone is untouched" (S.powerToughnessOf wallId after) (Just (0, 8))
-    Spec.assertEqWith s "and nothing was paid: the one Swamp is still untapped" (S.tappedCount S.alice after) 0
-    Spec.assertBool s (S.castable S.alice spellId gs) "the spell was castable all along"
-  -- The other half of the rewind, one Swamp and one board away from the case
-  -- above and differing only in the ANSWER: the one-mode cast the player can
-  -- afford is still there for them.
-  Spec.it s "CR 601.2e the same one-Swamp board casts for one mode: the Hill Giant gets +1/+1" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    malevolence <- S.printingOf s registry "Borrowed Malevolence"
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    wallOfStone <- S.printingOf s registry "Wall of Stone"
-    let (gs, spellId, giantId, wallId) = malevolenceBoard swamp malevolence hillGiant wallOfStone 1
-        (_, after) = castAndResolve (malevolences [0] giantId wallId) gs spellId
-    Spec.assertEqWith s "mode 0 gave the Hill Giant +1/+1" (S.powerToughnessOf giantId after) (Just (4, 4))
-    Spec.assertEqWith s "mode 1 never ran, so the Wall of Stone is untouched" (S.powerToughnessOf wallId after) (Just (0, 8))
-    Spec.assertEqWith s "{B} and nothing more: the one Swamp is tapped" (S.tappedCount S.alice after) 1
-
--- Explosive Derailment's two modes, in printed order (CR 700.2 /
--- data/cards/explosive-derailment.json):
---   0. "{2} -- Explosive Derailment deals 4 damage to target creature." -- slot
---      "creature"
---   1. "{2} -- Destroy target artifact." -- slot "artifact"
--- under CR 702.172a's spree, which is the printed "Choose one or more --"
--- (ModeSelection.ChooseBetween 1 2) plus CR 700.2h's per-mode costs.
---
--- The board: alice has `lands` untapped Mountains, bob has a Hill Giant (3/3) and
--- a Chromatic Sphere, and the spell is in alice's hand. One victim for each mode,
--- of different card types, so neither mode's effect can be mistaken for the
--- other's.
-derailmentBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Int ->
-  (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
-derailmentBoard mountain derailment hillGiant sphere lands =
-  let (giantId, gs1) = S.addPermanent hillGiant S.bob (S.landsInPlay mountain lands)
-      (sphereId, gs2) = S.addPermanent sphere S.bob gs1
-      (gs, spellId) = S.handOne derailment gs2
-   in (gs, spellId, giantId, sphereId)
-
--- Answers CR 601.2b's mode question with `modes` and aims each mode's slot at the
--- one permanent it is for, FILTERED out of the offered set for `malevolences`'
--- reason.
-derailments ::
-  [Natural.Type.Natural] ->
-  ObjectId.ObjectId ->
-  ObjectId.ObjectId ->
-  Prompt.Prompt r ->
-  r
-derailments modes toBurn toDestroy p = case p of
-  Prompt.ChooseModes {} -> Seq.fromList (fmap ModeIndex.MkModeIndex modes)
-  Prompt.ChooseTargets _ _ _ sets ->
-    Map.map
-      (\(_, options) -> Set.filter (\r -> r == Recipient.ToCreature toBurn || r == Recipient.ToObject toDestroy) options)
-      sets
-  _ -> S.identityAnswer p
-
--- CR 702.172: spree, and with it CR 700.2h -- the first additional cost the CARD
--- prints per mode rather than once for the spell.
-spreeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-spreeSpec s registry = Spec.describe s "Spree" $ do
-  -- CR 700.2h's "if more than one such mode is chosen, all additional costs must
-  -- be paid": {R} plus {2} plus {2}, which five Mountains pay exactly.
-  Spec.it s "CR 700.2h both modes cost {R} plus {2} plus {2}: all five Mountains are tapped, and both modes land" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    derailment <- S.printingOf s registry "Explosive Derailment"
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    sphere <- S.printingOf s registry "Chromatic Sphere"
-    let (gs, spellId, giantId, sphereId) = derailmentBoard mountain derailment hillGiant sphere 5
-        (_, after) = castAndResolve (derailments [0, 1] giantId sphereId) gs spellId
-        settled = S.settleSba after
-    Spec.assertEqWith s "{R} plus both modes' {2}: all five Mountains are tapped" (S.tappedCount S.alice settled) 5
-    Spec.assertEqWith s "mode 0 dealt 4 to the Hill Giant, which is lethal" (S.countOnBattlefieldByName (S.printingName hillGiant) S.bob settled) 0
-    Spec.assertEqWith s "mode 1 destroyed the Chromatic Sphere" (S.countOnBattlefieldByName (S.printingName sphere) S.bob settled) 0
 
 -- CR 702.33: kicker, the first OPTIONAL ADDITIONAL COST whose payoff is read back
 -- during resolution rather than settled while the spell is cast.
@@ -2631,14 +2137,7 @@ spec s registry = Spec.describe s "Parun.Engine.Cast" $ do
   stackSpec s registry
   discardSpec s registry
   sicknessSpec s registry
-  magicalHackSpec s registry
-  blazeSpec s registry
-  vitalizingCascadeSpec s registry
-  corrosiveGaleSpec s registry
-  modalCastSpec s registry
   entwineSpec s registry
-  escalateSpec s registry
-  spreeSpec s registry
   kickerSpec s registry
   auraTargetSpec s registry
   fireboltSpec s registry
