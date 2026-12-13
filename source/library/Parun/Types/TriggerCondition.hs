@@ -15,6 +15,7 @@ import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.CoinFlipTrigger as CoinFlipTrigger
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.CrewRole as CrewRole
@@ -28,7 +29,6 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LifeTrigger as LifeTrigger
-import qualified Parun.Types.LostPermanent as LostPermanent
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PermanentBecomesDesignated as PermanentBecomesDesignated
 import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
@@ -251,8 +251,9 @@ data TriggerCondition
     -- however the crown was won.
     PlayerBecomesMonarch PlayerRelation.PlayerRelation
   | -- | CR 603.10d / 603.7: "when you lose control of" the bearer (Khârn, the
-    -- Betrayer) or an object bound earlier (Ray of Command).
-    LosesControl LostPermanent.LostPermanent
+    -- Betrayer) or an object bound earlier (Ray of Command); CR 603.10: "when you
+    -- gain control of" the bearer (Risky Move).
+    ControlChanges ControlTrigger.ControlTrigger
   | -- | CR 309.4c: "when you move your venture marker into this room".
     -- Self-scoped through the bearer and the room index; minted by
     -- Parun.Engine.Dungeon rather than written by card data.

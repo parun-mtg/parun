@@ -34,6 +34,9 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.ControlDirection as ControlDirection
+import qualified Parun.Types.ControlSubject as ControlSubject
+import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Copies as Copies
 import qualified Parun.Types.CounterGrouping as CounterGrouping
@@ -64,7 +67,6 @@ import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTrigger as LifeTrigger
-import qualified Parun.Types.LostPermanent as LostPermanent
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
@@ -662,15 +664,18 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
   -- CR 603.7's slot-named condition. The slot is a bare string, as every other
   -- SlotName in card data is, and it is the whole payload: a codec that dropped it
   -- would leave the condition asking about no creature at all.
-  Spec.it s "LosesControl round-trips a Bound subject" $
+  Spec.it s "ControlChanges round-trips a Bound subject" $
     Common.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.LosesControl (LostPermanent.Bound (SlotName.MkSlotName (Text.pack "target"))))
-      " {\"type\":\"LosesControl\",\"value\":{\"type\":\"Bound\",\"value\":\"target\"}} "
-  -- CR 603.10d's self-scoped twin, a bare tag.
-  Spec.it s "LosesControl round-trips a Self subject" $
-    Common.assertCodec s TriggerCondition.codec (TriggerCondition.LosesControl LostPermanent.Self) " {\"type\":\"LosesControl\",\"value\":{\"type\":\"Self\"}} "
+      (TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger ControlDirection.Loses (ControlSubject.Bound (SlotName.MkSlotName (Text.pack "target")))))
+      " {\"type\":\"ControlChanges\",\"value\":{\"direction\":\"Loses\",\"subject\":{\"type\":\"Bound\",\"value\":\"target\"}}} "
+  -- CR 603.10d's self-scoped twin.
+  Spec.it s "ControlChanges round-trips a Self subject" $
+    Common.assertCodec s TriggerCondition.codec (TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger ControlDirection.Loses ControlSubject.Self)) " {\"type\":\"ControlChanges\",\"value\":{\"direction\":\"Loses\",\"subject\":{\"type\":\"Self\"}}} "
+  -- CR 603.10's gaining side (Risky Move).
+  Spec.it s "ControlChanges round-trips a Gains direction" $
+    Common.assertCodec s TriggerCondition.codec (TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger ControlDirection.Gains ControlSubject.Self)) " {\"type\":\"ControlChanges\",\"value\":{\"direction\":\"Gains\",\"subject\":{\"type\":\"Self\"}}} "
   -- CR 309.4c. No dungeon card prints this condition -- Parun.Engine.Dungeon mints
   -- one per room -- but it round-trips like every other arm.
   Spec.it s "RoomEntered round-trips its room" $

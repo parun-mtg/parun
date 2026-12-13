@@ -125,8 +125,11 @@ import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.Connive as Connive
+import qualified Parun.Types.ControlDirection as ControlDirection
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.ControlSlots as ControlSlots
+import qualified Parun.Types.ControlSubject as ControlSubject
+import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyChoice as CopyChoice
 import qualified Parun.Types.CopyClause as CopyClause
@@ -218,7 +221,6 @@ import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.LookAt as LookAt
-import qualified Parun.Types.LostPermanent as LostPermanent
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaRestriction as ManaRestriction
@@ -2847,8 +2849,8 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- environment to a delayed ability, whose condition names a slot and reads
     -- it through Binding.objectSlots. Paired with the same condition over a slot
     -- the destruction never bound.
-    Spec.assertBool s (clashesIn [destruction] [TriggerCondition.LosesControl (LostPermanent.Bound destroyedSlot)] []) "a delayed condition naming a plurally bound slot is caught"
-    Spec.assertBool s (not (clashesIn [destruction] [TriggerCondition.LosesControl (LostPermanent.Bound elsewhereSlot)] [])) "a delayed condition naming another slot is left alone"
+    Spec.assertBool s (clashesIn [destruction] [TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger ControlDirection.Loses (ControlSubject.Bound destroyedSlot))] []) "a delayed condition naming a plurally bound slot is caught"
+    Spec.assertBool s (not (clashesIn [destruction] [TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger ControlDirection.Loses (ControlSubject.Bound elsewhereSlot))] [])) "a delayed condition naming another slot is left alone"
     -- The reading side's third carrier: a Filter an effect carries, where CR
     -- 608.2h's Filter.IsControllerOfBound reads the slot through
     -- Parun.Engine.Filter.soleInSlot rather than through Resolve. Three boards

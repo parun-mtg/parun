@@ -15,6 +15,7 @@ import qualified Parun.Codec.CausedBy as CausedBy
 import qualified Parun.Codec.ClassLevel as ClassLevel
 import qualified Parun.Codec.CoinFlipTrigger as CoinFlipTrigger
 import qualified Parun.Codec.Condition as Condition
+import qualified Parun.Codec.ControlTrigger as ControlTrigger
 import qualified Parun.Codec.CounterTrigger as CounterTrigger
 import qualified Parun.Codec.CounteringTrigger as CounteringTrigger
 import qualified Parun.Codec.CrewRole as CrewRole
@@ -28,7 +29,6 @@ import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.LeavesTrigger as LeavesTrigger
 import qualified Parun.Codec.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Codec.LifeTrigger as LifeTrigger
-import qualified Parun.Codec.LostPermanent as LostPermanent
 import qualified Parun.Codec.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Codec.PermanentBecomesDesignated as PermanentBecomesDesignated
 import qualified Parun.Codec.PermanentIsDealtDamage as PermanentIsDealtDamage
@@ -118,7 +118,7 @@ codec =
           Arm.payload "PermanentSacrificed" SacrificeTrigger.codec TriggerCondition.PermanentSacrificed (\x -> case x of TriggerCondition.PermanentSacrificed y -> Just y; _ -> Nothing),
           Arm.payload "AbilityWatch" AbilityWatch.codec TriggerCondition.AbilityWatch (\x -> case x of TriggerCondition.AbilityWatch y -> Just y; _ -> Nothing),
           Arm.payload "PlayerBecomesMonarch" PlayerRelation.codec TriggerCondition.PlayerBecomesMonarch (\x -> case x of TriggerCondition.PlayerBecomesMonarch y -> Just y; _ -> Nothing),
-          Arm.payload "LosesControl" LostPermanent.codec TriggerCondition.LosesControl (\x -> case x of TriggerCondition.LosesControl y -> Just y; _ -> Nothing),
+          Arm.payload "ControlChanges" ControlTrigger.codec TriggerCondition.ControlChanges (\x -> case x of TriggerCondition.ControlChanges y -> Just y; _ -> Nothing),
           Arm.payload "RoomEntered" RoomIndex.codec TriggerCondition.RoomEntered (\x -> case x of TriggerCondition.RoomEntered y -> Just y; _ -> Nothing),
           Arm.payload "PlayerActs" PlayerActsTrigger.codec TriggerCondition.PlayerActs (\x -> case x of TriggerCondition.PlayerActs y -> Just y; _ -> Nothing),
           Arm.payload "PlayerLosesGame" PlayerScope.codec TriggerCondition.PlayerLosesGame (\x -> case x of TriggerCondition.PlayerLosesGame y -> Just y; _ -> Nothing),
@@ -194,7 +194,7 @@ tagOf x = case x of
   TriggerCondition.PermanentSacrificed {} -> "PermanentSacrificed"
   TriggerCondition.AbilityWatch {} -> "AbilityWatch"
   TriggerCondition.PlayerBecomesMonarch {} -> "PlayerBecomesMonarch"
-  TriggerCondition.LosesControl {} -> "LosesControl"
+  TriggerCondition.ControlChanges {} -> "ControlChanges"
   TriggerCondition.RoomEntered {} -> "RoomEntered"
   TriggerCondition.PlayerActs {} -> "PlayerActs"
   TriggerCondition.PlayerLosesGame {} -> "PlayerLosesGame"

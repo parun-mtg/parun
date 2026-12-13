@@ -100,6 +100,7 @@ import qualified Parun.Codec.ConjureSpec
 import qualified Parun.Codec.ContinuousEffectSpec
 import qualified Parun.Codec.ControlChangedSpec
 import qualified Parun.Codec.ControlClockSpec
+import qualified Parun.Codec.ControlDirectionSpec
 import qualified Parun.Codec.ControlDurationSpec
 import qualified Parun.Codec.ControlMarginSpec
 import qualified Parun.Codec.ControlPlayerNextSpec
@@ -107,6 +108,8 @@ import qualified Parun.Codec.ControlPlayerSpec
 import qualified Parun.Codec.ControlSidesSpec
 import qualified Parun.Codec.ControlSlotsSpec
 import qualified Parun.Codec.ControlSpanSpec
+import qualified Parun.Codec.ControlSubjectSpec
+import qualified Parun.Codec.ControlTriggerSpec
 import qualified Parun.Codec.ControllerGrantSpec
 import qualified Parun.Codec.ControllerRelationSpec
 import qualified Parun.Codec.ConvokingSpec
@@ -267,6 +270,7 @@ spec s = do
   Parun.Codec.ContinuousEffectSpec.spec s
   Parun.Codec.ControlChangedSpec.spec s
   Parun.Codec.ControlClockSpec.spec s
+  Parun.Codec.ControlDirectionSpec.spec s
   Parun.Codec.ControlDurationSpec.spec s
   Parun.Codec.ControlMarginSpec.spec s
   Parun.Codec.ControllerGrantSpec.spec s
@@ -276,6 +280,8 @@ spec s = do
   Parun.Codec.ControlSpanSpec.spec s
   Parun.Codec.ControlSidesSpec.spec s
   Parun.Codec.ControlSlotsSpec.spec s
+  Parun.Codec.ControlSubjectSpec.spec s
+  Parun.Codec.ControlTriggerSpec.spec s
   Parun.Codec.ConvokingSpec.spec s
   Parun.Codec.CopiesSpec.spec s
   Parun.Codec.CopyClauseSpec.spec s
