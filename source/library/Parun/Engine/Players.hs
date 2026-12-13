@@ -10,6 +10,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -79,7 +80,10 @@ data Reads = MkReads
     -- still reaches this position. A resolution cuts it to its 'table'; a
     -- position that names a turn or a count rather than affecting anyone does
     -- not cut.
-    reaches :: PlayerId.PlayerId -> Bool
+    reaches :: PlayerId.PlayerId -> Bool,
+    -- | CR 113.7: the source this position reads for, whose choices a
+    -- PlayerMeasure.ChosenNumber compares; Nothing where there is none.
+    sourceObject :: Maybe ObjectId.ObjectId
   }
 
 -- | What a RESOLUTION reads (CR 608.2): its controller as "you", the slots it
@@ -106,7 +110,8 @@ resolution controllerRead ownerRead acquisitionRead slots reach controller gs =
           ownerOf = ownerRead,
           acquisitionOf = acquisitionRead,
           roster = reached,
-          reaches = \x -> elem x reached
+          reaches = \x -> elem x reached,
+          sourceObject = Nothing
         }
 
 -- | CR 102.1 / 801.5a / 801.10 / 801.11: the players still in the game that the
@@ -348,7 +353,7 @@ namedUncut given gs ref =
         -- The leaders on a measure, compared among the 'roster' players in the
         -- superlative's relation alone: CR 801.11 gives a spell or ability no
         -- information from outside its controller's range.
-        PlayerRef.Superlative leading -> fmap (\compared -> superlative (controllerOf given) compared gs leading) (related' (Superlative.among leading))
+        PlayerRef.Superlative leading -> fmap (\compared -> superlative (controllerOf given) (numbersChosen given gs) compared gs leading) (related' (Superlative.among leading))
         -- CR 102.1 / 802.2: read off the turn, PlayerScope.InRole's answer.
         PlayerRef.InRole role -> Just (filter (\x -> elem x (Turn.roleHolders role gs)) (roster given))
         -- Every part's players in turn, a player two parts name named twice, so
@@ -374,17 +379,25 @@ attackedPlayer target = case target of
 -- Mind Control counts the permanent for its new controller (CR 110.1 makes every
 -- object on the battlefield a permanent). Counters are read off the player row
 -- (CR 122.1), and so is a life total (CR 119.1); a hand is counted off its zone
--- (CR 402.3).
-superlative :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> [PlayerId.PlayerId] -> GameState.GameState -> Superlative.Superlative -> [PlayerId.PlayerId]
-superlative controllerOf' roster' gs leading =
+-- (CR 402.3). A chosen number is @chosen@'s, the source's choices by chooser;
+-- a player with none is neither compared nor named.
+superlative :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> Map.Map PlayerId.PlayerId Natural.Natural -> [PlayerId.PlayerId] -> GameState.GameState -> Superlative.Superlative -> [PlayerId.PlayerId]
+superlative controllerOf' chosen roster' gs leading =
   let measureOf pid = case Superlative.measure leading of
-        PlayerMeasure.PermanentsControlled -> toInteger (length (filter ((== Just pid) . controllerOf') (Set.toList (GameState.battlefield gs))))
-        PlayerMeasure.CountersOf kind -> maybe 0 (toInteger . Map.findWithDefault 0 kind . Player.counters) (Map.lookup pid (GameState.players gs))
-        PlayerMeasure.LifeTotal -> maybe 0 Player.life (Map.lookup pid (GameState.players gs))
-        PlayerMeasure.CardsInHand -> maybe 0 (toInteger . length) (Map.lookup pid (GameState.hand gs))
-      tallies = fmap (\pid -> (pid, measureOf pid)) roster'
+        PlayerMeasure.PermanentsControlled -> Just (toInteger (length (filter ((== Just pid) . controllerOf') (Set.toList (GameState.battlefield gs)))))
+        PlayerMeasure.CountersOf kind -> Just (maybe 0 (toInteger . Map.findWithDefault 0 kind . Player.counters) (Map.lookup pid (GameState.players gs)))
+        PlayerMeasure.LifeTotal -> Just (maybe 0 Player.life (Map.lookup pid (GameState.players gs)))
+        PlayerMeasure.CardsInHand -> Just (maybe 0 (toInteger . length) (Map.lookup pid (GameState.hand gs)))
+        PlayerMeasure.ChosenNumber -> toInteger <$> Map.lookup pid chosen
+      tallies = Maybe.mapMaybe (\pid -> (,) pid <$> measureOf pid) roster'
       stands (pid, n) = all (\(other, m) -> other == pid || Filter.compares (Superlative.comparison leading) n m) tallies
    in fmap fst (filter stands tallies)
+
+-- | CR 607.2f: the number each player last chose for the position's source
+-- (Object.chosenNumberBy) under the acquisition it reads (CR 607.5), through
+-- CR 608.2h's last known information.
+numbersChosen :: Reads -> GameState.GameState -> Map.Map PlayerId.PlayerId Natural.Natural
+numbersChosen given gs = Maybe.fromMaybe Map.empty (sourceObject given >>= \oid -> Game.choiceWithLastKnown Chosen.NumberBy (acquisitionOf given oid) oid gs)
 
 -- | CR 602.1b: does this activator admit `pid`? `usual` is CR 602.2's default
 -- activator, the player an ability's relation or reference is judged against
@@ -409,7 +422,8 @@ activatorPermits controllerOf' activator usual oid pid gs =
             ownerOf = fmap Object.owner . (\x -> Game.lookupObject x gs),
             acquisitionOf = \x -> Game.acquisitionOf x gs,
             roster = Game.stillPlaying gs,
-            reaches = const True
+            reaches = const True,
+            sourceObject = Just oid
           }
    in case activator of
         Activator.Related relation -> PlayerRelation.holds (Game.teams gs) relation usual pid

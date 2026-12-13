@@ -4158,7 +4158,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.TagWasSpent {} -> []
   Quantity.Type.TagWasSpentOfOwnColor {} -> []
   Quantity.Type.ChosenColorsItIs -> []
-  Quantity.Type.ChosenNumber -> []
+  Quantity.Type.ChosenNumber _ -> []
   Quantity.Type.NotedLifeTotal -> []
   Quantity.Type.ManaSpent _ -> []
   Quantity.Type.WasToken -> []

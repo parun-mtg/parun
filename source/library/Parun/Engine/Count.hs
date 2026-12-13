@@ -789,7 +789,8 @@ playersFor viewOf context gs =
         Players.ownerOf = viewOf >=> Filter.owner,
         Players.acquisitionOf = \x -> Game.acquisitionOf x gs,
         Players.roster = Players.table (Filter.perspective context) gs,
-        Players.reaches = const True
+        Players.reaches = const True,
+        Players.sourceObject = Filter.source context
       }
     gs
 
@@ -825,7 +826,8 @@ historyPlayersFor viewOf context gs =
             Players.ownerOf = viewOf >=> Filter.owner,
             Players.acquisitionOf = \x -> Game.acquisitionOf x gs,
             Players.roster = filter (\pid -> all (\you -> Game.wasInRangeOf you pid gs) reach) (GameState.seating gs),
-            Players.reaches = const True
+            Players.reaches = const True,
+            Players.sourceObject = Filter.source context
           }
         gs
 

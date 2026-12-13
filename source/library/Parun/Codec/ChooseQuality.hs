@@ -9,6 +9,8 @@ import qualified Parun.Codec.QualityChooser as QualityChooser
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenQuality as ChosenQuality.Type
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -17,14 +19,17 @@ import qualified Parun.Types.QualityChooser as QualityChooser.Type
 
 -- | A bare object keyed by the record's field names, @linked@ and @secret@
 -- defaulting to False and @chooser@ to the resolving controller. Refuses each
--- player choosing anything but a word, or in secret (ChooseQuality.chooser).
+-- player choosing anything but a word in the open or a number in secret
+-- (ChooseQuality.chooser).
 codec :: Codec.Codec ChooseQuality.ChooseQuality
 codec =
   let printed choice = case (ChooseQuality.chooser choice, ChooseQuality.quality choice) of
         (QualityChooser.Type.Player _, _) -> Right choice
         (QualityChooser.Type.EachPlayer _, ChosenQuality.Type.Word _)
           | not (ChooseQuality.secret choice) -> Right choice
-        (QualityChooser.Type.EachPlayer _, _) -> Left (Text.pack "ChooseQuality: each player chooses only a word, and not in secret")
+        (QualityChooser.Type.EachPlayer ChoiceDistinct.MayRepeat, ChosenQuality.Type.Number _ _ CardSelection.ByChoice)
+          | ChooseQuality.secret choice -> Right choice
+        (QualityChooser.Type.EachPlayer _, _) -> Left (Text.pack "ChooseQuality: each player chooses only a word in the open or a number in secret")
    in Fields.objectWith printed $ do
         quality <- Fields.required "quality" ChosenQuality.codec ChooseQuality.quality
         linked <- Fields.defaulted "linked" False Common.boolean ChooseQuality.linked

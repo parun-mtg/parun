@@ -536,8 +536,15 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     Common.assertCodec
       s
       Quantity.codec
-      Quantity.ChosenNumber
+      (Quantity.ChosenNumber Nothing)
       " {\"type\":\"ChosenNumber\"} "
+  -- CR 607.2f: one player's number, the arm above's tag with a value.
+  Spec.it s "ChosenNumber by a player" $
+    Common.assertCodec
+      s
+      Quantity.codec
+      (Quantity.ChosenNumber (Just PlayerRef.Candidate))
+      " {\"type\":\"ChosenNumber\",\"value\":{\"type\":\"Candidate\"}} "
   Spec.it s "NotedLifeTotal" $
     Common.assertCodec
       s

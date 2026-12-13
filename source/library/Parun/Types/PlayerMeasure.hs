@@ -15,4 +15,6 @@ data PlayerMeasure
     LifeTotal
   | -- | CR 402.1 / 402.3: how many cards are in the player's hand.
     CardsInHand
+  | -- | CR 607.2f: the number the player last chose for the source (Object.chosenNumberBy), a player who chose none not compared (Menacing Ogre).
+    ChosenNumber
   deriving (Eq, Ord, Show)

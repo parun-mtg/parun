@@ -2797,6 +2797,11 @@ renderView gs asked viewIs =
                 GameEvent.Announced Announced.MkAnnounced {Announced.player = guesser, Announced.choice = AnnouncedChoice.MkGuess answer} -> do
                   who <- labelOf guesser
                   pure [Label.unwrap who <> Text.pack (case answer of GuessAnswer.Holds -> " guessed yes"; GuessAnswer.DoesNotHold -> " guessed no")]
+                -- CR 608.2d: "<chooser> chose <n>", a number announced or
+                -- revealed (Menacing Ogre).
+                GameEvent.Announced Announced.MkAnnounced {Announced.player = chooser, Announced.choice = AnnouncedChoice.MkNumber n} -> do
+                  who <- labelOf chooser
+                  pure [Label.unwrap who <> Text.pack (" chose " <> show n)]
                 _ -> pure []
           texts (concat <$> mapM shown (filter (\logged -> Visibility.witnessed pid logged == Visibility.Type.Visible) turnEvents))
 

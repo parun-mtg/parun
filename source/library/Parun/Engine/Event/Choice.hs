@@ -296,6 +296,25 @@ chooseWordEach table distinct offered acquisition oid = do
       State.modify' (Game.recordChoice Chosen.NumberBy acquisition (Just . Map.insert chooser n . Maybe.fromMaybe Map.empty) oid)
     announce chooser oid (fmap AnnouncedChoice.MkWord (Maybe.maybeToList (picked <* position)))
 
+-- CR 101.4 / 607.2f: each player on `table` in APNAP order chooses a number
+-- from `least` through `most` (unbounded above where Nothing) for `oid`,
+-- written under its chooser and `acquisition` to Object.chosenNumberBy,
+-- replacing that player's last; `table` is chooseWordEach's. Secretly (Menacing
+-- Ogre), against CR 101.4b: nothing is recorded or announced until every
+-- player has chosen, so no chooser sees an earlier number, and then every
+-- number is revealed at once. Proved by data/scenarios/menacing-ogre-*.json.
+chooseNumberEach :: [PlayerId.PlayerId] -> Natural.Type.Natural -> Maybe Natural.Type.Natural -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game ()
+chooseNumberEach table least most acquisition oid = do
+  gs <- State.get
+  let seated = filter (\x -> elem x table) (Game.apnapOrder gs)
+  chosen <- Monad.forM seated $ \chooser -> do
+    asked <- State.get
+    answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor chooser asked) chooser oid least NumberFloor.Least most)
+    pure (chooser, max least (maybe id min most answer))
+  Foldable.for_ chosen $ \(chooser, n) -> do
+    State.modify' (Game.recordChoice Chosen.NumberBy acquisition (Just . Map.insert chooser n . Maybe.fromMaybe Map.empty) oid)
+    announce chooser oid [AnnouncedChoice.MkNumber n]
+
 -- CR 608.2d: `chooser` announces each of `choices`, made for `oid`, to every
 -- player.
 announce :: PlayerId.PlayerId -> ObjectId.ObjectId -> [AnnouncedChoice.AnnouncedChoice] -> Game.Type.Game ()
@@ -309,7 +328,7 @@ restoreQuality quality acquisition oid before = case quality of
   ChosenQuality.Colors _ _ -> Game.restoreChoice Chosen.Colors acquisition oid before . Game.restoreChoice Chosen.Colorless acquisition oid before
   ChosenQuality.Subtype {} -> Game.restoreChoice Chosen.Subtype acquisition oid before
   ChosenQuality.CardType {} -> Game.restoreChoice Chosen.CardType acquisition oid before
-  ChosenQuality.Number {} -> Game.restoreChoice Chosen.Number acquisition oid before
+  ChosenQuality.Number {} -> Game.restoreChoice Chosen.Number acquisition oid before . Game.restoreChoice Chosen.NumberBy acquisition oid before
   ChosenQuality.Parity -> Game.restoreChoice Chosen.Number acquisition oid before
   ChosenQuality.Word _ -> Game.restoreChoice Chosen.Number acquisition oid before . Game.restoreChoice Chosen.NumberBy acquisition oid before
   ChosenQuality.Letter -> Game.restoreChoice Chosen.Number acquisition oid before

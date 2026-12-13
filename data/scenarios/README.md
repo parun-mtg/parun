@@ -215,7 +215,7 @@ subdirectory named for that spec.
   them, CR 701.38a, as `"alice voted Hill Giant"` -- an object by its name as
   voted for, a word bare -- with a secret vote's reveal one such entry per
   ballot, in voting order; and each guess announced, CR 608.2d, as `"bob
-  guessed yes"` or `"bob guessed no"`); an object is named as the
+  guessed yes"` or `"bob guessed no"`, and each number as `"bob chose 4"`); an object is named as the
   runner's messages name it, by label while it keeps one, and an ability on
   the stack as `"trigger of $source"` or `"ability of $source"`. A seat is
   named bare: `"player": "alice"`.

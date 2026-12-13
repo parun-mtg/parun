@@ -942,7 +942,7 @@ quantityChildren children quantity =
         Quantity.TagWasSpent _ -> pure quantity
         Quantity.TagWasSpentOfOwnColor _ -> pure quantity
         Quantity.ChosenColorsItIs -> pure quantity
-        Quantity.ChosenNumber -> pure quantity
+        Quantity.ChosenNumber chooser -> fmap Quantity.ChosenNumber (traverse (player children) chooser)
         Quantity.NotedLifeTotal -> pure quantity
         Quantity.ManaSpent _ -> pure quantity
         Quantity.WasToken -> pure quantity
