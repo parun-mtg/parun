@@ -1,0 +1,51 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "f"
+          },
+          {
+            "card": "Goblin Piker"
+          },
+          {
+            "card": "Ghostly Prison"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Wax",
+            "label": "wax"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 709.3a one Forest pays the half Wax and not Wane, so only Wax is offered",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $wax",
+            "ActivateManaAbility $f"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
