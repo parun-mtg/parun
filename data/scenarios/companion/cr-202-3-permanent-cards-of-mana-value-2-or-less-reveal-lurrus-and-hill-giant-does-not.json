@@ -1,0 +1,195 @@
+{
+  "description": "CR 702.139a / 202.3: alice's permanent cards are all mana value 2 or less (Divination is no permanent card), so she is offered Lurrus of the Dream-Den as her companion; bob's Hill Giant has mana value 4, so he is not",
+  "game": [
+    {
+      "name": "alice",
+      "deck": [
+        "Deck",
+        "20 Mountain",
+        "2 Grizzly Bears",
+        "2 Divination",
+        "Companion",
+        "1 Lurrus of the Dream-Den"
+      ]
+    },
+    {
+      "name": "bob",
+      "deck": [
+        "Deck",
+        "20 Mountain",
+        "2 Grizzly Bears",
+        "2 Divination",
+        "1 Hill Giant",
+        "Companion",
+        "1 Lurrus of the Dream-Den"
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "Untap",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Mountain",
+            "Mountain#2",
+            "Mountain#3",
+            "Mountain#4",
+            "Mountain#5",
+            "Mountain#6",
+            "Mountain#7",
+            "Mountain#8",
+            "Mountain#9",
+            "Mountain#10",
+            "Mountain#11",
+            "Mountain#12",
+            "Mountain#13",
+            "Mountain#14",
+            "Mountain#15",
+            "Mountain#16",
+            "Mountain#17",
+            "Mountain#18",
+            "Mountain#19",
+            "Mountain#20",
+            "Grizzly Bears",
+            "Grizzly Bears#2",
+            "Divination",
+            "Divination#2"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "Untap",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Mountain#21",
+            "Mountain#22",
+            "Mountain#23",
+            "Mountain#24",
+            "Mountain#25",
+            "Mountain#26",
+            "Mountain#27",
+            "Mountain#28",
+            "Mountain#29",
+            "Mountain#30",
+            "Mountain#31",
+            "Mountain#32",
+            "Mountain#33",
+            "Mountain#34",
+            "Mountain#35",
+            "Mountain#36",
+            "Mountain#37",
+            "Mountain#38",
+            "Mountain#39",
+            "Mountain#40",
+            "Grizzly Bears#3",
+            "Grizzly Bears#4",
+            "Divination#3",
+            "Divination#4",
+            "Hill Giant"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "Untap",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseCompanion",
+            "offer": {
+              "entries": [
+                "Lurrus of the Dream-Den (sideboard)",
+                "No companion"
+              ],
+              "options": [
+                {
+                  "type": "InPool",
+                  "value": 0
+                },
+                null
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "Untap",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCompanion",
+          "with": {
+            "type": "InPool",
+            "value": 0
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "Untap",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "DeclareMulligan",
+            "offer": {
+              "taken": 0,
+              "bottom": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "Untap",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "Untap",
+      "player": "bob",
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "step": "Cleanup",
+      "player": "bob",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDiscard",
+          "with": [
+            "Mountain#40"
+          ]
+        }
+      }
+    }
+  ]
+}
