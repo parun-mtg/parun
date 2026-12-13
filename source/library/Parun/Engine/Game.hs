@@ -2482,8 +2482,8 @@ announcedXOf oid gs = Maybe.fromMaybe 0 (Monad.join (liveOrLastKnown Object.anno
 -- command-zone card turning face up -- the conspiracy CR 702.106c turns up
 -- (Parun.Engine.Conspiracy). The facing is written wherever the object is. The
 -- gate keeps any other road from silently restamping a face-down card in exile,
--- whose stamp names its Parun.Types.Pile. Parun.ConspiracySpec's "CR 613.7j"
--- case proves the command-zone stamp.
+-- whose stamp names its Parun.Types.Pile. The cr-613-7j scenario in
+-- data/scenarios/conspiracy/ proves the command-zone stamp.
 --
 -- CR 613.7k: the stickers on it take new timestamps right after its own.
 -- Parun.StickerSpec's "a turned-up permanent's name sticker restamps after an

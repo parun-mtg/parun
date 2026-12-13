@@ -1,0 +1,191 @@
+{
+  "description": "CR 315.2: a conspiracy begins the game face up in its owner's command zone, outside the deck",
+  "final": [
+    {
+      "Count": {
+        "card": "Sentinel Dispatch",
+        "count": 1,
+        "player": "bob",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Mountain",
+        "count": 23,
+        "player": "bob",
+        "zone": "Library"
+      }
+    },
+    {
+      "Count": {
+        "card": "Mountain",
+        "count": 7,
+        "player": "bob",
+        "zone": "Hand"
+      }
+    },
+    {
+      "Count": {
+        "card": "Sentinel Dispatch",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "game": [
+    {
+      "deck": [
+        "30 Mountain"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "30 Mountain",
+        "Conspiracies",
+        "Sentinel Dispatch"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Mountain",
+            "Mountain#2",
+            "Mountain#3",
+            "Mountain#4",
+            "Mountain#5",
+            "Mountain#6",
+            "Mountain#7",
+            "Mountain#8",
+            "Mountain#9",
+            "Mountain#10",
+            "Mountain#11",
+            "Mountain#12",
+            "Mountain#13",
+            "Mountain#14",
+            "Mountain#15",
+            "Mountain#16",
+            "Mountain#17",
+            "Mountain#18",
+            "Mountain#19",
+            "Mountain#20",
+            "Mountain#21",
+            "Mountain#22",
+            "Mountain#23",
+            "Mountain#24",
+            "Mountain#25",
+            "Mountain#26",
+            "Mountain#27",
+            "Mountain#28",
+            "Mountain#29",
+            "Mountain#30"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Mountain#31",
+            "Mountain#32",
+            "Mountain#33",
+            "Mountain#34",
+            "Mountain#35",
+            "Mountain#36",
+            "Mountain#37",
+            "Mountain#38",
+            "Mountain#39",
+            "Mountain#40",
+            "Mountain#41",
+            "Mountain#42",
+            "Mountain#43",
+            "Mountain#44",
+            "Mountain#45",
+            "Mountain#46",
+            "Mountain#47",
+            "Mountain#48",
+            "Mountain#49",
+            "Mountain#50",
+            "Mountain#51",
+            "Mountain#52",
+            "Mountain#53",
+            "Mountain#54",
+            "Mountain#55",
+            "Mountain#56",
+            "Mountain#57",
+            "Mountain#58",
+            "Mountain#59",
+            "Mountain#60"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "alice",
+            "bob"
+          ],
+          "object": "Sentinel Dispatch",
+          "of": "Seers"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Sentinel Dispatch"
+          ],
+          "of": "Zone",
+          "player": "bob",
+          "zone": "Command"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
