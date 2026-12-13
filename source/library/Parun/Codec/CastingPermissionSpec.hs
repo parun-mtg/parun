@@ -74,6 +74,11 @@ spec s = Spec.describe s "Parun.Codec.CastingPermission" $ do
       CastingPermission.codec
       (CastingPermission.CastFrom Zone.Graveyard Nothing Nothing [] Nothing Nothing (Just PlayerRelation.You))
       " {\"type\":\"CastFrom\",\"value\":{\"from\":\"Graveyard\",\"exiledInstead\":\"You\"}} "
+  Spec.it s "rejects CastFrom a graveyard, exiled instead from an opponent's graveyard" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode CastingPermission.codec =<< Common.parse (Text.pack "{\"type\":\"CastFrom\",\"value\":{\"from\":\"Graveyard\",\"exiledInstead\":\"Opponent\"}}")))
+      "expected a decode failure"
   Spec.it s "rejects CastFrom exile, exiled instead" $
     Spec.assertBool
       s

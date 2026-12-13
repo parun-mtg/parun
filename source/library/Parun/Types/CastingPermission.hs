@@ -60,9 +60,9 @@ data CastingPermission
     -- Parun.Engine.Cast keeps asking "may this be cast from the graveyard?" and
     -- never "does this have flashback?".
     --
-    -- Unprinted: another zone, or exile beside a condition, a family, a cost, an
-    -- alternative cost, counters or an exile rider. Parun.Codec.CastingPermission
-    -- refuses each.
+    -- Unprinted: another zone, exile beside a condition, a family, a cost, an
+    -- alternative cost, counters or an exile rider, or a rider's relation other
+    -- than You. Parun.Codec.CastingPermission refuses each.
     CastFrom Zone.Zone (Maybe Condition.Condition) (Maybe KeywordFamily.KeywordFamily) [CostComponent.CostComponent Keyword.Keyword] (Maybe WithCounters.WithCounters) (Maybe PermissionCost.PermissionCost) (Maybe PlayerRelation.PlayerRelation)
   | -- | CR 601.3 / 305.1: play this card from its owner's graveyard, casting
     -- it for its printed or an alternative cost (CR 118.9) or playing it as a land.
