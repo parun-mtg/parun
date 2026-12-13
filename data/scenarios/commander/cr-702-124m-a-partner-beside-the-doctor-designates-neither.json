@@ -1,0 +1,42 @@
+{
+  "description": "CR 702.124m / 702.124f: Akiri's partner ability is not doctor's companion, so Akiri beside The Fugitive Doctor designates neither",
+  "final": [
+    {
+      "Count": {
+        "card": "Akiri, Line-Slinger",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "The Fugitive Doctor",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Akiri, Line-Slinger",
+        "The Fugitive Doctor"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

@@ -92,7 +92,6 @@ import qualified Parun.Engine.FaceDown as FaceDown
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable as Interchangeable
 import qualified Parun.Engine.Projection as Projection
-import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Registry as Registry
@@ -183,13 +182,10 @@ spec s registry = Spec.describe s "Parun.Engine.Commander" $ do
   partnerTextSpec s registry
   partnerWithSpec s registry
   backgroundSpec s registry
-  doctorsCompanionSpec s registry
   commanderDamageSpec s registry
-  brawlSpec s registry
   subgameSpec s registry
   restartSpec s registry
   ninjutsuSpec s registry
-  departureSpec s registry
   colorIdentitySpec s registry
   chosenColorSpec s registry
 
@@ -767,42 +763,14 @@ partnerWithSpec s registry = Spec.describe s "Partner with" $ do
     Spec.assertEqWith s "CR 702.124f: plain partner is not this one, so Silvar beside Akiri designates neither" (commandZoneNames (board [silvar, akiri])) []
     Spec.assertEqWith s "control leg: Silvar named alone still is (CR 903.3)" (commandZoneNames (board [silvar])) [S.nameOf (Printing.card silvar)]
 
-backgroundSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+backgroundSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 backgroundSpec s registry = Spec.describe s "Choose a Background" $ do
-  -- CR 702.124k: "you may designate two cards as your commander rather than one
-  -- if one of them is this card and the other is a legendary Background
-  -- enchantment card", and CR 702.124b starts both in the command zone.
-  Spec.it s "CR 702.124k a Background is designated beside the card that chooses it" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    plains <- S.printingOf s registry "Plains"
-    wilson <- S.printingOf s registry "Wilson, Refined Grizzly"
-    raised <- S.printingOf s registry "Raised by Giants"
-    let gs = partnerBoard Nothing mountain plains 6 [wilson, raised]
-    Spec.assertEqWith s "both are in the command zone" (List.sort (commandZoneNames gs)) (List.sort [S.nameOf (Printing.card wilson), S.nameOf (Printing.card raised)])
-    Spec.assertEqWith s "and both are commanders, the enchantment as much as the creature" (fmap (\oid -> Commander.isCommander oid gs) (inCommandZone gs)) [True, True]
-    Spec.assertEqWith s "she is designated both" (fmap (List.sort . commanderPrintingsOf gs) (Map.lookup S.alice (GameState.players gs))) (Just (List.sort [wilson, raised]))
-  -- CR 702.124k's exclusion, which the rule states in BOTH directions: a card
-  -- with "choose a Background" beside anything that is not a legendary Background
-  -- enchantment card, and a legendary Background enchantment card that no "choose
-  -- a Background" commander accompanies -- including one named on its own, since
-  -- rule 702.124k's second clause admits no exception for a lone Background.
+  -- Stays in Haskell: a scenario's game start has no way to put both commanders
+  -- on the battlefield (the pair costs {4}{G} and {5}{G} with no mana from a
+  -- deck-list start), and a board's `commander` placement skips this limb; the
+  -- 10/10 and 2/2 outcomes alone are scenarios/commander/cr-702-124k-a-background-sets-its-commander-to-10-10.json
+  -- and cr-702-124k-a-background-leaves-an-undesignated-wilson-at-2-2.json.
   --
-  -- Each leg is the control board with ONE printing swapped, so nothing but the
-  -- pairing differs. Akiri is the sharpest of the three: she has a partner
-  -- ability, which CR 702.124f keeps from combining with this one.
-  Spec.it s "CR 702.124k the exclusion runs both ways" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    plains <- S.printingOf s registry "Plains"
-    wilson <- S.printingOf s registry "Wilson, Refined Grizzly"
-    raised <- S.printingOf s registry "Raised by Giants"
-    akiri <- S.printingOf s registry "Akiri, Line-Slinger"
-    shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"
-    let board = partnerBoard Nothing mountain plains 6
-    Spec.assertEqWith s "control leg: Wilson beside the Background designates both" (List.length (commandZoneNames (board [wilson, raised]))) 2
-    Spec.assertEqWith s "CR 702.124k: Wilson beside a card that is no Background designates neither" (commandZoneNames (board [wilson, shimatsu])) []
-    Spec.assertEqWith s "CR 702.124f: a partner ability is not this one, so Akiri beside the Background designates neither" (commandZoneNames (board [akiri, raised])) []
-    Spec.assertEqWith s "CR 702.124k: and a Background named alone is no commander either" (commandZoneNames (board [raised])) []
-    Spec.assertEqWith s "control leg: Wilson named alone still is (CR 903.3)" (commandZoneNames (board [wilson])) [S.nameOf (Printing.card wilson)]
   -- The designation read at gameplay level, which is what makes it more than a
   -- bookkeeping entry: Raised by Giants says "commander creatures you own have
   -- base power and toughness 10\/10 and are Giants in addition to their other
@@ -831,51 +799,6 @@ backgroundSpec s registry = Spec.describe s "Choose a Background" $ do
     Spec.assertBool s (Set.member Subtype.Type.Bear (Projection.subtypesOf designatedId designated)) "in addition to the Bear he is printed as (CR 205.1b)"
     Spec.assertEqWith s "negative leg: the same enchantment leaves an undesignated Wilson at his printed 2/2" (S.powerToughnessOf refusedId refused) (Just (2, 2))
     Spec.assertBool s (not (Set.member Subtype.Type.Giant (Projection.subtypesOf refusedId refused))) "and no Giant"
-
-doctorsCompanionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-doctorsCompanionSpec s registry = Spec.describe s "Doctor's companion" $ do
-  -- CR 702.124m: "you may designate two legendary creature cards as your
-  -- commander rather than one if one of them is this card and the other is a
-  -- legendary Time Lord Doctor creature card that has no other creature types",
-  -- and CR 702.124b starts both in the command zone.
-  Spec.it s "CR 702.124m the Doctor is designated beside their companion" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    plains <- S.printingOf s registry "Plains"
-    rose <- S.printingOf s registry "Rose Noble"
-    doctor <- S.printingOf s registry "The Fugitive Doctor"
-    let gs = partnerBoard Nothing mountain plains 6 [rose, doctor]
-    Spec.assertEqWith s "both are in the command zone" (List.sort (commandZoneNames gs)) (List.sort [S.nameOf (Printing.card rose), S.nameOf (Printing.card doctor)])
-    Spec.assertEqWith s "and both are commanders" (fmap (\oid -> Commander.isCommander oid gs) (inCommandZone gs)) [True, True]
-    Spec.assertEqWith s "she is designated both" (fmap (List.sort . commanderPrintingsOf gs) (Map.lookup S.alice (GameState.players gs))) (Just (List.sort [rose, doctor]))
-  -- Rule 702.124m names the OTHER card exactly -- "a legendary Time Lord Doctor
-  -- creature card" -- and CR 702.124f keeps this limb from combining with any
-  -- other partner ability. Each leg is the control board with ONE printing
-  -- swapped.
-  --
-  -- Rule 702.124m is one-sided where rule 702.124k is not: it forbids no Doctor
-  -- named alone, so the last two legs are the CR 903.3 designation each card
-  -- still gets by itself.
-  --
-  -- The clause this board cannot reach is "has no other creature types". Every
-  -- printed Time Lord Doctor is exactly a Time Lord Doctor -- Scryfall
-  -- t:legendary t:"time lord" t:doctor, 2026-09-08, no card with a third
-  -- creature type -- so `Commander.isTheDoctor`'s equality is a regression fence
-  -- on that clause rather than a proven path. Susan Foreman, a legendary Time
-  -- Lord that is no Doctor, is the printing that would prove the other half of
-  -- the same equality, and she is not in the pool.
-  Spec.it s "CR 702.124m the pair admits only a Doctor" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    plains <- S.printingOf s registry "Plains"
-    rose <- S.printingOf s registry "Rose Noble"
-    doctor <- S.printingOf s registry "The Fugitive Doctor"
-    akiri <- S.printingOf s registry "Akiri, Line-Slinger"
-    shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"
-    let board = partnerBoard Nothing mountain plains 6
-    Spec.assertEqWith s "control leg: Rose Noble beside the Doctor designates both" (List.length (commandZoneNames (board [rose, doctor]))) 2
-    Spec.assertEqWith s "CR 702.124m: Rose Noble beside a legendary creature that is no Time Lord Doctor designates neither" (commandZoneNames (board [rose, shimatsu])) []
-    Spec.assertEqWith s "CR 702.124f: a partner ability is not this one, so Akiri beside the Doctor designates neither" (commandZoneNames (board [akiri, doctor])) []
-    Spec.assertEqWith s "CR 903.3: the Doctor named alone is still designated, which rule 702.124m does not forbid" (commandZoneNames (board [doctor])) [S.nameOf (Printing.card doctor)]
-    Spec.assertEqWith s "and so is Rose Noble alone" (commandZoneNames (board [rose])) [S.nameOf (Printing.card rose)]
 
 -- CR 702.49d's pool: Yuriko, the Tiger's Shadow -- {1}{U}{B} Legendary Creature
 -- -- Human Ninja 1/3, "Commander ninjutsu {U}{B}" and "Whenever a Ninja you
@@ -1039,27 +962,6 @@ commanderDamageSpec s registry = Spec.describe s "CommanderDamage" $ do
         Spec.assertEqWith s "and she took all 22 life" (S.lifeOf S.alice after) (Just 18)
       _ -> Spec.assertFailure s "expected bob's and carol's commanders on the battlefield"
 
--- Alice's Brawl deck with one commander, built through Setup.createDeck like
--- commanderBoard -- CR 903.12a's option turned on before the deck is built,
--- since CR 903.12f's life total is set by Setup.createDeck.
-brawlDesignating :: Printing.Printing -> GameState.GameState
-brawlDesignating commander =
-  let brawling = Setup.gameWith GameSettings.plain {GameSettings.brawl = True} S.bothPlayers
-      deck = Deck.MkDeck {Deck.cards = Map.empty, Deck.commander = Map.singleton commander 1, Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty}
-   in S.runPure S.identityAnswer brawling (Setup.createDeck S.alice deck)
-
-brawlSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-brawlSpec s registry = Spec.describe s "Brawl" $ do
-  -- CR 903.12c adds "(b) a planeswalker card" to the three kinds CR 903.3 allows,
-  -- and that is the whole of rule 903.12c's difference from rule 903.3. The same
-  -- card and the same one-commander deck the Designation group above shows a
-  -- Commander deck cannot designate, through the same Setup.createDeck, with
-  -- GameSettings.brawl the only thing rule 903.3 reads that differs.
-  Spec.it s "CR 903.12c a legendary planeswalker IS a Brawl deck's commander" $ do
-    serra <- S.printingOf s registry "Serra the Benevolent"
-    let board = brawlDesignating serra
-    Spec.assertEqWith s "Serra is alice's commander in the command zone" (fmap (\oid -> Commander.isCommander oid board) (inCommandZone board)) [True]
-
 -- Accepts CR 903.9a's offer; everything else is the identity answerer. The
 -- default (Script.declining, via Replay.defaultAnswer) LEAVES the commander where
 -- it is, so a test that wants the return has to say so -- which is what makes the
@@ -1202,7 +1104,7 @@ subgameSpec s registry = Spec.describe s "Subgame" $ do
     Spec.assertEqWith s "both are back in the main-game command zone" (fmap (\oid -> fmap Object.owner (Game.lookupObject oid after)) (inCommandZone after)) [Just S.alice, Just S.bob]
     Spec.assertEqWith s "and neither was funnelled into a library" (length (Game.zoneMembers Zone.Library S.alice after) + length (Game.zoneMembers Zone.Library S.bob after)) 0
 
-restartSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+restartSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 restartSpec s registry = Spec.describe s "Restart" $ do
   -- CR 728.5a: "in a Commander game, a commander that has been exempted from the
   -- procedure that restarts the game won't begin the new game in the command
@@ -1252,18 +1154,6 @@ restartSpec s registry = Spec.describe s "Restart" $ do
         Spec.assertEqWith s "and it left exile to get there" (Set.member oid (GameState.exile kept)) False
       _ -> Spec.assertFailure s "fixture should give alice one commander in the command zone"
 
-  -- CR 903.6 / 702.124b: a restarted game puts EACH commander back into the
-  -- command zone, so a partner pair is two cards there and none in the library.
-  Spec.it s "CR 903.6/702.124b a restarted Commander game puts both partners into the command zone" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    plains <- S.printingOf s registry "Plains"
-    rograkh <- S.printingOf s registry "Rograkh, Son of Rohgahh"
-    akiri <- S.printingOf s registry "Akiri, Line-Slinger"
-    let gs = partnerBoard Nothing mountain plains 1 [rograkh, akiri]
-        after = S.runPure S.identityAnswer gs (Setup.restartGame S.performer Set.empty S.alice)
-    Spec.assertEqWith s "setup: both partners start in the command zone" (length (inCommandZone gs)) 2
-    Spec.assertEqWith s "CR 903.6 both are in the new game's command zone" (List.sort (fmap (\oid -> fmap S.nameOf (Game.cardOf oid after)) (inCommandZone after))) (List.sort [Just (S.printingName rograkh), Just (S.printingName akiri)])
-
 -- Her commanders AS PRINTINGS: Player.commander names card identities, so each
 -- is resolved through the object that card is now, and these assertions compare
 -- against the printings the fixture was built with.
@@ -1282,69 +1172,3 @@ commanderPrintingsOf gs pl =
             )
         )
     )
-
--- CR 903.9a with CR 702.26n: four seats, bob's commander Jedit Ojanen in his
--- graveyard. alice reanimates it with Rise from the Grave, carol phases it out
--- with Reality Ripple, and alice concedes: CR 800.4a exiles it while phased out,
--- which records no Moved (CR 702.26b). The next state-based action check still
--- offers bob the return, and declining leaves it in exile.
-departureSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-departureSpec s registry = Spec.describe s "Departure" $ do
-  Spec.it s "CR 903.9a/702.26n a phased-out commander exiled by a departure is offered the command zone" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    island <- S.printingOf s registry "Island"
-    jedit <- S.printingOf s registry "Jedit Ojanen"
-    rise <- S.printingOf s registry "Rise from the Grave"
-    ripple <- S.printingOf s registry "Reality Ripple"
-    let designated = designating [(S.bob, jedit)] S.fourPlayerGame
-        jedits gs = filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just (S.printingName jedit)) (Map.keys (GameState.objects gs))
-        zoneOfJedit gs = case jedits gs of
-          [oid] -> fmap Object.zone (Game.lookupObject oid gs)
-          _ -> Nothing
-        buried = List.foldl' (\g oid -> S.runPure S.identityAnswer g (Event.changeZone Settle.none oid Zone.Graveyard)) designated (jedits designated)
-        lands = S.landsFor island S.carol 2 (S.landsFor swamp S.alice 5 buried)
-        (riseId, g1) = S.addHandCard rise S.alice lands
-        (rippleId, g2) = S.addHandCard ripple S.carol g1
-        board =
-          g2
-            { GameState.turn =
-                (GameState.turn g2)
-                  { TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.activePlayer = S.alice,
-                    TurnRegisters.priority = Just S.alice
-                  }
-            }
-        castAt pid spell gs = case jedits gs of
-          [oid] ->
-            S.runPure
-              (aimingAt oid)
-              gs
-                { GameState.turn =
-                    (GameState.turn gs)
-                      { TurnRegisters.priority = Just pid
-                      }
-                }
-              (S.cast pid spell >> Stack.resolveTop >> pure ())
-          _ -> gs
-        risen = castAt S.alice riseId board
-        rippled = castAt S.carol rippleId risen
-        left = S.runPure S.identityAnswer rippled (Departure.leaveGame Departure.Type.Conceded S.alice)
-        accepted = S.runPure bobReturns left Engine.settleForPriority
-        declined = S.runPure S.identityAnswer left Engine.settleForPriority
-    Spec.assertEqWith s "setup: alice controls the risen Jedit" (fmap (\x -> Projection.controllerOf x risen) (Maybe.listToMaybe (jedits risen))) (Just (Just S.alice))
-    Spec.assertEqWith s "setup: carol's Ripple phased it out" (fmap (\oid -> Map.member oid (GameState.phasedOut rippled)) (Maybe.listToMaybe (jedits rippled))) (Just True)
-    Spec.assertEqWith s "setup: alice leaving exiles it" (zoneOfJedit left) (Just Zone.Exile)
-    Spec.assertEqWith s "bob is offered the command zone and takes it" (zoneOfJedit accepted) (Just Zone.Command)
-    Spec.assertEqWith s "declining leaves it in exile" (zoneOfJedit declined) (Just Zone.Exile)
-
--- CR 601.2c: every target slot takes `oid` where it may.
-aimingAt :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-aimingAt oid p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> S.preferring ((== Just oid) . Recipient.objectOf) sets
-  _ -> S.identityAnswer p
-
--- Accepts CR 903.9a's offer when it is put to bob, and only then.
-bobReturns :: Prompt.Prompt r -> r
-bobReturns p = case p of
-  Prompt.ReturnCommander _ pid _ | pid == S.bob -> CommandZoneDecision.Returns
-  _ -> S.identityAnswer p

@@ -1,0 +1,33 @@
+{
+  "description": "CR 702.124k: a legendary Background named alone is no commander",
+  "final": [
+    {
+      "Count": {
+        "card": "Raised by Giants",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Raised by Giants"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

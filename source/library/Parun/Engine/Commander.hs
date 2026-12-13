@@ -177,7 +177,7 @@ deckBuildingPartner settings printing =
 -- and no legendary Spacecraft is in the corpus (Dawnsire, Sunstar Dreadnought and
 -- U.S.S. Enterprise-D, Galaxy-Class are what would prove them), so no test tells
 -- either from the rule's absence. Clause (a), rule 903.3a and rule 903.12c are
--- each proved by a Parun.CommanderSpec case.
+-- each proved by a Parun.CommanderSpec case or a data/scenarios/commander scenario.
 soleCommander :: GameSettings.GameSettings -> Printing.Printing -> Bool
 soleCommander settings printing =
   legendary printing
@@ -646,8 +646,8 @@ taxCandidates pid oid gs cost =
 -- GameEvent.ArrivedUnseen too: CR 702.26n's exile of a phased-out commander
 -- records no Moved (CR 702.26b), but the card arriving in exile is a new,
 -- phased-in object (CR 400.7) that CR 903.9a asks about all the same.
--- Parun.CommanderSpec's "CR 903.9a/702.26n a phased-out commander exiled by a
--- departure is offered the command zone" is the proof.
+-- data/scenarios/commander/cr-903-9a-a-phased-out-commander-exiled-by-a-departure-is-offered-the-command-zone.json
+-- is the proof.
 --
 -- Takes the unscanned events rather than reading them off the state, which is
 -- what keeps this module free of Parun.Engine.Event.Core: rule 903.9b's half is called

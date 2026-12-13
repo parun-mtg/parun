@@ -1,0 +1,42 @@
+{
+  "description": "CR 702.124m / 702.124b: a Commander section naming Rose Noble and The Fugitive Doctor designates both, and both start in the command zone",
+  "final": [
+    {
+      "Count": {
+        "card": "Rose Noble",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "The Fugitive Doctor",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Rose Noble",
+        "The Fugitive Doctor"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}
