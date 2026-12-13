@@ -83,7 +83,9 @@
                       },
                       {
                         "type": "Note",
-                        "value": "ManaSpent"
+                        "value": {
+                          "type": "ManaSpent"
+                        }
                       }
                     ]
                   }

@@ -884,9 +884,9 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           (Just [pid], Just src) -> toInteger <$> (Game.choiceWithLastKnown Chosen.NumberBy (Count.readerAcquisition context src gs) src gs >>= Map.lookup pid)
           _ -> Nothing
         -- CR 607.2e: the source's note, Nothing where none was noted (CR
-        -- 607.5a), which a comparison reads as False.
-        Quantity.NotedLifeTotal -> case Filter.source context >>= (\x -> Map.lookup x (GameState.notes gs)) of
-          Just (Noted.NotedLifeTotal life) -> Just life
+        -- 607.5a), which a comparison reads as False and a life gain as none.
+        Quantity.NotedNumber -> case Filter.source context >>= (\x -> Map.lookup x (GameState.notes gs)) of
+          Just (Noted.NotedNumber n) -> Just n
           _ -> Nothing
         -- CR 702.191a's amount, the arm above's read one field over and a COUNT
         -- rather than a 0/1: rule 702.191a's "the amount of mana spent to cast that
@@ -2052,7 +2052,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.TagWasSpentOfOwnColor {} -> False
   Quantity.ChosenColorsItIs -> False
   Quantity.ChosenNumber _ -> False
-  Quantity.NotedLifeTotal -> False
+  Quantity.NotedNumber -> False
   Quantity.ManaSpent _ -> False
   Quantity.WasToken -> False
   Quantity.WasAttacking -> False

@@ -247,8 +247,8 @@ data Quantity
     ChosenColorsItIs
   | -- | CR 607.2d / 607.2g: the number last chosen for the source, or the life paid as it entered or with it, undefined (CR 607.5a) being 0 (CR 107.2). Read off Filter.Context.sourceChosenNumber (Shapeshifter, Phyrexian Processor, Maralen of the Mornsong Avatar); with a reference, CR 608.2d's number the one player it names last chose for the source (Object.chosenNumberBy; Menacing Ogre).
     ChosenNumber (Maybe PlayerRef.PlayerRef)
-  | -- | CR 607.2e: the life total last noted for the source (Noted.NotedLifeTotal), undefined (CR 607.5a) answering nothing (Sigarda's Splendor).
-    NotedLifeTotal
+  | -- | CR 607.2e: the number last noted for the source (Noted.NotedNumber), undefined (CR 607.5a) answering nothing (Sigarda's Splendor, Soulgorger Orgg).
+    NotedNumber
   | -- | CR 601.2h \/ 702.191a: how many mana were spent to pay for the object this
     -- quantity is evaluated against -- rule 702.191a's "the amount of mana spent
     -- to cast that spell".

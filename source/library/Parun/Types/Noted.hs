@@ -10,6 +10,6 @@ import qualified Parun.Types.ManaType as ManaType
 data Noted
   = -- | NoteKind.ManaSpent's run of mana (Ice Cauldron).
     NotedMana (Seq.Seq ManaType.ManaType)
-  | -- | NoteKind.LifeTotal's life total (Sigarda's Splendor).
-    NotedLifeTotal Integer
+  | -- | NoteKind.Number's number (Sigarda's Splendor, Soulgorger Orgg).
+    NotedNumber Integer
   deriving (Eq, Ord, Show)

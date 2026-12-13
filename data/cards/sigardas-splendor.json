@@ -36,7 +36,16 @@
                 "value": [
                   {
                     "type": "Note",
-                    "value": "LifeTotal"
+                    "value": {
+                      "type": "Number",
+                      "value": {
+                        "type": "LifeTotal",
+                        "value": {
+                          "type": "Relative",
+                          "value": "You"
+                        }
+                      }
+                    }
                   }
                 ]
               }
@@ -79,7 +88,7 @@
                           }
                         },
                         "threshold": {
-                          "type": "NotedLifeTotal"
+                          "type": "NotedNumber"
                         }
                       }
                     },
@@ -103,7 +112,16 @@
                     "effects": [
                       {
                         "type": "Note",
-                        "value": "LifeTotal"
+                        "value": {
+                          "type": "Number",
+                          "value": {
+                            "type": "LifeTotal",
+                            "value": {
+                              "type": "Relative",
+                              "value": "You"
+                            }
+                          }
+                        }
                       }
                     ]
                   }
