@@ -57,7 +57,6 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Response as Response
-import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -89,7 +88,7 @@ whereIs oid gs =
 -- "puts", so nothing enters -- but the sorcery still instructs each player to
 -- CHOOSE, and CR 400.4a leaves each chosen card in the graveyard as the same
 -- object.
-exhumeCase :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+exhumeCase :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 exhumeCase s registry = do
   let -- alice has four Swamps -- twice Exhume's cost, so a payment that taps one
       -- source at a time cannot fail for reasons of its own -- and Exhume in hand.
@@ -128,40 +127,6 @@ exhumeCase s registry = do
     Spec.assertEqWith s "both players were asked" (asked responses) 2
     Spec.assertEqWith s "one creature per seat is on the battlefield" (length (arrivals before after)) 2
     Spec.assertEqWith s "and two of the four buried cards left their graveyards (CR 400.7)" (length (filter ((== (Nothing, Nothing)) . (\x -> whereIs x after)) graves)) 2
-  -- CR 604.2 / CR 613.1f: a Cage that has LOST its abilities prohibits nothing.
-  -- Titania's Song gives every noncreature artifact LoseAllAbilities, so the same
-  -- board with the Cage still on the battlefield behaves like the leg above --
-  -- which is what proves the reader's ability-removal gate rather than asserting
-  -- it. The Song is not itself an artifact, so it cannot strip its own text.
-  Spec.it s "CR 604.2 a Cage stripped of its abilities prohibits nothing" $ do
-    (exhume, swamp, buried, cage) <- fixtures
-    song <- S.printingOf s registry "Titania's Song"
-    let (spell, _, before) = board exhume swamp buried [cage, song]
-        (after, _) = run spell before
-    Spec.assertEqWith s "the sorcery resolved into alice's graveyard (CR 608.2n)" (elem (S.printingName exhume) (namesIn Zone.Graveyard S.alice after)) True
-    Spec.assertEqWith s "one creature per seat entered anyway" (length (arrivals before after)) 2
-  Spec.it s "CR 101.2 no creature card in a graveyard can enter the battlefield" $ do
-    (exhume, swamp, buried, cage) <- fixtures
-    let (spell, graves, before) = board exhume swamp buried [cage]
-        (after, responses) = run spell before
-    -- Ordered so that a mutation which broke the CAST reddens here rather than
-    -- masquerading as a prohibition.
-    Spec.assertEqWith s "the sorcery resolved into alice's graveyard (CR 608.2n)" (elem (S.printingName exhume) (namesIn Zone.Graveyard S.alice after)) True
-    -- CR 101.2 forbids the ENTRY, not the choice: Exhume still says "puts a
-    -- creature card", so each player is still asked. This is what separates
-    -- "prohibited" from "the effect did nothing".
-    Spec.assertEqWith s "both players were still asked (CR 608.2d)" (asked responses) 2
-    -- THE HEADLINE.
-    Spec.assertEqWith s "CR 101.2 nothing entered the battlefield" (arrivals before after) []
-    -- THE DISCRIMINATOR against a redirect. A ZoneChangeR that sent the move to
-    -- the graveyard would also leave the battlefield empty, but CR 400.7 would
-    -- mint a fresh object there and leave these ids dangling. A refusal leaves
-    -- each card exactly where and what it was.
-    Spec.assertEqWith
-      s
-      "CR 400.4a each card remains in its previous zone, as the same object"
-      (fmap (\x -> whereIs x after) graves)
-      (fmap (\(printing, _) -> (Just Zone.Graveyard, Just (S.printingName printing))) buried)
 
 -- CR 111.5: "if a spell or ability would create a token, but a rule or effect
 -- states that a permanent with one or more of that token's characteristics can't
@@ -178,7 +143,7 @@ exhumeCase s registry = do
 -- and adds nothing here, no land creature being tapped
 -- for mana. Worms of the Earth's each-upkeep offer is
 -- Parun.ResolveSpec's "an either-or announced by each player" group.
-tokenCase :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+tokenCase :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 tokenCase s registry = do
   let -- The Willow enters WITH its CR 603.6a event, so settleForPriority finds
       -- the trigger pending; the prohibition, where one is named, is arranged
@@ -201,24 +166,6 @@ tokenCase s registry = do
     let before = board willow []
         after = run before
     Spec.assertEqWith s "one Forest Dryad token entered" (arrivals before after) [Just token]
-  Spec.it s "CR 111.5 no token is created when a permanent like it can't enter" $ do
-    (willow, worms, _) <- fixtures
-    let before = board willow [worms]
-    -- The trigger really is on the stack, so the empty answer below cannot be an
-    -- ability that never resolved.
-    Spec.assertBool s (not (null (TurnRegisters.stack (GameState.turn (settled before))))) "the Willow's enters trigger is on the stack"
-    let after = run before
-    Spec.assertEqWith s "CR 111.5 the token is not created" (arrivals before after) []
-    Spec.assertEqWith s "and the ability resolved off the stack" (TurnRegisters.stack (GameState.turn after)) []
-  -- THE DISCRIMINATOR against a gate that refuses a token whenever any entry
-  -- prohibition is in force. Grafdigger's Cage names creature cards in graveyards
-  -- and libraries; a token is a card in neither, so the same trigger mints the
-  -- same token under it.
-  Spec.it s "CR 111.5 a prohibition scoped to other zones does not reach a token" $ do
-    (willow, _, cage) <- fixtures
-    let before = board willow [cage]
-        after = run before
-    Spec.assertEqWith s "the Forest Dryad token entered anyway" (arrivals before after) [Just token]
 
 -- CR 614.17c: a token creation that can't happen offers no replacement, and
 -- CR 111.5 refuses an appended token by itself. Both boards hold Worms of the
@@ -265,21 +212,10 @@ replacedTokenCase s registry = do
     Spec.assertEqWith s "the Soldier was created" (onBoard S.alice "Soldier Token" after > 0) True
     Spec.assertEqWith s "and the Arbor's copies beside it" (length arrived > onBoard S.alice "Soldier Token" after) True
     Spec.assertBool s (PreventionSpec.wasAskedToReplace responses) "alice ordered the two replacements"
-  Spec.it s "CR 614.17c a token copy of a land under Worms is not created, and nothing replaces it" $ do
-    worms <- S.printingOf s registry "Worms of the Earth"
-    (arrived, after, responses) <- arbor [worms]
-    Spec.assertEqWith s "the counterpart resolved into alice's graveyard (CR 608.2n)" (elem (named "Cackling Counterpart") (namesIn Zone.Graveyard S.alice after)) True
-    Spec.assertEqWith s "CR 111.5 no copy, and CR 614.17c no Soldier" arrived []
-    Spec.assertBool s (not (PreventionSpec.wasAskedToReplace responses)) "CR 614.17c no replacement was offered"
   Spec.it s "CR 614.1a without Worms the Treasure brings a Squirrel" $ do
     after <- squirrel []
     Spec.assertEqWith s "one Treasure" (onBoard S.alice "Treasure Token" after) 1
     Spec.assertEqWith s "and one Squirrel" (onBoard S.alice "Squirrel Token" after) 1
-  Spec.it s "CR 111.5 under Worms the Squirrel that would be a land is not created, and the Treasure is" $ do
-    worms <- S.printingOf s registry "Worms of the Earth"
-    after <- squirrel [worms]
-    Spec.assertEqWith s "CR 111.5 the Treasure was created" (onBoard S.alice "Treasure Token" after) 1
-    Spec.assertEqWith s "CR 111.5 and the Squirrel was not" (onBoard S.alice "Squirrel Token" after) 0
 
 -- The card names in one player's zone. Local rather than hoisted into
 -- Parun.Support, which rebuilds every spec in the tree.

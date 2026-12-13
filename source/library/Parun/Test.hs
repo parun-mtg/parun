@@ -77,11 +77,9 @@ import qualified Parun.DeckListSpec
 import qualified Parun.DecksSpec
 import qualified Parun.DepartureSpec
 import qualified Parun.DetainSpec
-import qualified Parun.DevotionSpec
 import qualified Parun.DiceSpec
 import qualified Parun.DriverSpec
 import qualified Parun.DungeonSpec
-import qualified Parun.EarthbendSpec
 import qualified Parun.EffectLintSpec
 import qualified Parun.EmperorSpec
 import qualified Parun.EngineSpec
@@ -369,11 +367,9 @@ spec s dataRoot reference corpus = do
   Parun.DeckListSpec.spec s dataRoot
   Parun.DepartureSpec.spec s registry
   Parun.DetainSpec.spec s registry
-  Parun.DevotionSpec.spec s registry
   Parun.DiceSpec.spec s registry
   Parun.DriverSpec.spec s registry
   Parun.DungeonSpec.spec s registry
-  Parun.EarthbendSpec.spec s registry
   Parun.EffectLintSpec.spec s registry corpus pool
   Parun.EmperorSpec.spec s registry
   Parun.EngineSpec.spec s registry

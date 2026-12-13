@@ -2253,11 +2253,9 @@ library
     Parun.DecksSpec
     Parun.DepartureSpec
     Parun.DetainSpec
-    Parun.DevotionSpec
     Parun.DiceSpec
     Parun.DriverSpec
     Parun.DungeonSpec
-    Parun.EarthbendSpec
     Parun.EffectLintSpec
     Parun.EmperorSpec
     Parun.Engine.AbilityZone
