@@ -96,7 +96,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.3 / 607.2e: a Soulgorger Orgg bounced before its enters trigger resolves gains nothing, and the trigger still makes you lose all but 1 life",
+  "description": "CR 603.3 / 607.1: a Soulgorger Orgg bounced before its enters trigger resolves gains nothing, and the trigger still makes you lose all but 1 life",
   "note": "The leaves trigger resolves first with nothing noted, so alice stays at 17, then the enters trigger takes her to 1.",
   "timeline": [
     {

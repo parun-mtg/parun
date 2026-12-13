@@ -751,7 +751,7 @@ data Effect card ability
     -- hand, then draw that many -- "that many" being the hand size before the
     -- exile, which is why it is one opcode.
     ExileHandThenDraw
-  | -- | CR 607.2e: note this for the source, replacing any earlier note (GameState.notes).
+  | -- | CR 607.1 / 607.2e: record this for the source's linked ability to read (GameState.notes).
     Note NoteKind.NoteKind
   | -- | Give each recipient one additional counter of a kind it already has
     -- (CR 122.1): 'Nothing' is CR 701.34a's proliferate, every kind, the

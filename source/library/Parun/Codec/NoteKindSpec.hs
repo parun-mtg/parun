@@ -23,6 +23,12 @@ spec s = Spec.describe s "Parun.Codec.NoteKind" $ do
     Common.assertCodec
       s
       NoteKind.codec
-      (NoteKind.Number (Quantity.LifeTotal (PlayerRef.Relative PlayerRelation.You)))
-      " {\"type\":\"Number\",\"value\":{\"type\":\"LifeTotal\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
+      (NoteKind.Number (Quantity.LifeTotal (PlayerRef.Relative PlayerRelation.You)) Nothing)
+      " {\"type\":\"Number\",\"value\":{\"quantity\":{\"type\":\"LifeTotal\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}}} "
+  Spec.it s "Number for a player" $
+    Common.assertCodec
+      s
+      NoteKind.codec
+      (NoteKind.Number (Quantity.Literal 19) (Just (PlayerRef.Relative PlayerRelation.You)))
+      " {\"type\":\"Number\",\"value\":{\"for\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":19}}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s NoteKind.codec

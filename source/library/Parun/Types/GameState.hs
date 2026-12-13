@@ -145,9 +145,10 @@ data GameState = MkGameState
     -- (EntryRiders.noted). Keyed by id, so neither CR 400.7's new object nor a
     -- copy of the object knows it.
     notedCards :: Map.Map ObjectId.ObjectId PrintingId.PrintingId,
-    -- | CR 607.2e: what an ability last noted for each object (Effect.Note),
-    -- the last note replacing the one before. Keyed by id, so CR 400.7's new
-    -- object knows none (Ice Cauldron, Sigarda's Splendor).
+    -- | CR 607.1 / 607.2e: what a linked ability recorded for each object
+    -- (Effect.Note), a note replacing the one before and a tally adding to it.
+    -- Keyed by id, so CR 400.7's new object knows none (Ice Cauldron,
+    -- Sigarda's Splendor, Soulgorger Orgg).
     notes :: Map.Map ObjectId.ObjectId Noted.Noted,
     -- | CR 801.16: for each player, nextTimestamp as a triggered ability of
     -- theirs, or one an effect of theirs made trigger, was last put on the

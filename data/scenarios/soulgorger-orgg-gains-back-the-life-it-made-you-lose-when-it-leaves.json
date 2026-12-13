@@ -96,7 +96,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 607.2e: Soulgorger Orgg's leaves trigger gains the 16 life its enters trigger lost, not the life total it left",
+  "description": "CR 607.1: Soulgorger Orgg's leaves trigger gains the 16 life its enters trigger lost, not the life total it left",
   "note": "alice goes 17 to 1, gains 5 to 6, and bouncing the Orgg gains the noted 16 to 22; reading the life total again or restoring 17 would give neither.",
   "timeline": [
     {

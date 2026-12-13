@@ -501,7 +501,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.TagWasSpentOfOwnColor {} -> False
   Quantity.Type.ChosenColorsItIs -> False
   Quantity.Type.ChosenNumber _ -> False
-  Quantity.Type.NotedNumber -> False
+  Quantity.Type.NotedNumber _ -> False
   Quantity.Type.ManaSpent _ -> False
   Quantity.Type.WasToken -> False
   Quantity.Type.WasAttacking -> False

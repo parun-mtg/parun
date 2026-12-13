@@ -82,8 +82,14 @@
                         "value": {
                           "type": "Number",
                           "value": {
-                            "type": "InSlot",
-                            "value": "lost"
+                            "for": {
+                              "type": "Relative",
+                              "value": "You"
+                            },
+                            "quantity": {
+                              "type": "InSlot",
+                              "value": "lost"
+                            }
                           }
                         }
                       }
@@ -113,7 +119,11 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "NotedNumber"
+                            "type": "NotedNumber",
+                            "value": {
+                              "type": "Relative",
+                              "value": "You"
+                            }
                           }
                         }
                       }
