@@ -12,7 +12,7 @@ issue; an expressible card not yet in the pool is a plain card add.
 | Card | What it stresses | Status |
 |---|---|---|
 | Opalescence + Humility | Layer 4 animating a layer 6 ability remover; timestamp order within layer 7b (CR 613.6, 613.7, 613.8a) | Proven: `ProjectionSpec` "CR 613.7 Humility + Opalescence" cases |
-| Blood Moon | Setting a basic land type strips abilities; dependency overrides timestamps (CR 305.7, 613.8) | Proven: `ProjectionSpec` Urborg and Life and Limb cases, `ManaSpec` |
+| Blood Moon | Setting a basic land type strips abilities; dependency overrides timestamps (CR 305.7, 613.8) | Proven: `data/scenarios/projection/` Urborg, Ashaya and Life and Limb scenarios, `ManaSpec` |
 | Dryad Arbor | One object that is a land and a creature; played, never cast (CR 305.9, 302.6) | Proven: `CastPermissionSpec`, `data/scenarios/mana/` Humility scenario |
 | Painter's Servant | A battlefield static that colours cards in every zone, hidden ones included (CR 611.3a, 613.1e) | Proven: spells and emblems proven in `ColorSpec`; hand, graveyard and exile by `data/scenarios/color/`'s CR 613.1e Endurance, Revive and Culmination of Studies scenarios, library by `data/scenarios/cast-permission/`'s Mystic Forge one |
 | Vesuvan Doppelganger | Copy with an exception and a self-reproducing added ability (CR 707.9a, 707.9c) | Proven: `CopySpec` "CR 707.9c" cases; forgetting linked choices on re-copy by `data/scenarios/copy/`'s CR 607.5 and 607.5a scenarios |

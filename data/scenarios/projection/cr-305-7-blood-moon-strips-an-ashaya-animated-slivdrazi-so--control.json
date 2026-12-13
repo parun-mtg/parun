@@ -1,0 +1,59 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Slivdrazi Monstrosity",
+            "label": "sliv",
+            "ready": true
+          },
+          {
+            "card": "Culling Drone",
+            "label": "token",
+            "ready": true,
+            "token": true
+          },
+          {
+            "card": "Ashaya, Soul of the Wild",
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 1
+              }
+            ],
+            "label": "ashaya",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.8b without Blood Moon the Eldrazi token is a Sliver under Slivdrazi Monstrosity",
+  "note": "Control: the same board without Blood Moon.",
+  "timeline": [
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$token",
+          "subtypes": [
+            "Eldrazi",
+            "Drone",
+            "Sliver"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

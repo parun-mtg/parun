@@ -1,0 +1,173 @@
+{
+ "description": "CR 205.1a Song of the Dryads REPLACES the enchanted creature's card type and gives it a Forest's mana ability",
+ "note": "Land replaces Creature rather than joining it, so the Goblin Warrior types go with the Creature type (CR 205.1a); the granted Forest type stays because it corresponds to the Land type the same effect gave (CR 205.3d), and CR 305.6 gives the Piker {T}: Add {G}. alice has only a Mountain besides the Forests that pay for the Aura, so the green is the Piker's.",
+ "board": {
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Forest",
+      "label": "f1",
+      "ready": true
+     },
+     {
+      "card": "Forest",
+      "label": "f2",
+      "ready": true
+     },
+     {
+      "card": "Forest",
+      "label": "f3",
+      "ready": true
+     },
+     {
+      "card": "Goblin Piker",
+      "label": "piker",
+      "ready": true
+     }
+    ],
+    "hand": [
+     {
+      "card": "Song of the Dryads",
+      "label": "song"
+     }
+    ]
+   },
+   {
+    "name": "bob"
+   }
+  ],
+  "active": "alice",
+  "step": "PrecombatMain"
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Types": {
+     "object": "$piker",
+     "types": [
+      "Creature"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Subtypes": {
+     "object": "$piker",
+     "subtypes": [
+      "Goblin",
+      "Warrior"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$song",
+     "targets": [
+      "$piker"
+     ],
+     "mana": [
+      "$f1",
+      "$f2",
+      "$f3"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Types": {
+     "object": "$piker",
+     "types": [
+      "Land"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Subtypes": {
+     "object": "$piker",
+     "subtypes": [
+      "Forest"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Colors",
+     "object": "$piker",
+     "is": []
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Take": {
+     "action": "ActivateManaAbility $piker"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "ManaPool",
+     "player": "alice",
+     "is": [
+      {
+       "manaType": {
+        "type": "Colored",
+        "value": "Green"
+       },
+       "tags": [
+        {
+         "CardType": "Land"
+        }
+       ],
+       "retention": "Ordinary",
+       "restriction": null,
+       "rider": null,
+       "sourceChoices": null
+      }
+     ]
+    }
+   }
+  }
+ ]
+}
