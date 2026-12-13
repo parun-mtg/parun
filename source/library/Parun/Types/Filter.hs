@@ -343,7 +343,8 @@ data Filter keyword
     -- permanents matching the filter, outright (Disorder's "each player who
     -- controls a white creature") or beyond the perspective player's count (CR
     -- 109.5; Oreskos Explorer's "more lands than you", Surveyor's Scope's "at
-    -- least two more"). Answered by rewriting at
+    -- least two more") or each other player's (Thoughtbound Primoc's "more
+    -- Wizards than each other player"). Answered by rewriting at
     -- Parun.Engine.Count.bakePerspective, and vacuously False where no player
     -- filter is baked.
     Controls ControlMargin.ControlMargin (Filter keyword)
