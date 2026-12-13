@@ -49,6 +49,7 @@ import qualified Parun.Codec.IgnoredAbility as IgnoredAbility
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.LastKnown as LastKnown
 import qualified Parun.Codec.Limits as Limits
+import qualified Parun.Codec.LoggedEvent as LoggedEvent
 import qualified Parun.Codec.Mana as Mana
 import qualified Parun.Codec.Noted as Noted
 import qualified Parun.Codec.Object as Object
@@ -246,6 +247,7 @@ codec resolve = Fields.object $ do
   damagePreventedBy <- Fields.defaulted "damagePreventedBy" Map.empty (Common.naturalMap ObjectId.codec Common.natural) GameState.damagePreventedBy
   expiredLastTurns <- Fields.defaulted "expiredLastTurns" Set.empty (Common.set PlayerId.codec) (History.expiredLastTurns . GameState.history)
   resolvedNames <- Fields.defaulted "resolvedNames" Map.empty (Common.naturalMap PlayerId.codec (Common.set CardName.codec)) (History.resolvedNames . GameState.history)
+  restartedLastTurn <- Fields.defaulted "restartedLastTurn" Seq.empty (Common.seq LoggedEvent.codec) (History.restartedLastTurn . GameState.history)
   movedUntil <- Fields.defaulted "movedUntil" Map.empty (Common.naturalMap ObjectId.codec ReturnWatch.codec) GameState.movedUntil
   haunting <- Fields.defaulted "haunting" Map.empty (Common.naturalMap ObjectId.codec ObjectId.codec) GameState.haunting
   encoded <- Fields.defaulted "encoded" Map.empty (Common.naturalMap ObjectId.codec ObjectId.codec) GameState.encoded
@@ -407,7 +409,8 @@ codec resolve = Fields.object $ do
             { History.triggeredThisGame = triggeredThisGame,
               History.pastTurns = pastTurns,
               History.expiredLastTurns = expiredLastTurns,
-              History.resolvedNames = resolvedNames
+              History.resolvedNames = resolvedNames,
+              History.restartedLastTurn = restartedLastTurn
             },
         GameState.pendingControl = pendingControl,
         GameState.control = control,

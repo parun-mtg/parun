@@ -55,6 +55,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GraveyardOrder as GraveyardOrder
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.HandActionPerformer as HandActionPerformer
+import qualified Parun.Types.History as History
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Limits as Limits
@@ -1252,8 +1253,8 @@ resetPlayers settings seats lifeModifier players =
 restartGame :: HandActionPerformer.HandActionPerformer -> Set.Set ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 restartGame perform exempt starter = do
   -- CR 728.1 / 104.1: the restarted game ends, so CR 708.9's end-of-game reveal
-  -- is owed. A regression fence: the new game's log starts empty below, so no
-  -- reader sees it.
+  -- is owed. The new game's log starts empty below, so the ended turn's log,
+  -- these reveals included, is kept for the seats as History.restartedLastTurn.
   State.modify' Event.endOfGameReveals
   State.modify' $ \gs ->
     -- CR 728.1: the rebuilt seating order is the players who were still in the
@@ -1283,7 +1284,8 @@ restartGame perform exempt starter = do
             -- game is still using. startGameFromCards numbers the new game.
             (blankGame (GameState.match gs) order first)
         )
-          { -- CR 728.2: every card, startGameFromCards funnels them into the
+          { GameState.history = Game.blankHistory {History.restartedLastTurn = Turn.eventsThisTurn gs},
+            -- CR 728.2: every card, startGameFromCards funnels them into the
             -- new libraries from here.
             GameState.objects = GameState.objects gs,
             GameState.library = GameState.library gs,
