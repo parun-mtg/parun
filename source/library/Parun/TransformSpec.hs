@@ -1366,9 +1366,9 @@ moreThanMeetsTheEyeSpec s registry = Spec.describe s "MoreThanMeetsTheEye" $ do
   -- rule 702.162a's the only one the spell could take, so the converted face is
   -- still on offer and still costs {1}{W}; an offer that DOES state one --
   -- "without paying its mana cost" -- takes the spell's single alternative, so CR
-  -- 712.8's default front face is the whole answer. Parun.InvestigateSpec's "CR
-  -- 118.9a a free offer does not also offer the converted face" plays the second
-  -- of those out of a printed card, Wild Evocation.
+  -- 712.8's default front face is the whole answer. the scenario
+  -- data/scenarios/investigate/cr-118-9a-a-free-offer-does-not-also-offer-the-converted-face.json
+  -- plays the second of those out of a printed card, Wild Evocation.
   --
   -- ONE board and one field apart, CastOffer.withoutPayingManaCost: same seat,
   -- same card, same three Plains, same answerer asking for the back face.

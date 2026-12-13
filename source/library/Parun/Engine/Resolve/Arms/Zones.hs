@@ -1757,7 +1757,9 @@ reveal resolving source controller legal chosen (Reveal.MkReveal ref mSlot revea
       -- card of their library". A card picked "from among them" is shown by
       -- the resolving controller, who carries the instruction out.
       --
-      -- Parun.InvestigateSpec's LibraryReveal group proves both readings.
+      -- The scenarios data/scenarios/aven-windreader-reveals-the-top-card-of-target-players-library.json
+      -- and data/scenarios/prophecy-reveals-an-opponents-top-land-gains-one-and-draws-at-the-next-upkeep.json
+      -- prove both readings.
       stated = foldMap (Slots.playerRefPlayers legal resolving source controller gs) revealer
       shower oid = case (stated, ref, Game.lookupObject oid gs) of
         (pid : _, _, _) -> pid
