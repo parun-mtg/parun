@@ -365,6 +365,7 @@ chosen naming view o =
         PlayerChoice.ChosenPlayer -> (seat p, "Chosen player: " <> seat p)
         PlayerChoice.Promised _ _ -> ("Gift: " <> seat p, "Gift promised to " <> seat p <> " (CR 702.174a)")
         PlayerChoice.SecretChooser -> ("Chosen secretly", seat p <> " chose secretly")
+        PlayerChoice.Targeted _ _ -> (seat p, "Targeted player: " <> seat p)
    in ListUtils.nubOrd $
         each ObjectView.chosenSubtype (\ts -> let w = joined (fmap typeWord (NonEmpty.toList ts)) in [(w, "Chosen type: " <> w)])
           <> each

@@ -337,6 +337,10 @@ namedUncut given gs ref =
         -- record, not a characteristic (CR 707.2) -- through CR 608.2h's
         -- look-back. Parun.CastSpec's Scrapshooter killed in response still has
         -- the promised opponent draw.
+        -- CR 607.1: Targeted is read off the stack, not the record.
+        PlayerRef.ChosenPlayerOfBound slot (PlayerChoice.Targeted ability target) -> do
+          oid <- slotObject given slot
+          Monad.mfilter (not . null) (Just (Game.targetedBy ability target (acquisitionOf given oid) oid gs))
         PlayerRef.ChosenPlayerOfBound slot choice -> fmap pure (slotObject given slot >>= \oid -> Game.choiceWithLastKnown Chosen.Players (acquisitionOf given oid) oid gs >>= Map.lookup choice)
         -- CR 508.6: the players controlling a creature attacking the player a
         -- slot names, narrowed by the printed relation -- Curse of Vitality's

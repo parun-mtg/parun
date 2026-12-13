@@ -743,6 +743,7 @@ settlePromises oid gs = case Game.lookupObject oid gs of
           PlayerChoice.Promised g _ -> g == something
           PlayerChoice.ChosenPlayer -> False
           PlayerChoice.SecretChooser -> False
+          PlayerChoice.Targeted {} -> False
         (paid', promises') = List.foldl' settle (Object.paidCosts obj, promises) gifts
         settledObject = obj {Object.paidCosts = paid'}
      in if null gifts then gs else Game.recordChoice Chosen.Players acquisition (const (Just promises')) oid (gs {GameState.objects = Map.insert oid settledObject (GameState.objects gs)})

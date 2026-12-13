@@ -64,6 +64,11 @@ import qualified Parun.Engine.Resolve.Slots as Resolve
 import qualified Parun.Engine.RuleAbilities as RuleAbilities.Engine
 import qualified Parun.Engine.Target as Target
 import qualified Parun.FilterPositionLintSpec as FilterPositionLintSpec
+import qualified Parun.Json.Array as Json.Array
+import qualified Parun.Json.Object as Json.Object
+import qualified Parun.Json.Pair as Pair
+import qualified Parun.Json.String as Json.String
+import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
@@ -1107,6 +1112,9 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- It must name an ACTIVATED ability, the one carrier
   -- Parun.Engine.Resolve.Slots.resolvingAbilityName files a name for.
   --
+  -- PlayerChoice.Targeted is another (namedTargetedReferences), and must name
+  -- a TRIGGERED ability: Soul Scourge's "that player".
+  --
   -- ActivationCriteria.whichAbility is the fourth (namedActivationCriteria),
   -- and must name an ACTIVATED ability too: a CR 601.2f cost reduction or a CR
   -- 602.2 count naming anything else finds nothing. A GRANTED cost reduction
@@ -1142,6 +1150,26 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "each position's own name is accepted and a dangling one rejected"
       (fmap verdict positions)
       (fmap (\(label, _) -> (label, False, True)) positions)
+  -- The Targeted reader on Laquatus's Champion: its printed name is accepted,
+  -- and rejected once the reader names nobody, the enters ability is unnamed,
+  -- or the name moves to the activated regeneration, which
+  -- Parun.Engine.Game.targetedBy never reads.
+  Spec.it s "CR 607.1 a Targeted player names a triggered ability its face declares" $ do
+    champion <- S.printingOf s registry "Laquatus's Champion"
+    let face = S.combinedFace champion
+        drain = AbilityName.MkAbilityName (Text.pack "drain")
+        renamed n t = t {TriggeredAbility.name = fmap (const n) (TriggeredAbility.name t)}
+        unnamed = face {Face.triggeredAbilities = fmap (\t -> t {TriggeredAbility.name = Nothing}) (Face.triggeredAbilities face)}
+        verdict f = abilityNameOffends (CardSpec.survey f)
+    Spec.assertEqWith
+      s
+      "the printed reader is accepted and each doctored one rejected"
+      ( verdict face,
+        verdict face {Face.triggeredAbilities = fmap (renamed (AbilityName.MkAbilityName (Text.pack "nobody"))) (Face.triggeredAbilities face)},
+        verdict unnamed,
+        verdict unnamed {Face.activatedAbilities = fmap (\a -> a {ActivatedAbility.name = Just drain}) (Face.activatedAbilities face)}
+      )
+      (False, True, True, True)
   -- See manaExileLinkOffends. When a printed card trips this, its PR links a
   -- mana ability's cost exiles, proves it on that card and deletes the lint.
   Spec.it s "CR 607.2a no card writes a mana ability whose cost exiles cards beside a reader of their pile" $ do
@@ -2930,7 +2958,8 @@ abilityNameOffends surveyed =
       removed = namedRemovals surveyed
       declared = Set.union (declaredAbilityNames face) (declaredIgnorableAbilityNames face)
       activatedOnly = Set.union (namedExileReferences surveyed) (namedActivationCriteria face)
-      readNames = Set.unions [removed, activatedOnly, ignoredAbilityNames face, namedGrantedActivationCriteria face]
+      targeted = namedTargetedReferences surveyed
+      readNames = Set.unions [removed, activatedOnly, targeted, ignoredAbilityNames face, namedGrantedActivationCriteria face]
       grantOffends ability =
         let granted = do
               Modification.GainAbility (GrantedAbility.Activated activated) <- NonEmpty.toList (StaticAbility.modifications ability)
@@ -2939,6 +2968,7 @@ abilityNameOffends surveyed =
    in not (Set.isSubsetOf (Set.union removed activatedOnly) declared)
         || declared /= readNames
         || not (Set.isSubsetOf activatedOnly (Set.fromList (Maybe.mapMaybe ActivatedAbility.name (Face.activatedAbilities face))))
+        || not (Set.isSubsetOf targeted (Set.fromList (Maybe.mapMaybe TriggeredAbility.name (Face.triggeredAbilities face))))
         || any grantOffends (Face.staticAbilities face)
 
 -- Every AbilityName a static ability's GRANTED cost modifier narrows to through
@@ -2992,6 +3022,27 @@ namedExileReferences surveyed =
         Filter.Type.IsExiledWithSource (ExiledPile.OfAbility name) -> [name]
         _ -> []
    in Set.fromList (concatMap (FilterPositionLintSpec.filterAtomsOf named . snd) (CardSpec.surveyedFilters surveyed))
+
+-- Every AbilityName a PlayerChoice.Targeted on the face names, off its
+-- encoding: the tag is PlayerChoice's alone, and the walk reaches every
+-- position. It must name a TRIGGERED ability, the one carrier
+-- Parun.Engine.Game.targetedBy reads.
+namedTargetedReferences :: CardSpec.Surveyed -> Set.Set AbilityName.AbilityName
+namedTargetedReferences =
+  let field key pairs = fmap Pair.value (filter (\p -> Json.String.unwrap (Pair.name p) == Text.pack key) pairs)
+      go value = case value of
+        Value.Object o ->
+          let pairs = Json.Object.unwrap o
+              here = do
+                Value.String tag <- field "type" pairs
+                Monad.guard (Json.String.unwrap tag == Text.pack "Targeted")
+                Value.Object payload <- field "value" pairs
+                Value.String name <- field "ability" (Json.Object.unwrap payload)
+                pure (AbilityName.MkAbilityName (Json.String.unwrap name))
+           in here <> concatMap (go . Pair.value) pairs
+        Value.Array a -> concatMap go (Json.Array.unwrap a)
+        _ -> []
+   in Set.fromList . go . CardSpec.surveyedEncoding
 
 -- Every AbilityName a face declares FOR A LAYER-6 REMOVAL OR AN EXILE REFERENCE
 -- to name -- the other side of the join above. Every carrier of one: an

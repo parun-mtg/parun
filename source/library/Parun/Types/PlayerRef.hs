@@ -190,7 +190,8 @@ data PlayerRef
     -- that one is separate from InSlot: the slot holds an OBJECT, and what is
     -- asked of it is a record rather than a characteristic. Stuffy Doll's damage
     -- reads it through Parun.Types.ObjectRef's Players. A permanent that has left
-    -- answers through CR 608.2h's last known information.
+    -- answers through CR 608.2h's last known information. PlayerChoice.Targeted
+    -- asks instead whom its ability targeted (CR 607.1), several players at once.
     ChosenPlayerOfBound SlotName.SlotName PlayerChoice.PlayerChoice
   | -- | CR 508.6: the players attacking the player a slot names, narrowed by
     -- relation -- Curse of Vitality's "each opponent attacking that player".

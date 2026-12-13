@@ -192,6 +192,7 @@ exist and on an entry the index misses.
 - [Which spell or ability causes a gain or a draw a replacement substitutes](which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md)
 - [A resolving lend takes the lender's abilities as it resolves](a-resolving-lend-takes-the-lenders-abilities-as-it-resolves.md)
 - [Illusionary Terrain's two basic land types differ](illusionary-terrains-two-basic-land-types-differ.md)
+- ["That player" is every player the linked ability targeted](that-player-is-every-player-the-linked-ability-targeted.md)
 - [A linked choice made again replaces the earlier one](a-linked-choice-made-again-replaces-the-earlier-one.md)
 - [A Dragon chosen for two colours gets its counters in one placement](a-dragon-chosen-for-two-colours-gets-its-counters-in-one-placement.md)
 - [A reselected attacker takes its band along](a-reselected-attacker-takes-its-band-along.md)

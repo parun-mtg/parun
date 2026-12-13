@@ -1186,6 +1186,23 @@ attackTargetWithLastKnown oid gs = Monad.join (liveOrLastKnown (const (attackTar
 choiceWithLastKnown :: Chosen.Chosen a -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Maybe a
 choiceWithLastKnown field acquisition oid gs = Map.lookup acquisition =<< liveOrLastKnown (objectChoices field) (lastKnownChoices field) oid gs
 
+-- | CR 607.1: the players slot `target` of `oid`'s triggered ability `ability`,
+-- acquired as `acquisition`, targets: each instance still on the stack, live,
+-- so a change of target counts, and each that has left it, off
+-- Snapshots.stackArchive, resolved, countered or removed. Laquatus's Champion's
+-- ruling reads "that player" so. Every instance counts:
+-- docs/decisions/that-player-is-every-player-the-linked-ability-targeted.md.
+targetedBy :: AbilityName.AbilityName -> SlotName.SlotName -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> [PlayerId.PlayerId]
+targetedBy ability target acquisition oid gs =
+  let instanceOf obj = case Object.source obj of
+        Source.OfTrigger t ->
+          TriggeredAbilitySource.source t == oid
+            && TriggeredAbilitySource.acquisition t == acquisition
+            && TriggeredAbility.name (TriggeredAbilitySource.ability t) == Just ability
+        _ -> False
+      instances = filter instanceOf (Map.elems (GameState.objects gs) <> Map.elems (Snapshots.stackArchive (GameState.snapshots gs)))
+   in Set.toList (foldMap (Map.findWithDefault Set.empty target . Binding.slotPlayers . Object.bindings) instances)
+
 -- | CR 607.5: the choice `field` holds for the abilities the LIVE object has
 -- now (acquisitionOf), for a static ability or a restriction read off its
 -- source. Nothing for an id naming no object, and for a choice those abilities
