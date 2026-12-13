@@ -1,0 +1,108 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Variable"
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Read the Runes",
+      "oracleText": "Draw X cards. For each card drawn this way, discard a card unless you sacrifice a permanent.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Draw",
+                    "value": {
+                      "player": {
+                        "type": "Relative",
+                        "value": "You"
+                      },
+                      "quantity": {
+                        "type": "InSlot",
+                        "value": "X"
+                      },
+                      "slot": "drawn"
+                    }
+                  }
+                ]
+              },
+              {
+                "effects": [
+                  {
+                    "type": "ForEach",
+                    "value": {
+                      "body": [
+                        {
+                          "type": "Discard",
+                          "value": {
+                            "type": "Counted",
+                            "value": {
+                              "player": {
+                                "type": "Relative",
+                                "value": "You"
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          }
+                        }
+                      ],
+                      "payGate": {
+                        "branch": "IfNotPaid",
+                        "cost": {
+                          "components": [
+                            {
+                              "type": "Sacrifice",
+                              "value": {
+                                "count": {
+                                  "type": "Fixed",
+                                  "value": 1
+                                },
+                                "whichPermanents": {
+                                  "type": "And",
+                                  "value": []
+                                }
+                              }
+                            }
+                          ],
+                          "mana": []
+                        },
+                        "payer": {
+                          "type": "Relative",
+                          "value": "You"
+                        }
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "drawn"
+                      },
+                      "slot": "card"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}
