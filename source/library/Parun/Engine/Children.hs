@@ -809,6 +809,7 @@ operandChildren :: (Applicative f) => Children keyword f -> Operand.Operand -> f
 operandChildren children operand = case operand of
   Operand.Literal _ -> pure operand
   Operand.OfSource _ -> pure operand
+  Operand.OfSourceCounters _ -> pure operand
   Operand.Own _ -> pure operand
   -- ONE: CR 208.1's comparison wants one object's number, and
   -- Parun.Engine.Projection.framedBySlots declines a slot that names several.

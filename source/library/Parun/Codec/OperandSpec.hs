@@ -9,6 +9,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.CandidateScope as CandidateScope
+import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OtherCandidates as OtherCandidates
@@ -30,6 +31,12 @@ spec s = Spec.describe s "Parun.Codec.Operand" $ do
       Operand.codec
       (Operand.OfSource Measure.Toughness)
       " {\"type\":\"OfSource\",\"value\":\"Toughness\"} "
+  Spec.it s "OfSourceCounters" $
+    Common.assertCodec
+      s
+      Operand.codec
+      (Operand.OfSourceCounters (CounterName.UnsafeMkCounterName (Text.pack "charge")))
+      " {\"type\":\"OfSourceCounters\",\"value\":\"charge\"} "
   Spec.it s "Own" $
     Common.assertCodec
       s

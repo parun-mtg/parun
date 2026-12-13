@@ -53,31 +53,15 @@
               "spell": {
                 "type": "Matching",
                 "value": {
-                  "type": "And",
-                  "value": []
-                }
-              }
-            }
-          },
-          "intervening": {
-            "type": "Compares",
-            "value": {
-              "comparison": "Exactly",
-              "measured": {
-                "type": "AgainstSlot",
-                "value": {
-                  "quantity": {
-                    "type": "Measure",
-                    "value": "ManaValue"
-                  },
-                  "slot": "thatSpell"
-                }
-              },
-              "threshold": {
-                "type": "ObjectCounters",
-                "value": {
-                  "type": "Named",
-                  "value": "charge"
+                  "type": "Measures",
+                  "value": {
+                    "comparison": "Exactly",
+                    "measure": "ManaValue",
+                    "operand": {
+                      "type": "OfSourceCounters",
+                      "value": "charge"
+                    }
+                  }
                 }
               }
             }
