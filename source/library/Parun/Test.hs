@@ -28,7 +28,6 @@ import qualified Parun.BotSpec
 import qualified Parun.CardSpec
 import qualified Parun.CardTriggerSpec
 import qualified Parun.CardsSpec
-import qualified Parun.CaseSpec
 import qualified Parun.CastPermissionSpec
 import qualified Parun.CastProhibitionSpec
 import qualified Parun.CastRestrictionSpec
@@ -310,7 +309,6 @@ spec s dataRoot reference corpus = do
   Parun.CardSpec.spec s dataRoot registry corpus pool
   Parun.CardsSpec.spec s dataRoot
   Parun.CardTriggerSpec.spec s registry
-  Parun.CaseSpec.spec s registry
   Parun.CastPermissionSpec.spec s registry
   Parun.CastProhibitionSpec.spec s registry
   Parun.CastRestrictionSpec.spec s registry

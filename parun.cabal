@@ -119,7 +119,6 @@ library
     Parun.CardSpec
     Parun.CardsSpec
     Parun.CardTriggerSpec
-    Parun.CaseSpec
     Parun.CastPermissionSpec
     Parun.CastProhibitionSpec
     Parun.CastRestrictionSpec

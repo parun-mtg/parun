@@ -1,0 +1,46 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "i0",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Vision Skeins",
+            "label": "skeins"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2f instant and sorcery spells you cast cost {1} less to cast: the control, without the Case one Island cannot pay {1}{U}",
+  "note": "Two boards differing in whether the Case is on the battlefield; Vision Skeins is a {1}{U} sorcery.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $i0"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
