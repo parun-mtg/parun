@@ -3,7 +3,6 @@
     "active": "alice",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Leery Fogbeast",
@@ -41,10 +40,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Grizzly Bears",
@@ -76,7 +75,8 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
@@ -85,72 +85,72 @@
   "note": "Alice attacks with the Fogbeast and a Hill Giant; bob blocks only the Fogbeast, yet his life and both creatures stay untouched.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$fog",
           "$giant"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "bob",
       "do": {
         "Block": {
           "$bears": [
             "$fog"
           ]
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "alice",
-      "do": "Pass"
-    },
-    {
-      "turn": 1,
-      "step": "DeclareBlockers",
+      },
       "player": "bob",
-      "do": "Pass"
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
+      "do": "Pass",
       "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 20
+          "life": 20,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "check": {
         "Damage": {
-          "object": "$bears",
-          "damage": 0
+          "damage": 0,
+          "object": "$bears"
         }
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "check": {
         "Damage": {
-          "object": "$fog",
-          "damage": 0
+          "damage": 0,
+          "object": "$fog"
         }
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     }
   ]
 }

@@ -3,7 +3,6 @@
     "active": "alice",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Grizzly Bears",
@@ -36,10 +35,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Jareth, Leonine Titan",
@@ -75,117 +74,115 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 509.1 / 702.16: Jareth gets +7/+7 when it blocks, and {W} gives it protection from a chosen colour",
+  "description": "CR 603.2 / 702.16a: Jareth gets +7/+7 when it blocks, and {W} gives it protection from a chosen colour",
   "note": "Jareth blocks alice's green Bears, becoming 11/14; protection from green prevents the Bears' damage to it.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$bears"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "bob",
       "do": {
         "Block": {
           "$jareth": [
             "$bears"
           ]
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "alice",
-      "do": "Pass"
-    },
-    {
-      "turn": 1,
-      "step": "DeclareBlockers",
+      },
       "player": "bob",
-      "do": "Pass"
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
+      "do": "Pass",
       "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
       "check": {
         "PowerToughness": {
           "object": "$jareth",
           "power": 11,
           "toughness": 14
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "DeclareBlockers",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "DeclareBlockers",
-      "player": "bob",
+      "turn": 1
+    },
+    {
       "do": {
         "Activate": {
-          "object": "$jareth",
           "mana": [
             "$w1"
-          ]
+          ],
+          "object": "$jareth"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "DeclareBlockers",
+      },
       "player": "bob",
-      "do": "Pass"
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "bob",
       "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "bob",
       "do": {
         "Answer": {
           "prompt": "ChooseColor",
           "with": "Green"
         }
-      }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "check": {
         "Damage": {
-          "object": "$jareth",
-          "damage": 0
+          "damage": 0,
+          "object": "$jareth"
         }
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Grizzly Bears",
@@ -193,7 +190,10 @@
           "player": "alice",
           "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     }
   ]
 }

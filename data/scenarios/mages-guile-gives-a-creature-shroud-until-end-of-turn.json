@@ -3,7 +3,6 @@
     "active": "alice",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Island",
@@ -49,7 +48,8 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       }
     ],
     "step": "PrecombatMain"
@@ -58,29 +58,26 @@
   "note": "Alice's Bears has shroud once the spell resolves.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$g",
           "mana": [
             "$i1",
             "$i2"
-          ]
+          ],
+          "object": "$g"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Keywords": {
           "count": 1,
@@ -89,7 +86,10 @@
           },
           "object": "$bears"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

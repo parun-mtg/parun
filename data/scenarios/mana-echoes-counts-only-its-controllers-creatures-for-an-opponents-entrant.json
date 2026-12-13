@@ -3,7 +3,6 @@
     "active": "bob",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Mana Echoes"
@@ -40,10 +39,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Forest",
@@ -88,7 +87,8 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
@@ -97,37 +97,34 @@
   "note": "Bob casts a Bear: alice's two Bears share its type, bob's own Bears do not count, so alice adds {C}{C}.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Cast": {
-          "object": "$b3",
           "mana": [
             "$f1",
             "$f2"
-          ]
+          ],
+          "object": "$b3"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "bob",
       "step": "PrecombatMain",
-      "player": "alice",
+      "turn": 1
+    },
+    {
       "do": {
         "ChooseOptional": "Exercises"
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "OrderForEach",
@@ -136,40 +133,43 @@
             1
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "ManaPool",
-          "player": "alice",
           "is": [
             {
               "manaType": {
                 "type": "Colorless"
               },
-              "tags": [],
-              "retention": "Ordinary",
               "restriction": null,
+              "retention": "Ordinary",
               "rider": null,
-              "sourceChoices": null
+              "sourceChoices": null,
+              "tags": []
             },
             {
               "manaType": {
                 "type": "Colorless"
               },
-              "tags": [],
-              "retention": "Ordinary",
               "restriction": null,
+              "retention": "Ordinary",
               "rider": null,
-              "sourceChoices": null
+              "sourceChoices": null,
+              "tags": []
             }
-          ]
+          ],
+          "of": "ManaPool",
+          "player": "alice"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }
