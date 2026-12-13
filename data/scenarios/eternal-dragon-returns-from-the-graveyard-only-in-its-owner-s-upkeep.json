@@ -79,7 +79,7 @@
     ],
     "step": "Upkeep"
   },
-  "description": "CR 602.5d, 113.6k: Eternal Dragon's {3}{W}{W} works from the graveyard, and only during its controller's upkeep",
+  "description": "CR 113.6m, 602.1b: Eternal Dragon's {3}{W}{W} works from the graveyard, and only during its controller's upkeep",
   "note": "Turn 1 is bob's: alice holds priority in his upkeep with five Plains and is refused. In her own upkeep on turn 2 the same activation returns the Dragon to her hand.",
   "timeline": [
     {
