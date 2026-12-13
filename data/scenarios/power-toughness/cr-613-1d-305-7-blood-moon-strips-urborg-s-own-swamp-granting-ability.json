@@ -1,0 +1,61 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Nightmare",
+            "label": "nightmare"
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp"
+          },
+          {
+            "card": "Urborg, Tomb of Yawgmoth",
+            "label": "urborg"
+          },
+          {
+            "card": "Blood Moon",
+            "label": "moon"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.1d/305.7 Blood Moon strips Urborg's own Swamp-granting ability",
+  "note": "Urborg enters first, Blood Moon second and sets its subtype to Mountain, so Urborg loses the ability that made it a Swamp. The basic Swamp is not 'nonbasic', so it stays one and keeps the count at 1 rather than a vacuous 0.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$nightmare",
+          "power": 1,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$urborg",
+          "subtypes": [
+            "Mountain"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Tarmogoyf",
+            "label": "goyf"
+          },
+          {
+            "card": "Humility"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Lightning Bolt"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 604.3 Humility removes the CDA, and a Humility'd Tarmogoyf is 1/1",
+  "note": "Non-distinguishing by construction: Humility's layer 7b 1/1 overwrites 7a either way. Kept because a Humility'd Goyf being 1/1 is a real ruling; the CDA clearing itself is Parun.PowerToughnessSpec's.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$goyf",
+          "power": 1,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

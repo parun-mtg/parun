@@ -1,0 +1,36 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "graveyard": [
+          {
+            "card": "Tarmogoyf",
+            "label": "goyf"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 208.2a 604.3 the CDA works in all zones, and a Goyf in a graveyard counts itself",
+  "note": "Gatherer ruling on Tarmogoyf (2007-10-01): in its owner's graveyard it counts itself. A creature card there is one card type, so 1/2. Only a count over every zone's graveyard, not the battlefield, reaches it.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$goyf",
+          "power": 1,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
