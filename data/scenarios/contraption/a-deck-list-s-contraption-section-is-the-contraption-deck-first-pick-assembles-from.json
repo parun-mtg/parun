@@ -1,0 +1,43 @@
+{
+  "description": "The Unstable FAQ (CR 701.45a leaves Contraptions out): a deck list's Contraption Deck section becomes its seat's Contraption deck at game start (CR 103.3), the deck First Pick's assemble draws on (#4118)",
+  "final": [
+    {
+      "View": {
+        "is": [
+          "Arms Depot"
+        ],
+        "of": "ContraptionDeck",
+        "player": "alice"
+      }
+    },
+    {
+      "View": {
+        "is": [],
+        "of": "ContraptionDeck",
+        "player": "bob"
+      }
+    }
+  ],
+  "game": [
+    {
+      "deck": [
+        "Contraption Deck",
+        "1 Arms Depot",
+        "Deck",
+        "1 First Pick",
+        "20 Forest"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "21 Forest"
+      ],
+      "name": "bob"
+    }
+  ],
+  "note": "Only the first prompt past the last entry stops the game, so the timeline answers every setup prompt; the Contraption deck's Shuffle is keyed by the active player.",
+  "timeline": [
+    {"do": {"Answer": {"prompt": "Shuffle", "with": []}}, "player": "alice", "step": "Untap", "turn": 1}
+  ]
+}
