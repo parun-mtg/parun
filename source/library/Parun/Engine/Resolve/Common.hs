@@ -902,7 +902,7 @@ data Members
     Present
   | -- | CR 608.2h: every one, a departed member by last known information, for an instruction only reading its pick.
     LastKnown
-  | -- | CR 608.2d: those still in the game, an "up to" pick offered only those the predicate lets enter the battlefield.
+  | -- | CR 608.2d: those still in the game, a pick offered only those the predicate lets enter the battlefield.
     Entering (ObjectId.ObjectId -> GameState.GameState -> Bool)
 
 -- The objects an ObjectRef names, for every opcode whose ref may be a CR 608.2d
@@ -2545,10 +2545,12 @@ chooseCardFromAmong offered resolving source controller legal chosen (ChosenCard
       -- choice, and stays among the rest (Genesis Ultimatum's rulings). Proved
       -- by the scenarios "Aurora Awakener puts a chosen creature card
       -- Grafdigger's Cage keeps off the battlefield on the bottom with the rest"
-      -- and "Genesis Ultimatum does not offer an Aura with nothing to enchant".
-      -- Not implemented: the same for an exact count (#12621).
-      offerable = case (selection, count, offered) of
-        (CardSelection.ByChoice, HowMany.UpTo _, Entering enters) -> filter (\oid -> enters oid gs)
+      -- and "Genesis Ultimatum does not offer an Aura with nothing to enchant",
+      -- and for an exact count by "Fetch Quest puts the land card Grafdigger's
+      -- Cage leaves among the milled cards". A choice made before the put
+      -- (Thieves' Auction's) is a BindObjects pick, not filtered here.
+      offerable = case (selection, offered) of
+        (CardSelection.ByChoice, Entering enters) -> filter (\oid -> enters oid gs)
         _ -> id
   fmap named $ case pileChooser of
     Nothing -> pick AnyNumberOf.CardsFromAmong (offerable matching)

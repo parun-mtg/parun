@@ -9,8 +9,9 @@
   only such Auras are left exiled, as that ruling says.
 - **Rejected**: Filtering those Auras out, the 2004 ruling, which the 2005 one's
   "can still be chosen by you or another player later" contradicts.
-- **Site**: `data/cards/thieves-auction.json`'s chooser filter and repeat
-  condition, proved by the scenarios
+- **Site**: `data/cards/thieves-auction.json`'s pick, a `BindObjects` made
+  before the put (so CR 608.2d's filter on a put's own pick skips it), and
+  repeat condition, proved by the scenarios
   `thieves-auction-keeps-an-aura-with-nothing-to-enchant-choosable` and
   `thieves-auction-goes-on-for-an-aura-that-can-enter-and-ends-on-one-that-cannot`.
 - **Issue**: #6179.
