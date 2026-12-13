@@ -22,7 +22,6 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerView as PlayerView
@@ -34,18 +33,13 @@ import qualified Parun.Support as S
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Facing as Facing
-import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.PlayerView as PlayerView.Type
 import qualified Parun.Types.Printing as Printing
-import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
-import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Web.Log as Log
 
@@ -103,33 +97,20 @@ started pick matchup =
 spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Conspiracy" $ do
   Spec.describe s "Immediate Action" $ do
-    -- CR 728.1 / 702.106e's last sentence: alice's restart ends the game with
-    -- bob's hidden agenda face down, so it is revealed to her, and the new game
-    -- (which turns it face down again) shows her that reveal as the turn before
-    -- its first, which her web log tells. Had bob turned it face up, there is
-    -- nothing to reveal.
-    Spec.it s "CR 728.1 / 702.106e a restart shows every seat the face-down conspiracy it revealed" $ do
+    -- CR 728.1: the web log tells the reveal that data/scenarios/conspiracy's
+    -- "a restart shows every seat the face-down conspiracy it revealed" proves
+    -- in the player view.
+    Spec.it s "CR 728.1 a restart's reveal of a face-down conspiracy is told in the web log" $ do
       mountain <- S.printingOf s registry "Mountain"
       action <- S.printingOf s registry "Immediate Action"
       let (gs, _) = started 0 ((S.alice, deckOf mountain []) :| [(S.bob, deckOf mountain [action])])
           restart board = S.runPure renaming board (Setup.restartGame S.performer Set.empty S.alice)
-          shownTo pid board = do
-            GameEvent.Revealed r <- fmap LoggedEvent.event (PlayerView.Type.witnessedLastTurn (PlayerView.viewFor pid board))
-            pure (Revealed.player r, Revealed.card r, PC.names (Revealed.characteristics r))
           told board =
             let (marks, _) = Log.unseen Wording.unnamed Map.empty (PlayerView.viewFor S.alice board)
              in do
                   Log.MkEvent _ line <- snd (Log.unseen Wording.unnamed marks (PlayerView.viewFor S.alice (restart board)))
                   pure line
-          named = Set.singleton (CardName.MkCardName (Text.pack "Immediate Action"))
-      case commandCard S.bob gs of
-        Nothing -> Spec.assertFailure s "setup: Immediate Action is not alone in bob's command zone"
-        Just agenda -> do
-          let up = S.runPure S.identityAnswer gs (Conspiracy.turnFaceUp S.bob agenda)
-          Spec.assertEqWith s "CR 702.106e alice is shown bob's Immediate Action" (shownTo S.alice (restart gs)) [(S.bob, agenda, named)]
-          Spec.assertBool s (any (Text.isInfixOf (Text.pack "Immediate Action")) (told gs)) "her web log tells the reveal"
-          Spec.assertEqWith s "and had he turned it face up, nothing is revealed" (shownTo S.alice (restart up)) []
-          Spec.assertEqWith s "setup: it is face down again in the new game" (isFaceDown agenda (restart gs)) True
+      Spec.assertBool s (any (Text.isInfixOf (Text.pack "Immediate Action")) (told gs)) "her web log tells the reveal"
 
 runeclawName :: CardName.CardName
 runeclawName = CardName.MkCardName (Text.pack "Runeclaw Bear")
