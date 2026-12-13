@@ -5,6 +5,7 @@ module Parun.Types.PayGate where
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CostBasis as CostBasis
 import qualified Parun.Types.CostChoice as CostChoice
+import qualified Parun.Types.MayScope as MayScope
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayerGrouping as PayerGrouping
@@ -185,6 +186,13 @@ data PayGate = MkPayGate
     -- which Balduvian Fallen counts and Hibernation's End's "you pay" asks the
     -- payer of. Nothing is the case every printed gate writes. Recorded once, by the clause that makes the
     -- offer, and not read on a loop's per-member offer (Parun.Types.ForEach).
-    marks :: Maybe PermanentAction.PermanentAction
+    marks :: Maybe PermanentAction.PermanentAction,
+    -- | Whether the carrying clause's "may" (Parun.Types.Clause.optionality)
+    -- is asked before this offer or after it -- see Parun.Types.MayScope and
+    -- Parun.Engine.Resolve.mayAndGate. AfterOffer is Wandering Archaic's and
+    -- the Chains', OverOffer Complicate's cycling trigger. Read only where a
+    -- clause carries both: a mandatory clause has no "may" to place, and a
+    -- loop's per-member offer (Parun.Types.ForEach) none either.
+    mayScope :: MayScope.MayScope
   }
   deriving (Eq, Ord, Show)

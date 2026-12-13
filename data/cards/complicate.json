@@ -126,6 +126,7 @@
                           }
                         ]
                       },
+                      "mayScope": "OverOffer",
                       "payer": {
                         "type": "HolderOfBound",
                         "value": {

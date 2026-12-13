@@ -80,6 +80,7 @@ import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.MayPass as MayPass
+import qualified Parun.Types.MayScope as MayScope
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeInstance as ModeInstance
@@ -1624,17 +1625,19 @@ exercises couldnt resolving source controller idx cIdx bound legal announced com
 
 -- CR 118.12 / 608.2c: a clause's printed "may" (`ask`) and its cost paid on
 -- resolution (`offer`), in printed order, each passed the value it leaves when
--- not run. The payment is CR 118.12's "[do something]" and a "may" beside it
--- belongs to the "[effect]" after it, so a clause carrying both offers the
--- cost first and asks the "may" only on the branch the answer admits:
--- Wandering Archaic's "they may pay {2}. If they don't, you may copy that
--- spell", proved by the scenario "Wandering Archaic asks the casting opponent
--- to pay {2} first". A clause lacking either asks its "may", if any, first, a
--- declined clause leaving no instruction for a payment to qualify. Admitted
--- only when both admit.
+-- not run. Where the "may" is the "[effect]" after the payment
+-- (MayScope.AfterOffer), the cost is offered first and the "may" asked only on
+-- the branch the answer admits: Wandering Archaic's "they may pay {2}. If they
+-- don't, you may copy that spell", proved by the scenario "Wandering Archaic
+-- asks the casting opponent to pay {2} first". Otherwise the "may", if any, is
+-- asked first, a declined clause leaving no instruction for a payment to
+-- qualify: Complicate's "you may counter target spell unless its controller
+-- pays {1}", proved by the scenario
+-- complicate-cycled-declined-offers-its-controller-no-payment. Admitted only
+-- when both admit.
 mayAndGate :: Clause.Clause card ability -> Game.Type.Game (Bool, m) -> m -> Game.Type.Game (Bool, g) -> g -> Game.Type.Game (Bool, m, Bool, g)
 mayAndGate clause ask unasked offer unoffered = case (Clause.payGate clause, Clause.optionality clause) of
-  (Just _, Optionality.Optional _ _) -> do
+  (Just gate, Optionality.Optional _ _) | PayGate.mayScope gate == MayScope.AfterOffer -> do
     (opened, g) <- offer
     (taken, m) <- if opened then ask else pure (False, unasked)
     pure (taken, m, opened && taken, g)

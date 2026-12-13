@@ -4539,9 +4539,10 @@ countLeaves =
     }
 
 -- | A pay gate's children (CR 118.12). Its grouping, branch, obligation, the
--- clause it is offered at and the act it marks are left as they are.
+-- clause it is offered at, the act it marks and its "may"'s scope are left
+-- as they are.
 payGateChildren :: (Applicative f) => CountChildren f -> PayGate.PayGate -> f PayGate.PayGate
-payGateChildren c (PayGate.MkPayGate payer grouping (CostChoice.MkCostChoice costs) basis branch obligation perEach x offeredAt marks) =
+payGateChildren c (PayGate.MkPayGate payer grouping (CostChoice.MkCostChoice costs) basis branch obligation perEach x offeredAt marks mayScope) =
   PayGate.MkPayGate
     <$> countPlayer c payer
     <*> pure grouping
@@ -4553,6 +4554,7 @@ payGateChildren c (PayGate.MkPayGate payer grouping (CostChoice.MkCostChoice cos
     <*> traverse (countQuantity c) x
     <*> pure offeredAt
     <*> pure marks
+    <*> pure mayScope
 
 -- | The children of the counters a move carries (CR 122.5).
 movedKindsChildren :: (Applicative f) => CountChildren f -> MovedKinds.MovedKinds -> f MovedKinds.MovedKinds

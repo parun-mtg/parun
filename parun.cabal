@@ -1339,6 +1339,8 @@ library
     Parun.Codec.ManifestDread
     Parun.Codec.ManifestedDread
     Parun.Codec.ManifestedDreadSpec
+    Parun.Codec.MayScope
+    Parun.Codec.MayScopeSpec
     Parun.Codec.Measure
     Parun.Codec.Measures
     Parun.Codec.MeasureSpec
@@ -3403,6 +3405,7 @@ library
     Parun.Types.MatchOptions
     Parun.Types.MatchScope
     Parun.Types.MayPass
+    Parun.Types.MayScope
     Parun.Types.Measure
     Parun.Types.Measures
     Parun.Types.Meld
