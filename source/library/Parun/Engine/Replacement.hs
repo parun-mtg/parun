@@ -3855,7 +3855,7 @@ legalCopyTargets context batch filter_ among self gs =
         CopyDomain.InZone _ -> []
         CopyDomain.InPile pile ->
           let src = Maybe.fromMaybe self (Filter.source context)
-           in Game.linkedPile (Filter.perspective context) Nothing (Quantity.readerAcquisition context src gs) pile src gs
+           in Game.linkedPile (Filter.perspective context) Nothing (Count.readerAcquisition context src gs) pile src gs
         CopyDomain.InSlot slot -> Set.toAscList (Map.findWithDefault Set.empty slot (Filter.slotObjects context))
    in filter eligible domain
 

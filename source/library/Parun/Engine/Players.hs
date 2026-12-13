@@ -68,8 +68,8 @@ data Reads = MkReads
     -- | CR 108.3's owner of an object, as this position sees it.
     ownerOf :: ObjectId.ObjectId -> Maybe PlayerId.PlayerId,
     -- | CR 607.5: which acquisition's choices this position reads off an
-    -- object -- Game.readingAcquisition for a resolution, Game.acquisitionOf
-    -- elsewhere.
+    -- object -- Game.readingAcquisition for a resolution,
+    -- Count.readerAcquisition for a count, Game.acquisitionOf elsewhere.
     acquisitionOf :: ObjectId.ObjectId -> Acquisition.Acquisition,
     -- | The players a relation is judged over: CR 801.10 / 801.11's 'table'
     -- for a spell or ability, every player still in the game where no range

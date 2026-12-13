@@ -28,7 +28,6 @@ import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityAct as AbilityAct
-import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.ActivationsThisTurn as ActivationsThisTurn
 import qualified Parun.Types.AgainstExiledPile as AgainstExiledPile
@@ -502,7 +501,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile inner) ->
           case Filter.source context of
             Nothing -> Nothing
-            Just src -> fmap sum (traverse (\o -> evaluateAgainst viewOf context gs announcedOn (Just o) (viewOf o) inner) (Game.linkedPile (Filter.perspective context) (Filter.reader context) (readerAcquisition context src gs) pile src gs))
+            Just src -> fmap sum (traverse (\o -> evaluateAgainst viewOf context gs announcedOn (Just o) (viewOf o) inner) (Game.linkedPile (Filter.perspective context) (Filter.reader context) (Count.readerAcquisition context src gs) pile src gs))
         -- The arm above narrowed to ONE card, lastCardExiledWith's, so there is
         -- nothing to sum. Nothing when no linked card matches: "the last creature
         -- card exiled with it" is then no card at all.
@@ -882,7 +881,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- reader's acquisition (CR 607.5); Nothing where the reference names
         -- no one player or they chose none.
         Quantity.ChosenNumber (Just ref) -> case (playersOf ref, Filter.source context) of
-          (Just [pid], Just src) -> toInteger <$> (Game.choiceWithLastKnown Chosen.NumberBy (readerAcquisition context src gs) src gs >>= Map.lookup pid)
+          (Just [pid], Just src) -> toInteger <$> (Game.choiceWithLastKnown Chosen.NumberBy (Count.readerAcquisition context src gs) src gs >>= Map.lookup pid)
           _ -> Nothing
         -- CR 607.2e: the source's note, Nothing where none was noted (CR
         -- 607.5a), which a comparison reads as False.
@@ -2290,12 +2289,7 @@ lastCardExiledWith :: Count.ViewOf -> Filter.Context -> GameState.GameState -> F
 lastCardExiledWith viewOf context gs criterion = do
   src <- Filter.source context
   let matching o = maybe False (\view -> Filter.matches context view criterion) (viewOf o)
-  Game.lastExiled (filter matching (Game.linkedPile Nothing (Filter.reader context) (readerAcquisition context src gs) ExiledPile.OwnAbilities src gs)) gs
-
--- CR 607.5: the acquisition the context's reader came with
--- (Filter.sourceAcquisition), else the one its source `src` has now.
-readerAcquisition :: Filter.Context -> ObjectId.ObjectId -> GameState.GameState -> Acquisition.Acquisition
-readerAcquisition context src gs = Maybe.fromMaybe (Game.acquisitionOf src gs) (Filter.sourceAcquisition context)
+  Game.lastExiled (filter matching (Game.linkedPile Nothing (Filter.reader context) (Count.readerAcquisition context src gs) ExiledPile.OwnAbilities src gs)) gs
 
 -- CR 901.11b: is this event one of these players planeswalking to this card?
 walkedTo :: [PlayerId.PlayerId] -> ObjectId.ObjectId -> GameEvent.GameEvent -> Bool

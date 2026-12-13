@@ -155,6 +155,7 @@ import qualified Parun.Types.NamesAre as NamesAre
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
+import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.OwnershipChange as OwnershipChange
 import qualified Parun.Types.Paying as Paying
 import qualified Parun.Types.PaymentDecision as PaymentDecision
@@ -1827,13 +1828,13 @@ runLeadingChecks key gs = takeLeadingChecks (const (not . readsPrompt)) key gs N
 
 -- | At a prompt other than priority, the Prompt views at the head of the
 -- decider's queue (the active player's, for a prompt nobody decides), read
--- against it, and a Witnessed view behind one: what the seat was shown before
--- deciding (Liar's Pendulum's announced guess). Every other check waits for
--- priority.
+-- against it, and a Witnessed or ChosenNumbers view behind one: what the
+-- seat was shown before deciding (Liar's Pendulum's announced guess, Menacing
+-- Ogre's earlier numbers). Every other check waits for priority.
 runPromptChecks :: GameState.GameState -> Maybe Label.Label -> Prompt.Type.Prompt r -> Run ()
 runPromptChecks gs decider prompt = do
   key <- deciderKey gs decider
-  takeLeadingChecks (\behind check -> readsPrompt check || (behind && readsView View.Witnessed check)) key gs (Just (MkAskedPrompt prompt)) False
+  takeLeadingChecks (\behind check -> readsPrompt check || (behind && any (\view -> readsView view check) [View.Witnessed, View.ChosenNumbers])) key gs (Just (MkAskedPrompt prompt)) False
 
 readsPrompt :: Check.Check -> Bool
 readsPrompt = readsView View.Prompt
@@ -2816,6 +2817,12 @@ renderView gs asked viewIs =
           pure (ReplyType.Array (fmap ReplyType.Array rows))
         View.Witnessed -> witnessedIn turnEvents
         View.WitnessedLastTurn -> witnessedIn (Foldable.toList (PlayerView.lastTurnLog gs))
+        View.ChosenNumbers -> do
+          pid <- needPlayer
+          oid <- needObject
+          let chosen = foldMap (concatMap Map.toAscList . Map.elems . ObjectView.chosenNumberBy) (PlayerView.objectView pid gs oid)
+          rows <- mapM (\(chooser, n) -> fmap (\l -> ReplyType.Array [ReplyType.Text (Label.unwrap l), ReplyType.Number (toInteger n)]) (labelOf chooser)) chosen
+          pure (ReplyType.Array rows)
 
 -- | A value as its codec writes it, for a View to compare.
 encoded :: Codec.Codec a -> a -> ReplyType.Reply
