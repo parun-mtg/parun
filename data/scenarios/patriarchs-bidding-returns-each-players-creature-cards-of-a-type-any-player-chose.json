@@ -1,6 +1,6 @@
 {
-  "description": "CR 101.4 / 608.2d / 110.2a Patriarch's Bidding: each player chooses a creature type, and each player returns their own creature cards of any chosen type from their graveyard to the battlefield",
-  "note": "alice chooses Elf, bob Bear, carol Cat. Bob's Llanowar Elves (alice's type in another player's graveyard), alice's Grizzly Bears (the second chooser's) and carol's Savannah Lions (the third's) return, each under its owner; alice's Hill Giant, bob's Raging Goblin and carol's Goblin Piker stay. Reading only the first choice leaves the Bears and the Lions; keeping only the last leaves the Elves and the Bears.",
+  "description": "CR 101.4 / 608.2d / 110.2a Patriarch's Bidding: each player chooses a creature type in APNAP order, and each player returns their own creature cards of any chosen type from their graveyard to the battlefield",
+  "note": "alice chooses Elf, bob Bear, carol Cat, asked in that order (the Asked check). Bob's Llanowar Elves (alice's type in another player's graveyard), alice's Grizzly Bears (the second chooser's) and carol's Savannah Lions (the third's) return, each under its owner; alice's Hill Giant, bob's Raging Goblin and carol's Goblin Piker stay. Reading only the first choice leaves the Bears and the Lions; keeping only the last leaves the Elves and the Bears.",
   "board": {
     "seats": [
       {
@@ -36,6 +36,7 @@
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseCreatureType", "with": "Elf" } } },
     { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "Answer": { "prompt": "ChooseCreatureType", "with": "Bear" } } },
     { "turn": 1, "step": "PrecombatMain", "player": "carol", "do": { "Answer": { "prompt": "ChooseCreatureType", "with": "Cat" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Asked", "is": [["alice", "ChooseCreatureType"], ["bob", "ChooseCreatureType"], ["carol", "ChooseCreatureType"]] } } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Grizzly Bears", "count": 1 } } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "carol", "zone": "Battlefield", "card": "Savannah Lions", "count": 1 } } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Battlefield", "card": "Llanowar Elves", "count": 1 } } },
