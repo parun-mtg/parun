@@ -5389,7 +5389,8 @@ blockPermissionFilters permission =
 --     the chosen player of SlotlessCostFramed, which is to say none.
 --   * HandSweepFramed -- ObjectRef.EachCardInHiddenZone's own filter over a hand, one of the
 --     positions a card may write CR 709.4a's Filter.Shares Name Bound in (Hour of
---     Glory): Resolve.Slots.objectRefObjects matches it through
+--     Glory) and CR 201.4's Filter.HasChosenName in (Cabal Therapy):
+--     Resolve.Slots.objectRefObjects matches it through
 --     Resolve.Slots.effectContext, which fills the names. Not SourceHostFramed,
 --     which the arm's siblings carry, for the ObjectRef twin lint's sake.
 --   * ResolvedMatchFramed -- CR 701.17's mill tally filter and a guess's
