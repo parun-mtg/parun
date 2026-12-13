@@ -1,0 +1,52 @@
+{
+  "description": "CR 903.3: of two Cid, Timeless Artificer in alice's deck only the Commander section's is designated; the other is an ordinary card drawn into her hand",
+  "final": [
+    {
+      "Count": {
+        "card": "Cid, Timeless Artificer",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Cid, Timeless Artificer",
+        "count": 1,
+        "player": "alice",
+        "zone": "Library"
+      }
+    },
+    {
+      "Count": {
+        "card": "Mountain",
+        "count": 3,
+        "player": "alice",
+        "zone": "Library"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Deck",
+        "Cid, Timeless Artificer",
+        "3 Mountain",
+        "Commander",
+        "Cid, Timeless Artificer"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

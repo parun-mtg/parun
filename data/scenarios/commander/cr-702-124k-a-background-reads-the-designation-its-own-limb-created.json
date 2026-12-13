@@ -1,0 +1,331 @@
+{
+  "description": "CR 702.124k / 903.3: a deck list whose Commander section holds Wilson, Refined Grizzly and Raised by Giants designates both; casting each from the command zone in turn, Raised by Giants reads the designation its own limb created and Wilson is a 10/10 Giant",
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Deck",
+        "30 Forest",
+        "Commander",
+        "Wilson, Refined Grizzly",
+        "Raised by Giants"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Deck",
+        "30 Island",
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    }
+  ],
+  "note": "Wilson (2/2 until the Background resolves, so the same Wilson without it is undesignated-looking) is cast turn 3 on two Forests and Raised by Giants turn 11 on six: no mana source in the deck is cheaper than a land a turn.",
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Forest#30",
+            "Forest#29",
+            "Forest#28",
+            "Forest#27",
+            "Forest#26",
+            "Forest#25",
+            "Forest#24",
+            "Forest#23",
+            "Forest#22",
+            "Forest#21",
+            "Forest#20",
+            "Forest#19",
+            "Forest#18",
+            "Forest#17",
+            "Forest#16",
+            "Forest#15",
+            "Forest#14",
+            "Forest#13",
+            "Forest#12",
+            "Forest#11",
+            "Forest#10",
+            "Forest#9",
+            "Forest#8",
+            "Forest#7",
+            "Forest#6",
+            "Forest#5",
+            "Forest#4",
+            "Forest#3",
+            "Forest#2",
+            "Forest"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Island#30",
+            "Island#29",
+            "Island#28",
+            "Island#27",
+            "Island#26",
+            "Island#25",
+            "Island#24",
+            "Island#23",
+            "Island#22",
+            "Island#21",
+            "Island#20",
+            "Island#19",
+            "Island#18",
+            "Island#17",
+            "Island#16",
+            "Island#15",
+            "Island#14",
+            "Island#13",
+            "Island#12",
+            "Island#11",
+            "Island#10",
+            "Island#9",
+            "Island#8",
+            "Island#7",
+            "Island#6",
+            "Island#5",
+            "Island#4",
+            "Island#3",
+            "Island#2",
+            "Island"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "PlayLand": "Island#24"
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": {
+        "PlayLand": "Island#24"
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 4
+    },
+    {
+      "do": {
+        "PlayLand": "Island#24"
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 6
+    },
+    {
+      "do": {
+        "PlayLand": "Island#24"
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 8
+    },
+    {
+      "do": {
+        "PlayLand": "Island#24"
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 10
+    },
+    {
+      "do": {
+        "PlayLand": "Forest#24"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "PlayLand": "Forest#24"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "Forest#28",
+            "Forest#30"
+          ],
+          "object": "Wilson, Refined Grizzly"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Wilson, Refined Grizzly",
+          "power": 2,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "do": {
+        "PlayLand": "Forest#24"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 5
+    },
+    {
+      "do": {
+        "Attack": []
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 5
+    },
+    {
+      "do": {
+        "PlayLand": "Forest#24"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 7
+    },
+    {
+      "do": {
+        "Attack": []
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 7
+    },
+    {
+      "do": {
+        "PlayLand": "Forest#24"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 9
+    },
+    {
+      "do": {
+        "Attack": []
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 9
+    },
+    {
+      "do": {
+        "PlayLand": "Forest#24"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 11
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "Forest#22",
+            "Forest#23",
+            "Forest#24",
+            "Forest#26",
+            "Forest#28",
+            "Forest#30"
+          ],
+          "object": "Raised by Giants"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 11
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 11
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Wilson, Refined Grizzly",
+          "power": 10,
+          "toughness": 10
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 11
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "Wilson, Refined Grizzly",
+          "subtypes": [
+            "Bear",
+            "Giant",
+            "Warrior"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 11
+    }
+  ]
+}

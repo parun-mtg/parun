@@ -1,0 +1,62 @@
+{
+  "description": "CR 903.13f(3): in a Commander Masters draft Krenko and Shimatsu, both red with no partner, are both designated; Rakdos, the Muscle beside Krenko, or a Background beside Krenko, designates neither",
+  "final": [
+    {
+      "Count": {
+        "card": "Krenko, Mob Boss",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Shimatsu the Bloodcloaked",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Rakdos, the Muscle",
+        "count": 0,
+        "player": "bob",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Krenko, Mob Boss",
+        "count": 0,
+        "player": "bob",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "boosters": [
+      "CommanderMasters"
+    ],
+    "rules": "CommanderDraft"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Krenko, Mob Boss",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Rakdos, the Muscle",
+        "Krenko, Mob Boss"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

@@ -1,0 +1,33 @@
+{
+  "description": "CR 903.3 / 113.6c: Grist, the Hunger Tide is a creature card outside the battlefield and prints no can-be-your-commander text, yet is designated",
+  "final": [
+    {
+      "Count": {
+        "card": "Grist, the Hunger Tide",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Grist, the Hunger Tide"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

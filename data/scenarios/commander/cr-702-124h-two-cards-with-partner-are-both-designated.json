@@ -1,0 +1,42 @@
+{
+  "description": "CR 702.124h: Rograkh, Son of Rohgahh and Akiri, Line-Slinger both have partner, so both are designated and start in the command zone",
+  "final": [
+    {
+      "Count": {
+        "card": "Rograkh, Son of Rohgahh",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Akiri, Line-Slinger",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Rograkh, Son of Rohgahh",
+        "Akiri, Line-Slinger"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

@@ -1,0 +1,45 @@
+{
+  "description": "CR 903.13f(3): in a Commander Legends draft Krenko beside Shimatsu designates neither,",
+  "final": [
+    {
+      "Count": {
+        "card": "Krenko, Mob Boss",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Shimatsu the Bloodcloaked",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "boosters": [
+      "CommanderLegends"
+    ],
+    "rules": "CommanderDraft"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Krenko, Mob Boss",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}
