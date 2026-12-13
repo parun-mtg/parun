@@ -43,10 +43,12 @@
               "rewrite": {
                 "type": "ChooseQuality",
                 "value": {
-                  "type": "Number",
-                  "value": {
-                    "least": 1,
-                    "most": 10
+                  "quality": {
+                    "type": "Number",
+                    "value": {
+                      "least": 1,
+                      "most": 10
+                    }
                   }
                 }
               }

@@ -1171,9 +1171,10 @@ apply settle batch applied batchPrevented candidate event =
         Foldable.for_ picked (State.modify' . Replacement.applyEntryOption oid)
         pure (Just event)
       -- CR 614.1c: Painter's Servant's, Convincing Mirage's and Pillar of
-      -- Origins' as-enters choices, through chooseQuality.
-      EntryRewrite.ChooseQuality quality -> do
-        Choice.chooseQualityAs candidate quality oid
+      -- Origins' as-enters choices, and Callous Oppressor's opponent's,
+      -- through chooseQuality.
+      EntryRewrite.ChooseQuality chooser quality -> do
+        Choice.chooseQualityAs candidate chooser quality oid
         pure (Just event)
       -- CR 614.1c: Stuffy Doll's and Booby Trap's as-enters player choice. The
       -- arm above asks unconditionally because rules 105.1, 305.6 and 205.3m fix
@@ -4004,7 +4005,7 @@ apply settle batch applied batchPrevented candidate event =
         pure (Just event)
       -- Sanctuary Blade's "choose a color", the entry arm's process.
       AttachRewrite.ChooseQuality quality -> do
-        Choice.chooseQualityAs candidate quality oid
+        Choice.chooseQualityAs candidate PlayerRelation.You quality oid
         pure (Just event)
     -- Unreachable: `applies` admits AttachR only against WouldBecomeAttached.
     (ReplacementEffect.AttachR {}, _) -> pure (Just event)

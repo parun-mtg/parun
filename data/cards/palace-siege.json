@@ -34,11 +34,13 @@
               "rewrite": {
                 "type": "ChooseQuality",
                 "value": {
-                  "type": "Word",
-                  "value": [
-                    "Khans",
-                    "Dragons"
-                  ]
+                  "quality": {
+                    "type": "Word",
+                    "value": [
+                      "Khans",
+                      "Dragons"
+                    ]
+                  }
                 }
               }
             }

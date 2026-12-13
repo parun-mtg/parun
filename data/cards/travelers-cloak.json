@@ -34,9 +34,11 @@
               "rewrite": {
                 "type": "ChooseQuality",
                 "value": {
-                  "type": "Subtype",
-                  "value": {
-                    "family": "LandType"
+                  "quality": {
+                    "type": "Subtype",
+                    "value": {
+                      "family": "LandType"
+                    }
                   }
                 }
               }

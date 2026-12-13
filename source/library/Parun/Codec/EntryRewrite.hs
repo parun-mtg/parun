@@ -1,3 +1,4 @@
+{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.EntryRewrite where
@@ -22,7 +23,10 @@ import qualified Parun.Codec.WithCounters as WithCounters
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Types.ChosenQuality as ChosenQuality.Type
 import qualified Parun.Types.EntryRewrite as EntryRewrite
+import qualified Parun.Types.PlayerRelation as PlayerRelation.Type
 import qualified Parun.Types.TapState as TapState
 
 -- | @AsCopy@ takes a required object payload: the eligible filter has no default
@@ -45,7 +49,7 @@ codec abilityCodec effectCodec =
       Arm.payload "ChoiceByCoinFlip" EntryFlip.codec EntryRewrite.ChoiceByCoinFlip (\x -> case x of EntryRewrite.ChoiceByCoinFlip y -> Just y; _ -> Nothing),
       Arm.payload "WithCounters" WithCounters.codec EntryRewrite.WithCounters (\x -> case x of EntryRewrite.WithCounters y -> Just y; _ -> Nothing),
       Arm.payload "ChoiceOfCounters" ChoiceOfCounters.codec EntryRewrite.ChoiceOfCounters (\x -> case x of EntryRewrite.ChoiceOfCounters y -> Just y; _ -> Nothing),
-      Arm.payload "ChooseQuality" ChosenQuality.codec EntryRewrite.ChooseQuality (\x -> case x of EntryRewrite.ChooseQuality y -> Just y; _ -> Nothing),
+      Arm.payload "ChooseQuality" chooseQuality (uncurry EntryRewrite.ChooseQuality) (\x -> case x of EntryRewrite.ChooseQuality chooser quality -> Just (chooser, quality); _ -> Nothing),
       Arm.payload "ChoosePlayer" PlayerRelation.codec EntryRewrite.ChoosePlayer (\x -> case x of EntryRewrite.ChoosePlayer y -> Just y; _ -> Nothing),
       Arm.payload "ChooseCardNames" (Filter.codec Keyword.codec) EntryRewrite.ChooseCardNames (\x -> case x of EntryRewrite.ChooseCardNames y -> Just y; _ -> Nothing),
       Arm.payload "ChooseCardName" (Filter.codec Keyword.codec) EntryRewrite.ChooseCardName (\x -> case x of EntryRewrite.ChooseCardName y -> Just y; _ -> Nothing),
@@ -77,6 +81,14 @@ codec abilityCodec effectCodec =
       Arm.payload "RunEffects" (Common.seq effectCodec) EntryRewrite.RunEffects (\x -> case x of EntryRewrite.RunEffects y -> Just y; _ -> Nothing),
       Arm.payload "InOrder" (Common.nonEmpty (codec abilityCodec effectCodec)) EntryRewrite.InOrder (\x -> case x of EntryRewrite.InOrder y -> Just y; _ -> Nothing)
     ]
+
+-- | ChooseQuality's payload, @chooser@ defaulting to the controller.
+chooseQuality :: Codec.Codec (PlayerRelation.Type.PlayerRelation, ChosenQuality.Type.ChosenQuality)
+chooseQuality =
+  Fields.object $ do
+    chooser <- Fields.defaulted "chooser" PlayerRelation.Type.You PlayerRelation.codec fst
+    quality <- Fields.required "quality" ChosenQuality.codec snd
+    pure (chooser, quality)
 
 tagOf :: EntryRewrite.EntryRewrite ability effect -> String
 tagOf x = case x of

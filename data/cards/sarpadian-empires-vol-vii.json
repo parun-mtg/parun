@@ -20,14 +20,16 @@
               "rewrite": {
                 "type": "ChooseQuality",
                 "value": {
-                  "type": "Word",
-                  "value": [
-                    "white Citizen",
-                    "blue Camarid",
-                    "black Thrull",
-                    "red Goblin",
-                    "green Saproling"
-                  ]
+                  "quality": {
+                    "type": "Word",
+                    "value": [
+                      "white Citizen",
+                      "blue Camarid",
+                      "black Thrull",
+                      "red Goblin",
+                      "green Saproling"
+                    ]
+                  }
                 }
               }
             }

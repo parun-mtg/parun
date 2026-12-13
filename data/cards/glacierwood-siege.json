@@ -64,11 +64,13 @@
               "rewrite": {
                 "type": "ChooseQuality",
                 "value": {
-                  "type": "Word",
-                  "value": [
-                    "Temur",
-                    "Sultai"
-                  ]
+                  "quality": {
+                    "type": "Word",
+                    "value": [
+                      "Temur",
+                      "Sultai"
+                    ]
+                  }
                 }
               }
             }

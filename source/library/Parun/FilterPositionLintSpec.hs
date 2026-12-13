@@ -1465,7 +1465,7 @@ chosenValueCounts admitted answers tag card
 -- choice answers the atom.
 enteringChoice :: (ChosenQuality.ChosenQuality -> Bool) -> ReplacementEffect.ReplacementEffect card ability effect -> Bool
 enteringChoice answers replacement = case replacement of
-  ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.ChooseQuality quality)) -> answers quality
+  ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.ChooseQuality _ quality)) -> answers quality
   _ -> False
 
 -- The Behold components of a face's additional costs, mandatory and optional.
@@ -6169,7 +6169,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             )
           ]
         draw = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing)
-        choosingAsItEnters quality = [PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.ChooseQuality quality))) Set.empty Nothing]
+        choosingAsItEnters quality = [PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.ChooseQuality PlayerRelation.You quality))) Set.empty Nothing]
         drawing f = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)) Nothing Nothing)
         gaining f = Effect.GainLife (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)))
     Monad.forM_

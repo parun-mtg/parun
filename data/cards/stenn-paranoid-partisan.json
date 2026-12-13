@@ -166,12 +166,14 @@
               "rewrite": {
                 "type": "ChooseQuality",
                 "value": {
-                  "type": "CardType",
-                  "value": {
-                    "except": [
-                      "Creature",
-                      "Land"
-                    ]
+                  "quality": {
+                    "type": "CardType",
+                    "value": {
+                      "except": [
+                        "Creature",
+                        "Land"
+                      ]
+                    }
                   }
                 }
               }

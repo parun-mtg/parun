@@ -46,20 +46,24 @@
                   {
                     "type": "ChooseQuality",
                     "value": {
-                      "type": "Subtype",
-                      "value": {
-                        "family": "BasicLandType"
+                      "quality": {
+                        "type": "Subtype",
+                        "value": {
+                          "family": "BasicLandType"
+                        }
                       }
                     }
                   },
                   {
                     "type": "ChooseQuality",
                     "value": {
-                      "type": "Subtype",
-                      "value": {
-                        "distinct": "Distinct",
-                        "family": "BasicLandType",
-                        "ordinal": "Second"
+                      "quality": {
+                        "type": "Subtype",
+                        "value": {
+                          "distinct": "Distinct",
+                          "family": "BasicLandType",
+                          "ordinal": "Second"
+                        }
                       }
                     }
                   }
