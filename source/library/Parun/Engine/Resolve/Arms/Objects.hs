@@ -395,8 +395,8 @@ conjure settle resolving source controller legal payload =
             -- interchangeable (CR 701.9b): a random pick goes through Game.ask,
             -- since randomness is not CR 104.4b's optional action, and a chosen pick
             -- through Game.choose, carrying the Decider and the seat that a choice
-            -- owes. Parun.ConjureSpec's Follow the Tracks case proves the chosen half
-            -- reaches the answer rather than the head of the offer.
+            -- owes. the scenario a-printed-spellbook-picked-by-choice-is-offered-whole-and-the-card-its
+            -- proves the chosen half reaches the answer rather than the head of the offer.
             --
             -- Not implemented: "X random cards" picking X DISTINCT cards (Giant
             -- Secrets' "conjure X random cards from Giant Secrets's spellbook into
@@ -421,8 +421,8 @@ conjure settle resolving source controller legal payload =
             -- the object a trigger named can be gone by the time it resolves
             -- (Sinister Reflections is an instant and its targets can be killed in
             -- response to it). Every later incarnation keeps those values
-            -- (Object.duplicate); Parun.ConjureSpec's "a duplicate of a Clone cast
-            -- and resolved is the Piker" proves it.
+            -- (Object.duplicate); the scenario a-duplicate-of-a-clone-cast-and-resolved-is-the-piker
+            -- proves it.
             duplicatesOf ref = Maybe.mapMaybe (\oid -> fmap (\card -> (card, Just (Event.copiedSnapshotWithLastKnown oid gs))) (Game.cardOfWithLastKnown oid gs)) (Slots.objectRefObjects legal resolving controller source gs ref)
             answered written answer = Maybe.fromMaybe (NonEmpty.head written) (List.find (\candidate -> Common.conjuredName candidate == answer) (NonEmpty.toList written))
             -- The question `selection` names, put over a list of NAMES of two or
