@@ -1,0 +1,167 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Sliver Overlord",
+            "label": "o"
+          },
+          {
+            "card": "Wastes",
+            "label": "w1"
+          },
+          {
+            "card": "Wastes",
+            "label": "w2"
+          },
+          {
+            "card": "Wastes",
+            "label": "w3"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "top"
+          },
+          {
+            "card": "Blur Sliver",
+            "label": "sliver"
+          },
+          {
+            "card": "Wastes",
+            "label": "low"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "blib1"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib2"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib3"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib4"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib5"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib6"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib7"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib8"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib9"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib10"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 701.23a: Sliver Overlord's first ability searches the library for a Sliver card, reveals it and puts it in hand",
+  "note": "The library holds a Sliver under non-Sliver cards, so the search must find it rather than take the top.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "mana": [
+            "$w1",
+            "$w2",
+            "$w3"
+          ],
+          "object": "$o"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "$sliver"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "$top",
+            "$low"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Blur Sliver",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Wastes",
+          "count": 0,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -1,0 +1,237 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Skirk Volcanist",
+            "faceDown": "Morphed",
+            "label": "v"
+          },
+          {
+            "card": "Mountain",
+            "label": "m1"
+          },
+          {
+            "card": "Mountain",
+            "label": "m2"
+          },
+          {
+            "card": "Mountain",
+            "label": "m3"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "alib1"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib2"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib3"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib4"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib5"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib6"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib7"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib8"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib9"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib10"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "blib1"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib2"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib3"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib4"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib5"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib6"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib7"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib8"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib9"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib10"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.37e, 701.21a: Skirk Volcanist's morph cost sacrifices two Mountains, and turning it face up deals 3 damage divided among its targets",
+  "note": "Three Mountains so one survives the two-Mountain sacrifice; bob has a 2/2 and a 3/3 so a 2/1 division kills only the first.",
+  "timeline": [
+    {
+      "do": {
+        "Take": {
+          "action": "TurnFaceUp $v"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$m1",
+            "$m2"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseTargets": {
+          "targets": [
+            "$bears",
+            "$giant"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDivision",
+          "with": [
+            [
+              [
+                "Creature",
+                "$bears"
+              ],
+              2
+            ],
+            [
+              [
+                "Creature",
+                "$giant"
+              ],
+              1
+            ]
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Mountain",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Grizzly Bears",
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Damage": {
+          "damage": 1,
+          "object": "$giant"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

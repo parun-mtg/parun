@@ -1,0 +1,37 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        }
+      ],
+      "name": "Stabilizer",
+      "oracleText": "Players can't cycle cards.",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "CantActivateAbilities",
+            "value": {
+              "criteria": {
+                "grantedBy": {
+                  "type": "OfFamily",
+                  "value": "Cycling"
+                }
+              }
+            }
+          },
+          "scope": {
+            "type": "AnyPlayer"
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}
