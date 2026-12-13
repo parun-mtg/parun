@@ -64,10 +64,13 @@ data DealDamage = MkDealDamage
     -- Unprinted: several dealers beside `excess` or `excessTally`.
     -- Parun.Codec.DealDamage refuses the pair.
     --
-    -- An empty slot deals nothing. The dealer of a printed card is a TARGET, so
-    -- one that has become illegal (CR 608.2b) leaves the instruction without
-    -- that source and it does as much as it can -- not damage from the
-    -- resolving object instead.
+    -- An empty slot deals nothing. A dealer that is a TARGET and has become
+    -- illegal (CR 608.2b) leaves the instruction without that source and it
+    -- does as much as it can -- not damage from the resolving object instead.
+    -- A slot an earlier move bound names the card in its new zone, Selfless
+    -- Exorcist's exiled card:
+    -- data/scenarios/selfless-exorcist-is-destroyed-by-an-exiled-deathtouch-card-whose-owner-gains-the-life.json
+    -- proves its characteristics are read there.
     dealer :: Maybe SlotName.SlotName,
     -- | The dealers when they are found as the instruction runs rather than
     -- named before it (CR 608.2h), each bound under `dealer` while its own
