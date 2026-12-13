@@ -1,0 +1,300 @@
+{
+  "description": "CR 702.139a / 100.2a: a game under no format counts from the constructed minimum of sixty (Yorion's ruling), so alice's eighty cards are offered Yorion and bob's seventy-nine are not",
+  "game": [
+    {
+      "name": "alice",
+      "deck": [
+        "Deck",
+        "80 Mountain",
+        "Companion",
+        "1 Yorion, Sky Nomad"
+      ]
+    },
+    {
+      "name": "bob",
+      "deck": [
+        "Deck",
+        "79 Mountain",
+        "Companion",
+        "1 Yorion, Sky Nomad"
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "Untap",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Mountain",
+            "Mountain#2",
+            "Mountain#3",
+            "Mountain#4",
+            "Mountain#5",
+            "Mountain#6",
+            "Mountain#7",
+            "Mountain#8",
+            "Mountain#9",
+            "Mountain#10",
+            "Mountain#11",
+            "Mountain#12",
+            "Mountain#13",
+            "Mountain#14",
+            "Mountain#15",
+            "Mountain#16",
+            "Mountain#17",
+            "Mountain#18",
+            "Mountain#19",
+            "Mountain#20",
+            "Mountain#21",
+            "Mountain#22",
+            "Mountain#23",
+            "Mountain#24",
+            "Mountain#25",
+            "Mountain#26",
+            "Mountain#27",
+            "Mountain#28",
+            "Mountain#29",
+            "Mountain#30",
+            "Mountain#31",
+            "Mountain#32",
+            "Mountain#33",
+            "Mountain#34",
+            "Mountain#35",
+            "Mountain#36",
+            "Mountain#37",
+            "Mountain#38",
+            "Mountain#39",
+            "Mountain#40",
+            "Mountain#41",
+            "Mountain#42",
+            "Mountain#43",
+            "Mountain#44",
+            "Mountain#45",
+            "Mountain#46",
+            "Mountain#47",
+            "Mountain#48",
+            "Mountain#49",
+            "Mountain#50",
+            "Mountain#51",
+            "Mountain#52",
+            "Mountain#53",
+            "Mountain#54",
+            "Mountain#55",
+            "Mountain#56",
+            "Mountain#57",
+            "Mountain#58",
+            "Mountain#59",
+            "Mountain#60",
+            "Mountain#61",
+            "Mountain#62",
+            "Mountain#63",
+            "Mountain#64",
+            "Mountain#65",
+            "Mountain#66",
+            "Mountain#67",
+            "Mountain#68",
+            "Mountain#69",
+            "Mountain#70",
+            "Mountain#71",
+            "Mountain#72",
+            "Mountain#73",
+            "Mountain#74",
+            "Mountain#75",
+            "Mountain#76",
+            "Mountain#77",
+            "Mountain#78",
+            "Mountain#79",
+            "Mountain#80"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "Untap",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Mountain#81",
+            "Mountain#82",
+            "Mountain#83",
+            "Mountain#84",
+            "Mountain#85",
+            "Mountain#86",
+            "Mountain#87",
+            "Mountain#88",
+            "Mountain#89",
+            "Mountain#90",
+            "Mountain#91",
+            "Mountain#92",
+            "Mountain#93",
+            "Mountain#94",
+            "Mountain#95",
+            "Mountain#96",
+            "Mountain#97",
+            "Mountain#98",
+            "Mountain#99",
+            "Mountain#100",
+            "Mountain#101",
+            "Mountain#102",
+            "Mountain#103",
+            "Mountain#104",
+            "Mountain#105",
+            "Mountain#106",
+            "Mountain#107",
+            "Mountain#108",
+            "Mountain#109",
+            "Mountain#110",
+            "Mountain#111",
+            "Mountain#112",
+            "Mountain#113",
+            "Mountain#114",
+            "Mountain#115",
+            "Mountain#116",
+            "Mountain#117",
+            "Mountain#118",
+            "Mountain#119",
+            "Mountain#120",
+            "Mountain#121",
+            "Mountain#122",
+            "Mountain#123",
+            "Mountain#124",
+            "Mountain#125",
+            "Mountain#126",
+            "Mountain#127",
+            "Mountain#128",
+            "Mountain#129",
+            "Mountain#130",
+            "Mountain#131",
+            "Mountain#132",
+            "Mountain#133",
+            "Mountain#134",
+            "Mountain#135",
+            "Mountain#136",
+            "Mountain#137",
+            "Mountain#138",
+            "Mountain#139",
+            "Mountain#140",
+            "Mountain#141",
+            "Mountain#142",
+            "Mountain#143",
+            "Mountain#144",
+            "Mountain#145",
+            "Mountain#146",
+            "Mountain#147",
+            "Mountain#148",
+            "Mountain#149",
+            "Mountain#150",
+            "Mountain#151",
+            "Mountain#152",
+            "Mountain#153",
+            "Mountain#154",
+            "Mountain#155",
+            "Mountain#156",
+            "Mountain#157",
+            "Mountain#158",
+            "Mountain#159"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "Untap",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseCompanion",
+            "offer": {
+              "entries": [
+                "Yorion, Sky Nomad (sideboard)",
+                "No companion"
+              ],
+              "options": [
+                {
+                  "type": "InPool",
+                  "value": 0
+                },
+                null
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "Untap",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCompanion",
+          "with": {
+            "type": "InPool",
+            "value": 0
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "Untap",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "DeclareMulligan",
+            "offer": {
+              "taken": 0,
+              "bottom": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "Untap",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "Untap",
+      "player": "bob",
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "step": "Cleanup",
+      "player": "bob",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDiscard",
+          "with": [
+            "Mountain#159"
+          ]
+        }
+      }
+    }
+  ]
+}

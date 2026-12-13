@@ -14,10 +14,10 @@
 -- Zirda, the Dawnwaker (IKO companion cycle) is the fixture: its condition is
 -- "each permanent card in your starting deck has an activated ability", written
 -- in card data as @Or [Not permanentCard, HasActivatedAbility]@.
--- Yorion, Sky Nomad is the deck-size condition's, read against
--- Parun.Types.GameSettings' format, Lutri, the Spellchaser the
--- distinct-names condition's, Umori, the Collector the shared-card-type
--- condition's, and Jegantha, the Wellspring the repeated-symbol one.
+-- Jegantha, the Wellspring is the repeated-symbol condition's. The deck-size,
+-- distinct-names, shared-type and mana-value conditions (Yorion, Lutri, Umori,
+-- Lurrus), the crew-ability deck and CR 116.2g's offer and use are scenarios
+-- under data/scenarios/companion/.
 --
 -- THE BOARD SHAPE that makes the condition case discriminating. Both decks hold
 -- Mountains, Birds of Paradise and Lightning Bolts; bob's holds one Doomed
@@ -54,13 +54,11 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Action as Action.Type
-import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
-import qualified Parun.Types.Format as Format
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
@@ -71,7 +69,6 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
-import qualified Parun.Types.RuleFamily as RuleFamily
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
@@ -79,15 +76,10 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Regi
 spec s registry = Spec.describe s "Companion" $ do
   startingDeck s registry
   revealing s registry
-  deckSize s registry
-  differentNames s registry
-  sharedCardType s registry
-  manaValueCeiling s registry
   repeatedSymbols s registry
   tribesAndManaValue s registry
   newGames s registry
   mainGameCompanion s registry
-  specialAction s registry
   commanderGame s registry
 
 -- CR 103.2b: reveal the first companion offered rather than declining, which is
@@ -189,22 +181,6 @@ revealing s registry = Spec.describe s "CR 103.2b the reveal" $ do
     Spec.assertEqWith s "CR 702.139a: bob's Doomed Traveler has none, so he may not reveal" (companionOf S.bob gs) Nothing
     Spec.assertEqWith s "CR 103.2b: the revealed card stays outside the game" (fmap (\i -> Map.findWithDefault 0 i (maybe Map.empty Player.outsideTheGame (Map.lookup S.alice (GameState.players gs)))) (idOf zirda)) (Just 1)
 
-  -- CR 702.122a: crew is an activated ability of a Vehicle card, and CR 113.6
-  -- limits only where it FUNCTIONS, so the card HAS it in a library, as a card
-  -- has cycling (CR 702.29b) on the battlefield. Consulate Dreadnought's only text is
-  -- "Crew 6" (data/cards/consulate-dreadnought.json; Oracle text checked against
-  -- api.scryfall.com, 2026-10-09), so a reader of a printed card that minted
-  -- rule 702's battlefield abilities nowhere rejects alice's deck. bob's holds the
-  -- same cards with Doomed Travelers in the Dreadnoughts' place.
-  Spec.it s "CR 702.122a a Vehicle whose one activated ability is crew fulfills it" $ do
-    (zirda, aliceDeck, bobDeck) <- decks s registry
-    dreadnought <- S.printingOf s registry "Consulate Dreadnought"
-    let vehicles = aliceDeck {Deck.cards = Map.insert dreadnought 4 (Deck.cards aliceDeck)}
-        gs = setup revealingAnswer vehicles bobDeck
-        idOf printing = Map.lookup printing (Bookkeeping.printingIds (GameState.bookkeeping gs))
-    Spec.assertEqWith s "CR 702.139a: alice's four Dreadnoughts have crew, so she reveals Zirda" (companionOf S.alice gs) (fmap OutsideCard.InPool (idOf zirda))
-    Spec.assertEqWith s "CR 702.139a: bob's Travelers in their place have nothing" (companionOf S.bob gs) Nothing
-
   -- CR 103.2b's "if any players WISH to reveal": declining is an answer, and the
   -- default one. The board is alice's from the case above, so the only difference
   -- is what the answerer said.
@@ -214,98 +190,6 @@ revealing s registry = Spec.describe s "CR 103.2b the reveal" $ do
         declined = setup S.identityAnswer aliceDeck aliceDeck
     Spec.assertBool s (Maybe.isJust (companionOf S.alice revealed)) "the same deck can reveal"
     Spec.assertEqWith s "CR 103.2b: and declining is an answer" (companionOf S.alice declined) Nothing
-
--- Yorion, Sky Nomad's "your starting deck contains at least twenty cards more
--- than the minimum deck size" (CR 702.139a), the minimum being the game's
--- format's (CR 100.2a, 100.2b, 903.5a). Every deck is Mountains with Yorion in
--- the sideboard, so the count is the only thing that differs.
-deckSize :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-deckSize s registry = Spec.describe s "CR 702.139a a deck-size condition" $ do
-  let under family = GameSettings.plain {GameSettings.format = Just (Format.MkFormat family Nothing Set.empty)}
-      mountains yorion mountain n = deckOf yorion [(mountain, n)]
-      revealed settings deck = companionOf S.alice (setupWith settings revealingAnswer deck deck)
-  -- CR 100.2a: sixty, so eighty is enough and seventy-nine is not.
-  Spec.it s "CR 100.2a a constructed deck reveals Yorion at eighty cards and not at seventy-nine" $ do
-    yorion <- S.printingOf s registry "Yorion, Sky Nomad"
-    mountain <- S.printingOf s registry "Mountain"
-    let gs = setupWith (under RuleFamily.Constructed) revealingAnswer (mountains yorion mountain 80) (mountains yorion mountain 79)
-    Spec.assertEqWith s "CR 702.139a: alice's eighty cards are twenty over sixty" (companionOf S.alice gs) (fmap OutsideCard.InPool (Map.lookup yorion (Bookkeeping.printingIds (GameState.bookkeeping gs))))
-    Spec.assertEqWith s "CR 702.139a: bob's seventy-nine are one short" (companionOf S.bob gs) Nothing
-
-  -- CR 100.2b: the same sixty cards meet a limited minimum of forty.
-  Spec.it s "CR 100.2b a limited deck of sixty reveals Yorion, and a constructed one does not" $ do
-    yorion <- S.printingOf s registry "Yorion, Sky Nomad"
-    mountain <- S.printingOf s registry "Mountain"
-    let deck = mountains yorion mountain 60
-    Spec.assertBool s (Maybe.isJust (revealed (under RuleFamily.Limited) deck)) "CR 100.2b: twenty over forty"
-    Spec.assertEqWith s "CR 100.2a: none over sixty" (revealed (under RuleFamily.Constructed) deck) Nothing
-
-  -- CR 702.139b counts the commander: 119 Mountains and it make 120, twenty
-  -- over CR 903.5a's 100, and 118 and it make one short.
-  Spec.it s "CR 702.139b a Commander deck counts its commander toward 120" $ do
-    yorion <- S.printingOf s registry "Yorion, Sky Nomad"
-    mountain <- S.printingOf s registry "Mountain"
-    shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"
-    let commanded n = (mountains yorion mountain n) {Deck.commander = Map.singleton shimatsu 1}
-        gs = setupWith (under RuleFamily.Commander) revealingAnswer (commanded 119) (commanded 118)
-    Spec.assertBool s (Maybe.isJust (companionOf S.alice gs)) "CR 903.5a: 119 and the commander are twenty over 100"
-    Spec.assertEqWith s "CR 702.139b: 118 and the commander are one short" (companionOf S.bob gs) Nothing
-
-  -- Yorion's ruling of 2020-04-17: casual freeform play is constructed, so a
-  -- game under no format counts from sixty.
-  Spec.it s "CR 100.2a a game under no format reveals Yorion at eighty cards and not at seventy-nine" $ do
-    yorion <- S.printingOf s registry "Yorion, Sky Nomad"
-    mountain <- S.printingOf s registry "Mountain"
-    Spec.assertBool s (Maybe.isJust (revealed GameSettings.plain (mountains yorion mountain 80))) "no format: eighty cards are twenty over sixty"
-    Spec.assertEqWith s "no format: seventy-nine are one short" (revealed GameSettings.plain (mountains yorion mountain 79)) Nothing
-
--- Lutri, the Spellchaser's "each nonland card in your starting deck has a
--- different name" (CR 702.139a, 201.2b). Both decks hold twenty Mountains, which
--- the condition exempts, so a second copy of one nonland card is the only thing
--- that differs.
-differentNames :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-differentNames s registry = Spec.describe s "CR 702.139a a distinct-names condition" $ do
-  Spec.it s "CR 201.2b one copy of each nonland card reveals Lutri, and a second Bolt does not" $ do
-    lutri <- S.printingOf s registry "Lutri, the Spellchaser"
-    mountain <- S.printingOf s registry "Mountain"
-    birds <- S.printingOf s registry "Birds of Paradise"
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    let shared = [(mountain, 20), (birds, 1)]
-        gs = setup revealingAnswer (deckOf lutri ((bolt, 1) : shared)) (deckOf lutri ((bolt, 2) : shared))
-    Spec.assertEqWith s "CR 702.139a: alice's nonland cards each have their own name, the twenty Mountains aside" (companionOf S.alice gs) (fmap OutsideCard.InPool (Map.lookup lutri (Bookkeeping.printingIds (GameState.bookkeeping gs))))
-    Spec.assertEqWith s "CR 201.2b: bob's two Lightning Bolts share a name" (companionOf S.bob gs) Nothing
-
--- Umori, the Collector's "each nonland card in your starting deck shares a card
--- type" (CR 702.139a, 205.2a), on its ruling's example: artifact creature and
--- creature share Creature, and adding a bare artifact leaves no type on all.
-sharedCardType :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-sharedCardType s registry = Spec.describe s "CR 702.139a a shared-card-type condition" $ do
-  Spec.it s "CR 205.2a an artifact creature and a creature reveal Umori, and an artifact beside them does not" $ do
-    umori <- S.printingOf s registry "Umori, the Collector"
-    mountain <- S.printingOf s registry "Mountain"
-    birds <- S.printingOf s registry "Birds of Paradise"
-    ornithopter <- S.printingOf s registry "Ornithopter"
-    stone <- S.printingOf s registry "Mind Stone"
-    let shared = [(mountain, 20), (birds, 2), (ornithopter, 2)]
-        gs = setup revealingAnswer (deckOf umori shared) (deckOf umori ((stone, 1) : shared))
-    Spec.assertEqWith s "CR 702.139a: alice's nonland cards are all creatures, the twenty Mountains aside" (companionOf S.alice gs) (fmap OutsideCard.InPool (Map.lookup umori (Bookkeeping.printingIds (GameState.bookkeeping gs))))
-    Spec.assertEqWith s "CR 205.2a: bob's Mind Stone is no creature, and his Birds no artifact" (companionOf S.bob gs) Nothing
-
--- Lurrus of the Dream-Den's "each permanent card in your starting deck has mana
--- value 2 or less" (CR 702.139a, 202.3). Divination's mana value 3 is exempt,
--- being no permanent card; bob's Hill Giant is not.
-manaValueCeiling :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-manaValueCeiling s registry = Spec.describe s "CR 702.139a a mana-value condition" $ do
-  Spec.it s "CR 202.3 permanent cards of mana value 2 or less reveal Lurrus, and Hill Giant beside them does not" $ do
-    lurrus <- S.printingOf s registry "Lurrus of the Dream-Den"
-    mountain <- S.printingOf s registry "Mountain"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    divination <- S.printingOf s registry "Divination"
-    giant <- S.printingOf s registry "Hill Giant"
-    let shared = [(mountain, 20), (bears, 2), (divination, 2)]
-        gs = setup revealingAnswer (deckOf lurrus shared) (deckOf lurrus ((giant, 1) : shared))
-    Spec.assertEqWith s "CR 702.139a: alice's permanent cards are Mountains and Grizzly Bears, and Divination is no permanent card" (companionOf S.alice gs) (fmap OutsideCard.InPool (Map.lookup lurrus (Bookkeeping.printingIds (GameState.bookkeeping gs))))
-    Spec.assertEqWith s "CR 202.3: bob's Hill Giant has mana value 4" (companionOf S.bob gs) Nothing
 
 -- Jegantha, the Wellspring's "no card in your starting deck has more than one of
 -- the same mana symbol in its mana cost" (CR 702.139a, 107.4). Both decks hold
@@ -504,62 +388,6 @@ actionBoard mountain zirda chosen lands =
                 }
           }
       )
-
-specialAction :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-specialAction s registry = Spec.describe s "CR 116.2g the special action" $ do
-  -- CR 116.2g's four clauses, one board apiece and each differing from the
-  -- offered board in exactly one thing: no companion chosen, the wrong phase, one
-  -- Mountain short of {3}.
-  Spec.it s "is offered only to a player who chose one, at sorcery speed, who can pay {3}" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    zirda <- S.printingOf s registry "Zirda, the Dawnwaker"
-    let (_, offered) = actionBoard mountain zirda True 3
-        (_, unchosen) = actionBoard mountain zirda False 3
-        (_, poor) = actionBoard mountain zirda True 2
-        upkeep =
-          offered
-            { GameState.turn =
-                (GameState.turn offered)
-                  { TurnRegisters.phase = Phase.Beginning BeginningStep.Upkeep
-                  }
-            }
-        opponents =
-          offered
-            { GameState.turn =
-                (GameState.turn offered)
-                  { TurnRegisters.activePlayer = S.bob
-                  }
-            }
-    Spec.assertBool s (List.elem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice offered)) "CR 116.2g: three Mountains and a chosen companion"
-    Spec.assertBool s (List.notElem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice unchosen)) "CR 103.2b: nobody who revealed nothing may take it"
-    Spec.assertBool s (List.notElem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice poor)) "CR 116.2g: two Mountains do not pay {3}"
-    Spec.assertBool s (List.notElem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice upkeep)) "CR 116.2g: nor in an upkeep step"
-    Spec.assertBool s (List.notElem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice opponents)) "CR 116.2g: nor on an opponent's turn"
-
-  -- CR 116.2g / 702.139a: "put that card from outside the game into their hand".
-  -- The HAND, which is the assertion this unit exists to prove -- not the
-  -- battlefield, not the library, not exile.
-  --
-  -- CR 702.139c is the second half: the pool is spent, so the card is in the game
-  -- for good, and CR 116.2g's once-per-game clause is what the third assertion
-  -- reads.
-  Spec.it s "CR 702.139a paying {3} puts the companion into its owner's hand, once" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    zirda <- S.printingOf s registry "Zirda, the Dawnwaker"
-    -- SIX Mountains, where the offer case above needs three: the second attempt
-    -- has to be able to pay {3} again, or the cost gate refuses it and CR 116.2g's
-    -- once-per-game clause is the conjunct no assertion reaches.
-    let (zirdaId, offered) = actionBoard mountain zirda True 6
-        after = S.runPure S.identityAnswer offered (Companion.take S.manaPerformer S.alice)
-        again = S.runPure S.identityAnswer after (Companion.take S.manaPerformer S.alice)
-        named oid gs = fmap S.nameOf (Game.cardOf oid gs) == Just (CardName.MkCardName (Text.pack "Zirda, the Dawnwaker"))
-        inHand gs = filter (\x -> named x gs) (Game.zoneMembers Zone.Hand S.alice gs)
-        poolOf gs = Map.findWithDefault 0 zirdaId (maybe Map.empty Player.outsideTheGame (Map.lookup S.alice (GameState.players gs)))
-    Spec.assertEqWith s "CR 116.2g: the companion is in alice's HAND" (length (inHand after)) 1
-    Spec.assertEqWith s "CR 702.139c: and one copy is out of the pool, so it is in the game for good" (poolOf after) 1
-    Spec.assertEqWith s "CR 116.2g: a second attempt puts nothing else in the hand" (length (inHand again)) 1
-    Spec.assertBool s (List.notElem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice after)) "CR 116.2g: and the action is not offered a second time"
-    Spec.assertEqWith s "CR 116.2g: which is the flag, read directly" (fmap Player.companionTaken (Map.lookup S.alice (GameState.players after))) (Just True)
 
 -- `actionBoard` turned into a Commander game: Shimatsu designated as alice's
 -- commander through Setup.createDeck, and the two Zirdas put back in her pool,
