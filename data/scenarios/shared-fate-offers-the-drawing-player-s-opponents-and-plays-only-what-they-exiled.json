@@ -1,0 +1,51 @@
+{
+  "description": "CR 614.6 Shared Fate offers the drawing player's opponents and plays only what they exiled",
+  "note": "alice controls Shared Fate; bob's draw is replaced, and he is offered his opponents alice and carol, never himself. He exiles carol's Lightning Bolt face down, and only he is offered it: not alice, who controls the enchantment, nor carol, who owns the card. The permission reaches the whole pile; CR 406.3b confines it to the one player allowed to look at the card, the player who exiled it. Once bob's Disenchant destroys Shared Fate, the Bolt is offered to nobody.",
+  "board": {
+    "active": "bob",
+    "turn": 2,
+    "step": "Upkeep",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Shared Fate", "label": "fate"},
+          {"card": "Mountain", "label": "red", "ready": true}
+        ],
+        "library": [{"card": "Island"}, {"card": "Island"}]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {"card": "Mountain", "label": "mountain", "ready": true},
+          {"card": "Plains", "label": "p1", "ready": true},
+          {"card": "Plains", "label": "p2", "ready": true}
+        ],
+        "hand": [{"card": "Disenchant", "label": "disenchant"}],
+        "library": [{"card": "Hill Giant"}, {"card": "Hill Giant"}]
+      },
+      {
+        "name": "carol",
+        "battlefield": [
+          {"card": "Mountain", "label": "cmountain", "ready": true}
+        ],
+        "library": [{"card": "Lightning Bolt"}, {"card": "Forest"}]
+      }
+    ]
+  },
+  "timeline": [
+    {"turn": 2, "step": "DrawStep", "player": "bob", "check": {"View": {"of": "Prompt", "is": {"kind": "ChooseOpponent", "offer": {"source": "$fate", "players": ["alice", "carol"]}}}}},
+    {"turn": 2, "step": "DrawStep", "player": "bob", "do": {"Answer": {"prompt": "ChooseOpponent", "with": "carol"}}},
+    {"turn": 2, "step": "DrawStep", "player": "bob", "check": {"Count": {"player": "carol", "zone": "Exile", "card": "Lightning Bolt", "count": 1}}},
+    {"turn": 2, "step": "DrawStep", "player": "bob", "check": {"Count": {"player": "bob", "zone": "Library", "card": "Hill Giant", "count": 2}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "bob", "check": {"View": {"of": "Offered", "player": "bob", "is": ["Pass", "Cast $disenchant", "Cast Lightning Bolt", "ActivateManaAbility $mountain", "ActivateManaAbility $p1", "ActivateManaAbility $p2"]}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 2, "step": "PrecombatMain", "player": "carol", "check": {"View": {"of": "Offered", "player": "carol", "is": ["Pass", "ActivateManaAbility $cmountain"]}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "carol", "do": "Pass"},
+    {"turn": 2, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Offered", "player": "alice", "is": ["Pass", "ActivateManaAbility $red"]}}},
+    {"turn": 2, "step": "PostcombatMain", "player": "bob", "do": {"Cast": {"object": "$disenchant", "mana": ["$p1", "$p2", null]}}},
+    {"turn": 2, "step": "PostcombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 2, "step": "PostcombatMain", "player": "bob", "check": {"Count": {"player": "alice", "zone": "Graveyard", "card": "Shared Fate", "count": 1}}},
+    {"turn": 2, "step": "PostcombatMain", "player": "bob", "check": {"View": {"of": "Offered", "player": "bob", "is": ["Pass", "ActivateManaAbility $mountain"]}}}
+  ]
+}

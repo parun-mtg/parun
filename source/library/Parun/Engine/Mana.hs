@@ -968,8 +968,8 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
           do
             (clause, _) <- ManaOption.steps option
             choice <- Maybe.mapMaybe ManaAbility.playerChoice (Foldable.toList (Clause.effects clause))
-            -- The payer is the chooser only where "you" chooses.
-            Monad.guard (ChoosePlayer.chooser choice == PlayerRef.Relative PlayerRelation.You)
+            -- The payer is the chooser, and the scope's "you", only where "you" is both.
+            Monad.guard (ChoosePlayer.chooser choice == PlayerRef.Relative PlayerRelation.You && ChoosePlayer.perspective choice == PlayerRef.Relative PlayerRelation.You)
             Monad.guard
               ( List.elem pid (Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just oid) (Just pid) (Just pid) gs (ChoosePlayer.scope choice)))
                   -- The resolving arm's CR 608.2d cut (Resolve.Arms.Damage.choosePlayer).

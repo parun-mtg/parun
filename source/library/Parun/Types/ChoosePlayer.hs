@@ -13,7 +13,8 @@ import qualified Parun.Types.SlotName as SlotName
 -- (PlayerScope.Related Opponent) from Stadium Vendors' "choose a player"
 -- (PlayerScope.Related AnyPlayer, which includes the chooser). It is resolved through
 -- Parun.Engine.PlayerEffect.playersInScope, the one fold every player-set read
--- shares, against CR 109.5's "you" -- the resolving controller.
+-- shares, against the player `perspective` names, CR 109.5's "you" -- the
+-- resolving controller -- by default.
 data ChoosePlayer = MkChoosePlayer
   { scope :: PlayerScope.PlayerScope,
     slot :: SlotName.SlotName,
@@ -30,7 +31,10 @@ data ChoosePlayer = MkChoosePlayer
     -- player" (Imprison This Insolent Wretch).
     linked :: Bool,
     -- | CR 608.2d: who chooses, You by default; Choose Your Champion's "target
-    -- opponent chooses a player". The scope is still read against "you".
-    chooser :: PlayerRef.PlayerRef
+    -- opponent chooses a player". The scope is still read against `perspective`.
+    chooser :: PlayerRef.PlayerRef,
+    -- | CR 109.5: whose "you" the scope is read against, You by default; Shared
+    -- Fate's "one of THEIR opponents'" names the drawing player's slot.
+    perspective :: PlayerRef.PlayerRef
   }
   deriving (Eq, Ord, Show)
