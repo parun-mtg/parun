@@ -34,7 +34,6 @@ import qualified Parun.Codec.ManaUnitSpec
 import qualified Parun.Codec.ManaValueIsSpec
 import qualified Parun.Codec.ManaValuePaymentSpec
 import qualified Parun.Codec.ManifestedDreadSpec
-import qualified Parun.Codec.MayScopeSpec
 import qualified Parun.Codec.MeasureSpec
 import qualified Parun.Codec.MeasuresSpec
 import qualified Parun.Codec.MeldSourceSpec
@@ -146,7 +145,6 @@ spec s = do
   Parun.Codec.ManaValueIsSpec.spec s
   Parun.Codec.ManaValuePaymentSpec.spec s
   Parun.Codec.ManifestedDreadSpec.spec s
-  Parun.Codec.MayScopeSpec.spec s
   Parun.Codec.MeasureSpec.spec s
   Parun.Codec.MeasuresSpec.spec s
   Parun.Codec.MeldSourceSpec.spec s

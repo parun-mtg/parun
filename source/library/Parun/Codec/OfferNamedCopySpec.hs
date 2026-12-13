@@ -19,7 +19,6 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
-import qualified Parun.Types.MayScope as MayScope
 import qualified Parun.Types.NamedCopySource as NamedCopySource
 import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
 import qualified Parun.Types.PayBranch as PayBranch
@@ -42,8 +41,7 @@ payThree =
       PayGate.perEach = Nothing,
       PayGate.x = Nothing,
       PayGate.offeredAt = Nothing,
-      PayGate.marks = Nothing,
-      PayGate.mayScope = MayScope.AfterOffer
+      PayGate.marks = Nothing
     }
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()

@@ -137,7 +137,6 @@ import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MayPass as MayPass
-import qualified Parun.Types.MayScope as MayScope
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.Modal as Modal
@@ -980,13 +979,11 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let mayAfter = (clause [draw (PlayerRef.Relative PlayerRelation.You) 1]) {Clause.optionality = Optionality.Optional (PlayerRef.Relative PlayerRelation.You) MayPass.AllSeatsFirst, Clause.payGate = Just (gate PayBranch.IfNotPaid (PlayerRef.InSlot target) (mana [ManaSymbol.Generic 2]))}
         archaic = triggered (TriggerCondition.Enters EntersTrigger.defaultValue) [mayAfter] [(target, TargetSlot.required Pool.Players Nothing)]
     Spec.assertEq s (Just (Text.pack "When Spark enters, target player may pay {2}. If they don't, you may draw a card.")) (Oracle.render (withFace (\f -> (typed [CardType.Enchantment] [] f) {Face.triggeredAbilities = [archaic]})))
-    -- The "may" over the whole instruction, offer included (Complicate's
-    -- cycling trigger); a "may" a mandatory clause lacks is not rendered.
-    let overGate = (gate PayBranch.IfNotPaid (PlayerRef.HolderOfBound Holder.Controller Hop.Itself target) (mana [ManaSymbol.Generic 1])) {PayGate.mayScope = MayScope.OverOffer}
-        mayOver = (clause [counter]) {Clause.optionality = Optionality.Optional (PlayerRef.Relative PlayerRelation.You) MayPass.AllSeatsFirst, Clause.payGate = Just overGate}
-        complicate = triggered (TriggerCondition.Enters EntersTrigger.defaultValue) [mayOver] spellSlot
-    Spec.assertEq s (Just (Text.pack "When Spark enters, you may counter target spell unless its controller pays {1}.")) (Oracle.render (withFace (\f -> (typed [CardType.Enchantment] [] f) {Face.triggeredAbilities = [complicate]})))
-    Spec.assertEq s Nothing (Oracle.render (spell [(clause [counter]) {Clause.payGate = Just overGate}] spellSlot))
+    -- The same order under "unless" (Complicate's cycling trigger, CR 118.12a).
+    let mayUnless = (clause [counter]) {Clause.optionality = Optionality.Optional (PlayerRef.Relative PlayerRelation.You) MayPass.AllSeatsFirst, Clause.payGate = Just (gate PayBranch.IfNotPaid (PlayerRef.HolderOfBound Holder.Controller Hop.Itself target) (mana [ManaSymbol.Generic 1]))}
+        complicate = triggered (TriggerCondition.Enters EntersTrigger.defaultValue) [mayUnless] spellSlot
+        complicateCard = withFace (\f -> (typed [CardType.Enchantment] [] f) {Face.triggeredAbilities = [complicate]})
+    Spec.assertBool s (Oracle.says complicateCard spark (Text.pack "When Spark enters, you may counter target spell unless its controller pays {1}.")) "the \"may\" before \"unless\" unsaid"
     let goblin = activated (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 2)) (Filter.HasCardType CardType.Creature) CardSelection.ByChoice Nothing)]) (draw (PlayerRef.Relative PlayerRelation.You) 1)
     Spec.assertEq s (Just (Text.pack "Discard two creature cards: Draw a card.")) (Oracle.render (withFace (\f -> f {Face.activatedAbilities = [goblin]})))
     let font = activated (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 3)) (Filter.And [Filter.HasCardType CardType.Artifact, Filter.IsToken]) (Set.singleton DifferentIn.Names))]) (draw (PlayerRef.Relative PlayerRelation.You) 1)
@@ -1338,7 +1335,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
 -- A cost paid on resolution, offered to the payer, of which the instructions
 -- are this branch.
 gate :: PayBranch.PayBranch -> PlayerRef.PlayerRef -> Cost.Cost Keyword.Keyword -> PayGate.PayGate
-gate branch payer cost = PayGate.MkPayGate payer PayerGrouping.Severally (CostChoice.MkCostChoice (NonEmpty.singleton cost)) Nothing branch PayObligation.Optional Nothing Nothing Nothing Nothing MayScope.AfterOffer
+gate branch payer cost = PayGate.MkPayGate payer PayerGrouping.Severally (CostChoice.MkCostChoice (NonEmpty.singleton cost)) Nothing branch PayObligation.Optional Nothing Nothing Nothing Nothing
 
 -- A cost of these mana symbols alone.
 mana :: [ManaSymbol.ManaSymbol] -> Cost.Cost Keyword.Keyword

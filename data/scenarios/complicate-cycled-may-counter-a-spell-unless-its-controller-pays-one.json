@@ -1,12 +1,8 @@
 {
-  "description": "CR 702.29a / 118.12a: cycling Complicate draws a card and its trigger may counter target spell unless its controller pays {1}",
-  "note": "alice takes the \"may\" before bob is offered the payment; bob casts Goblin Piker with two Mountains and pays {1} with his Island: the Piker survives the cycling trigger.",
   "board": {
     "active": "bob",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [],
         "hand": [
           {
@@ -34,10 +30,10 @@
             "card": "Island"
           }
         ],
-        "manaPool": "CCU"
+        "manaPool": "CCU",
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Mountain",
@@ -77,98 +73,28 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
-  "timeline": [
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
-      "do": {
-        "Cast": {
-          "object": "$piker",
-          "mana": [
-            "$m1",
-            "$m2",
-            null
-          ]
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "do": {
-        "Activate": {
-          "object": "$comp",
-          "ability": 0
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "do": {
-        "ChooseOptional": "Exercises"
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
-      "do": {
-        "ChooseToPay": {
-          "decision": "Pays",
-          "mana": [
-            "$i1"
-          ]
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "do": "Pass"
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
-      "do": "Pass"
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "do": "Pass"
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
-      "do": "Pass"
-    }
-  ],
+  "description": "CR 702.29a / 118.12a: cycling Complicate draws a card and its trigger may counter target spell unless its controller pays {1}",
   "final": [
     {
       "Count": {
-        "player": "bob",
-        "zone": "Battlefield",
         "card": "Goblin Piker",
-        "count": 1
+        "count": 1,
+        "player": "bob",
+        "zone": "Battlefield"
       }
     },
     {
       "Count": {
-        "player": "bob",
-        "zone": "Graveyard",
         "card": "Goblin Piker",
-        "count": 0
+        "count": 0,
+        "player": "bob",
+        "zone": "Graveyard"
       }
     },
     {
@@ -179,11 +105,77 @@
     },
     {
       "Count": {
-        "player": "alice",
-        "zone": "Graveyard",
         "card": "Complicate",
-        "count": 1
+        "count": 1,
+        "player": "alice",
+        "zone": "Graveyard"
       }
+    }
+  ],
+  "note": "bob casts Goblin Piker with two Mountains and pays {1} with his Island before alice is asked her \"may\", so she never is: the Piker survives the cycling trigger.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$m1",
+            "$m2",
+            null
+          ],
+          "object": "$piker"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "object": "$comp"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseToPay": {
+          "decision": "Pays",
+          "mana": [
+            "$i1"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

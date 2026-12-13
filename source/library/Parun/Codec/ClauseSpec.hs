@@ -29,7 +29,6 @@ import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.MayPass as MayPass
-import qualified Parun.Types.MayScope as MayScope
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OrElse as OrElse
@@ -139,8 +138,7 @@ spec s = Spec.describe s "Parun.Codec.Clause" $ do
                   PayGate.perEach = Nothing,
                   PayGate.x = Nothing,
                   PayGate.offeredAt = Nothing,
-                  PayGate.marks = Nothing,
-                  PayGate.mayScope = MayScope.AfterOffer
+                  PayGate.marks = Nothing
                 }
           )
           (Seq.singleton (Effect.Counter (Counter.MkCounter (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) Nothing Nothing Nothing)))

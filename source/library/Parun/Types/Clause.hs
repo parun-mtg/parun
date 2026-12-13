@@ -170,10 +170,9 @@ data Clause card ability = MkClause
     -- "may" and no payment left to offer THEM -- Twiddle prints one "may" over
     -- the pair, not one per branch), then the "may", then this -- a declined
     -- clause has no instruction left for a payment to qualify. A clause
-    -- carrying both a "may" and this asks this first where the "may" is CR
-    -- 118.12's "[effect]", Wandering Archaic's "If they don't, you may copy
-    -- that spell" -- Parun.Types.PayGate.mayScope says which, and
-    -- Parun.Engine.Resolve.mayAndGate asks.
+    -- carrying both a "may" and this asks this first: the "may" is CR 118.12's
+    -- "[effect]", Wandering Archaic's "If they don't, you may copy that spell"
+    -- (Parun.Engine.Resolve.mayAndGate).
     payGate :: Maybe PayGate.PayGate,
     effects :: Seq.Seq (Effect.Effect card ability)
   }

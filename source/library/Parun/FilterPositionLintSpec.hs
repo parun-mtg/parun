@@ -203,7 +203,6 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaSymbol as ManaSymbol
-import qualified Parun.Types.MayScope as MayScope
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Mill as Mill
@@ -4231,8 +4230,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                                   PayGate.perEach = Nothing,
                                   PayGate.x = Nothing,
                                   PayGate.offeredAt = Nothing,
-                                  PayGate.marks = Nothing,
-                                  PayGate.mayScope = MayScope.AfterOffer
+                                  PayGate.marks = Nothing
                                 }
                           )
                           (Seq.singleton (Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot slot, SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}))
@@ -4440,8 +4438,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
               PayGate.perEach = Just (Quantity.Type.ObjectCounters kind),
               PayGate.x = Nothing,
               PayGate.offeredAt = Nothing,
-              PayGate.marks = Nothing,
-              PayGate.mayScope = MayScope.AfterOffer
+              PayGate.marks = Nothing
             }
         -- The PAIR, not just the Filter: PR #2739's reader's test says a keyword's
         -- own Filter carries KeywordFramed out through every quoting position, and
