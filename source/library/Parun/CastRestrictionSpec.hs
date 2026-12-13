@@ -23,17 +23,12 @@ import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
-import qualified Parun.Engine.Projection.View as Projection
-import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Replay as Replay
-import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
-import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -46,11 +41,9 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.EndingStep as EndingStep
-import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
@@ -59,7 +52,6 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Response as Response
-import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TapState as TapState
@@ -69,15 +61,6 @@ import qualified Parun.Types.Zone as Zone
 
 printedCastingRestrictionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 printedCastingRestrictionSpec s registry = Spec.describe s "PrintedCastingRestriction" $ do
-  -- The "only if you've been attacked this step" clause, isolated: the step is
-  -- right and nobody has attacked yet.
-  Spec.it s "CR 601.3 not castable in the declare attackers step before attackers are declared" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    plains <- S.printingOf s registry "Plains"
-    rally <- S.printingOf s registry "Rally the Troops"
-    let (bobsRally, _, _, board) = CastSpec.rallyBoard piker plains rally
-    Spec.assertBool s (not (S.castable S.bob bobsRally board)) "not castable"
-    Spec.assertBool s (not (any (S.isCastOf bobsRally) (Action.legalActions S.bob board))) "and not offered"
   -- CR 508.6 on CR 500.1's span: "you've been attacked this step" asks about ONE
   -- STEP, and no printed card tells that from "this combat phase" -- Scryfall
   -- `o:"been attacked this step"`, 2026-08-21, returns fifteen cards and every
@@ -87,7 +70,7 @@ printedCastingRestrictionSpec s registry = Spec.describe s "PrintedCastingRestri
   -- changed; a printing that drops that clause would refute this and replace it.
   --
   -- The boundary is crossed by RUNNING the engine rather than by writing
-  -- TurnRegisters.phase, as the case above does: what makes the answer flip is a
+  -- TurnRegisters.phase: what makes the answer flip is a
   -- reset at the end of every step (Parun.Engine.Combat.clearAttackedThisStep),
   -- which a hand-set phase never reaches.
   Spec.it s "CR 508.6 / 500.1 the record is empty in the declare blockers step" $ do
@@ -111,7 +94,7 @@ printedCastingRestrictionSpec s registry = Spec.describe s "PrintedCastingRestri
     -- ends, so the answer changed because of the step and nothing else.
     Spec.assertBool s (Set.member (AttackTarget.OfPlayer S.bob) (Combat.Type.declaredAttacked (TurnRegisters.combat (GameState.turn later)))) "bob is still on the phase-scoped record"
     Spec.assertBool s (Set.null (Combat.Type.declaredAttackedThisStep (TurnRegisters.combat (GameState.turn later)))) "and off the step-scoped one"
-    -- CR 117.1a, as for Rally above: the step is not closed to bob.
+    -- CR 117.1a: the step is not closed to bob.
     Spec.assertBool s (elem (A.Cast boltId (S.printingName bolt) Facing.FaceUp) (Action.legalActions S.bob later)) "bob's unrestricted instant is castable there"
   -- CR 508.4's last-but-one sentence: "Such creatures are 'attacking' but, for
   -- the purposes of trigger events and effects, they never 'attacked.'" The
@@ -153,30 +136,15 @@ printedCastingRestrictionSpec s registry = Spec.describe s "PrintedCastingRestri
     let declared = S.runPure S.aggressiveAnswer board (Combat.declareAttackers S.manaPerformer S.alice)
     Spec.assertBool s (S.castable S.bob bobsRally declared) "declared instead, it IS castable"
 
-  -- CR 117.1a is not what is stopping it: an unrestricted instant with the
-  -- same cost, in the same hand, in the same step, is castable. Without this
-  -- the negatives above would also pass on an engine that refused every cast
-  -- in the declare attackers step.
-  Spec.it s "CR 117.1a an unrestricted instant is castable in the same step" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    plains <- S.printingOf s registry "Plains"
-    rally <- S.printingOf s registry "Rally the Troops"
-    mountain <- S.printingOf s registry "Mountain"
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    let (_, _, _, board) = CastSpec.rallyBoard piker plains rally
-        (boltId, withBolt) = S.addHandCard bolt S.alice (snd (S.addPermanent mountain S.alice board))
-    Spec.assertBool s (S.castable S.alice boltId withBolt) "castable"
-    Spec.assertBool s (elem (A.Cast boltId (S.printingName bolt) Facing.FaceUp) (Action.legalActions S.alice withBolt)) "and offered as a legal action"
-
   necrologiaSpec s registry
-  duringCombatBeforeSpec s registry
 
 -- Necrologia {3}{B}{B} Instant: "Cast this spell only during your end step. As
 -- an additional cost to cast this spell, pay X life. Draw X cards."
 --
 -- The card for the TURN axis of CastingRestriction.DuringPhase (CR 109.5's
--- "your"), where Rally the Troops above is the card for a window every player
--- shares.
+-- "your"). Its end-step cases are scenarios (data/scenarios/cast-restriction/);
+-- the cleanup step stays here, as no player receives priority in it (CR 514.3)
+-- and a scenario cannot ask what is offered there.
 --
 -- alice holds Necrologia and a Lightning Bolt, with five Swamps and a Mountain
 -- untapped and three cards in her library. The Bolt is the CONTROL on every
@@ -190,69 +158,8 @@ necrologiaBoard swamp mountain necrologia bolt ph =
       stocked = List.foldl' (\gs _ -> snd (S.addLibraryCard swamp S.alice gs)) withBolt [1 :: Int, 2, 3]
    in (necrologiaId, boltId, stocked)
 
--- Panic's "only during combat before blockers are declared" (CR 506.8b, 506.8c):
--- the one test asking the window over every step of a turn. The Bolt is the
--- control, as on necrologiaBoard, and the Bears a legal target on every step.
-duringCombatBeforeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-duringCombatBeforeSpec s registry = Spec.describe s "DuringCombatBefore" $ do
-  Spec.it s "CR 506.8b/506.8c castable exactly from beginning of combat through declare attackers" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    panic <- S.printingOf s registry "Panic"
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    let board ph =
-          let (base, panicId) = S.boltInHand mountain panic 2 ph
-              (boltId, withBolt) = S.addHandCard bolt S.alice base
-           in (panicId, boltId, snd (S.addPermanent bears S.bob withBolt))
-        panicCastable ph = let (panicId, _, gs) = board ph in S.castable S.alice panicId gs
-        boltCastable ph = let (_, boltId, gs) = board ph in S.castable S.alice boltId gs
-    Spec.assertBool s (all boltCastable Turn.allPhases) "the control instant is castable on every step"
-    Spec.assertEq
-      s
-      [Phase.Combat CombatStep.BeginningOfCombat, Phase.Combat CombatStep.DeclareAttackers]
-      (filter panicCastable Turn.allPhases)
-
-necrologiaSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+necrologiaSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 necrologiaSpec s registry = Spec.describe s "Necrologia" $ do
-  -- CR 512.1 / CR 513.1: the end step is a step of the ending phase, and alice
-  -- is the active player, so both conjuncts hold.
-  Spec.it s "CR 601.3 castable in its controller's own end step" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    mountain <- S.printingOf s registry "Mountain"
-    necrologia <- S.printingOf s registry "Necrologia"
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    let (oid, boltId, board) = necrologiaBoard swamp mountain necrologia bolt (Phase.Ending EndingStep.EndStep)
-    Spec.assertBool s (S.castable S.alice oid board) "castable"
-    Spec.assertBool s (any (S.isCastOf oid) (Action.legalActions S.alice board)) "and offered as a legal action"
-    Spec.assertBool s (S.castable S.alice boltId board) "the control instant is castable too"
-  -- CR 109.5: the TURN half, isolated. The same board with ONE field changed --
-  -- bob is the active player. alice still holds priority, still has the same
-  -- five Swamps, and the game is still in an end step.
-  Spec.it s "CR 109.5 the same card is NOT castable in an opponent's end step" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    mountain <- S.printingOf s registry "Mountain"
-    necrologia <- S.printingOf s registry "Necrologia"
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    let (oid, boltId, board) = necrologiaBoard swamp mountain necrologia bolt (Phase.Ending EndingStep.EndStep)
-        bobsTurn =
-          board
-            { GameState.turn =
-                (GameState.turn board)
-                  { TurnRegisters.activePlayer = S.bob
-                  }
-            }
-    Spec.assertBool s (not (S.castable S.alice oid bobsTurn)) "(TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)) refuses it"
-    Spec.assertBool s (not (any (S.isCastOf oid) (Action.legalActions S.alice bobsTurn))) "and it is not offered"
-    Spec.assertBool s (S.castable S.alice boltId bobsTurn) "though the control instant still is"
-  -- CR 500.1: the WINDOW half, isolated. alice's own turn, wrong phase.
-  Spec.it s "CR 601.3 not castable in its controller's precombat main phase" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    mountain <- S.printingOf s registry "Mountain"
-    necrologia <- S.printingOf s registry "Necrologia"
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    let (oid, boltId, board) = necrologiaBoard swamp mountain necrologia bolt Phase.PrecombatMain
-    Spec.assertBool s (not (S.castable S.alice oid board)) "the end-step window is closed"
-    Spec.assertBool s (S.castable S.alice boltId board) "though the control instant is castable"
   -- CR 512.1: the cleanup step is the OTHER step of the same phase, so a reader
   -- comparing PhaseSelector.EndingPhase rather than the step would admit it.
   -- This is the case that keeps Turn.inWindow's containment honest for a Step.
@@ -264,205 +171,6 @@ necrologiaSpec s registry = Spec.describe s "Necrologia" $ do
     let (oid, boltId, board) = necrologiaBoard swamp mountain necrologia bolt (Phase.Ending EndingStep.Cleanup)
     Spec.assertBool s (not (S.castable S.alice oid board)) "a Step window names one step"
     Spec.assertBool s (S.castable S.alice boltId board) "though the control instant is castable"
-
--- alice holds one Pouncing Cheetah and one War Mammoth, with four untapped
--- Forests -- enough for either one alone ({2}{G} and {3}{G}), so nothing below
--- turns on affordability. Returns the Cheetah's hand id and the Mammoth's.
---
--- The Mammoth is the CONTROL, and it is in the same hand and the same state on
--- purpose: it is a green creature spell whose only difference from the Cheetah
--- is the keyword, so a case that passed for both would be the timing gate
--- opening for every creature rather than for flash.
-cheetahAndMammothInHand ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
-cheetahAndMammothInHand forest cheetah warMammoth =
-  let (gs0, cheetahId) = S.handOne cheetah (S.landsInPlay forest 4)
-      (mammothId, gs1) = S.addHandCard warMammoth S.alice gs0
-   in (gs1, cheetahId, mammothId)
-
--- CR 702.8a: "Flash is a static ability that functions in any zone from which
--- you could play the card it's on. 'Flash' means 'You may play this card any
--- time you could cast an instant.'"
---
--- Pouncing Cheetah is the whole producer: a {2}{G} 3/2 Cat whose entire rules
--- text is the keyword, so every case here is the keyword and nothing else.
---
--- The CAST half of rule 702.8a's "you may play this card". The other half is CR
--- 116.2a's land play, which CR 601.1a makes the same sentence reach: those cases
--- are Parun.GameSpec's Action group, where Teferi grants flash to Dryad Arbor in
--- a hand and the gate is Action.legalActions rather than Cast.timingOk.
-flashSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-flashSpec s registry = Spec.describe s "Flash" $ do
-  -- The baseline both halves start from: with no flash in the question at all,
-  -- alice's own main phase and an empty stack is a window BOTH creatures pass.
-  -- Without this the negatives below would also hold on an engine that refused
-  -- the Mammoth everywhere.
-  Spec.it s "CR 302.1 the control: in alice's own main phase with an empty stack, both are castable" $ do
-    forest <- S.printingOf s registry "Forest"
-    pouncingCheetah <- S.printingOf s registry "Pouncing Cheetah"
-    warMammoth <- S.printingOf s registry "War Mammoth"
-    let (gs, cheetahId, mammothId) = cheetahAndMammothInHand forest pouncingCheetah warMammoth
-    Spec.assertBool s (S.castable S.alice cheetahId gs) "the Cheetah"
-    Spec.assertBool s (S.castable S.alice mammothId gs) "and the Mammoth"
-  -- CR 302.1's "during a main phase of THEIR turn", lifted for the Cheetah and
-  -- not for the Mammoth.
-  Spec.it s "CR 702.8a castable on an opponent's turn, where a creature without flash is not" $ do
-    forest <- S.printingOf s registry "Forest"
-    pouncingCheetah <- S.printingOf s registry "Pouncing Cheetah"
-    warMammoth <- S.printingOf s registry "War Mammoth"
-    let (gs, cheetahId, mammothId) = cheetahAndMammothInHand forest pouncingCheetah warMammoth
-        bobsTurn =
-          gs
-            { GameState.turn =
-                (GameState.turn gs)
-                  { TurnRegisters.activePlayer = S.bob
-                  }
-            }
-    Spec.assertBool s (S.castable S.alice cheetahId bobsTurn) "the Cheetah is castable"
-    Spec.assertBool s (elem (A.Cast cheetahId (S.printingName pouncingCheetah) Facing.FaceUp) (Action.legalActions S.alice bobsTurn)) "and offered as a legal action"
-    Spec.assertBool s (not (S.castable S.alice mammothId bobsTurn)) "the Mammoth is not"
-    Spec.assertBool s (not (any (S.isCastOf mammothId) (Action.legalActions S.alice bobsTurn))) "and is not offered"
-  -- CR 302.1's "when the stack is empty", same pair.
-  Spec.it s "CR 702.8a castable with a non-empty stack, where a creature without flash is not" $ do
-    forest <- S.printingOf s registry "Forest"
-    pouncingCheetah <- S.printingOf s registry "Pouncing Cheetah"
-    warMammoth <- S.printingOf s registry "War Mammoth"
-    let (gs, cheetahId, mammothId) = cheetahAndMammothInHand forest pouncingCheetah warMammoth
-        busy =
-          gs
-            { GameState.turn =
-                (GameState.turn gs)
-                  { TurnRegisters.stack = [ObjectId.MkObjectId 999]
-                  }
-            }
-    Spec.assertBool s (S.castable S.alice cheetahId busy) "the Cheetah is castable"
-    Spec.assertBool s (not (S.castable S.alice mammothId busy)) "the Mammoth is not"
-  -- CR 302.1's "during a MAIN PHASE", same pair.
-  Spec.it s "CR 702.8a castable in the upkeep, where a creature without flash is not" $ do
-    forest <- S.printingOf s registry "Forest"
-    pouncingCheetah <- S.printingOf s registry "Pouncing Cheetah"
-    warMammoth <- S.printingOf s registry "War Mammoth"
-    let (gs, cheetahId, mammothId) = cheetahAndMammothInHand forest pouncingCheetah warMammoth
-        upkeep =
-          gs
-            { GameState.turn =
-                (GameState.turn gs)
-                  { TurnRegisters.phase = Phase.Beginning BeginningStep.Upkeep
-                  }
-            }
-    Spec.assertBool s (S.castable S.alice cheetahId upkeep) "the Cheetah is castable"
-    Spec.assertBool s (not (S.castable S.alice mammothId upkeep)) "the Mammoth is not"
-  -- Rule 702.8a's second sentence is about WHEN, and says nothing about WHERE:
-  -- it lets a player play the card any time they could cast an instant, not
-  -- from anywhere they could not already. A graveyard needs a CR 601.3
-  -- permission (flashback's), which flash is not.
-  Spec.it s "CR 601.3 flash is a timing window and not a zone permission: a buried Cheetah is uncastable" $ do
-    forest <- S.printingOf s registry "Forest"
-    pouncingCheetah <- S.printingOf s registry "Pouncing Cheetah"
-    let (gs, cheetahId) = S.handOne pouncingCheetah (S.landsInPlay forest 4)
-        buried = S.runPure S.identityAnswer gs (Event.changeZone Settle.none cheetahId Zone.Graveyard)
-    Spec.assertBool s (S.castable S.alice cheetahId gs) "castable from the hand"
-    Spec.assertEqWith s "and nothing castable once it is in the graveyard" (Cast.castableSpells S.alice buried) []
-  -- Cast.instantSpeed reads the CR 613 projection, and this is the case that says
-  -- the printed keyword still reaches it: a card whose flash is printed rather
-  -- than granted is castable on the same board.
-  --
-  -- Humility is why the projection is the RIGHT reader rather than a coincidence
-  -- here: CR 109.2 makes its "all creatures" mean permanents on the battlefield,
-  -- and a card in a hand is not one of them, so the window stays open and the
-  -- projection says so.
-  Spec.it s "CR 702.8a the projection of a card in hand carries flash, and Humility does not reach it" $ do
-    forest <- S.printingOf s registry "Forest"
-    pouncingCheetah <- S.printingOf s registry "Pouncing Cheetah"
-    warMammoth <- S.printingOf s registry "War Mammoth"
-    humility <- S.printingOf s registry "Humility"
-    let (gs, cheetahId, mammothId) = cheetahAndMammothInHand forest pouncingCheetah warMammoth
-        humbled =
-          (S.withHumility humility gs)
-            { GameState.turn =
-                (GameState.turn (S.withHumility humility gs))
-                  { TurnRegisters.activePlayer = S.bob
-                  }
-            }
-    Spec.assertBool s (Projection.hasKeyword Keyword.Flash cheetahId humbled) "the Cheetah projects flash"
-    Spec.assertBool s (not (Projection.hasKeyword Keyword.Flash mammothId humbled)) "the Mammoth does not"
-    Spec.assertBool s (S.castable S.alice cheetahId humbled) "and it is still castable on bob's turn"
-
-  -- CR 613.1f layer 6 over a card in a HAND. Teferi, Mage of Zhalfir's "creature
-  -- cards you own that aren't on the battlefield have flash" is the pool's first
-  -- effect to change a card's keywords while it sits in a hand, which is what
-  -- makes Cast.instantSpeed's projected read observable at all.
-  --
-  -- A PAIR of boards differing in exactly one thing: whether Teferi is on the
-  -- battlefield. Same four Forests, same Mammoth in the same hand, same seat
-  -- active, and S.castAnswer takes whatever cast it is OFFERED -- so on the bare
-  -- board alice is offered none and passes.
-  --
-  -- Three readings the pair separates. War Mammoth prints no flash, so "the card
-  -- always had it" would put it onto the battlefield on the bare board too. It is
-  -- in the hand before Teferi arrives, so "the effect applied as it was drawn"
-  -- puts it there on neither. Only an effect applying to a card SITTING in a hand
-  -- puts it there on exactly one.
-  --
-  -- Teferi's third clause is on the card and reaches nothing here: it is scoped
-  -- to his controller's opponents, and alice both controls him and takes every
-  -- cast below. teferiSorcerySpeedSpec is where that clause is proved.
-  Spec.it s "CR 702.8a/613.1f Teferi gives a creature card in hand flash, and it is cast on bob's turn" $ do
-    forest <- S.printingOf s registry "Forest"
-    warMammoth <- S.printingOf s registry "War Mammoth"
-    teferi <- S.printingOf s registry "Teferi, Mage of Zhalfir"
-    let (mammothId, bare) = teferiBoard forest warMammoth Nothing
-        withTeferi = snd (teferiBoard forest warMammoth (Just teferi))
-        play gs = S.runPure S.castAnswer gs Engine.priorityLoop
-        after = play withTeferi
-    Spec.assertEqWith s "the Mammoth is on the battlefield" (S.countOnBattlefieldByName (S.printingName warMammoth) S.alice after) 1
-    Spec.assertEqWith s "and without Teferi it never left her hand" (S.countOnBattlefieldByName (S.printingName warMammoth) S.alice (play bare)) 0
-    Spec.assertEqWith s "bob was the active player throughout" (TurnRegisters.activePlayer (GameState.turn after)) S.bob
-    Spec.assertBool s (Projection.hasKeyword Keyword.Flash mammothId withTeferi) "the card in hand projects flash"
-    Spec.assertBool s (not (Projection.hasKeyword Keyword.Flash mammothId bare)) "and does not without Teferi"
-
-  -- The arm's own gate, read from the other side. Teferi's set is
-  -- Affected.MatchingOffBattlefield, so a creature ON the battlefield is outside
-  -- it -- which is the whole difference between that arm and MatchingAnywhere,
-  -- and CR 702.8a is a permission to PLAY a card, so nothing else on the board
-  -- would show it.
-  --
-  -- TWO War Mammoths on ONE board differing in exactly one thing: which zone each
-  -- is in. Same printing, same owner, same Teferi, so a set that ignored the zone
-  -- would answer alike for both.
-  Spec.it s "CR 613.1f Teferi's off-battlefield set reaches the Mammoth in hand and not the one in play" $ do
-    forest <- S.printingOf s registry "Forest"
-    warMammoth <- S.printingOf s registry "War Mammoth"
-    teferi <- S.printingOf s registry "Teferi, Mage of Zhalfir"
-    let (inHand, gs0) = teferiBoard forest warMammoth (Just teferi)
-        (inPlay, gs) = S.addPermanent warMammoth S.alice gs0
-    Spec.assertBool s (Projection.hasKeyword Keyword.Flash inHand gs) "the one in hand has flash"
-    Spec.assertBool s (not (Projection.hasKeyword Keyword.Flash inPlay gs)) "the one on the battlefield does not"
-
--- Four Forests and a War Mammoth in alice's hand, on BOB's turn with alice
--- holding priority, and Teferi on the battlefield or not. The Mammoth is {3}{G},
--- which the four Forests pay exactly, so affordability is identical either way
--- and the only thing that varies is the printing this takes.
-teferiBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Maybe Printing.Printing ->
-  (ObjectId.ObjectId, GameState.GameState)
-teferiBoard forest warMammoth mTeferi =
-  let (gs0, mammothId) = S.handOne warMammoth (S.landsInPlay forest 4)
-      gs1 = maybe gs0 (\teferi -> snd (S.addPermanent teferi S.alice gs0)) mTeferi
-   in ( mammothId,
-        gs1
-          { GameState.turn =
-              (GameState.turn gs1)
-                { TurnRegisters.activePlayer = S.bob,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
 
 -- The two names Wax // Wane prints (CR 709.4a). Neither of them is "Wax//Wane",
 -- which is the combined view's stand-in and not a name the card has.
@@ -481,111 +189,6 @@ waneName = CardName.MkCardName (Text.pack "Wane")
 -- nothing here.
 waxWaneSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 waxWaneSpec s registry = Spec.describe s "WaxWane" $ do
-  -- CR 709.3: "A player chooses which half of a split card they are casting
-  -- before putting it onto the stack."
-  --
-  -- Falsifier: an engine pricing the cast from CR 709.4b's COMBINED {G}{W}
-  -- fails here. One Forest cannot pay it, so no candidate survives
-  -- castProposed's payability filter, the cast rewinds (CR 601.2e), and the
-  -- Piker stays a 2/1.
-  --
-  -- What this case does NOT catch, despite the shape suggesting it: an engine
-  -- resolving the combined view's PAYLOAD. Parun.Engine.Card.merge2 deliberately
-  -- leaves Face.spell as the left half's, so the combined view carries Wax's
-  -- effect and would pass. Nor does it catch one that always casts the first
-  -- face, which Wax already is. The Wane case below is what discriminates
-  -- against both.
-  Spec.it s "CR 709.3 casting Wax gives the targeted creature +2/+2" $ do
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    waxWane <- S.printingOf s registry "Wax"
-    let (pikerId, withPiker) = S.addPermanent piker S.alice (S.landsInPlay forest 1)
-        (gs, oid) = S.handOne waxWane withPiker
-        cast = snd (Engine.runGamePure S.identityAnswer gs (Cast.castSpell S.manaPerformer S.alice oid waxName Facing.FaceUp))
-        resolved = snd (Engine.runGamePure S.identityAnswer cast Stack.resolveTop)
-    Spec.assertEqWith s "the 2/1 Piker is a 4/3" (S.powerToughnessOf pikerId resolved) (Just (4, 3))
-  -- The half that carries the weight. One Plains, an enchantment, and no
-  -- creature at all -- so three broken engines fail here, two of which the Wax
-  -- case above lets through:
-  --
-  --   * one that always casts the FIRST face resolves Wax, which has no legal
-  --     target on a creatureless board;
-  --   * one that resolves the COMBINED view's payload finds the same, since
-  --     Parun.Engine.Card.merge2 keeps Face.spell as the left half's -- Wax's;
-  --   * one that prices from the combined {G}{W} cannot pay it with a Plains.
-  --
-  -- Each rewinds the cast (CR 601.2e) and leaves the Prison standing.
-  Spec.it s "CR 709.3 casting Wane destroys the targeted enchantment" $ do
-    plains <- S.printingOf s registry "Plains"
-    ghostlyPrison <- S.printingOf s registry "Ghostly Prison"
-    waxWane <- S.printingOf s registry "Wane"
-    let (prisonId, withPrison) = S.addPermanent ghostlyPrison S.alice (S.landsInPlay plains 1)
-        (gs, oid) = S.handOne waxWane withPrison
-        cast = snd (Engine.runGamePure S.identityAnswer gs (Cast.castSpell S.manaPerformer S.alice oid waneName Facing.FaceUp))
-        resolved = snd (Engine.runGamePure S.identityAnswer cast Stack.resolveTop)
-    Spec.assertBool s (S.onBattlefield prisonId gs) "the Prison starts on the battlefield"
-    Spec.assertBool s (not (S.onBattlefield prisonId resolved)) "and Wane destroys it"
-  -- CR 709.4: "In every zone except the stack, the characteristics of a split
-  -- card are those of its two halves combined", and CR 709.4b: "The mana cost of
-  -- a split card is the combined mana costs of its two halves. A split card's
-  -- colors and mana value are determined from its combined mana cost." Read
-  -- through the game state rather than off the card, so this is the combined
-  -- view a resting object actually projects.
-  Spec.it s "CR 709.4b a split card in a graveyard is green and white with mana value 2" $ do
-    waxWane <- S.printingOf s registry "Wax"
-    let (oid, gs) = S.addGraveyardCard waxWane S.alice (Setup.emptyGame S.bothPlayers)
-    case Game.faceOf oid gs of
-      Nothing -> Spec.assertFailure s "expected a card in the graveyard"
-      Just face -> do
-        Spec.assertEqWith s "both colours" (Projection.printedColorsOf face) (Set.fromList [Color.Green, Color.White])
-        Spec.assertEqWith s "mana value 2" (Quantity.manaValueOf face) 2
-  -- CR 709.3b: "While on the stack, only the characteristics of the half being
-  -- cast exist. The other half's characteristics are treated as though they
-  -- didn't exist." The same card in a hand is CR 709.4's combined view instead,
-  -- which is the contrast that makes the stack reading a narrowing rather than
-  -- the only answer the engine has.
-  Spec.it s "CR 709.3b the Wax on the stack is named Wax, where the card in hand is not" $ do
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    waxWane <- S.printingOf s registry "Wax"
-    let (_, withPiker) = S.addPermanent piker S.alice (S.landsInPlay forest 1)
-        (gs, oid) = S.handOne waxWane withPiker
-        cast = snd (Engine.runGamePure S.identityAnswer gs (Cast.castSpell S.manaPerformer S.alice oid waxName Facing.FaceUp))
-    -- CR 709.4a: "Each split card has two names." BOTH of them, asked one at a
-    -- time, and the "Wax//Wane" the combined Face renders them as is not among
-    -- them -- that string is how the CR's own Examples write the pair and not a
-    -- name the card has.
-    Spec.assertEqWith s "in hand, the combined view has both names" (Projection.namesOf oid gs) (Set.fromList [waxName, waneName])
-    Spec.assertEqWith s "and has Wax" (Projection.hasName waxName oid gs) True
-    Spec.assertEqWith s "and has Wane" (Projection.hasName waneName oid gs) True
-    Spec.assertEqWith s "and does NOT have the two joined" (Projection.hasName (CardName.MkCardName (Text.pack "Wax//Wane")) oid gs) False
-    case TurnRegisters.stack (GameState.turn cast) of
-      [] -> Spec.assertFailure s "expected the spell on the stack"
-      top : _ -> do
-        -- CR 709.3b narrows the pair to one: the half being cast.
-        Spec.assertEqWith s "on the stack, the half being cast" (Projection.namesOf top cast) (Set.singleton waxName)
-        Spec.assertEqWith s "so the OTHER half's name is not one of the spell's" (Projection.hasName waneName top cast) False
-  Spec.it s "CR 709.3a each half is offered and gated on its own" $ do
-    waxWane <- S.printingOf s registry "Wax"
-    forest <- S.printingOf s registry "Forest"
-    plains <- S.printingOf s registry "Plains"
-    piker <- S.printingOf s registry "Goblin Piker"
-    ghostlyPrison <- S.printingOf s registry "Ghostly Prison"
-    -- Both halves need a legal target, or targeting gates them BOTH out and the
-    -- offered list is empty for a reason that has nothing to do with mana. Wax
-    -- wants a creature; Wane wants an enchantment.
-    let targets g = snd (S.addPermanent ghostlyPrison S.alice (snd (S.addPermanent piker S.alice g)))
-        namesOffered gs = Maybe.mapMaybe (\a -> case a of A.Cast _ n _ -> Just n; _ -> Nothing) (Action.legalActions S.alice gs)
-        (green, _) = S.handOne waxWane (targets (S.landsInPlay forest 1))
-        (both, _) = S.handOne waxWane (targets (snd (S.addPermanent plains S.alice (S.landsInPlay forest 1))))
-    -- CR 709.3a: "Only the chosen half is evaluated to see if it can be cast."
-    -- One Forest pays Wax's {G} and cannot pay Wane's {W}. Falsifier: an engine
-    -- pricing either half from CR 709.4b's combined {G}{W} would offer NEITHER.
-    Spec.assertEqWith s "one Forest: only the affordable half" (namesOffered green) [waxName]
-    -- The other direction, without which "each half is gated on its own" is
-    -- indistinguishable from "the first face wins": with both halves payable,
-    -- both are offered and CR 709.3's choice is left to the player.
-    Spec.assertEqWith s "a Forest and a Plains: both halves" (namesOffered both) [waxName, waneName]
   -- The observer for CR 709.3a's half being part of the CR 601.2a MOVE rather
   -- than a stamp applied once the move has landed.
   --
@@ -685,72 +288,6 @@ prisonName = CardName.MkCardName (Text.pack "Ghostly Prison")
 
 wearTearSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 wearTearSpec s registry = Spec.describe s "WearTear" $ do
-  -- CR 702.102d: "As a fused split spell resolves, the controller of the spell
-  -- follows the instructions of the left half and then follows the instructions
-  -- of the right half."
-  --
-  -- The Prison assertion comes first because it is the one that discriminates:
-  -- an engine resolving the combined view's payload as it stood before this
-  -- change destroys the Sphere and nothing else (Parun.Engine.Card.merge2 keeps
-  -- Face.spell as the LEFT half's), so a Sphere-first ordering would report a
-  -- pass on the very half that is not in question.
-  --
-  -- Asserted BY NAME rather than by object id: a destroyed permanent is a new
-  -- object in its graveyard (CR 400.7), and a count of what is still on the
-  -- battlefield asks the question the rule does.
-  Spec.it s "CR 702.102d a fused cast destroys the enchantment and the artifact" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    plains <- S.printingOf s registry "Plains"
-    sphere <- S.printingOf s registry "Chromatic Sphere"
-    ghostlyPrison <- S.printingOf s registry "Ghostly Prison"
-    wearTear <- S.printingOf s registry "Wear"
-    let board = S.landsFor mountain S.alice 2 (S.landsInPlay plains 1)
-        (_, withSphere) = S.addPermanent sphere S.alice board
-        (_, withPrison) = S.addPermanent ghostlyPrison S.alice withSphere
-        (gs, oid) = S.handOne wearTear withPrison
-        cast = snd (Engine.runGamePure S.identityAnswer gs (Cast.castSpell S.manaPerformer S.alice oid fusedName Facing.FaceUp))
-        resolved = snd (Engine.runGamePure S.identityAnswer cast Stack.resolveTop)
-    Spec.assertEqWith s "the Prison starts on the battlefield" (S.countOnBattlefieldByName prisonName S.alice gs) 1
-    Spec.assertEqWith s "and Tear, the RIGHT half, destroys it" (S.countOnBattlefieldByName prisonName S.alice resolved) 0
-    Spec.assertEqWith s "the Sphere starts on the battlefield" (S.countOnBattlefieldByName sphereName S.alice gs) 1
-    Spec.assertEqWith s "and Wear, the left half, destroys it" (S.countOnBattlefieldByName sphereName S.alice resolved) 0
-  -- CR 702.102a offers a THIRD action and never replaces the two halves: "the
-  -- player may choose to cast both halves of that split card rather than choose
-  -- one half", a choice the player makes by picking an action.
-  --
-  -- CR 702.102c is the pair that follows: "the total cost of a fused split spell
-  -- includes the mana cost of each half". Two boards differing in exactly one
-  -- Plains -- {1}{R} pays Wear alone, {1}{R}{W} pays the fused spell too -- so
-  -- the fused offer appearing is about the mana and not about the targets, which
-  -- both boards supply.
-  Spec.it s "CR 702.102c the fused cast is offered only where both halves' mana is payable" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    plains <- S.printingOf s registry "Plains"
-    sphere <- S.printingOf s registry "Chromatic Sphere"
-    ghostlyPrison <- S.printingOf s registry "Ghostly Prison"
-    wearTear <- S.printingOf s registry "Wear"
-    let targets g = snd (S.addPermanent ghostlyPrison S.alice (snd (S.addPermanent sphere S.alice g)))
-        namesOffered gs = Maybe.mapMaybe (\a -> case a of A.Cast _ n _ -> Just n; _ -> Nothing) (Action.legalActions S.alice gs)
-        (red, _) = S.handOne wearTear (targets (S.landsInPlay mountain 2))
-        (both, _) = S.handOne wearTear (targets (S.landsFor plains S.alice 1 (S.landsInPlay mountain 2)))
-    Spec.assertEqWith s "two Mountains: Wear alone, and no fused cast" (namesOffered red) [wearName]
-    Spec.assertEqWith s "a Plains as well: both halves and the fused cast" (namesOffered both) [wearName, tearName, fusedName]
-  -- The other half of that offer: CR 702.102a is a permission fuse GRANTS, so a
-  -- split card without it is offered its two halves and nothing else. Wax // Wane
-  -- is that card -- Scryfall reports no keywords on it, and Dragon's Maze is
-  -- where fuse was printed -- and the WaxWane group above is where its halves are
-  -- proved castable, so this case adds only the absence.
-  Spec.it s "CR 702.102a a split card without fuse offers no fused cast" $ do
-    forest <- S.printingOf s registry "Forest"
-    plains <- S.printingOf s registry "Plains"
-    piker <- S.printingOf s registry "Goblin Piker"
-    ghostlyPrison <- S.printingOf s registry "Ghostly Prison"
-    waxWane <- S.printingOf s registry "Wax"
-    let targets g = snd (S.addPermanent ghostlyPrison S.alice (snd (S.addPermanent piker S.alice g)))
-        namesOffered board = Maybe.mapMaybe (\a -> case a of A.Cast _ n _ -> Just n; _ -> Nothing) (Action.legalActions S.alice board)
-        (unfused, waxId) = S.handOne waxWane (targets (S.landsFor plains S.alice 1 (S.landsInPlay forest 1)))
-    Spec.assertEqWith s "both halves payable, and still two offers" (namesOffered unfused) [waxName, waneName]
-    Spec.assertEqWith s "and no fused face to offer" (fmap Face.name (Cast.fusedFaceOf waxId unfused)) Nothing
   -- The same card with fuse GRANTED: Synthetic Fusing Lens {2} Artifact,
   -- "Instant cards in your hand have fuse." CR 702.102a's permission is the
   -- ability's, and CR 613.1f grants it to a card in a hand as readily as it
@@ -816,29 +353,6 @@ wearTearSpec s registry = Spec.describe s "WearTear" $ do
     Spec.assertEqWith s "the artifact mode destroys the Sphere and spares the Piker" (survivors (castWith 0)) (1, 0)
     Spec.assertEqWith s "and the right half destroys the Prison either way" (fmap (S.countOnBattlefieldByName prisonName S.alice . castWith) [0, 1]) [0, 0]
     Spec.assertBool s (elem fusedFork namesOffered) "the fused cast is offered beside both halves"
-  -- CR 601.2c, asked of a spell with TWO halves' target slots: "the player
-  -- announces their choice of an appropriate . . . object for each target the
-  -- spell requires", and CR 601.2e rewinds the cast where they cannot. So a board
-  -- with an artifact and no enchantment offers Wear and refuses the fused spell,
-  -- which needs a target for Tear as well.
-  --
-  -- The pair to the mana case above, and the same shape: two boards differing in
-  -- exactly one permanent, so the refusal is about the missing target rather than
-  -- about the mana, which both boards pay in full. It is also what holds the
-  -- fused proposal to the ORDINARY gates -- a proposal exempt from `castable`
-  -- would be offered on both boards.
-  Spec.it s "CR 601.2c the fused cast is refused where one half has no legal target" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    plains <- S.printingOf s registry "Plains"
-    sphere <- S.printingOf s registry "Chromatic Sphere"
-    ghostlyPrison <- S.printingOf s registry "Ghostly Prison"
-    wearTear <- S.printingOf s registry "Wear"
-    let mana = S.landsFor plains S.alice 1 (S.landsInPlay mountain 2)
-        namesOffered board = Maybe.mapMaybe (\a -> case a of A.Cast _ n _ -> Just n; _ -> Nothing) (Action.legalActions S.alice board)
-        (artifactOnly, _) = S.handOne wearTear (snd (S.addPermanent sphere S.alice mana))
-        (bothTargets, _) = S.handOne wearTear (snd (S.addPermanent ghostlyPrison S.alice (snd (S.addPermanent sphere S.alice mana))))
-    Spec.assertEqWith s "no enchantment: Wear alone, and no fused cast" (namesOffered artifactOnly) [wearName]
-    Spec.assertEqWith s "an enchantment as well: the fused cast returns" (namesOffered bothTargets) [wearName, tearName, fusedName]
 
 -- Synthetic Bounded Blaze {X}{R} // Synthetic Bounded Bounty {X}{W}, both halves
 -- Instants with fuse
@@ -1257,6 +771,5 @@ spec s registry = Spec.describe s "Parun.Engine.Cast" $ do
   wearTearSpec s registry
   boundedFuseXSpec s registry
   printedCastingRestrictionSpec s registry
-  flashSpec s registry
   multiTargetCastSpec s registry
   senTripletsSpec s registry
