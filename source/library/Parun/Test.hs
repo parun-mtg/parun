@@ -12,7 +12,6 @@ import qualified Parun.AbilitySlotLintSpec
 import qualified Parun.ActivateSpec
 import qualified Parun.ActivationProhibitionSpec
 import qualified Parun.AdventureSpec
-import qualified Parun.AirbendSpec
 import qualified Parun.AlternatingTeamsSpec
 import qualified Parun.AnteSpec
 import qualified Parun.ArchenemySpec
@@ -29,7 +28,6 @@ import qualified Parun.BotSpec
 import qualified Parun.CardSpec
 import qualified Parun.CardTriggerSpec
 import qualified Parun.CardsSpec
-import qualified Parun.CaseSpec
 import qualified Parun.CastPermissionSpec
 import qualified Parun.CastProhibitionSpec
 import qualified Parun.CastRestrictionSpec
@@ -290,7 +288,6 @@ spec s dataRoot reference corpus = do
   Parun.ActivateSpec.spec s registry
   Parun.ActivationProhibitionSpec.spec s registry
   Parun.AdventureSpec.spec s registry
-  Parun.AirbendSpec.spec s registry
   Parun.AlternatingTeamsSpec.spec s registry
   Parun.AnteSpec.spec s registry
   Parun.ArchenemySpec.spec s registry
@@ -306,7 +303,6 @@ spec s dataRoot reference corpus = do
   Parun.CardSpec.spec s dataRoot registry corpus pool
   Parun.CardsSpec.spec s dataRoot
   Parun.CardTriggerSpec.spec s registry
-  Parun.CaseSpec.spec s registry
   Parun.CastPermissionSpec.spec s registry
   Parun.CastProhibitionSpec.spec s registry
   Parun.CastRestrictionSpec.spec s registry

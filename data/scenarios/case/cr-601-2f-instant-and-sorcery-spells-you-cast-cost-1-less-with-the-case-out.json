@@ -1,0 +1,51 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "i0",
+            "ready": true
+          },
+          {
+            "card": "Case of the Ransacked Lab",
+            "label": "case"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Vision Skeins",
+            "label": "skeins"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2f instant and sorcery spells you cast cost {1} less to cast: with Case of the Ransacked Lab out one Island pays Vision Skeins' {1}{U}",
+  "note": "Two boards differing in whether the Case is on the battlefield; Vision Skeins is a {1}{U} sorcery.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $skeins",
+            "ActivateManaAbility $i0"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

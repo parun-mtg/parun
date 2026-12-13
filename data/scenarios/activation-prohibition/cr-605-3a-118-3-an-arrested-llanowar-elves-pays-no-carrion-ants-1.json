@@ -1,0 +1,49 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Carrion Ants",
+            "ready": true
+          },
+          {
+            "card": "Llanowar Elves",
+            "label": "elves",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "attached": "elves",
+            "card": "Arrest"
+          }
+        ],
+        "name": "alice"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a / CR 118.3 an Arrested Llanowar Elves pays no Carrion Ants' {1}",
+  "note": "Carrion Ants' \"{1}: +1/+1\" has one possible payer, the Elves. Arrest on the Elves (CR 101.2) leaves {1} unpayable, so Action.legalActions must not offer the Ants' ability; the control board differs only by the Aura.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass"
+          ],
+          "of": "Offered",
+          "player": "bob"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

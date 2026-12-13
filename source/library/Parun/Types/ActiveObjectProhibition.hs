@@ -31,9 +31,8 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- A Named row holds the ObjectId the ref named as the ability resolved. CR 400.7
 -- is answered by the id itself -- a zone change mints a fresh ObjectId, so a
 -- permanent bounced and replayed is one this row never named and the row merely
--- dangles until its expiry sweeps it. Parun.ActivationProhibitionSpec's "a Troll
--- bounced by Unsummon and replayed the same turn is no longer prohibited"
--- proves it. A Matching row is CR 611.2c's class, read against the live board
+-- dangles until its expiry sweeps it. data/scenarios/activation-prohibition/'s CR 400.7 Troll
+-- bounced by Unsummon and replayed the same turn proves it. A Matching row is CR 611.2c's class, read against the live board
 -- whenever the prohibition is asked.
 --
 -- `expiry` decides when a Parun.Engine.Expiry sweep drops it (CR 514.2, 611.2a,

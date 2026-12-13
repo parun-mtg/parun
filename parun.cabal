@@ -98,7 +98,6 @@ library
     Parun.ActivateSpec
     Parun.ActivationProhibitionSpec
     Parun.AdventureSpec
-    Parun.AirbendSpec
     Parun.AlternatingTeamsSpec
     Parun.AnteSpec
     Parun.ArchenemySpec
@@ -120,7 +119,6 @@ library
     Parun.CardSpec
     Parun.CardsSpec
     Parun.CardTriggerSpec
-    Parun.CaseSpec
     Parun.CastPermissionSpec
     Parun.CastProhibitionSpec
     Parun.CastRestrictionSpec
