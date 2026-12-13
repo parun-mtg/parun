@@ -1,0 +1,59 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "forest"
+          },
+          {
+            "card": "Kird Ape",
+            "label": "ape"
+          },
+          {
+            "attached": "ape",
+            "card": "Sky Tether",
+            "label": "tether"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.1f: Sky Tether's layer-6 removal of flying takes only that ability, so Kird Ape keeps its +1/+2 while it has defender",
+  "note": "Kird Ape's +1/+2 is a static ability whose only part lands in layer 7c, the shape a wipe of abilities would drop and leave a 1/1; the defender check shows the attached Aura is applying, so the surviving 2/3 is the narrowness of the removal.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$ape",
+          "power": 2,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "Defender"
+          },
+          "object": "$ape"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

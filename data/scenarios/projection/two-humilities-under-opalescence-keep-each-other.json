@@ -1,0 +1,48 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Lord of Atlantis"
+          },
+          {
+            "card": "Opalescence"
+          },
+          {
+            "card": "Humility"
+          },
+          {
+            "card": "Humility"
+          },
+          {
+            "card": "Merfolk Seer",
+            "label": "seer"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.8b, 613.8c: under Opalescence each Humility reaches the other, a loop applied in timestamp order, so neither waits and the Lord of Atlantis stays silenced",
+  "note": "The Humilities are creatures only through Opalescence; the Seer is 1/1 under the pair.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$seer",
+          "power": 1,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

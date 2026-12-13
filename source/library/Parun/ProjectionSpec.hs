@@ -746,91 +746,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         gs = S.withEffectAt oid (Timestamp.MkTimestamp 100) (Modification.GainKeyword Keyword.Deathtouch) gs0
     Spec.assertBool s (Projection.hasKeyword Keyword.Deathtouch oid gs) "has deathtouch"
 
-  -- CR 613.1f's removal narrowed to ONE rule-702 keyword, and the half of it the
-  -- combat cases cannot see: what Sky Tether does NOT take. Kird Ape's "+1/+2 as
-  -- long as you control a Forest" is a static ability of the enchanted creature
-  -- whose only part lands in layer 7c, which is exactly the shape
-  -- Projection.removesAbilities gates -- a wipe would drop it and leave a 1/1.
-  -- The defender assertion is the anti-vacuity control: the Aura is attached and
-  -- applying, so the surviving +1/+2 is the narrowness talking rather than an
-  -- Aura that did nothing.
-  Spec.it s "CR 613.1f a keyword removal leaves the host's other abilities alone" $ do
-    kirdApe <- S.printingOf s registry "Kird Ape"
-    forest <- S.printingOf s registry "Forest"
-    skyTether <- S.printingOf s registry "Sky Tether"
-    let (apeId, withApe) = S.addPermanent kirdApe S.alice (S.landsInPlay forest 1)
-        (aura, withAura) = S.addPermanent skyTether S.alice withApe
-        board = S.attach aura apeId withAura
-    Spec.assertEqWith s "the Ape keeps its own +1/+2" (S.powerToughnessOf apeId board) (Just (2, 3))
-    Spec.assertBool s (Projection.hasKeyword Keyword.Defender apeId board) "while the Aura is attached and applying"
-
-  -- CR 613.9's first Example, in so many words: a grant of flying and a removal
-  -- of flying do not depend on each other (CR 613.8a), so CR 613.1f puts both in
-  -- layer 6 and CR 613.7's timestamp decides which "wins".
-  --
-  -- Both readings on one board, off the Aura's own stamp: a grant
-  -- stamped before it is undone, a grant stamped after it stands. A Piker rather
-  -- than a flier, so the removal has nothing printed to bite on and the grant is
-  -- the only flying in the fold -- which is what makes the first assertion fail
-  -- if the removal were classified into any layer ahead of 6.
-  Spec.it s "CR 613.7 a flying grant stamped after Sky Tether stands, one stamped before it does not" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    mountain <- S.printingOf s registry "Mountain"
-    skyTether <- S.printingOf s registry "Sky Tether"
-    let (pikerId, withPiker) = S.addPermanent piker S.alice (S.landsInPlay mountain 1)
-        (aura, withAura) = S.addPermanent skyTether S.alice withPiker
-        board = S.attach aura pikerId withAura
-        auraStamp = maybe 0 (Timestamp.unwrap . Object.timestamp) (Game.lookupObject aura board)
-        grantAt n = S.withEffectAt pikerId (Timestamp.MkTimestamp n) (Modification.GainKeyword Keyword.Flying) board
-    -- Guards the subtractions below, Timestamp holding a Natural.
-    Spec.assertBool s (auraStamp > 1) "the Aura entered after something"
-    Spec.assertBool s (not (Projection.hasKeyword Keyword.Flying pikerId (grantAt (auraStamp - 1)))) "the earlier grant is undone by the Aura"
-    Spec.assertBool s (Projection.hasKeyword Keyword.Flying pikerId (grantAt (auraStamp + 1))) "the later grant stands"
-    -- The removal takes the ABILITY, not one instance of it: TWO earlier grants
-    -- leave nothing behind either. A decrementing removal reads flying here.
-    let twoEarly = S.withEffectAt pikerId (Timestamp.MkTimestamp (auraStamp - 2)) (Modification.GainKeyword Keyword.Flying) (grantAt (auraStamp - 1))
-    Spec.assertBool s (not (Projection.hasKeyword Keyword.Flying pikerId twoEarly)) "two earlier grants are both undone"
-
-  -- CR 702.164b's own example: "If a creature with toxic 2 gains toxic 1 due
-  -- to another effect, its total toxic value is 3." The two abilities are
-  -- distinct, so they sum rather than shadow each other.
-  Spec.it s "CR 702.164b total toxic value is the SUM of a creature's toxic abilities" $ do
-    stalker <- S.printingOf s registry "Branchblight Stalker"
-    piker <- S.printingOf s registry "Goblin Piker"
-    mountain <- S.printingOf s registry "Mountain"
-    let (oid, gs0) = S.addPermanent stalker S.bob (S.landsInPlay mountain 1)
-        (plain, gs1) = S.addPermanent piker S.bob gs0
-        gs = S.withEffectAt oid (Timestamp.MkTimestamp 100) (Modification.GainKeyword (Keyword.Toxic 1)) gs1
-    Spec.assertEqWith s "printed toxic 2 alone" (Projection.totalToxic oid gs1) 2
-    Spec.assertEqWith s "toxic 2 plus a granted toxic 1" (Projection.totalToxic oid gs) 3
-    Spec.assertEqWith s "a creature without toxic has a total toxic value of zero" (Projection.totalToxic plain gs) 0
-
-  -- Rule 702.164 has no redundancy clause -- contrast CR 702.3c and 702.9c,
-  -- which say in so many words that multiple instances of defender and of
-  -- flying ARE redundant. So two toxic 1 abilities are two abilities, and
-  -- CR 702.164b sums both. The falsifier is a projection that keeps keywords
-  -- in a Set, where the second toxic 1 collapses into the first.
-  --
-  -- The flying half of the same test is the control: multiplicity is
-  -- tracked for every keyword, and CR 702.9c redundancy is a fact about what
-  -- READERS ask (hasKeyword), not about what the projection stores.
-  Spec.it s "CR 702.164b two toxic abilities with the SAME N both count" $ do
-    stalker <- S.printingOf s registry "Branchblight Stalker"
-    mountain <- S.printingOf s registry "Mountain"
-    let (oid, gs0) = S.addPermanent stalker S.bob (S.landsInPlay mountain 1)
-        grant ts = S.withEffectAt oid (Timestamp.MkTimestamp ts)
-        gs =
-          grant 101 (Modification.GainKeyword (Keyword.Toxic 1))
-            . grant 100 (Modification.GainKeyword (Keyword.Toxic 1))
-            $ gs0
-    Spec.assertEqWith s "toxic 2 plus TWO granted toxic 1s" (Projection.totalToxic oid gs) 4
-    let flown =
-          grant 103 (Modification.GainKeyword Keyword.Flying)
-            . grant 102 (Modification.GainKeyword Keyword.Flying)
-            $ gs
-    Spec.assertBool s (Projection.hasKeyword Keyword.Flying oid flown) "CR 702.9c: two flying grants still just fly"
-    Spec.assertEqWith s "and do not disturb the total toxic value" (Projection.totalToxic oid flown) 4
-
   Spec.it s "CR 613 layer 7b SetBasePowerToughness makes a Piker 1/1" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     mountain <- S.printingOf s registry "Mountain"
@@ -911,60 +826,12 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
       (freeze (Modification.GainKeyword Keyword.Flying))
       (Just (Modification.GainKeyword Keyword.Flying))
 
-  Spec.it s "CR 601.2c Giant Growth is uncastable with no creature to target" $ do
-    forest <- S.printingOf s registry "Forest"
-    giantGrowth <- S.printingOf s registry "Giant Growth"
-    let (gs, ggId) = S.handOne giantGrowth (S.landsInPlay forest 1)
-    Spec.assertBool s (not (S.castable S.alice ggId gs)) "no legal target, not castable"
-
-  Spec.it s "CR 613 Humility makes every creature 1/1 with no abilities" $ do
-    birdMaiden <- S.printingOf s registry "Bird Maiden"
-    mountain <- S.printingOf s registry "Mountain"
-    humility <- S.printingOf s registry "Humility"
-    let (flyerId, gs0) = S.addPermanent birdMaiden S.bob (S.landsInPlay mountain 1)
-        gs = S.withHumility humility gs0
-    Spec.assertEqWith s "power 1" (Projection.powerOf flyerId gs) (Just 1)
-    Spec.assertEqWith s "toughness 1" (Projection.toughnessOf flyerId gs) (Just 1)
-    Spec.assertBool s (not (Projection.hasKeyword Keyword.Flying flyerId gs)) "no flying"
-
-  Spec.it s "CR 613 layer 6: Humility strips a creature's activated abilities" $ do
-    prodigalSorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    humility <- S.printingOf s registry "Humility"
-    let (sorcId, g0) = S.addPermanent prodigalSorcerer S.alice (Setup.emptyGame S.bothPlayers)
-        gs = S.withHumility humility g0
-    Spec.assertEqWith s "no abilities under Humility" (Projection.abilitiesOf sorcId gs) []
-
-  Spec.it s "without Humility the ability is present" $ do
-    prodigalSorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    let (sorcId, gs) = S.addPermanent prodigalSorcerer S.alice (Setup.emptyGame S.bothPlayers)
-    Spec.assertEqWith s "one ability" (length (Projection.abilitiesOf sorcId gs)) 1
-
   Spec.describe s "CR 613.8a Humility" $ do
-    -- CR 613.8b: the Lord's ability depends on Humility for its existence, so
-    -- none of it starts to apply, its layer-7 pump included, in either order.
-    Spec.it s "takes a printed layer-6 ability's effect whichever is older" $ do
-      lord <- S.printingOf s registry "Lord of Atlantis"
-      seer <- S.printingOf s registry "Merfolk Seer"
-      humility <- S.printingOf s registry "Humility"
-      let (seerId, g0) = S.addPermanent seer S.alice (Setup.emptyGame S.bothPlayers)
-          younger = S.withHumility humility (snd (S.addPermanent lord S.alice g0))
-          older = snd (S.addPermanent lord S.alice (S.withHumility humility g0))
-          control = snd (S.addPermanent lord S.alice g0)
-      Spec.assertEqWith s "control: without Humility the Lord pumps the Seer" (S.powerToughnessOf seerId control) (Just (3, 3))
-      Spec.assertEqWith s "no pump under a younger Humility" (S.powerToughnessOf seerId younger) (Just (1, 1))
-      Spec.assertEqWith s "no pump under an older Humility" (S.powerToughnessOf seerId older) (Just (1, 1))
-    Spec.it s "takes a full text's layer-6 ability's effect" $ do
-      shapeshifter <- S.printingOf s registry "Volrath's Shapeshifter"
-      lord <- S.printingOf s registry "Lord of Atlantis"
-      seer <- S.printingOf s registry "Merfolk Seer"
-      humility <- S.printingOf s registry "Humility"
-      let (seerId, g0) = S.addPermanent seer S.alice (Setup.emptyGame S.bothPlayers)
-          (_, asLord) = fullTextBoard shapeshifter lord g0
-      Spec.assertEqWith s "no pump from a Shapeshifter as the Lord" (S.powerToughnessOf seerId (S.withHumility humility asLord)) (Just (1, 1))
     -- Hand-granted: the pool's layer-6 producers (Old-Growth Troll, Harold and
     -- Bob) go on an Aura, which Humility reaches only under Opalescence. The grant
     -- applies first when it is stamped first, and Humility then takes the ability
-    -- it gave; stamped after, it stands.
+    -- it gave; stamped after, it stands. Kept in Haskell: no scenario placement
+    -- or card stores a layer-6 ability grant stamped either side of Humility.
     Spec.it s "takes a stored grant's layer-6 ability only when younger than the grant" $ do
       lord <- S.printingOf s registry "Lord of Atlantis"
       seer <- S.printingOf s registry "Merfolk Seer"
@@ -979,126 +846,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
           granted ts = List.foldl' (\g sa -> S.withEffectAt pikerId (Timestamp.MkTimestamp ts) (Modification.GainAbility (GrantedAbility.Static sa)) g) humbled abilities
       Spec.assertEqWith s "the grant stamped after Humility stands" (S.powerToughnessOf seerId (granted (stamp + 1))) (Just (2, 2))
       Spec.assertEqWith s "the grant stamped before Humility is taken" (S.powerToughnessOf seerId (granted (stamp - 1))) (Just (1, 1))
-
-  -- CR 613.8a / 613.8b between two removals (Projection.removerWaits).
-  Spec.describe s "CR 613.8b a removal losing its own source's abilities" $ do
-    -- Humility reaches the Jailer, the Jailer not Humility: the Jailer waits,
-    -- finds its ability gone and never starts, whichever is older.
-    Spec.it s "Yixlid Jailer waits for Humility and takes nothing" $ do
-      jailer <- S.printingOf s registry "Yixlid Jailer"
-      thinkTwice <- S.printingOf s registry "Think Twice"
-      humility <- S.printingOf s registry "Humility"
-      let (ttId, g0) = S.addGraveyardCard thinkTwice S.alice (Setup.emptyGame S.bothPlayers)
-          jailed = snd (S.addPermanent jailer S.alice g0)
-          younger = S.withHumility humility jailed
-          older = snd (S.addPermanent jailer S.alice (S.withHumility humility g0))
-      Spec.assertEqWith s "control: the Jailer takes Think Twice's flashback" (Projection.keywordsOf ttId jailed) Map.empty
-      Spec.assertBool s (not (Map.null (Projection.keywordsOf ttId younger))) "flashback kept under a younger Humility"
-      Spec.assertBool s (not (Map.null (Projection.keywordsOf ttId older))) "flashback kept under an older Humility"
-    -- Under Opalescence each Humility reaches the other: a loop, applied in
-    -- timestamp order, so neither waits and the Lord stays silenced.
-    Spec.it s "two Humilities under Opalescence keep each other" $ do
-      lord <- S.printingOf s registry "Lord of Atlantis"
-      seer <- S.printingOf s registry "Merfolk Seer"
-      humility <- S.printingOf s registry "Humility"
-      opalescence <- S.printingOf s registry "Opalescence"
-      let (seerId, g0) = S.addPermanent seer S.alice (Setup.emptyGame S.bothPlayers)
-          g1 = snd (S.addPermanent opalescence S.alice (snd (S.addPermanent lord S.alice g0)))
-          gs = S.withHumility humility (S.withHumility humility g1)
-      Spec.assertEqWith s "control: the Lord pumps the Seer" (S.powerToughnessOf seerId g1) (Just (3, 3))
-      Spec.assertEqWith s "no pump under the pair" (S.powerToughnessOf seerId gs) (Just (1, 1))
-    -- A stored removal reaches the animated Humility, which waits; the Lord's
-    -- ability, reached only by the Humility that waited, stands (CR 613.8c).
-    Spec.it s "a stored removal of an animated Humility gives the Lord its pump back" $ do
-      lord <- S.printingOf s registry "Lord of Atlantis"
-      seer <- S.printingOf s registry "Merfolk Seer"
-      humility <- S.printingOf s registry "Humility"
-      opalescence <- S.printingOf s registry "Opalescence"
-      let (seerId, g0) = S.addPermanent seer S.alice (Setup.emptyGame S.bothPlayers)
-          (lordId, g1) = S.addPermanent lord S.alice g0
-          g2 = snd (S.addPermanent opalescence S.alice g1)
-          (humilityId, humbled) = S.addPermanent humility S.bob g2
-          frogged = S.withEffectAt humilityId (Timestamp.MkTimestamp 1000) (Modification.LoseAllAbilities Nothing) humbled
-      Spec.assertEqWith s "control: no pump under Humility" (S.powerToughnessOf seerId humbled) (Just (1, 1))
-      Spec.assertEqWith s "the pump is back once Humility loses its ability" (S.powerToughnessOf seerId frogged) (Just (3, 3))
-      -- The same answer from outside the fold (Projection.abilityRemoval).
-      Spec.assertBool s (Projection.abilityRemoval humbled lordId) "control: the Lord's abilities are removed under Humility"
-      Spec.assertBool s (not (Projection.abilityRemoval frogged lordId)) "and not once Humility loses its ability"
-
-  -- The same layer-6 removal from the OTHER kind of ability, and the card whose
-  -- ability does not sit at layer 6 alone: Titania's Song removes at 6, animates
-  -- at 4 and sets base P/T at 7b, all as ONE effect. CR 613.6 fixes its "each
-  -- noncreature artifact" set at layer 4 -- the Coating is still noncreature
-  -- there -- and every later part of the Song reuses that answer, which is why
-  -- the removal lands on a permanent the Song has itself just made a creature.
-  Spec.it s "CR 613.6 Titania's Song strips the artifact its own layer-4 part animates" $ do
-    liquimetalCoating <- S.printingOf s registry "Liquimetal Coating"
-    titaniasSong <- S.printingOf s registry "Titania's Song"
-    let (coatingId, g0) = S.addPermanent liquimetalCoating S.alice (Setup.emptyGame S.bothPlayers)
-        gs = snd (S.addPermanent titaniasSong S.bob g0)
-    Spec.assertEqWith s "control: the Coating's {T} ability is there to begin with" (length (Projection.abilitiesOf coatingId g0)) 1
-    Spec.assertEqWith s "CR 613.1f: and gone under the Song" (Projection.abilitiesOf coatingId gs) []
-    Spec.assertEqWith s "CR 613.4b: base power is its mana value" (Projection.powerOf coatingId gs) (Just 2)
-    Spec.assertEqWith s "CR 613.4b: base toughness too" (Projection.toughnessOf coatingId gs) (Just 2)
-
-  -- The same card one layer deeper: CR 613.6 fixes Titania's Song's set at layer
-  -- 4, and CR 613.7/613.8 say that layer's EARLIER effects have already applied
-  -- when the question is asked. Liquimetal Coating's CardType InAddition is one of them,
-  -- so a permanent it turned into an artifact is inside "each noncreature
-  -- artifact" -- and the removal half has to agree with the animation half.
-  --
-  -- Bad Moon is the coated permanent because it satisfies three things at once:
-  -- it is a noncreature, nonartifact permanent, its mana value is 2 rather than
-  -- 0 (a land would be a 0/0 and CR 704.5f would bury it before anything could
-  -- be read), and its ability is an ANTHEM, so whether the Song silenced it is
-  -- observable on a bystander rather than on Bad Moon alone.
-  --
-  -- ORDER IS LOAD-BEARING: the Coating's ability resolves BEFORE the Song
-  -- arrives. With the Song out first the Coating is itself a noncreature
-  -- artifact, loses its abilities (the test above proves exactly that), and
-  -- could not be activated at all.
-  Spec.it s "CR 613.6 Titania's Song strips a permanent Liquimetal Coating made an artifact in the same layer" $ do
-    liquimetalCoating <- S.printingOf s registry "Liquimetal Coating"
-    titaniasSong <- S.printingOf s registry "Titania's Song"
-    badMoon <- S.printingOf s registry "Bad Moon"
-    bogWraith <- S.printingOf s registry "Bog Wraith"
-    let (moonId, g0) = S.addPermanent badMoon S.alice (Setup.emptyGame S.bothPlayers)
-        (wraithId, g1) = S.addPermanent bogWraith S.alice g0
-        (coatingId, g2) = S.addPermanent liquimetalCoating S.alice g1
-        ability = case Face.activatedAbilities (S.combinedFace liquimetalCoating) of
-          ab : _ -> Just ab
-          [] -> Nothing
-    case ability of
-      Nothing -> Spec.assertFailure s "Liquimetal Coating should print one activated ability"
-      Just coat -> do
-        let ready =
-              g2
-                { GameState.turn =
-                    (GameState.turn g2)
-                      { TurnRegisters.priority = Just S.alice
-                      }
-                }
-            activated = snd (Engine.runGamePure (aimAtObject moonId) ready (Activate.activateAbility S.alice coatingId coat))
-            coated = snd (Engine.runGamePure (aimAtObject moonId) activated Stack.resolveTop)
-            sung = snd (S.addPermanent titaniasSong S.bob coated)
-            -- The control: the same three permanents plus the Song, with the
-            -- Coating's ability never activated. Without it the whole test would
-            -- pass for the wrong reason if the activation silently no-opped.
-            unsung = snd (S.addPermanent titaniasSong S.bob g2)
-        Spec.assertBool s (Set.member CardType.Artifact (Projection.cardTypesOf moonId coated)) "the Coating made Bad Moon an artifact"
-        -- Assertion 1: the animation half of the Song reached it.
-        Spec.assertBool s (Projection.isCreatureOf moonId sung) "CR 613.1d: the Song animates it at layer 4"
-        -- Assertion 2: base 2/2 from CR 613.4b, and NOT 3/3 -- Bad Moon's own
-        -- anthem would pump a black creature, itself included, if the Song had
-        -- not taken the ability away at layer 6.
-        Spec.assertEqWith s "CR 613.1f: base 2/2, unpumped, because its own anthem is gone" (Projection.powerOf moonId sung) (Just 2)
-        -- Assertion 3: the same removal seen from outside. This is the one that
-        -- fails when the removal gate reads a pre-layer-4 board.
-        Spec.assertEqWith s "CR 613.1f: and gone for bystanders too, so the Wraith is 3/3" (Projection.powerOf wraithId sung) (Just 3)
-        -- Assertion 4, the control: no Coating activation, so Bad Moon is not a
-        -- noncreature ARTIFACT, the Song passes it over, and the anthem lives.
-        Spec.assertBool s (not (Projection.isCreatureOf moonId unsung)) "control: uncoated, the Song does not animate Bad Moon"
-        Spec.assertEqWith s "control: so the anthem still pumps the Wraith to 4/4" (Projection.powerOf wraithId unsung) (Just 4)
 
   -- The single-part sibling of the Titania's Song case: Silencing Fog's whole
   -- effect is the removal, and its set reads flying, which layer 6 itself
@@ -1122,34 +869,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertBool s (not (Projection.hasKeyword Keyword.Flying kongmingId fogged)) "CR 613.1f: and Kongming lost the flying the Wings gave it"
     Spec.assertEqWith s "control: unwinged, Kongming keeps its anthem and the Bears are 3/3" (Projection.powerOf bearsId grounded) (Just 3)
 
-  Spec.it s "CR 704.5g Humility's toughness drop makes an already-damaged creature die" $ do
-    warMammoth <- S.printingOf s registry "War Mammoth"
-    mountain <- S.printingOf s registry "Mountain"
-    humility <- S.printingOf s registry "Humility"
-    let (mammothId, gs0) = S.addPermanent warMammoth S.bob (S.landsInPlay mountain 1)
-        damaged = S.markDamage mammothId 2 gs0
-        underHumility = S.withHumility humility damaged
-        afterSba = S.settleSba underHumility
-    Spec.assertEqWith s "survives at 3/3 with 2 marked" (Projection.toughnessOf mammothId damaged) (Just 3)
-    Spec.assertEqWith s "no creature survives once toughness is 1" (S.creaturesInPlay S.bob afterSba) 0
-
-  Spec.it s "CR 613.7 layer 6: a grant older than Humility is erased; newer survives" $ do
-    -- War Mammoth and Humility on the battlefield; a directly-built
-    -- Serpent's-Gift effect (GainKeyword Deathtouch, the same value the card
-    -- creates) whose timestamp straddles Humility's object timestamp, to
-    -- witness BOTH orders of CR 613.7 in layer 6. h-1 and h+1 make the
-    -- relative order exact, not a guess.
-    warMammoth <- S.printingOf s registry "War Mammoth"
-    mountain <- S.printingOf s registry "Mountain"
-    humility <- S.printingOf s registry "Humility"
-    let (mammothId, gs0) = S.addPermanent warMammoth S.bob (S.landsInPlay mountain 1)
-        withHum = S.withHumility humility gs0
-        Timestamp.MkTimestamp h = humilityTimestamp humility withHum
-        olderGrant = S.withEffectAt mammothId (Timestamp.MkTimestamp (h - 1)) (Modification.GainKeyword Keyword.Deathtouch) withHum
-        newerGrant = S.withEffectAt mammothId (Timestamp.MkTimestamp (h + 1)) (Modification.GainKeyword Keyword.Deathtouch) withHum
-    Spec.assertBool s (not (Projection.hasKeyword Keyword.Deathtouch mammothId olderGrant)) "grant before Humility: erased"
-    Spec.assertBool s (Projection.hasKeyword Keyword.Deathtouch mammothId newerGrant) "grant after Humility: survives"
-
   Spec.it s "projected type line: a Piker is a Creature - Goblin Warrior" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     mountain <- S.printingOf s registry "Mountain"
@@ -1157,15 +876,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertBool s (Projection.isCreatureOf oid gs) "is a creature"
     Spec.assertEqWith s "card types" (Projection.cardTypesOf oid gs) (Set.singleton CardType.Creature)
     Spec.assertEqWith s "subtypes" (Projection.subtypesOf oid gs) (Set.fromList [Subtype.Type.Goblin, Subtype.Type.Warrior])
-
-  Spec.it s "projected type line: a Mountain is a Land - Mountain, not a creature" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    let gs = S.landsInPlay mountain 1
-        landId = case Game.zoneMembers Zone.Battlefield S.alice gs of
-          i : _ -> i
-          [] -> ObjectId.MkObjectId 999
-    Spec.assertBool s (not (Projection.isCreatureOf landId gs)) "not a creature"
-    Spec.assertEqWith s "subtypes" (Projection.subtypesOf landId gs) (Set.singleton Subtype.Type.Mountain)
 
   Spec.it s "CR 613.1d layer 4: the four type-changing modifications are Type" $ do
     Spec.assertEqWith s "set land subtype" (Projection.layer (Modification.LandSubtype ChangeMode.Replace Subtype.Type.Mountain)) Layer.Type
@@ -1176,15 +886,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
   Spec.it s "CR 613.1c layer 3: ChangeWord is Text" $
     Spec.assertEqWith s "text layer" (Projection.layer (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Type.Mountain) (TextWord.SubtypeWord Subtype.Type.Island)))) Layer.Text
 
-  Spec.it s "CR 612.1 ChangeWord rewrites a Forest's subtype to Island" $ do
-    forest <- S.printingOf s registry "Forest"
-    let gs0 = S.landsInPlay forest 1
-        landId = case Game.zoneMembers Zone.Battlefield S.alice gs0 of
-          i : _ -> i
-          [] -> ObjectId.MkObjectId 999
-        gs = S.withEffectAt landId (Timestamp.MkTimestamp 100) (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Type.Forest) (TextWord.SubtypeWord Subtype.Type.Island))) gs0
-    Spec.assertEqWith s "only Island" (Projection.subtypesOf landId gs) (Set.singleton Subtype.Type.Island)
-
   Spec.it s "CR 612.2 ChangeWord for an absent type is a no-op" $ do
     forest <- S.printingOf s registry "Forest"
     let gs0 = S.landsInPlay forest 1
@@ -1193,69 +894,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
           [] -> ObjectId.MkObjectId 999
         gs = S.withEffectAt landId (Timestamp.MkTimestamp 100) (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Type.Mountain) (TextWord.SubtypeWord Subtype.Type.Island))) gs0
     Spec.assertEqWith s "still Forest" (Projection.subtypesOf landId gs) (Set.singleton Subtype.Type.Forest)
-
-  -- CR 612.1 colliding two KEYS of the projection's keyword map. Stalker Hag
-  -- {B/G}{B/G}{B/G} Creature -- Hag 3/2, "Swampwalk, forestwalk" (checked
-  -- against Scryfall, 2026-08-05) is the pool's only creature printing two
-  -- landwalks, and a printing is the only way to reach this branch: both
-  -- keywords must be on the map at CR 613.1c layer 3, and a GRANTED one arrives
-  -- at layer 6, after the swap.
-  --
-  -- Forest -> Swamp maps both keys onto Landwalk (HasSubtype Swamp), which is
-  -- why applyModification uses Map.mapKeysWith (+) and not Map.mapKeys: the Hag
-  -- still has TWO landwalk abilities, redundant under CR 702.14e rather than
-  -- merged into one. Nothing in the rules core can tell 2 from 1 here --
-  -- Parun.Engine.Combat.landwalkAllowsGiven reads Map.keys and never a count --
-  -- so the map itself is the only place the choice between summing and
-  -- discarding is visible, and the assertion is on the map for that reason.
-  Spec.it s "CR 612.1 a swap that collides two landwalk keys keeps both abilities" $ do
-    stalkerHag <- S.printingOf s registry "Stalker Hag"
-    let (hagId, gs0) = S.addPermanent stalkerHag S.alice (Setup.emptyGame S.bothPlayers)
-        gs = S.withEffectAt hagId (Timestamp.MkTimestamp 100) (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Type.Forest) (TextWord.SubtypeWord Subtype.Type.Swamp))) gs0
-        walk t = Keyword.Landwalk (Filter.Type.HasSubtype t)
-    Spec.assertEqWith
-      s
-      "before: one swampwalk and one forestwalk"
-      (Projection.keywordsOf hagId gs0)
-      (Map.fromList [(walk Subtype.Type.Swamp, 1), (walk Subtype.Type.Forest, 1)])
-    Spec.assertEqWith
-      s
-      "after: one key, and both abilities still counted"
-      (Projection.keywordsOf hagId gs)
-      (Map.singleton (walk Subtype.Type.Swamp) 2)
-
-  -- CR 612.1: a text-changing effect "can apply to any words or symbols printed
-  -- on that object, but generally affects only that object's rules text ...
-  -- and/or the text that appears in its type line". A static ability's AFFECTED
-  -- clause is rules text like any other, so hacking the ability's source moves
-  -- the SET it applies to and not only its modifications (#402).
-  --
-  -- Kormus Bell {4} Artifact -- "All Swamps are 1/1 black creatures that are
-  -- still lands" (checked against Scryfall) -- is the card that shows it: its
-  -- affected set is Matching (HasSubtype Swamp), the shape whose word the swap
-  -- has to reach. Blood Moon and Humility cannot, since they select by supertype
-  -- and card type; Urborg carries its land type in the MODIFICATION, which was
-  -- already rewritten.
-  Spec.it s "CR 612.1 hacking Kormus Bell moves which lands it animates" $ do
-    kormusBell <- S.printingOf s registry "Kormus Bell"
-    swamp <- S.printingOf s registry "Swamp"
-    island <- S.printingOf s registry "Island"
-    let base = Setup.emptyGame S.bothPlayers
-        (bellId, g1) = S.addPermanent kormusBell S.alice base
-        (swampId, g2) = S.addPermanent swamp S.alice g1
-        (islandId, plain) = S.addPermanent island S.alice g2
-        -- The swap is on the BELL, which is where the words are printed.
-        hacked = S.withEffectAt bellId (Timestamp.MkTimestamp 100) (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Type.Swamp) (TextWord.SubtypeWord Subtype.Type.Island))) plain
-    -- Unhacked, the Bell animates the Swamp and nothing else.
-    Spec.assertBool s (Projection.isCreatureOf swampId plain) "the Swamp is a creature"
-    Spec.assertEqWith s "a 1/1" (Projection.powerOf swampId plain) (Just 1)
-    Spec.assertBool s (not (Projection.isCreatureOf islandId plain)) "and the Island is not"
-    -- Hacked, the affected set moves with the word: the Island animates and the
-    -- Swamp stops. An implementation that rewrote only the modifications would
-    -- leave BOTH of these the way they are above.
-    Spec.assertBool s (Projection.isCreatureOf islandId hacked) "hacked, the Island is a creature"
-    Spec.assertEqWith s "a 1/1 too" (Projection.powerOf islandId hacked) (Just 1)
-    Spec.assertBool s (not (Projection.isCreatureOf swampId hacked)) "and the Swamp is not animated any more"
 
   -- CR 612.1 into the OTHER place a trigger condition keeps card text: the
   -- Filter that rule 509.3's narrowed forms carry. Hand-built for the reason the
@@ -2690,13 +2328,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
   levelerSpec s registry
   supertypeSpec s registry
   staticGrantSpec s registry
-
--- alice's Volrath's Shapeshifter, with `top` the only card in her graveyard.
-fullTextBoard :: Printing.Printing -> Printing.Printing -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
-fullTextBoard shapeshifter top gs0 =
-  let (shifterId, b0) = S.addPermanent shapeshifter S.alice gs0
-      (_, b1) = S.addGraveyardCard top S.alice b0
-   in (shifterId, b1)
 
 -- CR 122.1j: "A hone counter on an Equipment gives +1/+0 to any creature that
 -- Equipment is attached to." CR 613.1g's layer 7, and CR 613.4c's 7c within it,

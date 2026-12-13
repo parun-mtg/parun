@@ -1,0 +1,44 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Lord of Atlantis",
+            "label": "lord"
+          },
+          {
+            "card": "Merfolk Seer",
+            "label": "seer"
+          },
+          {
+            "card": "Humility",
+            "label": "humility"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.8b: Lord of Atlantis's pump depends on Humility for its existence (Humility removes the ability), so none of it starts to apply, in either timestamp order",
+  "note": "Humility entered after the Lord.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$seer",
+          "power": 1,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

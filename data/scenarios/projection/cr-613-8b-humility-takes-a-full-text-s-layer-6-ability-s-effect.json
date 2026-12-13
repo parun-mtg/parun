@@ -1,0 +1,49 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Volrath's Shapeshifter",
+            "label": "shifter",
+            "ready": true
+          },
+          {
+            "card": "Merfolk Seer",
+            "label": "seer"
+          },
+          {
+            "card": "Humility"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Lord of Atlantis"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.8b, 612.6: Volrath's Shapeshifter has the Lord of Atlantis's full text, but Humility removes that ability and its pump never applies",
+  "note": "The same board as the Shapeshifter-as-Lord scenario, with Humility added: without it the Seer is 3/3.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$seer",
+          "power": 1,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
