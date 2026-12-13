@@ -213,7 +213,7 @@ placed context p
 -- not spelled out here.
 offeredCopy :: OfferCast.OfferCast -> [Predicate.Predicate]
 offeredCopy o
-  | OfferCast.ref o == Just (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing)),
+  | OfferCast.ref o == Just (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing False)),
     not (OfferCast.outsideTheGame o),
     OfferCast.caster o == PlayerRef.Relative PlayerRelation.You,
     OfferCast.verb o == PermissionVerb.Cast,
