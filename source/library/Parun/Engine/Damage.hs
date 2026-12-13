@@ -444,6 +444,9 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
               _ -> pure (Nothing, Right allToAttacked, Map.empty)
             divide = divideAssignment gs announced attacker power
             live = filter (\oid -> onBattlefield oid gs) (Set.toList recorded)
+            -- CR 702.22j: a banding creature among these blockers, or two that
+            -- band with each other.
+            banded blockers = any (\b -> Projection.hasKeyword Keyword.Banding b gs) blockers || not (null (Combat.bandingWithOther blockers gs))
             -- The assigner's "you may", asked just before the creature
             -- assigns (Siege Behemoth's ruling). An assignment it was asked
             -- for is that player's, so CR 510.1e's return asks it again. A
@@ -482,23 +485,25 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
               Just pid
                 | Projection.hasCombatDamageOption CombatDamageOption.AsThoughUnblocked attacker gs,
                   not (null live) || (not trample && Maybe.isJust attacked) ->
-                    let banded = any (\b -> Projection.hasKeyword Keyword.Banding b gs) live || not (null (Combat.bandingWithOther live gs))
-                     in offer CombatDamageOption.AsThoughUnblocked (if banded then Maybe.fromMaybe pid defending else assignerFor pid) toDefender blocked
+                    offer CombatDamageOption.AsThoughUnblocked (if banded live then Maybe.fromMaybe pid defending else assignerFor pid) toDefender blocked
               _ -> blocked
             -- Butcher Orgg: divided among its defending player and any number
             -- of creatures that player controls, blocked or not, but only where
-            -- CR 510.1b-c would have it assign at all: a blocked one whose
+            -- the creature assigns at all (wouldAssign): a blocked one whose
             -- blockers have all left assigns nothing and cannot use it (the
-            -- card's ruling), nor can one attacking nothing
+            -- card's ruling) unless trample or an as-though-unblocked grant has
+            -- it assign, nor can one attacking nothing
             -- (docs/decisions/whether-butcher-orgg-attacking-nothing-may-divide-its-damage.md).
-            -- With a banding blocker, CR 702.22j's defending player
-            -- decides, as for Lone Wolf.
+            -- Not asked where the division's lone recipient, the defending
+            -- player, is what it would assign everything to anyway. With a
+            -- banding blocker, CR 702.22j's defending player decides, as for
+            -- Lone Wolf.
             dividedAmongDefender normal = case (Projection.controllerOf attacker gs, defending) of
               (Just pid, Just them)
                 | Projection.hasCombatDamageOption CombatDamageOption.DividedAmongDefender attacker gs,
-                  if Combat.isBlocked attacker gs then not (null live) || (trample && Maybe.isJust attacked) else Maybe.isJust attacked ->
-                    let banded = any (\b -> Projection.hasKeyword Keyword.Banding b gs) live || not (null (Combat.bandingWithOther live gs))
-                        chooser = if banded then them else assignerFor pid
+                  wouldAssign gs (Left (attacker, target)),
+                  not (null defendingCreatures && null live && attacked == Just (Recipient.ToPlayer them)) ->
+                    let chooser = if banded live then them else assignerFor pid
                         entries :: [(Recipient.Recipient, Natural.Type.Natural)]
                         entries = (Recipient.ToPlayer them, 0) : fmap (\c -> (Recipient.ToCreature c, 0)) defendingCreatures
                      in offer CombatDamageOption.DividedAmongDefender chooser (divide chooser entries) normal
@@ -549,8 +554,7 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
                 -- fallback is a battle still on the battlefield designating
                 -- nobody: its protector left mid-combat, and CR 704.5x withholds
                 -- the repair while it is being attacked.
-                let banded = any (\b -> Projection.hasKeyword Keyword.Banding b gs) blockers || not (null (Combat.bandingWithOther blockers gs))
-                    chooser = if banded then Maybe.fromMaybe pid defending else assignerFor pid
+                let chooser = if banded blockers then Maybe.fromMaybe pid defending else assignerFor pid
                     thresholdOf b = if trample then lethalFrom gs attacker b else 0
                     blockerEntries = fmap (\b -> (Recipient.ToCreature b, thresholdOf b)) blockers
                 divide chooser (blockerEntries <> (if trample then defenderEntries else []))
@@ -845,7 +849,7 @@ turnUpToAssign entry = do
 -- though unblocked counts as one that would (Siege Behemoth grants a face-down creature
 -- that). Cunning Giant's option counts too, a regression fence: a face-down
 -- creature cannot have it (CR 708.2, 613.2b). Butcher Orgg's needs no clause:
--- it applies only where the creature would assign anyway.
+-- attackerAssignment offers it only where this answers yes.
 wouldAssign :: GameState.GameState -> Either (ObjectId.ObjectId, AttackTarget.AttackTarget) (ObjectId.ObjectId, Set.Set ObjectId.ObjectId) -> Bool
 wouldAssign gs entry =
   let creature = either fst fst entry

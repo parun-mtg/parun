@@ -1,0 +1,21 @@
+{
+  "description": "CR 510.1b unblocked Butcher Orgg attacking bob, who controls no creatures, is not offered the division: bob is its only recipient either way",
+  "board": {
+    "active": "alice",
+    "step": "BeginningOfCombat",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [{ "card": "Butcher Orgg", "label": "orgg", "ready": true }]
+      },
+      {
+        "name": "bob",
+        "battlefield": []
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$orgg"] } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Life": { "player": "bob", "life": 14 } } }
+  ]
+}
