@@ -1,0 +1,105 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ridgetop Raptor",
+            "label": "raptor",
+            "ready": true
+          },
+          {
+            "card": "Sabretooth Tiger",
+            "label": "tiger",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Ogre Sentry",
+            "label": "ogre1",
+            "ready": true
+          },
+          {
+            "card": "Ogre Sentry",
+            "label": "ogre2",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 510.4 double strike kills a 3/3 across two steps; first strike does not",
+  "note": "Each attacker is blocked by its own Ogre Sentry (3/3). The Raptor deals 2 in each damage step and kills its Ogre; the Tiger deals 2 once, so its Ogre survives with 2 damage.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$raptor",
+          "$tiger"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$ogre1": [
+            "$raptor"
+          ],
+          "$ogre2": [
+            "$tiger"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Ogre Sentry",
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Damage": {
+          "damage": 2,
+          "object": "$ogre2"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Ogre Sentry",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}

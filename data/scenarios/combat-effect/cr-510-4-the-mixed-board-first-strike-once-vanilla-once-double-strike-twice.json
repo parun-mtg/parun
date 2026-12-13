@@ -1,0 +1,90 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Sabretooth Tiger",
+            "label": "tiger",
+            "ready": true
+          },
+          {
+            "card": "Ridgetop Raptor",
+            "label": "raptor",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 510.4 the mixed board: first strike once, vanilla once, double strike twice",
+  "note": "Tiger (first strike), Raptor (double strike) and Piker (vanilla) attack unblocked: the first-strike step deals 2 + 2, the regular step 2 + 2 (the Raptor again), so bob takes 8. A reading that gives strikers step one and everyone else step two drops the Raptor's second hit and lands bob at 14.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$tiger",
+          "$raptor",
+          "$piker"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 12,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              "$tiger",
+              "bob",
+              2
+            ],
+            [
+              "$raptor",
+              "bob",
+              2
+            ],
+            [
+              "$raptor",
+              "bob",
+              2
+            ],
+            [
+              "$piker",
+              "bob",
+              2
+            ]
+          ],
+          "of": "DamageDealt"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}

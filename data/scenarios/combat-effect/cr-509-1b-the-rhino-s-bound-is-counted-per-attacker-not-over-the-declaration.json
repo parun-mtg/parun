@@ -1,0 +1,109 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Charging Rhino",
+            "label": "first",
+            "ready": true
+          },
+          {
+            "card": "Charging Rhino",
+            "label": "second",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "x",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "y",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 509.1b the Rhino's bound is counted per attacker, not over the declaration",
+  "note": "Two Rhinos with one Piker blocking each is legal where Silent Arbiter's whole-declaration bound of one would refuse it; two Pikers on the second Rhino are refused.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$first",
+          "$second"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "player": "bob",
+      "refuse": {
+        "Block": {
+          "$x": [
+            "$second"
+          ],
+          "$y": [
+            "$second"
+          ]
+        }
+      },
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$x": [
+            "$first"
+          ],
+          "$y": [
+            "$second"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Blockers": {
+          "attacker": "$first",
+          "blockers": [
+            "$x"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Blockers": {
+          "attacker": "$second",
+          "blockers": [
+            "$y"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    }
+  ]
+}
