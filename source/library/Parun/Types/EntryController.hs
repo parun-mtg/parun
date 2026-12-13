@@ -5,7 +5,8 @@ module Parun.Types.EntryController where
 import qualified Parun.Types.PlayerRef as PlayerRef
 
 -- | Whose control a permanent an effect puts onto the battlefield enters under
--- (CR 110.2a).
+-- (CR 110.2a). Into exile, who the effect instructs to exile the card
+-- (Object.exiledBy).
 data EntryController
   = -- | CR 110.2a: the player the effect instructs to put it there -- the
     -- resolving controller by default (Relative You), Endless Whispers' "that

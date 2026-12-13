@@ -2032,6 +2032,7 @@ stubView table oid =
                 Filter.castFrom = Nothing,
                 Filter.castBy = Nothing,
                 Filter.protector = Nothing,
+                Filter.exiledBy = Nothing,
                 -- CR 115.1: the stub is of a permanent, which targets nothing.
                 Filter.targets = Set.empty,
                 Filter.targetViews = Map.empty,

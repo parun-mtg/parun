@@ -569,6 +569,7 @@ objectWith before entry between closed =
         flipped <- field Object.flipped
         exiledFaceDown <- field Object.exiledFaceDown
         exileLookers <- field Object.exileLookers
+        exiledBy <- field Object.exiledBy
         revealed <- field Object.revealed
         exposed <- field Object.exposed
         damage <- field Object.damage
@@ -649,6 +650,7 @@ objectWith before entry between closed =
               Object.flipped = flipped,
               Object.exiledFaceDown = exiledFaceDown,
               Object.exileLookers = exileLookers,
+              Object.exiledBy = exiledBy,
               Object.revealed = revealed,
               Object.exposed = exposed,
               Object.damage = damage,

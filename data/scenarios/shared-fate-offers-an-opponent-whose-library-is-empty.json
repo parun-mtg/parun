@@ -1,0 +1,32 @@
+{
+  "description": "CR 608.2d Shared Fate offers an opponent whose library is empty",
+  "note": "alice controls Shared Fate and has no library; carol has one. bob's draw is replaced, and he is offered both of his opponents (docs/decisions/whether-shared-fate-offers-an-opponent-whose-library-is-empty.md). He picks alice, exiles nothing, and draws nothing.",
+  "board": {
+    "active": "bob",
+    "turn": 2,
+    "step": "Upkeep",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Shared Fate", "label": "fate"}
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [{"card": "Hill Giant"}, {"card": "Hill Giant"}]
+      },
+      {
+        "name": "carol",
+        "library": [{"card": "Forest"}, {"card": "Swamp"}]
+      }
+    ]
+  },
+  "timeline": [
+    {"turn": 2, "step": "DrawStep", "player": "bob", "check": {"View": {"of": "Prompt", "is": {"kind": "ChooseOpponent", "offer": {"source": "$fate", "players": ["alice", "carol"]}}}}},
+    {"turn": 2, "step": "DrawStep", "player": "bob", "do": {"Answer": {"prompt": "ChooseOpponent", "with": "alice"}}},
+    {"turn": 2, "step": "DrawStep", "player": "bob", "check": {"Count": {"player": "carol", "zone": "Library", "card": "Forest", "count": 1}}},
+    {"turn": 2, "step": "DrawStep", "player": "bob", "check": {"Count": {"player": "bob", "zone": "Library", "card": "Hill Giant", "count": 2}}},
+    {"turn": 2, "step": "DrawStep", "player": "bob", "check": {"Count": {"player": "bob", "zone": "Hand", "card": "Hill Giant", "count": 0}}}
+  ]
+}

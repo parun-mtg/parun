@@ -172,6 +172,7 @@ codec = Fields.object $ do
   castGrants <- Fields.defaulted "castGrants" (Object.castGrants defaults) (Common.list Keyword.codec) Object.castGrants
   castCostChanges <- Fields.defaulted "castCostChanges" (Object.castCostChanges defaults) (Common.list CostReduction.codec) Object.castCostChanges
   exileLookers <- Fields.defaulted "exileLookers" (Object.exileLookers defaults) (Common.set ExileLooker.codec) Object.exileLookers
+  exiledBy <- Fields.defaulted "exiledBy" (Object.exiledBy defaults) (Common.maybe PlayerId.codec) Object.exiledBy
   revealed <- Fields.defaulted "revealed" (Object.revealed defaults) (Common.set RevealWindow.codec) Object.revealed
   exposed <- Fields.defaulted "exposed" (Object.exposed defaults) Common.boolean Object.exposed
   detainedUntil <- Fields.defaulted "detainedUntil" (Object.detainedUntil defaults) (Common.set PlayerId.codec) Object.detainedUntil
@@ -254,6 +255,7 @@ codec = Fields.object $ do
         Object.castGrants = castGrants,
         Object.castCostChanges = castCostChanges,
         Object.exileLookers = exileLookers,
+        Object.exiledBy = exiledBy,
         Object.revealed = revealed,
         Object.exposed = exposed,
         Object.detainedUntil = detainedUntil,

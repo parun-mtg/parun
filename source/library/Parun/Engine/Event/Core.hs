@@ -5111,6 +5111,9 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                     -- it. Both are regression fences rather than proven
                     -- behaviour -- dropping them leaves the suite green.
                     Object.exiledFaceDown = concealed && dest == requestedDest && dest == Zone.Exile,
+                    -- CR 406.3 / 607.2a: the player the instruction told to
+                    -- exile it (Holder.Exiler), gated as `exiledFaceDown` is.
+                    Object.exiledBy = if dest == requestedDest && dest == Zone.Exile then under else Nothing,
                     -- CR 110.5b: entering flipped, for `facing`'s reasons --
                     -- part of the move, and dropped by a CR 616.1 redirect --
                     -- plus CR 110.5d's, since only a permanent has status.

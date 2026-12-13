@@ -12,4 +12,7 @@ data Holder
     Caster
   | -- | CR 310.9e: the player who protects it, a battle.
     Protector
+  | -- | CR 406.3 / 607.2a: the player the instruction that exiled it instructed
+    -- to exile it (Shared Fate's "cards they exiled").
+    Exiler
   deriving (Bounded, Enum, Eq, Ord, Show)

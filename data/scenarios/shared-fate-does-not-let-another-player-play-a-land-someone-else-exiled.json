@@ -1,0 +1,36 @@
+{
+  "description": "CR 406.3 Shared Fate does not let another player play a land someone else exiled",
+  "note": "alice controls Shared Fate. bob's draw exiles carol's Forest face down, and he leaves it. On carol's turn her draw exiles alice's Island face down; with her land drop unused she is offered the Island she exiled and not bob's Forest, though she owns it.",
+  "board": {
+    "active": "bob",
+    "turn": 2,
+    "step": "Upkeep",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Shared Fate", "label": "fate"}
+        ],
+        "library": [{"card": "Island"}, {"card": "Plains"}]
+      },
+      {
+        "name": "bob",
+        "library": [{"card": "Hill Giant"}, {"card": "Hill Giant"}]
+      },
+      {
+        "name": "carol",
+        "battlefield": [
+          {"card": "Mountain", "label": "cmountain", "ready": true}
+        ],
+        "library": [{"card": "Forest"}, {"card": "Swamp"}]
+      }
+    ]
+  },
+  "timeline": [
+    {"turn": 2, "step": "DrawStep", "player": "bob", "do": {"Answer": {"prompt": "ChooseOpponent", "with": "carol"}}},
+    {"turn": 2, "step": "DrawStep", "player": "bob", "check": {"Count": {"player": "carol", "zone": "Exile", "card": "Forest", "count": 1}}},
+    {"turn": 3, "step": "DrawStep", "player": "carol", "do": {"Answer": {"prompt": "ChooseOpponent", "with": "alice"}}},
+    {"turn": 3, "step": "DrawStep", "player": "carol", "check": {"Count": {"player": "alice", "zone": "Exile", "card": "Island", "count": 1}}},
+    {"turn": 3, "step": "PrecombatMain", "player": "carol", "check": {"View": {"of": "Offered", "player": "carol", "is": ["Pass", "PlayLand Island", "ActivateManaAbility $cmountain"]}}}
+  ]
+}
