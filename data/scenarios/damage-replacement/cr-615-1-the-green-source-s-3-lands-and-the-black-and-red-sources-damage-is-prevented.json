@@ -1,0 +1,107 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "w",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Luminesce",
+            "label": "lum"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Bog Wraith",
+            "label": "wraith",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          },
+          {
+            "card": "War Mammoth",
+            "label": "mammoth",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 615.1 the green source's 3 lands and the black and red sources' damage is prevented",
+  "note": "Luminesce prevents all damage from black and red sources this turn. Bob attacks alice with a black Bog Wraith (3), a red Goblin Piker (2) and a green War Mammoth (3): only the Mammoth's 3 is dealt, so alice is on 17 (11 would mean nothing was prevented, 13 or 15 one disjunct dropped). The shield lasts the turn (CR 615.3).",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$w"
+          ],
+          "object": "$lum"
+        }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Attack": [
+          "$wraith",
+          "$piker",
+          "$mammoth"
+        ]
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              "$mammoth",
+              "alice",
+              3
+            ]
+          ],
+          "of": "DamageDealt"
+        }
+      },
+      "player": "bob",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 17,
+          "player": "alice"
+        }
+      },
+      "player": "bob",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}

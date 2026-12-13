@@ -1,0 +1,152 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "hers",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "w",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Mending Hands",
+            "label": "mh"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Excruciator",
+            "label": "avatar",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "his",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 615.12 one batch: the Excruciator's 7 lands and the Piker's 2 is prevented",
+  "note": "Alice's Goblin Piker, shielded by Mending Hands, attacks and bob blocks with Excruciator and his own Piker. In the one batch the Excruciator's damage can't be prevented and is dealt whole, while the other Piker's 2 comes off the shield.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$w"
+          ],
+          "object": "$mh",
+          "targets": [
+            "$hers"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Attack": [
+          "$hers"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$avatar": [
+            "$hers"
+          ],
+          "$his": [
+            "$hers"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "AssignDamage": {
+          "$his": 2
+        }
+      },
+      "player": "alice",
+      "source": "$hers",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              [
+                "$avatar",
+                "$hers",
+                0
+              ],
+              [
+                "$his",
+                "$hers",
+                2
+              ]
+            ]
+          ],
+          "of": "Prevented"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              "$avatar",
+              "$hers",
+              7
+            ],
+            [
+              "$hers",
+              "$his",
+              2
+            ]
+          ],
+          "of": "DamageDealt"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}
