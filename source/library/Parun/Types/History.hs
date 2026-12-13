@@ -7,6 +7,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.PlayerId as PlayerId
 
@@ -38,6 +39,11 @@ data History = MkHistory
     -- | CR 702.192a: the names of the spells each player controlled that have
     -- resolved this game, as they resolved, written by
     -- Parun.Engine.Resolve.noteResolved.
-    resolvedNames :: !(Map.Map PlayerId.PlayerId (Set.Set CardName.CardName))
+    resolvedNames :: !(Map.Map PlayerId.PlayerId (Set.Set CardName.CardName)),
+    -- | CR 728.1: the final turn's log (Turn.eventsThisTurn) of the game this
+    -- one restarted, its CR 708.9 / 702.106e end-of-game reveals included, for
+    -- a seat's view of the turn before this game's first
+    -- (Parun.Engine.PlayerView.viewFor); no rule reads it.
+    restartedLastTurn :: !(Seq.Seq LoggedEvent.LoggedEvent)
   }
   deriving (Eq, Ord, Show)

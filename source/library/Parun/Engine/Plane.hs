@@ -76,8 +76,7 @@ phenomenonOwnerOf oid gs = case fmap Object.source (Game.lookupObject oid gs) of
 
 -- | CR 901.10b: is this a phenomenon's triggered ability whose phenomenon's
 -- owner has left the game? It is then the planar controller's, whoever put it
--- on the stack (CR 707.10). Parun.PlanechaseSpec's "CR 707.10 a copy of a
--- phenomenon's ability is its copier's while the phenomenon's owner plays"
+-- on the stack (CR 707.10). data/scenarios/planechase/cr-707-10-a-copy-of-a-phenomenon-s-ability-is-its-copier-s-while-the-phenomenon-s-owner-plays.json
 -- proves the owner gate.
 isOrphanedPhenomenonAbility :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isOrphanedPhenomenonAbility oid gs = maybe False (\x -> List.notElem x (Game.stillPlaying gs)) (phenomenonOwnerOf oid gs)
@@ -155,8 +154,8 @@ commandControllerOf oid obj gs
 -- influence option? A plane or phenomenon card is, outside Grand Melee. Asked by the readers of a
 -- static ability's reach: Projection.View's inSourceRangeGiven and
 -- controlReaches, CombatRestriction's reachesDeclarer, Replacement's reachOf
--- and PlayerEffect's printedRows. Parun.PlanechaseSpec's "CR 801.18 a face-up Tazeem stops a creature
--- outside the planar controller's range from blocking" proves it.
+-- and PlayerEffect's printedRows. data/scenarios/planechase/cr-801-18-a-face-up-tazeem-stops-a-creature-outside-the-planar-controller-s-range-from-blocking.json
+-- proves it.
 --
 -- Through last-known information, which CR 608.2b reads for a source that has
 -- left its zone: an ability of a plane that has since left the command zone is
@@ -177,13 +176,13 @@ exemptFromRange oid gs = not (isGrandMelee gs) && maybe False isPlanarFace (Game
 -- slot's roster (Target's announcedSlots), the graveyards a zone scope names
 -- (Target's zoneScopePlayers), a tally of what happened
 -- (Count.historyPlayersFor), and Resolve.Effect's table-wide reads -- its voters
--- among them. Parun.PlanechaseSpec's "CR 801.18 Fields of Summer sees and
--- reaches a caster outside the planar controller's range", "Mutual Epiphany
--- draws four for a player outside", "Astral Arena's chaos damages a creature
--- outside", "Akoum's chaos targets a creature outside", "The Moonbase's chaos
--- takes a card from the graveyard of an opponent outside", "Strixhaven's chaos
--- returns a card from the graveyard of a player outside" and "Prime
--- Minister's Cabinet Room's vote is cast by a player outside" prove them.
+-- among them. Parun.PlanechaseSpec's "Mutual Epiphany draws four for a player
+-- outside", "Astral Arena's chaos damages a creature outside", "Akoum's chaos
+-- targets a creature outside", "The Moonbase's chaos takes a card from the
+-- graveyard of an opponent outside" and "Prime Minister's Cabinet Room's vote
+-- is cast by a player outside", and the scenarios
+-- data/scenarios/planechase/cr-801-18-fields-of-summer-* and
+-- cr-801-18-strixhaven-*, prove them.
 rangePerspective :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Maybe PlayerId.PlayerId
 rangePerspective source controller gs = if exemptFromRange source gs then Nothing else Just controller
 

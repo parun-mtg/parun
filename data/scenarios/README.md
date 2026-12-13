@@ -35,8 +35,9 @@ subdirectory named for that spec.
   shows (CR 712.6d, `"Nightfall Predator"`), `faceDown` with the reason it is
   (CR 708.2a / 708.6, `"Manifested"`), a battle's `protector`
   seat (CR 310.9), the numbers its printing has `lights` up on, an
-  Attraction's (CR 718.1, `[2, 3, 6]`), and the colours `circled` on it, a
-  Cryptic Spires' (CR 207.5, `["Blue", "Black"]`). `stack` lists the
+  Attraction's (CR 718.1, `[2, 3, 6]`), the colours `circled` on it, a
+  Cryptic Spires' (CR 207.5, `["Blue", "Black"]`), and the `designations` it
+  carries, a battlefield Contraption's sprocket (`["Sprocket1"]`). `stack` lists the
   spells on the stack, top first, each a placement with its `owner` seat
   (CR 112.1, `{ "owner": "alice", "card": "Divination" }`); a placed spell was
   never cast (CR 601.2i) and holds only the modes its selection forces (CR
@@ -241,6 +242,8 @@ subdirectory named for that spec.
   the timeline does not; a check at a prompt sees only those before it), and `Protector`,
   `RingBearer` and `Supertypes` (of an `object`), `Designations` (of an
   `object`, or of a `player`: CR 702.131c's and CR 702.195b's marks),
+  `CrankCounter` (a `player`'s: the sprocket it is on) and `ContraptionDeck`
+  (a `player`'s, top first),
   `CommanderDamage` (a `player`'s, as `[name, amount]` pairs), `OwnershipChanges`
   (each card whose owner changed, as `[card, starting owner, owner]`, a merged
   or melded permanent's cards each by name), `Seers`

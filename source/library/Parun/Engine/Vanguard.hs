@@ -81,9 +81,8 @@ isVanguard oid gs = maybe False isVanguardFace (Game.faceOf oid gs)
 -- this command-zone object is? An emblem's does (CR 114.4), a face-up vanguard
 -- card's does (CR 902.7 \/ 313.4) and a face-up conspiracy card's does (CR
 -- 315.5); everything else falls back on CR 113.6's own default, which leaves a card's abilities functioning on the battlefield -- so a
--- commander's unstated row does nothing here, and Parun.CommanderSpec's "CR 113.6
--- a commander's static ability does not function from the command zone" is what
--- proves it.
+-- commander's unstated row does nothing here, and data/scenarios/commander's pair of Walls
+-- of Ba Sing Se scenarios prove it.
 --
 -- ONLY the unstated ones. CR 113.6b is a limb of rule 113.6's list beside 113.6p
 -- rather than under it, so a row that names the command zone functions there

@@ -8,6 +8,7 @@ import qualified Data.Set as Set
 import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.Color as Color
 import qualified Parun.Codec.CounterKind as CounterKind
+import qualified Parun.Codec.Designation as Designation
 import qualified Parun.Codec.FaceDownReason as FaceDownReason
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Label as Label
@@ -42,6 +43,7 @@ fields = do
   lights <- Fields.defaulted "lights" Set.empty (Common.set Common.natural) Placement.lights
   circled <- Fields.defaulted "circled" Set.empty (Common.set Color.codec) Placement.circled
   exiledWith <- Fields.defaulted "exiledWith" Nothing (Common.maybe CardName.codec) Placement.exiledWith
+  designations <- Fields.defaulted "designations" Set.empty (Common.set Designation.codec) Placement.designations
   pure
     Placement.MkPlacement
       { Placement.card = card,
@@ -59,5 +61,6 @@ fields = do
         Placement.protector = protector,
         Placement.lights = lights,
         Placement.circled = circled,
-        Placement.exiledWith = exiledWith
+        Placement.exiledWith = exiledWith,
+        Placement.designations = designations
       }

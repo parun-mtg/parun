@@ -1,0 +1,140 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Suspicious Nanny",
+            "label": "nanny",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Arms Depot",
+            "designations": [
+              "Sprocket2"
+            ],
+            "label": "depot"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "The Unstable FAQ (CR 701.45a leaves Contraptions out): Suspicious Nanny's reassemble gains control of bob's Contraption and puts it on any of alice's sprockets, the one it was on included",
+  "final": [
+    {
+      "Life": {
+        "life": 17,
+        "player": "bob"
+      }
+    },
+    {
+      "View": {
+        "is": "alice",
+        "object": "$depot",
+        "of": "Controller"
+      }
+    },
+    {
+      "View": {
+        "is": [
+          "Sprocket2"
+        ],
+        "object": "$depot",
+        "of": "Designations"
+      }
+    }
+  ],
+  "note": "alice's Nanny connects for 3, bob's Arms Depot on his second sprocket is the one legal target and alice chooses her second sprocket from all three.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$nanny"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "ChooseDesignation",
+            "offer": {
+              "source": "$depot",
+              "options": [
+                "Sprocket1",
+                "Sprocket2",
+                "Sprocket3"
+              ]
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDesignation",
+          "with": "Sprocket2"
+        }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
+    }
+  ]
+}

@@ -227,8 +227,8 @@ setStartingPlanes = do
 -- left, every planeswalking ability on the stack ceases to exist. Not a
 -- state-based action. The turn-up is a planeswalk (CR 701.31c), proposed for
 -- CR 614's replacements, with nothing to put on the bottom: the face-up card
--- has left the game. Parun.PlanechaseSpec's "CR 701.31c Susan Foreman arranges
--- the planeswalk a plane's departing owner causes" proves it.
+-- has left the game. data/scenarios/planechase/cr-701-31c-susan-foreman-arranges-the-planeswalk-a-plane-s-departing-owner-causes.json
+-- proves it.
 --
 -- A phenomenon leaving alone spares the ability, CR 901.10a naming a plane.
 -- Unobserved: a phenomenon is face up beside a planeswalking ability only after

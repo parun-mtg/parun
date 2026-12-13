@@ -76,8 +76,15 @@ unseen naming seen view =
               | t == turn -> from n
               | t + 1 == turn -> told naming view (List.genericDrop n (PlayerView.witnessedLastTurn view)) <> from 0
             _ ->
-              (Monad.guard (before > 0 || not (PlayerView.begun view)) *> [MkPregame])
+              ended
+                <> (Monad.guard (before > 0 || not (PlayerView.begun view)) *> [MkPregame])
                 <> from 0
+          -- CR 728.1: the rest of the final turn of the game a restart ended,
+          -- where the seat last read (every view is read, so its mark is in that
+          -- turn); its end-of-game reveals (CR 708.9) are there.
+          ended = case Map.lookup (PlayerView.viewer view, less (PlayerView.game view) 1) seen of
+            Just (_, n) | turn == 1 -> told naming view (List.genericDrop n (PlayerView.witnessedLastTurn view))
+            _ -> []
        in (Map.insert mark (turn, Natural.length entries) seen, missed)
 
 -- | How many of the turn's entries are from before the first turn (CR 103.8,

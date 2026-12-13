@@ -101,8 +101,7 @@ disguiseCostsOf oid gs = Keyword.disguiseCosts (faceUpKeywords oid gs)
 -- copiable values are the card's or a copy stamp's (CR 707.2), and a disguise
 -- granted at the card's own mana cost (Disguise Agent) is priced at that face-up
 -- cost rather than at the face-down permanent's none (CR 708.2a):
--- Parun.CommanderSpec's "CR 702.168a Disguise Agent's disguise casts a commander
--- face down and turns it up for its mana cost".
+-- data/scenarios/commander's Disguise Agent scenario.
 faceUpKeywords :: ObjectId.ObjectId -> GameState.GameState -> Set.Set Keyword.Type.Keyword
 faceUpKeywords oid gs = Map.keysSet (Projection.keywordsOf oid (asIfFaceUp oid gs))
 

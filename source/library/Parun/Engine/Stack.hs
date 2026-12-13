@@ -795,7 +795,8 @@ functionsOnBattlefield subtypes modification = case modification of
 -- projection on the pre-move board: the delayed ability is that keyword's own
 -- static ability's, so a copy of a spell whose blitz an effect granted the
 -- original (CR 707.2) and a spell that lost its granted blitz before resolving
--- arm nothing. Parun.PlanechaseSpec's Double Major case proves it.
+-- arm nothing. data/scenarios/planechase/cr-707-10-a-double-major-copy-of-a-caldaia-blitzed-giant-gets-neither-haste-nor-sacrifice.json
+-- proves it.
 armBecame :: ObjectId.ObjectId -> Object.Object -> GameState.GameState -> Seq.Seq ObjectId.ObjectId -> Game.Type.Game ()
 armBecame oid obj gs1 arrivals = do
   gs <- State.get
