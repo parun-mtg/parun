@@ -2088,8 +2088,8 @@ copiableSpecialActionsOf carrier gs =
 -- copy therefore contributes what it was a copy OF, which is what rule 731.2a's
 -- "copiable" asks for and what a per-component face walk would have got wrong.
 --
--- Parun.MutateSpec's "CR 702.140e a Silent Arbiter under a Cubwarden still holds
--- alice to one attacker" is what proves the merged read.
+-- data/scenarios/mutate/cr-702-140e-a-silent-arbiter-under-a-cubwarden-still-holds-alice-to-one-attacker.json
+-- is what proves the merged read.
 --
 -- Copiable text only: what a layer-6 grant gave the object is
 -- Parun.Engine.Projection.grantedRuleAbilities, which each gatherer reads beside

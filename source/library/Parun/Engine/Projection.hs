@@ -7603,8 +7603,8 @@ type AffectingRow = (Bool, (ObjectId.ObjectId, ReplacementProvenance.Replacement
 -- CR 731.2a's MERGE is inside that same copy-awareness and needs no route of its
 -- own: Parun.Engine.Event.Merge.merge stamps the merged copiable record where a copy
 -- effect stamps its snapshot (CR 613.2a puts the two in one sublayer), so all
--- four readers see an under component's replacement effect. Parun.MutateSpec's
--- Corpsejack Menace case is what proves it; before #3371 the merge WAS an
+-- four readers see an under component's replacement effect. data/scenarios/mutate/cr-702-140e-a-replacement-effect-under-the-topmost-component-still-applies.json
+-- is what proves it; before #3371 the merge WAS an
 -- uncovered route, and this enumeration was false.
 --
 -- The three grantor limbs (grantorHas) are asked of the BATTLEFIELD, which is

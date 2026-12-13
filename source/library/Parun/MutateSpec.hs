@@ -325,11 +325,12 @@ spec s registry = Spec.describe s "Mutate" $ do
   -- put into the appropriate zone with every other non-commander component,
   -- whatever printing it was interned under.
   --
-  -- HAND-BUILT, and the only case in this file that is: the component list is
-  -- given a card and a token under ONE printing, which
-  -- is what makes the two readings of the split differ, and no printing in
-  -- data/cards/ mints a token copy of a card for a mutate spell to merge with.
-  -- An audit fold-in from #3390 rather than a rule this pool can reach.
+  -- HAND-BUILT, and the only case in this file that is: a card and a token
+  -- under ONE printing is what makes the two readings of the split differ.
+  -- Double Major's copy of a mutate spell builds that pile, and
+  -- data/scenarios/mutate/cr-903-9c-111-6-a-merged-commander-s-copied-token-component-stays-out-of-the-command-zone.json
+  -- drives it end to end, but CR 111.7 removes a token left in the command zone
+  -- before any step a scenario reads, so only this case sees the split itself.
   Spec.it s "CR 903.9c/111.6 a merged commander's token component is not split off to the command zone" $ do
     cubwarden <- S.printingOf s registry "Cubwarden"
     let (oid, base) = S.addPermanent cubwarden S.alice (Setup.emptyGame S.bothPlayers)
