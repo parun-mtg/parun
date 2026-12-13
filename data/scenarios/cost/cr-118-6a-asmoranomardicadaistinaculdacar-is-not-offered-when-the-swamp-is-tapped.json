@@ -1,0 +1,71 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "swamp",
+            "ready": true,
+            "tapped": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Asmoranomardicadaistinaculdacar",
+            "label": "asmor"
+          },
+          {
+            "card": "Circling Vultures",
+            "label": "vultures"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.6a the alternative cost's {B/R} must still be paid",
+  "note": "Asmoranomardicadaistinaculdacar has no mana cost, so its printed cost is unpayable (CR 118.6, 202.1) and only its alternative cost {B/R}, available while its controller has discarded a card this turn, casts it (CR 118.6a).",
+  "timeline": [
+    {
+      "do": {
+        "Take": {
+          "action": "DiscardFromHand $vultures"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

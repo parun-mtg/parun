@@ -1,0 +1,63 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Cadaverous Bloom",
+            "label": "bloom",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Silent Arbiter",
+            "label": "arbiter"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 one fuel card in hand is one activation, and {B}{B} does not pay {4}",
+  "note": "Silent Arbiter costs {4} and there are no lands, so all mana must come through the Bloom, which exiles a card from hand per activation. The Arbiter is on the stack before the Bloom pays (CR 601.2a), so it is no fuel: one Goblin Piker is one activation and {B}{B}.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $bloom"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Silent Arbiter",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
