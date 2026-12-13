@@ -343,9 +343,16 @@ putCounters resolving source controller legal chosen (PutCounters.MkPutCounters 
   -- Guinan, Ancient Advisor's "two or more +1/+1 counters ... this way" counts
   -- what a Hardened Scales added (CR 614.16). On `resolving` alone, never the
   -- source, so a later activation that places nothing reads no stale total.
+  -- Each recipient's own settled count rides as the slot's division, read as
+  -- Quantity.Share: Shambling Swarm's "for each -1/-1 counter you put on a
+  -- creature this way, remove a -1/-1 counter from that creature" (the
+  -- scenario shambling-swarm-removes-the-counters-vorinclex-doubled).
   Monad.forM_ mSlot $ \slot ->
     Monad.unless (null placed) . State.modify' . Common.overHolderBindings resolving . Map.insert slot $
-      (Binding.toObjects (Seq.fromList (fmap fst placed))) {Binding.Type.amount = Just (sum (fmap snd placed))}
+      (Binding.toObjects (Seq.fromList (fmap fst placed)))
+        { Binding.Type.amount = Just (sum (fmap snd placed)),
+          Binding.Type.division = Just (Map.fromListWith (+) (fmap (Bifunctor.first Recipient.ToObject) placed))
+        }
 
 -- CR 608.2d: the chooser picks which of the objects the ref names get a
 -- part and how much, each chosen one at least one, the whole amount handed
@@ -628,22 +635,31 @@ removeCounters resolving source controller legal (RemoveCounters.MkRemoveCounter
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       targets = Slots.objectRefObjects legal resolving controller source gs ref
-  case Quantity.evaluateFor viewOf context gs resolving source quantity of
-    Nothing -> pure () -- unevaluable quantity: no-op (the powerOf posture)
-    Just n -> do
-      let asked = Integer.toNaturalSaturating n
-          -- What the card's "that much" reads is the number that ACTUALLY came
-          -- off, so it is measured against what was there rather than against
-          -- the instruction's own number -- Event.removeCounters saturates at
-          -- the count on the object, and an "all" written as a stale reading
-          -- would otherwise bind more than it removed. Read BEFORE the removal,
-          -- there being nothing left to count after it.
-          present target = maybe 0 (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject target gs)
-      Monad.when (asked > 0 && not (null targets)) (Event.simultaneously (Monad.forM_ targets (\target -> Event.removeCounters target kind asked)))
-      -- Bound even where nothing came off, which is the answer "that much"
-      -- wants: Ashling the Pilgrim with no counters deals 0 damage rather
-      -- than leaving the clause unanswered.
-      Monad.forM_ mTally $ \tally -> State.modify' (Common.bindAmountSlot resolving source tally (sum (fmap (min asked . present) targets)))
+      -- HOW MANY, read per recipient against the one pre-effect state,
+      -- PutCounters' amountFor, so a division's part (Quantity.Share) is each
+      -- member's own: Shambling Swarm's delayed removal reads what its
+      -- placement settled on each creature. An unevaluable quantity removes
+      -- nothing from that recipient (the powerOf posture).
+      amountFor target =
+        let sharing = context {Filter.shares = Binding.sharesOf (Recipient.ToObject target) (Slots.slotBindings resolving gs)}
+         in fmap Integer.toNaturalSaturating (Quantity.evaluateFor viewOf sharing gs resolving source quantity)
+      asked = Maybe.mapMaybe (\target -> fmap ((,) target) (amountFor target)) targets
+      -- What the card's "that much" reads is the number that ACTUALLY came
+      -- off, so it is measured against what was there rather than against
+      -- the instruction's own number -- Event.removeCounters saturates at
+      -- the count on the object, and an "all" written as a stale reading
+      -- would otherwise bind more than it removed. Read BEFORE the removal,
+      -- there being nothing left to count after it.
+      present target = maybe 0 (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject target gs)
+      removing = filter ((> 0) . snd) asked
+  Monad.unless (null removing) (Event.simultaneously (Monad.forM_ removing (\(target, n) -> Event.removeCounters target kind n)))
+  -- Bound even where nothing came off, which is the answer "that much"
+  -- wants: Ashling the Pilgrim with no counters deals 0 damage rather
+  -- than leaving the clause unanswered, and where nothing is named. Unbound
+  -- for an unevaluable quantity.
+  let evaluable = if null targets then Maybe.isJust (Quantity.evaluateFor viewOf context gs resolving source quantity) else not (null asked)
+  Monad.when evaluable . Monad.forM_ mTally $ \tally ->
+    State.modify' (Common.bindAmountSlot resolving source tally (sum (fmap (\(target, n) -> min n (present target)) asked)))
 
 removeCountersAmong :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RemoveCountersAmong.RemoveCountersAmong -> Game.Type.Game ()
 removeCountersAmong resolving source controller legal (RemoveCountersAmong.MkRemoveCountersAmong count fromRef which mTally) = do
