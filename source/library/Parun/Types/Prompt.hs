@@ -1047,7 +1047,7 @@ data Prompt r where
   -- permutation of the indices; the chooser is CR 608.2f's resolving
   -- controller, CR 701.44d's exploring seat, or CR 707.10d's copying
   -- controller. Groups are asked in APNAP order (CR 101.4), each for two or
-  -- more members.
+  -- more members, and only where the order is observable.
   OrderForEach :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [Recipient.Recipient] -> Prompt [Natural.Natural]
   -- | CR 608.2d: the members a per-member loop swept that its body then runs
   -- for, as many as the Parun.Types.LoopMembers allows: any number (asked at one
