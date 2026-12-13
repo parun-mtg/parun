@@ -64,9 +64,9 @@ payable pid gs = filter (\oid -> not (CounterRestriction.prohibited oid CounterK
 -- `candidates` where it holds none, so the blight still happens (CR 701.68c and
 -- 701.68d); see
 -- docs/decisions/what-a-mandatory-blight-puts-its-counters-on-when-no-creature-can-take-them.md.
--- Proved by Parun.EventTriggerSpec's "CR 608.2d a mandatory blight refuses the
--- creature that can't take the counter" and "CR 701.68d Solemnity keeps every
--- counter off and the Chronicler still triggers".
+-- Proved by data/scenarios/event-trigger/cr-608-2d-a-mandatory-blight-refuses-the-creature-that-can-t-take-the-counter.json
+-- and Parun.EventTriggerSpec's "CR 701.68d Solemnity keeps every counter off and
+-- the Chronicler still triggers".
 instructed :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 instructed pid gs = case payable pid gs of
   [] -> candidates pid gs
