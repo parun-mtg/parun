@@ -1404,8 +1404,8 @@ enteringFace card shown = case Card.layout card of
   -- Both of that rule's wordings reach it: "transformed", which CR 310.12b's
   -- defeated Siege reaches (Parun.BattleSpec's "she may then cast it TRANSFORMED
   -- and FREE" is the proof), and "converted", which CR 702.162a's more than meets
-  -- the eye reaches (Parun.TransformSpec's "CR 702.162a / 712.8a Ratchet cast
-  -- converted costs {1}{W} and arrives with its back face up" is the proof).
+  -- the eye reaches (data/scenarios/transform/cr-702-162a-712-8a-ratchet-cast-converted-costs-1-w-and-arrives-with-its-back-face-up.json
+  -- is the proof).
   Layout.Transforming -> shown
   -- The arm CR 712.10 is written for in this pool: CR 712.8b let the caster
   -- choose either face, so the face that was up on the stack is genuinely a

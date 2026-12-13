@@ -92,6 +92,7 @@ witnessed pid logged = case LoggedEvent.event logged of
   GameEvent.StepBegan {} -> Visibility.Visible
   GameEvent.SpellCast {} -> Visibility.Visible -- CR 601.2a, 708.4: as it is on the stack
   GameEvent.SpellCopied {} -> Visibility.Visible
+  GameEvent.AbilityPutOntoStack {} -> Visibility.Visible
   GameEvent.BecameMonarch {} -> Visibility.Visible
   GameEvent.TookInitiative {} -> Visibility.Visible
   GameEvent.MulliganDeclared {} -> Visibility.Visible

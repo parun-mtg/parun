@@ -242,6 +242,9 @@ controllerTurnScoped cond = case cond of
   TriggerCondition.SpellCast (SpellCast.MkSpellCast _ scope _ _ _ _ _) -> Turn.isControllersTurn scope
   -- Nor an activation, which CR 117.1b allows on anybody's turn.
   TriggerCondition.AbilityActivated _ -> False
+  -- Nor anything put onto the stack, which a triggered ability can be on
+  -- anybody's turn.
+  TriggerCondition.PutOntoStack _ -> False
   -- The condition carries no TurnScope, and an opponent can target the bearer,
   -- an activated ability name a creature, or a spell name its controller, on
   -- anybody's turn.

@@ -182,6 +182,8 @@ data TriggerCondition
     -- (Kurkesh, Onakke Ancient, Elrond, Moon-Reader), the Filter read against
     -- the ability.
     AbilityActivated (Filter.Filter Keyword.Keyword)
+  | -- | CR 601.2i / 602.2b / 603.3 / 707.10: a spell or ability the Filter admits was put onto the stack.
+    PutOntoStack (Filter.Filter Keyword.Keyword)
   | -- | CR 601.2c / 603.2c: a permanent or a player became the target of a spell
     -- or ability (CR 702.21a's ward, Professor Hojo, Dormant Gomazoa).
     BecomesTargeted BecomesTargetedTrigger.BecomesTargetedTrigger

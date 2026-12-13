@@ -18,6 +18,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
+import qualified Parun.Types.AbilityPutOntoStack as AbilityPutOntoStack
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.Acquisition as Acquisition
@@ -209,6 +210,12 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
       GameEvent.codec
       (GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied (PlayerId.MkPlayerId 1) (ObjectId.MkObjectId 7)))
       " {\"type\":\"SpellCopied\",\"value\":{\"player\":1,\"copy\":7}} "
+  Spec.it s "AbilityPutOntoStack" $
+    Common.assertCodec
+      s
+      GameEvent.codec
+      (GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack (PlayerId.MkPlayerId 1) (ObjectId.MkObjectId 7)))
+      " {\"type\":\"AbilityPutOntoStack\",\"value\":{\"controller\":1,\"ability\":7}} "
   Spec.it s "BecameMonarch" $
     Common.assertCodec
       s

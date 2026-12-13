@@ -1357,17 +1357,26 @@ search settle performManaAbility runSubgame resolving source controller legal (S
               | not (Common.shufflesAfter destination) = []
               | otherwise = readLibraries
             leftOut
-              | Common.putsOnTop destination = Set.fromList arrivals
+              | Maybe.isJust (Common.putsOnTop destination) = Set.fromList arrivals
               | otherwise = Set.empty
         Monad.forM_ shuffled (Event.shuffleLibraryExcept leftOut)
-        placed <-
-          if Common.putsOnTop destination
-            then do
-              onTop <- concat <$> traverse (\oid -> Foldable.toList <$> Event.changeZoneAttaching settle Nothing Set.empty oid Zone.Library LibraryPosition.Top Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty) (reverse arrivals)
-              owners <- State.gets (\gs -> ListUtils.nubOrd (Maybe.mapMaybe (\oid -> fmap Object.owner (Game.lookupObject oid gs)) onTop))
-              Monad.forM_ owners (\owner -> Common.arrangeInLibrary (Just owner) onTop Nothing (Nothing, owner))
-              pure onTop
-            else pure arrivals
+        placed <- case Common.putsOnTop destination of
+          Just beneath -> do
+            onTop <- concat <$> traverse (\oid -> Foldable.toList <$> Event.changeZoneAttaching settle Nothing Set.empty oid Zone.Library LibraryPosition.Top Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty) (reverse arrivals)
+            owners <- State.gets (\gs -> ListUtils.nubOrd (Maybe.mapMaybe (\oid -> fmap Object.owner (Game.lookupObject oid gs)) onTop))
+            Monad.forM_ owners (\owner -> Common.arrangeInLibrary (Just owner) onTop Nothing (Nothing, owner))
+            -- CR 401.7: Long-Term Plans' "third from the top", sunk from the
+            -- top as Arms.Zones' moveOne sinks LibraryPlacement.Beneath's
+            -- arrival; Game.sinkInLibrary's clamp is the rule's "fewer than N
+            -- cards". One card only: Parun.Codec.Search refuses a depth
+            -- beside any other quantity. The scenarios named for CR 401.7 and
+            -- Long-Term Plans are the proof.
+            let sink oid = do
+                  landed <- State.gets (Game.lookupObject oid)
+                  Monad.forM_ landed $ \obj -> State.modify' (Game.sinkInLibrary (Natural.toIntSaturating beneath) (Object.owner obj) oid)
+            Monad.when (beneath > 0) (Monad.forM_ onTop sink)
+            pure onTop
+          Nothing -> pure arrivals
         -- CR 608.2c: "that card" in a later clause, or in a delayed ability
         -- this resolution arms (CR 603.7c), is what arrived.
         Common.bindObjects resolving foundSlot placed

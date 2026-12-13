@@ -1139,7 +1139,7 @@ effectPlayerRefs effect = case effect of
   Effect.Heal {} -> []
   Effect.ChooseNewTargets {} -> []
   -- CR 115.7's player the targets change to (Ricochet).
-  Effect.ChangeTargets (ChangeTargets.MkChangeTargets _ _ onto) -> case onto of
+  Effect.ChangeTargets (ChangeTargets.MkChangeTargets _ _ onto _) -> case onto of
     Just (RecipientRef.Players ref) -> [ref]
     Just (RecipientRef.Permanents _) -> []
     Nothing -> []
@@ -3501,13 +3501,18 @@ objectRefObjects legal resolving controller source gs ref = case ref of
   -- reference to it, so another exiling ability of the same object is not
   -- read. Parun.ResolveSpec's "CR 607.2a Synthetic Split Reliquary returns only
   -- what its warden ability exiled" is what proves it.
-  ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile pile mFilter) ->
+  --
+  -- The TOP card is the pile's first, linkedPile answering in arrival order,
+  -- which a shuffled move takes from Prompt.Shuffle (CR 701.24a).
+  -- data/scenarios/parallel-thoughts-replaces-a-draw-with-the-top-card-of-its-pile.json
+  -- proves it.
+  ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile pile mFilter top) ->
     let context = effectContext gs resolving controller source legal (slotBindings resolving gs)
         viewOf = Projection.viewsOf gs
         stated oid = case mFilter of
           Nothing -> True
           Just filter_ -> Filter.matches context (viewOf oid) filter_
-     in filter stated (Game.linkedPile (Just controller) (resolvingAbilityName resolving gs) (Game.readingAcquisition resolving source gs source) pile source gs)
+     in (if top then take 1 else id) . filter stated $ Game.linkedPile (Just controller) (resolvingAbilityName resolving gs) (Game.readingAcquisition resolving source gs source) pile source gs
   -- CR 702.99b's relation, the arm above's shape over GameState.encoded. Keyed
   -- on the source's id alone, so a trigger whose creature has since left still
   -- finds the card it last had encoded (CR 608.2h).

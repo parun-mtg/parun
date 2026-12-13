@@ -2846,8 +2846,9 @@ supersedeStoredCopies oids gs =
 -- printed card's otherwise (faceUpCopiable). A copy of anything else has none
 -- whatever card is printed underneath it, and a stored copy effect's row
 -- replaces the merge's stamp, flipped reading and all (Binding.setCopy):
--- Parun.MutateSpec's "CR 707.3 Mirrorweave makes a flipped merged permanent a
--- copy of a creature with no flip half" proves it.
+--
+-- data/scenarios/mutate/cr-707-3-mirrorweave-makes-a-flipped-merged-permanent-a-copy-of-a-creature-with-.json
+-- proves it.
 --
 -- Every zone, since Parun.Engine.Event's copiedSnapshot asks it of a card a copy
 -- effect reads in a graveyard.
@@ -2930,8 +2931,8 @@ turnedObject object gs
   | not (Seq.null (meldComponentsOf (Object.source object))) = Nothing
   -- CR 712.12a: "while face down, a double-faced permanent can't transform or
   -- convert", and a face-down merged permanent's components are face down with
-  -- it (CR 731.2f). Parun.TransformSpec's "CR 712.12a Moonmist does not
-  -- transform a face-down Thallid that Maskwood Nexus made a Human" proves it.
+  -- it (CR 731.2f). data/scenarios/transform/cr-712-12a-moonmist-does-not-transform-a-face-down-thallid-that-maskwood-nexus-made-a-human.json
+  -- proves it.
   | Facing.isFaceDown (Object.facing object) = Nothing
   | otherwise = case Object.source object of
       Source.OfMerge components ->
@@ -2948,8 +2949,9 @@ turnedObject object gs
 -- face is double-faced.
 --
 -- Nothing for a face-down component, which CR 712.12a keeps from turning under
--- a face-up topmost one (CR 731.2e). Parun.MutateSpec's "CR 712.12a Moonmist
--- does not turn a face-down component of a face-up pile" proves it.
+-- a face-up topmost one (CR 731.2e).
+-- data/scenarios/mutate/cr-712-12a-moonmist-does-not-turn-a-face-down-component-of-a-face-up-pile-cr-701.json
+-- proves it.
 componentTurnsTo :: ShownComponent.ShownComponent -> GameState.GameState -> Maybe CardName.CardName
 componentTurnsTo shown gs = case ShownComponent.component shown of
   _ | Facing.isFaceDown (ShownComponent.facing shown) -> Nothing
@@ -3713,6 +3715,7 @@ castOf event = case event of
   GameEvent.SpellCast cast -> Just cast
   -- CR 707.10: a copy is not cast.
   GameEvent.SpellCopied _ -> Nothing
+  GameEvent.AbilityPutOntoStack _ -> Nothing
   GameEvent.HalfUnlocked {} -> Nothing
   GameEvent.TurnedFaceUp _ -> Nothing
   GameEvent.PermanentActed _ -> Nothing
@@ -3956,6 +3959,7 @@ abilityResolved :: GameEvent.GameEvent -> Maybe Source.Source
 abilityResolved event = case event of
   GameEvent.SpellCast {} -> Nothing
   GameEvent.SpellCopied _ -> Nothing
+  GameEvent.AbilityPutOntoStack _ -> Nothing
   GameEvent.HalfUnlocked {} -> Nothing
   GameEvent.TurnedFaceUp _ -> Nothing
   GameEvent.PermanentActed _ -> Nothing
@@ -4063,6 +4067,7 @@ discardOf event = case event of
   GameEvent.Drew {} -> Nothing
   GameEvent.SpellCast {} -> Nothing
   GameEvent.SpellCopied _ -> Nothing
+  GameEvent.AbilityPutOntoStack _ -> Nothing
   GameEvent.HalfUnlocked {} -> Nothing
   GameEvent.TurnedFaceUp _ -> Nothing
   GameEvent.PermanentActed _ -> Nothing
@@ -4451,6 +4456,7 @@ movedChange event = case event of
   GameEvent.Drew {} -> Nothing
   GameEvent.SpellCast {} -> Nothing
   GameEvent.SpellCopied _ -> Nothing
+  GameEvent.AbilityPutOntoStack _ -> Nothing
   GameEvent.HalfUnlocked {} -> Nothing
   GameEvent.TurnedFaceUp _ -> Nothing
   GameEvent.PermanentActed _ -> Nothing
@@ -4578,6 +4584,7 @@ damageDealt event = case event of
   GameEvent.Drew {} -> Nothing
   GameEvent.SpellCast {} -> Nothing
   GameEvent.SpellCopied _ -> Nothing
+  GameEvent.AbilityPutOntoStack _ -> Nothing
   GameEvent.HalfUnlocked {} -> Nothing
   GameEvent.TurnedFaceUp _ -> Nothing
   GameEvent.PermanentActed _ -> Nothing
@@ -4887,6 +4894,7 @@ lifeChangeOf direction event =
         GameEvent.Drew {} -> Nothing
         GameEvent.SpellCast {} -> Nothing
         GameEvent.SpellCopied _ -> Nothing
+        GameEvent.AbilityPutOntoStack _ -> Nothing
         GameEvent.HalfUnlocked {} -> Nothing
         GameEvent.TurnedFaceUp _ -> Nothing
         GameEvent.PermanentActed _ -> Nothing

@@ -213,7 +213,7 @@ placed context p
 -- not spelled out here.
 offeredCopy :: OfferCast.OfferCast -> [Predicate.Predicate]
 offeredCopy o
-  | OfferCast.ref o == Just (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing)),
+  | OfferCast.ref o == Just (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing False)),
     not (OfferCast.outsideTheGame o),
     OfferCast.caster o == PlayerRef.Relative PlayerRelation.You,
     OfferCast.verb o == PermissionVerb.Cast,
@@ -716,7 +716,10 @@ searched context s =
                 -- library" (Perhaps You've Met My Cohort).
                 SearchDestination.Battlefield -> fmap (\o -> Text.pack ", " <> o <> Text.pack ", then shuffle") onto <> [Text.pack " and put that card onto the battlefield. Then shuffle", Text.pack ", put it onto the battlefield, then shuffle your library"]
                 SearchDestination.BattlefieldTapped -> fmap (\o -> Text.pack ", " <> o <> Text.pack " tapped, then shuffle") onto
-                SearchDestination.Top -> fmap (\c -> Text.pack ", then shuffle and put " <> c <> Text.pack " on top") onTop
+                SearchDestination.Top 0 -> fmap (\c -> Text.pack ", then shuffle and put " <> c <> Text.pack " on top") onTop
+                SearchDestination.Top beneath -> do
+                  place <- Prose.ordinal (toInteger beneath + 1)
+                  fmap (\c -> Text.pack ", then shuffle and put " <> c <> Text.pack " " <> place <> Text.pack " from the top") onTop
                 SearchDestination.RevealThenTop -> fmap (\c -> Text.pack ", reveal it, then shuffle and put " <> c <> Text.pack " on top") onTop
                 _ -> []
               [Predicate.MkPredicate Nothing (Text.pack "search your library for " <> Prose.article one <> Text.pack " " <> one <> gone) [] [] Nothing False]

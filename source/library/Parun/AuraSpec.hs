@@ -161,28 +161,6 @@ equipmentSpec s registry = Spec.describe s "Equipment" $ do
     Spec.assertEqWith s "control leg: two Pikers the Aura never touched are alike" (alike bystander untouched) True
     Spec.assertEqWith s "CR 608.2h the departed Aura's view names the host it had" (fmap (fmap (Recipient.objectOf <=< Filter.attachedTo) . Projection.viewWithLastKnownAnywhere destroyed) auras) [Just (Just enchanted)]
     Spec.assertEqWith s "setup: one Aura, gone, its trigger waiting, the Piker untapped" (length auras, any (\x -> Set.member x (GameState.battlefield destroyed)) auras, length (TurnRegisters.stack (GameState.turn destroyed)), tappedOf enchanted destroyed) (1, False, 1, Just TapState.Untapped)
-  -- CR 301.5c's RESTRICTION, the arm the case above is the exception to. One
-  -- board, one move, and the only difference is a Humility on the battlefield:
-  -- CR 613.1f strips the Battery's reconfigure (it is a creature while
-  -- unattached), leaving an Equipment that is also a creature and has no
-  -- reconfigure, which is exactly the permanent rule 301.5c forbids to equip.
-  --
-  -- Effect.Attach directly rather than the minted ability, because Humility has
-  -- taken that ability away too: the question here is what
-  -- Parun.Engine.Attach.attachmentFor permits, not what may be activated.
-  Spec.it s "CR 301.5c an Equipment creature whose reconfigure Humility removes can't equip" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    battery <- S.printingOf s registry "Rabbit Battery"
-    humility <- S.printingOf s registry "Humility"
-    let (creature, g1) = S.addPermanent piker S.alice (S.landsInPlay mountain 1)
-        (batteryId, plain) = S.addPermanent battery S.alice g1
-        (_, humbled) = S.addPermanent humility S.alice plain
-        slot = SlotName.MkSlotName (Text.pack "target")
-        recipients = Map.singleton slot (Set.singleton (Recipient.ToCreature creature))
-        attachOn g = S.runPure S.identityAnswer g (Resolve.applyEffect batteryId batteryId S.alice recipients recipients (Effect.Attach slot))
-    Spec.assertEqWith s "with reconfigure the Equipment creature equips" (fmap Object.attachedTo (Game.lookupObject batteryId (attachOn plain))) (Just (Just (Recipient.ToCreature creature)))
-    Spec.assertEqWith s "CR 301.5c without it the same move does nothing" (fmap Object.attachedTo (Game.lookupObject batteryId (attachOn humbled))) (Just Nothing)
   -- CR 704.5n: "If an Equipment or Fortification is attached to an illegal
   -- permanent or to a player, it becomes unattached from that permanent or
   -- player. It REMAINS ON THE BATTLEFIELD." The shape difference from an

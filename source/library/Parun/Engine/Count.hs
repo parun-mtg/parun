@@ -1255,6 +1255,7 @@ snapshotView viewOf context gs shape event = case event of
   GameEvent.ManaAbilityResolved _ -> Nothing
   GameEvent.CoinFlipped {} -> Nothing
   GameEvent.SpellCopied _ -> Nothing
+  GameEvent.AbilityPutOntoStack _ -> Nothing
   GameEvent.StickerPut _ -> Nothing
   GameEvent.ActivatedAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityResolved _ -> Nothing

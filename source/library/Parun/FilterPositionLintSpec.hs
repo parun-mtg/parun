@@ -3844,6 +3844,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Kumano's Blessing", 1), -- a CR 614.1 replacement row's own Filter, `DealtDamageThisTurn` by the host
         ("Animate Dead", 1), -- the ObjectRef of its return
         ("Parasitic Implant", 1), -- the ObjectRef of its sacrifice
+        ("Lingering Death", 1), -- Parasitic Implant's sacrifice, in its own end-step trigger
         ("Reality Acid", 1), -- Parasitic Implant's sacrifice, in its own leaves trigger, read off its last-known host
         ("Bewitching Leechcraft", 1), -- a CR 603.4 tap
         ("Malfunction", 1), -- a CR 603.4 tap
@@ -4631,7 +4632,10 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- which Resolve.Slots.effectContext frames through Projection.framedWith),
   -- a static lend's lenders, names only
   -- (Marvin, Murderous Mimic's), and the affected set of a static applied
-  -- after every layer, measures only (Baeloth Barrityl, Entertainer's), only Parun.Engine.Keyword's keywords and Parun.Engine.Ring's emblem write them, and
+  -- after every layer, measures only (Baeloth Barrityl, Entertainer's), and a
+  -- printed cost modifier's spells or permanents (Mistform Warchief's, which
+  -- Parun.Engine.PlayerEffect.contextFor frames through Projection.framedWith),
+  -- only Parun.Engine.Keyword's keywords and Parun.Engine.Ring's emblem write them, and
   -- this is what keeps that true.
   Spec.it s "CR 702.134a / 702.60a / 702.78a no card compares against the source outside the positions that fill it" $ do
     let ofSource = Value.String (String.MkString (Text.pack "OfSource"))
@@ -4692,9 +4696,17 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 (CardSpec.SearchFramed, f) <- CardSpec.surveyedFilters c
                 pure (occurrences needle (atomJson f))
             )
+        -- A printed cost modifier's spells or permanents, matched in
+        -- PlayerEffect.contextFor, which frames it through Projection.framedWith.
+        inCostModifiers needle c =
+          sum
+            ( do
+                PlayerEffect.ModifyCost modifier <- fmap PlayerStaticAbility.effect (Face.playerAbilities (CardSpec.surveyedFace c))
+                pure (occurrences needle (atomJson (CostModifier.matching modifier)))
+            )
         -- `e` is the face's encoding, made once however many needles read it.
-        admittedIn e needle c = (pairwise e needle c, wishFilterAtoms needle e, triggerConditionAtoms needle e, inSlots needle c, inPayments needle c, inLends needle c, inRulesStatics needle c, inSearches needle c)
-        outsideIn e needle c = let (p, w, t, i, a, l, r, h) = admittedIn e needle c in occurrences needle e - p - w - t - i - a - l - r - h
+        admittedIn e needle c = (pairwise e needle c, wishFilterAtoms needle e, triggerConditionAtoms needle e, inSlots needle c, inPayments needle c, inLends needle c, inRulesStatics needle c, inSearches needle c, inCostModifiers needle c)
+        outsideIn e needle c = let (p, w, t, i, a, l, r, h, m) = admittedIn e needle c in occurrences needle e - p - w - t - i - a - l - r - h - m
         admitted needle c = admittedIn (encoded c) needle c
         outside needle c = outsideIn (encoded c) needle c
         strays c = let e = encoded c in filter (\needle -> CardSpec.surveyedMayHold needle c && outsideIn e needle c /= 0) needles
@@ -4712,22 +4724,25 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       s
       "the Djinn's is in a wish, the Kami's in a trigger condition, the Handler's pairwise, the Giant's in a target slot"
       (fmap (\p -> (admitted ofSource (CardSpec.survey (S.combinedFace p)), outside ofSource (CardSpec.survey (S.combinedFace p)))) [djinn, kami, spitfire, giant])
-      [((0, 1, 0, 0, 0, 0, 0, 0), 0), ((0, 0, 1, 0, 0, 0, 0, 0), 0), ((1, 0, 0, 0, 0, 0, 0, 0), 0), ((0, 0, 0, 1, 0, 0, 0, 0), 0)]
+      [((0, 1, 0, 0, 0, 0, 0, 0, 0), 0), ((0, 0, 1, 0, 0, 0, 0, 0, 0), 0), ((1, 0, 0, 0, 0, 0, 0, 0, 0), 0), ((0, 0, 0, 1, 0, 0, 0, 0, 0), 0)]
     Spec.assertBool s (all (CardSpec.surveyedMayHold ofSource . CardSpec.survey . S.combinedFace) [djinn, kami, spitfire, giant]) "and the sweep reads each of them"
     halls <- S.printingOf s registry "Dream Halls"
     let sameColor = atomJson (Filter.Type.Shares Trait.Color Anchor.Source)
-    Spec.assertEqWith s "Dream Halls' is in an alternative cost's payment" (admitted sameColor (CardSpec.survey (S.combinedFace halls)), outside sameColor (CardSpec.survey (S.combinedFace halls))) ((0, 0, 0, 0, 1, 0, 0, 0), 0)
+    Spec.assertEqWith s "Dream Halls' is in an alternative cost's payment" (admitted sameColor (CardSpec.survey (S.combinedFace halls)), outside sameColor (CardSpec.survey (S.combinedFace halls))) ((0, 0, 0, 0, 1, 0, 0, 0, 0), 0)
     marvin <- S.printingOf s registry "Marvin, Murderous Mimic"
-    Spec.assertEqWith s "Marvin, Murderous Mimic's is in a static lend's lenders" (admitted sameName (CardSpec.survey (S.combinedFace marvin)), outside sameName (CardSpec.survey (S.combinedFace marvin))) ((0, 0, 0, 0, 0, 1, 0, 0), 0)
+    Spec.assertEqWith s "Marvin, Murderous Mimic's is in a static lend's lenders" (admitted sameName (CardSpec.survey (S.combinedFace marvin)), outside sameName (CardSpec.survey (S.combinedFace marvin))) ((0, 0, 0, 0, 0, 1, 0, 0, 0), 0)
     baeloth <- S.printingOf s registry "Baeloth Barrityl, Entertainer"
-    Spec.assertEqWith s "Baeloth Barrityl, Entertainer's is in a goad's affected set" (admitted ofSource (CardSpec.survey (S.combinedFace baeloth)), outside ofSource (CardSpec.survey (S.combinedFace baeloth))) ((0, 0, 0, 0, 0, 0, 1, 0), 0)
+    Spec.assertEqWith s "Baeloth Barrityl, Entertainer's is in a goad's affected set" (admitted ofSource (CardSpec.survey (S.combinedFace baeloth)), outside ofSource (CardSpec.survey (S.combinedFace baeloth))) ((0, 0, 0, 0, 0, 0, 1, 0, 0), 0)
     -- The resolved row's blocker filter is pairwise too, and Space Beleren's +1
     -- writes one there.
     beleren <- S.printingOf s registry "Space Beleren"
     let sameSector = atomJson (Filter.Type.Shares Trait.Sector Anchor.Source)
-    Spec.assertEqWith s "Space Beleren's is in a resolved evasion's blocker filter" (admitted sameSector (CardSpec.survey (S.combinedFace beleren)), outside sameSector (CardSpec.survey (S.combinedFace beleren))) ((1, 0, 0, 0, 0, 0, 0, 0), 0)
+    Spec.assertEqWith s "Space Beleren's is in a resolved evasion's blocker filter" (admitted sameSector (CardSpec.survey (S.combinedFace beleren)), outside sameSector (CardSpec.survey (S.combinedFace beleren))) ((1, 0, 0, 0, 0, 0, 0, 0, 0), 0)
     kasmina <- S.printingOf s registry "Kasmina, Enigma Sage"
-    Spec.assertEqWith s "Kasmina, Enigma Sage's is in a search's filter" (admitted sameColor (CardSpec.survey (S.combinedFace kasmina)), outside sameColor (CardSpec.survey (S.combinedFace kasmina))) ((0, 0, 0, 0, 0, 0, 0, 1), 0)
+    Spec.assertEqWith s "Kasmina, Enigma Sage's is in a search's filter" (admitted sameColor (CardSpec.survey (S.combinedFace kasmina)), outside sameColor (CardSpec.survey (S.combinedFace kasmina))) ((0, 0, 0, 0, 0, 0, 0, 1, 0), 0)
+    warchief <- S.printingOf s registry "Mistform Warchief"
+    let sameType = atomJson (Filter.Type.Shares Trait.CreatureType Anchor.Source)
+    Spec.assertEqWith s "Mistform Warchief's is in a cost modifier's spells" (admitted sameType (CardSpec.survey (S.combinedFace warchief)), outside sameType (CardSpec.survey (S.combinedFace warchief))) ((0, 0, 0, 0, 0, 0, 0, 0, 1), 0)
     -- NOT vacuous the other way either: the same counter over a hand-built face
     -- that DOES carry each atom -- buried under all three combinators, in a
     -- layer-6 static ability's affected set, outside the after-every-layer

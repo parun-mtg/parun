@@ -144,7 +144,7 @@ dueToTurn pcs gs = case GameState.daytime gs of
 -- CR 701.27a's event is recorded through Event.transformed, so the CR
 -- 702.145c/f sweep is not a second, silent way to turn a permanent over.
 --
--- Proved at gameplay level by Parun.TransformSpec's nightfall case, whose fixture
+-- Proved at gameplay level by data/scenarios/transform/cr-702-145c-701-27f-nightfall-turns-the-piper-over-and-the-back-face-s-trigger-fires.json, whose fixture
 -- is Howlpack Piper // Wildsong Howler: its back face prints "whenever this
 -- creature enters or transforms into Wildsong Howler", and the permanent is
 -- placed rather than cast so only the transform limb can fire. Removing the

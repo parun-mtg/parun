@@ -48,6 +48,7 @@ import qualified Parun.Support as S
 import qualified Parun.Types.AbilityAddsMana as AbilityAddsMana
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
+import qualified Parun.Types.AbilityPutOntoStack as AbilityPutOntoStack
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.AbilityWatch as AbilityWatch
@@ -1973,6 +1974,14 @@ representativeEvents cond =
                 Copies.OnlyCopies -> copied :| []
         -- CR 602.2b's activation, binding the ability and its activator.
         TriggerCondition.AbilityActivated _ -> one (GameEvent.AbilityActivated (AbilityWasActivated.MkAbilityWasActivated S.alice (Just arrived) departed (AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.NonLoyaltyAbility) Nothing))
+        -- CR 601.2i / 602.2b / 603.3 / 707.10: each arrival, binding the object and
+        -- its controller.
+        TriggerCondition.PutOntoStack _ ->
+          noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics (Just Zone.Hand) Nothing Map.empty Set.empty Nothing []))
+            :| [ noTable (GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied S.alice arrived)),
+                 noTable (GameEvent.AbilityActivated (AbilityWasActivated.MkAbilityWasActivated S.alice (Just arrived) departed (AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.NonLoyaltyAbility) Nothing)),
+                 noTable (GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack S.alice arrived))
+               ]
         -- CR 601.2c's event. Under a Self subject, the bearer is the targeted
         -- object and alice the targeting object's controller -- an event BOTH
         -- relations admit, since matchesTrigger reads `you` from the bearer's
@@ -2443,6 +2452,7 @@ everyTriggerCondition =
     -- And Social Snub's "while", a state that stamps nothing of its own.
     TriggerCondition.SpellCast SpellCast.self {SpellCast.while = Just (Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Literal 0) Comparison.Exactly (Quantity.Type.Literal 0)))},
     TriggerCondition.AbilityActivated (Filter.Type.And []),
+    TriggerCondition.PutOntoStack (Filter.Type.And []),
     -- BOTH relations, for the SpellCast pair's reason just above: the arm cases
     -- on the relation, and one that stamped nothing under the other half would go
     -- unseen if only rule 702.21a's own Opponent were listed.

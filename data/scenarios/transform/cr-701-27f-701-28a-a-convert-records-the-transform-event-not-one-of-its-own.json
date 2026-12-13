@@ -1,0 +1,84 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ratchet, Field Medic",
+            "face": "Ratchet, Rescue Racer",
+            "label": "ratchet"
+          },
+          {
+            "card": "Cult of the Waxing Moon"
+          },
+          {
+            "card": "Icehide Golem",
+            "damage": 2,
+            "label": "golem"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 701.27f / 701.28a a convert records the transform event, not one of its own",
+  "note": "CR 701.28b: turning a permanent over by converting is the same game action as transforming, so it records CR 701.27a's one event and CR 701.27f's \"transforms into\" triggers fire on a convert. Cult of the Waxing Moon makes a Wolf when a permanent alice controls transforms into a non-Human creature: Ratchet, Rescue Racer converted into Ratchet, Field Medic (a non-Human creature) by its own trigger makes exactly one.",
+  "timeline": [
+    {
+      "check": {
+        "Count": {
+          "card": "Wolf Token",
+          "count": 0,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Names": {
+          "names": [
+            "Ratchet, Field Medic"
+          ],
+          "object": "$ratchet"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Wolf Token",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
