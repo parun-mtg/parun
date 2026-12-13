@@ -21,7 +21,7 @@ issue; an expressible card not yet in the pool is a plain card add.
 | Artificial Evolution | A creature-type swap that renames the tokens the text creates, under a word the card forbids (CR 612.2a) | Proven: `data/scenarios/counterspell/cr-612-2a-*`; the forbidden word refused by `CounterspellSpec` `textSwapLegalitySpec` |
 | Sleight of Mind | Swapping a colour word in a spell's or permanent's text: filters, protection, set colours, token colours, written mana types (CR 612.2) | Proven: `data/scenarios/text-change/`, a Clone of the changed permanent keeping the printed word (CR 707.2) |
 | Ixidron | Mass face-down on entry; a count of face-down creatures as P/T (CR 708.2, 614.1c, 614.12) | Proven: `data/scenarios/face-down` |
-| Hanweir Battlements + Hanweir Garrison | Meld: two cards, one permanent, leaving as two (CR 701.42, 713.1, 713.8) | Proven: `MeldSpec` |
+| Hanweir Battlements + Hanweir Garrison | Meld: two cards, one permanent, leaving as two (CR 701.42, 713.1, 713.8) | Proven: `MeldSpec` and `data/scenarios/meld/` |
 | Teferi's Protection | Player protection from everything, a life lock and mass phasing, all until your next turn (CR 702.16j, 119.7, 119.8, 702.26) | Proven: `data/scenarios/teferis-protection-*` |
 | Karn Liberated | Restarting the game, sparing linked exiles (CR 728, 607.2a) | Proven: `GameSpec` "CR 728.5/728.4 gameplay" |
 | Shahrazad | A subgame inside a resolution (CR 730) | Proven: `data/scenarios/game/` CR 730, 407.2 and 104.2c Shahrazad scenarios, and `GameSpec` "CR 730" gameplay cases |
