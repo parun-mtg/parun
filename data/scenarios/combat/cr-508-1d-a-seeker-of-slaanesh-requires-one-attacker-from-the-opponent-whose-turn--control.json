@@ -1,0 +1,68 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Wall of Stone",
+            "label": "first",
+            "ready": true
+          },
+          {
+            "card": "Wall of Stone",
+            "label": "second",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Seeker of Slaanesh",
+            "label": "seeker",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "carolpiker",
+            "ready": true
+          }
+        ],
+        "name": "carol"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 508.1d a Seeker of Slaanesh requires nothing when none of the opponent's creatures is able to attack",
+  "note": "The control for the Seeker scenario: alice's two creatures are Walls of Stone, whose defender (CR 702.3b) keeps them off the candidate list, so the group raises the maximum by nothing and no attack is asked.",
+  "timeline": [
+    {
+      "check": {
+        "Attackers": {
+          "attackers": {}
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 20,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}
