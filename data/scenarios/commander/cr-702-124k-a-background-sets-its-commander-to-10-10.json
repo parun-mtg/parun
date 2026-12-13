@@ -1,0 +1,54 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Raised by Giants"
+          },
+          {
+            "card": "Wilson, Refined Grizzly",
+            "commander": true,
+            "label": "wilson"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 903.3 / 702.124k Raised by Giants reads a designated commander: Wilson, designated, is a 10/10 Giant Bear Warrior",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$wilson",
+          "power": 10,
+          "toughness": 10
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$wilson",
+          "subtypes": [
+            "Bear",
+            "Giant",
+            "Warrior"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

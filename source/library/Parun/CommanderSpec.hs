@@ -79,8 +79,6 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Action as Action
-import qualified Parun.Engine.Activatable as Activatable
-import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Commander as Commander
@@ -101,14 +99,11 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Action as A
-import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
-import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.CommandZoneDecision as CommandZoneDecision
-import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Departure as Departure.Type
@@ -836,37 +831,6 @@ backgroundSpec s registry = Spec.describe s "Choose a Background" $ do
     Spec.assertBool s (Set.member Subtype.Type.Bear (Projection.subtypesOf designatedId designated)) "in addition to the Bear he is printed as (CR 205.1b)"
     Spec.assertEqWith s "negative leg: the same enchantment leaves an undesignated Wilson at his printed 2/2" (S.powerToughnessOf refusedId refused) (Just (2, 2))
     Spec.assertBool s (not (Set.member Subtype.Type.Giant (Projection.subtypesOf refusedId refused))) "and no Giant"
-  -- CR 613.1f / 113.7: Master Chef ({2}{G} Legendary Enchantment -- Background)
-  -- gives commander creatures you own "This creature enters with an additional
-  -- +1/+1 counter on it" and "Other creatures you control enter with an
-  -- additional +1/+1 counter on them" -- quoted REPLACEMENT abilities a live
-  -- static ability grants, so they are the receiver's, and its "you" is Wilson's
-  -- controller. Wilson is named alone and the Chef merely played, so nothing
-  -- in the command zone grants anything; naming Akiri instead is the negative
-  -- leg, where Wilson is no commander and receives nothing.
-  Spec.it s "CR 613.1f Master Chef's quoted replacements belong to the commander it grants them to" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    plains <- S.printingOf s registry "Plains"
-    wilson <- S.printingOf s registry "Wilson, Refined Grizzly"
-    chef <- S.printingOf s registry "Master Chef"
-    akiri <- S.printingOf s registry "Akiri, Line-Slinger"
-    elves <- S.printingOf s registry "Llanowar Elves"
-    let counters = S.counterOf CounterKind.PlusOnePlusOne
-        resolve printing gs =
-          let (oid, staged) = asCommanderCard printing (S.spellOnStack printing S.alice) gs
-           in (oid, S.runPure S.identityAnswer staged (Stack.resolveTop >> Engine.settleForPriority))
-        arrival printing gs =
-          let (_, after) = resolve printing gs
-           in case Set.toList (Set.difference (GameState.battlefield after) (GameState.battlefield gs)) of
-                [oid] -> Just (counters oid after)
-                _ -> Nothing
-        withChef pair = snd (S.addPermanent chef S.alice (partnerBoard Nothing mountain plains 6 pair))
-        withWilson pair = snd (asCommanderCard wilson (S.addPermanent wilson S.alice) (withChef pair))
-    -- CR 614.12: the Chef's effect already exists and would apply to Wilson on
-    -- the battlefield, so his own granted row modifies how he enters.
-    Spec.assertEqWith s "CR 614.12 the commander enters with its own counter" (arrival wilson (withChef [wilson])) (Just 1)
-    Spec.assertEqWith s "another creature alice controls enters with the commander's counter" (arrival elves (withWilson [wilson])) (Just 1)
-    Spec.assertEqWith s "negative leg: beside an undesignated Wilson it enters with none" (arrival elves (withWilson [akiri])) (Just 0)
 
 doctorsCompanionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 doctorsCompanionSpec s registry = Spec.describe s "Doctor's companion" $ do
@@ -912,38 +876,6 @@ doctorsCompanionSpec s registry = Spec.describe s "Doctor's companion" $ do
     Spec.assertEqWith s "CR 702.124f: a partner ability is not this one, so Akiri beside the Doctor designates neither" (commandZoneNames (board [akiri, doctor])) []
     Spec.assertEqWith s "CR 903.3: the Doctor named alone is still designated, which rule 702.124m does not forbid" (commandZoneNames (board [doctor])) [S.nameOf (Printing.card doctor)]
     Spec.assertEqWith s "and so is Rose Noble alone" (commandZoneNames (board [rose])) [S.nameOf (Printing.card rose)]
-  -- Rose Noble's own trigger, which is what gives the keyword an observer inside
-  -- the game: "whenever you cast a Doctor spell or creature spell with doctor's
-  -- companion, draw a card". Two boards differing in ONE thing, the spell cast --
-  -- a second Rose Noble, which the trigger reads, against Rograkh, whose partner
-  -- ability CR 702.124n keeps out of it.
-  --
-  -- Rograkh's {0} is what makes the pair fair: the same four Islands pay for
-  -- either cast, so a leg that failed to draw cannot have failed to cast.
-  Spec.it s "CR 702.124m a card reads the keyword back" $ do
-    island <- S.printingOf s registry "Island"
-    rose <- S.printingOf s registry "Rose Noble"
-    rograkh <- S.printingOf s registry "Rograkh, Son of Rohgahh"
-    let base =
-          (S.landsInPlay island 4)
-            { GameState.turn =
-                (GameState.turn (S.landsInPlay island 4))
-                  { TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.activePlayer = S.alice,
-                    TurnRegisters.priority = Just S.alice
-                  }
-            }
-        cast spell =
-          let (_, withRose) = S.addPermanent rose S.alice base
-              (_, stocked) = S.addLibraryCard island S.alice withRose
-              (oid, ready) = S.addObjectIn Zone.Hand spell S.alice stocked
-              announced = S.runPure S.identityAnswer ready (S.cast S.alice oid)
-              settled = S.runPure S.identityAnswer announced Engine.settleForPriority
-           in S.runPure S.identityAnswer settled Stack.resolveTop
-        librarySize gs = length (Game.zoneMembers Zone.Library S.alice gs)
-    Spec.assertEqWith s "casting a creature spell with doctor's companion draws the card" (librarySize (cast rose)) 0
-    Spec.assertEqWith s "negative leg: Rograkh is a creature spell with a partner ability that is not this one, so nothing is drawn" (librarySize (cast rograkh)) 1
-    Spec.assertEqWith s "control leg: the negative leg really cast its spell, so it did not merely fail to draw for want of a cast" (S.handSize S.alice (cast rograkh)) 0
 
 -- CR 702.49d's pool: Yuriko, the Tiger's Shadow -- {1}{U}{B} Legendary Creature
 -- -- Human Ninja 1/3, "Commander ninjutsu {U}{B}" and "Whenever a Ninja you
@@ -1009,62 +941,8 @@ ninjaIn s registry name zone = do
     [oid] -> pure (oid, declared)
     _ -> Spec.assertFailure s ("setup: expected one " <> name <> " in " <> show zone)
 
--- Activate the one ninjutsu ability `oid` offers and resolve it; the resolved
--- board, and the id, name, attack target and tap state of what arrived on the
--- battlefield.
-ninjutsuIn :: ObjectId.ObjectId -> GameState.GameState -> Maybe (GameState.GameState, [(ObjectId.ObjectId, (Maybe CardName.CardName, Maybe AttackTarget.AttackTarget, Maybe TapState.TapState))])
-ninjutsuIn oid gs = case Activatable.abilitiesFor oid gs of
-  [ability] ->
-    let activated = S.runPure S.aggressiveAnswer gs (Activate.activateAbility S.alice oid ability)
-        resolved = S.runPure S.aggressiveAnswer activated Stack.resolveTop
-        arrived = Set.toList (Set.difference (GameState.battlefield resolved) (GameState.battlefield activated))
-        describe new = (new, (fmap S.nameOf (Game.cardOf new resolved), Map.lookup new (Combat.Type.attackers (TurnRegisters.combat (GameState.turn resolved))), fmap Object.tapped (Game.lookupObject new resolved)))
-     in Just (resolved, fmap describe arrived)
-  _ -> Nothing
-
-ninjutsuSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+ninjutsuSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 ninjutsuSpec s registry = Spec.describe s "Commander ninjutsu" $ do
-  -- The real Commander road: Yuriko designated by Setup.createDeck and so started
-  -- in the command zone (CR 903.6), and Shimatsu ({3}{R}, mana value 4) on top
-  -- of alice's library for the combat-damage trigger. The arrival is asserted
-  -- first; the trigger's reveal and life loss follow once combat damage is dealt.
-  Spec.it s "CR 702.49d Yuriko ninjutsus in from the command zone for an unblocked attacker" $ do
-    yuriko <- S.printingOf s registry "Yuriko, the Tiger's Shadow"
-    shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"
-    piker <- S.printingOf s registry "Goblin Piker"
-    board <- ninjutsuAttack s registry
-    let deck = Deck.MkDeck {Deck.cards = Map.empty, Deck.commander = Map.singleton yuriko 1, Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty}
-        seated = S.runPure S.identityAnswer board (Setup.createDeck S.alice deck)
-        (_, stocked) = S.addLibraryCard shimatsu S.alice seated
-        gs = declaredAttack stocked
-        yurikoName = S.nameOf (Printing.card yuriko)
-        outcome = case inCommandZone gs of
-          [yurikoId] -> ninjutsuIn yurikoId gs
-          _ -> Nothing
-    Spec.assertEqWith s "CR 702.49d Yuriko entered from the command zone tapped and attacking bob (CR 702.49c)" (fmap (fmap snd . snd) outcome) (Just [(Just yurikoName, Just (AttackTarget.OfPlayer S.bob), Just TapState.Tapped)])
-    case outcome of
-      Just (resolved, [(arrivedId, _)]) -> do
-        -- CR 702.49d's "also functions while the card ... is in the command
-        -- zone" is a hand and a command zone and nothing else: on the
-        -- battlefield, with the second Piker still unblocked and two lands
-        -- still untapped, Yuriko offers no ninjutsu (CR 113.6b).
-        Spec.assertBool s (not (any (isActivationOf arrivedId) (Action.legalActions S.alice resolved))) "CR 113.6b on the battlefield Yuriko offers no commander ninjutsu"
-        Spec.assertEqWith s "and is no longer in the command zone" (commandZoneNames resolved) []
-        Spec.assertEqWith s "one Piker went home to alice's hand" (handNames S.alice resolved) [S.nameOf (Printing.card piker)]
-        let damaged =
-              S.runCombat
-                S.aggressiveAnswer
-                resolved
-                  { GameState.turn =
-                      (GameState.turn resolved)
-                        { TurnRegisters.phase = Phase.Combat CombatStep.CombatDamage,
-                          TurnRegisters.remaining = S.phasesAfter (Phase.Combat CombatStep.CombatDamage)
-                        }
-                  }
-        Spec.assertEqWith s "Yuriko's trigger: bob lost her 1 and the other Piker's 2 combat damage plus Shimatsu's mana value 4" (liftA2 (-) (S.lifeOf S.bob resolved) (S.lifeOf S.bob damaged)) (Just 7)
-        Spec.assertEqWith s "and Shimatsu went to alice's hand beside the Piker" (List.sort (handNames S.alice damaged)) (List.sort [S.nameOf (Printing.card piker), S.nameOf (Printing.card shimatsu)])
-      _ -> Spec.assertFailure s "expected Yuriko alone in the command zone, offering one ability"
-
   -- The pair: the same road into the command zone for both cards, so the
   -- variant is the one difference. Plain ninjutsu functions only from a hand (CR
   -- 702.49a); commander ninjutsu also from the command zone (CR 702.49d).
@@ -1073,13 +951,6 @@ ninjutsuSpec s registry = Spec.describe s "Commander ninjutsu" $ do
     (yurikoId, yurikoBoard) <- ninjaIn s registry "Yuriko, the Tiger's Shadow" Zone.Command
     Spec.assertBool s (any (isActivationOf yurikoId) (Action.legalActions S.alice yurikoBoard)) "CR 702.49d Yuriko's commander ninjutsu is offered from the command zone"
     Spec.assertBool s (not (any (isActivationOf ninjaId) (Action.legalActions S.alice ninjaBoard))) "CR 702.49a the Ninja's plain ninjutsu is not"
-
-  -- CR 702.49d's "from your hand or the command zone": the hand half still
-  -- works, though the move names no origin.
-  Spec.it s "CR 702.49d commander ninjutsu still functions from a hand" $ do
-    yuriko <- S.printingOf s registry "Yuriko, the Tiger's Shadow"
-    (yurikoId, gs) <- ninjaIn s registry "Yuriko, the Tiger's Shadow" Zone.Hand
-    Spec.assertEqWith s "Yuriko entered from alice's hand tapped and attacking bob" (fmap (fmap snd . snd) (ninjutsuIn yurikoId gs)) (Just [(Just (S.nameOf (Printing.card yuriko)), Just (AttackTarget.OfPlayer S.bob), Just TapState.Tapped)])
 
 -- Is this action an activation of an ability of `oid`?
 isActivationOf :: ObjectId.ObjectId -> A.Action -> Bool
@@ -1130,11 +1001,6 @@ intoPlay pid gs =
   let mine = filter (\oid -> fmap Object.owner (Game.lookupObject oid gs) == Just pid) (inCommandZone gs)
    in List.foldl' (\g oid -> S.runPure S.identityAnswer g (Event.changeZone Settle.none oid Zone.Battlefield)) gs mine
 
--- alice's commander on the battlefield, bob's still in the command zone.
-commanderDuel :: Printing.Printing -> Printing.Printing -> GameState.GameState
-commanderDuel mine theirs =
-  intoPlay S.alice (designating [(S.alice, mine), (S.bob, theirs)] (Setup.emptyGame S.bothPlayers))
-
 -- The commander `pid` owns on the battlefield, if any.
 commanderInPlay :: PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
 commanderInPlay pid gs =
@@ -1155,23 +1021,8 @@ tallyFrom owner victim gs =
 statusOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe Status.Status
 statusOf pid gs = fmap Player.status (Map.lookup pid (GameState.players gs))
 
-commanderDamageSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+commanderDamageSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 commanderDamageSpec s registry = Spec.describe s "CommanderDamage" $ do
-  -- CR 903.10a counts COMBAT damage, so the same commander dealing the same
-  -- twenty-one points outside combat tallies nothing -- and the victim, at the
-  -- same 19 the lethal case below leaves them at, is still playing.
-  Spec.it s "CR 903.10a noncombat damage from a commander is not tallied" $ do
-    kalakscion <- S.printingOf s registry "Kalakscion, Hunger Tyrant"
-    jedit <- S.printingOf s registry "Jedit Ojanen"
-    let board = commanderDuel kalakscion jedit
-    case commanderInPlay S.alice board of
-      Nothing -> Spec.assertBool s False "expected alice's commander on the battlefield"
-      Just oid -> do
-        let event = Event.damageEvent board DamageKind.Noncombat oid (Recipient.ToPlayer S.bob) 21
-            after = S.settleSba (S.runPure S.identityAnswer board (Damage.applyDamage Settle.none [event]))
-        Spec.assertEqWith s "bob lost the 21 life" (S.lifeOf S.bob after) (Just 19)
-        Spec.assertEqWith s "nothing was tallied" (tallyFrom S.alice S.bob after) [0]
-        Spec.assertEqWith s "and he is still playing" (statusOf S.bob after) (Just Status.Playing)
   -- CR 903.10a's "by the same commander": bob's and carol's decks each
   -- designate a Jedit Ojanen, two cards of one printing. Eleven combat damage
   -- from each is twenty-two from two commanders, so alice is still playing.

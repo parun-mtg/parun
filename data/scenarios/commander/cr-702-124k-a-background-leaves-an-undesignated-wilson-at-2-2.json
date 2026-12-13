@@ -1,0 +1,52 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Raised by Giants"
+          },
+          {
+            "card": "Wilson, Refined Grizzly",
+            "label": "wilson"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.124k negative leg: the same Background leaves a Wilson that is no commander a 2/2 Bear Warrior",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$wilson",
+          "power": 2,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$wilson",
+          "subtypes": [
+            "Bear",
+            "Warrior"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
