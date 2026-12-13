@@ -169,7 +169,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
    in case Count.Type.scope count of
         Scope.InZone (InZone.MkInZone zone ref) -> do
           pids <- playersFor viewOf context gs (zoneHolder context ref)
-          let ids = concatMap (\pid -> residents zone pid gs) pids
+          let ids = residents viewOf zone pids gs
               kept = Maybe.mapMaybe (\oid -> fmap ((,) (Just oid)) (keep predicate context (viewOf oid))) ids
           pure (aggregate quantityOf (Filter.evaluatedView context) aggregation kept)
         -- CR 608.2i: the event log. Views of the object that MOVED come from each
@@ -294,11 +294,15 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
               kept = Maybe.mapMaybe (\oid -> if boundMember gs aggregation predicate oid then fmap ((,) (Just oid)) (keep predicate context (orLastKnown viewOf gs oid)) else Nothing) ids
            in pure (aggregate quantityOf (Filter.evaluatedView context) aggregation kept)
         -- CR 500.12: the record of the board and hands before this turn's untap
-        -- step, narrowed by zone and owner as the zone arm narrows residents. Its
-        -- members are objectless, as InHistory's are: some have since left.
+        -- step, narrowed by zone and holder as the zone arm narrows residents,
+        -- a permanent's holder being who controlled it then
+        -- (power-surge-counts-a-land-whose-owner-is-out-of-range). Its members
+        -- are objectless, as InHistory's are: some have since left, and so have
+        -- the owners of some.
         Scope.AsTurnBegan (InZone.MkInZone zone ref) -> do
           pids <- playersFor viewOf context gs (zoneHolder context ref)
-          let began record = LastKnown.zone record == zone && List.elem (LastKnown.owner record) pids
+          let holder record = if heldByController zone then LastKnown.controller record else LastKnown.owner record
+              began record = LastKnown.zone record == zone && List.elem (holder record) pids
               views = Map.elems (Map.mapWithKey (\oid record -> lastKnownView viewOf oid gs record) (Map.filter began (Maybe.fromMaybe Map.empty (TurnRegisters.asTurnBegan (GameState.turn gs)))))
               kept = fmap ((,) Nothing) (Maybe.mapMaybe (keep predicate context . Just) views)
           pure (aggregate quantityOf (Filter.evaluatedView context) aggregation kept)
@@ -308,7 +312,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
         -- data/scenarios/commander's cr-903-3e-tangleweave-armor-* prove it.
         Scope.Anywhere -> do
           pids <- playersFor viewOf context gs (PlayerRef.Relative PlayerRelation.AnyPlayer)
-          let ids = concatMap (\zone -> concatMap (\pid -> residents zone pid gs) pids) [minBound .. maxBound]
+          let ids = concatMap (\zone -> residents viewOf zone pids gs) [minBound .. maxBound]
               kept = Maybe.mapMaybe (\oid -> fmap ((,) (Just oid)) (keep predicate context (viewOf oid))) ids
           pure (aggregate quantityOf (Filter.evaluatedView context) aggregation kept)
         -- CR 401.2 / 404.1: each named library or graveyard, narrowed by
@@ -328,8 +332,21 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
 -- there (go-ninja-go-exiles-a-token-cosmogoyf-does-not-count). A library's
 -- members stay whole: Warp World's "that many" counts a token shuffled in
 -- (warp-world-counts-a-token-but-reveals-only-cards).
-residents :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-residents zone = if List.elem zone [Zone.Graveyard, Zone.Hand, Zone.Exile] then Game.cardsIn zone else Game.zoneMembers zone
+--
+-- CR 801.2: a permanent or a spell is in range when its CONTROLLER is, so the
+-- battlefield and the stack are narrowed by the projected controller rather
+-- than by owner: a creature taken from a seat outside the range still counts
+-- (beast-of-burden-counts-a-creature-whose-owner-is-out-of-range).
+residents :: ViewOf -> Zone.Zone -> [PlayerId.PlayerId] -> GameState.GameState -> [ObjectId.ObjectId]
+residents viewOf zone pids gs
+  | heldByController zone = filter (\oid -> any (\pid -> List.elem pid pids) (viewOf oid >>= Filter.controller)) (Game.ownedMembers zone Nothing gs)
+  | List.elem zone [Zone.Graveyard, Zone.Hand, Zone.Exile] = concatMap (\pid -> Game.cardsIn zone pid gs) pids
+  | otherwise = concatMap (\pid -> Game.zoneMembers zone pid gs) pids
+
+-- CR 108.4 / 110.2: the zones whose objects have controllers, so whose copy of
+-- the zone holds one is a question of control rather than of ownership.
+heldByController :: Zone.Zone -> Bool
+heldByController zone = List.elem zone [Zone.Battlefield, Zone.Stack]
 
 -- CR 608.2h: the ids a slot's members are read as, under the BoundReading:
 -- each as bound, or each arrival swapped for the id it departed as. Shared by
@@ -757,7 +774,8 @@ aggregate quantityOf evaluated aggregation members =
 -- Observable through Scope.OverPlayers, which folds the players this returns
 -- rather than their objects, and Parun.CountSpec's Tyranid Invasion group is
 -- what proves CR 102.1's departed seat stays out. Through Scope.InZone it still
--- is not: CR 800.4a already emptied every zone a departing player owned.
+-- is not: CR 800.4a already emptied every zone of what a departing player
+-- owned or controlled.
 playersFor :: ViewOf -> Filter.Context -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]
 playersFor viewOf context gs =
   Players.named
