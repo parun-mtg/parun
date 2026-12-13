@@ -166,6 +166,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.MayScope as MayScope
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
@@ -2056,7 +2057,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                             PayGate.perEach = Just quantity,
                             PayGate.x = Nothing,
                             PayGate.offeredAt = Nothing,
-                            PayGate.marks = Nothing
+                            PayGate.marks = Nothing,
+                            PayGate.mayScope = MayScope.AfterOffer
                           }
                     )
                     (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal 1) Nothing Nothing)))

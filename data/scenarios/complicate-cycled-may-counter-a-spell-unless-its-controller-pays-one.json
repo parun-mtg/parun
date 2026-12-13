@@ -1,6 +1,6 @@
 {
-  "description": "CR 702.29a / 118.12: cycling Complicate draws a card and its trigger may counter target spell unless its controller pays {1}",
-  "note": "bob casts Goblin Piker with two Mountains and pays {1} with his Island: the Piker survives the cycling trigger.",
+  "description": "CR 702.29a / 118.12a: cycling Complicate draws a card and its trigger may counter target spell unless its controller pays {1}",
+  "note": "alice takes the \"may\" before bob is offered the payment; bob casts Goblin Piker with two Mountains and pays {1} with his Island: the Piker survives the cycling trigger.",
   "board": {
     "active": "bob",
     "step": "PrecombatMain",
@@ -111,6 +111,14 @@
     {
       "turn": 1,
       "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "ChooseOptional": "Exercises"
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
       "player": "bob",
       "do": {
         "ChooseToPay": {
@@ -144,42 +152,37 @@
       "step": "PrecombatMain",
       "player": "bob",
       "do": "Pass"
-    },
+    }
+  ],
+  "final": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
-      "check": {
-        "Count": {
-          "player": "bob",
-          "zone": "Graveyard",
-          "card": "Goblin Piker",
-          "count": 0
-        }
+      "Count": {
+        "player": "bob",
+        "zone": "Battlefield",
+        "card": "Goblin Piker",
+        "count": 1
       }
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
-      "check": {
-        "Tapped": {
-          "object": "$i1",
-          "tapped": true
-        }
+      "Count": {
+        "player": "bob",
+        "zone": "Graveyard",
+        "card": "Goblin Piker",
+        "count": 0
       }
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "check": {
-        "Count": {
-          "player": "alice",
-          "zone": "Graveyard",
-          "card": "Complicate",
-          "count": 1
-        }
+      "Tapped": {
+        "object": "$i1",
+        "tapped": true
+      }
+    },
+    {
+      "Count": {
+        "player": "alice",
+        "zone": "Graveyard",
+        "card": "Complicate",
+        "count": 1
       }
     }
   ]

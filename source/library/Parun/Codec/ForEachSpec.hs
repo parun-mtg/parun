@@ -19,6 +19,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.MayScope as MayScope
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
@@ -117,7 +118,8 @@ spec s = Spec.describe s "Parun.Codec.ForEach" $ do
                     PayGate.perEach = Nothing,
                     PayGate.x = Nothing,
                     PayGate.offeredAt = Nothing,
-                    PayGate.marks = Nothing
+                    PayGate.marks = Nothing,
+                    PayGate.mayScope = MayScope.AfterOffer
                   },
             ForEach.startingWith = Nothing
           }

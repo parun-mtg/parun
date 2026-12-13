@@ -21,6 +21,7 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.MayScope as MayScope
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
@@ -43,7 +44,8 @@ manaLeak =
       PayGate.perEach = Nothing,
       PayGate.x = Nothing,
       PayGate.offeredAt = Nothing,
-      PayGate.marks = Nothing
+      PayGate.marks = Nothing,
+      PayGate.mayScope = MayScope.AfterOffer
     }
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -127,6 +129,13 @@ spec s = Spec.describe s "Parun.Codec.PayGate" $ do
       PayGate.codec
       manaLeak {PayGate.marks = Just PermanentAction.PayEcho}
       " {\"payer\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"spell\"}},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"branch\":\"IfNotPaid\",\"marks\":\"PayEcho\"} "
+  -- CR 118.12a / 603.5: a "may" over the offer, Complicate's cycling trigger.
+  Spec.it s "MkPayGate, an offer the clause's \"may\" covers" $
+    Common.assertCodec
+      s
+      PayGate.codec
+      manaLeak {PayGate.mayScope = MayScope.OverOffer}
+      " {\"payer\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"spell\"}},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"branch\":\"IfNotPaid\",\"mayScope\":\"OverOffer\"} "
   -- CR 805.2: one offer to a team, My Forces Are Innumerable's.
   Spec.it s "MkPayGate, one payment by the players named together" $
     Common.assertCodec
