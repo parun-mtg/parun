@@ -259,9 +259,11 @@ leavingSeen asOf oid = Visibility.seenByEveryone oid asOf || not (null (leavingR
 -- owner as the permanent leaves the battlefield, as its owner leaves the game,
 -- or as the game ends, read off `asOf`: one reveal per face-down component of a
 -- FACE-UP merged permanent on the battlefield, a face-down one being revealed
--- whole (RevealCause.LeavingFaceDown). Parun.MutateSpec's "CR 708.9 a face-down
--- component is revealed as its face-up pile is destroyed" and "CR 708.9 a
--- face-down component is revealed as its owner leaves the game" prove it.
+-- whole (RevealCause.LeavingFaceDown). 
+-- data/scenarios/mutate/cr-708-9-a-face-down-component-is-revealed-as-its-face-up-pile-is-destroyed-cr-7.json
+-- and
+-- data/scenarios/mutate/cr-708-9-a-face-down-component-is-revealed-as-its-owner-leaves-the-game-cr-800-4.json
+-- prove it.
 --
 -- The snapshot is the component card itself (CR 701.20a): the object made to
 -- represent that component alone, face up, as CR 731.3's split would make it

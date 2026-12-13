@@ -6250,9 +6250,9 @@ project oid gs = projectFrom (gather gs) oid gs
 -- data/scenarios/visibility proves each road: the CR 708.10 Cytoshape case the
 -- stored one, the CR 701.20a Clone case the stamped one, the CR 111.3 token
 -- cases the kept own values, and the CR 731.2a Clone case a merge's over an
--- earlier stamp. Parun.MutateSpec's "CR 731.2a a face-down pile Infinite
--- Reflection made a copy is revealed with its merge" proves a merge's under a
--- later one.
+-- earlier stamp. 
+-- data/scenarios/mutate/cr-731-2a-a-face-down-pile-infinite-reflection-made-a-copy-is-revealed-with-its-.json
+-- proves a merge's under a later one.
 projectShown :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 projectShown oid gs = project oid (shownBoard oid gs)
 

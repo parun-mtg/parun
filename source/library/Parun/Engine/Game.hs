@@ -2846,8 +2846,9 @@ supersedeStoredCopies oids gs =
 -- printed card's otherwise (faceUpCopiable). A copy of anything else has none
 -- whatever card is printed underneath it, and a stored copy effect's row
 -- replaces the merge's stamp, flipped reading and all (Binding.setCopy):
--- Parun.MutateSpec's "CR 707.3 Mirrorweave makes a flipped merged permanent a
--- copy of a creature with no flip half" proves it.
+-- 
+-- data/scenarios/mutate/cr-707-3-mirrorweave-makes-a-flipped-merged-permanent-a-copy-of-a-creature-with-.json
+-- proves it.
 --
 -- Every zone, since Parun.Engine.Event's copiedSnapshot asks it of a card a copy
 -- effect reads in a graveyard.
@@ -2948,8 +2949,9 @@ turnedObject object gs
 -- face is double-faced.
 --
 -- Nothing for a face-down component, which CR 712.12a keeps from turning under
--- a face-up topmost one (CR 731.2e). Parun.MutateSpec's "CR 712.12a Moonmist
--- does not turn a face-down component of a face-up pile" proves it.
+-- a face-up topmost one (CR 731.2e). 
+-- data/scenarios/mutate/cr-712-12a-moonmist-does-not-turn-a-face-down-component-of-a-face-up-pile-cr-701.json
+-- proves it.
 componentTurnsTo :: ShownComponent.ShownComponent -> GameState.GameState -> Maybe CardName.CardName
 componentTurnsTo shown gs = case ShownComponent.component shown of
   _ | Facing.isFaceDown (ShownComponent.facing shown) -> Nothing
