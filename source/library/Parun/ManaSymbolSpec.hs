@@ -33,15 +33,12 @@ import qualified Parun.ManaSpec as ManaSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
-import qualified Parun.Types.ActivatedAbility as ActivatedAbility
-import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPayment as HybridPayment
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
@@ -353,9 +350,9 @@ snowSpec s registry = Spec.describe s "Snow" $ do
   -- CR 202.2d's colour-granting list names the hybrid and Phyrexian symbols and
   -- not this one, because of CR 107.4h's last sentence: "Snow is neither a color
   -- nor a type of mana." So a card whose whole mana cost is {S} is colorless (CR
-  -- 202.2b) -- the sibling of monocoloredHybridSpec's "CR 107.4e a monocolored
-  -- hybrid symbol is its coloured half, and only that", which is the same read
-  -- taken of a symbol that DOES grant one.
+  -- 202.2b) -- the sibling of the scenario "CR 107.4e a monocolored hybrid
+  -- symbol is its coloured half, and only that" (data/scenarios/mana-symbol),
+  -- which is the same read taken of a symbol that DOES grant one.
   Spec.it s "CR 202.2b Icehide Golem is colorless: its {S} grants no colour" $ do
     icehideGolem <- S.printingOf s registry "Icehide Golem"
     let (oid, gs) = S.addPermanent icehideGolem S.alice (Setup.emptyGame S.bothPlayers)
@@ -665,15 +662,6 @@ monocoloredHybridSpec s registry = Spec.describe s "MonocoloredHybrid" $ do
     Spec.assertEqWith s "the Javelin resolved" (length (TurnRegisters.stack (GameState.turn resolved))) 0
     Spec.assertEqWith s "off all three Mountains" (S.tappedCount S.alice resolved) 3
 
-  -- CR 107.4e's last sentence, as CR 202.2d restates it for the whole
-  -- object: a monocolored hybrid's other component is generic mana, which
-  -- is no colour, so only the named half counts. Flame Javelin is red
-  -- even when six Islands paid for it.
-  Spec.it s "CR 107.4e a monocolored hybrid symbol is its coloured half, and only that" $ do
-    flameJavelin <- S.printingOf s registry "Flame Javelin"
-    let (oid, gs) = S.addPermanent flameJavelin S.alice (Setup.emptyGame S.bothPlayers)
-    Spec.assertEqWith s "red, not colourless" (Projection.colorsOf oid gs) (Set.singleton Color.Red)
-
 -- Mutagenic Growth's printed cost. Restated rather than read off the card, for
 -- the reason javelinCost gives; CardSpec pins it against
 -- data/cards/mutagenic-growth.json.
@@ -712,10 +700,6 @@ hybridAnnouncements responses =
         _ -> Nothing
    in Maybe.mapMaybe announcement responses
 
--- Was CR 118.13a's announcement actually asked for, or did the engine decide?
-wasAskedHowToPayPhyrexian :: [Response.Response] -> Bool
-wasAskedHowToPayPhyrexian = not . null . phyrexianAnnouncements
-
 -- Every announcement the engine asked for, in the order it asked -- which is CR
 -- 601.2b's "for each of those symbols", so the LENGTH is how many of a cost's
 -- Phyrexian symbols were a real choice and how many were forced.
@@ -725,23 +709,6 @@ phyrexianAnnouncements responses =
         Response.AnnouncedPhyrexianPayment way -> Just way
         _ -> Nothing
    in Maybe.mapMaybe announcement responses
-
--- The board issue #361 named: alice controls one untapped Forest and a Goblin Piker for
--- Mutagenic Growth to target, and holds Mutagenic Growth ({G/P}) and Llanowar
--- Elves ({G}). ONE green source and two spells that want it, so which way CR
--- 107.4f's symbol is paid decides whether the Elves can be cast at all -- the
--- most direct observation there is that the choice is not the engine's.
-phyrexianBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-phyrexianBoard forest piker growth elves =
-  let (_, withPiker) = S.addPermanent piker S.alice (S.landsInPlay forest 1)
-      (withGrowth, growthId) = S.handOne growth withPiker
-      (elvesId, gs) = S.addHandCard elves S.alice withGrowth
-   in (growthId, elvesId, gs)
 
 -- Cast `oid` under `answer` and resolve what it put on the stack, returning the
 -- transcript of everything the engine asked alongside the final state.
@@ -769,7 +736,7 @@ aliceAt n = ManaSpec.atLife n (Setup.emptyGame S.bothPlayers)
 -- Cost.payMana directly pays an UNANNOUNCED cost, where the least-life rule still
 -- decides -- a fence under that rule rather than a gameplay road, no engine path
 -- leaving a Phyrexian symbol unannounced; a case going through Cast.castSpell announces first, under CR
--- 118.13a, and the player decides. The CR 118.13a cases at the end of this group
+-- 118.13a, and the player decides. The scenarios in data/scenarios/mana-symbol
 -- are the second path.
 phyrexianSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 phyrexianSpec s registry = Spec.describe s "Phyrexian" $ do
@@ -781,8 +748,8 @@ phyrexianSpec s registry = Spec.describe s "Phyrexian" $ do
   -- what this and the four cases after it exercise: they call Cost.payMana
   -- directly, so no announcement has happened and the least-life
   -- rule still decides, which here means none. A cast goes through
-  -- Cast.castSpell instead and asks -- see the CR 118.13a cases at the end of
-  -- this group.
+  -- Cast.castSpell instead and asks -- see the scenarios in
+  -- data/scenarios/mana-symbol.
   Spec.it s "CR 107.4f one {G/P} is paid with one green mana and no life" $ do
     forest <- S.printingOf s registry "Forest"
     let gs = S.landsInPlay forest 1
@@ -820,34 +787,6 @@ phyrexianSpec s registry = Spec.describe s "Phyrexian" $ do
     let (failed, unchanged) = S.runPureWith S.identityAnswer (aliceAt 1) (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice phyrexianCost)
     Spec.assertBool s (not failed) "at 1 the payment fails"
     Spec.assertEqWith s "and CR 601.2h leaves the life total alone" (S.lifeOf S.alice unchanged) (Just 1)
-
-  -- THE discriminating negative: neither route open. One life short, and no
-  -- green mana on the board.
-  Spec.it s "CR 119.4 Mutagenic Growth is uncastable at 1 life with no green mana" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    mutagenicGrowth <- S.printingOf s registry "Mutagenic Growth"
-    let inHandAt n =
-          let (_, withPiker) = S.addPermanent piker S.alice (aliceAt n)
-           in S.handOne mutagenicGrowth withPiker
-        castableAt n = let (g, spellId) = inHandAt n in S.castable S.alice spellId g
-        castsAt n =
-          let (g, spellId) = inHandAt n
-           in length (TurnRegisters.stack (GameState.turn (snd (Engine.runGamePure S.identityAnswer g (S.cast S.alice spellId)))))
-    Spec.assertBool s (not (castableAt 1)) "at 1 life it is not castable"
-    Spec.assertEqWith s "and it does not cast" (castsAt 1) 0
-    Spec.assertBool s (castableAt 2) "at 2 life it is -- the Piker it targets has not moved"
-    Spec.assertEqWith s "and it does cast" (castsAt 2) 1
-
-  -- CR 107.4f's FIRST clause, the one a payment-only reading loses:
-  -- "Phyrexian mana symbols are colored mana symbols: ... {G/P} is green."
-  -- CR 202.2d says the same of the object: "An object with one or more
-  -- hybrid mana symbols and/or Phyrexian mana symbols in its mana cost is all
-  -- of the colors of those mana symbols, in addition to any other colors the
-  -- object might be."
-  Spec.it s "CR 107.4f/202.2d a Phyrexian mana symbol is a COLOURED mana symbol" $ do
-    mutagenicGrowth <- S.printingOf s registry "Mutagenic Growth"
-    let (oid, gs) = S.addPermanent mutagenicGrowth S.alice (Setup.emptyGame S.bothPlayers)
-    Spec.assertEqWith s "green, not colourless" (Projection.colorsOf oid gs) (Set.singleton Color.Green)
 
   -- Mana.resolutions' SORT, pinned -- the least-life rule has to hold across
   -- symbols and not merely within one, and the per-symbol product alone does
@@ -911,300 +850,6 @@ phyrexianSpec s registry = Spec.describe s "Phyrexian" $ do
     Spec.assertBool s paidGreen "green pays it too"
     Spec.assertEqWith s "and costs no life at all" (S.lifeOf S.alice afterGreen) (Just 20)
     Spec.assertEqWith s "with nothing left floating" (ManaSpec.poolSize S.alice afterGreen) 0
-
-  -- CR 118.13a: "If the mana cost of a spell ... contains a mana symbol that
-  -- can be paid in multiple ways, the choice of how to pay for that symbol is
-  -- made as its controller proposes that spell or ability (see rule 601.2b)."
-  --
-  -- THE proving scenario (#361), and the reason the choice is not the
-  -- engine's to make conservatively: a player holding one Forest can cast
-  -- Mutagenic Growth AND Llanowar Elves only by announcing 2 life for the
-  -- {G/P}. The Elves' castability is the discriminator -- a life total alone
-  -- could be produced by paying life on TOP of the mana.
-  Spec.it s "CR 118.13a announcing 2 life keeps the Forest, so Llanowar Elves is still castable" $ do
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    growth <- S.printingOf s registry "Mutagenic Growth"
-    elves <- S.printingOf s registry "Llanowar Elves"
-    let (growthId, elvesId, gs) = phyrexianBoard forest piker growth elves
-        (asked, resolved) = castAndResolve (announces PhyrexianPayment.PaysLife) gs growthId
-    Spec.assertBool s (wasAskedHowToPayPhyrexian asked) "the engine asked rather than deciding"
-    Spec.assertEqWith s "the Growth resolved" (length (TurnRegisters.stack (GameState.turn resolved))) 0
-    Spec.assertEqWith s "exactly 2 life" (S.lifeOf S.alice resolved) (Just 18)
-    Spec.assertEqWith s "and the Forest is untapped" (S.tappedCount S.alice resolved) 0
-    Spec.assertBool s (S.castable S.alice elvesId resolved) "so the Elves can still be cast"
-
-  -- The control, one answer different on the same board: the mana route
-  -- spends the Forest and the Elves are stranded. Both legs are needed --
-  -- either alone would pass against an engine that ignored the answer.
-  Spec.it s "CR 118.13a announcing coloured mana taps the Forest, and the Elves are stranded" $ do
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    growth <- S.printingOf s registry "Mutagenic Growth"
-    elves <- S.printingOf s registry "Llanowar Elves"
-    let (growthId, elvesId, gs) = phyrexianBoard forest piker growth elves
-        (asked, resolved) = castAndResolve (announces PhyrexianPayment.PaysMana) gs growthId
-    Spec.assertBool s (wasAskedHowToPayPhyrexian asked) "the engine asked here too"
-    Spec.assertEqWith s "life untouched" (S.lifeOf S.alice resolved) (Just 20)
-    Spec.assertEqWith s "the Forest paid for it" (S.tappedCount S.alice resolved) 1
-    Spec.assertBool s (not (S.castable S.alice elvesId resolved)) "and the Elves cannot be cast"
-
-  -- The elision, both directions. Where only ONE route is payable there is
-  -- nothing to ask, and the interpreter asking for the other route does not
-  -- get it -- CR 601.2b's "previously made choices ... may restrict the
-  -- player's options" arriving as a board that offers one option.
-  Spec.it s "CR 118.13a no green source: the life route is taken and nothing is asked" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    growth <- S.printingOf s registry "Mutagenic Growth"
-    elves <- S.printingOf s registry "Llanowar Elves"
-    let (_, withPiker) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
-        (withGrowth, growthId) = S.handOne growth withPiker
-        (_, gs) = S.addHandCard elves S.alice withGrowth
-        (asked, resolved) = castAndResolve (announces PhyrexianPayment.PaysMana) gs growthId
-    Spec.assertBool s (not (wasAskedHowToPayPhyrexian asked)) "no choice existed, so none was asked"
-    Spec.assertEqWith s "the Growth resolved" (length (TurnRegisters.stack (GameState.turn resolved))) 0
-    Spec.assertEqWith s "and 2 life paid for it" (S.lifeOf S.alice resolved) (Just 18)
-
-  -- CR 119.4's floor closing the life route instead: one Forest, one life.
-  -- The interpreter asks for life and must not be given it.
-  Spec.it s "CR 119.4 at 1 life the life route is not offered, and nothing is asked" $ do
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    growth <- S.printingOf s registry "Mutagenic Growth"
-    elves <- S.printingOf s registry "Llanowar Elves"
-    let (growthId, _, board) = phyrexianBoard forest piker growth elves
-        gs = ManaSpec.atLife 1 board
-        (asked, resolved) = castAndResolve (announces PhyrexianPayment.PaysLife) gs growthId
-    Spec.assertBool s (not (wasAskedHowToPayPhyrexian asked)) "no choice existed, so none was asked"
-    Spec.assertEqWith s "the Growth resolved" (length (TurnRegisters.stack (GameState.turn resolved))) 0
-    Spec.assertEqWith s "the Forest paid for it" (S.tappedCount S.alice resolved) 1
-    Spec.assertEqWith s "and the life total is untouched" (S.lifeOf S.alice resolved) (Just 1)
-
--- `printing` on the battlefield, settled and untapped, on a board of `n`
--- `land`s -- the shape every board below wants and none of Support's helpers
--- spells directly.
-withPermanent :: Printing.Printing -> Printing.Printing -> Int -> GameState.GameState
-withPermanent land printing n = snd (S.addPermanent printing S.alice (S.landsInPlay land n))
-
--- CR 601.2f: "The total cost is the mana cost or alternative cost (as determined
--- in rule 601.2b), plus all additional costs and cost increases, and minus all
--- cost reductions."
---
--- So CR 118.13a's announcement (CR 601.2b) comes FIRST and the total comes after
--- it -- but the routes the announcement may take are decided by what the TOTAL
--- will cost, not by the printed cost. Getting that backwards is the engine
--- choosing again, one step further on than #361 reached.
---
--- Two directions, and only one of them is merely untidy:
---
---   * a REDUCTION makes the printed cost dearer than the total, so a route the
---     total could pay reads as unpayable. Where that leaves one route standing,
---     the prompt is elided and the engine pays for the player. Sapphire Medallion
---     and Spined Thopter, below.
---   * an INCREASE makes the printed cost cheaper, so a route the total cannot pay
---     is offered. The player answers it and the payment fails, which CR 601.2's
---     own "the game returns to the moment before the casting of that spell was
---     proposed" would also do -- but the answer was never a real option. Thalia
---     and Mutagenic Growth, below.
-totalCostSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-totalCostSpec s registry = Spec.describe s "TotalCost" $ do
-  -- THE reduction case. Sapphire Medallion is "Blue spells you cast cost {1}
-  -- less to cast", Spined Thopter is {2}{U/P}, and two Islands are exactly
-  -- the board where the reduction decides the question: the total {1}{U/P}
-  -- can be paid with {1}{U} off both Islands, while the printed {2}{U/P}
-  -- cannot be paid with mana at all. So the coloured-mana route IS available
-  -- and the player must be asked for it.
-  Spec.it s "CR 601.2f a reduction opens the coloured-mana route, so the announcement is asked" $ do
-    island <- S.printingOf s registry "Island"
-    medallion <- S.printingOf s registry "Sapphire Medallion"
-    thopter <- S.printingOf s registry "Spined Thopter"
-    let (gs, thopterId) = S.handOne thopter (withPermanent island medallion 2)
-    Spec.assertBool s (S.castable S.alice thopterId gs) "castable"
-    let (asked, resolved) = castAndResolve (announces PhyrexianPayment.PaysMana) gs thopterId
-    -- The outcome first, because it is the thing that was wrong: the engine
-    -- used to take CR 107.4f's life route here without asking.
-    Spec.assertEqWith s "no life was paid" (S.lifeOf S.alice resolved) (Just 20)
-    Spec.assertEqWith s "both Islands paid the reduced {1}{U}" (S.tappedCount S.alice resolved) 2
-    Spec.assertBool s (wasAskedHowToPayPhyrexian asked) "and the engine asked rather than deciding"
-    Spec.assertEqWith s "the Thopter resolved" (length (TurnRegisters.stack (GameState.turn resolved))) 0
-
-  -- The control, one answer different on the same board: CR 107.4f's life
-  -- route leaves an Island up. Both legs are needed -- either alone would
-  -- pass against an engine that ignored the answer.
-  Spec.it s "CR 601.2f the same board's life route pays 2 and spares an Island" $ do
-    island <- S.printingOf s registry "Island"
-    medallion <- S.printingOf s registry "Sapphire Medallion"
-    thopter <- S.printingOf s registry "Spined Thopter"
-    let (gs, thopterId) = S.handOne thopter (withPermanent island medallion 2)
-        (asked, resolved) = castAndResolve (announces PhyrexianPayment.PaysLife) gs thopterId
-    Spec.assertBool s (wasAskedHowToPayPhyrexian asked) "asked here too"
-    Spec.assertEqWith s "the Thopter resolved" (length (TurnRegisters.stack (GameState.turn resolved))) 0
-    Spec.assertEqWith s "one Island paid the reduced {1}" (S.tappedCount S.alice resolved) 1
-    Spec.assertEqWith s "and 2 life paid the symbol" (S.lifeOf S.alice resolved) (Just 18)
-
-  -- THE increase case. Thalia is "Noncreature spells cost {1} more to cast",
-  -- Mutagenic Growth is an instant, and one Forest is exactly the board where
-  -- the increase decides the question: the total {1}{G/P} cannot be paid with
-  -- {1}{G} off one Forest, so the coloured-mana route is NOT available and
-  -- must not be offered. The interpreter asks for it and does not get it.
-  Spec.it s "CR 601.2f an increase closes the coloured-mana route, so nothing is asked" $ do
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    thalia <- S.printingOf s registry "Thalia, Guardian of Thraben"
-    growth <- S.printingOf s registry "Mutagenic Growth"
-    -- The Piker goes down BEFORE Thalia, because S.identityAnswer's
-    -- ChooseTargets takes the lowest object id and both are 2/1 creatures --
-    -- so with Thalia first the Growth would pump HER and the assertion below
-    -- would be reading the wrong permanent.
-    let (_, withPiker) = S.addPermanent piker S.alice (S.landsInPlay forest 1)
-        (_, withThalia) = S.addPermanent thalia S.alice withPiker
-        (gs, growthId) = S.handOne growth withThalia
-    Spec.assertBool s (S.castable S.alice growthId gs) "castable, by CR 107.4f's life route"
-    let (asked, resolved) = castAndResolve (announces PhyrexianPayment.PaysMana) gs growthId
-    -- The outcome first again: answering the route the engine used to offer
-    -- made the whole cast a no-op, so the Piker went unpumped and no life was
-    -- paid at all.
-    Spec.assertEqWith s "2 life paid the symbol" (S.lifeOf S.alice resolved) (Just 18)
-    Spec.assertEqWith s "the Piker really was pumped" (Projection.powerOf (pikerOn resolved) resolved) (Just 4)
-    Spec.assertEqWith s "the Forest paid Thalia's {1}" (S.tappedCount S.alice resolved) 1
-    Spec.assertBool s (not (wasAskedHowToPayPhyrexian asked)) "and no route existed, so none was asked"
-    Spec.assertEqWith s "the Growth resolved rather than evaporating" (length (TurnRegisters.stack (GameState.turn resolved))) 0
-
-  -- The increase again, with TWO symbols, which is what makes it a cast lost
-  -- rather than a cast made awkwardly: Dismember's total under Thalia is
-  -- {2}{B/P}{B/P}, and two Swamps pay that only by CR 107.4f's life route
-  -- twice. Measured against the printed {1}{B/P}{B/P} the first symbol looks
-  -- like a real choice, and taking its mana route strands the payment.
-  Spec.it s "CR 601.2f Dismember under Thalia forces both symbols to life, and the cast survives" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    piker <- S.printingOf s registry "Goblin Piker"
-    thalia <- S.printingOf s registry "Thalia, Guardian of Thraben"
-    dismember <- S.printingOf s registry "Dismember"
-    -- Piker before Thalia, for the reason the case above gives: both are 2/1
-    -- creatures and identityAnswer targets the lowest object id.
-    let (_, withPiker) = S.addPermanent piker S.alice (S.landsInPlay swamp 2)
-        (_, withThalia) = S.addPermanent thalia S.alice withPiker
-        (gs, dismemberId) = S.handOne dismember withThalia
-    Spec.assertBool s (S.castable S.alice dismemberId gs) "castable, by two life routes"
-    let (asked, resolved) = castAndResolve (announces PhyrexianPayment.PaysMana) gs dismemberId
-    Spec.assertEqWith s "4 life paid both symbols" (S.lifeOf S.alice resolved) (Just 16)
-    Spec.assertEqWith s "both Swamps paid Thalia's {2}" (S.tappedCount S.alice resolved) 2
-    Spec.assertEqWith s "and neither symbol was a choice" (phyrexianAnnouncements asked) []
-    Spec.assertEqWith s "Dismember resolved rather than evaporating" (length (TurnRegisters.stack (GameState.turn resolved))) 0
-
-  -- The REDUCTION the other way round, and one that reads CR 601.2c's target:
-  -- Hinata, Dawn-Crowned takes {1} off Dismember for its one target, so two
-  -- Swamps pay {B/P}{B/P} with mana twice. CR 601.2b's announcement comes before
-  -- the target, and measured with no target the first symbol's mana route
-  -- strands the second, which the engine would then force to life.
-  Spec.it s "CR 601.2f Dismember under Hinata offers both mana routes, priced with its target" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    piker <- S.printingOf s registry "Goblin Piker"
-    hinata <- S.printingOf s registry "Hinata, Dawn-Crowned"
-    dismember <- S.printingOf s registry "Dismember"
-    let (_, withPiker) = S.addPermanent piker S.alice (S.landsInPlay swamp 2)
-        (_, withHinata) = S.addPermanent hinata S.alice withPiker
-        (gs, dismemberId) = S.handOne dismember withHinata
-        (asked, resolved) = castAndResolve (announces PhyrexianPayment.PaysMana) gs dismemberId
-    Spec.assertEqWith s "CR 601.2f no life paid: both Swamps paid both symbols" (S.lifeOf S.alice resolved) (Just 20)
-    Spec.assertEqWith s "both symbols were asked" (phyrexianAnnouncements asked) [PhyrexianPayment.PaysMana, PhyrexianPayment.PaysMana]
-    Spec.assertEqWith s "and both Swamps tapped" (S.tappedCount S.alice resolved) 2
-  -- The INCREASE the other way round: bob's Kopala, Warden of Waves taxes the
-  -- only legal target, so Dismember costs {3}{B/P}{B/P} and three Swamps pay it
-  -- only with life for both symbols. Priced with no target it would cost
-  -- {1}{B/P}{B/P}, and the first symbol's mana route would be offered though no
-  -- legal aiming can pay it.
-  Spec.it s "CR 601.2c Dismember at a Merfolk under Kopala is priced with its target" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    kopala <- S.printingOf s registry "Kopala, Warden of Waves"
-    dismember <- S.printingOf s registry "Dismember"
-    let (_, withKopala) = S.addPermanent kopala S.bob (S.landsInPlay swamp 3)
-        (gs, dismemberId) = S.handOne dismember withKopala
-        (asked, resolved) = castAndResolve (announces PhyrexianPayment.PaysMana) gs dismemberId
-    Spec.assertEqWith s "CR 601.2f neither symbol was a choice: both were forced to life" (phyrexianAnnouncements asked) []
-    Spec.assertEqWith s "4 life paid them" (S.lifeOf S.alice resolved) (Just 16)
-    Spec.assertEqWith s "and three Swamps paid {3}" (S.tappedCount S.alice resolved) 3
-
--- Dismember ({1}{B/P}{B/P}) -- the first card in the pool with more than one
--- Phyrexian mana symbol, and so the first to exercise CR 601.2b's "for each of
--- those symbols" at all. Everything Mutagenic Growth proves about ONE symbol it
--- proves once; what only two symbols can show is the LOOP: one prompt per symbol
--- in printed order, each asked knowing the answers before it, and an earlier
--- answer narrowing a later one's offer -- CR 601.2b's last sentence, "previously
--- made choices ... may restrict the player's options when making these choices."
-dismemberSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-dismemberSpec s registry = Spec.describe s "Dismember" $ do
-  -- Two Swamps: the first symbol is a real choice, and answering MANA leaves
-  -- {1}{B} to pay off two Swamps -- which the second symbol's mana route
-  -- would push to three. So the second symbol is forced to life and is not
-  -- asked. One prompt, not two, and that count is the assertion.
-  Spec.it s "CR 601.2b announcing mana for the first {B/P} forces the second to life" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    piker <- S.printingOf s registry "Goblin Piker"
-    dismember <- S.printingOf s registry "Dismember"
-    let (gs, dismemberId) = dismemberBoard swamp piker dismember 2
-        (asked, resolved) = castAndResolve (announces PhyrexianPayment.PaysMana) gs dismemberId
-    Spec.assertEqWith s "one symbol was a choice, the other was forced" (phyrexianAnnouncements asked) [PhyrexianPayment.PaysMana]
-    Spec.assertEqWith s "both Swamps paid {1}{B}" (S.tappedCount S.alice resolved) 2
-    Spec.assertEqWith s "and 2 life paid the second symbol" (S.lifeOf S.alice resolved) (Just 18)
-
-  -- The same board, the other answer: paying the first symbol with life keeps
-  -- both Swamps available, so the SECOND symbol is a real choice too and is
-  -- asked. Two prompts, and the answers are 2 life each.
-  Spec.it s "CR 601.2b announcing life for the first {B/P} leaves the second a real choice" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    piker <- S.printingOf s registry "Goblin Piker"
-    dismember <- S.printingOf s registry "Dismember"
-    let (gs, dismemberId) = dismemberBoard swamp piker dismember 2
-        (asked, resolved) = castAndResolve (announces PhyrexianPayment.PaysLife) gs dismemberId
-    Spec.assertEqWith
-      s
-      "both symbols were asked, in printed order"
-      (phyrexianAnnouncements asked)
-      [PhyrexianPayment.PaysLife, PhyrexianPayment.PaysLife]
-    Spec.assertEqWith s "one Swamp paid the {1}" (S.tappedCount S.alice resolved) 1
-    Spec.assertEqWith s "and 4 life paid both symbols" (S.lifeOf S.alice resolved) (Just 16)
-
-  -- One Swamp: neither symbol can be paid with mana, since the Swamp is
-  -- needed for the {1}. Nothing is asked at all, and CR 107.4f's example
-  -- arithmetic for two symbols -- 4 life -- is what comes out.
-  Spec.it s "CR 107.4f off one Swamp both symbols are forced to life, for 4" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    piker <- S.printingOf s registry "Goblin Piker"
-    dismember <- S.printingOf s registry "Dismember"
-    let (gs, dismemberId) = dismemberBoard swamp piker dismember 1
-        (asked, resolved) = castAndResolve (announces PhyrexianPayment.PaysMana) gs dismemberId
-    Spec.assertEqWith s "no choice existed either time" (phyrexianAnnouncements asked) []
-    Spec.assertEqWith s "the Swamp paid the {1}" (S.tappedCount S.alice resolved) 1
-    Spec.assertEqWith s "and 4 life paid both symbols" (S.lifeOf S.alice resolved) (Just 16)
-
-  -- The gameplay-level proof (design.md section 4): the whole card, cast and
-  -- resolved. A Goblin Piker is 2/1, so -5/-5 is -3/-4 and CR 704.5f's
-  -- state-based action puts it into its owner's graveyard.
-  Spec.it s "CR 107.4f whole card: Dismember kills a Goblin Piker for 4 life" $ do
-    swamp <- S.printingOf s registry "Swamp"
-    piker <- S.printingOf s registry "Goblin Piker"
-    dismember <- S.printingOf s registry "Dismember"
-    let (gs, dismemberId) = dismemberBoard swamp piker dismember 1
-        (_, resolved) = castAndResolve (announces PhyrexianPayment.PaysMana) gs dismemberId
-        pikerId = pikerOn resolved
-    Spec.assertEqWith s "-5/-5 applied" (Projection.powerOf pikerId resolved) (Just (-3))
-    Spec.assertEqWith s "toughness too" (Projection.toughnessOf pikerId resolved) (Just (-4))
-    let settled = S.settleSba resolved
-    Spec.assertBool s (not (Set.member pikerId (GameState.battlefield settled))) "CR 704.5f buried it"
-    Spec.assertEqWith s "and 4 life paid for it" (S.lifeOf S.alice settled) (Just 16)
-
--- Alice with `n` Swamps, a Goblin Piker for Dismember to target, and Dismember in
--- hand.
-dismemberBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Int ->
-  (GameState.GameState, ObjectId.ObjectId)
-dismemberBoard swamp piker dismember n =
-  let (_, withPiker) = S.addPermanent piker S.alice (S.landsInPlay swamp n)
-   in S.handOne dismember withPiker
 
 -- The one Goblin Piker on the battlefield. The Piker is added before the spell is
 -- cast and never moves, so this is a lookup and not a choice; a board with no
@@ -1303,127 +948,6 @@ phyrexianTollSpec s registry = Spec.describe s "SyntheticPhyrexianToll" $ do
     Spec.assertEqWith s "and 4 life paid the whole cost" (S.lifeOf S.alice resolved) (Just 1)
     Spec.assertEqWith s "the Toll resolved" (length (TurnRegisters.stack (GameState.turn resolved))) 0
 
--- Moltensteel Dragon ({4}{R/P}{R/P}, with "{R/P}: This creature gets +1/+0 until
--- end of turn") -- the first card in the pool with a Phyrexian mana symbol
--- OUTSIDE a spell's mana cost.
---
--- CR 602.2b: "The remainder of the process for activating an ability is identical
--- to the process for casting a spell listed in rules 601.2b-i", and CR 118.13a
--- names "the activation cost of an activated ability" in its own words -- so the
--- announcement happens at CR 601.2b's position for an activation too. Until this
--- card there was nothing in the pool for Parun.Engine.Activate's Cost.announce call to do.
-moltensteelSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-moltensteelSpec s registry = Spec.describe s "Moltensteel" $ do
-  -- The activation cost's symbol IS a choice off a Mountain, and answering
-  -- mana taps it. CR 118.13b/c are not what governs this -- the cost is an
-  -- activation cost, so CR 118.13a is, and the choice belongs at proposal
-  -- rather than at payment. Rule 118.13b announces at its own site
-  -- (Parun.Engine.Resolve.Effect.payGatePaidBy, the Shu Yun group above); rule
-  -- 118.13c's special action announces at its own
-  -- (Parun.FaceDownSpec's Dog Walker case).
-  Spec.it s "CR 118.13a/602.2b an activation cost's {R/P} is asked, and mana taps the Mountain" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    dragon <- S.printingOf s registry "Moltensteel Dragon"
-    let (dragonId, gs) = dragonBoard mountain dragon 1
-        (asked, activated) = activateAndResolve (announces PhyrexianPayment.PaysMana) gs dragonId (ManaSpec.theAbility dragon)
-    Spec.assertEqWith s "one symbol, one prompt" (phyrexianAnnouncements asked) [PhyrexianPayment.PaysMana]
-    Spec.assertEqWith s "the Mountain paid it" (S.tappedCount S.alice activated) 1
-    Spec.assertEqWith s "no life paid" (S.lifeOf S.alice activated) (Just 20)
-    Spec.assertEqWith s "+1/+0" (Projection.powerOf dragonId activated) (Just 5)
-    Spec.assertEqWith s "toughness unchanged" (Projection.toughnessOf dragonId activated) (Just 4)
-
-  -- The control, one answer different on the same board: 2 life instead, and
-  -- the Mountain is still up for something else.
-  Spec.it s "CR 118.13a the same activation's life route spares the Mountain" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    dragon <- S.printingOf s registry "Moltensteel Dragon"
-    let (dragonId, gs) = dragonBoard mountain dragon 1
-        (asked, activated) = activateAndResolve (announces PhyrexianPayment.PaysLife) gs dragonId (ManaSpec.theAbility dragon)
-    Spec.assertEqWith s "asked here too" (phyrexianAnnouncements asked) [PhyrexianPayment.PaysLife]
-    Spec.assertEqWith s "the Mountain is untouched" (S.tappedCount S.alice activated) 0
-    Spec.assertEqWith s "2 life paid it" (S.lifeOf S.alice activated) (Just 18)
-    Spec.assertEqWith s "+1/+0 all the same" (Projection.powerOf dragonId activated) (Just 5)
-
-  -- No red source: CR 107.4f's mana route cannot be completed, so there is
-  -- nothing to ask and the life route is taken. The activation still happens,
-  -- which is the half a payment-time reading would get right by accident.
-  Spec.it s "CR 118.13a with no red source the activation's life route is forced" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    dragon <- S.printingOf s registry "Moltensteel Dragon"
-    let (dragonId, gs) = dragonBoard mountain dragon 0
-        (asked, activated) = activateAndResolve (announces PhyrexianPayment.PaysMana) gs dragonId (ManaSpec.theAbility dragon)
-    Spec.assertEqWith s "no choice existed, so none was asked" (phyrexianAnnouncements asked) []
-    Spec.assertEqWith s "2 life paid it" (S.lifeOf S.alice activated) (Just 18)
-    Spec.assertEqWith s "+1/+0" (Projection.powerOf dragonId activated) (Just 5)
-
-  -- The gameplay-level proof, and the second board where two symbols in ONE
-  -- cost are both real choices: six Mountains pay {4}{R}{R} outright, so both
-  -- announcements are asked and neither costs life.
-  Spec.it s "CR 107.4f whole card: Moltensteel Dragon casts off six Mountains for no life" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    dragon <- S.printingOf s registry "Moltensteel Dragon"
-    let (gs, dragonId) = S.handOne dragon (S.landsInPlay mountain 6)
-        (asked, resolved) = castAndResolve (announces PhyrexianPayment.PaysMana) gs dragonId
-    Spec.assertEqWith
-      s
-      "both symbols were asked"
-      (phyrexianAnnouncements asked)
-      [PhyrexianPayment.PaysMana, PhyrexianPayment.PaysMana]
-    Spec.assertEqWith s "all six Mountains paid {4}{R}{R}" (S.tappedCount S.alice resolved) 6
-    Spec.assertEqWith s "and no life did" (S.lifeOf S.alice resolved) (Just 20)
-    Spec.assertEqWith s "a 4/4 arrived" (Projection.powerOf (dragonOn resolved) resolved) (Just 4)
-    Spec.assertEqWith s "CR 202.2d: red, from the Phyrexian symbols" (Projection.colorsOf (dragonOn resolved) resolved) (Set.singleton Color.Red)
-
-  -- Four Mountains cannot pay {4}{R}{R}, so both symbols are forced to life
-  -- and CR 107.4f's arithmetic for two symbols is 4 -- the same card, one
-  -- fewer land, and the whole announcement disappears.
-  Spec.it s "CR 107.4f whole card: off four Mountains both symbols are forced, for 4 life" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    dragon <- S.printingOf s registry "Moltensteel Dragon"
-    let (gs, dragonId) = S.handOne dragon (S.landsInPlay mountain 4)
-        (asked, resolved) = castAndResolve (announces PhyrexianPayment.PaysMana) gs dragonId
-    Spec.assertEqWith s "no choice existed either time" (phyrexianAnnouncements asked) []
-    Spec.assertEqWith s "all four Mountains paid the {4}" (S.tappedCount S.alice resolved) 4
-    Spec.assertEqWith s "and 4 life paid both symbols" (S.lifeOf S.alice resolved) (Just 16)
-    Spec.assertEqWith s "a 4/4 arrived all the same" (Projection.powerOf (dragonOn resolved) resolved) (Just 4)
-
--- Alice with a settled Moltensteel Dragon on the battlefield, `n` Mountains, and
--- priority -- which Activate.activateAbility needs and Setup.emptyGame leaves
--- unset.
-dragonBoard :: Printing.Printing -> Printing.Printing -> Int -> (ObjectId.ObjectId, GameState.GameState)
-dragonBoard mountain dragon n =
-  let (dragonId, gs) = S.addPermanent dragon S.alice (S.landsInPlay mountain n)
-   in ( dragonId,
-        gs
-          { GameState.turn =
-              (GameState.turn gs)
-                { TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
-
--- The one Moltensteel Dragon on the battlefield -- pikerOn's shape, for the card
--- a cast has just put there under a fresh CR 400.7 id.
-dragonOn :: GameState.GameState -> ObjectId.ObjectId
-dragonOn gs =
-  let isDragon oid = fmap Face.name (Game.faceOf oid gs) == Just (CardName.MkCardName $ Text.pack "Moltensteel Dragon")
-   in case filter isDragon (Set.toAscList (GameState.battlefield gs)) of
-        oid : _ -> oid
-        [] -> ObjectId.MkObjectId 0
-
--- Activate `ability` on `oid` under `answer` and resolve what it put on the
--- stack, returning the transcript alongside the final state -- castAndResolve for
--- an activation.
-activateAndResolve ::
-  (forall r. Prompt.Prompt r -> r) ->
-  GameState.GameState ->
-  ObjectId.ObjectId ->
-  ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) ->
-  ([Response.Response], GameState.GameState)
-activateAndResolve answer gs oid ability =
-  let ((_, activated), asked) = Replay.record answer gs (Activate.activateAbility S.alice oid ability)
-   in (asked, snd (S.runPureWith answer activated Stack.resolveTop))
-
 -- CR 107.4f's second half: "There are also ten hybrid Phyrexian mana symbols. A
 -- hybrid Phyrexian mana symbol represents a cost that can be paid with one mana
 -- of either of its component colors or by paying 2 life. A hybrid Phyrexian mana
@@ -1449,52 +973,6 @@ activateAndResolve answer gs oid ability =
 -- announced about this symbol, so the two rules are only observable together.
 tamiyoSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 tamiyoSpec s registry = Spec.describe s "Tamiyo, Compleated Sage" $ do
-  -- Off the card and off no board at all: CR 202.2d's colours and CR 202.3g's
-  -- mana value, both of which a single-colour Phyrexian constructor could not
-  -- have said.
-  Spec.it s "CR 107.4f/202.2d a hybrid Phyrexian symbol is BOTH of its colours" $ do
-    tamiyo <- S.printingOf s registry "Tamiyo, Compleated Sage"
-    let (oid, gs) = S.addPermanent tamiyo S.alice (Setup.emptyGame S.bothPlayers)
-    Spec.assertEqWith
-      s
-      "green AND blue, not one or the other"
-      (Projection.colorsOf oid gs)
-      (Set.fromList [Color.Green, Color.Blue])
-    Spec.assertEqWith s "CR 202.3g: the symbol contributes 1, so {2}{G}{G/U/P}{U} is 5" (sum (fmap Quantity.manaValueOf (Game.manaCostFacesOf oid gs))) 5
-
-  -- The gameplay-level pair, one board and two answers. Five lands pay the whole
-  -- cost, so BOTH routes are live and the prompt is a real question; the answer
-  -- moves three things at once -- the life total, how many lands were needed,
-  -- and rule 702.150a's loyalty.
-  Spec.it s "CR 107.4f/702.150a the mana route costs a fifth land and leaves loyalty at 5" $ do
-    forest <- S.printingOf s registry "Forest"
-    island <- S.printingOf s registry "Island"
-    tamiyo <- S.printingOf s registry "Tamiyo, Compleated Sage"
-    let (gs, tamiyoId) = S.handOne tamiyo (mixedLands forest island 3 2)
-        (asked, resolved) = castAndResolve (announcesBoth PhyrexianPayment.PaysMana greenMana) gs tamiyoId
-    Spec.assertEqWith s "CR 702.150a: no life was paid, so she enters with her printed 5" (S.counterOf CounterKind.Loyalty (tamiyoOn resolved) resolved) 5
-    Spec.assertEqWith s "the engine asked which way rather than deciding" (phyrexianAnnouncements asked) [PhyrexianPayment.PaysMana]
-    Spec.assertEqWith s "and asked which half, both being payable here" (halfAnnouncements asked) [greenMana]
-    Spec.assertEqWith s "all five lands paid {2}{G}{G}{U}" (S.tappedCount S.alice resolved) 5
-    Spec.assertEqWith s "and no life did" (S.lifeOf S.alice resolved) (Just 20)
-    Spec.assertEqWith s "she resolved" (length (TurnRegisters.stack (GameState.turn resolved))) 0
-
-  -- The same board, one answer different. This is the case rule 702.150a exists
-  -- for, and the loyalty assertion is the one that can DIFFER: an engine that
-  -- forgot the keyword, or forgot which way the symbol was paid, leaves 5 here.
-  Spec.it s "CR 107.4f/702.150a the life route spares a land and takes two loyalty counters" $ do
-    forest <- S.printingOf s registry "Forest"
-    island <- S.printingOf s registry "Island"
-    tamiyo <- S.printingOf s registry "Tamiyo, Compleated Sage"
-    let (gs, tamiyoId) = S.handOne tamiyo (mixedLands forest island 3 2)
-        (asked, resolved) = castAndResolve (announcesBoth PhyrexianPayment.PaysLife greenMana) gs tamiyoId
-    Spec.assertEqWith s "CR 702.150a: 5 minus two for the one symbol life paid for" (S.counterOf CounterKind.Loyalty (tamiyoOn resolved) resolved) 3
-    Spec.assertEqWith s "the engine asked here too" (phyrexianAnnouncements asked) [PhyrexianPayment.PaysLife]
-    Spec.assertEqWith s "and never asked which half, life naming no colour" (halfAnnouncements asked) []
-    Spec.assertEqWith s "four lands paid {2}{G}{U}, the fifth is up" (S.tappedCount S.alice resolved) 4
-    Spec.assertEqWith s "and CR 107.4f's 2 life paid the symbol" (S.lifeOf S.alice resolved) (Just 18)
-    Spec.assertEqWith s "she resolved all the same" (length (TurnRegisters.stack (GameState.turn resolved))) 0
-
   -- The blue half, on the board that admits it: two Islands pay the {U} and the
   -- symbol, and the three Forests cover {G} and the {2}. Same total, other
   -- colour -- which is what makes the half a choice rather than a label.
@@ -2058,10 +1536,7 @@ spec s registry = Spec.describe s "Parun.Engine.Mana" $ do
   hybridSpec s registry
   monocoloredHybridSpec s registry
   phyrexianSpec s registry
-  totalCostSpec s registry
-  dismemberSpec s registry
   phyrexianTollSpec s registry
-  moltensteelSpec s registry
   tamiyoSpec s registry
   sigilSpec s registry
   snowSpec s registry
