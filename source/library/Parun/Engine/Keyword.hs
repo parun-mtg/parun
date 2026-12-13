@@ -4843,7 +4843,7 @@ mintedStaticAbilitiesOf =
 --
 -- Blitz asks of its OWN instance, CR 702.152b's "each one refers only to
 -- payments made for that blitz ability", so of two blitz abilities only the one
--- paid grants haste and the draw (Parun.PlanechaseSpec's "CR 400.7b" group,
+-- paid grants haste and the draw (data/scenarios/planechase/cr-702-152b-sabin-under-the-caldaia-*,
 -- Sabin under The Caldaia). Dash asks of its family: rule 702.109 states no such
 -- partition, and a second haste is redundant whichever instance grants it.
 --
