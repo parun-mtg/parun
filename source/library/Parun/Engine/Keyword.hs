@@ -9539,7 +9539,7 @@ championLeaves =
   let effect =
         Effect.MoveToZone
           ( MoveToZone.MkMoveToZone
-              (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing))
+              (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing False))
               Zone.Battlefield
               championRiders {EntryRiders.under = EntryController.Owner}
               Nothing
