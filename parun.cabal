@@ -2569,7 +2569,6 @@ library
     Parun.Legality
     Parun.LegalitySpec
     Parun.LibraryOrderSpec
-    Parun.LifeReplacementSpec
     Parun.LifeTriggerSpec
     Parun.LimitSpec
     Parun.ManaSourceSpec

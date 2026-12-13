@@ -1,0 +1,65 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Celestine, the Living Saint",
+            "label": "cel",
+            "ready": true
+          },
+          {
+            "card": "Boon Reflection",
+            "ready": true
+          },
+          {
+            "card": "Sanguine Bond",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "DeclareAttackers"
+  },
+  "description": "CR 120.3f lifelink's gain is a life gain event like any other: Boon Reflection doubles Celestine's 3 to 6 and Sanguine Bond drains the settled 6",
+  "note": "bob attacks alice with Celestine (3/4 lifelink) under Boon Reflection and Sanguine Bond: bob 20+6, alice 20-3-6.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$cel"
+        ]
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 26,
+          "player": "bob"
+        }
+      },
+      "player": "bob",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 11,
+          "player": "alice"
+        }
+      },
+      "player": "bob",
+      "step": "PostcombatMain",
+      "turn": 1
+    }
+  ]
+}

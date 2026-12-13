@@ -594,7 +594,7 @@ aimAtBobChoosing src p = case p of
   _ -> S.identityAnswer p
 
 -- Spend a contested countdown on the batch's hits in `wanted` order, by
--- RECIPIENT, deflectionCombat's shape.
+-- RECIPIENT.
 orderedBy :: [Recipient.Recipient] -> Prompt.Prompt r -> r
 orderedBy wanted p = case p of
   Prompt.AllocateDamage _ _ events share ->
