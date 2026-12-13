@@ -69,19 +69,25 @@ spec s = Spec.describe s "Parun.Codec.ChosenQuality" $ do
     Common.assertCodec
       s
       ChosenQuality.codec
-      (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.PlaneswalkerType Nothing)
+      (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.PlaneswalkerType [] Nothing)
       " {\"type\":\"Subtype\",\"value\":{\"family\":\"PlaneswalkerType\"}} "
   Spec.it s "Subtype among a printed list (Eclipsed Realms)" $
     Common.assertCodec
       s
       ChosenQuality.codec
-      (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType (Just (Subtype.Elf :| [Subtype.Goblin])))
+      (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType [] (Just (Subtype.Elf :| [Subtype.Goblin])))
       " {\"type\":\"Subtype\",\"value\":{\"among\":[\"Elf\",\"Goblin\"],\"family\":\"CreatureType\"}} "
+  Spec.it s "Subtype other than the listed ones (Imagecrafter)" $
+    Common.assertCodec
+      s
+      ChosenQuality.codec
+      (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType [Subtype.Wall] Nothing)
+      " {\"type\":\"Subtype\",\"value\":{\"except\":[\"Wall\"],\"family\":\"CreatureType\"}} "
   Spec.it s "Subtype second and distinct (Illusionary Terrain)" $
     Common.assertCodec
       s
       ChosenQuality.codec
-      (ChosenQuality.Subtype ChoiceOrdinal.Second ChoiceDistinct.Distinct SubtypeFamily.BasicLandType Nothing)
+      (ChosenQuality.Subtype ChoiceOrdinal.Second ChoiceDistinct.Distinct SubtypeFamily.BasicLandType [] Nothing)
       " {\"type\":\"Subtype\",\"value\":{\"distinct\":\"Distinct\",\"family\":\"BasicLandType\",\"ordinal\":\"Second\"}} "
   Spec.it s "CardType (Umori, the Collector)" $
     Common.assertCodec

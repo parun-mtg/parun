@@ -2745,7 +2745,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType Nothing) False False (QualityChooser.EachPlayer ChoiceDistinct.MayRepeat)))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType [] Nothing) False False (QualityChooser.EachPlayer ChoiceDistinct.MayRepeat)))
       " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":\"MayRepeat\"},\"quality\":{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\"}}}} "
   Spec.it s "ChooseQuality refuses each player choosing a second subtype" $
     Spec.assertBool

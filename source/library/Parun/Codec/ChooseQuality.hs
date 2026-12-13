@@ -28,7 +28,7 @@ codec =
         (QualityChooser.Type.Player _, _) -> Right choice
         (QualityChooser.Type.EachPlayer _, ChosenQuality.Type.Word _)
           | not (ChooseQuality.secret choice) -> Right choice
-        (QualityChooser.Type.EachPlayer ChoiceDistinct.MayRepeat, ChosenQuality.Type.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat _ _)
+        (QualityChooser.Type.EachPlayer ChoiceDistinct.MayRepeat, ChosenQuality.Type.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat _ _ _)
           | not (ChooseQuality.secret choice) -> Right choice
         (QualityChooser.Type.EachPlayer ChoiceDistinct.MayRepeat, ChosenQuality.Type.Number _ _ CardSelection.ByChoice)
           | ChooseQuality.secret choice -> Right choice

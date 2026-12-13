@@ -25,8 +25,8 @@ import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 data ChosenQuality
   = -- | CR 105.4 / 105.2c: between least and most different colours, the chooser picking how many, or colorless where offered, written to Object.chosenColors and Object.chosenColorless (Painter's Servant, Scuttlemutt, Angelic Intervention).
     Colors ChooseBetween.ChooseBetween ColorlessOption.ColorlessOption
-  | -- | CR 205.3: one subtype of the family, of the listed ones where the card lists them, other than the earlier choices' where Distinct, written to Object.chosenSubtype at the ordinal, replacing it and every later one (Convincing Mirage, Illusionary Terrain, Vision Charm).
-    Subtype ChoiceOrdinal.ChoiceOrdinal ChoiceDistinct.ChoiceDistinct SubtypeFamily.SubtypeFamily (Maybe (NonEmpty.NonEmpty Subtype.Subtype))
+  | -- | CR 205.3: one subtype of the family other than the first list's, of the second's where the card lists them, other than the earlier choices' where Distinct, written to Object.chosenSubtype at the ordinal, replacing it and every later one (Convincing Mirage, Illusionary Terrain, Vision Charm, Imagecrafter).
+    Subtype ChoiceOrdinal.ChoiceOrdinal ChoiceDistinct.ChoiceDistinct SubtypeFamily.SubtypeFamily [Subtype.Subtype] (Maybe (NonEmpty.NonEmpty Subtype.Subtype))
   | -- | CR 205.2a: one card type other than the first list's, of the second's where the card lists them, other than the earlier choices' where Distinct, written to Object.chosenCardType at the ordinal, replacing it and every later one (Umori, the Collector; Season of Gathering; Rite of Ruin).
     CardType ChoiceOrdinal.ChoiceOrdinal ChoiceDistinct.ChoiceDistinct [CardType.CardType] (Maybe (NonEmpty.NonEmpty CardType.CardType))
   | -- | CR 607.2d: one number from the least through the most, unbounded above where Nothing, by the chooser or at random, replacing the last, written to Object.chosenNumber (Shapeshifter; Fluros of Myra's Marvels; Haktos the Unscarred).

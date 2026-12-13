@@ -201,13 +201,13 @@ chooseQuality quality chooser reader acquisition oid = case quality of
         )
           <> (Monad.guard (Maybe.isJust colorless) *> [AnnouncedChoice.MkColorless])
       )
-  ChosenQuality.Subtype ordinal distinct family among -> do
+  ChosenQuality.Subtype ordinal distinct family except among -> do
     gs <- State.get
     let earlier = ChoiceOrdinal.before ordinal (Game.choiceWithLastKnown Chosen.Subtype acquisition oid gs)
         -- docs/decisions/illusionary-terrains-two-basic-land-types-differ.md.
         excluded = case distinct of
-          ChoiceDistinct.MayRepeat -> []
-          ChoiceDistinct.Distinct -> earlier
+          ChoiceDistinct.MayRepeat -> except
+          ChoiceDistinct.Distinct -> except <> earlier
     picked <- case among of
       Nothing
         | null excluded -> Just <$> Game.choose (Prompt.ChooseSubtype (Decide.deciderFor chooser gs) chooser oid family Nothing)

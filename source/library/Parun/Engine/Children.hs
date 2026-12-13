@@ -2727,13 +2727,13 @@ qualityChooserChildren onSeat chooser = case chooser of
   QualityChooser.Player ref -> QualityChooser.Player <$> onSeat ref
   QualityChooser.EachPlayer distinct -> pure (QualityChooser.EachPlayer distinct)
 
--- | The subtypes a choice of a quality lists (CR 205.3) and the Filter a
+-- | The subtypes a choice of a quality lists or excludes (CR 205.3) and the Filter a
 -- choice of an exiled card states: its children, as a colour, a card type, a
 -- number and a CR 614.12c anchor word hold none.
 chosenQualityChildren :: (Applicative f) => (Subtype.Subtype -> f Subtype.Subtype) -> (Filter.Filter Keyword.Keyword -> f (Filter.Filter Keyword.Keyword)) -> ChosenQuality.ChosenQuality -> f ChosenQuality.ChosenQuality
 chosenQualityChildren onListed onCards quality = case quality of
   ChosenQuality.Colors _ _ -> pure quality
-  ChosenQuality.Subtype ordinal distinct family among -> ChosenQuality.Subtype ordinal distinct family <$> traverse (traverse onListed) among
+  ChosenQuality.Subtype ordinal distinct family except among -> ChosenQuality.Subtype ordinal distinct family <$> traverse onListed except <*> traverse (traverse onListed) among
   ChosenQuality.CardType {} -> pure quality
   ChosenQuality.Number {} -> pure quality
   ChosenQuality.Parity -> pure quality
