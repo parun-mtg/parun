@@ -1,0 +1,141 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "forest1"
+          },
+          {
+            "card": "Forest",
+            "label": "forest2"
+          },
+          {
+            "card": "Forest",
+            "label": "forest3"
+          },
+          {
+            "card": "Forest",
+            "label": "forest4"
+          },
+          {
+            "card": "Forest",
+            "label": "forest5"
+          },
+          {
+            "card": "Forest",
+            "label": "forest6"
+          },
+          {
+            "card": "Deadbridge Goliath",
+            "label": "twin",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Deadbridge Goliath",
+            "label": "gy"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PostcombatMain"
+  },
+  "description": "CR 113.6m / 602.5d scavenge is offered from a graveyard, not from the battlefield, and not at instant speed",
+  "note": "The twin on the battlefield has the same keyword and the same six Forests would pay for it; the end-step check differs from the offering one only in the step.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Activate $gy",
+            "ActivateManaAbility $forest1",
+            "ActivateManaAbility $forest2",
+            "ActivateManaAbility $forest3",
+            "ActivateManaAbility $forest4",
+            "ActivateManaAbility $forest5",
+            "ActivateManaAbility $forest6"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $forest1",
+            "ActivateManaAbility $forest2",
+            "ActivateManaAbility $forest3",
+            "ActivateManaAbility $forest4",
+            "ActivateManaAbility $forest5",
+            "ActivateManaAbility $forest6"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    }
+  ]
+}

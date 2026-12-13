@@ -2640,7 +2640,7 @@ activationCostAdjustmentsGiven effects pid targets stamp named kind loyalty srcI
       -- the rule's and not an effect's, so it is asked of the ability's stamp
       -- rather than gathered off a row. Read off the projection, so a copy
       -- reduces by the mana cost it copied (CR 707.2); CR 107.3g's {X} is 0.
-      -- Parun.ActivateSpec's "Power-up (CR 702.193)" group proves it.
+      -- data/scenarios/activate/cr-702-193a-whole-card-hulk-powers-up-once-for-3-and-is-refused-the-second-time.json proves it.
       ruleReduction
         | any Keyword.reducesByManaCostOnEntry stamp && matchesObjectFrom (liveSource (Just srcId)) (Filter.Type.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}) srcId gs =
             fmap (\manaCost -> AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost (filter (/= ManaSymbol.Variable) (ManaCost.unwrap manaCost))) 0 Nothing) (Maybe.maybeToList (PC.manaCost (Projection.project srcId gs)))
