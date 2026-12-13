@@ -2103,11 +2103,14 @@ effectReplacements =
 -- plus its rooms -- the list that lint spells out inline, hoisted because the
 -- either-or lint below needs the same one and a second copy would drift.
 faceModals :: Face.Face Card.Type.Card -> [Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
-faceModals card =
+faceModals card = faceOwnModals card <> fmap TriggeredAbility.modal (delayedDeclarations card)
+
+-- faceModals without the delayed abilities.
+faceOwnModals :: Face.Face Card.Type.Card -> [Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
+faceOwnModals card =
   Face.spell card
     : fmap ActivatedAbility.modal (Face.activatedAbilities card)
       <> fmap TriggeredAbility.modal (Face.triggeredAbilities card)
-      <> fmap TriggeredAbility.modal (delayedDeclarations card)
       <> fmap DungeonRoom.ability (Foldable.toList (Face.rooms card))
 
 -- Does a face whose Oracle text says "Adapt" gate a +1/+1 counter put on its
@@ -2222,36 +2225,71 @@ cardLimitDangles face =
    in any dangles (Face.triggeredAbilities face)
 
 -- CR 601.2d / 608.2d: does a divided slot go unread, or a Quantity.Share read
--- anything but its own slot's members? A division -- of a target slot, or the
--- one an Effect.Divide binds -- is read as the part a DealDamage clause deals,
--- a PreventNextDamage shield prevents or a PutCounters places, for the divided
--- slot's own members,
--- `{ref: InSlot s, quantity: Share s}`; a divided slot nothing
--- reads that way does nothing, and a Share anywhere else answers Nothing --
+-- anything but a division's own slot's members? A division -- of a target
+-- slot, the one an Effect.Divide binds, or each recipient's count a
+-- PutCounters slot binds -- is read as the part a DealDamage clause deals, a
+-- PreventNextDamage shield prevents, a PutCounters places or a RemoveCounters
+-- takes, for the slot's own members, `{ref: InSlot s, quantity: Share s}`. A
+-- delayed ability reads its arming mode's divisions too (CR 603.7c), Shambling
+-- Swarm's end-step removal its dies trigger's `put`. A divided target or Divide
+-- slot nothing reads does nothing, and a Share anywhere else answers Nothing --
 -- silently, which is why this is a lint.
 cardDivisionsDangle :: Face.Face Card.Type.Card -> Bool
-cardDivisionsDangle = any (any modeDivisionDangles . Modal.modes) . faceModals
+cardDivisionsDangle face =
+  let declared = Face.delayedAbilities face
+      armedBy mode = do
+        Effect.ArmDelayedTrigger arm <- Foldable.toList (Mode.allEffects mode)
+        Maybe.maybeToList (Foldable.asum [Game.carriedDelayedAbility arm, Map.lookup (ArmDelayedTrigger.name arm) declared])
+      modesOf = Foldable.toList . Modal.modes . TriggeredAbility.modal
+      -- Left: whether a mode dangles given the divisions it inherits. Right: a
+      -- delayed ability one of its arms reaches, whose modes inherit the arming
+      -- mode's; `seen` stops an ability that arms itself.
+      visits seen inherited mode =
+        Left (modeDivisionDangles inherited mode) : do
+          ability <- filter (\x -> notElem x seen) (armedBy mode)
+          Right ability : (modesOf ability >>= visits (ability : seen) (inherited <> modeDivisionSources mode))
+      reached = faceOwnModals face >>= Foldable.toList . Modal.modes >>= visits [] Set.empty
+      -- A delayed ability no mode's own arm reaches (one a grant carries)
+      -- inherits nothing.
+      unreached = filter (\x -> notElem x (Either.rights reached)) (delayedDeclarations face)
+   in or (Either.lefts reached) || any (any (modeDivisionDangles Set.empty) . modesOf) unreached
 
--- One mode's half of that lint.
-modeDivisionDangles :: Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
-modeDivisionDangles mode =
+-- The slots one mode binds a division to: its divided target slots, its
+-- Effect.Divide slots and its PutCounters slots.
+modeDivisionSources :: Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName
+modeDivisionSources mode =
+  Map.keysSet (Map.filter (Maybe.isJust . TargetSlot.divided) (Mode.targetSlots mode))
+    <> Set.fromList
+      ( do
+          effect <- Foldable.toList (Mode.allEffects mode)
+          case effect of
+            Effect.Divide divide -> [Divide.slot divide]
+            Effect.PutCounters put -> Maybe.maybeToList (PutCounters.slot put)
+            _ -> []
+      )
+
+-- One mode's half of that lint, given the divisions it inherits. A PutCounters
+-- slot need not be read as a Share: Guinan, Ancient Advisor reads its total.
+modeDivisionDangles :: Set.Set SlotName.SlotName -> Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+modeDivisionDangles inherited mode =
   let divided =
         Map.keysSet (Map.filter (Maybe.isJust . TargetSlot.divided) (Mode.targetSlots mode))
           <> Set.fromList
             ( do
-                clause <- Foldable.toList (Mode.clauses mode)
-                Effect.Divide divide <- Foldable.toList (Clause.effects clause)
+                Effect.Divide divide <- Foldable.toList (Mode.allEffects mode)
                 pure (Divide.slot divide)
             )
+      sources = inherited <> modeDivisionSources mode
       -- Each (ref, amount) pair whose amount is read per recipient: a damage
-      -- clause, a named prevention shield (CR 615.7) and a counter placement.
+      -- clause, a named prevention shield (CR 615.7) and a counter placement
+      -- or removal.
       amounts = do
-        clause <- Foldable.toList (Mode.clauses mode)
-        effect <- Foldable.toList (Clause.effects clause)
+        effect <- Foldable.toList (Mode.allEffects mode)
         case effect of
           Effect.DealDamage dealt -> fmap (\part -> (Just (DamagePart.ref part), DamagePart.quantity part)) (Foldable.toList (DealDamage.parts dealt))
           Effect.PreventNextDamage shield -> [(PreventNextDamage.ref shield, PreventNextDamage.quantity shield)]
           Effect.PutCounters put -> [(Just (PutCounters.ref put), PutCounters.quantity put)]
+          Effect.RemoveCounters remove -> [(Just (RemoveCounters.ref remove), RemoveCounters.quantity remove)]
           _ -> []
       sharing = do
         (Just ref, Quantity.Type.Share slot) <- amounts
@@ -2263,7 +2301,7 @@ modeDivisionDangles mode =
               Monad.guard (slot == named)
               pure slot
           )
-      offends (slot, ref) = ref /= ObjectRef.InSlot slot || not (Set.member slot divided)
+      offends (slot, ref) = ref /= ObjectRef.InSlot slot || not (Set.member slot sources)
    in any offends sharing || not (Set.isSubsetOf divided reads_)
 
 -- Unprinted: a targeted Proliferate offering another-or-one-fewer
@@ -7536,6 +7574,31 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardDivisionsDangle face)) "Forked Lightning reads its division, and is accepted"
     Spec.assertBool s (cardDivisionsDangle (rewrite undivided)) "a part read off an undivided slot is rejected"
     Spec.assertBool s (cardDivisionsDangle (rewrite unread)) "a division nothing reads is rejected"
+  -- And through a delayed ability, against Shambling Swarm misauthored on
+  -- purpose: its removal reads the division its dies trigger's PutCounters
+  -- slot binds.
+  Spec.it s "the lint itself follows a counter placement's division into the delayed removal it arms" $ do
+    swarm <- S.printingOf s registry "Shambling Swarm"
+    let face = S.combinedFace swarm
+        overEffects f mode = mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = fmap f (Clause.effects clause)}) (Mode.clauses mode)}
+        overModes f modal = modal {Modal.modes = fmap f (Modal.modes modal)}
+        rewrite f = face {Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.modal = overModes (overEffects f) (TriggeredAbility.modal ability)}) (Face.triggeredAbilities face)}
+        unslotted effect = case effect of
+          Effect.PutCounters put -> Effect.PutCounters put {PutCounters.slot = Nothing}
+          _ -> effect
+        pot = SlotName.MkSlotName (Text.pack "pot")
+        misspelled effect = case effect of
+          Effect.RemoveCounters remove -> Effect.RemoveCounters remove {RemoveCounters.quantity = Quantity.Type.Share pot, RemoveCounters.ref = ObjectRef.InSlot pot}
+          _ -> effect
+        misread effect = case effect of
+          Effect.ArmDelayedTrigger arm -> Effect.ArmDelayedTrigger arm {ArmDelayedTrigger.ability = fmap rearmed (ArmDelayedTrigger.ability arm)}
+          _ -> effect
+        rearmed granted = case granted of
+          GrantedAbility.Triggered ability -> GrantedAbility.Triggered ability {TriggeredAbility.modal = overModes (overEffects misspelled) (TriggeredAbility.modal ability)}
+          _ -> granted
+    Spec.assertBool s (not (cardDivisionsDangle face)) "Shambling Swarm reads the division its placement binds, and is accepted"
+    Spec.assertBool s (cardDivisionsDangle (rewrite misread)) "a removal reading a slot nothing divides is rejected"
+    Spec.assertBool s (cardDivisionsDangle (rewrite unslotted)) "a removal whose arming placement binds no slot is rejected"
   -- Dramatist's Puppet's and Clockspinning's another-or-one-fewer is offered
   -- among a PERMANENT's counters only.
   Spec.it s "no card's another-or-one-fewer proliferate slot admits a player" $ do
