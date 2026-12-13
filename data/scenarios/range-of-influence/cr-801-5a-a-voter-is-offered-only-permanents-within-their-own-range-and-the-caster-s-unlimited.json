@@ -1,12 +1,8 @@
 {
-  "description": "CR 801.5a a voter is offered only permanents within their own range and the caster's",
-  "note": "Alice's Council's Judgment (each player votes for a nonland permanent alice doesn't control; exile each with the most votes) over bob's Goblin Piker, dave's Typhoid Rats and carol's Wall of Stone. The control at an unlimited range: bob, carol and dave vote for the Rats, which is exiled instead.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Plains",
@@ -37,10 +33,10 @@
           {
             "card": "Plains"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Goblin Piker",
@@ -57,10 +53,10 @@
           {
             "card": "Plains"
           }
-        ]
+        ],
+        "name": "bob"
       },
       {
-        "name": "carol",
         "battlefield": [
           {
             "card": "Wall of Stone",
@@ -77,10 +73,10 @@
           {
             "card": "Plains"
           }
-        ]
+        ],
+        "name": "carol"
       },
       {
-        "name": "dave",
         "battlefield": [
           {
             "card": "Typhoid Rats",
@@ -97,114 +93,118 @@
           {
             "card": "Plains"
           }
-        ]
+        ],
+        "name": "dave"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 801.5a a voter is offered only permanents within their own range and the caster's",
+  "note": "Alice's Council's Judgment (each player votes for a nonland permanent alice doesn't control; exile each with the most votes) over bob's Goblin Piker, dave's Typhoid Rats and carol's Wall of Stone. The control at an unlimited range: bob, carol and dave vote for the Rats, which is exiled instead.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseVote",
           "with": "$piker"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
-      "do": {
-        "Answer": {
-          "prompt": "ChooseVote",
-          "with": "$rats"
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "carol",
-      "do": {
-        "Answer": {
-          "prompt": "ChooseVote",
-          "with": "$rats"
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "dave",
-      "do": {
-        "Answer": {
-          "prompt": "ChooseVote",
-          "with": "$rats"
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseVote",
+          "with": "$rats"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseVote",
+          "with": "$rats"
+        }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseVote",
+          "with": "$rats"
+        }
+      },
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "do": {
         "Cast": {
-          "object": "$cj",
           "mana": [
             "$p1",
             "$p2",
             "$p3"
-          ]
+          ],
+          "object": "$cj"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "dave",
-          "zone": "Exile",
           "card": "Typhoid Rats",
-          "count": 1
+          "count": 1,
+          "player": "dave",
+          "zone": "Exile"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Battlefield",
           "card": "Goblin Piker",
-          "count": 1
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "carol",
-          "zone": "Battlefield",
           "card": "Wall of Stone",
-          "count": 1
+          "count": 1,
+          "player": "carol",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

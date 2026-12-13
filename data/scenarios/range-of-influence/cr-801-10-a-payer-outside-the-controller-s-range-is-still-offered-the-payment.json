@@ -1,13 +1,8 @@
 {
-  "description": "CR 801.10 a payer outside the controller's range is still offered the payment (CR 118.12)",
-  "note": "Alice's Cut the Tethers over Accursed Spirit, owned by carol and controlled by bob. The Spirit is in alice's range by its controller (CR 801.2d) and its owner carol is not; carol, with three Plains, is asked as its owner though outside the range (CR 801.10 cuts whom an effect affects, not who decides) and pays {3} (CR 118.12a), so the Spirit stays under bob. Range 1.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "range": 1,
         "battlefield": [
           {
             "card": "Island",
@@ -42,11 +37,11 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice",
+        "range": 1
       },
       {
-        "name": "bob",
-        "range": 1,
         "library": [
           {
             "card": "Island"
@@ -57,16 +52,16 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob",
+        "range": 1
       },
       {
-        "name": "carol",
-        "range": 1,
         "battlefield": [
           {
             "card": "Accursed Spirit",
-            "label": "spirit",
-            "controller": "bob"
+            "controller": "bob",
+            "label": "spirit"
           },
           {
             "card": "Plains",
@@ -91,11 +86,11 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "carol",
+        "range": 1
       },
       {
-        "name": "dave",
-        "range": 1,
         "library": [
           {
             "card": "Island"
@@ -106,37 +101,39 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "dave",
+        "range": 1
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 801.10 a payer outside the controller's range is still offered the payment (CR 118.12)",
+  "note": "Alice's Cut the Tethers over Accursed Spirit, owned by carol and controlled by bob. The Spirit is in alice's range by its controller (CR 801.2d) and its owner carol is not; carol, with three Plains, is asked as its owner though outside the range (CR 801.10 cuts whom an effect affects, not who decides) and pays {3} (CR 118.12a), so the Spirit stays under bob. Range 1.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$ct",
           "mana": [
             "$i1",
             "$i2",
             "$i3",
             "$i4"
-          ]
+          ],
+          "object": "$ct"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
-      "player": "carol",
+      "turn": 1
+    },
+    {
       "do": {
         "ChooseToPay": {
           "decision": "Pays",
@@ -146,33 +143,36 @@
             "$c3"
           ]
         }
-      }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
+          "card": "Accursed Spirit",
+          "count": 1,
           "player": "bob",
-          "zone": "Battlefield",
-          "card": "Accursed Spirit",
-          "count": 1
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "carol",
-          "zone": "Hand",
           "card": "Accursed Spirit",
-          "count": 0
+          "count": 0,
+          "player": "carol",
+          "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

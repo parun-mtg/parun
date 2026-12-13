@@ -1,13 +1,8 @@
 {
-  "description": "CR 801.5a a voter with no permanent in their own range casts no ballot (CR 101.3)",
-  "note": "Alice's Council's Judgment at range 1 with bob controlling only a Mountain and dave a Typhoid Rats and a Goblin Piker, outside bob's range. Bob has no permanent to vote for in his own range, so he casts no ballot (CR 101.3) and alice's vote and dave's tie: both are exiled. A voter falling back to a choice he could not make would break the tie.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "range": 1,
         "battlefield": [
           {
             "card": "Plains",
@@ -38,11 +33,11 @@
           {
             "card": "Plains"
           }
-        ]
+        ],
+        "name": "alice",
+        "range": 1
       },
       {
-        "name": "bob",
-        "range": 1,
         "battlefield": [
           {
             "card": "Mountain"
@@ -58,11 +53,11 @@
           {
             "card": "Plains"
           }
-        ]
+        ],
+        "name": "bob",
+        "range": 1
       },
       {
-        "name": "carol",
-        "range": 1,
         "library": [
           {
             "card": "Plains"
@@ -73,11 +68,11 @@
           {
             "card": "Plains"
           }
-        ]
+        ],
+        "name": "carol",
+        "range": 1
       },
       {
-        "name": "dave",
-        "range": 1,
         "battlefield": [
           {
             "card": "Typhoid Rats",
@@ -98,79 +93,84 @@
           {
             "card": "Plains"
           }
-        ]
+        ],
+        "name": "dave",
+        "range": 1
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 801.5a a voter with no permanent in their own range casts no ballot (CR 101.3)",
+  "note": "Alice's Council's Judgment at range 1 with bob controlling only a Mountain and dave a Typhoid Rats and a Goblin Piker, outside bob's range. Bob has no permanent to vote for in his own range, so he casts no ballot (CR 101.3) and alice's vote and dave's tie: both are exiled. A voter falling back to a choice he could not make would break the tie.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseVote",
           "with": "$piker"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "dave",
       "do": {
         "Answer": {
           "prompt": "ChooseVote",
           "with": "$rats"
         }
-      }
+      },
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$cj",
           "mana": [
             "$p1",
             "$p2",
             "$p3"
-          ]
+          ],
+          "object": "$cj"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "dave",
-          "zone": "Exile",
           "card": "Typhoid Rats",
-          "count": 1
+          "count": 1,
+          "player": "dave",
+          "zone": "Exile"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "dave",
-          "zone": "Exile",
           "card": "Goblin Piker",
-          "count": 1
+          "count": 1,
+          "player": "dave",
+          "zone": "Exile"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

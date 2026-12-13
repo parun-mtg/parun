@@ -1,12 +1,8 @@
 {
-  "description": "CR 801.10 a chosen player outside the controller's range is dealt no damage",
-  "note": "Five seats, so erin is two seats from bob and adjacent to alice. Alice casts Stuffy Doll and chooses erin as it enters; bob's Act of Treason takes the Doll, and his {T} has it deal 1 to itself, whose trigger -- bob's -- would deal that damage to the chosen player. The control at an unlimited range: erin takes the 1.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Mountain",
@@ -45,10 +41,10 @@
           {
             "card": "Mountain"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Mountain",
@@ -79,10 +75,10 @@
           {
             "card": "Mountain"
           }
-        ]
+        ],
+        "name": "bob"
       },
       {
-        "name": "carol",
         "library": [
           {
             "card": "Mountain"
@@ -93,10 +89,10 @@
           {
             "card": "Mountain"
           }
-        ]
+        ],
+        "name": "carol"
       },
       {
-        "name": "dave",
         "library": [
           {
             "card": "Mountain"
@@ -107,10 +103,10 @@
           {
             "card": "Mountain"
           }
-        ]
+        ],
+        "name": "dave"
       },
       {
-        "name": "erin",
         "library": [
           {
             "card": "Mountain"
@@ -121,121 +117,125 @@
           {
             "card": "Mountain"
           }
-        ]
+        ],
+        "name": "erin"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 801.10 a chosen player outside the controller's range is dealt no damage",
+  "note": "Five seats, so erin is two seats from bob and adjacent to alice. Alice casts Stuffy Doll and chooses erin as it enters; bob's Act of Treason takes the Doll, and his {T} has it deal 1 to itself, whose trigger -- bob's -- would deal that damage to the chosen player. The control at an unlimited range: erin takes the 1.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$doll",
           "mana": [
             "$m1",
             "$m2",
             "$m3",
             "$m4",
             "$m5"
-          ]
+          ],
+          "object": "$doll"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChoosePlayer",
           "with": "erin"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Cast": {
-          "object": "$aot",
           "mana": [
             "$b1",
             "$b2",
             "$b3"
-          ]
+          ],
+          "object": "$aot"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
-      "player": "bob",
       "check": {
         "View": {
-          "of": "Controller",
           "is": "bob",
-          "object": "Stuffy Doll"
+          "object": "Stuffy Doll",
+          "of": "Controller"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Activate": {
           "object": "Stuffy Doll"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
-      "player": "bob",
       "check": {
         "Damage": {
           "damage": 1,
           "object": "Stuffy Doll"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
-      "player": "bob",
       "check": {
         "Life": {
-          "player": "erin",
-          "life": 19
+          "life": 19,
+          "player": "erin"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
     }
   ]
 }

@@ -1,12 +1,8 @@
 {
-  "description": "CR 801.5a a voter is offered only players within their own range and the caster's",
-  "note": "Alice's Mob Verdict (each player secretly votes for another player; 2 damage per vote an opponent received, a card per vote for her). The control at an unlimited range: bob and dave vote for each other, carol votes too, each takes 4 (two votes) and alice draws none.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Mountain",
@@ -41,10 +37,10 @@
           {
             "card": "Mountain"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Mountain"
@@ -55,10 +51,10 @@
           {
             "card": "Mountain"
           }
-        ]
+        ],
+        "name": "bob"
       },
       {
-        "name": "carol",
         "library": [
           {
             "card": "Mountain"
@@ -69,10 +65,10 @@
           {
             "card": "Mountain"
           }
-        ]
+        ],
+        "name": "carol"
       },
       {
-        "name": "dave",
         "library": [
           {
             "card": "Mountain"
@@ -83,122 +79,126 @@
           {
             "card": "Mountain"
           }
-        ]
+        ],
+        "name": "dave"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 801.5a a voter is offered only players within their own range and the caster's",
+  "note": "Alice's Mob Verdict (each player secretly votes for another player; 2 damage per vote an opponent received, a card per vote for her). The control at an unlimited range: bob and dave vote for each other, carol votes too, each takes 4 (two votes) and alice draws none.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseVote",
           "with": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseVote",
+          "with": "dave"
+        }
+      },
       "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "ChooseVote",
           "with": "dave"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "carol",
-      "do": {
-        "Answer": {
-          "prompt": "ChooseVote",
-          "with": "dave"
-        }
-      }
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "dave",
       "do": {
         "Answer": {
           "prompt": "ChooseVote",
           "with": "bob"
         }
-      }
+      },
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$mv",
           "mana": [
             "$m1",
             "$m2",
             "$m3",
             "$m4"
-          ]
+          ],
+          "object": "$mv"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 16
+          "life": 16,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "dave",
-          "life": 16
+          "life": 16,
+          "player": "dave"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "carol",
-          "life": 20
+          "life": 20,
+          "player": "carol"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Hand",
           "card": "Mountain",
-          "count": 0
+          "count": 0,
+          "player": "alice",
+          "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }
