@@ -1,0 +1,29 @@
+{
+  "description": "CR 702.22j Butcher Orgg blocked by banding Benalish Hero: bob, not alice, is offered its division and divides its 6 between the Hero and himself",
+  "board": {
+    "active": "alice",
+    "step": "BeginningOfCombat",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [{ "card": "Butcher Orgg", "label": "orgg", "ready": true }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Benalish Hero", "label": "hero", "ready": true },
+          { "card": "Axebane Beast", "label": "beast", "ready": true }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$orgg"] } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "bob", "do": { "Block": { "$hero": ["$orgg"] } } },
+    { "turn": 1, "step": "CombatDamage", "player": "bob", "source": "$orgg", "do": { "ChooseOptional": "Exercises" } },
+    { "turn": 1, "step": "CombatDamage", "player": "bob", "source": "$orgg", "do": { "AssignDamage": { "$hero": 5, "$bob": 1 } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Life": { "player": "bob", "life": 19 } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Benalish Hero", "count": 1 } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Damage": { "object": "$beast", "damage": 0 } } }
+  ]
+}
