@@ -1,0 +1,87 @@
+{
+  "board": {
+    "active": "alice",
+    "monarch": "carol",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "m",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Firebolt",
+            "label": "fb"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Jared Carthalion, True Heir",
+            "label": "jared"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 604.2 the clause is asked of the ability's controller: carol is the monarch, so Jared takes the damage",
+  "final": [
+    {
+      "Damage": {
+        "damage": 2,
+        "object": "$jared"
+      }
+    },
+    {
+      "Counters": {
+        "count": 0,
+        "kind": {
+          "type": "PlusOnePlusOne"
+        },
+        "object": "$jared"
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "$jared",
+        "power": 3,
+        "toughness": 3
+      }
+    }
+  ],
+  "note": "The same board with carol holding the crown: bob is not Jared's monarch, so the ability does not apply and the Firebolt's 2 is marked with no counter.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$m"
+          ],
+          "object": "$fb",
+          "targets": [
+            "$jared"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
