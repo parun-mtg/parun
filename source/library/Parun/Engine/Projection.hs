@@ -121,6 +121,7 @@ import qualified Parun.Types.FullText as FullText
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -391,9 +392,9 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
             -- granter's pile among them (Mirror Golem).
             admitted group = Seq.filter (\v -> Filter.matches context v group)
             shared trait anchor = case (trait, anchor) of
-              (Trait.Color, Anchor.AnyObject AnchorPool.Permanents SelfInclusion.IncludesCandidate group) ->
+              (Trait.Color, Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate group) ->
                 Just (fmap Filter.Type.HasColor (Set.toList (foldMap Filter.colors (admitted group (Filter.battlefieldViews context)))))
-              (Trait.CardType among, Anchor.AnyObject AnchorPool.ExiledCards SelfInclusion.IncludesCandidate group) ->
+              (Trait.CardType among, Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.ExiledCards SelfInclusion.IncludesCandidate group) ->
                 Just (fmap Filter.Type.HasCardType (Set.toList (foldMap (Filter.cardTypesAmong among) (admitted group (Filter.exiledViews context)))))
               _ -> Nothing
             baked = Keyword.grantedBy src chosen (Game.currentChoice Chosen.Colorless src gs) (Game.currentChoice Chosen.Subtype src gs) (Game.currentChoice Chosen.CardType src gs) (Game.currentChoice Chosen.Number src gs) (View.controllerOf src gs) already shared k

@@ -73,6 +73,7 @@ import qualified Parun.Types.Expansion as Expansion
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword.Type
@@ -2665,7 +2666,12 @@ sharesAnchored trait anchor =
         -- False where nothing fills the pool's views. ExcludesCandidate drops the
         -- candidate's own view, "another permanent you control" of a battlefield
         -- candidate; the scenarios named for Yenna, Redtooth Regent prove it.
-        Anchor.AnyObject pool inclusion group ->
+        -- EachMember asks it of every admitted member instead, and is likewise
+        -- False over an empty group (Cryptic Gateway's "each creature tapped this
+        -- way", whose cost binds two); the scenarios named for it prove it.
+        --
+        -- Unprinted: EachMember at any pool but BoundAt, answered Nothing.
+        Anchor.AnyObject quantifier pool inclusion group ->
           let pooled context = case pool of
                 AnchorPool.Permanents -> battlefieldViews context
                 AnchorPool.ExiledCards -> exiledViews context
@@ -2673,7 +2679,13 @@ sharesAnchored trait anchor =
                 AnchorPool.LibraryTops -> libraryTopViews context
                 AnchorPool.SpellsCastThisTurn -> castViews context
                 AnchorPool.BoundAt slot -> Map.findWithDefault Seq.empty slot (slotViews context)
-              peerShares traitOf = Just (\context view -> any (\permanent -> eligible view permanent && matches context permanent group && meets (traitOf view) (traitOf permanent)) (pooled context))
+              sweep :: Maybe ((View -> Bool) -> Seq.Seq View -> Bool)
+              sweep = case (quantifier, pool) of
+                (GroupQuantifier.AnyMember, _) -> Just any
+                (GroupQuantifier.EachMember, AnchorPool.BoundAt _) -> Just (\holds members -> not (null members) && all holds members)
+                (GroupQuantifier.EachMember, _) -> Nothing
+              admitted context view = Seq.filter (\permanent -> eligible view permanent && matches context permanent group) (pooled context)
+              peerShares traitOf = fmap (\quantified context view -> quantified (meets (traitOf view) . traitOf) (admitted context view)) sweep
               eligible view permanent = case inclusion of
                 SelfInclusion.IncludesCandidate -> True
                 SelfInclusion.ExcludesCandidate -> case identity view of
@@ -4522,7 +4534,7 @@ readsSourceValues predicate = case predicate of
       Trait.ManaValue -> False
     Anchor.Bound _ _ -> False
     Anchor.Evaluated -> False
-    Anchor.AnyObject _ _ group -> readsSourceValues group
+    Anchor.AnyObject _ _ _ group -> readsSourceValues group
     Anchor.YourCommander -> False
     Anchor.Host -> False
     Anchor.Spliced _ -> False
@@ -4833,7 +4845,7 @@ comparedReads operand =
 -- The filter an anchor nests, for a traversal that descends into one.
 anchorFilter :: Anchor.Anchor nested -> Maybe nested
 anchorFilter anchor = case anchor of
-  Anchor.AnyObject _ _ group -> Just group
+  Anchor.AnyObject _ _ _ group -> Just group
   Anchor.Bound _ _ -> Nothing
   Anchor.Evaluated -> Nothing
   Anchor.Source -> Nothing

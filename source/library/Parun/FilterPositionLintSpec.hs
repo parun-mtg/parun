@@ -176,6 +176,7 @@ import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.HiddenZone as HiddenZone
@@ -1730,7 +1731,7 @@ pooledAtoms = decodedAtoms "Shares" pooledAtom
 
 pooledAtom :: Filter.Type.Filter Keyword.Keyword -> Bool
 pooledAtom atom = case atom of
-  Filter.Type.Shares trait (Anchor.AnyObject pool _ _) ->
+  Filter.Type.Shares trait (Anchor.AnyObject _ pool _ _) ->
     let framedPool = case pool of
           AnchorPool.Permanents -> True
           AnchorPool.GraveyardCards -> True
@@ -1831,14 +1832,14 @@ grantedPooled card = do
   Modification.GainKeyword (Keyword.Protection protection) <- NonEmpty.toList (StaticAbility.modifications ability)
   let quality = Protection.quality protection
   case quality of
-    Filter.Type.Shares Trait.Color (Anchor.AnyObject AnchorPool.Permanents SelfInclusion.IncludesCandidate _) -> pure quality
-    Filter.Type.Shares (Trait.CardType _) (Anchor.AnyObject AnchorPool.ExiledCards SelfInclusion.IncludesCandidate _) -> pure quality
+    Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate _) -> pure quality
+    Filter.Type.Shares (Trait.CardType _) (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.ExiledCards SelfInclusion.IncludesCandidate _) -> pure quality
     _ -> []
 
 -- The pooled atoms at AnyObject's Permanents alone, in an encoding: the ones
 -- Parun.Engine.SourceContext.framedWith answers too.
 permanentPoolAtoms :: Value.Value -> Int
-permanentPoolAtoms = decodedAtoms "Shares" (\atom -> pooledAtom atom && case atom of Filter.Type.Shares _ (Anchor.AnyObject AnchorPool.Permanents _ _) -> True; _ -> False)
+permanentPoolAtoms = decodedAtoms "Shares" (\atom -> pooledAtom atom && case atom of Filter.Type.Shares _ (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents _ _) -> True; _ -> False)
 
 -- The Count filters of this face's printed triggered abilities' AddMana counts,
 -- each among cardFilters' Unframed positions.
@@ -2221,7 +2222,7 @@ attackedPlayerOffends card =
 -- Cemetery Illuminator's "a card exiled with this creature") and LibraryTops
 -- (CR 401.2, Skybreen). IsAttachedTo at that anchor reads no pool.
 sourcePoolAnchorAtoms :: Value.Value -> Int
-sourcePoolAnchorAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares _ (Anchor.AnyObject pool _ _) -> sourceFramedPool pool; _ -> False)
+sourcePoolAnchorAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares _ (Anchor.AnyObject _ pool _ _) -> sourceFramedPool pool; _ -> False)
 
 sourceFramedPool :: AnchorPool.AnchorPool -> Bool
 sourceFramedPool pool = case pool of
@@ -3004,6 +3005,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Pyromancer Ascension", 1), -- its cast trigger's spell filter, at AnyGraveyardCard held by the caster
         ("Dragonlord Kolaghan", 1), -- its cast trigger's spell filter, at AnyGraveyardCard held by the caster
         ("Creeping Dread", 1), -- its life loss amount's Count filter, CardType at AnyBound
+        ("Cryptic Gateway", 1), -- its hand choice's filter, CreatureType at EachBound against its tapped creatures
         ("Tibalt's Trickery", 2), -- its exile-until filter and its cast offer's filter, against its countered target
         ("Mondassian Colony Ship", 2), -- its pump's power and toughness Count filters, Controller at AnyPermanent
         ("Reflector Mage", 1), -- its stored cast prohibition's filter, against its bounced target
@@ -3030,7 +3032,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- a keyword is read in the OTHER object's frame, and is an offence.
     kannushi <- S.printingOf s registry "Empty-Shrine Kannushi"
     let kannushiFace = S.combinedFace kannushi
-        printedQuality = Filter.Type.Shares Trait.Color (Anchor.AnyObject AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))
+        printedQuality = Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))
         printed = kannushiFace {Face.staticAbilities = [], Face.keywords = Map.singleton (Keyword.Protection (Protection.MkProtection printedQuality Nothing)) 1}
     Spec.assertEqWith s "Kannushi's quality printed as a keyword is an offence" (framedNameCounts (CardSpec.survey printed)) (0, 1)
     -- The cast trigger admits the pooled atoms alone: the same trigger asking a
@@ -3787,7 +3789,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- The rejected side: the anchor in a spell's life-gain amount, which no source
     -- frames, beside the same anchor in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"
-    let exiled = Filter.Type.Shares Trait.Color (Anchor.AnyObject AnchorPool.ExiledCards SelfInclusion.IncludesCandidate (Filter.Type.And []))
+    let exiled = Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.ExiledCards SelfInclusion.IncludesCandidate (Filter.Type.And []))
         counting =
           (S.combinedFace piker)
             { Face.spell =
@@ -3802,7 +3804,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (sourcePoolAnchorOffends (CardSpec.survey counting)) "and the lint says so"
     Spec.assertEqWith s "the same anchor in a target slot is not" (sourcePoolAnchorCounts (CardSpec.survey slotted)) (1, 0)
     Spec.assertBool s (not (sourcePoolAnchorOffends (CardSpec.survey slotted))) "and the lint accepts it"
-    let tops = Filter.Type.Shares Trait.Color (Anchor.AnyObject AnchorPool.LibraryTops SelfInclusion.IncludesCandidate (Filter.Type.And []))
+    let tops = Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.LibraryTops SelfInclusion.IncludesCandidate (Filter.Type.And []))
         countingTops =
           (S.combinedFace piker)
             { Face.spell =
@@ -3813,7 +3815,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- as a keyword is read in the OTHER object's frame, and is an offence.
     golem <- S.printingOf s registry "Mirror Golem"
     let golemFace = S.combinedFace golem
-        printed = golemFace {Face.staticAbilities = [], Face.keywords = Map.singleton (Keyword.Protection (Protection.MkProtection (Filter.Type.Shares (Trait.CardType Nothing) (Anchor.AnyObject AnchorPool.ExiledCards SelfInclusion.IncludesCandidate (Filter.Type.And []))) Nothing)) 1}
+        printed = golemFace {Face.staticAbilities = [], Face.keywords = Map.singleton (Keyword.Protection (Protection.MkProtection (Filter.Type.Shares (Trait.CardType Nothing) (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.ExiledCards SelfInclusion.IncludesCandidate (Filter.Type.And []))) Nothing)) 1}
     Spec.assertEqWith s "Mirror Golem's quality printed as a keyword is an offence" (sourcePoolAnchorCounts (CardSpec.survey printed)) (0, 1)
   -- CR 303.4b's Filter.IsHostOfSource is CR 709.4a's atom one axis over again:
   -- answerable only in the positions `hostFramed` admits. See hostOfSourceOffends for the two offences.
@@ -4074,9 +4076,11 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             { Face.spell =
                 Mint.oneModeTargeting (Map.singleton slot (TargetSlot.required Pool.Creatures (Just (Filter.Type.And [Filter.Type.Not atom])))) Seq.empty
             }
-    Spec.assertEqWith s "a planted Shares Owner AnyPermanent is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Owner (Anchor.AnyObject AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (1, 1)
+    Spec.assertEqWith s "a planted Shares Owner AnyPermanent is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Owner (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (1, 1)
+    Spec.assertEqWith s "a planted Shares CreatureType EachPermanent is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.CreatureType (Anchor.AnyObject GroupQuantifier.EachMember AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (1, 1)
+    Spec.assertEqWith s "a planted Shares CreatureType EachBound is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.CreatureType (Anchor.AnyObject GroupQuantifier.EachMember (AnchorPool.BoundAt slot) SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (0, 1)
     Spec.assertEqWith s "a planted Shares Color Bound is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.Bound Nothing slot))))) (0, 1)
-    Spec.assertEqWith s "a planted IsAttachedTo AnyPermanent is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.IsAttachedTo (Anchor.AnyObject AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (1, 1)
+    Spec.assertEqWith s "a planted IsAttachedTo AnyPermanent is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.IsAttachedTo (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (1, 1)
     Spec.assertEqWith s "a planted IsAttachedTo Bound is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.IsAttachedTo (Anchor.Bound Nothing slot))))) (0, 1)
     Spec.assertEqWith s "a planted Shares Name Bound is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Name (Anchor.Bound Nothing slot))))) (0, 1)
     Spec.assertEqWith s "a planted Shares CreatureType at a Bound narrowed to the candidate's controller is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.CreatureType (Anchor.Bound (Just Holder.Controller) slot))))) (0, 1)
@@ -4290,7 +4294,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         boundAtom = bury (Filter.Type.IsBound slot)
         hostAtom = bury Filter.Type.IsHostOfSource
         nameAtom = bury (Filter.Type.Shares Trait.Name (Anchor.Bound Nothing slot))
-        groupAtom = bury (Filter.Type.Shares Trait.Name (Anchor.AnyObject AnchorPool.Permanents SelfInclusion.IncludesCandidate creatures))
+        groupAtom = bury (Filter.Type.Shares Trait.Name (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate creatures))
         keywordOf f = Keyword.Hexproof (Just f)
         kindOf f = CounterKind.Keyword (keywordOf f)
         plain = CounterKind.PlusOnePlusOne
