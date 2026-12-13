@@ -1157,7 +1157,20 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
           _ -> take 1 swept
       _ -> pure swept
   let startSeat = startingWith >>= Common.oneSeat legal resolving source controller gs0
-  ordered <- Common.forEachOrder resolving startSeat (const (Just controller)) picked
+      -- CR 608.2f's order is asked only where it is observable. A body that
+      -- reads no slot naming its member (the loop's own, an earlier loop's
+      -- per-member record, Binding.chosenForOthers), binds nothing and offers
+      -- no per-member gate runs identically in every order, so no seat is
+      -- asked: Mana Echoes' one {C} per sharer. The scenario
+      -- mana-echoes-adds-colourless-for-each-creature-you-control-sharing-a-type
+      -- proves it.
+      memberSlots = Set.insert slot (Set.insert Binding.chosenForOthers (Map.keysSet (Map.filter (Maybe.isJust . Binding.Type.perMember) (maybe Map.empty Object.bindings (Game.lookupObject resolving gs0)))))
+      bodyList = Foldable.toList body
+      orderObservable =
+        Maybe.isJust gate
+          || not (Set.null (foldMap Slots.boundSlots bodyList))
+          || not (Set.disjoint memberSlots (Map.keysSet (Slots.sequenceSlots Set.empty bodyList)))
+  ordered <- Common.forEachOrder resolving startSeat (\_ -> if orderObservable then Just controller else Nothing) picked
   -- CR 118.12a per member: every offer is made before the first body runs.
   members <- maybe (pure ordered) (loopOffers runSubgame resolving source controller slot legal ordered) gate
   -- CR 101.4b: the body's picks are recorded for its later prompts
