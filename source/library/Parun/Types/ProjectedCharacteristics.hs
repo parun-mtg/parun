@@ -306,9 +306,8 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- what gives a mutated permanent every component's.
     --
     -- Read through Parun.Engine.Projection.ruleAbilitiesOf, which the sixteen
-    -- gatherer modules share; Parun.MutateSpec's "CR 702.140e a Silent Arbiter
-    -- under a Cubwarden still holds alice to one attacker" is what proves the
-    -- union reaches them.
+    -- gatherer modules share; data/scenarios/mutate/cr-702-140e-a-silent-arbiter-under-a-cubwarden-still-holds-alice-to-one-attacker.json
+    -- is what proves the union reaches them.
     ruleAbilities :: RuleAbilities.RuleAbilities,
     -- | CR 613.1f: the kinds (CR 605.1) of ability a layer-6 "loses all
     -- abilities" effect has removed from this object, empty where none applied;

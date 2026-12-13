@@ -3761,7 +3761,7 @@ beamMeUpCosts keywords =
 -- last sentence asks whether "you CAST a creature spell this way", and a copy of
 -- a spell isn't cast, so the copy is not the thing that gains the haste. A
 -- REGRESSION FENCE rather than a proved line: the suite's two spell-copying
--- boards (Parun.CastSpec's and Parun.MutateSpec's Double Major) copy no suspended
+-- boards (Parun.CastSpec's and data/scenarios/mutate's Double Major) copy no suspended
 -- spell, so nothing observes this arm.
 --
 -- CR 702.188a's web-slinging is dropped for escape's reason: every card reading
