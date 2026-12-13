@@ -86,6 +86,9 @@ import qualified Parun.Types.CoinFlipTrigger as CoinFlipTrigger
 import qualified Parun.Types.CoinFlipped as CoinFlipped
 import qualified Parun.Types.CommittedCrime as CommittedCrime
 import qualified Parun.Types.ControlChanged as ControlChanged
+import qualified Parun.Types.ControlDirection as ControlDirection
+import qualified Parun.Types.ControlSubject as ControlSubject
+import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.Copies as Copies
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterHolder as CounterHolder
@@ -136,7 +139,6 @@ import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTrigger as LifeTrigger
 import qualified Parun.Types.LoggedEvent as LoggedEvent
-import qualified Parun.Types.LostPermanent as LostPermanent
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
 import qualified Parun.Types.ManaAdded as ManaAdded
 import qualified Parun.Types.ManaSpecification as ManaSpecification
@@ -1260,7 +1262,7 @@ anyTriggerReads event = case event of
 
 -- The same question against a slot environment, for the conditions whose subject
 -- is an object named EARLIER rather than the bearer or a class of objects
--- (a Bound TriggerCondition.LosesControl, and Leaves of LeavingPermanent.Bound).
+-- (a Bound TriggerCondition.ControlChanges, and Leaves of LeavingPermanent.Bound).
 -- Projection.controllerOf's `-Given` shape: the plain name above defaults the extra
 -- argument, so a caller with nothing to say says nothing.
 --
@@ -2712,14 +2714,26 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- from you": the new controller related to `you`, and the permanent as it
         -- looked immediately before the change. data/scenarios's Zidane, Tantalus
         -- Thief scenarios prove it.
-        TriggerCondition.LosesControl subject -> case event of
-          GameEvent.ControlChanged (ControlChanged.MkControlChanged oid before after) ->
-            before == you && case subject of
-              LostPermanent.Self -> oid == bearer
-              LostPermanent.Bound slot -> Map.lookup slot (Binding.objectSlots bindings) == Just oid
-              LostPermanent.Matching (PlayerActsOn.MkPlayerActsOn relation f) ->
-                PlayerRelation.holds (Game.teams gs) relation you after
-                  && maybe False (\view -> Filter.matches bearerContext view f) (Projection.viewWithLastKnown oid (Maybe.fromMaybe gs beforeEvent) oid)
+        --
+        -- A Gains direction (CR 603.10) is the bearer changing hands TO `you`, the
+        -- controller it has after the change (Event.Trigger's looksBack answers
+        -- False for it); "from another player" is the sampled change itself, as above.
+        -- Parun.Codec.ControlTrigger refuses any subject but Self.
+        -- data/scenarios's Risky Move scenarios prove it.
+        TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger direction subject) -> case event of
+          GameEvent.ControlChanged (ControlChanged.MkControlChanged oid before after) -> case direction of
+            ControlDirection.Loses ->
+              before == you && case subject of
+                ControlSubject.Self -> oid == bearer
+                ControlSubject.Bound slot -> Map.lookup slot (Binding.objectSlots bindings) == Just oid
+                ControlSubject.Matching (PlayerActsOn.MkPlayerActsOn relation f) ->
+                  PlayerRelation.holds (Game.teams gs) relation you after
+                    && maybe False (\view -> Filter.matches bearerContext view f) (Projection.viewWithLastKnown oid (Maybe.fromMaybe gs beforeEvent) oid)
+            ControlDirection.Gains ->
+              after == you && case subject of
+                ControlSubject.Self -> oid == bearer
+                ControlSubject.Bound _ -> False
+                ControlSubject.Matching _ -> False
           _ -> False
         -- CR 309.4c: "when YOU move your venture marker into THIS room", so the
         -- mover must be the ability's controller, the dungeon card the marker is on

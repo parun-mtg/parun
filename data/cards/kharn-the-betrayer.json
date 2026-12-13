@@ -93,9 +93,12 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "LosesControl",
+            "type": "ControlChanges",
             "value": {
-              "type": "Self"
+              "direction": "Loses",
+              "subject": {
+                "type": "Self"
+              }
             }
           },
           "modal": {

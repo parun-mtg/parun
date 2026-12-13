@@ -416,7 +416,7 @@ data GameEvent
     -- controlled it when the game last looked, and the player who controls it
     -- now. What Ray of Command's "when you lose control of the creature" matches
     -- (CR 603.7), and both players because that condition asks about the player
-    -- control left.
+    -- control left, and Risky Move's gaining one about the player it reached.
     --
     -- SAMPLED into being by Parun.Engine.Event.Record.sampleControl rather than emitted
     -- by an action, control being derived in CR 613.1b's layer 2 with no

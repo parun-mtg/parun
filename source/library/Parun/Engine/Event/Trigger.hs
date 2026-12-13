@@ -86,6 +86,9 @@ import qualified Parun.Types.CoinFlipped as CoinFlipped
 import qualified Parun.Types.CommittedCrime as CommittedCrime
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlChanged as ControlChanged
+import qualified Parun.Types.ControlDirection as ControlDirection
+import qualified Parun.Types.ControlSubject as ControlSubject
+import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.Convoking as Convoking
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterChange as CounterChange
@@ -130,7 +133,6 @@ import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.LifeTrigger as LifeTrigger
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
-import qualified Parun.Types.LostPermanent as LostPermanent
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
 import qualified Parun.Types.ManaAdded as ManaAdded
 import qualified Parun.Types.ManifestedDread as ManifestedDread
@@ -873,8 +875,9 @@ participants event =
         GameEvent.AbilityTriggered t -> abilityParticipants t
         GameEvent.TriggeredAbilityFinished t -> abilityParticipants t
         -- CR 801.7a: read under the controller it had before the change, which
-        -- is what TriggerCondition.LosesControl, the condition this event
-        -- matches, asks about under either subject.
+        -- is what TriggerCondition.ControlChanges, the condition this event
+        -- matches, asks about under every Loses subject; under Gains, the
+        -- player it was gained from (Risky Move's "from another player").
         GameEvent.ControlChanged c -> player (ControlChanged.before c)
         GameEvent.VentureMarkerEntered v -> ([VentureMarkerEntered.dungeon v], [VentureMarkerEntered.player v])
         GameEvent.BecameTarget t -> ([BecameTarget.source t], []) <> recipient (BecameTarget.targeted t)
@@ -1137,10 +1140,14 @@ looksBack condition = case condition of
   -- than the log. A Matching subject's bearer may be among the permanents
   -- taken, and answers to its controller before (Zidane, Tantalus Thief's
   -- ruling).
-  TriggerCondition.LosesControl subject -> case subject of
-    LostPermanent.Self -> True
-    LostPermanent.Bound _ -> False
-    LostPermanent.Matching _ -> True
+  -- A Gains direction is CR 603.10's ordinary rule: Risky Move is read under the
+  -- controller it has after the change, the player who gained it.
+  TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger direction subject) -> case direction of
+    ControlDirection.Gains -> False
+    ControlDirection.Loses -> case subject of
+      ControlSubject.Self -> True
+      ControlSubject.Bound _ -> False
+      ControlSubject.Matching _ -> True
   -- CR 603.10a's look-back is a question about which event fired the ability, and
   -- a reflexive is fired by none. Its bearer is a CR 603.7 delayed entry too.
   TriggerCondition.Reflexive -> False
@@ -1393,7 +1400,7 @@ batchScoped condition = case condition of
   TriggerCondition.RoomFullyUnlocked _ -> False
   TriggerCondition.AbilityWatch _ -> False
   TriggerCondition.PlayerBecomesMonarch _ -> False
-  TriggerCondition.LosesControl _ -> False
+  TriggerCondition.ControlChanges _ -> False
   TriggerCondition.Reflexive -> False
 
 -- The log cut into its CR 704.3 / CR 608.2f events: one block per
@@ -1641,11 +1648,17 @@ eventTriggersGiven scope standing events gs =
       -- offered under that player for its look-back abilities as they stood on
       -- the board before the change (Snapshots.boardBeforeEvent), or on the board
       -- after it for a change none is filed for. Wins the union below over
-      -- `onBattlefield`'s offer of the same id under its new controller: only
-      -- look-back conditions match GameEvent.ControlChanged, so that offer could
-      -- match nothing here. Reading the abilities off the board before is a
-      -- regression fence: no pool board changes a permanent's abilities as it
-      -- changes hands.
+      -- `onBattlefield`'s offer of the same id under its new controller, which a
+      -- Loses condition cannot match. A permanent with no look-back ability is
+      -- left to that offer instead, so a Gains condition (CR 603.10, Risky Move)
+      -- is read under the player who gained it. Reading the abilities off the
+      -- board before is a regression fence: no pool board changes a permanent's
+      -- abilities as it changes hands.
+      --
+      -- Unprinted: a permanent with both a look-back ability and a Gains one,
+      -- whose Gains ability this offer would hide. Parun.AbilitySlotLintSpec's
+      -- "no card writes a gain-control trigger beside a look-back one" keeps it
+      -- out of card data.
       --
       -- CR 603.10b: likewise the permanent this event phased out, which no board
       -- after it holds, offered under its controller on the board before, the
@@ -1662,7 +1675,9 @@ eventTriggersGiven scope standing events gs =
          in case LoggedEvent.event logged of
               GameEvent.ControlChanged (ControlChanged.MkControlChanged oid before _) ->
                 let abilities = maybe (foldMap snd (Map.lookup oid onBattlefield)) (battlefieldAbilitiesOf . Projection.project oid) (filed oid)
-                 in Map.singleton oid (before, lookingBack abilities)
+                 in case lookingBack abilities of
+                      [] -> Map.empty
+                      kept -> Map.singleton oid (before, kept)
               GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PhaseOut oid _ _ _) -> case filed oid of
                 Just board | Just controller <- Projection.controllerOf oid board -> Map.singleton oid (controller, lookingBack (battlefieldAbilitiesOf (Projection.project oid board)))
                 _ -> Map.empty
@@ -2522,7 +2537,7 @@ eventTriggersGiven scope standing events gs =
                     Maybe.fromMaybe sampled (Projection.controllerOf oid before)
               _ -> sampled
             -- The bearer's own slot environment, so a condition naming a slot
-            -- (a Bound TriggerCondition.LosesControl) is read the same way here as it
+            -- (a Bound TriggerCondition.ControlChanges) is read the same way here as it
             -- is for a CR 603.7 delayed entry. Empty for a bearer that has since
             -- left, there being no object to ask -- whether it arrived here out of
             -- last known information or out of a sample taken while it stood.
@@ -3363,12 +3378,12 @@ zonesTriggeredFrom cond =
         -- crown from the battlefield, so the card sees no crowning from a graveyard.
         TriggerCondition.PlayerBecomesMonarch _ -> battlefield
         -- CR 113.6's default: a Self or Matching subject's bearer stays on the
-        -- battlefield. A
+        -- battlefield, gaining or losing. A
         -- Bound subject never actually consults it: its only carrier is a CR
         -- 603.7 delayed entry, which Event.delayedPending gathers out of
         -- StoredEffects.delayedTriggers rather than out of a zone. The default is
         -- right anyway -- the event it matches happens on the battlefield.
-        TriggerCondition.LosesControl _ -> battlefield
+        TriggerCondition.ControlChanges _ -> battlefield
         -- Never consulted either, and for the same reason: CR 603.12 routes a
         -- reflexive through rule 603.7, so its only carrier is a delayed entry
         -- Event.delayedPending gathers out of StoredEffects.delayedTriggers. EMPTY rather
@@ -3531,7 +3546,7 @@ stateTriggersOn given gs =
               -- CR 603.2 event trigger too, and not a state: it fires on control
               -- CHANGING, and a settle re-reading "somebody else controls it" would
               -- fire it again on every pass thereafter.
-              TriggerCondition.LosesControl _ -> False
+              TriggerCondition.ControlChanges _ -> False
               -- CR 603.12 sends a reflexive through rule 603.7, and CR 603.8's
               -- state triggers are a different family: nothing about "when you
               -- do" is a state that could be standing true.
@@ -3782,7 +3797,7 @@ delayedMatches grouped gs =
       matching entry =
         let cond = TriggeredAbility.condition (DelayedTrigger.ability entry)
          in -- The entry's own bindings, which is CR 603.7c's captured environment:
-            -- a Bound TriggerCondition.LosesControl asks about an object named as the
+            -- a Bound TriggerCondition.ControlChanges asks about an object named as the
             -- arming spell resolved, and the store is the only thing that still
             -- remembers it.
             if delayedArmed gs entry

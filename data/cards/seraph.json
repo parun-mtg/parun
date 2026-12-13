@@ -55,10 +55,13 @@
             "type": "AnyOf",
             "value": [
               {
-                "type": "LosesControl",
+                "type": "ControlChanges",
                 "value": {
-                  "type": "Bound",
-                  "value": "self"
+                  "direction": "Loses",
+                  "subject": {
+                    "type": "Bound",
+                    "value": "self"
+                  }
                 }
               },
               {

@@ -121,15 +121,18 @@
         },
         {
           "condition": {
-            "type": "LosesControl",
+            "type": "ControlChanges",
             "value": {
-              "type": "Matching",
-              "value": {
-                "filter": {
-                  "type": "And",
-                  "value": []
-                },
-                "player": "Opponent"
+              "direction": "Loses",
+              "subject": {
+                "type": "Matching",
+                "value": {
+                  "filter": {
+                    "type": "And",
+                    "value": []
+                  },
+                  "player": "Opponent"
+                }
               }
             }
           },

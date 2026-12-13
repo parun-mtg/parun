@@ -100,6 +100,9 @@ import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControlChanged as ControlChanged
+import qualified Parun.Types.ControlDirection as ControlDirection
+import qualified Parun.Types.ControlSubject as ControlSubject
+import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Copies as Copies
 import qualified Parun.Types.Cost as Cost.Type
@@ -166,7 +169,6 @@ import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LifeTrigger as LifeTrigger
 import qualified Parun.Types.LoggedEvent as LoggedEvent
-import qualified Parun.Types.LostPermanent as LostPermanent
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.MadnessCost as MadnessCost
 import qualified Parun.Types.Mana as Mana
@@ -1860,7 +1862,7 @@ representativeEvents cond =
         -- Event.eventBindingSlots claims for it.
         -- The same event for a Self subject, the bearer's own, and a Matching
         -- one's: they too bind nothing.
-        TriggerCondition.LosesControl _ -> one (GameEvent.ControlChanged (ControlChanged.MkControlChanged departed S.alice S.bob))
+        TriggerCondition.ControlChanges _ -> one (GameEvent.ControlChanged (ControlChanged.MkControlChanged departed S.alice S.bob))
         -- CR 309.4c's own event. The dungeon id and the room are arbitrary: this
         -- condition binds nothing from the log, which is what
         -- Event.eventBindingSlots claims for it.
@@ -2281,9 +2283,10 @@ everyTriggerCondition =
     -- player -- which is the claim this list exists to keep honest.
     TriggerCondition.PlayerBecomesMonarch PlayerRelation.You,
     TriggerCondition.PlayerBecomesMonarch PlayerRelation.Opponent,
-    TriggerCondition.LosesControl (LostPermanent.Bound (SlotName.MkSlotName (Text.pack "target"))),
-    TriggerCondition.LosesControl LostPermanent.Self,
-    TriggerCondition.LosesControl (LostPermanent.Matching (PlayerActsOn.MkPlayerActsOn PlayerRelation.Opponent (Filter.Type.And []))),
+    TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger ControlDirection.Loses (ControlSubject.Bound (SlotName.MkSlotName (Text.pack "target")))),
+    TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger ControlDirection.Loses ControlSubject.Self),
+    TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger ControlDirection.Gains ControlSubject.Self),
+    TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger ControlDirection.Loses (ControlSubject.Matching (PlayerActsOn.MkPlayerActsOn PlayerRelation.Opponent (Filter.Type.And [])))),
     TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Bound (SlotName.MkSlotName (Text.pack "target")), LeavesTrigger.destinations = Set.fromList [OwnedZone.MkOwnedZone Zone.Graveyard PlayerRelation.AnyPlayer, OwnedZone.MkOwnedZone Zone.Exile PlayerRelation.AnyPlayer]},
     TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Bound (SlotName.MkSlotName (Text.pack "target")))),
     TriggerCondition.RoomEntered RoomIndex.topmost,

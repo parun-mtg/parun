@@ -202,6 +202,8 @@ import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.Connive as Connive
+import qualified Parun.Types.ControlSubject as ControlSubject
+import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.CopyClause as CopyClause
 import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.CopyException as CopyException
@@ -379,7 +381,6 @@ import qualified Parun.Types.LifeLossRewrite as LifeLossRewrite
 import qualified Parun.Types.LimitUnless as LimitUnless
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
-import qualified Parun.Types.LostPermanent as LostPermanent
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
 import qualified Parun.Types.MadnessCost as MadnessCost
@@ -4587,10 +4588,10 @@ triggerConditionFilters triggerCondition =
         -- 603.10d's self subject carries nothing at all. Its Matching subject's
         -- Filter, Zidane, Tantalus Thief's "a permanent", is swept like
         -- PermanentSacrificed's.
-        TriggerCondition.LosesControl subject -> case subject of
-          LostPermanent.Self -> []
-          LostPermanent.Bound _ -> []
-          LostPermanent.Matching payload -> unframed [PlayerActsOn.filter payload]
+        TriggerCondition.ControlChanges trigger -> case ControlTrigger.subject trigger of
+          ControlSubject.Self -> []
+          ControlSubject.Bound _ -> []
+          ControlSubject.Matching payload -> unframed [PlayerActsOn.filter payload]
         TriggerCondition.RoomEntered _ -> []
         -- CR 603.2's PlayerActs carries a PlayerAction and a PlayerRelation, neither
         -- a Filter.

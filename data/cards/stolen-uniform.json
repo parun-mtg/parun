@@ -4,10 +4,13 @@
       "delayedAbilities": {
         "unattach it": {
           "condition": {
-            "type": "LosesControl",
+            "type": "ControlChanges",
             "value": {
-              "type": "Bound",
-              "value": "equipment"
+              "direction": "Loses",
+              "subject": {
+                "type": "Bound",
+                "value": "equipment"
+              }
             }
           },
           "intervening": {
