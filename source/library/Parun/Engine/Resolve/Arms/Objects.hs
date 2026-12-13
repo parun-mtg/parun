@@ -57,6 +57,7 @@ import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Types.AbilityPutOntoStack as AbilityPutOntoStack
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
@@ -1106,7 +1107,12 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                 Event.becameTarget gsCopied copyId kind copier (Slots.targetsOnStack copyId gsCopied)
                 -- CR 707.10: a copy of a SPELL put onto the stack, which is not a
                 -- cast, is the event magecraft's "or copy" watches (SpellCast.copies).
-                Monad.when (kind == StackObjectKind.Spell) (State.modify' (Event.recordEvent (GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied copier copyId))))
+                -- An ABILITY's copy put onto the stack is Grip of Chaos's arrival
+                -- (TriggerCondition.PutOntoStack), proved by data/scenarios/grip-of-chaos.
+                State.modify' . Event.recordEvent $
+                  if kind == StackObjectKind.Spell
+                    then GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied copier copyId)
+                    else GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack copier copyId)
                 pure copyId
         -- The copies made, for a later instruction to name: Spinerock Tyrant's
         -- "those spells gain wither". data/scenarios/spinerock-tyrant proves it.
@@ -1120,12 +1126,12 @@ chooseNewTargets resolving source controller legal = Common.retargetEach (Common
 -- once, against the resolving effect's own bindings, as the players or the
 -- objects it names.
 changeTargets :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChangeTargets.ChangeTargets -> Game.Type.Game ()
-changeTargets resolving source controller legal (ChangeTargets.MkChangeTargets ref count onto) = do
+changeTargets resolving source controller legal (ChangeTargets.MkChangeTargets ref count onto selection) = do
   gs <- State.get
   let named = flip fmap onto $ \recipients -> case recipients of
         RecipientRef.Players who -> any (\x -> elem x (Slots.playerRefPlayers legal resolving source controller gs who)) . Recipient.playerOf
         RecipientRef.Permanents objects -> any (\x -> elem x (Slots.objectRefObjects legal resolving controller source gs objects)) . Recipient.objectOf
-  Common.retargetEach (Common.changeTargetsFor count named source controller) legal resolving controller source ref
+  Common.retargetEach (Common.changeTargetsFor count named selection source controller) legal resolving controller source ref
 
 -- CR 107.3a: each named object still on the stack takes its new X; one that
 -- left keeps no X to change. A stated quantity is read once, as the

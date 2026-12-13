@@ -69,6 +69,7 @@ revealOf event = case event of
   GameEvent.StepBegan {} -> Nothing
   GameEvent.SpellCast {} -> Nothing
   GameEvent.SpellCopied _ -> Nothing
+  GameEvent.AbilityPutOntoStack _ -> Nothing
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing

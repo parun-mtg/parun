@@ -8,6 +8,7 @@
 -- move to named objects changed no file under @data/cards@.
 module Parun.Codec.GameEvent where
 
+import qualified Parun.Codec.AbilityPutOntoStack as AbilityPutOntoStack
 import qualified Parun.Codec.AbilityTriggered as AbilityTriggered
 import qualified Parun.Codec.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Codec.ActivatedAbilitySource as ActivatedAbilitySource
@@ -104,6 +105,7 @@ codec =
       Arm.payload "StepBegan" StepBegan.codec GameEvent.StepBegan (\x -> case x of GameEvent.StepBegan y -> Just y; _ -> Nothing),
       Arm.payload "SpellCast" SpellWasCast.codec GameEvent.SpellCast (\x -> case x of GameEvent.SpellCast y -> Just y; _ -> Nothing),
       Arm.payload "SpellCopied" SpellWasCopied.codec GameEvent.SpellCopied (\x -> case x of GameEvent.SpellCopied y -> Just y; _ -> Nothing),
+      Arm.payload "AbilityPutOntoStack" AbilityPutOntoStack.codec GameEvent.AbilityPutOntoStack (\x -> case x of GameEvent.AbilityPutOntoStack y -> Just y; _ -> Nothing),
       Arm.payload "BecameMonarch" (Crowned.codec PlayerId.codec) GameEvent.BecameMonarch (\x -> case x of GameEvent.BecameMonarch y -> Just y; _ -> Nothing),
       Arm.payload "TookInitiative" PlayerId.codec GameEvent.TookInitiative (\x -> case x of GameEvent.TookInitiative y -> Just y; _ -> Nothing),
       Arm.payload "Discarded" Discarded.codec GameEvent.Discarded (\x -> case x of GameEvent.Discarded y -> Just y; _ -> Nothing),
@@ -198,6 +200,7 @@ tagOf x = case x of
   GameEvent.StepBegan {} -> "StepBegan"
   GameEvent.SpellCast {} -> "SpellCast"
   GameEvent.SpellCopied {} -> "SpellCopied"
+  GameEvent.AbilityPutOntoStack {} -> "AbilityPutOntoStack"
   GameEvent.BecameMonarch {} -> "BecameMonarch"
   GameEvent.TookInitiative {} -> "TookInitiative"
   GameEvent.Discarded {} -> "Discarded"

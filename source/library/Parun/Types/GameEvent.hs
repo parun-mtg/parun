@@ -3,6 +3,7 @@
 module Parun.Types.GameEvent where
 
 import qualified Data.Sequence as Sequence
+import qualified Parun.Types.AbilityPutOntoStack as AbilityPutOntoStack
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
@@ -125,6 +126,8 @@ data GameEvent
   | -- | CR 707.10: a copy of a spell was put onto the stack. Not a cast, so no
     -- reader of SpellCast above sees it.
     SpellCopied SpellWasCopied.SpellWasCopied
+  | -- | CR 603.3 / 707.10: a triggered ability, or an ability's copy, was put onto the stack.
+    AbilityPutOntoStack AbilityPutOntoStack.AbilityPutOntoStack
   | -- | CR 726.1: a player became the monarch, or the head chef. What Palace
     -- Jailer's exile duration and Custodi Lich's trigger key off.
     BecameMonarch (Crowned.Crowned PlayerId.PlayerId)

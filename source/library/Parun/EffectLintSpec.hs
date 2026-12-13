@@ -107,6 +107,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.CeilingSpan as CeilingSpan
+import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChooseGroup as ChooseGroup
@@ -2400,6 +2401,18 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "BecomeCopy's original is never a random pick" (fmap (S.nameOf . Printing.card) (filter offends ps)) []
     -- Not vacuous: a doctored BecomeCopy offends.
     Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False))) "a random BecomeCopy offends"
+  -- Unprinted: one target of several changed at random (ChangeTargets'
+  -- AtRandom under ChangeCount.One), which would leave which target changes
+  -- undrawn; Grip of Chaos reselects a single target.
+  Spec.it s "no card changes one target at random" $ do
+    ps <- S.allPrintings s corpus
+    let oneAtRandom effect = case effect of
+          Effect.ChangeTargets x -> ChangeTargets.count x == ChangeCount.One && ChangeTargets.selection x == CardSelection.AtRandom
+          _ -> False
+        offends = any (any oneAtRandom . CardSpec.cardAuthoredEffects) . Card.Type.faces . Printing.card
+    Spec.assertEqWith s "a random change of targets changes every target" (fmap (S.nameOf . Printing.card) (filter offends ps)) []
+    -- Not vacuous: a doctored one-target Grip of Chaos offends.
+    Spec.assertBool s (oneAtRandom (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot Binding.castSpell) ChangeCount.One Nothing CardSelection.AtRandom))) "a random one-target change offends"
   -- Unprinted: several copies of names chosen from a list (NamedCopySource.Unchosen
   -- with a count other than one); Garth One-Eye copies one.
   Spec.it s "no card copies more than one unchosen name" $ do

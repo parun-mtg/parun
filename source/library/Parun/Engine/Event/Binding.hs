@@ -25,6 +25,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as ProjectionView
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Types.AbilityPutOntoStack as AbilityPutOntoStack
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.AbilityWatch as AbilityWatch
@@ -586,6 +587,18 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- (docs/decisions/whether-copying-an-activation-that-never-reached-the-stack-copies-anything.md).
   (TriggerCondition.AbilityActivated _, GameEvent.AbilityActivated activated) ->
     Binding.setTriggerPlayer (AbilityWasActivated.player activated) (maybe id Binding.setThatAbility (AbilityWasActivated.ability activated) Map.empty)
+  -- CR 601.2i / 602.2b / 603.3 / 707.10's arrival and its controller, the object under
+  -- the cast spell's slot whichever kind it is: Grip of Chaos's "it" is one
+  -- slot for every road (eventBindingSlots). A match leaves the arrival on the
+  -- stack, so each road binds both.
+  (TriggerCondition.PutOntoStack _, GameEvent.SpellCast cast) ->
+    Binding.setTriggerPlayer (SpellWasCast.player cast) (Binding.setCastSpell (SpellWasCast.spell cast) Map.empty)
+  (TriggerCondition.PutOntoStack _, GameEvent.SpellCopied copied) ->
+    Binding.setTriggerPlayer (SpellWasCopied.player copied) (Binding.setCastSpell (SpellWasCopied.copy copied) Map.empty)
+  (TriggerCondition.PutOntoStack _, GameEvent.AbilityActivated activated) ->
+    Binding.setTriggerPlayer (AbilityWasActivated.player activated) (maybe id Binding.setCastSpell (AbilityWasActivated.ability activated) Map.empty)
+  (TriggerCondition.PutOntoStack _, GameEvent.AbilityPutOntoStack put) ->
+    Binding.setTriggerPlayer (AbilityPutOntoStack.controller put) (Binding.setCastSpell (AbilityPutOntoStack.ability put) Map.empty)
   -- CR 603.2's "that player": the player who acted, Ob Nixilis, Unshackled's
   -- searcher. Unconditional given a match.
   (TriggerCondition.PlayerActs _, GameEvent.PlayerActed acted) ->
@@ -2052,6 +2065,8 @@ eventBindingSlots cond = case cond of
   -- The activated ability and its activator, both on every event the condition
   -- admits.
   TriggerCondition.AbilityActivated _ -> Set.fromList [Binding.thatAbility, Binding.triggerPlayer]
+  -- The arrival and its controller, on every event the condition admits.
+  TriggerCondition.PutOntoStack _ -> Set.fromList [Binding.castSpell, Binding.triggerPlayer]
   TriggerCondition.BecomesTargeted c -> fst (becomesTargetedSlots c)
   -- CR 715.2d's watcher names two things and binds both: CR 113.7's Saga,
   -- which the chapter ability hangs on, under CR 400.7e's slot for the reason

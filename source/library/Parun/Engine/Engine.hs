@@ -94,6 +94,7 @@ import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.UntapRestriction as UntapRestriction
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Types.AbilityPutOntoStack as AbilityPutOntoStack
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActingPermanent as ActingPermanent
@@ -1390,6 +1391,11 @@ placeBorne srcId pending = do
               Event.becameTarget announced abilId StackObjectKind.TriggeredAbility controller chosen
               -- CR 700.13: and putting it on the stack may be a crime.
               Event.committedCrime announced abilId controller chosen
+              -- CR 603.3: the ability is on the stack, its targets announced, which
+              -- Grip of Chaos's "a spell or ability is put onto the stack" watches
+              -- (TriggerCondition.PutOntoStack). placeSourceless records none: no
+              -- inherent ability targets, and Grip's is the one printing.
+              State.modify' (Event.recordEvent (GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack controller abilId)))
 
 -- CR 101.4 / 603.3b: the players who control a pending trigger, active player
 -- first and then the rest in turn order, grouped by controller because the
