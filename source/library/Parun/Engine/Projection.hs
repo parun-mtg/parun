@@ -6763,7 +6763,8 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                           -- player and rule-ability lists are text too, and
                           -- Parun.ProjectionSpec's "CR 613.8b a Hack on the Piker
                           -- waits for Kird Ape's text" and its Armored Galleon
-                          -- sibling, and Parun.PlayerEffectSpec's Edgewalker one,
+                          -- sibling, and the player-effect scenario
+                          -- cr-613-8b-an-evolution-on-the-piker-waits-for-the-edgewalker-s-text,
                           -- are boards where only such a list moves. The special
                           -- actions are left out: no text change rewrites one.
                           --
