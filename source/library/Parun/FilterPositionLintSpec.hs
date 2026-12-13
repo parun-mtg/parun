@@ -2979,6 +2979,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Jaded Response", 1), -- its counter clause's "if"'s Count filter, Color at AnyPermanent
         ("Radagast the Brown", 1), -- its from-among choice's filter, negated, CreatureType at AnyPermanent
         ("Mitotic Manipulation", 1), -- its from-among choice's filter, Name at AnyPermanent
+        ("Retraced Image", 1), -- its from-among choice's filter, Name at AnyPermanent
         ("Descendants' Path", 1), -- its cast offer's from-among filter, CreatureType at AnyPermanent
         ("Spellweaver Helix", 2), -- its intervening "if"'s Count filter and its choice's filter
         ("Search the City", 2), -- its intervening "if"'s Count filter and its choice's filter
