@@ -1,0 +1,71 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Sanguine Bond"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Radiant Fountain",
+            "label": "fountain"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 603.2 and CR 119.9 a gain of 2 from Radiant Fountain's entry trigger drains 2 through Sanguine Bond, not the 6 of the Renewed Faith case",
+  "note": "The second amount, from the other producer, on a board where nothing is 6 or 2: a Bond binding a constant fails this or the Renewed Faith scenario. Alice plays the Fountain, and its entry trigger is the gain.",
+  "timeline": [
+    {
+      "do": {
+        "PlayLand": "$fountain"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 22,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 18,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
