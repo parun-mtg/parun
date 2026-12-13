@@ -1,6 +1,6 @@
 {
   "description": "CR 614.12 a creature entering beside Ixidron enters face up",
-  "note": "Exhume returns alice's Ixidron and bob's Soul Warden together: the Warden enters at the same time, so it enters face up (CR 614.12) and sees Ixidron enter (CR 603.6a); bob's Hill Giant already on the battlefield is the one the sweep turns face down, making Ixidron a 1/1.",
+  "note": "Exhume returns bob's Ixidron and alice's Soul Warden together, alice's moving first: the Warden is already on the battlefield when Ixidron's sweep runs, yet it entered at the same time, so it stays face up (CR 614.12) and sees Ixidron enter (CR 603.6a); alice's Hill Giant, already on the battlefield, is the one the sweep turns face down, making Ixidron a 1/1.",
   "board": {
     "seats": [
       {
@@ -14,8 +14,15 @@
         ],
         "graveyard": [
           {
-            "card": "Ixidron",
-            "label": "ix"
+            "card": "Soul Warden",
+            "label": "warden"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "ready": true
           }
         ],
         "library": [
@@ -37,15 +44,8 @@
         "name": "bob",
         "graveyard": [
           {
-            "card": "Soul Warden",
-            "label": "warden"
-          }
-        ],
-        "battlefield": [
-          {
-            "card": "Hill Giant",
-            "label": "giant",
-            "ready": true
+            "card": "Ixidron",
+            "label": "ix"
           }
         ],
         "library": [
