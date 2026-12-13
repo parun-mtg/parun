@@ -33,7 +33,9 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
 import qualified Parun.Engine.Stored as Stored
 import qualified Parun.Engine.Turn as Turn
+import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.ActiveAttackProhibition as ActiveAttackProhibition
@@ -100,6 +102,7 @@ import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.Saddling as Saddling
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.ShownComponent as ShownComponent
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellWasCast as SpellWasCast
@@ -176,7 +179,11 @@ data Lone = MkLone
     loneBeforeNamed :: Bool,
     -- | namedByRelation, namedByAnother or namedByStored.
     loneNamed :: Bool,
-    lonePendingAttacks :: [(PlayerId.PlayerId, Bool)]
+    lonePendingAttacks :: [(PlayerId.PlayerId, Bool)],
+    -- | Game.playersTargetedBy: who its triggers targeted, which "that
+    -- player" reads (CR 607.1). Compared rather than searched, so two
+    -- permanents whose triggers targeted the same players stay alike.
+    loneTargeted :: Map.Map (Acquisition.Acquisition, AbilityName.AbilityName) (Map.Map SlotName.SlotName (Set.Set PlayerId.PlayerId))
   }
 
 -- One object's Lone, over a projection, grant list and Game.departures map
@@ -238,7 +245,8 @@ lone pcs grants parents gs oid =
           loneBeforeNamed = any (\gone -> namedByAnother gone gs || namedByStored gone gs) earlier,
           loneNamed = namedByRelation oid gs || namedByAnother oid gs || namedByStored oid gs,
           -- The queued entries rowNames leaves unsearched, keyed by their object.
-          lonePendingAttacks = fmap (\row -> (PendingEntryEffect.controller row, PendingEntryEffect.attacking row)) (filter (\row -> (PendingEntryEffect.object row == oid) && Seq.null (PendingEntryEffect.effects row)) (Foldable.toList (StoredEffects.pendingEntryEffects (GameState.stored gs))))
+          lonePendingAttacks = fmap (\row -> (PendingEntryEffect.controller row, PendingEntryEffect.attacking row)) (filter (\row -> (PendingEntryEffect.object row == oid) && Seq.null (PendingEntryEffect.effects row)) (Foldable.toList (StoredEffects.pendingEntryEffects (GameState.stored gs)))),
+          loneTargeted = Game.playersTargetedBy oid gs
         }
 
 -- objects' answer for two distinct objects on a quiet board, from their Lones.
@@ -309,6 +317,7 @@ alike gs x y =
         && not (loneNamed x)
         && not (loneNamed y)
         && lonePendingAttacks x == lonePendingAttacks y
+        && loneTargeted x == loneTargeted y
         && not (layeredBetween a b gs)
 
 -- CR 608.2i from the other end: which objects the turn's log, or an earlier
@@ -386,9 +395,10 @@ representatives pcs gs candidates =
 --   * Snapshots.lastKnown is about objects that have LEFT, bar the host each
 --     record names, which namedByAnother searches.
 --     Snapshots.stackArchive is keyed by stack objects that have left too, and
---     its bindings are read only on behalf of a stack object or a delayed
---     trigger (CR 608.2h), which namedByAnother and namedByStored already
---     cover. GameState.departedCards holds cards that have left the game (CR
+--     its bindings are read on behalf of a stack object or a delayed trigger
+--     (CR 608.2h), which namedByAnother and namedByStored already cover, bar
+--     Game.targetedBy's read by a trigger's source, which loneTargeted
+--     compares. GameState.departedCards holds cards that have left the game (CR
 --     800.4a), read only by the ownership report and CR 730.5's return.
 --   * Snapshots.boardAsCast is keyed by permanents (CR 400.7d), but is read
 --     only for the source of an ability reading Quantity.AsCast

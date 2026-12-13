@@ -1193,15 +1193,20 @@ choiceWithLastKnown field acquisition oid gs = Map.lookup acquisition =<< liveOr
 -- ruling reads "that player" so. Every instance counts:
 -- docs/decisions/that-player-is-every-player-the-linked-ability-targeted.md.
 targetedBy :: AbilityName.AbilityName -> SlotName.SlotName -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> [PlayerId.PlayerId]
-targetedBy ability target acquisition oid gs =
+targetedBy ability target acquisition oid =
+  Set.toList . Map.findWithDefault Set.empty target . Map.findWithDefault Map.empty (acquisition, ability) . playersTargetedBy oid
+
+-- | CR 607.1: every player each slot of each of `oid`'s named triggered
+-- abilities targets, keyed by acquisition and ability: all targetedBy reads of
+-- `oid`, live and archived alike.
+playersTargetedBy :: ObjectId.ObjectId -> GameState.GameState -> Map.Map (Acquisition.Acquisition, AbilityName.AbilityName) (Map.Map SlotName.SlotName (Set.Set PlayerId.PlayerId))
+playersTargetedBy oid gs =
   let instanceOf obj = case Object.source obj of
-        Source.OfTrigger t ->
-          TriggeredAbilitySource.source t == oid
-            && TriggeredAbilitySource.acquisition t == acquisition
-            && TriggeredAbility.name (TriggeredAbilitySource.ability t) == Just ability
-        _ -> False
-      instances = filter instanceOf (Map.elems (GameState.objects gs) <> Map.elems (Snapshots.stackArchive (GameState.snapshots gs)))
-   in Set.toList (foldMap (Map.findWithDefault Set.empty target . Binding.slotPlayers . Object.bindings) instances)
+        Source.OfTrigger t | TriggeredAbilitySource.source t == oid -> do
+          name <- TriggeredAbility.name (TriggeredAbilitySource.ability t)
+          pure ((TriggeredAbilitySource.acquisition t, name), Binding.slotPlayers (Object.bindings obj))
+        _ -> Nothing
+   in Map.fromListWith (Map.unionWith Set.union) (Maybe.mapMaybe instanceOf (Map.elems (GameState.objects gs) <> Map.elems (Snapshots.stackArchive (GameState.snapshots gs))))
 
 -- | CR 607.5: the choice `field` holds for the abilities the LIVE object has
 -- now (acquisitionOf), for a static ability or a restriction read off its
