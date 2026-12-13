@@ -3782,6 +3782,20 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Guards against a vacuous sweep. Magar of the Magic Strings notes one.
     Spec.assertBool s (any (any (any notes . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card noting the card it moves"
     Spec.assertEqWith s "only a move onto the battlefield notes a card (CR 707.14)" (fmap (S.nameOf . Printing.card) offenders) []
+  -- CR 101.1's override of CR 400.4a is about a CARD entering the battlefield,
+  -- so it rides the MoveToZone road alone and only to the battlefield.
+  Spec.it s "only a move onto the battlefield admits an instant or sorcery" $ do
+    let offends effect = case effect of
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> EntryRiders.admitsInstantOrSorcery riders && zone /= Zone.Battlefield
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _) -> EntryRiders.admitsInstantOrSorcery riders
+          _ -> False
+        admits effect = case effect of
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> EntryRiders.admitsInstantOrSorcery riders
+          _ -> False
+        offenders = fmap fst (filter (any (any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
+    -- Guards against a vacuous sweep. Animate Spell admits one.
+    Spec.assertBool s (any (any (any admits . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card putting an instant or sorcery onto the battlefield"
+    Spec.assertEqWith s "only a move onto the battlefield admits an instant or sorcery (CR 400.4a)" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 611.2e speaks about a resolution putting a NONTOKEN permanent onto the
   -- battlefield, so its effects ride the MoveToZone road alone and only to the
   -- battlefield; Event's Create arms do not read them.

@@ -4335,9 +4335,10 @@ traverseCounters c =
     . Map.toList
 
 -- | An entry's riders (CR 614.1c). Whether it enters tapped, transformed or
--- flipped, exiled face down or noted are left as they are.
+-- flipped, exiled face down, noted or admitting an instant or sorcery are left
+-- as they are.
 entryRidersChildren :: (Applicative f) => CopyChildren ability effect f -> EntryRiders.EntryRiders Quantity.Quantity ability -> f (EntryRiders.EntryRiders Quantity.Quantity ability)
-entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking transformed counters under exiledFaceDown attachedTo faceDown flipped noted characteristics) =
+entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking transformed counters under exiledFaceDown attachedTo faceDown flipped noted characteristics admitsInstantOrSorcery) =
   let -- Kind and gate (CR 614.12) alike; traverseCounters' merge on collision.
       traverseEntryCounters =
         fmap (Map.fromListWith (\greater lesser -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus lesser greater))))
@@ -4366,6 +4367,7 @@ entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking trans
         <*> pure flipped
         <*> pure noted
         <*> traverse (copyModification c) characteristics
+        <*> pure admitsInstantOrSorcery
 
 -- | Whose control an entry is under (CR 110.2a): the instructed player, by the
 -- walk's player visit. An owner is left as it is.

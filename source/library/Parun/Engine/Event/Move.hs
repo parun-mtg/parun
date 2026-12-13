@@ -117,13 +117,15 @@ changeZoneEnteringIn settle asOf batch seed source oid requestedDest position ri
       faceUpEntry = Maybe.isNothing (EntryRiders.faceDown riders)
       -- CR 400.4a / 304.4 / 307.4: an instant or sorcery card entering face up
       -- stays where it was -- Flicker of Fate returning the card under Magar's
-      -- 3/3 (rulings, 2022-10-07).
+      -- 3/3 (rulings, 2022-10-07) -- unless the instruction overrides the rule
+      -- (CR 101.1, EntryRiders.admitsInstantOrSorcery): Animate Spell, proved by
+      -- data/scenarios/animate-spell-leaving-lets-the-owner-cast-the-animated-card.json.
       instantOrSorcery face = any (\x -> Set.member x (TypeLine.types (Face.typeLine face))) [CardType.Instant, CardType.Sorcery]
       staysAsDoubleFaced = onto && faceUpEntry && maybe False Card.staysWhenPutOntoBattlefield mCard -- CR 712.11b
       refused =
         onto
           && ( staysAsDoubleFaced
-                 || (faceUpEntry && maybe False (instantOrSorcery . Card.combined) mCard && Maybe.isNothing mBack) -- CR 400.4a
+                 || (faceUpEntry && not (EntryRiders.admitsInstantOrSorcery riders) && maybe False (instantOrSorcery . Card.combined) mCard && Maybe.isNothing mBack) -- CR 400.4a
                  || (EntryRiders.transformed riders && Maybe.isNothing mBack && not (maybe False Card.isDoubleFaced mCard)) -- CR 712.11a, 713.1
              )
       -- CR 712.11: "A double-faced card put onto the battlefield from a zone
