@@ -3,6 +3,7 @@
 module Parun.Types.GameEvent where
 
 import qualified Data.Sequence as Sequence
+import qualified Parun.Types.AbilityPutOntoStack as AbilityPutOntoStack
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
@@ -125,6 +126,8 @@ data GameEvent
   | -- | CR 707.10: a copy of a spell was put onto the stack. Not a cast, so no
     -- reader of SpellCast above sees it.
     SpellCopied SpellWasCopied.SpellWasCopied
+  | -- | CR 603.3 / 707.10: a triggered ability, or an ability's copy, was put onto the stack.
+    AbilityPutOntoStack AbilityPutOntoStack.AbilityPutOntoStack
   | -- | CR 726.1: a player became the monarch, or the head chef. What Palace
     -- Jailer's exile duration and Custodi Lich's trigger key off.
     BecameMonarch (Crowned.Crowned PlayerId.PlayerId)
@@ -353,8 +356,8 @@ data GameEvent
     -- -- never for daybound's "enters transformed" (CR 702.145b).
     --
     -- CR 701.28a routes convert through CR 701.27a-g, so a convert records this
-    -- event and no second one; Parun.TransformSpec's "a convert records the
-    -- transform event, not one of its own" is what proves it.
+    -- event and no second one; data/scenarios/transform/cr-701-27f-701-28a-a-convert-records-the-transform-event-not-one-of-its-own.json
+    -- is what proves it.
     Transformed Transformed.Transformed
   | -- | A permanent GAINED THIS DESIGNATION -- CR 702.112b's renowned, CR
     -- 701.37b's monstrous or CR 701.60b's suspected. Emitted by

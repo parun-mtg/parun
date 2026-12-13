@@ -1346,8 +1346,8 @@ luminesceSpec s registry = Spec.describe s "Luminesce (CR 615.1, CR 609.7b)" $ d
   -- (20, 20) admitting any departed source unconditionally, and (18, 18) reading
   -- the live projection of a dead id, which is what the engine did before #1844.
   -- The green board rests on the record holding the PROJECTED characteristics
-  -- rather than the printed face; Parun.ActivateSpec's pumped Fire-Eater is the
-  -- direct proof of that, and this is the same fact read on the colour axis.
+  -- rather than the printed face; data/scenarios/activate/cr-608-2h-the-value-is-last-known-not-printed-a-pumped-fire-eater-deals-5.json
+  -- is the direct proof of that, and this is the same fact read on the colour axis.
   --
   -- bob is the recipient because a PLAYER puts no toughness, no state-based
   -- action and no marked damage between the divergence and the read. Two seats

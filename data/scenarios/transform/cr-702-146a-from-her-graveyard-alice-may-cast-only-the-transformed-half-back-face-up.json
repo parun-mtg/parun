@@ -1,0 +1,130 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "i1"
+          },
+          {
+            "card": "Island",
+            "label": "i2"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Baithook Angler",
+            "label": "buried"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Baithook Angler",
+            "label": "held"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.146a from her graveyard alice may cast only the transformed half, and it arrives with its back face up",
+  "note": "CR 702.146a: disturb {1}{U} lets alice cast Baithook Angler from her graveyard transformed, and CR 712.8d lets that front-face ability reach the back face, so the graveyard offers Hook-Haunt Drifter and only it, where a second Angler in her hand offers its front face and only it. The two costs are equal ({1}{U}), so mana cannot tell the graveyard cast from the hand cast and the face has to. It arrives with its back face up (CR 712.8a / 702.146b): a 1/2 Spirit, not the 2/1 Human.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $held",
+            "Cast $buried",
+            "ActivateManaAbility $i1",
+            "ActivateManaAbility $i2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "face": "Hook-Haunt Drifter",
+          "mana": [
+            "$i1",
+            "$i2"
+          ],
+          "object": "$buried"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Names": {
+          "names": [
+            "Hook-Haunt Drifter"
+          ],
+          "object": "Baithook Angler#2"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Baithook Angler#2",
+          "power": 1,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "Baithook Angler#2",
+          "subtypes": [
+            "Spirit"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Baithook Angler",
+          "count": 0,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

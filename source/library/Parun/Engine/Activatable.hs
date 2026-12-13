@@ -177,8 +177,8 @@ abilitiesForGiven pcs offBoard oid gs =
         --
         -- The keywords are the PROJECTION's (CR 613.1f names no zone), so a card that
         -- is a copy of another (CR 707.2) offers the copy's. Parun.CopySpec's Synthetic
-        -- Mirror of the Fallen pair proves the graveyard arm below, and Parun.ActivateSpec's
-        -- Tectonic Reformation pair this one.
+        -- Mirror of the Fallen pair proves the graveyard arm below, and the
+        -- scenarios/activate/cr-613-1f-* Tectonic Reformation pair this one.
         Just Zone.Hand -> Keyword.handAbilitiesOf cardKeywords <> zoneAbilitiesOf offProjected Zone.Hand oid gs
         -- The hand arm's shape one zone over, on TWO rules rather than one: rule 702's
         -- MINTED graveyard abilities (Parun.Engine.Keyword.graveyardAbilitiesOf) plus

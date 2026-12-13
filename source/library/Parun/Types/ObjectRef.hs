@@ -60,7 +60,7 @@ data ObjectRef
     EachCard (Filter.Filter Keyword.Keyword)
   | -- | CR 607.2a / Hoarding Dragon, Synthetic Split Reliquary: every card in
     -- exile in one of this effect's source's linked piles, narrowed by the
-    -- optional Filter.
+    -- optional Filter, or only its top card (Parallel Thoughts).
     EachCardInExiledPile EachCardInExiledPile.EachCardInExiledPile
   | -- | CR 702.99a / Last Thoughts: every card in exile encoded on this effect's
     -- source, narrowed by the optional Filter.

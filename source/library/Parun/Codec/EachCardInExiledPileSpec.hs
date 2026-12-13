@@ -19,13 +19,20 @@ spec s = Spec.describe s "Parun.Codec.EachCardInExiledPile" $ do
     Common.assertCodec
       s
       EachCardInExiledPile.codec
-      EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Just (Filter.HasCardType CardType.Creature)}
+      EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Just (Filter.HasCardType CardType.Creature), EachCardInExiledPile.top = False}
       " {\"pile\":{\"type\":\"OwnAbilities\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   -- The whole pile, which Parun.Types.Filter has no tautological arm to say.
   Spec.it s "MkEachCardInExiledPile, the whole of a named ability's pile" $
     Common.assertCodec
       s
       EachCardInExiledPile.codec
-      EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OfAbility (AbilityName.MkAbilityName (Text.pack "warden")), EachCardInExiledPile.filter = Nothing}
+      EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OfAbility (AbilityName.MkAbilityName (Text.pack "warden")), EachCardInExiledPile.filter = Nothing, EachCardInExiledPile.top = False}
       " {\"pile\":{\"type\":\"OfAbility\",\"value\":\"warden\"}} "
+  -- Parallel Thoughts' "the top card of the pile you exiled".
+  Spec.it s "MkEachCardInExiledPile, the top card of the pile" $
+    Common.assertCodec
+      s
+      EachCardInExiledPile.codec
+      EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Nothing, EachCardInExiledPile.top = True}
+      " {\"pile\":{\"type\":\"OwnAbilities\"},\"top\":true} "
   Spec.it s "has a schema" $ Common.assertHasSchema s EachCardInExiledPile.codec

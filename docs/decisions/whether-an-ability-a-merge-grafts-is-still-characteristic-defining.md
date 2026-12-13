@@ -16,8 +16,7 @@
   It would also split a grafted P/T ability from a grafted changeling or
   devoid, which parun already treats as characteristic-defining.
 - **Site**: `Parun.Engine.Projection.View.withMergedAbilities`, proved by
-  `Parun.MutateSpec`'s "CR 702.140e a Cubwarden merged over or under
-  Tarmogoyf keeps its power and toughness ability" and fenced by "CR
-  604.3a/613.4a Harmonious Archon's 3/3 outranks the Tarmogoyf ability
-  merged under a Cubwarden".
+  `data/scenarios/mutate/cr-702-140e-a-cubwarden-merged-over-or-under-tarmogoyf-keeps-its-power-and-tough.json`
+  and fenced by
+  `data/scenarios/mutate/cr-604-3a-613-4a-harmonious-archon-s-3-3-outranks-the-tarmogoyf-ability-merged-u.json`.
 - **Issue**: #5323.
