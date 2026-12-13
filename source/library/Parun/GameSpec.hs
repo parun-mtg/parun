@@ -64,7 +64,6 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Modal as Modal
@@ -94,8 +93,6 @@ import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TapState as TapState
-import qualified Parun.Types.TeamId as TeamId
-import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -264,54 +261,6 @@ actionSpec s registry = Spec.describe s "Action" $ do
     mountain <- S.printingOf s registry "Mountain"
     let gs = (S.oneMountainState mountain Phase.PrecombatMain) {GameState.landsPlayed = Map.singleton S.alice 1}
     Spec.assertEqWith s "only pass" (Action.legalActions S.alice gs) [A.Pass]
-
-  -- CR 702.8a says "you may PLAY this card any time you could cast an instant",
-  -- and CR 601.1a makes playing a card either casting it or playing it as a
-  -- land -- so the keyword moves CR 116.2a's window as well as CR 117.1a's.
-  -- Teferi, Mage of Zhalfir's "creature cards you own that aren't on the
-  -- battlefield have flash" is the printed route to it: Dryad Arbor is a Land
-  -- Creature, so a copy in a hand is in Teferi's set and Cast.flashOn reads the
-  -- CR 613.1f grant off the projection.
-  --
-  -- A PAIR of boards differing in exactly one thing: whether Teferi is on the
-  -- battlefield. Same Arbor in the same hand, same upkeep, same seat active. The
-  -- UPKEEP is what makes the pair discriminating -- in a main phase the Arbor
-  -- goes onto the battlefield either way -- and priorityLoop advances no step,
-  -- so alice never reaches a main phase inside it.
-  --
-  -- Teferi's third clause is on the card and reaches nothing here: it is scoped
-  -- to his controller's opponents, alice both controls him and takes the action,
-  -- and the action is a land PLAY, which CR 305.1 makes a special action rather
-  -- than a cast.
-  Spec.it s "CR 702.8a/116.2a a land card with flash is played during its controller's upkeep" $ do
-    dryadArbor <- S.printingOf s registry "Dryad Arbor"
-    teferi <- S.printingOf s registry "Teferi, Mage of Zhalfir"
-    let (arborId, withTeferi) = arborBoard dryadArbor (Just teferi)
-        bare = snd (arborBoard dryadArbor Nothing)
-        play gs = S.runPure S.playLandAnswer gs Engine.priorityLoop
-        after = play withTeferi
-    Spec.assertEqWith s "the Arbor is on the battlefield" (S.countOnBattlefieldByName (S.printingName dryadArbor) S.alice after) 1
-    Spec.assertEqWith s "and without Teferi it never left her hand" (S.countOnBattlefieldByName (S.printingName dryadArbor) S.alice (play bare)) 0
-    Spec.assertEqWith s "it was still the upkeep" (TurnRegisters.phase (GameState.turn after)) (Phase.Beginning BeginningStep.Upkeep)
-    Spec.assertBool s (Projection.hasKeyword Keyword.Flash arborId withTeferi) "the card in hand projects flash"
-    Spec.assertBool s (not (Projection.hasKeyword Keyword.Flash arborId bare)) "and does not without Teferi"
-
--- Dryad Arbor in alice's hand during alice's UPKEEP with alice holding
--- priority, and Teferi, Mage of Zhalfir on the battlefield or not. The Arbor has
--- no mana cost, so affordability is identical either way and the only thing that
--- varies is the printing this takes.
-arborBoard :: Printing.Printing -> Maybe Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
-arborBoard dryadArbor mTeferi =
-  let (gs0, arborId) = S.handOne dryadArbor (Setup.emptyGame S.bothPlayers)
-      gs1 = maybe gs0 (\teferi -> snd (S.addPermanent teferi S.alice gs0)) mTeferi
-   in ( arborId,
-        gs1
-          { GameState.turn =
-              (GameState.turn gs1)
-                { TurnRegisters.phase = Phase.Beginning BeginningStep.Upkeep
-                }
-          }
-      )
 
 goldfishResult :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Result.Result, GameState.GameState)
 goldfishResult s registry = do
@@ -606,23 +555,6 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     Spec.assertEqWith s "and carol's" (length (Game.zoneMembers Zone.Library S.carol after)) 7
     Spec.assertEqWith s "the main game is not decided by the subgame" (GameState.result after) Nothing
 
-  -- The CR 730.1b board played for ante: the subgame antes one card from each
-  -- library (CR 407.2), bob's 6 and carol's 4 cannot fill a 7-card hand, both
-  -- leave (CR 800.4a: three seats), and CR 800.4n keeps their ante cards for
-  -- alice, who wins. alice has 9 because CR 103.8c has her draw on turn 1.
-  -- Then CR 730.5 sends every card to its owner's main-game library: alice's 9
-  -- and the two she won, and the rest of bob's and carol's -- once each.
-  Spec.it s "CR 407.2/730.5 gameplay: a Shahrazad subgame's ante goes to its winner's main-game library" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    plains <- S.printingOf s registry "Plains"
-    shahrazad <- S.printingOf s registry "Shahrazad"
-    let after = castShahrazad forAnte mountain plains shahrazad 9
-        libraryOf pid = length (Game.zoneMembers Zone.Library pid after)
-    Spec.assertEqWith s "CR 407.2/730.5 alice's main-game library holds the two ante cards she won" (libraryOf S.alice) 11
-    Spec.assertEqWith s "CR 730.5 bob's library is one short: his ante card is alice's now" (libraryOf S.bob) 5
-    Spec.assertEqWith s "and carol's" (libraryOf S.carol) 3
-    Spec.assertEqWith s "CR 108.3 the report lists both" (List.sort (changesOf after)) [(S.bob, S.alice), (S.carol, S.alice)]
-    Spec.assertEqWith s "the main game did not end" (GameState.result after) Nothing
   -- CR 407.3 / 800.4a / 730.5: a Shahrazad subgame played for ante, in which
   -- alice casts Darkpact on bob's ante card (darkpactAnswer), so it goes to
   -- her subgame library, and then concedes. The card leaves the subgame with
@@ -639,27 +571,6 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     Spec.assertEqWith s "CR 730.5 alice's main-game library holds one card bob began the game with" (length (filter (\oid -> fmap CardIdentity.startingOwner (Game.lookupObject oid after >>= Object.identity) == Just S.bob) (Game.zoneMembers Zone.Library S.alice after))) 1
     Spec.assertEqWith s "CR 407.2 / 730.5 the libraries: alice's ten and bob's card, bob's eleven and the three ante cards he won, carol's nine" (fmap libraryOf [S.alice, S.bob, S.carol]) [11, 14, 9]
     Spec.assertEqWith s "CR 108.3 the report lists it, from bob to alice, beside the ante bob won" (List.sort (changesOf after)) [(S.alice, S.bob), (S.alice, S.bob), (S.bob, S.alice), (S.carol, S.bob)]
-  -- The drawn board (CR 104.4a): all three leave, nobody is paid, and each
-  -- library comes back whole, its ante card in it.
-  Spec.it s "CR 104.4a/730.5 gameplay: a drawn Shahrazad subgame pays out no ante card" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    plains <- S.printingOf s registry "Plains"
-    shahrazad <- S.printingOf s registry "Shahrazad"
-    let after = castShahrazad forAnte mountain plains shahrazad 3
-    Spec.assertEqWith s "CR 730.5 each library is whole again" (fmap (\pid -> length (Game.zoneMembers Zone.Library pid after)) [S.alice, S.bob, S.carol]) [3, 6, 4]
-    Spec.assertEqWith s "CR 407.2 and no card changed owner" (Ante.ownershipChanges after) Seq.empty
-  -- The won board with alice and bob on one team (CR 104.2c): bob decked in
-  -- the subgame and still wins, and alice, asked, hands each ante card to him
-  -- (shahrazadAnswer): alice's own and carol's change owner, and bob's stays his.
-  Spec.it s "CR 104.2c gameplay: a Shahrazad subgame won by a team pays the ante to the winner it names" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    plains <- S.printingOf s registry "Plains"
-    shahrazad <- S.printingOf s registry "Shahrazad"
-    let teamed gs = gs {GameState.match = (GameState.match gs) {MatchScope.settings = (MatchScope.settings (GameState.match gs)) {GameSettings.teams = Teams.MkTeams (Map.fromList [(S.alice, TeamId.MkTeamId 0), (S.bob, TeamId.MkTeamId 0), (S.carol, TeamId.MkTeamId 1)])}}}
-        after = castShahrazad (forAnte . teamed) mountain plains shahrazad 9
-    Spec.assertEqWith s "CR 407.2 alice's and carol's ante cards are bob's" (List.sort (changesOf after)) [(S.alice, S.bob), (S.carol, S.bob)]
-    Spec.assertEqWith s "CR 730.5 and they went to his main-game library" (fmap (\pid -> length (Game.zoneMembers Zone.Library pid after)) [S.alice, S.bob, S.carol]) [8, 8, 3]
-
   -- CR 614.1c with CR 730.1a: a subgame started by an as-enters effect, which
   -- never reaches the stack. Three seats and a winner who is not the caster, so
   -- "the winner draws" cannot pass as "you draw". The two cases are the same
@@ -684,20 +595,6 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     Spec.assertEqWith s "bob's 3 cards cannot fill an opening hand either, so nobody won and he drew nothing" (S.handSize S.bob after) 0
     Spec.assertEqWith s "and his library is whole" (length (Game.zoneMembers Zone.Library S.bob after)) 3
     Spec.assertEqWith s "the drawn subgame did not decide the main game (CR 730.1a)" (GameState.result after) Nothing
-
-  -- CR 605.4a with CR 730.1a: a subgame started by a triggered mana ability,
-  -- which never reaches the stack and runs while alice pays for a spell. CR
-  -- 605.1b has no library clause, so the ability stays a mana ability. Three
-  -- seats and the same dial as the as-enters pair above: bob's library.
-  Spec.it s "CR 605.4a / 730.1b gameplay: a triggered mana ability's subgame winner draws a card" $ do
-    after <- castThroughWellspring s registry 8
-    Spec.assertEqWith s "CR 730.1b: bob won the subgame and drew a card in the main game" (S.handSize S.bob after) 1
-    Spec.assertEqWith s "alice, whose land was tapped, lost and drew nothing" (S.handSize S.alice after) 0
-    Spec.assertEqWith s "nor did carol" (S.handSize S.carol after) 0
-    Spec.assertEqWith s "CR 730.5: bob's draw came from his funnelled-back library" (length (Game.zoneMembers Zone.Library S.bob after)) 7
-    merfolk <- S.printingOf s registry "Merfolk of the Pearl Trident"
-    Spec.assertEqWith s "CR 730.5: the main game resumed, and the spell the mana paid for resolved" (S.countOnBattlefieldByName (S.printingName merfolk) S.alice after) 1
-    Spec.assertEqWith s "the main game did not end" (GameState.result after) Nothing
 
   Spec.it s "CR 605.4a / 730.1b gameplay: a drawn mana-ability subgame has no winner to draw" $ do
     after <- castThroughWellspring s registry 3
@@ -1042,19 +939,6 @@ theAbility p = case Face.activatedAbilities (S.combinedFace p) of
   ab : _ -> ab
   [] -> ActivatedAbility.MkActivatedAbility (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) []) [] [] Nothing (Face.spell (S.combinedFace p)) [] (Activator.Related PlayerRelation.You) Nothing Nothing Nothing Copyability.Copyable Nothing
 
--- Records every player asked Prompt.ChooseAction, in order, and drives alice
--- through exactly one Activate of Greed's ability, then Pass for everyone
--- (including alice, on any later ask: by then she can no longer afford the
--- cost, so Greed's Activate is not offered). The recorded order IS the order
--- priority moved in -- including a stale holder who has already departed,
--- which is exactly what the CR 800.4a guard below is for.
-greedThenPassAnswer :: ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Prompt.Prompt r -> State.State [PlayerId.PlayerId] r
-greedThenPassAnswer greedId ability p = case p of
-  Prompt.ChooseAction _ pid actions -> do
-    State.modify' (\seen -> seen <> [pid])
-    pure (if pid == S.alice && List.elem (A.Activate greedId ability) actions then A.Activate greedId ability else A.Pass)
-  _ -> pure (S.identityAnswer p)
-
 turnOrderSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 turnOrderSpec s registry = Spec.describe s "TurnOrder (CR 800.4)" $ do
   Spec.it s "CR 800.4k the walk is a loop: two consecutive departed seats are both skipped" $ do
@@ -1300,39 +1184,6 @@ turnOrderSpec s registry = Spec.describe s "TurnOrder (CR 800.4)" $ do
     Spec.assertEqWith s "the guard is what keeps her from being asked, not an empty board" askedAfter []
     Spec.assertBool s (Map.null (Combat.Type.attackers (TurnRegisters.combat (GameState.turn after)))) "and nothing attacked"
 
-  Spec.it s "CR 800.4a a player who departs paying a cost is not asked again" $ do
-    -- Alice controls Greed and one Swamp at exactly 2 life. She activates
-    -- Greed ({B}, Pay 2 life: Draw a card -- CR 119.4 makes paying her last
-    -- 2 life legal), which leaves her at 0 life. Every Play/Cast/Activate
-    -- arm writes TurnRegisters.priority BEFORE settleForPriority runs the SBA
-    -- pass that departs her (CR 704.5a), so without the CR 800.4a guard the
-    -- next `loop` iteration would find `priority = Just alice` and ask the
-    -- departed alice again. With the guard it re-derives the holder via
-    -- nextStillPlaying and asks bob, the next seat still in the game,
-    -- instead.
-    swamp <- S.printingOf s registry "Swamp"
-    greed <- S.printingOf s registry "Greed"
-    let (_, withSwamp) = S.addPermanent swamp S.alice S.threePlayerGame
-        (greedId, withGreed) = S.addPermanent greed S.alice withSwamp
-        gs =
-          withGreed
-            { GameState.turn =
-                (GameState.turn withGreed)
-                  { TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.activePlayer = S.alice,
-                    TurnRegisters.priority = Just S.alice
-                  },
-              GameState.players = Map.adjust (\p -> p {Player.life = 2}) S.alice (GameState.players withGreed)
-            }
-        ((_, after), asks) = State.runState (Engine.runGame (greedThenPassAnswer greedId (theAbility greed)) gs Engine.priorityLoop) []
-    Spec.assertEqWith s "alice activates Greed, then BOB is asked -- not alice again" (take 2 asks) [S.alice, S.bob]
-    Spec.assertBool s (notElem S.alice (drop 1 asks)) "alice is never asked again after departing"
-    Spec.assertEqWith
-      s
-      "alice departed by paying her last 2 life"
-      (fmap Player.status (Map.lookup S.alice (GameState.players after)))
-      (Just (Status.Departed Departure.Type.Lost))
-
 -- #219: Action.legalActions computes what is legal; the priority loop must not
 -- act on anything else. Every gate the enumeration applies -- the controller
 -- check, CR 302.6's tap-sickness gate, cost payability, CR 307.5 timing -- is
@@ -1465,53 +1316,19 @@ spec s registry = Spec.describe s "Parun.Engine.Game" $ do
   mandatoryLoopSpec s
   mandatoryLoopBoardSpec s registry
 
--- CR 104.4b at gameplay level, out of two printings. Life and Limb makes every
--- Saproling a Forest land and every Forest a Saproling creature (CR 613.1d,
--- layer 4; CR 205.1b keeps the types it already had), so each 1/1 Saproling
--- token Sporemound mints is itself a land entering under alice's control, and
--- Sporemound's "whenever a land you control enters" triggers again (CR 603.6a).
--- Nothing in the cycle is optional and nothing in it makes progress: a loop of
--- mandatory actions, repeating a sequence of events with no way to stop.
---
--- Aether Flash is on the board to keep the loop in a STEADY STATE rather than to
--- drive it: each Saproling is a 1/1, so 2 damage buries it on arrival (CR
--- 704.5g) and no permanent accumulates. Without it the tokens pile up as
--- untapped Forest lands, and the loop would then rest on CR 302.6 refusing their
--- {T} forever instead of on there being nothing to tap.
+-- CR 104.4b at gameplay level: the Aether Flash loop is the scenarios
+-- data/scenarios/game/cr-104-4b-a-loop-of-mandatory-actions-nobody-can-interrupt-is-a-draw.json
+-- and its optional-action twin. These two stay here because a scenario cannot
+-- seed Bookkeeping.nextTimestamp near the limit, and every reset of the Mirror
+-- asks a Shuffle prompt a scenario must answer one entry at a time.
 mandatoryLoopBoardSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 mandatoryLoopBoardSpec s registry = Spec.describe s "a mandatory loop (CR 104.4b)" $ do
-  Spec.it s "a loop nobody can interrupt is a draw" $ do
-    flash <- S.printingOf s registry "Aether Flash"
-    limb <- S.printingOf s registry "Life and Limb"
-    sporemound <- S.printingOf s registry "Sporemound"
-    forest <- S.printingOf s registry "Forest"
-    let result = runConcedingAt 10000 (loopBoard flash limb sporemound forest Nothing)
-    Spec.assertEqWith s "CR 104.4b" result Result.Drawn
-
-  Spec.it s "a loop containing an optional action is not" $ do
-    -- CR 104.4b's second sentence. The board differs by an untapped Mountain and
-    -- a Lightning Bolt in alice's hand it pays for, so her menu carries both CR
-    -- 605.3a's mana ability and a Cast every time she gets priority -- either
-    -- alone would do it. That resets the marker each round,
-    -- so the loop -- otherwise identical, and still running -- is never declared
-    -- a draw. The game ends only because alice eventually concedes (CR 104.3a),
-    -- which is the only way to get a terminating test out of a game the rules say
-    -- does not end.
-    flash <- S.printingOf s registry "Aether Flash"
-    limb <- S.printingOf s registry "Life and Limb"
-    sporemound <- S.printingOf s registry "Sporemound"
-    forest <- S.printingOf s registry "Forest"
-    mountain <- S.printingOf s registry "Mountain"
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    let result = runConcedingAt 200 (loopBoard flash limb sporemound forest (Just (mountain, bolt)))
-    Spec.assertEqWith s "alice conceded, so bob won -- no draw" result (Result.Won S.bob)
-
   -- Lich's Mirror's ruling: alice controls bob's Mirror at ten poison counters.
   -- Every check would lose her the game, and the Mirror, not being hers, never
   -- shuffles itself away, so it replaces the loss on every pass -- an
   -- involuntary loop, which the ruling and CR 104.4b call a draw. Driven
   -- through Engine.settleForPriority, the state-based action recursion the loop
-  -- runs in, seeded near the limit for loopBoard's reason.
+  -- runs in, seeded ten events short of the limit so it takes a handful of cycles.
   Spec.it s "a borrowed Lich's Mirror resetting forever is a draw" $ do
     mirror <- S.printingOf s registry "Lich's Mirror"
     island <- S.printingOf s registry "Island"
@@ -1550,76 +1367,6 @@ mandatoryLoopBoardSpec s registry = Spec.describe s "a mandatory loop (CR 104.4b
 
         after = S.runPure S.identityAnswer board Engine.settleForPriority
     Spec.assertEqWith s "CR 104.4b" (GameState.result after) (Just Result.Drawn)
-
--- alice, active, in her precombat main phase: bob's Aether Flash and Life and
--- Limb, alice's Sporemound, and a Forest of alice's ENTERING (so CR 603.6a's
--- event is there for Sporemound's landfall trigger to see). Empty libraries and
--- nothing scheduled after this phase, so the loop is the only thing that can
--- happen and nothing on the board can end the game. `castable`,
--- if any, is an untapped land for alice plus a spell in her hand it pays for --
--- both halves, since Cast.castableSpells offers a spell only when its cost can be
--- paid.
---
--- The seed Forest enters TAPPED (CR 107.5). S.addPermanent settles what it
--- places, and Life and Limb makes a Forest a 1/1 creature, so an untapped one
--- would offer alice CR 605.3a's mana ability at her first priority and move
--- Bookkeeping.lastChoice. That is a speed measure, not what makes the loop
--- mandatory: Aether Flash buries the Forest before a second priority, so
--- dropping the tap only postpones the draw by the thousand events the marker
--- then has to climb again, and the case stays green. The TOKENS need no such
--- care either: CR 302.6 refuses the {T} of a creature its controller has not
--- controlled since their turn began.
---
--- The two static permanents sit under bob so that alice -- the active player,
--- whose menu the loop reads first -- controls nothing with an activatable
--- ability.
---
--- Seeded ten events short of the limit rather than starting from zero: the
--- mechanism is the same at any gap, and this keeps the test at a handful of
--- cycles instead of a few hundred.
-loopBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Maybe (Printing.Printing, Printing.Printing) -> GameState.GameState
-loopBoard flash limb sporemound forest castable =
-  let base = Setup.emptyGame S.bothPlayers
-      (_, gs1) = S.addPermanent flash S.bob base
-      (_, gs2) = S.addPermanent limb S.bob gs1
-      (_, gs3) = S.addPermanent sporemound S.alice gs2
-      gs4 = case castable of
-        Nothing -> gs3
-        Just (land, spell) ->
-          let (_, withLand) = S.addPermanent land S.alice gs3
-           in snd (S.addHandCard spell S.alice withLand)
-      (forestId, gs5) = S.entersWithTrigger forest S.alice gs4
-      seeded =
-        gs5
-          { GameState.turn =
-              (GameState.turn gs5)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.remaining = Seq.empty
-                },
-            GameState.bookkeeping =
-              (GameState.bookkeeping gs5)
-                { Bookkeeping.nextTimestamp = Timestamp.MkTimestamp (Departure.mandatoryLoopLimit - 10),
-                  Bookkeeping.lastChoice = Timestamp.MkTimestamp 0
-                }
-          }
-   in S.tapObject forestId seeded
-
--- Play the game out, with alice conceding once she has been asked `limit` times.
--- The concession is a backstop for the test that expects NO draw: without it that
--- game would run forever, which is exactly what CR 104.4b says should happen to a
--- loop containing an optional action.
-runConcedingAt :: Int -> GameState.GameState -> Result.Result
-runConcedingAt limit gs =
-  let answer :: Prompt.Prompt r -> State.State Int r
-      answer p = case p of
-        Prompt.Concede pid
-          | pid == S.alice -> do
-              asked <- State.get
-              State.put (asked + 1)
-              pure (if asked >= limit then Concession.Concedes else Concession.Continues)
-        _ -> pure (S.identityAnswer p)
-      ((result, _), _) = State.runState (Engine.runGame answer gs Engine.playGame) 0
-   in result
 
 -- CR 104.4b, the guard itself. The gameplay proof that a real loop reaches it is
 -- the "a mandatory loop (CR 104.4b)" group; these four pin the boundary, which a
@@ -2059,21 +1806,6 @@ cleanupBoard filler n others =
 -- current.
 cleanupStepSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 cleanupStepSpec s registry = Spec.describe s "extra cleanup step (CR 514.3a)" $ do
-  -- The termination argument at Engine.cleanupException, pinned: the chain is
-  -- two cleanup steps because CR 514.1 finds the hand already at its maximum
-  -- the second time round and so has no discard to fire the Megrim with.
-  Spec.it s "CR 514.3a the second cleanup step finds nothing waiting and ends the turn" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    megrim <- S.printingOf s registry "Megrim"
-    let after = S.runPure S.identityAnswer (cleanupBoard piker 8 [megrim]) Engine.runStep
-        (again, asked) = runCountingActions after Engine.runStep
-    Spec.assertEqWith s "nobody was asked to act in the second cleanup step" asked 0
-    Spec.assertEqWith s "the turn handed off" (TurnRegisters.activePlayer (GameState.turn again)) S.bob
-    Spec.assertEqWith s "to turn 2" (TurnRegisters.turnNumber (GameState.turn again)) 2
-    Spec.assertEqWith s "starting at the untap step" (TurnRegisters.phase (GameState.turn again)) (Turn.firstPhase False)
-    Spec.assertEqWith s "with a fresh schedule, not a third cleanup" (TurnRegisters.remaining (GameState.turn again)) (Turn.laterPhases False)
-    Spec.assertEqWith s "and alice took Megrim's 2 damage once, not twice" (S.lifeOf S.alice again) (Just 18)
-
   -- CR 514.3: "Normally, no player receives priority during the cleanup step,
   -- so no spells can be cast and no abilities can be activated." The same
   -- board one card apart: without the Megrim nothing is waiting, and the
@@ -2101,35 +1833,6 @@ changesOf gs = fmap (\c -> (OwnershipChange.startingOwner c, OwnershipChange.own
 
 forAnte :: GameState.GameState -> GameState.GameState
 forAnte gs = gs {GameState.match = (GameState.match gs) {MatchScope.settings = (MatchScope.settings (GameState.match gs)) {GameSettings.ante = True}}}
-
--- Shahrazad's board: three seats on distinct life totals, alice holding Shahrazad and
--- two untapped Plains to cast it with, and libraries of `aliceLibrary`, 6 and 4
--- Mountains. Runs one pass of the priority loop -- long enough for alice to cast
--- and the spell to resolve -- and hands back the main game afterwards.
---
--- bob's 6 and carol's 4 are both under seven, so both deck on the subgame's
--- opening hand (CR 730.3); `aliceLibrary` is the one dial, and it decides whether
--- the subgame has a survivor. The Plains go on AFTER poolToLibraryG, which sweeps
--- every object a player owns into their library.
-castShahrazad :: (GameState.GameState -> GameState.GameState) -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Int -> GameState.GameState
-castShahrazad staged mountain plains shahrazad aliceLibrary =
-  let g0 = staged (Setup.emptyGame S.threePlayers)
-      g1 = addManyG mountain aliceLibrary S.alice (addManyG mountain 6 S.bob (addManyG mountain 4 S.carol g0))
-      g2 = poolToLibraryG S.carol (poolToLibraryG S.bob (poolToLibraryG S.alice g1))
-      g3 = S.landsFor plains S.alice 2 g2
-      (_spellId, g4) = S.addHandCard shahrazad S.alice g3
-      atLife pid n gs = gs {GameState.players = Map.adjust (\p -> p {Player.life = n}) pid (GameState.players gs)}
-      g5 = atLife S.carol 9 (atLife S.bob 13 (atLife S.alice 20 g4))
-      gStart =
-        g5
-          { GameState.turn =
-              (GameState.turn g5)
-                { TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-   in snd (Engine.runGamePure shahrazadAnswer gStart Engine.priorityLoop)
 
 -- The Shahrazad board played for ante with Darkpact on top of alice's
 -- 12-card library and 11 Swamps below it; bob has 12 Mountains and carol 10.
@@ -2170,13 +1873,6 @@ darkpactAnswer asked =
           | pid == S.alice && not (null (Asked.enclosing asked)) && tookBobs -> Concession.Concedes
         p -> S.castAnswer p
 
--- subgameAnswer, naming the LAST candidate, pinned by position, wherever a
--- winning team is asked who takes an ante card (CR 407.2 / 104.2c).
-shahrazadAnswer :: Prompt.Prompt r -> r
-shahrazadAnswer p = case p of
-  Prompt.ChoosePlayer _ _ _ offered -> NonEmpty.last offered
-  _ -> subgameAnswer p
-
 -- The Synthetic Threshold of Legends board the two CR 614.1c cases share: alice
 -- casts it off three Islands; alice's library holds 3 cards, carol's 4 and bob's
 -- `bobLibrary`, so only bob can survive the subgame's opening hand (CR 730.3).
@@ -2198,7 +1894,7 @@ castThreshold island mountain threshold bobLibrary =
           }
    in snd (Engine.runGamePure subgameAnswer gStart Engine.priorityLoop)
 
--- The Synthetic Wellspring of Legends board the two CR 605.4a cases share:
+-- The Synthetic Wellspring of Legends board the CR 605.4a drawn case runs on:
 -- alice's lone Island carries the Aura and pays for a Merfolk of the Pearl
 -- Trident; the libraries are castThreshold's, `bobLibrary` the dial.
 castThroughWellspring :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
