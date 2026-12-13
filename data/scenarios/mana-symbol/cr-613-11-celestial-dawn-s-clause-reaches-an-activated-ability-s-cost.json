@@ -1,0 +1,43 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Celestial Dawn"
+          },
+          {
+            "card": "Nessian Asp",
+            "label": "asp"
+          }
+        ],
+        "manaPool": "WWWWWWW",
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.11 Celestial Dawn's clause reaches an activated ability's cost",
+  "note": "Nessian Asp's monstrosity costs {6}{G}: seven white mana pay it only under Celestial Dawn. The --control file has no Celestial Dawn.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Activate $asp"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

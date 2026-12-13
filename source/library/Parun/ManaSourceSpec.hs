@@ -1807,32 +1807,13 @@ freeze oid gs =
     }
 
 -- One mana of one type carrying no production tag: what a basic land really puts
--- in a pool, and the unit the Celestial Dawn cases below seat directly.
+-- in a pool, and the unit other cases seat directly.
 -- A unit as a creature source stamps it (Parun.Engine.Mana.taggedCardTypes).
 fromCreature :: ManaUnit.ManaUnit -> ManaUnit.ManaUnit
 fromCreature unit = unit {ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Creature)}
 
 plainOf :: ManaType.ManaType -> ManaUnit.ManaUnit
 plainOf manaType = ManaUnit.MkManaUnit {ManaUnit.manaType = manaType, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
-
--- A cost of exactly one symbol, so a payability answer is about that symbol and
--- nothing else.
-oneSymbol :: ManaSymbol.ManaSymbol -> ManaCost.ManaCost
-oneSymbol symbol = ManaCost.MkManaCost [symbol]
-
--- Alice's board with Celestial Dawn (or Parun.ManaSymbolSpec's Sunglasses of
--- Urza) out and `units` seated in her pool, paired with the same board WITHOUT
--- it. Every case reads both, so each answer is a pair of boards differing in
--- exactly one permanent.
-dawnBoards :: Printing.Printing -> [ManaUnit.ManaUnit] -> (GameState.GameState, GameState.GameState)
-dawnBoards dawn units =
-  let seated = Mana.setPool S.alice (Mana.Type.MkMana units) (Setup.emptyGame S.bothPlayers)
-   in (snd (S.addPermanent dawn S.alice seated), seated)
-
--- Can this player pay this cost on this board? The payABILITY half; the cases
--- that also drive a payment say so.
-payable :: PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Bool
-payable = Mana.canPay Cost.manaActivations
 
 plainRed :: ManaUnit.ManaUnit
 plainRed = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Red, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
