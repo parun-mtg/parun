@@ -1159,15 +1159,23 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
   let startSeat = startingWith >>= Common.oneSeat legal resolving source controller gs0
       -- CR 608.2f's order is asked only where it is observable. A body that
       -- reads no slot naming its member (the loop's own, an earlier loop's
-      -- per-member record, Binding.chosenForOthers), binds nothing and offers
-      -- no per-member gate runs identically in every order, so no seat is
-      -- asked: Mana Echoes' one {C} per sharer. The scenario
+      -- per-member record, Binding.chosenForOthers) and binds nothing, under a
+      -- gate that reads none either, runs identically in every order, so no
+      -- seat is asked: Mana Echoes' one {C} per sharer, Read the Runes' discard
+      -- unless you sacrifice. The scenarios
       -- mana-echoes-adds-colourless-for-each-creature-you-control-sharing-a-type
-      -- proves it.
+      -- and read-the-runes-for-each-card-drawn-discards-unless-you-sacrifice-a-permanent
+      -- prove it. The gate's own read is a FENCE: no pool loop pairs a gate
+      -- reading its member with a body that does not.
+      --
+      -- Slots.slotsAreExhaustive is not consulted, as Engine.orderInert does:
+      -- the one pool loop reading its member only where slotsOf misses it is
+      -- Chancellor of the Annex's ArmDelayedTrigger, one delayed ability per
+      -- opponent, each watching only its own, which no order changes.
       memberSlots = Set.insert slot (Set.insert Binding.chosenForOthers (Map.keysSet (Map.filter (Maybe.isJust . Binding.Type.perMember) (maybe Map.empty Object.bindings (Game.lookupObject resolving gs0)))))
       bodyList = Foldable.toList body
       orderObservable =
-        Maybe.isJust gate
+        not (all (Set.disjoint memberSlots . Map.keysSet . Slots.payGateSlots) gate)
           || not (Set.null (foldMap Slots.boundSlots bodyList))
           || not (Set.disjoint memberSlots (Map.keysSet (Slots.sequenceSlots Set.empty bodyList)))
   ordered <- Common.forEachOrder resolving startSeat (\_ -> if orderObservable then Just controller else Nothing) picked
