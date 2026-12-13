@@ -18,7 +18,6 @@ import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
-import qualified Parun.Types.MayScope as MayScope
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
@@ -119,8 +118,7 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
                     PayGate.perEach = Nothing,
                     PayGate.x = Nothing,
                     PayGate.offeredAt = Nothing,
-                    PayGate.marks = Nothing,
-                    PayGate.mayScope = MayScope.AfterOffer
+                    PayGate.marks = Nothing
                   }
           }
       )

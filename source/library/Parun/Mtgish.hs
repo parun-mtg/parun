@@ -141,7 +141,6 @@ import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MayPass as MayPass
-import qualified Parun.Types.MayScope as MayScope
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Mill as Mill
@@ -1306,8 +1305,7 @@ payGate payer branch options =
       PayGate.perEach = Nothing,
       PayGate.x = Nothing,
       PayGate.offeredAt = Nothing,
-      PayGate.marks = Nothing,
-      PayGate.mayScope = MayScope.AfterOffer
+      PayGate.marks = Nothing
     }
 
 clause :: Optionality.Optionality -> [Effect] -> Clause

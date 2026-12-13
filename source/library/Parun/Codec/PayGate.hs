@@ -9,7 +9,6 @@ import qualified Parun.Codec.ClauseIndex as ClauseIndex
 import qualified Parun.Codec.Cost as Cost
 import qualified Parun.Codec.CostBasis as CostBasis
 import qualified Parun.Codec.Keyword as Keyword
-import qualified Parun.Codec.MayScope as MayScope
 import qualified Parun.Codec.PayBranch as PayBranch
 import qualified Parun.Codec.PayObligation as PayObligation
 import qualified Parun.Codec.PayerGrouping as PayerGrouping
@@ -20,7 +19,6 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.CostChoice as CostChoice
-import qualified Parun.Types.MayScope as MayScope
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayerGrouping as PayerGrouping
@@ -31,7 +29,7 @@ import qualified Parun.Types.PayerGrouping as PayerGrouping
 -- the branch, where a default would let a card written a word short play as the
 -- opposite card.
 --
--- The other nine are elided when unmarked, which is what most cards write: CR
+-- The other eight are elided when unmarked, which is what most cards write: CR
 -- 118.12a's rewriting makes an "unless" cost optional, a clause that names no
 -- other clause makes its own offer, and a cost is offered once rather than once
 -- per counted thing. Rakshasa's Disdain's `perEach` counts a graveyard,
@@ -43,8 +41,6 @@ import qualified Parun.Types.PayerGrouping as PayerGrouping
 -- one. `x` is Flameblast Dragon's: an {X} chosen as the ability resolves (CR
 -- 107.3f) rather than announced. `marks` is CR 702.30a's mint's alone.
 -- `grouping` is Jointly only for a team's one payment (CR 805.2).
--- `mayScope` is OverOffer only where a clause's "may" covers its offer
--- (Complicate's cycling trigger).
 --
 -- `cost` is the gate's first option and `orCosts` the rest, in printed order
 -- (Parun.Types.PayGate.cost), so a one-option gate writes no list.
@@ -61,7 +57,6 @@ codec = Fields.object $ do
   x <- Fields.defaulted "x" Nothing (Common.maybe Quantity.codec) PayGate.x
   offeredAt <- Fields.defaulted "offeredAt" Nothing (Common.maybe ClauseIndex.codec) PayGate.offeredAt
   marks <- Fields.defaulted "marks" Nothing (Common.maybe PermanentAction.codec) PayGate.marks
-  mayScope <- Fields.defaulted "mayScope" MayScope.AfterOffer MayScope.codec PayGate.mayScope
   pure
     PayGate.MkPayGate
       { PayGate.payer = payer,
@@ -73,6 +68,5 @@ codec = Fields.object $ do
         PayGate.perEach = perEach,
         PayGate.x = x,
         PayGate.offeredAt = offeredAt,
-        PayGate.marks = marks,
-        PayGate.mayScope = mayScope
+        PayGate.marks = marks
       }

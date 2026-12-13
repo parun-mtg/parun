@@ -188,7 +188,6 @@ import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MayPass as MayPass
-import qualified Parun.Types.MayScope as MayScope
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
@@ -6520,8 +6519,7 @@ extort =
             PayGate.perEach = Nothing,
             PayGate.x = Nothing,
             PayGate.offeredAt = Nothing,
-            PayGate.marks = Nothing,
-            PayGate.mayScope = MayScope.AfterOffer
+            PayGate.marks = Nothing
           }
       loss = Effect.LoseLife (LifeLoss.MkLifeLoss (PlayerRef.Relative PlayerRelation.Opponent) (Quantity.Literal 1) LifeLossCause.ByEffect (Just drained))
       gain = Effect.GainLife (PlayerQuantity.MkPlayerQuantity (PlayerRef.Relative PlayerRelation.You) (Quantity.InSlot drained))
@@ -6885,8 +6883,7 @@ ward w =
             PayGate.perEach = fmap keywordCount (Ward.perEach w),
             PayGate.x = Nothing,
             PayGate.offeredAt = Nothing,
-            PayGate.marks = Nothing,
-            PayGate.mayScope = MayScope.AfterOffer
+            PayGate.marks = Nothing
           }
       effect = Effect.Counter (Counter.MkCounter (ObjectRef.InSlot Binding.targetingObject) Nothing Nothing Nothing)
    in Mint.triggerOf
@@ -7522,8 +7519,7 @@ fabricate n =
             PayGate.perEach = Nothing,
             PayGate.x = Nothing,
             PayGate.offeredAt = Nothing,
-            PayGate.marks = Nothing,
-            PayGate.mayScope = MayScope.AfterOffer
+            PayGate.marks = Nothing
           }
       spawn =
         Effect.Create
@@ -8334,8 +8330,7 @@ recover cost =
             PayGate.perEach = Nothing,
             PayGate.x = Nothing,
             PayGate.offeredAt = offeredAt,
-            PayGate.marks = Nothing,
-            PayGate.mayScope = MayScope.AfterOffer
+            PayGate.marks = Nothing
           }
       moveTo zone =
         Effect.MoveToZone
@@ -9372,8 +9367,7 @@ cumulativeUpkeep cost =
             PayGate.perEach = Just (Quantity.ObjectCounters CounterKind.Age),
             PayGate.x = Nothing,
             PayGate.offeredAt = Nothing,
-            PayGate.marks = Just PermanentAction.PayCumulativeUpkeep,
-            PayGate.mayScope = MayScope.AfterOffer
+            PayGate.marks = Just PermanentAction.PayCumulativeUpkeep
           }
    in Mint.triggerOf
         Mint.yourUpkeep
@@ -9430,8 +9424,7 @@ echo (Echo.MkEcho cost definedX) =
             PayGate.perEach = Nothing,
             PayGate.x = fmap keywordCount definedX,
             PayGate.offeredAt = Nothing,
-            PayGate.marks = Just PermanentAction.PayEcho,
-            PayGate.mayScope = MayScope.AfterOffer
+            PayGate.marks = Just PermanentAction.PayEcho
           }
       sacrifice =
         Mint.mandatoryPaying

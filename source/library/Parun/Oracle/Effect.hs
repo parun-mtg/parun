@@ -65,7 +65,6 @@ import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaRetention as ManaRetention
-import qualified Parun.Types.MayScope as MayScope
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeMemory as ModeMemory
@@ -487,9 +486,9 @@ clause context c
         predicates <- instructions named (Foldable.toList (Clause.effects c))
         case (Clause.payGate c, Clause.optionality c, List.foldr addedTogether [] predicates) of
           (Just g, Optionality.Mandatory, together) -> paid context False g together
-          -- The "may" of the instruction the payment gates, after it (Wandering
-          -- Archaic's "If they don't, you may copy that spell") or over it
-          -- (Complicate's "you may counter target spell unless").
+          -- The "may" of the instruction the payment gates, asked after it
+          -- (CR 118.12a): Wandering Archaic's "If they don't, you may copy that
+          -- spell", Complicate's "you may counter target spell unless".
           (Just g, Optionality.Optional (PlayerRef.Relative PlayerRelation.You) _, together) -> paid context True g together
           (Nothing, Optionality.Mandatory, together) -> joined context together
           -- A continuous change names its objects, never "you", so its
@@ -586,13 +585,11 @@ condition context c =
 -- unless its controller pays {3}." (Mana Leak, CR 118.12a), "unless any
 -- player pays {2}" (Nakaya Shade). A choice of more than two costs, one offered
 -- by an earlier clause or reckoned from an object's mana cost, one the payer
--- is not asked about, one a team pays together, or one a "may" it lacks is
--- said to cover, is not spelled out here.
+-- is not asked about, or one a team pays together, is not spelled out here.
 paid :: Target.Context -> Bool -> PayGate.PayGate -> [Predicate.Predicate] -> [(Text.Text, [SlotName.SlotName])]
 paid context mayYou g predicates
-  | Maybe.isJust (PayGate.basis g) || Maybe.isJust (PayGate.offeredAt g) || PayGate.obligation g /= PayObligation.Optional || PayGate.grouping g /= PayerGrouping.Severally || (PayGate.mayScope g == MayScope.OverOffer && not mayYou) = []
+  | Maybe.isJust (PayGate.basis g) || Maybe.isJust (PayGate.offeredAt g) || PayGate.obligation g /= PayObligation.Optional || PayGate.grouping g /= PayerGrouping.Severally = []
   | otherwise = do
-      let over = PayGate.mayScope g == MayScope.OverOffer
       (second, third) <- Cost.paymentChoice (Target.self context) (Target.keyword context) (CostChoice.unwrap (PayGate.cost g))
       (each', counted) <- case (PayGate.perEach g, PayGate.x g) of
         (Nothing, Just q) | Text.isInfixOf (Text.pack "{X}") second -> do
@@ -635,10 +632,8 @@ paid context mayYou g predicates
           -- (Rhystic Tutor), and "unless they" where the instruction opens with
           -- the payer (Painful Quandary) or closes on it (Soul Barrier); or
           -- the payer's "may" first, the instruction naming its subject after
-          -- "If they don't" (Rakdos, Patron of Chaos). A "may" over the offer
-          -- (MayScope.OverOffer) opens the instruction ahead of its "unless"
-          -- (Complicate); one after it follows "If they don't" (Wandering
-          -- Archaic).
+          -- "If they don't" (Rakdos, Patron of Chaos). The "unless" forms
+          -- carry the asker's "may" too (Complicate).
           let mentioned = allMentions p <> Target.mentions who <> counted
               unless' = do
                 text <-
@@ -650,11 +645,11 @@ paid context mayYou g predicates
                       Monad.guard (Text.isInfixOf (Target.self context) instruction)
                       Just stem <- [Text.stripSuffix (Target.self context) pays]
                       pure (instruction <> Text.pack " unless " <> Target.wording who <> Text.pack " " <> stem <> Text.pack "it" <> each')
-                Monad.guard (not mayYou || over)
                 [(Prose.sentence text, mentioned)]
               afterNo = if mayYou then instruction else clauseText p
-              mayNot = Monad.guard (not over && (branch == PayBranch.IfNotPaid) && (person == Target.Third) && (not mayYou || maybe True ((== Text.pack "you") . Target.wording) (Predicate.subject p))) *> [(Prose.sentence (Target.wording who <> Text.pack " may " <> second <> each') <> Text.pack " If they don't, " <> afterNo <> Text.pack ".", mentioned)]
-          unless' <> mayNot
+              mayNot = Monad.guard ((branch == PayBranch.IfNotPaid) && (person == Target.Third) && (not mayYou || maybe True ((== Text.pack "you") . Target.wording) (Predicate.subject p))) *> [(Prose.sentence (Target.wording who <> Text.pack " may " <> second <> each') <> Text.pack " If they don't, " <> afterNo <> Text.pack ".", mentioned)]
+          -- The asker's "may" reads first as asked: after the payment.
+          if mayYou then mayNot <> unless' else unless' <> mayNot
 
 -- | A clause's instructions as predicates, consecutive changes to the same
 -- objects for the same duration as one: "gets +2/+2 and gains flying until
