@@ -2098,13 +2098,14 @@ eventBindingSlots cond = case cond of
   --
   -- Unconditional: GameEvent.BecameMonarch carries a PlayerId outright.
   TriggerCondition.PlayerBecomesMonarch _ -> Set.singleton Binding.triggerPlayer
-  -- Empty by decision under every subject: the permanent the event names is the
-  -- bearer, which the ability already names, or the one the condition's own SLOT
-  -- already names, and Ray of Command's "tap it" reads that slot rather than
-  -- anything the event bound. A Matching subject's permanent is one Zidane,
-  -- Tantalus Thief's effect never names. A slot for the player who GAINED control is what a
-  -- card printing "that player" would earn; nothing prints one.
-  TriggerCondition.LosesControl _ -> Set.empty
+  -- Empty by decision under every direction and subject: the permanent the event
+  -- names is the bearer, which the ability already names, or the one the
+  -- condition's own SLOT already names, and Ray of Command's "tap it" reads that
+  -- slot rather than anything the event bound. A Matching subject's permanent is one Zidane,
+  -- Tantalus Thief's effect never names. A slot for the OTHER player is what a card
+  -- printing "that player" would earn; nothing prints one, and Risky Move chooses
+  -- its opponent anew.
+  TriggerCondition.ControlChanges _ -> Set.empty
   -- Empty NECESSARILY rather than by choice: this condition admits no event, so
   -- there is none to read a slot out of. What a reflexive knows about the
   -- resolution that made it comes from CR 603.7c's captured environment instead,

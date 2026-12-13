@@ -116,7 +116,6 @@ import qualified Parun.Codec.LookAtSpec
 import qualified Parun.Codec.LookbackSpec
 import qualified Parun.Codec.LookedSpec
 import qualified Parun.Codec.LoopMembersSpec
-import qualified Parun.Codec.LostPermanentSpec
 import qualified Parun.Codec.LoyaltyClauseSpec
 import qualified Parun.Codec.LoyaltyGrantSpec
 import qualified Parun.Codec.LoyaltyKindSpec
@@ -128,7 +127,6 @@ spec s = do
   Parun.Codec.KindStepSpec.spec s
   Parun.Codec.LeavesTriggerSpec.spec s
   Parun.Codec.LeavingPermanentSpec.spec s
-  Parun.Codec.LostPermanentSpec.spec s
   Parun.Codec.LeavesZoneTriggerSpec.spec s
   Parun.Codec.FlipOutcomeSpec.spec s
   Parun.Codec.KeywordCostRestrictionSpec.spec s

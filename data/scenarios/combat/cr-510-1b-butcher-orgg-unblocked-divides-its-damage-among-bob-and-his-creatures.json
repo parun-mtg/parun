@@ -1,5 +1,5 @@
 {
-  "description": "CR 510.1b unblocked, Butcher Orgg's controller divides its 6 among bob and two of his creatures",
+  "description": "CR 510.1b unblocked, Butcher Orgg's controller is offered bob and his two creatures but not charlie's, and divides its 6 among them",
   "board": {
     "active": "alice",
     "step": "BeginningOfCombat",
@@ -26,6 +26,7 @@
     { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "ChooseAttackTarget": "$bob" } },
     { "turn": 1, "step": "DeclareBlockers", "player": "bob", "do": { "Block": {} } },
     { "turn": 1, "step": "CombatDamage", "player": "alice", "source": "$orgg", "do": { "ChooseOptional": "Exercises" } },
+    { "turn": 1, "step": "CombatDamage", "player": "alice", "check": { "View": { "of": "Prompt", "is": { "kind": "AssignCombatDamage", "offer": { "source": "$orgg", "lethal": [[["Creature", "$bears"], 0], [["Creature", "$beast"], 0], [["Player", "bob"], 0]], "paid": [], "hint": [[["Creature", "$bears"], 2], [["Creature", "$beast"], 4], [["Player", "bob"], 0]], "total": 6 } } } } },
     { "turn": 1, "step": "CombatDamage", "player": "alice", "source": "$orgg", "do": { "AssignDamage": { "$bob": 1, "$bears": 2, "$beast": 3 } } },
     { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Life": { "player": "bob", "life": 19 } } },
     { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Grizzly Bears", "count": 1 } } },

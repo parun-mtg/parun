@@ -1,0 +1,25 @@
+{
+  "description": "Menacing Ogre: its controller not among the highest choosers, only the highest loses life and the Ogre gets no counters",
+  "note": "Three seats choose 1, 6 and 0. bob's 6 alone is highest, so bob alone loses 6; alice, its controller, is not one of those players, so the Ogre stays without counters.",
+  "board": {
+    "seats": [
+      { "name": "alice", "hand": [{ "card": "Menacing Ogre", "label": "ogre" }], "manaPool": "RRRRR", "library": [{ "card": "Mountain" }] },
+      { "name": "bob", "library": [{ "card": "Island" }] },
+      { "name": "charlie", "library": [{ "card": "Swamp" }] }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$ogre" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseNumber", "with": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "Answer": { "prompt": "ChooseNumber", "with": 6 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "charlie", "do": { "Answer": { "prompt": "ChooseNumber", "with": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "bob", "life": 14 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "alice", "life": 20 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "charlie", "life": 20 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Counters": { "object": "Menacing Ogre", "kind": { "type": "PlusOnePlusOne" }, "count": 0 } } }
+  ]
+}

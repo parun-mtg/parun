@@ -144,6 +144,8 @@ import qualified Parun.Types.ControlPlayer as ControlPlayer
 import qualified Parun.Types.ControlPlayerNext as ControlPlayerNext
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.ControlSlots as ControlSlots
+import qualified Parun.Types.ControlSubject as ControlSubject
+import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyClause as CopyClause
 import qualified Parun.Types.CopyDomain as CopyDomain
@@ -336,7 +338,6 @@ import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.LifeTrigger as LifeTrigger
 import qualified Parun.Types.LimitUnless as LimitUnless
 import qualified Parun.Types.LookAt as LookAt
-import qualified Parun.Types.LostPermanent as LostPermanent
 import qualified Parun.Types.LoyaltyClause as LoyaltyClause
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
 import qualified Parun.Types.MadnessCost as MadnessCost
@@ -784,7 +785,7 @@ anchorChildren children anchor = case anchor of
   Anchor.Bound held name -> fmap (Anchor.Bound held) (slot children SlotArity.Many name)
   Anchor.Evaluated -> pure anchor
   Anchor.Source -> pure anchor
-  Anchor.AnyObject pool inclusion group -> Anchor.AnyObject <$> anchorPoolChildren children pool <*> pure inclusion <*> nest children group
+  Anchor.AnyObject quantifier pool inclusion group -> Anchor.AnyObject quantifier <$> anchorPoolChildren children pool <*> pure inclusion <*> nest children group
   Anchor.YourCommander -> pure anchor
   Anchor.Host -> pure anchor
   Anchor.Spliced name -> fmap Anchor.Spliced (slot children SlotArity.Many name)
@@ -942,7 +943,7 @@ quantityChildren children quantity =
         Quantity.TagWasSpent _ -> pure quantity
         Quantity.TagWasSpentOfOwnColor _ -> pure quantity
         Quantity.ChosenColorsItIs -> pure quantity
-        Quantity.ChosenNumber -> pure quantity
+        Quantity.ChosenNumber chooser -> fmap Quantity.ChosenNumber (traverse (player children) chooser)
         Quantity.NotedLifeTotal -> pure quantity
         Quantity.ManaSpent _ -> pure quantity
         Quantity.WasToken -> pure quantity
@@ -1877,10 +1878,12 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger acts batching cause whileCasting) -> fmap TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger <$> playerActsOnChildren c acts <*> pure batching <*> pure cause <*> traverse (triggerDesignator c) whileCasting)
   TriggerCondition.AbilityWatch _ -> pure condition
   TriggerCondition.PlayerBecomesMonarch _ -> pure condition
-  TriggerCondition.LosesControl subject -> case subject of
-    LostPermanent.Self -> pure condition
-    LostPermanent.Bound slot_ -> fmap (TriggerCondition.LosesControl . LostPermanent.Bound) (triggerSlot c slot_)
-    LostPermanent.Matching acts -> fmap (TriggerCondition.LosesControl . LostPermanent.Matching) (playerActsOnChildren c acts)
+  TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger direction subject) ->
+    let rebuild = TriggerCondition.ControlChanges . ControlTrigger.MkControlTrigger direction
+     in case subject of
+          ControlSubject.Self -> pure condition
+          ControlSubject.Bound slot_ -> fmap (rebuild . ControlSubject.Bound) (triggerSlot c slot_)
+          ControlSubject.Matching acts -> fmap (rebuild . ControlSubject.Matching) (playerActsOnChildren c acts)
   TriggerCondition.RoomEntered _ -> pure condition
   TriggerCondition.PlayerLosesGame _ -> pure condition
   TriggerCondition.PlayerPlaysLand (PlaysLand.MkPlaysLand who from filter_) -> fmap (TriggerCondition.PlayerPlaysLand . PlaysLand.MkPlaysLand who from) (triggerFilter c filter_)

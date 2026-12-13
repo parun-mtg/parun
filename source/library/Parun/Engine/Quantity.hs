@@ -42,6 +42,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFrom as CastFrom
 import qualified Parun.Types.CastOrigin as CastOrigin
+import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat
@@ -876,7 +877,13 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.ChosenColorsItIs -> fmap (toInteger . Set.size . Set.intersection (Filter.sourceChosenColors context) . Filter.colors) mView
         -- Nothing for an undefined choice (CR 607.5a), which `determine` makes 0
         -- in a CDA's calculation (CR 107.2, 208.2a).
-        Quantity.ChosenNumber -> fmap toInteger (Filter.sourceChosenNumber context)
+        Quantity.ChosenNumber Nothing -> fmap toInteger (Filter.sourceChosenNumber context)
+        -- CR 608.2d: one player's own number for the source, under the
+        -- reader's acquisition (CR 607.5); Nothing where the reference names
+        -- no one player or they chose none.
+        Quantity.ChosenNumber (Just ref) -> case (playersOf ref, Filter.source context) of
+          (Just [pid], Just src) -> toInteger <$> (Game.choiceWithLastKnown Chosen.NumberBy (readerAcquisition context src gs) src gs >>= Map.lookup pid)
+          _ -> Nothing
         -- CR 607.2e: the source's note, Nothing where none was noted (CR
         -- 607.5a), which a comparison reads as False.
         Quantity.NotedLifeTotal -> case Filter.source context >>= (\x -> Map.lookup x (GameState.notes gs)) of
@@ -2045,7 +2052,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.TagWasSpent {} -> False
   Quantity.TagWasSpentOfOwnColor {} -> False
   Quantity.ChosenColorsItIs -> False
-  Quantity.ChosenNumber -> False
+  Quantity.ChosenNumber _ -> False
   Quantity.NotedLifeTotal -> False
   Quantity.ManaSpent _ -> False
   Quantity.WasToken -> False

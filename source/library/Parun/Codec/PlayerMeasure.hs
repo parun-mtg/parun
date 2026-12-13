@@ -14,7 +14,8 @@ codec =
     [ Arm.nullary "PermanentsControlled" PlayerMeasure.PermanentsControlled,
       Arm.payload "CountersOf" PlayerCounterKind.codec PlayerMeasure.CountersOf (\x -> case x of PlayerMeasure.CountersOf y -> Just y; _ -> Nothing),
       Arm.nullary "LifeTotal" PlayerMeasure.LifeTotal,
-      Arm.nullary "CardsInHand" PlayerMeasure.CardsInHand
+      Arm.nullary "CardsInHand" PlayerMeasure.CardsInHand,
+      Arm.nullary "ChosenNumber" PlayerMeasure.ChosenNumber
     ]
 
 tagOf :: PlayerMeasure.PlayerMeasure -> String
@@ -23,3 +24,4 @@ tagOf x = case x of
   PlayerMeasure.CountersOf {} -> "CountersOf"
   PlayerMeasure.LifeTotal -> "LifeTotal"
   PlayerMeasure.CardsInHand -> "CardsInHand"
+  PlayerMeasure.ChosenNumber -> "ChosenNumber"

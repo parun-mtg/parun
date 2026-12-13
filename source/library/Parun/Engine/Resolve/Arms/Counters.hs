@@ -89,6 +89,7 @@ import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Blight as Blight.Type
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChooseQuality as ChooseQuality
@@ -560,6 +561,9 @@ chooseQuality resolving source controller legal choice = do
   case (ChooseQuality.chooser choice, ChooseQuality.quality choice) of
     (QualityChooser.EachPlayer distinct, ChosenQuality.Word offered) -> Event.chooseWordEach (Players.table (Plane.rangePerspective source controller gs) gs) distinct offered acquisition source
     (QualityChooser.EachPlayer _, quality@ChosenQuality.Subtype {}) -> Event.chooseSubtypeEach (Players.table (Plane.rangePerspective source controller gs) gs) quality (Slots.resolvingAbilityName resolving gs) acquisition source
+    -- Menacing Ogre's "each player secretly chooses a number".
+    (QualityChooser.EachPlayer ChoiceDistinct.MayRepeat, ChosenQuality.Number least most CardSelection.ByChoice)
+      | ChooseQuality.secret choice -> Event.chooseNumberEach (Players.table (Plane.rangePerspective source controller gs) gs) least most acquisition source
     -- Unprinted (ChooseQuality.chooser): each player choosing another quality.
     (QualityChooser.EachPlayer _, _) -> pure ()
     -- CR 608.2d: the one seat the reference names, CR 800.4g's substitute

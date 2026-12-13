@@ -16,13 +16,15 @@ data ChooseQuality = MkChooseQuality
     linked :: Bool,
     -- | A secret choice (A Killer Among Us's ruling): the chooser is
     -- recorded on the source (PlayerChoice.SecretChooser), so that only they
-    -- can reveal it (CostComponent.RevealSecretChoice).
+    -- can reveal it (CostComponent.RevealSecretChoice). Each player's is
+    -- hidden from the others until all have chosen, then revealed at once
+    -- (Menacing Ogre).
     secret :: Bool,
     -- | Whose choice it is.
     --
     -- Unprinted: each player choosing anything but a word or one subtype
-    -- (Harsh Mercy), the subtype at an ordinal past the first or Distinct, or
-    -- in secret. Parun.Codec.ChooseQuality refuses each.
+    -- (Harsh Mercy) in the open, the subtype at an ordinal past the first or
+    -- Distinct, or a number in the open. Parun.Codec.ChooseQuality refuses each.
     chooser :: QualityChooser.QualityChooser
   }
   deriving (Eq, Ord, Show)

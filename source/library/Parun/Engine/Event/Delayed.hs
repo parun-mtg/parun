@@ -264,7 +264,7 @@ controllerTurnScoped cond = case cond of
   -- ends the control effect Ray of Command's delayed ability watches on the turn
   -- the spell resolved, but that is the DURATION's doing rather than a
   -- restriction the condition states.
-  TriggerCondition.LosesControl _ -> False
+  TriggerCondition.ControlChanges _ -> False
   -- Carries no TurnScope either, and CR 603.12 restricts a reflexive to no turn:
   -- it fires on whatever turn the ability that created it resolved on, which for
   -- an instant-speed creator is an opponent's as readily as its controller's.

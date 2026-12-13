@@ -2752,7 +2752,15 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":\"MayRepeat\"},\"quality\":{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\",\"ordinal\":\"Second\"}}}} ")))
       "expected a decode failure"
-  Spec.it s "ChooseQuality refuses each player choosing a number" $
+  -- Menacing Ogre: each player secretly chooses a number.
+  Spec.it s "ChooseQuality by each player in secret" $
+    Common.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 Nothing CardSelection.ByChoice) False True (QualityChooser.EachPlayer ChoiceDistinct.MayRepeat)))
+      " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":\"MayRepeat\"},\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0}},\"secret\":true}} "
+  Spec.it s "ChooseQuality refuses each player choosing a number in the open" $
     Spec.assertBool
       s
       (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":\"MayRepeat\"},\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0}}}} ")))

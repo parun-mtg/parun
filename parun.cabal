@@ -596,6 +596,8 @@ library
     Parun.Codec.ControlChangedSpec
     Parun.Codec.ControlClock
     Parun.Codec.ControlClockSpec
+    Parun.Codec.ControlDirection
+    Parun.Codec.ControlDirectionSpec
     Parun.Codec.ControlDuration
     Parun.Codec.ControlDurationSpec
     Parun.Codec.ControllerGrant
@@ -614,6 +616,10 @@ library
     Parun.Codec.ControlSlotsSpec
     Parun.Codec.ControlSpan
     Parun.Codec.ControlSpanSpec
+    Parun.Codec.ControlSubject
+    Parun.Codec.ControlSubjectSpec
+    Parun.Codec.ControlTrigger
+    Parun.Codec.ControlTriggerSpec
     Parun.Codec.Convoking
     Parun.Codec.ConvokingSpec
     Parun.Codec.Copies
@@ -1268,8 +1274,6 @@ library
     Parun.Codec.LookedSpec
     Parun.Codec.LoopMembers
     Parun.Codec.LoopMembersSpec
-    Parun.Codec.LostPermanent
-    Parun.Codec.LostPermanentSpec
     Parun.Codec.Loyalty
     Parun.Codec.LoyaltyClause
     Parun.Codec.LoyaltyClauseSpec
@@ -2973,6 +2977,7 @@ library
     Parun.Types.ContinuousEffect
     Parun.Types.ControlChanged
     Parun.Types.ControlClock
+    Parun.Types.ControlDirection
     Parun.Types.ControlDuration
     Parun.Types.ControllerGrant
     Parun.Types.ControllerRelation
@@ -2982,6 +2987,8 @@ library
     Parun.Types.ControlSides
     Parun.Types.ControlSlots
     Parun.Types.ControlSpan
+    Parun.Types.ControlSubject
+    Parun.Types.ControlTrigger
     Parun.Types.ControlWindow
     Parun.Types.Convoking
     Parun.Types.Copies
@@ -3266,6 +3273,7 @@ library
     Parun.Types.GraveyardOrder
     Parun.Types.GraveyardPartner
     Parun.Types.Grouping
+    Parun.Types.GroupQuantifier
     Parun.Types.Guess
     Parun.Types.GuessAnswer
     Parun.Types.GuessOver
@@ -3358,7 +3366,6 @@ library
     Parun.Types.LoopMembers
     Parun.Types.LoopTrail
     Parun.Types.LossCause
-    Parun.Types.LostPermanent
     Parun.Types.Loyalty
     Parun.Types.LoyaltyClause
     Parun.Types.LoyaltyGrant
