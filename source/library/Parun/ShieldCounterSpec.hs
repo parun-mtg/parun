@@ -4,9 +4,8 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Replacement over shield counters (CR 122.1c) and the remaining
--- printed replacements after them: Dragonstorm Globe, Tidewalker, a redirected
--- permanent spell, Hurr Jackal, Queen Allenal, Chatterfang, Quina. Split out of
--- Parun.ReplacementSpec, which keeps the machinery.
+-- printed replacements after them: Hurr Jackal and the cases no scenario check
+-- reaches. Split out of Parun.ReplacementSpec, which keeps the machinery.
 module Parun.ShieldCounterSpec where
 
 import qualified Control.Monad as Monad
@@ -19,7 +18,6 @@ import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Game as Game
-import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.PreventionSpec as PreventionSpec
@@ -34,7 +32,6 @@ import qualified Parun.Types.DestructionCause as DestructionCause
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
@@ -43,8 +40,6 @@ import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StoredEffects as StoredEffects
-import qualified Parun.Types.Subtype as Subtype
-import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
@@ -285,114 +280,6 @@ shieldCounterSpec s registry = Spec.describe s "Shield counters (CR 122.1c)" $ d
     Spec.assertEqWith s "the whole 3 is still marked" (S.damageOf guard_ once) (Just 3)
     Spec.assertEqWith s "one counter came off, not both" (shields guard_ once) 1
     Spec.assertBool s (Set.member guard_ (GameState.battlefield destroyed)) "and the survivor still replaces a destruction"
-  -- CR 101.4c over CR 615.12: once an inert application spends a counter, an
-  -- UNPREVENTABLE event competes for that counter exactly as a preventable one
-  -- does, so the one counter facing one of each is contested and its controller
-  -- says which event gets it. The CR 615.7 shield's opposite is excruciatorSpec's
-  -- mixed batch, which asks nothing: that shield is not reduced by unpreventable
-  -- damage at all (CR 615.12's last sentence), so the Excruciator's event is no
-  -- claim on it.
-  --
-  -- The two answers leave DIFFERENT boards, which is what makes the choice
-  -- observable: the counter on the Excruciator's 3 removes it and prevents
-  -- nothing, so the Piker's 2 lands too and the 1/4 takes 5; the counter on the
-  -- Piker's 2 prevents that event whole and leaves 3 marked on a survivor. Every
-  -- number distinct -- 3, 2, toughness 4, one counter.
-  Spec.it s "CR 101.4c an unpreventable event contests the shield counter it would spend" $ do
-    plains <- S.printingOf s registry "Plains"
-    pikerPrinting <- S.printingOf s registry "Goblin Piker"
-    guardPrinting <- S.printingOf s registry "Palace Guard"
-    excruciator <- S.printingOf s registry "Excruciator"
-    let (guard_, g1) = S.addPermanent guardPrinting S.alice (S.landsInPlay plains 1)
-        (avatar, g2) = S.addPermanent excruciator S.bob g1
-        (piker, g3) = S.addPermanent pikerPrinting S.bob g2
-        shielded = S.addCounter CounterKind.Shield 1 guard_ g3
-        batch = [hit avatar (Recipient.ToCreature guard_) 3, hit piker (Recipient.ToCreature guard_) 2]
-        tookTheAvatar = PreventionSpec.settleDamage (counterFirst avatar) shielded batch
-        tookThePiker = PreventionSpec.settleDamage (counterFirst piker) shielded batch
-    Spec.assertEqWith s "setup: one counter, and two events it cannot both reach" (shields guard_ shielded) 1
-    Spec.assertBool
-      s
-      (PreventionSpec.wasAskedToOrderDamage (PreventionSpec.answersFor S.identityAnswer shielded (Damage.applyDamage Settle.none batch)))
-      "alice was asked which of the two the counter goes to"
-    Spec.assertEqWith s "spent on the unpreventable 3, it prevents nothing and both events happen" (amounts tookTheAvatar) [3, 2]
-    Spec.assertEqWith s "so the 1/4 takes 5" (S.damageOf guard_ tookTheAvatar) (Just 5)
-    Spec.assertBool s (not (Set.member guard_ (GameState.battlefield (S.settleSba tookTheAvatar)))) "and CR 704.5g destroys it"
-    Spec.assertEqWith s "spent on the Piker's 2 instead, that event never happens" (amounts tookThePiker) [3]
-    Spec.assertEqWith s "so only the unpreventable 3 is marked" (S.damageOf guard_ tookThePiker) (Just 3)
-    Spec.assertBool s (Set.member guard_ (GameState.battlefield (S.settleSba tookThePiker))) "and it survives"
-    Spec.assertEqWith s "one counter spent either way" (shields guard_ tookTheAvatar) 0
-    Spec.assertEqWith s "one counter spent either way" (shields guard_ tookThePiker) 0
-
--- Dragonstorm Globe {3} Artifact, whole text: "Each Dragon you control enters
--- with an additional +1/+1 counter on it. / {T}: Add one mana of any color."
--- (checked against Scryfall)
---
--- CR 612.1's REPLACEMENT-EFFECT carrier, and the first producer in the pool that
--- reaches it: a CR 604.2 replacement watching OTHER objects, so the permanent
--- holding it is on the battlefield for a text change to point at. Every earlier
--- replacement naming a subtype matches Filter.IsSource instead, and hacking the
--- SPELL that holds such a row is the shape data/scenarios/shield-counter proves -- so this is one
--- of the two shapes the rule reaches, not the only one.
---
--- CR 612.2 licenses the swap: "Dragon" here is a creature type word used as a
--- creature type, on an artifact that is not itself a Dragon. CR 613.1c puts the
--- change at layer 3, so Projection.replacementsOf hands the rewritten row to the
--- CR 616.1 entry loop.
---
--- The board: alice controls the Globe, an Island and six Mountains, and holds
--- Artificial Evolution ({U}) plus the card named by `entering`. The Globe is on
--- the battlefield BEFORE either spell is cast, which is what makes its row live
--- when the entry loop runs.
-globeChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> String -> m (GameState.GameState, Maybe ObjectId.ObjectId)
-globeChain s registry swap entering = do
-  island <- S.printingOf s registry "Island"
-  mountain <- S.printingOf s registry "Mountain"
-  globe <- S.printingOf s registry "Dragonstorm Globe"
-  evolution <- S.printingOf s registry "Artificial Evolution"
-  creature <- S.printingOf s registry entering
-  let base = S.landsFor mountain S.alice 6 (S.landsInPlay island 1)
-      (globeId, g1) = S.addPermanent globe S.alice base
-      (evolutionId, g2) = S.addHandCard evolution S.alice g1
-      (creatureId, g3) = S.addHandCard creature S.alice g2
-      ready =
-        g3
-          { GameState.turn =
-              (GameState.turn g3)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      hacked = case swap of
-        Nothing -> ready
-        Just (from, to) -> PreventionSpec.castAndResolve (evolveAt globeId from to) ready evolutionId
-      after = PreventionSpec.castAndResolve S.identityAnswer hacked creatureId
-  pure (after, PreventionSpec.newestNamed (S.printingName creature) after)
-
--- Aims every target set at one object and answers the creature-type swap, the
--- Parun.ActivateSpec helper of the same name.
-evolveAt :: ObjectId.ObjectId -> Subtype.Subtype -> Subtype.Subtype -> Prompt.Prompt r -> r
-evolveAt oid from to p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToObject oid))) sets
-  Prompt.ChooseWordSwap {} -> (TextWord.SubtypeWord from, TextWord.SubtypeWord to)
-  _ -> S.identityAnswer p
-
--- The four legs are two pairs differing in exactly one thing. Goblin Piker
--- (2/1 Creature -- Goblin Warrior) is the object the hacked word reaches and the
--- printed word does not; Hoarding Dragon (4/4 Creature -- Dragon) is the object
--- the printed word reaches and the hacked one does not. Distinct printed sizes,
--- so no reading of the rule produces the same number as another.
-dragonstormGlobeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-dragonstormGlobeSpec s registry =
-  Spec.describe s "Dragonstorm Globe (CR 612.1)" $ do
-    Spec.it s "unhacked, that same Dragon does take the counter" $ do
-      (after, entered) <- globeChain s registry Nothing "Hoarding Dragon"
-      case entered of
-        Nothing -> Spec.assertFailure s "the Hoarding Dragon did not reach the battlefield"
-        Just dragonId -> do
-          Spec.assertEqWith s "CR 614.1c the printed row applies to a Dragon" (Projection.powerOf dragonId after) (Just 5)
-          Spec.assertEqWith s "through one +1/+1 counter" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne dragonId after) 1
 
 -- Hurr Jackal {R} Creature -- Jackal 1/1, whole text: "{T}: Target creature
 -- can't be regenerated this turn." (oracle checked on Scryfall)
@@ -493,47 +380,7 @@ hurrJackalSpec s registry = Spec.describe s "Hurr Jackal (CR 701.19c)" $ do
       Spec.assertBool s (Set.member bystander (GameState.battlefield settled)) "and so does the Mammoth"
       Spec.assertEqWith s "nothing reached bob's graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob settled)) 0
 
--- Chatterfang, Squirrel General (Oracle text checked against Scryfall
--- 2026-09-30): "If one or more tokens would be created under your control, those
--- tokens plus that many 1/1 green Squirrel creature tokens are created
--- instead." Queen Allenal's append (data/scenarios/shield-counter) sized by the
--- event (TokenPlus.ThatMany).
---
--- Dragon Fodder's two Goblins are the creation. Against Doubling Season the
--- two orders agree -- (2 + 2) * 2 and 2 * 2 + 4 -- where a one-token append
--- would answer two Squirrels and one.
-chatterfangSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-chatterfangSpec s registry = Spec.describe s "Chatterfang, Squirrel General (CR 614.1a)" $ do
-  let board mountain chatterfang = S.addPermanent chatterfang S.alice (S.landsInPlay mountain 2)
-      squirrelName = CardName.MkCardName (Text.pack "Squirrel Token")
-      goblinName = CardName.MkCardName (Text.pack "Goblin Token")
-  Spec.it s "CR 614.1a two Goblins would be created, so two Goblins plus two Squirrels are" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    chatterfang <- S.printingOf s registry "Chatterfang, Squirrel General"
-    dragonFodder <- S.printingOf s registry "Dragon Fodder"
-    let (_, g1) = board mountain chatterfang
-        (g2, spellId) = S.handOne dragonFodder g1
-        after = PreventionSpec.castAndResolve S.identityAnswer g2 spellId
-    Spec.assertEqWith s "one Squirrel per token created" (S.countOnBattlefieldByName squirrelName S.alice after) 2
-    Spec.assertEqWith s "and the two Goblins" (S.countOnBattlefieldByName goblinName S.alice after) 2
-  Spec.it s "CR 616.1 racing Doubling Season: four Squirrels in either order" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    chatterfang <- S.printingOf s registry "Chatterfang, Squirrel General"
-    doublingSeason <- S.printingOf s registry "Doubling Season"
-    dragonFodder <- S.printingOf s registry "Dragon Fodder"
-    let (chatterfangId, g1) = board mountain chatterfang
-        (seasonId, g2) = S.addPermanent doublingSeason S.alice g1
-        (g3, spellId) = S.handOne dragonFodder g2
-        chatterfangFirst = PreventionSpec.castAndResolve (PreventionSpec.raceAnswer chatterfangId chatterfangId) g3 spellId
-        seasonFirst = PreventionSpec.castAndResolve (PreventionSpec.raceAnswer seasonId chatterfangId) g3 spellId
-    Spec.assertEqWith s "Chatterfang then Season: (2 Goblins + 2 Squirrels) * 2" (S.countOnBattlefieldByName squirrelName S.alice chatterfangFirst) 4
-    Spec.assertEqWith s "Season then Chatterfang: 2 Goblins * 2, plus that many Squirrels" (S.countOnBattlefieldByName squirrelName S.alice seasonFirst) 4
-    Spec.assertEqWith s "and four Goblins one way" (S.countOnBattlefieldByName goblinName S.alice chatterfangFirst) 4
-    Spec.assertEqWith s "and four the other" (S.countOnBattlefieldByName goblinName S.alice seasonFirst) 4
-
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
-  chatterfangSpec s registry
   shieldCounterSpec s registry
-  dragonstormGlobeSpec s registry
   hurrJackalSpec s registry
