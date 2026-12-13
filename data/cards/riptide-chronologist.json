@@ -83,6 +83,7 @@
         }
       ],
       "name": "Riptide Chronologist",
+      "oracleText": "{U}, Sacrifice this creature: Untap all creatures of the creature type of your choice.",
       "power": {
         "type": "Literal",
         "value": 1

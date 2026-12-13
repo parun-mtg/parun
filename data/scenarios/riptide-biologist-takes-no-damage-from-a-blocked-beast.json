@@ -1,1 +1,143 @@
-{"description": "CR 702.16e-b protection from Beasts: damage a Beast would deal to Riptide Biologist is prevented, while the unprotected Grizzly Bears' is not", "note": "Alice attacks with Aardvark Sloth (a Beast, 3 power) and Hill Giant (3 power, not a Beast); bob blocks the Sloth with Biologist (toughness 2) and the Giant with Gray Ogre (toughness 2). The Biologist survives with no damage marked; the Ogre dies.", "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Aardvark Sloth", "label": "sloth", "ready": true}, {"card": "Hill Giant", "label": "giant", "ready": true}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Riptide Biologist", "label": "bio"}, {"card": "Gray Ogre", "label": "ogre"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]}, "timeline": [{"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$sloth", "$giant"]}}, {"turn": 1, "step": "DeclareBlockers", "player": "bob", "do": {"Block": {"$bio": ["$sloth"], "$ogre": ["$giant"]}}}, {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Damage": {"object": "$bio", "damage": 0}}}, {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Count": {"player": "bob", "card": "Gray Ogre", "zone": "Graveyard", "count": 1}}}, {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Count": {"player": "bob", "card": "Riptide Biologist", "zone": "Battlefield", "count": 1}}}]}
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Aardvark Sloth",
+            "label": "sloth",
+            "ready": true
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Riptide Biologist",
+            "label": "bio"
+          },
+          {
+            "card": "Gray Ogre",
+            "label": "ogre"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.16e protection from Beasts: damage a Beast would deal to Riptide Biologist is prevented, while the unprotected Grizzly Bears' is not",
+  "note": "Alice attacks with Aardvark Sloth (a Beast, 3 power) and Hill Giant (3 power, not a Beast); bob blocks the Sloth with Biologist (toughness 2) and the Giant with Gray Ogre (toughness 2). The Biologist survives with no damage marked; the Ogre dies.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$sloth",
+          "$giant"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$bio": [
+            "$sloth"
+          ],
+          "$ogre": [
+            "$giant"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Damage": {
+          "damage": 0,
+          "object": "$bio"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Gray Ogre",
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Riptide Biologist",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}

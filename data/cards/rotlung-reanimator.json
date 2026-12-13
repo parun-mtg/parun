@@ -15,6 +15,7 @@
         }
       ],
       "name": "Rotlung Reanimator",
+      "oracleText": "Whenever this creature or another Cleric dies, create a 2/2 black Zombie creature token.",
       "power": {
         "type": "Literal",
         "value": 2

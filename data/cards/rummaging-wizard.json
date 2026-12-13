@@ -59,6 +59,7 @@
         }
       ],
       "name": "Rummaging Wizard",
+      "oracleText": "{2}{U}: Surveil 1. (Look at the top card of your library. You may put that card into your graveyard.)",
       "power": {
         "type": "Literal",
         "value": 2
