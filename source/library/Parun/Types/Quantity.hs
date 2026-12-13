@@ -83,8 +83,9 @@ data Quantity
     -- Parun.Engine.Binding.variableX.
     InSlot SlotName.SlotName
   | -- | CR 601.2d / 608.2d: the part of that slot's division given to the
-    -- recipient the amount is read for (Parun.Types.TargetSlot's `divided`, or
-    -- an Effect.Divide's); Nothing for a recipient it gave nothing.
+    -- recipient the amount is read for (Parun.Types.TargetSlot's `divided`, an
+    -- Effect.Divide's, or the counters an Effect.PutCounters' `slot` settled
+    -- on it); Nothing for a recipient it gave nothing.
     Share SlotName.SlotName
   | -- | CR 701.4b: 1 if that slot of the surrounding announcement names at least
     -- one object or holds an amount, else 0 -- Osseous Exhale's "if a Dragon

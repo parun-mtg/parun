@@ -96,8 +96,9 @@ data Binding = MkBinding
     votes :: Maybe (Map.Map PlayerId.PlayerId Natural.Natural),
     -- | CR 601.2d: the division announced among this target slot's targets,
     -- each at least one; CR 115.7f keeps it through a change of targets. Also
-    -- CR 608.2d's, among the `objects` an Effect.Divide chose. Nothing for an
-    -- undivided slot.
+    -- CR 608.2d's, among the `objects` an Effect.Divide chose, and the
+    -- counters an Effect.PutCounters settled on each of its `objects` (CR
+    -- 122.6). Nothing for an undivided slot.
     division :: Maybe (Map.Map Recipient.Recipient Natural.Natural),
     -- | CR 608.2f: the `amount` each member of a loop bound under this name, for
     -- a later loop of the same resolution to read member by member -- Mutalith

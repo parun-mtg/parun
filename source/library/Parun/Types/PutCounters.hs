@@ -46,7 +46,9 @@ import qualified Parun.Types.SlotName as SlotName
 -- placed; absent for a placement that is never looked back at. Beside them
 -- rides the number of counters settled in all, read as Quantity.InSlot, the
 -- Parun.Types.Counter slot's shape: Guinan, Ancient Advisor's "if you put two or
--- more +1/+1 counters on creatures this way".
+-- more +1/+1 counters on creatures this way"; and each one's own count as the
+-- slot's division, read as Quantity.Share: Shambling Swarm's "for each -1/-1
+-- counter you put on a creature this way".
 data PutCounters = MkPutCounters
   { kind :: CounterKind.CounterKind Keyword.Keyword,
     -- | CR 608.2d: kinds offered beside `kind`, the controller choosing one
