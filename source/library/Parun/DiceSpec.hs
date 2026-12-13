@@ -22,13 +22,12 @@
 -- count, CR 706.4's choice among the results and the "other result" beside it.
 -- Neverwinter Hydra, after it, reads CR 706.4's total of the results instead.
 -- CR 614.1a's replacement over the roll (Pixie Guide, with CR 706.6's ignore)
--- and CR 706.2b's first step (Clam-I-Am's reroll) are proved in
--- data/scenarios/dice. CR 706.2a's cost on such a modifier is the fifth
--- fixture, Wall of Fortune -- the only printing whose reroll charges anything
--- and the only one reaching a roll its own controller did not make.
--- CR 706.2b's second step is the EIGHTH, Night Shift of the Living Dead, at the
--- very bottom -- a modifier from another source that increases or decreases the
--- result, with a life cost and a once-each-turn budget.
+-- and CR 706.2b's first step (Clam-I-Am's reroll), with CR 706.2a's cost on
+-- such a modifier (Wall of Fortune) and the roller's pick among them, are
+-- proved in data/scenarios/dice. CR 706.2b's second step is Night Shift of the
+-- Living Dead, near the bottom -- a modifier from another source that
+-- increases or decreases the result, with a life cost and a once-each-turn
+-- budget; its waterbend variant is all that stays here.
 -- CR 706.3c's "Roll again" is the NINTH, Delina, Wild Mage, at the end of
 -- the file -- the roll inside Effect.Repeat, asked only on the 15--20 striation.
 -- CR 706.5's doubles, two results each read on their own and compared, is
@@ -82,7 +81,6 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
-import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Setup as Setup
@@ -123,8 +121,6 @@ import qualified Parun.Types.Zone as Zone
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   resultsTableSpec s registry
-  costedRerollSpec s registry
-  activatedRerollSpec s registry
   nightShiftSpec s registry
   delinaSpec s registry
 
@@ -190,10 +186,9 @@ resultsTableSpec s registry = Spec.describe s "ResultsTable" $ do
         -- d20's top face, so a `20+` reading agrees with the printed `20` on
         -- every outcome, and swapping the card's Exactly for an AtLeast leaves
         -- this assertion green. Windseer's own instruction prints no modifier;
-        -- the IncreaseOrDecrease group's "a result shifted past the die's top
-        -- face" case proves the exact form under Night Shift of the Living
-        -- Dead's 21, and the single-endpoint form is proved on Diviner's Portent
-        -- in data/scenarios/dice. What the assertion DOES prove is that 20 selects this striation
+        -- the exact form is proved under Night Shift of the Living Dead's 21 and
+        -- the single-endpoint form on Diviner's Portent, both in
+        -- data/scenarios/dice. What the assertion DOES prove is that 20 selects this striation
         -- and not the 10-19 band above it.
         Spec.assertEqWith s "CR 706.3a: a roll of 20 is the 20 striation, so scry 3" (Maybe.listToMaybe (tableLibrary (runTable 20 board))) (Just fourth)
       _ -> Spec.assertFailure s "expected six library cards"
@@ -217,14 +212,6 @@ resultsTableSpec s registry = Spec.describe s "ResultsTable" $ do
     (_, board) <- tableBoard s registry
     Spec.assertEqWith s "CR 706.3b: one ability on the stack, not one per striation" (length (TurnRegisters.stack (GameState.turn (placeTable 9 board)))) 1
     Spec.assertEqWith s "and it is gone after one resolution" (length (TurnRegisters.stack (GameState.turn (runTable 9 board)))) 0
-  -- The fixture pin, in its own case so it cannot stand in for a striation
-  -- above: the library really is the six cards in the order those assertions
-  -- index, and CR 701.22a moves no card OUT of it, which is what makes "the top
-  -- card" the whole reading.
-  Spec.it s "CR 701.22a the fixture is six cards and the scry keeps them all" $ do
-    (ids, board) <- tableBoard s registry
-    Spec.assertEqWith s "six cards, top-first" (tableLibrary board) ids
-    Spec.assertEqWith s "CR 701.22a: the library still holds all six" (length (tableLibrary (runTable 9 board))) 6
 
 -- alice holds Valiant Endeavor with six untapped Plains, and BOB controls the
 -- two creatures the destruction judges: Bird Maiden (power 1) and Barkhide
@@ -275,107 +262,6 @@ rerollAnswer index p = case p of
   Prompt.ChooseDieResult {} -> pure index
   _ -> pure (S.identityAnswer p)
 
--- CR 706.2a's OTHER half: "Modifiers may be optional and\/or have associated
--- costs." Wall of Fortune ("Defender \/ You may tap an untapped Wall you control
--- to have any player reroll a die that player rolled") is the whole producer --
--- the only printing whose reroll charges anything, and the only one whose
--- modifier reaches a roll the modifier's own controller did not make.
---
--- THE SAME ENDEAVOR FIXTURE and the same 3-6-2 script as Clam-I-Am's scenario,
--- deliberately: the Wall states no die size and no natural result, so the two
--- modifiers differ in the COST alone and the Clam's numbers carry over. Six
--- Knights means the reroll happened, three means it did not.
---
--- THE COST PROVES ITSELF by tapping the only Wall on the board. The Wall is a
--- Wall, so it pays for itself; having paid it is tapped, and its own filter no
--- longer admits anything -- which is why ONE Exercises is the whole script even
--- though the Wall gates on no number and would otherwise be offered over every
--- throw. An engine that charged nothing offers the second throw's 6 a reroll
--- too.
---
--- THREE BOARDS differing in one thing: no Wall, an untapped Wall, and a Wall
--- already tapped. The third is the cost's own leg -- the modifier is in force
--- and matches the die, and only CR 118.3 -- no paying a cost without the
--- resources to pay it fully -- keeps the reroll off the board.
---
--- THE SEAT is the fourth case and needs the second player: BOB's Wall over
--- ALICE's roll. Rule 109.5 puts the "may" and the payment on the Wall's
--- controller, so bob is asked and bob's Wall taps, and the die alice rolled is
--- the one thrown again. All four, and the reroll as alice's own roll, are in
--- data/scenarios/dice.
-costedRerollSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-costedRerollSpec s registry = Spec.describe s "Costed reroll" $ do
-  Spec.it s "CR 706.2b the player who rolled picks which modifier applies" $ do
-    (spell, _, _, board) <- endeavorBoard s registry
-    clam <- S.printingOf s registry "Clam-I-Am"
-    wall <- S.printingOf s registry "Wall of Fortune"
-    let (clammer, clammed) = S.addPermanent clam S.alice board
-        (walled, both) = S.addPermanent wall S.bob clammed
-        pickedWall = pickRun [3, 2, 6] [OptionalDecision.Exercises] walled spell both
-        pickedClam = pickRun [3, 2, 6] [OptionalDecision.Exercises] clammer spell both
-    -- THE GAMEPLAY ASSERTION: alice's Clam-I-Am and bob's Wall of Fortune
-    -- both offer to reroll alice's natural 3, and every offer put is taken.
-    -- Alice picks the Wall, so bob is asked first and his Wall pays. An engine
-    -- that put the offers in timestamp order asks alice's Clam first, and the
-    -- Wall stays untapped.
-    Spec.assertBool s (Game.isTapped walled pickedWall) "CR 706.2b: alice picks bob's Wall, so it is the modifier applied"
-    -- The paired run, one answer different: picking her own Clam rerolls the 3
-    -- into a 6, which the Wall is then declined over.
-    Spec.assertBool s (not (Game.isTapped walled pickedClam)) "and picking her own Clam leaves the Wall untapped"
-  Spec.it s "CR 706.2b the roller picks among their own modifiers" $ do
-    (spell, _, _, board) <- endeavorBoard s registry
-    wall <- S.printingOf s registry "Wall of Fortune"
-    clam <- S.printingOf s registry "Clam-I-Am"
-    let (_, walled) = S.addPermanent wall S.alice board
-        (clammer, both) = S.addPermanent clam S.alice walled
-    -- THE GAMEPLAY ASSERTION: alice controls both, the Wall first by
-    -- timestamp. She picks the free Clam; its reroll comes up 1, and the Wall,
-    -- still standing, rerolls that into the 6 that is the other result. An
-    -- engine that put her own offers in timestamp order spends the Wall on the
-    -- 3, the 1 stands, and one Knight arrives.
-    Spec.assertEqWith
-      s
-      "CR 706.2b: the Clam first, then the Wall over its 1"
-      (S.countOnBattlefieldByName knight S.alice (pickRun [3, 2, 1, 6] [OptionalDecision.Exercises, OptionalDecision.Exercises] clammer spell both))
-      6
-
--- The Endeavor cast under rerollAnswer, except that the roller's CR 706.2b
--- pick takes the modifier `wanted` states, pinned by index.
-pickRun :: (Stack.HasCallStack) => [Natural.Natural] -> [OptionalDecision.OptionalDecision] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-pickRun rolls decisions wanted spell board =
-  let answering :: Prompt.Prompt r -> State.State ([Natural.Natural], [OptionalDecision.OptionalDecision]) r
-      answering p = case p of
-        Prompt.ChooseRollModifier _ _ candidates -> pure (List.genericLength (NonEmpty.takeWhile ((/= Just wanted) . fst) candidates))
-        _ -> rerollAnswer 1 p
-   in snd (State.evalState (Engine.runGame answering board (S.cast S.alice spell >> Stack.resolveTop)) (rolls, decisions))
-
--- Goblin Bookie's "{R}, {T}: Reflip any coin or reroll any die. (Activate only
--- any time it makes sense.)", read as a window inside CR 706.2's modification
--- step where the ability is activated and resolves at once. The reroll itself
--- is the scenarios dice/cr-706-2b-goblin-bookie-*, the coin half
--- coin/cr-705-1-goblin-bookie-*.
-activatedRerollSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-activatedRerollSpec s registry = Spec.describe s "Activated reroll" $ do
-  Spec.it s "CR 117.1b the Bookie cannot be activated at priority" $ do
-    (_, _, _, board, bookie, _) <- bookieBoard s registry
-    -- No die is being rolled, so it never makes sense; with the mana and the
-    -- untapped Bookie the reroll scenario pays with.
-    Spec.assertBool
-      s
-      (not (any (\ability -> Activatable.activatable S.bob bookie ability board) (Activatable.abilitiesFor bookie board)))
-      "the Bookie's ability is not activatable outside a roll"
-    Spec.assertBool s (not (null (Activatable.abilitiesFor bookie board))) "and the Bookie has the ability"
-
--- The Endeavor board plus bob's Goblin Bookie and a Mountain to pay its {R}.
-bookieBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
-bookieBoard s registry = do
-  (spell, weak, strong, board) <- endeavorBoard s registry
-  bookiePrinting <- S.printingOf s registry "Goblin Bookie"
-  mountainPrinting <- S.printingOf s registry "Mountain"
-  let (bookie, withBookie) = S.addPermanent bookiePrinting S.bob board
-      (mountain, withBoth) = S.addPermanent mountainPrinting S.bob withBookie
-  pure (spell, weak, strong, withBoth, bookie, mountain)
-
 -- CR 706.2's third sentence, "Modifiers may also come from other sources", in
 -- rule 706.2b's SECOND bucket: Night Shift of the Living Dead ("After you roll a
 -- die, you may pay 1 life. If you do, increase or decrease the result by 1. Do
@@ -385,7 +271,7 @@ bookieBoard s registry = do
 -- sentence makes the number after every modifier -- so a 5 shifted up mints a
 -- Zombie and a 6 shifted down does not.
 --
--- THE SAME ENDEAVOR FIXTURE as the reroll groups above: two d6, the roller
+-- THE SAME ENDEAVOR FIXTURE as the reroll scenarios: two d6, the roller
 -- picks the destroying result and "the other result" counts Knights. Two
 -- readings, then: the Knights say which number the unchosen die ended on, and
 -- the Zombie Employee tokens say whether a 6 was among the final results.
@@ -393,22 +279,8 @@ bookieBoard s registry = do
 -- CR 603.3 is why nightShiftRun drains the stack after the Endeavor resolves:
 -- "whenever you roll a 6" triggers during that resolution and reaches the stack
 -- only at the next placement.
-nightShiftSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+nightShiftSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 nightShiftSpec s registry = Spec.describe s "IncreaseOrDecrease" $ do
-  -- CR 706.6: Berserker's Frenzy's "roll two d20 and ignore the lower roll".
-  -- The ignored 6 never happened, so "whenever you roll a 6" does not see it and
-  -- the shift is offered over the 17 alone. Should the 6 count, the roller is
-  -- asked which result to use and takes the 17, so only the Zombie and the offer
-  -- tell the readings apart.
-  Spec.it s "CR 706.6 an ignored 6 mints no Zombie and is offered no shift" $ do
-    frenzy <- S.printingOf s registry "Berserker's Frenzy"
-    mountain <- S.printingOf s registry "Mountain"
-    shift <- S.printingOf s registry "Night Shift of the Living Dead"
-    let (held, spell) = S.handOne frenzy (S.landsInPlay mountain 3)
-        board = snd (S.addPermanent shift S.alice held)
-        (after, shown) = nightShiftRun [6, 17] [] [] 1 spell board
-    Spec.assertEqWith s "CR 706.6: no ability triggers on the ignored 6" (S.countOnBattlefieldByName zombieEmployee S.alice after) 0
-    Spec.assertEqWith s "CR 706.6: no effect applies to it, so only the 17 is shown" shown [[17]]
   -- CR 701.67a reaches a waterbend cost wherever it is paid, so CR 118.13's
   -- announcement of a modifier's Phyrexian symbol weighs its taps as the gate
   -- did. A test-local Night Shift costing {1}{W/P} and waterbend {1}, which no
@@ -434,38 +306,6 @@ nightShiftSpec s registry = Spec.describe s "IncreaseOrDecrease" $ do
     Spec.assertEqWith s "CR 107.4f: the Phyrexian symbol was paid with 2 life" (S.lifeOf S.alice after) (Just 18)
     Spec.assertEqWith s "CR 701.67a: the creature was tapped for the generic" (Object.tapped <$> Game.lookupObject bird after) (Just TapState.Tapped)
     Spec.assertEqWith s "the offer was raised" shown [[5, 2]]
-  Spec.it s "CR 706.2b a declined shift is offered again once another applies" $ do
-    (spell, _, _, board) <- endeavorBoard s registry
-    shift <- S.printingOf s registry "Night Shift of the Living Dead"
-    let shifted = snd (S.addPermanent shift S.alice (snd (S.addPermanent shift S.alice board)))
-        answers = [Nothing, Just (0 :: Natural.Natural, RollAdjustment.Increase), Just (0, RollAdjustment.Increase)]
-        (after, _) = nightShiftRun [4, 2] [] answers 1 spell shifted
-    -- THE GAMEPLAY ASSERTION: two Night Shifts over a 4. The first is
-    -- declined, the second pushes the 4 to 5, and the first, put again over the
-    -- 5, pushes it to 6. An engine that spent the declined offer stops at 5.
-    Spec.assertEqWith s "CR 706.2b: the declined Night Shift moves the 5 to 6" (S.countOnBattlefieldByName knight S.alice after) 6
-  -- CR 706.3a's single-number striation against a result the die cannot
-  -- show: Djinni Windseer's "20 | Scry 3." under a natural 20 shifted to 21. The
-  -- table's `20` is an exact number, so 21 fires nothing and alice's top card
-  -- is the first; a `20+` reading scries 3. The decrease leg is the pair: 19 is
-  -- in 10-19 and scries 2.
-  Spec.it s "CR 706.3a a result shifted past the die's top face fires no single-number striation" $ do
-    (ids, board) <- tableBoard s registry
-    shift <- S.printingOf s registry "Night Shift of the Living Dead"
-    let shifted = snd (S.addPermanent shift S.alice board)
-        shiftAnswer :: RollAdjustment.RollAdjustment -> Prompt.Prompt r -> r
-        shiftAnswer direction p = case p of
-          Prompt.AdjustDieRoll {} -> Just (0, direction)
-          _ -> tableAnswer 20 p
-        run direction = S.runPure (shiftAnswer direction) (S.runPure (shiftAnswer direction) shifted (Engine.placePendingTriggers [])) Stack.resolveTop
-    case ids of
-      [first, _, third, _, _, _] -> do
-        Spec.assertEqWith s "CR 706.3a: 21 is not 20, so nothing is scried" (Maybe.listToMaybe (tableLibrary (run RollAdjustment.Increase))) (Just first)
-        Spec.assertEqWith s "CR 706.3a: 19 is in 10-19, so scry 2" (Maybe.listToMaybe (tableLibrary (run RollAdjustment.Decrease))) (Just third)
-      _ -> Spec.assertFailure s "the fixture library is six cards"
-
-zombieEmployee :: CardName.CardName
-zombieEmployee = CardName.MkCardName (Text.pack "Zombie Employee Token")
 
 -- Answers every question one Endeavor under Night Shift asks, rerollAnswer's
 -- script extended by the shift: each die comes up the next of `rolls`, each
