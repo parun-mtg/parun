@@ -2229,7 +2229,6 @@ library
     Parun.CommandLineSpec
     Parun.CompanionSpec
     Parun.ConditionSpec
-    Parun.ConjureSpec
     Parun.ConspiracySpec
     Parun.ContraptionSpec
     Parun.CopySpec

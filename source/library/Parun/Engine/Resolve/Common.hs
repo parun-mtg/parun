@@ -5617,7 +5617,7 @@ gateCostOf resolving source controller legal gate gs =
       -- effectContext's slot map, so a component's criterion reads what every
       -- other filter of this resolution reads -- CR 608.2b's legal targets, the
       -- reserved cost slots among them (Binding.discardedCard), and the groups.
-      -- Parun.ConjureSpec's Calim's Breath cases prove it, and the scenario
+      -- the cr-400-7j Calim's Breath scenarios prove it, and the scenario
       -- cr-205-2a-braids-arisen-nightmare-offers-each-opponent-only-permanents-sharing-a-card-type
       -- the earlier clause's payment.
       slots = Binding.recipientsBySlot bound live
