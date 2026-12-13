@@ -204,7 +204,7 @@ type Capacity = Measure -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics
 -- payment window nested inside it cannot offer that ability again. Keyed by the
 -- ability and not by the object alone, because the rule narrows the ability --
 -- Skyshroud Elf's "{1}: Add {R} or {W}" may be paid by tapping the same Elf for
--- its own "{T}: Add {G}" (Parun.ManaSpec's Skyshroud Elf group). Nothing is CR
+-- its own "{T}: Add {G}" (scenario mana/cr-605-3c-the-elf-s-other-mana-ability-pays-for-this-one-the-rule-excluding-only-the-ability). Nothing is CR
 -- 305.6's intrinsic route, which is printed on no card and so is no ability's.
 --
 -- The ability by VALUE, Parun.Types.ManaOption's reason: there is no one list to
@@ -2015,7 +2015,7 @@ manaSources capacity pid gs =
 -- source when some route of it is both payable and not already mid-activation.
 -- Filtering the answer by object instead would take a permanent's OTHER mana
 -- ability off a window its first one opened -- Skyshroud Elf is the printing,
--- and Parun.ManaSpec's Skyshroud Elf group is what proves it.
+-- and scenario mana/cr-605-3c-the-elf-s-other-mana-ability-pays-for-this-one-the-rule-excluding-only-the-ability is what proves it.
 --
 -- `effects` is `pid`'s PlayerEffect.applying list on `gs`, like `grants`,
 -- `pcs` and `off` (candidatesGiven's) a read of that same state.

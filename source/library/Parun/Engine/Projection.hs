@@ -386,10 +386,15 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
             already = foldMap (\g -> filter (stampedBy (Object.timestamp g)) (Set.toList (Game.attachments oid gs))) granter
             -- CR 702.16a / 613.1f: the colours of the permanents the group
             -- admits, read off the running board in the granter's frame, so
-            -- layer 5 has written them (Empty-Shrine Kannushi).
-            shared anchor = case anchor of
-              Anchor.AnyObject AnchorPool.Permanents SelfInclusion.IncludesCandidate group ->
-                Just (foldMap Filter.colors (Seq.filter (\v -> Filter.matches context v group) (Filter.battlefieldViews context)))
+            -- layer 5 has written them (Empty-Shrine Kannushi). CR 607.2a /
+            -- 406.1: the card types of the exiled cards the group admits, the
+            -- granter's pile among them (Mirror Golem).
+            admitted group = Seq.filter (\v -> Filter.matches context v group)
+            shared trait anchor = case (trait, anchor) of
+              (Trait.Color, Anchor.AnyObject AnchorPool.Permanents SelfInclusion.IncludesCandidate group) ->
+                Just (fmap Filter.Type.HasColor (Set.toList (foldMap Filter.colors (admitted group (Filter.battlefieldViews context)))))
+              (Trait.CardType among, Anchor.AnyObject AnchorPool.ExiledCards SelfInclusion.IncludesCandidate group) ->
+                Just (fmap Filter.Type.HasCardType (Set.toList (foldMap (Filter.cardTypesAmong among) (admitted group (Filter.exiledViews context)))))
               _ -> Nothing
             baked = Keyword.grantedBy src chosen (Game.currentChoice Chosen.Colorless src gs) (Game.currentChoice Chosen.Subtype src gs) (Game.currentChoice Chosen.CardType src gs) (Game.currentChoice Chosen.Number src gs) (View.controllerOf src gs) already shared k
          in -- CR 113.11: no effect or keyword counter adds a keyword the
@@ -2307,10 +2312,10 @@ freezeQuantities viewOf gs announcedOn source context m =
               bound slot = Filter.soleInSlot Filter.slotPlayers slot context
               acquisition = Game.readingAcquisition announcedOn source gs source
               chosen = Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors acquisition source gs)
-              colored anchor = case anchor of
-                Anchor.Bound Nothing slot -> Just (Map.findWithDefault Set.empty slot (Filter.slotColors context))
+              shared trait anchor = case (trait, anchor) of
+                (Trait.Color, Anchor.Bound Nothing slot) -> Just (fmap Filter.Type.HasColor (Set.toList (Map.findWithDefault Set.empty slot (Filter.slotColors context))))
                 _ -> Nothing
-           in Just (Modification.GainKeyword (Keyword.withBoundQualities related bound colored (Keyword.withChoices chosen (Game.choiceWithLastKnown Chosen.Colorless acquisition source gs) (Game.choiceWithLastKnown Chosen.Subtype acquisition source gs) (Game.choiceWithLastKnown Chosen.CardType acquisition source gs) (Game.choiceWithLastKnown Chosen.Number acquisition source gs) k)))
+           in Just (Modification.GainKeyword (Keyword.withBoundQualities related bound shared (Keyword.withChoices chosen (Game.choiceWithLastKnown Chosen.Colorless acquisition source gs) (Game.choiceWithLastKnown Chosen.Subtype acquisition source gs) (Game.choiceWithLastKnown Chosen.CardType acquisition source gs) (Game.choiceWithLastKnown Chosen.Number acquisition source gs) k)))
         -- Its cost is derived at projection time, not evaluated from a Quantity,
         -- so there is nothing here to freeze.
         Modification.GainKeywordAtManaCost _ -> Just m
@@ -5127,6 +5132,8 @@ traitReads trait = case trait of
   Trait.CreatureType -> Set.singleton Subtypes
   Trait.LandType -> Set.singleton Subtypes
   Trait.CardType _ -> Set.singleton Types
+  -- Measure.ManaValue's reading, and for its reason.
+  Trait.ManaValue -> Set.empty
 
 -- Which aspects a Filter reads. Exhaustive on purpose: a new Filter arm reading
 -- a projected characteristic must be classified here, or CR 613.8a would

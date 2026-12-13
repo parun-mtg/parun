@@ -610,7 +610,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     -- recipient the card names is carried rather than disqualifying: an ability
     -- that adds to somebody else is still a mana ability. The payment path
     -- resolves that reference through Mana.recipientsOf, over the slots the
-    -- ability's own earlier effects bound (Parun.ManaSpec's Valleymaker group).
+    -- ability's own earlier effects bound (scenario mana/cr-608-2c-the-player-chosen-as-the-mana-ability-resolves-is-the-one-who-adds-its-mana).
     let named = ManaAddition.MkManaAddition (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))) (ManaProduction.AnyColor ColorSpread.OneColor) (Quantity.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False
     Spec.assertEqWith s "a named recipient does not disqualify" (ManaAbility.manaProduced (Effect.AddMana named)) (Just named)
     Spec.assertEqWith s "damage produces no mana" (ManaAbility.manaProduced (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "x"))) (Quantity.Literal 1))) Nothing Nothing Nothing Nothing Nothing Nothing False))) Nothing

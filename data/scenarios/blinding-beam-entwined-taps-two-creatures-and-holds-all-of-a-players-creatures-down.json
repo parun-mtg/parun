@@ -1,0 +1,212 @@
+{
+ "description": "CR 702.42a / 611.2a: entwined Blinding Beam taps two target creatures and keeps every creature target player controls tapped through that player's next untap step",
+ "note": "Bob's Wurm is tapped before the Beam and is no target of the first mode, yet stays tapped through his untap step; his Mountain untaps, and every creature untaps the turn after.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "manaPool": "WWWC",
+    "hand": [
+     {
+      "card": "Blinding Beam",
+      "label": "beam"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Coral Merfolk",
+      "label": "merfolk"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "bears"
+     },
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     },
+     {
+      "card": "Craw Wurm",
+      "label": "wurm",
+      "tapped": true
+     },
+     {
+      "card": "Mountain",
+      "label": "mtn",
+      "tapped": true
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$beam",
+     "targetsBySlot": {
+      "creatures": [
+       "$bears",
+       "$giant"
+      ],
+      "target": [
+       "$bob"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseEntwine",
+     "with": "Entwines"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$bears",
+     "tapped": true
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$giant",
+     "tapped": true
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "Upkeep",
+   "player": "bob",
+   "check": {
+    "Tapped": {
+     "object": "$mtn",
+     "tapped": false
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "Upkeep",
+   "player": "bob",
+   "check": {
+    "Tapped": {
+     "object": "$bears",
+     "tapped": true
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "Upkeep",
+   "player": "bob",
+   "check": {
+    "Tapped": {
+     "object": "$wurm",
+     "tapped": true
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": []
+   }
+  },
+  {
+   "turn": 4,
+   "step": "Upkeep",
+   "player": "bob",
+   "check": {
+    "Tapped": {
+     "object": "$wurm",
+     "tapped": false
+    }
+   }
+  },
+  {
+   "turn": 4,
+   "step": "Upkeep",
+   "player": "bob",
+   "check": {
+    "Tapped": {
+     "object": "$bears",
+     "tapped": false
+    }
+   }
+  }
+ ]
+}

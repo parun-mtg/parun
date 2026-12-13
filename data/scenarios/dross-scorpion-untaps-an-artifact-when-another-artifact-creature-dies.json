@@ -1,0 +1,13 @@
+{
+  "description": "CR 700.4 / 603.5 whole card: Dross Scorpion untaps target artifact when another artifact creature dies",
+  "note": "Alice's Lightning Bolt kills her own Ornithopter; the optional trigger untaps the tapped Sol Ring.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "manaPool": "R", "hand": [{"card": "Lightning Bolt", "label": "bolt"}], "battlefield": [{"card": "Dross Scorpion", "label": "scorp"}, {"card": "Ornithopter", "label": "orn"}, {"card": "Sol Ring", "label": "sol", "tapped": true}, {"card": "Grizzly Bears", "label": "bears"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$bolt", "targets": ["$orn"], "mana": []}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseTargets": {"target": ["$sol"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseOptional": "Exercises"}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$sol", "tapped": false}}}
+  ]
+}

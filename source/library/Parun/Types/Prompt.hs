@@ -776,9 +776,9 @@ data Prompt r where
   -- Parun.Types.ChooseCardName's `among`) rides in the Filter as an Or of
   -- HasName.
   ChooseCardName :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Filter Keyword.Keyword -> Seq.Seq (PlayerId.PlayerId, CardName.CardName) -> Prompt CardName.CardName
-  -- | CR 608.2c: whether a Guess's proposition, the Filter, holds of a card
+  -- | CR 608.2c: whether a Guess's proposition, the Filter, holds of cards
   -- hidden from the guesser (CR 400.2), the ObjectId being the guess's source
-  -- and never the card; never elided.
+  -- and never a card; never elided.
   ChooseGuess :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Filter Keyword.Keyword -> Prompt GuessAnswer.GuessAnswer
   -- | Which opponent a card's text names, as a permanent enters (CR 614.12a),
   -- which opponent an entering Aura enchants (CR 303.4f; Archnemesis), at
@@ -1054,8 +1054,9 @@ data Prompt r where
   -- shape over the loop's own member type. Answers as
   -- Response.ChoseLoopMembers.
   ChooseLoopMembers :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> LoopMembers.LoopMembers -> [Recipient.Recipient] -> Prompt (Set.Set Recipient.Recipient)
-  -- | CR 608.2d: whether an Effect.Repeat runs its body again; the Natural is how
-  -- many times it has run, so two asks of one loop differ. Answers as
+  -- | CR 608.2d: whether an Effect.Repeat runs its body again, or an until-loss
+  -- FlipCoin that may stop flips again; the Natural is how many times it has
+  -- run or been won, so two asks of one loop differ. Answers as
   -- Response.ChoseRepeat.
   ChooseRepeat :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Natural -> Prompt OptionalDecision.OptionalDecision
   -- | CR 615.5 / 608.2d: whether a shield's optional additional effect, whose

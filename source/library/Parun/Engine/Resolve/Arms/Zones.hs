@@ -30,6 +30,8 @@ import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Discover as Discover
+import qualified Parun.Engine.EntryRestriction as EntryRestriction
+import qualified Parun.Engine.Event.Choice as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Library as Event
@@ -64,6 +66,7 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.ActiveCopyCast as ActiveCopyCast
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Again as Again
+import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.Ante as Ante
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.AnyNumberMatching as AnyNumberMatching
@@ -131,6 +134,7 @@ import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.GuessAnswer as GuessAnswer
+import qualified Parun.Types.GuessOver as GuessOver
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -448,7 +452,26 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                 -- names no object. askingObjects' match is exhaustive, so a new arm
                 -- is classified there; only a slot read needing fromAmongMembers'
                 -- single binding, as the two arms above do, belongs here.
-                _ -> Common.askingObjects Common.Present Nothing resolving source controller legal chosen r
+                _ -> Common.askingObjects offered Nothing resolving source controller legal chosen r
+              -- CR 608.2d: a pick of what moves onto the battlefield is offered
+              -- only what can enter: not what an entry prohibition bars (the
+              -- funnel's EntryRestriction.prohibited gate), nor an Aura CR
+              -- 303.4f would find nothing to enchant (CR 303.4g). The Aura test
+              -- is the funnel's, for a move whose riders leave the host to it.
+              offered
+                | zone == Zone.Battlefield = Common.Entering enterable
+                | otherwise = Common.Present
+              enterable target g =
+                let barred = maybe False (\from -> EntryRestriction.prohibited target from g) (Game.zoneOf target g)
+                    shown = if EntryRiders.transformed entry then Attach.showingFace (fmap Face.name (Game.cardOf target g >>= Card.backFace)) target g else g
+                    plainEntry = Maybe.isNothing (EntryRiders.attachedTo entry) && Maybe.isNothing (EntryRiders.faceDown entry) && Seq.null (EntryRiders.characteristics entry)
+                    chooser = case EntryRiders.under entry of
+                      EntryController.Instructed who -> Common.oneSeat legal resolving source controller g who
+                      EntryController.Owner -> fmap Object.owner (Game.lookupObject target g)
+                    hostless = case chooser of
+                      Just who -> plainEntry && Set.member Subtype.Aura (Projection.subtypesOf target shown) && null (Attach.entryHostsFor who target shown)
+                      Nothing -> False
+                 in not barred && not hostless
           -- A move stating its origin finds only what is in that zone: Tinybones,
           -- Bauble Burglar's "from their graveyard" with a discarded card madness
           -- exiled.
@@ -1773,32 +1796,41 @@ lookAt resolving source controller legal chosen (LookAt.MkLookAt ref slot looker
   -- printed "among them".
   Common.bindObjects resolving (Just slot) named
 
--- CR 608.2c: Parun.Types.Guess. The card is named first and bound -- Master of
--- Predicaments' "choose a card in your hand" is the subject's CR 608.2d
+-- CR 608.2c: Parun.Types.Guess. The cards are named first and bound -- Master
+-- of Predicaments' "choose a card in your hand" is the subject's CR 608.2d
 -- question, asked through askingObjects like Reveal's -- then the guesser is
--- asked with the proposition alone, CR 400.2 keeping the card from them, and the
--- truth is read off the card once the answer is in. No card, or several, is no
--- guess (CR 609.3), so `right` is cleared and neither "guessed right" nor
--- "guessed wrong" holds: bindAmountSlot writes the source too, where an earlier
--- resolution's outcome (a double striker's first trigger) would otherwise be
--- read. A fence: Master of Predicaments' cast reads `slot`, empty then, so no
--- board in the pool observes the clear.
+-- asked with the proposition alone, CR 400.2 keeping the cards from them. The
+-- answer is announced (CR 608.2d), so Liar's Pendulum's controller decides
+-- whether to reveal knowing it, and the truth is read off the cards once the
+-- answer is in: GuessOver.AnyCard holds when any matches, so Liar's Pendulum's
+-- guess over an empty hand is still made.
+-- Under GuessOver.TheCard, no card, or several, is no guess (CR 609.3), so
+-- `right` is cleared and neither "guessed right" nor "guessed wrong" holds:
+-- bindAmountSlot writes the source too, where an earlier resolution's outcome (a
+-- double striker's first trigger) would otherwise be read. A fence: Master of
+-- Predicaments' cast reads `slot`, empty then, so no board in the pool observes
+-- the clear.
 guess :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Guess.Guess -> Game.Type.Game ()
-guess resolving source controller legal chosen (Guess.MkGuess subject slot guesser proposition right) = do
+guess resolving source controller legal chosen (Guess.MkGuess subject over slot guesser proposition right) = do
   named <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen subject
   Common.bindObjects resolving (Just slot) named
-  case named of
-    [card] -> do
+  let made = case over of
+        GuessOver.TheCard -> length named == 1
+        GuessOver.AnyCard -> True
+  if made
+    then do
       asked <- Common.askedChooser resolving source controller legal guesser
       Foldable.for_ asked $ \pid -> do
         before <- State.get
         answer <- Game.choose (Prompt.ChooseGuess (Decide.deciderFor pid before) pid source proposition)
+        Event.announce pid source [AnnouncedChoice.MkGuess answer]
         gs <- State.get
         let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-            holds = any (\view -> Filter.matches context view proposition) (Slots.effectViewOf resolving source legal gs card)
+            matching = any (\view -> Filter.matches context view proposition) . Slots.effectViewOf resolving source legal gs
+            holds = any matching named
             guessed = answer == GuessAnswer.Holds
         State.modify' (Common.bindAmountSlot resolving source right (if guessed == holds then 1 else 0))
-    _ ->
+    else
       let clear obj = obj {Object.bindings = Map.delete right (Object.bindings obj)}
        in State.modify' (\gs -> gs {GameState.objects = Map.adjust clear resolving (Map.adjust clear source (GameState.objects gs))})
 

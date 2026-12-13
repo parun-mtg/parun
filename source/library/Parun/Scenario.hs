@@ -49,6 +49,7 @@ import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
+import qualified Parun.Engine.Event.Damage as Event.Damage
 import qualified Parun.Engine.Event.Trigger as Event.Trigger
 import qualified Parun.Engine.Filter as Engine.Filter
 import qualified Parun.Engine.Game as Game
@@ -82,6 +83,8 @@ import qualified Parun.Types.Action as Action
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Activation as Activation
+import qualified Parun.Types.Announced as Announced
+import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.Answer as Answer
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
@@ -109,7 +112,9 @@ import qualified Parun.Types.CountIs as CountIs
 import qualified Parun.Types.CounterKindFor as CounterKindFor
 import qualified Parun.Types.CountersAre as CountersAre
 import qualified Parun.Types.Crowned as Crowned
+import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageIs as DamageIs
+import qualified Parun.Types.DamagePrevented as DamagePrevented
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DefendersAre as DefendersAre
@@ -128,6 +133,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.GuessAnswer as GuessAnswer
 import qualified Parun.Types.KeywordsAre as KeywordsAre
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.LifeIs as LifeIs
@@ -1814,33 +1820,40 @@ untouched before after =
 -- stopping at the first move or Prompt view, which waits for a prompt other
 -- than priority.
 runLeadingChecks :: When.When -> GameState.GameState -> Run ()
-runLeadingChecks key gs = takeLeadingChecks (not . readsPrompt) key gs Nothing
+runLeadingChecks key gs = takeLeadingChecks (const (not . readsPrompt)) key gs Nothing False
 
 -- | At a prompt other than priority, the Prompt views at the head of the
 -- decider's queue (the active player's, for a prompt nobody decides), read
--- against it; every other check waits for priority.
+-- against it, and a Witnessed view behind one: what the seat was shown before
+-- deciding (Liar's Pendulum's announced guess). Every other check waits for
+-- priority.
 runPromptChecks :: GameState.GameState -> Maybe Label.Label -> Prompt.Type.Prompt r -> Run ()
 runPromptChecks gs decider prompt = do
   key <- deciderKey gs decider
-  takeLeadingChecks readsPrompt key gs (Just (MkAskedPrompt prompt))
+  takeLeadingChecks (\behind check -> readsPrompt check || (behind && readsView View.Witnessed check)) key gs (Just (MkAskedPrompt prompt)) False
 
 readsPrompt :: Check.Check -> Bool
-readsPrompt check = case check of
-  Check.View viewIs -> ViewIs.view viewIs == View.Prompt
+readsPrompt = readsView View.Prompt
+
+readsView :: View.View -> Check.Check -> Bool
+readsView view check = case check of
+  Check.View viewIs -> ViewIs.view viewIs == view
   _ -> False
 
-takeLeadingChecks :: (Check.Check -> Bool) -> When.When -> GameState.GameState -> Maybe AskedPrompt -> Run ()
-takeLeadingChecks taken key gs asked = do
+-- | The checks at the head of `key`'s queue that `taken` admits, told whether a
+-- Prompt view was taken ahead of each.
+takeLeadingChecks :: (Bool -> Check.Check -> Bool) -> When.When -> GameState.GameState -> Maybe AskedPrompt -> Bool -> Run ()
+takeLeadingChecks taken key gs asked behind = do
   entries <- queueAt key
   case Seq.lookup 0 entries of
     Just timed
       | Entry.Expect check <- Timed.entry timed,
-        taken check -> case Timed.source timed of
+        taken behind check -> case Timed.source timed of
           Just ref -> failWith (Failure.MkUnexpectedQualifier key (Text.pack "check") ref)
           Nothing -> do
             expect (Just key) gs asked check
             popAt key 0
-            takeLeadingChecks taken key gs asked
+            takeLeadingChecks taken key gs asked (behind || readsPrompt check)
     _ -> pure ()
 
 -- | The prompt a check runs at, for a Prompt view to read.
@@ -2636,6 +2649,14 @@ renderView gs asked viewIs =
       named = fmap (ReplyType.Text . Label.unwrap)
       needPlayer = maybe (failWith (Failure.MkCheckFailed Nothing (Check.View viewIs) (Text.pack "this view needs a player") Seq.empty)) resolvePlayer (ViewIs.player viewIs)
       needObject = maybe (failWith (Failure.MkCheckFailed Nothing (Check.View viewIs) (Text.pack "this view needs an object") Seq.empty)) (\x -> resolveObject x gs) (ViewIs.object viewIs)
+      turnEvents = Foldable.toList (TurnRegisters.events (GameState.turn gs))
+      -- A source dealing (or kept from dealing) an amount to a recipient.
+      share source recipient amount = do
+        from <- describeObject gs source
+        to <- case recipient of
+          Recipient.ToPlayer pid -> Label.unwrap <$> labelOf pid
+          _ -> maybe (pure (Text.pack (show recipient))) (describeObject gs) (Recipient.objectOf recipient)
+        pure (ReplyType.Array [ReplyType.Text from, ReplyType.Text to, ReplyType.Number (toInteger amount)])
    in case ViewIs.view viewIs of
         View.Stack -> texts (describeAll gs (TurnRegisters.stack (GameState.turn gs)))
         View.Step -> pure (ReplyType.Text (Text.pack (Codec.Phase.flatName (TurnRegisters.phase (GameState.turn gs)))))
@@ -2733,6 +2754,19 @@ renderView gs asked viewIs =
           let turn = TurnRegisters.turnNumber (GameState.turn gs)
               row (_, _, decider, kind) = ReplyType.Array [maybe ReplyType.Null (ReplyType.Text . Label.unwrap) decider, ReplyType.Text kind]
           pure . ReplyType.Array . fmap row . filter (\(within, at, _, _) -> within == nesting && at == turn) . Foldable.toList =<< State.gets promptsAsked
+        View.DamageDealt -> do
+          rows <- mapM (\de -> share (DamageEvent.source de) (DamageEvent.target de) (DamageEvent.amount de)) (Maybe.mapMaybe (Event.Damage.damageOf . LoggedEvent.event) turnEvents)
+          pure (ReplyType.Array rows)
+        View.Prevented -> do
+          let prevented logged = case LoggedEvent.event logged of
+                GameEvent.DamagePrevented p -> Just p
+                _ -> Nothing
+              shares p = sequence $ do
+                (source, byRecipient) <- Map.toAscList (DamagePrevented.amounts p)
+                (recipient, amount) <- Map.toAscList byRecipient
+                pure (share source recipient amount)
+          rows <- mapM shares (Maybe.mapMaybe prevented turnEvents)
+          pure (ReplyType.Array (fmap ReplyType.Array rows))
         View.Witnessed -> do
           pid <- needPlayer
           let nameOf snapshot = Text.intercalate (Text.pack " // ") (fmap CardName.unwrap (Set.toAscList (ProjectedCharacteristics.names snapshot)))
@@ -2758,8 +2792,13 @@ renderView gs asked viewIs =
                 -- <subtype>", then "<player> revealed <subtype>".
                 GameEvent.ChoseSecretly c -> secretly " secretly chose " (ChoseSecretly.choice c)
                 GameEvent.ChoiceRevealed c -> secretly " revealed " c
+                -- CR 608.2d: "<guesser> guessed yes" (or "no"), Liar's
+                -- Pendulum's guess as its controller hears it.
+                GameEvent.Announced Announced.MkAnnounced {Announced.player = guesser, Announced.choice = AnnouncedChoice.MkGuess answer} -> do
+                  who <- labelOf guesser
+                  pure [Label.unwrap who <> Text.pack (case answer of GuessAnswer.Holds -> " guessed yes"; GuessAnswer.DoesNotHold -> " guessed no")]
                 _ -> pure []
-          texts (concat <$> mapM shown (filter (\logged -> Visibility.witnessed pid logged == Visibility.Type.Visible) (Foldable.toList (TurnRegisters.events (GameState.turn gs)))))
+          texts (concat <$> mapM shown (filter (\logged -> Visibility.witnessed pid logged == Visibility.Type.Visible) turnEvents))
 
 -- | A value as its codec writes it, for a View to compare.
 encoded :: Codec.Codec a -> a -> ReplyType.Reply

@@ -103,6 +103,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
+import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
@@ -603,7 +604,7 @@ millikinSpec s registry = Spec.describe s "Millikin" $ do
       s
       "CR 601.2f its cost is the tap symbol and a one-card mill"
       (Cost.Type.components (ActivatedAbility.cost (ManaSpec.theAbility millikin)))
-      [CostComponent.TapThis, CostComponent.MillCards 1]
+      [CostComponent.TapThis, CostComponent.MoveTopOfLibrary (MoveTopOfLibrary.MkMoveTopOfLibrary 1 Zone.Graveyard)]
     Spec.assertEqWith s "CR 602.5 and it prints no rider, the reminder text being CR 605.1a's consequence" (length (ActivatedAbility.restrictions (ManaSpec.theAbility millikin))) 0
 
   Spec.it s "CR 605.1a the mill in the cost keeps Millikin off the mana sources" $ do

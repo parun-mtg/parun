@@ -1,0 +1,188 @@
+{
+ "description": "CR 608.2b / 701.8a: at the beginning of its controller's upkeep Culling Scales destroys a target nonland permanent with the lowest mana value, tied permanents all being legal",
+ "note": "Candidates: Culling Scales (3), Ornithopter (0), Memnite (0) and Hill Giant (4), all nonland, and a Forest (also 0, but a land). The Ornithopter and Memnite tie at the lowest and are the only legal targets: the Giant, Forest and Scales are refused. Bob's Memnite is chosen and the Ornithopter survives.",
+ "board": {
+  "active": "alice",
+  "step": "Upkeep",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Culling Scales",
+      "label": "scales"
+     },
+     {
+      "card": "Ornithopter",
+      "label": "orn"
+     },
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     },
+     {
+      "card": "Forest",
+      "label": "forest"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Memnite",
+      "label": "mem"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "refuse": {
+    "ChooseTargets": {
+     "target": [
+      "$giant"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "refuse": {
+    "ChooseTargets": {
+     "target": [
+      "$forest"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "refuse": {
+    "ChooseTargets": {
+     "target": [
+      "$scales"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": {
+    "ChooseTargets": {
+     "target": [
+      "$mem"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Memnite",
+     "count": 1,
+     "player": "bob",
+     "zone": "Graveyard"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Ornithopter",
+     "count": 1,
+     "player": "alice",
+     "zone": "Battlefield"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Hill Giant",
+     "count": 1,
+     "player": "alice",
+     "zone": "Battlefield"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Culling Scales",
+     "count": 1,
+     "player": "alice",
+     "zone": "Battlefield"
+    }
+   }
+  }
+ ]
+}

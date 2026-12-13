@@ -1,0 +1,11 @@
+{
+  "description": "CR 701.20a / 608.2c whole card: Goblin Charbelcher reveals until a land and deals damage equal to the nonland cards revealed, doubled for a Mountain",
+  "note": "Alice's library top is Grizzly Bears, Shock, then Mountain: a Mountain ends the reveal, so the same two nonland cards are doubled to 4.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "library": [{"card": "Grizzly Bears"}, {"card": "Shock"}, {"card": "Mountain"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "manaPool": "CCC", "battlefield": [{"card": "Goblin Charbelcher", "label": "cb", "ready": true}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$cb", "targets": ["$bob"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ArrangeLibraryArrivals", "with": [2, 1, 0]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Life": {"player": "bob", "life": 16}}}
+  ]
+}

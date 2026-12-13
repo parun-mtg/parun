@@ -886,9 +886,9 @@ triggerEntry namer gs entry =
         TriggerSource.OfObject oid
           | Maybe.isJust (Game.lookupObject oid gs) ->
               let c = Projection.project oid gs
-               in (object namer oid, Oracle.triggered (Oracle.contextOf (snapshotName c) []) (Set.member CardType.Creature (ProjectedCharacteristics.cardTypes c)) ability)
+               in (object namer oid, Oracle.triggered (Oracle.contextOf (snapshotName c) []) (Set.member CardType.Creature (ProjectedCharacteristics.cardTypes c)) [] ability)
           | otherwise -> (object namer oid, [])
-        TriggerSource.Sourceless -> (R.Null, Oracle.triggered (Oracle.contextOf Text.empty []) False ability)
+        TriggerSource.Sourceless -> (R.Null, Oracle.triggered (Oracle.contextOf Text.empty []) False [] ability)
    in fields (("source", source) : fmap (\text -> ("text", R.Text text)) (take 1 texts))
 
 -- | CR 702.51a / 702.66a / 702.126a: the keywords of the spell `payer` is

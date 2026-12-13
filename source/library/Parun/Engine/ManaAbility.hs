@@ -259,8 +259,8 @@ triggersFromMana condition = case condition of
 -- new component owes an answer here, and -Werror is what makes it.
 costMovesLibraryCard :: CostComponent.CostComponent Keyword.Keyword -> Bool
 costMovesLibraryCard component = case component of
-  -- CR 701.17a moves the cards out of the paying player's library.
-  CostComponent.MillCards _ -> True
+  -- CR 701.17a and CR 406.2 move the cards out of the paying player's library.
+  CostComponent.MoveTopOfLibrary _ -> True
   -- CR 701.20a shows the cards and CR 701.20b leaves them in the library.
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.RevealSecretChoice -> False

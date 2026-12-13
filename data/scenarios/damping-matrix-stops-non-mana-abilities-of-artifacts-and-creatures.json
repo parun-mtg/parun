@@ -1,0 +1,165 @@
+{
+ "description": "CR 602.5 / 605.1a: Damping Matrix stops activating the non-mana abilities of artifacts and creatures, mana abilities excepted",
+ "note": "Alice's pool holds {U}, so the Short Sword's {1} equip is payable and only the Matrix refuses it; the Bladewarden's {T} ability is refused too. Her Everflowing Chalice still taps for mana, a mana ability.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "manaPool": "U",
+    "battlefield": [
+     {
+      "card": "Damping Matrix",
+      "label": "dm"
+     },
+     {
+      "card": "Auriok Bladewarden",
+      "label": "bw",
+      "ready": true
+     },
+     {
+      "card": "Short Sword",
+      "label": "ss"
+     },
+     {
+      "card": "Everflowing Chalice",
+      "label": "ec",
+      "counters": [
+       {
+        "key": {
+         "type": "Named",
+         "value": "charge"
+        },
+        "value": 1
+       }
+      ]
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "bears"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "refuse": {
+    "Activate": {
+     "object": "$bw",
+     "targets": [
+      "$bears"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "refuse": {
+    "Activate": {
+     "object": "$ss",
+     "targets": [
+      "$bears"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Take": {
+     "action": "ActivateManaAbility $ec"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "ManaPool",
+     "player": "alice",
+     "is": [
+      {
+       "manaType": {
+        "type": "Colored",
+        "value": "Blue"
+       },
+       "tags": [],
+       "retention": "Ordinary",
+       "restriction": null,
+       "rider": null,
+       "sourceChoices": null
+      },
+      {
+       "manaType": {
+        "type": "Colorless"
+       },
+       "tags": [
+        {
+         "CardType": "Artifact"
+        }
+       ],
+       "retention": "Ordinary",
+       "restriction": null,
+       "rider": null,
+       "sourceChoices": null
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+  "description": "CR 614.10 / 505.1 whole card: choosing the main phase skips the precombat and the postcombat main phase",
+  "note": "Bob draws, but his precombat main phase never begins: Cheering Crowd's trigger at each player's first main phase would otherwise ask bob an unscheduled \"may\", failing the scenario. The postcombat main phase is skipped alongside it but no board here observes that half.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "battlefield": [{"card": "Fatespinner"}, {"card": "Cheering Crowd"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "hand": [{"card": "Island", "label": "isl"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseOptional": "Declines"}},
+    {"turn": 2, "step": "Upkeep", "player": "bob", "do": {"Answer": {"prompt": "ChooseWord", "with": "main phase"}}},
+    {"turn": 2, "step": "EndStep", "player": "bob", "check": {"Count": {"player": "bob", "zone": "Battlefield", "card": "Island", "count": 0}}}
+  ]
+}

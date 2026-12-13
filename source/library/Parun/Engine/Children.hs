@@ -1416,9 +1416,9 @@ effectChildren c effect = case effect of
   Effect.Rethrow -> pure effect
   Effect.RerollStoredResults named -> fmap Effect.RerollStoredResults (onSlot c named)
   Effect.FlipCoin (FlipCoin.MkFlipCoin count reading named misses flipper each) ->
-    fmap Effect.FlipCoin (FlipCoin.MkFlipCoin <$> (case count of FlipCount.Coins coins -> FlipCount.Coins <$> onQuantity c coins; FlipCount.UntilLoss -> pure FlipCount.UntilLoss) <*> pure reading <*> onSlot c named <*> traverse (onSlot c) misses <*> onPlayer c flipper <*> traverse (onObjectRef c) each)
-  Effect.Guess (Guess.MkGuess subject named guesser proposition right) ->
-    fmap Effect.Guess (Guess.MkGuess <$> onObjectRef c subject <*> onSlot c named <*> onPlayer c guesser <*> onFilter c proposition <*> onSlot c right)
+    fmap Effect.FlipCoin (FlipCoin.MkFlipCoin <$> (case count of FlipCount.Coins coins -> FlipCount.Coins <$> onQuantity c coins; FlipCount.UntilLoss stop -> pure (FlipCount.UntilLoss stop)) <*> pure reading <*> onSlot c named <*> traverse (onSlot c) misses <*> onPlayer c flipper <*> traverse (onObjectRef c) each)
+  Effect.Guess (Guess.MkGuess subject over named guesser proposition right) ->
+    fmap Effect.Guess (Guess.MkGuess <$> onObjectRef c subject <*> pure over <*> onSlot c named <*> onPlayer c guesser <*> onFilter c proposition <*> onSlot c right)
   Effect.ExileHandThenDraw -> pure effect
   Effect.Note {} -> pure effect
   Effect.Proliferate targeted ->
@@ -2304,7 +2304,7 @@ costComponentChildren c component = case component of
   CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand n criterion sharing) -> fmap CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand <$> objectCountChildren c n <*> costFilter c criterion <*> pure sharing)
   CostComponent.Behold (Behold.MkBehold n criterion chosen zone) -> fmap CostComponent.Behold ((\f -> Behold.MkBehold n f chosen zone) <$> costFilter c criterion)
   CostComponent.BeholdAndExile criterion -> CostComponent.BeholdAndExile <$> costFilter c criterion
-  CostComponent.MillCards _ -> pure component
+  CostComponent.MoveTopOfLibrary _ -> pure component
   CostComponent.RevealTopOfLibrary _ -> pure component
   CostComponent.RevealSecretChoice -> pure component
   CostComponent.ChooseOpponent _ -> pure component

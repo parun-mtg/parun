@@ -2,7 +2,7 @@ cabal-version: 3.4
 -- cabal-gild: version
 -- Generated with cabal-gild version 1.8.4.2
 name: parun
-version: 0.2026.12.11
+version: 0.2026.12.12
 synopsis: Magic: The Gathering rules engine
 description:
   Parun is a Magic: The Gathering rules engine.
@@ -1059,6 +1059,8 @@ library
     Parun.Codec.FlipCountSpec
     Parun.Codec.FlipOutcome
     Parun.Codec.FlipOutcomeSpec
+    Parun.Codec.FlipStop
+    Parun.Codec.FlipStopSpec
     Parun.Codec.FloatingCandidate
     Parun.Codec.FloatingCandidateSpec
     Parun.Codec.ForbidAttack
@@ -1115,6 +1117,10 @@ library
     Parun.Codec.GraveyardOrderSpec
     Parun.Codec.Grouping
     Parun.Codec.Guess
+    Parun.Codec.GuessAnswer
+    Parun.Codec.GuessAnswerSpec
+    Parun.Codec.GuessOver
+    Parun.Codec.GuessOverSpec
     Parun.Codec.GuessSpec
     Parun.Codec.HalfUnlocked
     Parun.Codec.HalfUnlockedSpec
@@ -1395,6 +1401,7 @@ library
     Parun.Codec.MoveManaSpec
     Parun.Codec.MoveSpec
     Parun.Codec.MoveThisFrom
+    Parun.Codec.MoveTopOfLibrary
     Parun.Codec.MoveToZone
     Parun.Codec.MoveToZoneSpec
     Parun.Codec.MulliganDecision
@@ -3229,6 +3236,7 @@ library
     Parun.Types.FlipCoin
     Parun.Types.FlipCount
     Parun.Types.FlipOutcome
+    Parun.Types.FlipStop
     Parun.Types.FloatingCandidate
     Parun.Types.ForageMode
     Parun.Types.ForbidAttack
@@ -3265,6 +3273,7 @@ library
     Parun.Types.Grouping
     Parun.Types.Guess
     Parun.Types.GuessAnswer
+    Parun.Types.GuessOver
     Parun.Types.HalfUnlocked
     Parun.Types.HandAction
     Parun.Types.HandActionIndex
@@ -3433,6 +3442,7 @@ library
     Parun.Types.MoveMana
     Parun.Types.MoveSpread
     Parun.Types.MoveThisFrom
+    Parun.Types.MoveTopOfLibrary
     Parun.Types.MoveToZone
     Parun.Types.MulliganDecision
     Parun.Types.MulliganDeclared

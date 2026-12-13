@@ -1,0 +1,13 @@
+{
+  "description": "Goblin War Wagon stays tapped through its controller's untap step; at that player's upkeep, paying {2} untaps it and declining leaves it",
+  "note": "Two lands are tapped so a payment of {2} is affordable; turn 2 declines, turn 4 pays. Goblin Dirigible shares the wording with {4}.",
+  "board": {"active": "bob", "step": "PrecombatMain", "seats": [{"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "alice", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "battlefield": [{"card": "Goblin War Wagon", "label": "wagon", "ready": true, "tapped": true}, {"card": "Island", "label": "i1", "tapped": true}, {"card": "Island", "label": "i2", "tapped": true}]}]},
+  "timeline": [
+    {"turn": 2, "step": "Upkeep", "player": "alice", "check": {"Tapped": {"object": "$wagon", "tapped": true}}},
+    {"turn": 2, "step": "Upkeep", "player": "alice", "do": {"ChooseToPay": {"decision": "Declines"}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$wagon", "tapped": true}}},
+    {"turn": 4, "step": "Upkeep", "player": "alice", "do": {"ChooseToPay": {"decision": "Pays", "mana": ["$i1", "$i2"]}}},
+    {"turn": 4, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$wagon", "tapped": false}}},
+    {"turn": 4, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$i1", "tapped": true}}}
+  ]
+}

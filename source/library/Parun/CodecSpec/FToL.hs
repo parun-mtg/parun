@@ -16,6 +16,7 @@ import qualified Parun.Codec.FilterSpec
 import qualified Parun.Codec.FlipCoinSpec
 import qualified Parun.Codec.FlipCountSpec
 import qualified Parun.Codec.FlipOutcomeSpec
+import qualified Parun.Codec.FlipStopSpec
 import qualified Parun.Codec.FloatingCandidateSpec
 import qualified Parun.Codec.ForEachNumberSpec
 import qualified Parun.Codec.ForEachSpec
@@ -42,6 +43,8 @@ import qualified Parun.Codec.GrantPlayFromExileSpec
 import qualified Parun.Codec.GrantZoneSpec
 import qualified Parun.Codec.GrantedAbilitySpec
 import qualified Parun.Codec.GraveyardOrderSpec
+import qualified Parun.Codec.GuessAnswerSpec
+import qualified Parun.Codec.GuessOverSpec
 import qualified Parun.Codec.GuessSpec
 import qualified Parun.Codec.HalfUnlockedSpec
 import qualified Parun.Codec.HandActionSpec
@@ -146,6 +149,7 @@ spec s = do
   Parun.Codec.FilterSpec.spec s
   Parun.Codec.FlipCoinSpec.spec s
   Parun.Codec.FlipCountSpec.spec s
+  Parun.Codec.FlipStopSpec.spec s
   Parun.Codec.FreeCastSpec.spec s
   Parun.Codec.FloatingCandidateSpec.spec s
   Parun.Codec.ForbidAttackSpec.spec s
@@ -169,6 +173,7 @@ spec s = do
   Parun.Codec.GrantLookAtExiledSpec.spec s
   Parun.Codec.GrantCopyCastSpec.spec s
   Parun.Codec.GrantPlayFromExileSpec.spec s
+  Parun.Codec.GuessAnswerSpec.spec s
   Parun.Codec.GrantZoneSpec.spec s
   Parun.Codec.GraveyardOrderSpec.spec s
   Parun.Codec.HalfUnlockedSpec.spec s
@@ -222,6 +227,7 @@ spec s = do
   Parun.Codec.LoggedEventSpec.spec s
   Parun.Codec.LookAtSpec.spec s
   Parun.Codec.GuessSpec.spec s
+  Parun.Codec.GuessOverSpec.spec s
   Parun.Codec.LookbackSpec.spec s
   Parun.Codec.LookedSpec.spec s
   Parun.Codec.LoopMembersSpec.spec s

@@ -135,7 +135,7 @@ traverseAmount f component = case component of
   CostComponent.RevealCardsFromHand reveal -> (\amount -> CostComponent.RevealCardsFromHand reveal {CardsFromHand.count = amount}) <$> traverseCount f (CardsFromHand.count reveal)
   CostComponent.Behold _ -> pure component
   CostComponent.BeholdAndExile _ -> pure component
-  CostComponent.MillCards _ -> pure component
+  CostComponent.MoveTopOfLibrary _ -> pure component
   CostComponent.RevealTopOfLibrary _ -> pure component
   CostComponent.RevealSecretChoice -> pure component
 

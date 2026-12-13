@@ -246,7 +246,7 @@ described face =
         <> grouped Spell (Face.spell face) spell
         <> each Activated (activated context context) (Face.activatedAbilities face)
         <> each CastingRestriction castingRestriction (Face.castingRestrictions face)
-        <> each Triggered (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face)))) (Face.triggeredAbilities face)
+        <> each Triggered (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face))) (fmap (Text.unpack . Text.toLower . Text.pack . show) (Set.toList (TypeLine.types (Face.typeLine face))))) (Face.triggeredAbilities face)
         <> each DeckLimit (deckLimit self) (Maybe.maybeToList (Face.deckLimit face))
         <> (Monad.guard unread *> [MkDescribed Unread (show rest) []])
 
@@ -351,7 +351,7 @@ grantedText context a =
    in case a of
         -- Only the grants whose words are checked against a card are spelled
         -- out: a creature's damage, and the cost of unattaching the granter.
-        GrantedAbility.Triggered t | isDamage (TriggeredAbility.condition t) -> filter (Text.isPrefixOf (Text.pack "Whenever this creature deals damage,")) (triggered this True t)
+        GrantedAbility.Triggered t | isDamage (TriggeredAbility.condition t) -> filter (Text.isPrefixOf (Text.pack "Whenever this creature deals damage,")) (triggered this True [] t)
         GrantedAbility.Activated ab | any isUnattach (Cost.Type.components (ActivatedAbility.cost ab)) -> activated context this ab
         _ -> []
 
@@ -360,13 +360,13 @@ grantedText context a =
 -- (Fire Imp), and with an intervening "if" clause between them (CR 603.4).
 -- A limit, a name, a trigger from another zone, or a condition checked on
 -- trigger only ("This ability triggers only if") is not spelled out here.
-triggered :: Target.Context -> Bool -> TriggeredAbility.TriggeredAbility Card.Card Continuous.Ability -> [Text.Text]
-triggered context creature t
+triggered :: Target.Context -> Bool -> [String] -> TriggeredAbility.TriggeredAbility Card.Card Continuous.Ability -> [Text.Text]
+triggered context creature kinds t
   | Maybe.isNothing (TriggeredAbility.name t),
     TriggeredAbility.limit t == TriggerLimit.Unlimited,
     TriggeredAbility.checked t == InterveningCheck.OnTriggerAndResolution,
     Set.null (TriggeredAbility.functionsFrom t) = ListUtils.nubOrd $ do
-      e <- Trigger.event context creature (TriggeredAbility.condition t)
+      e <- Trigger.event context creature kinds (TriggeredAbility.condition t)
       -- Free once the event has named the source: "it" (Fire Imp) or the
       -- source's own name (Crimson Roc's "this creature").
       named <- if Trigger.named e then [Text.pack "it", Target.self context] else [Target.self context]
@@ -450,7 +450,21 @@ activated context effects a
       let shared = do
             Monad.guard (null choices || not (null components) || maybe False (not . null . ManaCost.unwrap) (Cost.Type.mana (ActivatedAbility.cost a)))
             [printed]
-          cost = Text.intercalate (Text.pack ", ") (shared <> choices)
+          -- CR 602.2b: a choice between costs of mana alone beside a shared cost
+          -- of components alone says the shared cost with each option, "{3}, {T}
+          -- or {U}, {T}" (Crystal Shard).
+          manaOnly c = null (Cost.Type.components c) && maybe False (not . null . ManaCost.unwrap) (Cost.Type.mana c)
+          sharedOnly = not (null components) && maybe True (null . ManaCost.unwrap) (Cost.Type.mana (ActivatedAbility.cost a))
+      alternatives <- case ActivatedAbility.costChoices a of
+        [choice]
+          | sharedOnly,
+            [one, other] <- NonEmpty.toList (CostChoice.unwrap choice),
+            manaOnly one,
+            manaOnly other -> do
+              parts <- traverse (Cost.cost (Target.self context) (Target.keyword context)) [one, other]
+              [Text.intercalate (Text.pack " or ") (fmap (<> Text.pack ", " <> printed) parts)]
+        _ -> [Text.intercalate (Text.pack ", ") (shared <> choices)]
+      let cost = alternatives
       after <- if any Cost.namesSelf components then [effects {Target.self = Text.pack "it"}, effects] else [effects]
       effect <- Effect.modal after (ActivatedAbility.modal a)
       rider <- case ActivatedAbility.restrictions a of

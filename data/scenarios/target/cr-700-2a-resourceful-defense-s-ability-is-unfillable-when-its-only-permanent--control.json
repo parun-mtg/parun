@@ -1,0 +1,43 @@
+{
+  "description": "CR 700.2a Resourceful Defense's ability is offered once a Piker gives it a second permanent",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "WWWWW",
+        "battlefield": [
+          {
+            "card": "Resourceful Defense",
+            "label": "defense"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker"
+          }
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "alice",
+          "is": [
+            "Pass",
+            "Activate $defense"
+          ]
+        }
+      }
+    }
+  ]
+}
