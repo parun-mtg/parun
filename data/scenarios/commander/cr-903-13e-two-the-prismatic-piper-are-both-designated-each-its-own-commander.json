@@ -1,0 +1,36 @@
+{
+  "description": "CR 903.13e: two copies of The Prismatic Piper, which has partner, are both designated in a Commander Draft",
+  "final": [
+    {
+      "Count": {
+        "card": "The Prismatic Piper",
+        "count": 2,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "boosters": [
+      "CommanderLegends"
+    ],
+    "rules": "CommanderDraft"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "2 The Prismatic Piper {color: U}"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

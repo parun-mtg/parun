@@ -1,0 +1,42 @@
+{
+  "description": "CR 702.124j: Ley Weaver and Lore Weaver name each other but are not legendary, so neither is designated",
+  "final": [
+    {
+      "Count": {
+        "card": "Ley Weaver",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Lore Weaver",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Ley Weaver",
+        "Lore Weaver"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

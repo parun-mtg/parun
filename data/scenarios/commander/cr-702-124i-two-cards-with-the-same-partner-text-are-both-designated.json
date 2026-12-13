@@ -1,0 +1,50 @@
+{
+  "description": "CR 702.124i: Bjorna, Nightfall Alchemist and Hargilde, Kindly Runechanter share partner-Cast Spells, so both are designated; bob's Bjorna alone still is",
+  "final": [
+    {
+      "Count": {
+        "card": "Bjorna, Nightfall Alchemist",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Hargilde, Kindly Runechanter",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Bjorna, Nightfall Alchemist",
+        "count": 1,
+        "player": "bob",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Bjorna, Nightfall Alchemist",
+        "Hargilde, Kindly Runechanter"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Bjorna, Nightfall Alchemist"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

@@ -251,10 +251,75 @@
     },
     {
       "turn": 4,
+      "step": "Cleanup",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDiscard",
+          "with": [
+            "Forest#32"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 5,
       "step": "PrecombatMain",
+      "player": "bob",
+      "do": {
+        "Take": {
+          "action": "RollPlanarDie"
+        }
+      }
+    },
+    {
+      "turn": 5,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": {
+        "Answer": {
+          "prompt": "RollDie",
+          "with": 6
+        }
+      }
+    },
+    {
+      "turn": 5,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseCardFromAmong",
+            "offer": {
+              "source": "Susan Foreman",
+              "options": [
+                "Tazeem",
+                "Academy at Tolaria West"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 5,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardFromAmong",
+          "with": "Tazeem"
+        }
+      }
+    },
+    {
+      "turn": 5,
+      "step": "DeclareAttackers",
       "player": "alice",
       "do": "Concede"
     }
   ],
-  "note": "Under the single planar deck option alice's three planes are one deck. bob, who brought none, is first: he turns up the top card, Academy at Tolaria West, and on turn 3 rolls the Planeswalker symbol with Susan Foreman ('your planar deck') in play. She offers him the communal deck's top two, Tazeem and Naya; he keeps Naya on top and planeswalks to it. Alice then concedes (CR 901.15b), which ends the run."
+  "note": "Under the single planar deck option alice's three planes are one deck. bob, who brought none, is first: he turns up the top card, Academy at Tolaria West, and on turn 3 rolls the Planeswalker symbol with Susan Foreman ('your planar deck') in play. She offers him the communal deck's top two, Tazeem and Naya; he keeps Naya on top and planeswalks to it. On turn 5 the next roll offers Tazeem and Academy at Tolaria West, the plane he left, which went to the bottom (CR 901.15c). Alice then concedes (CR 901.15b), which ends the run."
 }

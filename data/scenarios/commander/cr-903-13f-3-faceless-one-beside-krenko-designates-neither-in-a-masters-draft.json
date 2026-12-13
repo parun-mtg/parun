@@ -1,0 +1,45 @@
+{
+  "description": "CR 903.13f(3) / 702.124k: a Background is no commander by itself, so Faceless One beside Krenko designates neither even in a Commander Masters draft",
+  "final": [
+    {
+      "Count": {
+        "card": "Faceless One",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Krenko, Mob Boss",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "boosters": [
+      "CommanderMasters"
+    ],
+    "rules": "CommanderDraft"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Faceless One {color: B}",
+        "Krenko, Mob Boss"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}
