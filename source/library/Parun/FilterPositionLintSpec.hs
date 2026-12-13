@@ -1338,7 +1338,7 @@ hasChosenNameTag = Text.pack "HasChosenName"
 
 -- How many CR 201.4 chosen-name atoms this card carries inside one of the
 -- ADMITTED positions -- a CR 701.23 search's filter, a CR 701.17 mill's tally,
--- a guess's proposition, an EFFECT's ObjectRef, a mode's target slot, a player
+-- a guess's proposition, a hand sweep's own filter, an EFFECT's ObjectRef, a mode's target slot, a player
 -- effect's own Filter,
 -- printed or stored, a static ability's affected set (Projection.affectedContext),
 -- a mode clause's own "if", which Parun.Engine.Resolve.gateHolds reads through
@@ -1347,7 +1347,7 @@ hasChosenNameTag = Text.pack "HasChosenName"
 -- 615.1 replacement row's own Filter, which Parun.Engine.Replacement.candidateContext
 -- frames by the row's source (Gideon's Intervention) -- and how many
 -- anywhere else. The second number is the offence; the first is what Ancient
--- Vendetta, Predict, Petra Sphinx, Conundrum Sphinx, Vexing Arcanix, Null
+-- Vendetta, Predict, Cabal Therapy, Petra Sphinx, Conundrum Sphinx, Vexing Arcanix, Null
 -- Chamber, Conjurer's Ban, Runed Halo, Declaration of Naught, Immediate Action,
 -- Booby Trap and Summoner's Bond legitimately have.
 --
@@ -1365,7 +1365,7 @@ hasChosenNameTag = Text.pack "HasChosenName"
 -- fact answer. Widen it when a card wants one of them.
 hasChosenNameCounts :: CardSpec.Surveyed -> (Int, Int)
 hasChosenNameCounts card =
-  let total wanted = sum (fmap (\(_, f) -> filterAtoms hasChosenNameTag f) (filter (\(framing, _) -> elem framing [CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.PlayerEffectFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.AffectedSetFramed, CardSpec.ClauseGateFramed, CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed, CardSpec.ReplacementRowFramed] == wanted) (CardSpec.surveyedFilters card)))
+  let total wanted = sum (fmap (\(_, f) -> filterAtoms hasChosenNameTag f) (filter (\(framing, _) -> elem framing [CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.HandSweepFramed, CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.PlayerEffectFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.AffectedSetFramed, CardSpec.ClauseGateFramed, CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed, CardSpec.ReplacementRowFramed] == wanted) (CardSpec.surveyedFilters card)))
    in (total True, total False)
 
 -- CR 201.4's chosen name is answerable only where Filter.Context.sourceChosenNames
@@ -2770,6 +2770,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Dementia Sliver", 1), -- its granted ability's condition
         ("Tunnel Vision", 5), -- its reveal, its two counts and its two moves
         ("Brain Pry", 1), -- its discard's ObjectRef
+        ("Cabal Therapy", 1), -- its discard's hand sweep
         ("Isperia the Inscrutable", 1), -- its clause gate
         ("Lost Legacy", 1), -- its own search
         ("Cranial Extraction", 1), -- Lost Legacy's search
