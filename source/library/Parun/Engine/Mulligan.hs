@@ -135,7 +135,7 @@ additionalHandSizes pid gs = Maybe.mapMaybe (\oid -> Game.faceOf oid gs >>= Face
 -- empty. A draw from a short library sets drewFromEmpty as openingHands' own
 -- draws do (CR 704.5b, Backup Plan's 2014-05-29 ruling).
 --
--- Parun.ConspiracySpec's Backup Plan group proves it.
+-- `data/scenarios/conspiracy/`'s cr-315-5a and cr-704-5b scenarios prove it.
 additionalHands :: [PlayerId.PlayerId] -> Game.Type.Game ()
 additionalHands owners = do
   drawn <- Monad.forM owners $ \pid -> do

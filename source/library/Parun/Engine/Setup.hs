@@ -454,7 +454,7 @@ createDeck pid deck = do
   -- from their sideboard go into the command zone, face up unless CR
   -- 702.106a's hidden agenda turns one face down and asks its secret name --
   -- here, before the shuffle and so before any opening hand. CR 315.6 makes them
-  -- this player's to own and control. Parun.ConspiracySpec proves it.
+  -- this player's to own and control. `data/scenarios/conspiracy/`'s cr-315-2 and cr-702-106a scenarios prove it.
   conspiracyIds <- Monad.mapM (\(printing, n) -> fmap (\i -> (i, n)) (State.state (Game.intern printing))) (Map.toAscList (Deck.conspiracies deck))
   Monad.forM_ conspiracyIds $ \(printingId, n) ->
     Monad.replicateM_ (Natural.toIntSaturating n) (createInCommandZone pid printingId >>= Conspiracy.hideAgenda pid)
@@ -887,7 +887,7 @@ startGameFromCards perform exemptions = do
   -- before decks are shuffled, so CR 702.106a turns each hidden agenda face
   -- down and asks a fresh name. Nothing done in the restarted game carries over:
   -- a conspiracy turned face up there goes back face down.
-  -- Parun.ConspiracySpec's restart case proves it. Then each player may add
+  -- `data/scenarios/conspiracy/`'s cr-728-1-702-106a scenario proves it. Then each player may add
   -- more from their sideboard (chooseConspiracies), and exile again before
   -- shuffling (exileBeforeShuffling).
   Monad.forM_ owners $ \pid -> do
@@ -1037,7 +1037,7 @@ countFirstTurn =
 -- random -- the card's own text, so randomness and not a choice -- drawn from
 -- exactly those players, in turn order. A rotation, not a reseat: the cyclic
 -- order is unchanged (Power Play's 2014-05-29 ruling).
--- Parun.ConspiracySpec's Power Play group proves it.
+-- `data/scenarios/conspiracy/`'s cr-103-1c scenarios prove it.
 claimStartingPlayer :: Game.Type.Game ()
 claimStartingPlayer = do
   gs <- State.get

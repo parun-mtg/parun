@@ -59,7 +59,7 @@ Command) are not repeated.
 
 | Rule | Card | Status |
 |---|---|---|
-| CR 103.1c | Power Play | Tested in `ConspiracySpec` |
+| CR 103.1c | Power Play | Tested in `data/scenarios/conspiracy/` |
 | CR 106.13 | Drain Power | Tested in `ManaSpec`, `data/scenarios/mana/cr-106-13-*` |
 | CR 116.2e | Circling Vultures | Tested in `CostSpec`, `CounterspellSpec`, `SplitSecondSpec`, `data/scenarios/cost` |
 | CR 206.3a-c | City in a Bottle, Golgothian Sylex, Apocalypse Chime | Tested in `FilterSpec`, `BoardEffectSpec`, `data/scenarios/board-effect/`, `data/scenarios/cast-prohibition/` |
