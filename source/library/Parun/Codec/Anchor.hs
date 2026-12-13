@@ -11,6 +11,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
+import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder.Type
 import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SlotName as SlotName.Type
@@ -18,29 +19,45 @@ import qualified Parun.Types.SlotName as SlotName.Type
 -- | Parametric in the filter's codec, which Parun.Codec.Filter supplies.
 codec :: (Typeable.Typeable nested, Eq nested) => Codec.Codec nested -> Codec.Codec (Anchor.Anchor nested)
 codec filterCodec =
-  let anyObject tag pool inclusion = Arm.payload tag filterCodec (Anchor.AnyObject pool inclusion) (\x -> case x of Anchor.AnyObject p i y | p == pool, i == inclusion -> Just y; _ -> Nothing)
-      anyBound tag inclusion = Arm.payload tag (boundGroup filterCodec) (\(name, y) -> Anchor.AnyObject (AnchorPool.BoundAt name) inclusion y) (\x -> case x of Anchor.AnyObject (AnchorPool.BoundAt name) i y | i == inclusion -> Just (name, y); _ -> Nothing)
+  let quantifiers = [minBound .. maxBound] :: [GroupQuantifier.GroupQuantifier]
+      inclusions = [minBound .. maxBound] :: [SelfInclusion.SelfInclusion]
+      pools = [AnchorPool.Permanents, AnchorPool.ExiledCards, AnchorPool.GraveyardCards, AnchorPool.LibraryTops, AnchorPool.SpellsCastThisTurn]
+      anyObject quantifier pool inclusion = Arm.payload (groupTag quantifier inclusion (poolWord pool)) filterCodec (Anchor.AnyObject quantifier pool inclusion) (\x -> case x of Anchor.AnyObject q p i y | q == quantifier, p == pool, i == inclusion -> Just y; _ -> Nothing)
+      anyBound quantifier inclusion = Arm.payload (groupTag quantifier inclusion "Bound") (boundGroup filterCodec) (\(name, y) -> Anchor.AnyObject quantifier (AnchorPool.BoundAt name) inclusion y) (\x -> case x of Anchor.AnyObject q (AnchorPool.BoundAt name) i y | q == quantifier, i == inclusion -> Just (name, y); _ -> Nothing)
    in Arm.tagged
         tagOf
-        [ Arm.payload "Bound" bound (uncurry Anchor.Bound) (\x -> case x of Anchor.Bound h y -> Just (h, y); _ -> Nothing),
-          Arm.nullary "Evaluated" Anchor.Evaluated,
-          Arm.nullary "Source" Anchor.Source,
-          anyObject "AnyPermanent" AnchorPool.Permanents SelfInclusion.IncludesCandidate,
-          anyObject "AnyOtherPermanent" AnchorPool.Permanents SelfInclusion.ExcludesCandidate,
-          anyObject "AnyExiledCard" AnchorPool.ExiledCards SelfInclusion.IncludesCandidate,
-          anyObject "AnyOtherExiledCard" AnchorPool.ExiledCards SelfInclusion.ExcludesCandidate,
-          anyObject "AnyGraveyardCard" AnchorPool.GraveyardCards SelfInclusion.IncludesCandidate,
-          anyObject "AnyOtherGraveyardCard" AnchorPool.GraveyardCards SelfInclusion.ExcludesCandidate,
-          anyObject "AnyLibraryTop" AnchorPool.LibraryTops SelfInclusion.IncludesCandidate,
-          anyObject "AnyOtherLibraryTop" AnchorPool.LibraryTops SelfInclusion.ExcludesCandidate,
-          anyObject "AnySpellCastThisTurn" AnchorPool.SpellsCastThisTurn SelfInclusion.IncludesCandidate,
-          anyObject "AnyOtherSpellCastThisTurn" AnchorPool.SpellsCastThisTurn SelfInclusion.ExcludesCandidate,
-          anyBound "AnyBound" SelfInclusion.IncludesCandidate,
-          anyBound "AnyOtherBound" SelfInclusion.ExcludesCandidate,
-          Arm.nullary "YourCommander" Anchor.YourCommander,
-          Arm.nullary "Host" Anchor.Host,
-          Arm.payload "Spliced" SlotName.codec Anchor.Spliced (\x -> case x of Anchor.Spliced y -> Just y; _ -> Nothing)
-        ]
+        ( [ Arm.payload "Bound" bound (uncurry Anchor.Bound) (\x -> case x of Anchor.Bound h y -> Just (h, y); _ -> Nothing),
+            Arm.nullary "Evaluated" Anchor.Evaluated,
+            Arm.nullary "Source" Anchor.Source
+          ]
+            <> (anyObject <$> quantifiers <*> pools <*> inclusions)
+            <> (anyBound <$> quantifiers <*> inclusions)
+            <> [ Arm.nullary "YourCommander" Anchor.YourCommander,
+                 Arm.nullary "Host" Anchor.Host,
+                 Arm.payload "Spliced" SlotName.codec Anchor.Spliced (\x -> case x of Anchor.Spliced y -> Just y; _ -> Nothing)
+               ]
+        )
+
+-- | A group anchor's tag: "AnyPermanent", "AnyOtherPermanent", "EachBound".
+groupTag :: GroupQuantifier.GroupQuantifier -> SelfInclusion.SelfInclusion -> String -> String
+groupTag quantifier inclusion pool =
+  let quantified = case quantifier of
+        GroupQuantifier.AnyMember -> "Any"
+        GroupQuantifier.EachMember -> "Each"
+      included = case inclusion of
+        SelfInclusion.IncludesCandidate -> ""
+        SelfInclusion.ExcludesCandidate -> "Other"
+   in quantified <> included <> pool
+
+-- | The word a pool contributes to its group tag.
+poolWord :: AnchorPool.AnchorPool -> String
+poolWord pool = case pool of
+  AnchorPool.Permanents -> "Permanent"
+  AnchorPool.ExiledCards -> "ExiledCard"
+  AnchorPool.GraveyardCards -> "GraveyardCard"
+  AnchorPool.LibraryTops -> "LibraryTop"
+  AnchorPool.SpellsCastThisTurn -> "SpellCastThisTurn"
+  AnchorPool.BoundAt _ -> "Bound"
 
 -- | The slot whose objects the group ranges over, and the filter admitting them.
 boundGroup :: (Typeable.Typeable nested) => Codec.Codec nested -> Codec.Codec (SlotName.Type.SlotName, nested)
@@ -63,18 +80,7 @@ tagOf x = case x of
   Anchor.Bound {} -> "Bound"
   Anchor.Evaluated {} -> "Evaluated"
   Anchor.Source {} -> "Source"
-  Anchor.AnyObject AnchorPool.Permanents SelfInclusion.IncludesCandidate _ -> "AnyPermanent"
-  Anchor.AnyObject AnchorPool.Permanents SelfInclusion.ExcludesCandidate _ -> "AnyOtherPermanent"
-  Anchor.AnyObject AnchorPool.ExiledCards SelfInclusion.IncludesCandidate _ -> "AnyExiledCard"
-  Anchor.AnyObject AnchorPool.ExiledCards SelfInclusion.ExcludesCandidate _ -> "AnyOtherExiledCard"
-  Anchor.AnyObject AnchorPool.GraveyardCards SelfInclusion.IncludesCandidate _ -> "AnyGraveyardCard"
-  Anchor.AnyObject AnchorPool.GraveyardCards SelfInclusion.ExcludesCandidate _ -> "AnyOtherGraveyardCard"
-  Anchor.AnyObject AnchorPool.LibraryTops SelfInclusion.IncludesCandidate _ -> "AnyLibraryTop"
-  Anchor.AnyObject AnchorPool.LibraryTops SelfInclusion.ExcludesCandidate _ -> "AnyOtherLibraryTop"
-  Anchor.AnyObject AnchorPool.SpellsCastThisTurn SelfInclusion.IncludesCandidate _ -> "AnySpellCastThisTurn"
-  Anchor.AnyObject AnchorPool.SpellsCastThisTurn SelfInclusion.ExcludesCandidate _ -> "AnyOtherSpellCastThisTurn"
-  Anchor.AnyObject (AnchorPool.BoundAt _) SelfInclusion.IncludesCandidate _ -> "AnyBound"
-  Anchor.AnyObject (AnchorPool.BoundAt _) SelfInclusion.ExcludesCandidate _ -> "AnyOtherBound"
+  Anchor.AnyObject quantifier pool inclusion _ -> groupTag quantifier inclusion (poolWord pool)
   Anchor.YourCommander {} -> "YourCommander"
   Anchor.Host {} -> "Host"
   Anchor.Spliced {} -> "Spliced"

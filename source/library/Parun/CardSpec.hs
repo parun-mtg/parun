@@ -340,6 +340,7 @@ import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.GuessOver as GuessOver
@@ -8319,7 +8320,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
      in Spec.assertEqWith
           s
           "the pool's slot is read"
-          (BoundSlots.boundSlots (Filter.Type.Shares (Trait.CardType Nothing) (Anchor.AnyObject (AnchorPool.BoundAt ghost) SelfInclusion.IncludesCandidate (Filter.Type.And []))))
+          (BoundSlots.boundSlots (Filter.Type.Shares (Trait.CardType Nothing) (Anchor.AnyObject GroupQuantifier.AnyMember (AnchorPool.BoundAt ghost) SelfInclusion.IncludesCandidate (Filter.Type.And []))))
           (Set.singleton ghost)
   -- CR 608.2h: a stored cost change's `perEach` is fixed as it is stored
   -- (Mutated Cultist's tallies), so what it counts with is read like any other

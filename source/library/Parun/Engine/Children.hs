@@ -784,7 +784,7 @@ anchorChildren children anchor = case anchor of
   Anchor.Bound held name -> fmap (Anchor.Bound held) (slot children SlotArity.Many name)
   Anchor.Evaluated -> pure anchor
   Anchor.Source -> pure anchor
-  Anchor.AnyObject pool inclusion group -> Anchor.AnyObject <$> anchorPoolChildren children pool <*> pure inclusion <*> nest children group
+  Anchor.AnyObject quantifier pool inclusion group -> Anchor.AnyObject quantifier <$> anchorPoolChildren children pool <*> pure inclusion <*> nest children group
   Anchor.YourCommander -> pure anchor
   Anchor.Host -> pure anchor
   Anchor.Spliced name -> fmap Anchor.Spliced (slot children SlotArity.Many name)

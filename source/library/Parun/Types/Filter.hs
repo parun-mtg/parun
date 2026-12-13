@@ -83,7 +83,8 @@ data Filter keyword
     -- Controller or Sector at Bound, anything but CreatureType at a Bound
     -- narrowed to the candidate's controller, anything at one narrowed to its
     -- owner, anything but CreatureType or Name at Evaluated,
-    -- Controller at Source, Owner or Sector at AnyObject,
+    -- Controller at Source, Owner or Sector at AnyObject, EachMember at any
+    -- AnyObject pool but BoundAt,
     -- anything but Controller at Host), which answers False and
     -- Parun.FilterPositionLintSpec keeps out of card data.
     Shares Trait.Trait (Anchor.Anchor (Filter keyword))
