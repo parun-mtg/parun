@@ -76,6 +76,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Placement as Placement
+import qualified Parun.Types.Player as Player
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Readiness as Readiness
 import qualified Parun.Types.Recipient as Recipient
@@ -88,6 +89,7 @@ import qualified Parun.Types.Seat as Seat
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StackPlacement as StackPlacement
 import qualified Parun.Types.Staged as Staged
+import qualified Parun.Types.StickerSheet as StickerSheet
 import qualified Parun.Types.Stop as Stop
 import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TapState as TapState
@@ -178,6 +180,24 @@ spec s registry = Spec.describe s "Scenario" $ do
         setup = S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
     result <- Scenario.stage registry setup
     Spec.assertEqWith s "unknown protector" result (Left (ScenarioFailure.MkUnknownProtector (Label.MkLabel (Text.pack "carol"))))
+
+  Spec.it s "CR 123.2 a seat brings its sticker sheets, every one chosen" $ do
+    let names = Seq.fromList (fmap Text.pack ["Slimy Burrito Illusion", "Night Brushwagg Ringmaster"])
+        alice = (S.playerSetup S.alice) {Seat.stickerSheets = names}
+        setup = S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
+    result <- Scenario.stage registry setup
+    case result of
+      Left failure -> Spec.assertFailure s (S.renderFailure failure)
+      Right built -> do
+        let player = Map.lookup S.alice (GameState.players (Staged.state built))
+        Spec.assertEqWith s "the sheets, in order" (fmap (fmap StickerSheet.name . Player.stickerSheets) player) (Just names)
+        Spec.assertEqWith s "CR 103.2d all of them chosen" (fmap Player.chosenStickerSheets player) (Just (Set.fromList [0, 1]))
+
+  Spec.it s "CR 123.2 a sticker sheet no sheet is named is rejected" $ do
+    let alice = (S.playerSetup S.alice) {Seat.stickerSheets = Seq.singleton (Text.pack "Night Brushwagg Clown")}
+        setup = S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
+    result <- Scenario.stage registry setup
+    Spec.assertEqWith s "unknown sheet" result (Left (ScenarioFailure.MkUnknownStickerSheet (Text.pack "Night Brushwagg Clown")))
 
   Spec.it s "a spell on the stack whose owner names no seat is rejected" $ do
     let spell = StackPlacement.MkStackPlacement {StackPlacement.owner = Label.MkLabel (Text.pack "carol"), StackPlacement.placement = S.permanent "Goblin Piker"}

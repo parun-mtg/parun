@@ -37,7 +37,7 @@ spec s = Spec.describe s "Parun.Codec.Scenario" $ do
           Scenario.Type.start =
             Start.Type.FromBoard
               Board.Type.MkBoard
-                { Board.Type.seats = Seat.Type.MkSeat (Label.Type.MkLabel (Text.pack "alice")) 20 Map.empty Nothing Nothing False Nothing Nothing GraveyardOrder.Type.Indifferent [] Seq.empty Seq.empty Seq.empty Seq.empty Seq.empty Seq.empty Seq.empty Map.empty Map.empty Map.empty Set.empty Map.empty :| [],
+                { Board.Type.seats = Seat.Type.MkSeat (Label.Type.MkLabel (Text.pack "alice")) 20 Map.empty Nothing Nothing False Nothing Nothing GraveyardOrder.Type.Indifferent [] Seq.empty Seq.empty Seq.empty Seq.empty Seq.empty Seq.empty Seq.empty Map.empty Map.empty Map.empty Set.empty Seq.empty Map.empty :| [],
                   Board.Type.active = Label.Type.MkLabel (Text.pack "alice"),
                   Board.Type.stack = Seq.empty,
                   Board.Type.turn = 1,

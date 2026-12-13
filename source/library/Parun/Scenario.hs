@@ -759,7 +759,7 @@ stage registry board =
               seatsPlaced <- placeSeats registry (NonEmpty.toList seated) (Staged.MkStaged positioned ids Map.empty)
               placed <- either (pure . Left) (placeStack registry board) seatsPlaced
               withDecks <- either (pure . Left) (recordOutsideCards registry (NonEmpty.toList seated)) placed
-              pure (fmap (designateDefenders . settleStartingLife) (withDecks >>= attachAll (placementsOf board)))
+              pure (fmap (designateDefenders . settleStartingLife) (withDecks >>= recordStickerSheets registry (NonEmpty.toList seated) >>= attachAll (placementsOf board)))
 
 -- | CR 500.7: each seat's turns of the game on a board that starts at `turn`
 -- with `active`'s turn, as an ordinary rotation with no extra turn taken would
@@ -820,6 +820,18 @@ recordOutsideCards registry seated board =
               let (printingId, interned) = Game.intern (Printing.ofCard card) (Staged.state sofar)
                in Right sofar {Staged.state = interned {GameState.players = Map.adjust (stamp printingId) pid (GameState.players interned)}}
    in Monad.foldM record (Right board) (decks <> outside <> dungeons)
+
+-- | CR 123.2: each seat's sticker sheets, by name, every one chosen, as the
+-- sheets CR 103.2d's draw kept.
+recordStickerSheets :: Registry.Registry m -> [(Seat.Seat, PlayerId.PlayerId)] -> Staged.Staged -> Either Failure.ScenarioFailure Staged.Staged
+recordStickerSheets registry seated board =
+  let sheetNamed name = maybe (Left (Failure.MkUnknownStickerSheet name)) Right (Registry.stickerSheetNamed registry name)
+      record sofar (seat, pid) = do
+        sheets <- traverse sheetNamed (Seat.stickerSheets seat)
+        let bring p = p {Player.stickerSheets = sheets, Player.chosenStickerSheets = Set.fromList (zipWith const [0 ..] (Foldable.toList sheets))}
+            gs = Staged.state sofar
+        pure sofar {Staged.state = gs {GameState.players = Map.adjust bring pid (GameState.players gs)}}
+   in Monad.foldM record board seated
 
 -- | One unrestricted unit of a type, as a board floats it (CR 106.4).
 plainUnit :: ManaType.ManaType -> ManaUnit.ManaUnit
@@ -2844,6 +2856,7 @@ render failure = case failure of
   Failure.MkUnknownActivePlayer label -> Label.unwrap label <> Text.pack " is active but has no seat"
   Failure.MkUnknownController label -> Label.unwrap label <> Text.pack " controls a placed card but has no seat"
   Failure.MkUnknownCard name -> Text.pack "no card named " <> CardName.unwrap name
+  Failure.MkUnknownStickerSheet name -> Text.pack "no sticker sheet is named " <> name
   Failure.MkInvalidCorpus corpus -> Text.pack (Exception.displayException corpus)
   Failure.MkUnreadableDeck label problem -> Label.unwrap label <> Text.pack "'s deck: " <> problem
   Failure.MkUnknownProtector label -> Label.unwrap label <> Text.pack " protects a placed battle but has no seat"

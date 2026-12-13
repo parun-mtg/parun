@@ -25,6 +25,8 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Reference as Reference
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StickerKind as StickerKind
+import qualified Parun.Types.StickerRef as StickerRef
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s _ = Spec.describe s "Reply" $ do
@@ -50,6 +52,12 @@ spec s _ = Spec.describe s "Reply" $ do
     Spec.assertEqWith s "a player is spelled as their seat label" (Reply.encode (Reply.shapeOf (vote (bob :| [carol]))) naming (Just carol)) (R.Text (Text.pack "seat2"))
     Spec.assertEqWith s "each kind decodes back to the choice it encoded" (fmap (uncurry trip) [(time :| [knowledge], Just knowledge), (bob :| [carol], Just carol), (wall :| [piker], Just piker)]) [Just (Just knowledge), Just (Just carol), Just (Just piker)]
     Spec.assertEqWith s "no ballot is null, both ways" (fmap (\offered -> (Reply.encode (Reply.shapeOf (vote offered)) naming Nothing, trip offered Nothing)) [time :| [knowledge], wall :| [piker]]) (replicate 2 (R.Null, Just Nothing))
+  Spec.it s "CR 123.3a a sticker's owner is spelled as their seat label, both ways" $ do
+    let ref = StickerRef.MkStickerRef {StickerRef.owner = S.bob, StickerRef.sheet = 1, StickerRef.kind = StickerKind.Name, StickerRef.index = 2}
+        sticker = Prompt.ChooseSticker (Decider.MkDecider S.bob) S.bob (ObjectId.MkObjectId 7) (ref :| [])
+        encoded = Reply.encode (Reply.shapeOf sticker) naming ref
+    Spec.assertEqWith s "the owner is bob's label" (case encoded of R.Object fields -> lookup (Text.pack "owner") fields; _ -> Nothing) (Just (R.Text (Text.pack "seat1")))
+    Spec.assertEqWith s "it decodes back to the sticker" (resolving (Reply.decode (Reply.shapeOf sticker) encoded)) (Just ref)
 
 choose :: Prompt.Prompt Action.Action
 choose = Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass, tap]

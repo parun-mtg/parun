@@ -27,7 +27,9 @@ subdirectory named for that spec.
   "Plains", "value": 199 }]`), the cards it has `outsideTheGame`, counted
   likewise (CR 400.11a), which a wish, Learn, a search outside the game or
   an offer to cast from there reads, and the `dungeons` it owns outside the game by name (CR 309.2,
-  `["Undercity"]`), which a venture enters; none places anything. A
+  `["Undercity"]`), which a venture enters, and the `stickerSheets` it
+  brought by name (CR 123.2, `["Night Brushwagg Ringmaster"]`), every one
+  chosen; none places anything. A
   placement names its `card` and may give a `label`, `tapped`, `ready` (CR
   302.6), `damage`, `counters`, `token` (CR 111.1, battlefield only), a
   `controller`, the label of the object or seat it is `attached` to, and
@@ -143,7 +145,8 @@ subdirectory named for that spec.
   copies (CR 707.5), `"$bear"`, or `null` to decline its "may", keyed by
   the entering object. `Answer` answers any prompt no move above covers, by
   its kind, `{ "prompt": "ChooseDiscard", "with": ["$card"] }`: an object is
-  a reference, a player a seat label, a map an array of `[key, value]` pairs,
+  a reference, a player a seat label (a sticker's `owner` too, `{ "owner":
+  "alice", "sheet": 0, "kind": "Name", "index": 0 }`, CR 123.3a), a map an array of `[key, value]` pairs,
   and a recipient or attack target `["Player", "$bob"]`. It is keyed by the
   prompt's decider, or the active player for a prompt nobody decides (a
   shuffle, a die), and answers a prompt raised in the middle of a cast without

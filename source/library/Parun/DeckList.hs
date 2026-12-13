@@ -37,7 +37,6 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Ingest as Ingest
 import qualified Parun.Registry as Registry
-import qualified Parun.Slug as Slug
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
@@ -371,7 +370,7 @@ lineOf registry first (number, within, raw) =
           -- The deck's own name (nameOf), which the deck it describes does
           -- not depend on.
           (_, _, Just (Just _)) -> pure (Right (number, Right Blank))
-          _ | within == Stickers -> pure (Right (number, sheetOf (Registry.stickerSheets registry) number trimmed))
+          _ | within == Stickers -> pure (Right (number, sheetOf (Registry.stickerSheetNamed registry) number trimmed))
           _ | within == DraftNotes -> fmap (fmap ((,) number)) (noteOf registry number trimmed)
           _ -> case entryOf trimmed of
             Nothing -> pure (Right (number, Left (Unreadable number trimmed)))
@@ -435,12 +434,12 @@ colorLetter :: Color.Color -> Text.Text
 colorLetter color = Text.pack (filter (\c -> ManaSymbolText.manaType c == Just (ManaType.Colored color)) "WUBRG")
 
 -- What a line of the Stickers section means: a count and the sheet it names,
--- by name or slug, as a card is looked up (Parun.Registry.slugFor). No
--- printing suffix: a sheet has one printing.
-sheetOf :: Map.Map Slug.Slug StickerSheet.StickerSheet -> Natural.Natural -> Text.Text -> Either Problem Line
-sheetOf sheets number text = case countOf text of
+-- through Parun.Registry.stickerSheetNamed. No printing suffix: a sheet has
+-- one printing.
+sheetOf :: (Text.Text -> Maybe StickerSheet.StickerSheet) -> Natural.Natural -> Text.Text -> Either Problem Line
+sheetOf named number text = case countOf text of
   Nothing -> Left (Unreadable number text)
-  Just (count, name) -> maybe (Left (NoSuchStickerSheet number name)) (Right . Sheet count) (Map.lookup (Slug.fromText name) sheets)
+  Just (count, name) -> maybe (Left (NoSuchStickerSheet number name)) (Right . Sheet count) (named name)
 
 -- | The format a list's text names, as 'parse' reads it into 'format', read
 -- without resolving a card: for a caller holding no registry yet.

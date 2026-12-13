@@ -5,6 +5,7 @@ module Parun.Types.Seat where
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.DraftNote as DraftNote
@@ -63,6 +64,9 @@ data Seat = MkSeat
     -- | CR 309.2: the dungeon cards the player owns outside the game, by name
     -- (Player.dungeons).
     dungeons :: Set.Set CardName.CardName,
+    -- | CR 123.2: the sticker sheets the player brought, by name, every one
+    -- chosen (Player.stickerSheets, Player.chosenStickerSheets).
+    stickerSheets :: Seq.Seq Text.Text,
     -- | CR 905.2b: what the player noted during the draft, by card
     -- name (Player.draftNotes).
     draftNotes :: Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote)
