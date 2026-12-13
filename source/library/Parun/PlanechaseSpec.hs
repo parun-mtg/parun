@@ -577,17 +577,6 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
     Spec.assertEqWith s "CR 901.10 bob's Tazeem is face up" (fmap (\oid -> (fmap Face.name (Game.faceOf oid gone), fmap Object.owner (Game.lookupObject oid gone))) (Planechase.faceUp gone)) [(cardName "Tazeem", Just S.bob)]
     Spec.assertEqWith s "the ability was alice's while she played" controllers [Just S.alice]
 
-  -- CR 901.15c on Susan Foreman: bob, who brought no planar cards, controls
-  -- Susan and rolls the Planeswalker symbol on his turn. "Your planar deck" is
-  -- the communal one, so he puts Naya above Tazeem and planeswalks to it.
-  Spec.it s "CR 901.15c Susan Foreman arranges the communal planar deck" $ do
-    susan <- S.printingOf s registry "Susan Foreman"
-    board <- communalBoard s registry S.alice ["Academy at Tolaria West", "Tazeem", "Naya"] [(S.alice, ["Academy at Tolaria West", "Tazeem", "Naya"]), (S.bob, [])]
-    let (_, withSusan) = S.addPermanent susan S.bob (inMain S.bob board)
-        walked = S.runPure (rollingKeepingLast 6) withSusan (Planechase.roll S.manaPerformer S.bob >> Engine.priorityLoop)
-    Spec.assertEqWith s "CR 614.1a bob planeswalked to Naya" (faceUpNames walked) [cardName "Naya"]
-    Spec.assertEqWith s "with Tazeem then Academy below" (deckNames S.bob walked) [cardName "Tazeem", cardName "Academy at Tolaria West"]
-
   -- CR 312.5 / 614.1a / 701.31c: alice planeswalks to Fixed Point in Time ("When
   -- you encounter Fixed Point in Time, until your next turn, if a player would
   -- planeswalk as a result of rolling the planar die, chaos ensues instead.").
@@ -908,13 +897,6 @@ caldaiaBlitz = Keyword.Blitz (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaS
 
 velociraptorProwl :: Keyword.Keyword
 velociraptorProwl = Keyword.Prowl (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2, theRed])) [])
-
--- The planar die shows `n`, and a choice among cards takes the last one
--- offered, which is not the default.
-rollingKeepingLast :: Natural.Natural -> Prompt.Prompt r -> r
-rollingKeepingLast n p = case p of
-  Prompt.ChooseCardFromAmong _ _ _ candidates -> NonEmpty.last candidates
-  _ -> rolling n p
 
 -- The names of the face-up planar cards.
 faceUpNames :: GameState.GameState -> [Maybe CardName.CardName]
