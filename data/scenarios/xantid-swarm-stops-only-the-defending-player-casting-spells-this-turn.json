@@ -1,0 +1,255 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Xantid Swarm",
+            "label": "swarm",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "alib1"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib2"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib3"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib4"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib5"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib6"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib7"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib8"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib9"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib10"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "bm"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Lightning Bolt",
+            "label": "bbolt"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "blib1"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib2"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib3"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib4"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib5"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib6"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib7"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib8"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib9"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib10"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "cm"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Lightning Bolt",
+            "label": "cbolt"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "clib1"
+          },
+          {
+            "card": "Wastes",
+            "label": "clib2"
+          },
+          {
+            "card": "Wastes",
+            "label": "clib3"
+          },
+          {
+            "card": "Wastes",
+            "label": "clib4"
+          },
+          {
+            "card": "Wastes",
+            "label": "clib5"
+          },
+          {
+            "card": "Wastes",
+            "label": "clib6"
+          },
+          {
+            "card": "Wastes",
+            "label": "clib7"
+          },
+          {
+            "card": "Wastes",
+            "label": "clib8"
+          },
+          {
+            "card": "Wastes",
+            "label": "clib9"
+          },
+          {
+            "card": "Wastes",
+            "label": "clib10"
+          }
+        ],
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 508.1, 601.2a: Xantid Swarm's attack trigger stops the defending player, and no other opponent, casting spells this turn",
+  "note": "Three seats: bob and carol each hold a Lightning Bolt and a Mountain, alice attacks bob; only bob loses the cast.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $bbolt",
+            "ActivateManaAbility $bm"
+          ],
+          "of": "Offered",
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Attack": [
+          "$swarm"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseAttackTarget",
+          "with": [
+            "Player",
+            "bob"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $bm"
+          ],
+          "of": "Offered",
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $cbolt",
+            "ActivateManaAbility $cm"
+          ],
+          "of": "Offered",
+          "player": "carol"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    }
+  ]
+}
