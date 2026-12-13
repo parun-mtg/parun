@@ -1,0 +1,36 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "hand": [
+          {
+            "card": "Monstrous War-Leech",
+            "label": "leech"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 208.2a an undeterminable CDA number is 0: an empty graveyard makes the Leech a 0/0",
+  "note": "No card in the graveyard has a greatest mana value, so each number the CDA needs is 0, not absent. Read in hand (CR 604.3): on the battlefield a 0/0 would die at once (CR 704.5f), which the scenario beside it proves.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$leech",
+          "power": 0,
+          "toughness": 0
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

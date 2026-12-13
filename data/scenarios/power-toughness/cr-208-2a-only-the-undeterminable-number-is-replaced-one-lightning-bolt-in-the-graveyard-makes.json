@@ -1,0 +1,41 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Monstrous War-Leech",
+            "label": "leech"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Lightning Bolt"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 208.2a only the undeterminable number is replaced: one Lightning Bolt in the graveyard makes it 1/1",
+  "note": "The other side of the empty-graveyard Leech: Lightning Bolt's mana value is 1, so the greatest in the graveyard is determinable and the Leech is 1/1.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$leech",
+          "power": 1,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

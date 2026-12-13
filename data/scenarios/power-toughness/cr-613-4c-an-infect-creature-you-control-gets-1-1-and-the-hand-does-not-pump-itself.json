@@ -1,0 +1,52 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Glistener Elf",
+            "label": "elf"
+          },
+          {
+            "card": "Hand of the Praetors",
+            "label": "hand"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.4c an infect creature you control gets +1/+1, and the Hand does not pump itself",
+  "note": "Glistener Elf (1/1 infect) grows to 2/2; the Hand of the Praetors (3/2 infect) is 'other' and stays 3/2.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$elf",
+          "power": 2,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$hand",
+          "power": 3,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

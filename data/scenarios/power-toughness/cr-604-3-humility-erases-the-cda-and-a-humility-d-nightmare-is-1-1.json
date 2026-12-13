@@ -1,0 +1,45 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Nightmare",
+            "label": "nightmare"
+          },
+          {
+            "card": "Humility"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 604.3 Humility erases the CDA, and a Humility'd Nightmare is 1/1",
+  "note": "Non-distinguishing by construction: Humility's layer 7b 1/1 overwrites 7a either way. Two Swamps would make the CDA 2/2, so 1/1 shows Humility applies at all.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$nightmare",
+          "power": 1,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

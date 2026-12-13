@@ -1,0 +1,45 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mountain"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Nightmare",
+            "label": "nightmare"
+          },
+          {
+            "card": "Urborg, Tomb of Yawgmoth"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.1d Urborg makes every land a Swamp, and Nightmare counts them",
+  "note": "Nothing touches the Nightmare; its P/T moves because a layer-4 type-changer is out. The Mountain, the Forest and Urborg itself are all Swamps: 3/3.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$nightmare",
+          "power": 3,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

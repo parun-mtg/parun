@@ -1,0 +1,78 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "forest1",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest2",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest3",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest4",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest5",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest6",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest7",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest8",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Wood Elemental",
+            "label": "wood"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 208.2a a Wood Elemental that has not entered has an undeterminable count, so it is 0/0",
+  "note": "CR 604.3: the CDA works in hand, where it has sacrificed no Forests as it entered; the undeterminable count is 0.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$wood",
+          "power": 0,
+          "toughness": 0
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
