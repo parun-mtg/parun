@@ -95,7 +95,11 @@
                           "slot": "exiled",
                           "zone": "Exile"
                         }
-                      },
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
                       {
                         "type": "MoveToZone",
                         "value": {
@@ -155,7 +159,7 @@
                     "ifTaken": {
                       "type": "AnyTaken",
                       "value": [
-                        0
+                        1
                       ]
                     }
                   }

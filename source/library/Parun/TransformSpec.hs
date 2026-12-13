@@ -37,7 +37,6 @@ import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event.Move as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
@@ -51,21 +50,17 @@ import qualified Parun.Types.Action as A
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Effect as Effect
-import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LoggedEvent as LoggedEvent
-import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Printing as Printing
-import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
@@ -157,29 +152,7 @@ spec s registry = Spec.describe s "Transform" $ do
       (fmap Face.name (Card.castableFaces (Printing.card gargoyle)))
       [gargoyleName]
     Spec.assertEqWith s "and the action list offers that one cast" namesOffered [gargoyleName]
-  -- CR 712.11a's second sentence, which has no printing: every card that prints
-  -- the "transformed" wording returns ITSELF, and each of them is double-faced.
-  -- So the instruction is issued straight at the door, once per layout.
-  --
-  -- Goblin Piker is the single-faced card, and it appears TWICE -- once
-  -- transformed and once not -- so "nothing was ever put onto the battlefield by
-  -- this call" cannot be why the refusal reads as one. Thraben Gargoyle is the
-  -- other control: the same call, the same board shape, a double-faced card, and
   -- it enters showing the face CR 712.11a names.
-  Spec.it s "CR 712.11a a card that isn't double-faced stays in its current zone" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    gargoyle <- S.printingOf s registry "Thraben Gargoyle"
-    let transformed = EntryRiders.defaultValue {EntryRiders.transformed = True}
-        put riders printing =
-          let (board, oid) = S.handOne printing emptyBoard
-           in (oid, S.runPure S.identityAnswer board (Monad.void (Event.changeZoneEntering Settle.none oid Zone.Battlefield LibraryPosition.defaultValue riders (Just S.alice))))
-        (refusedId, refused) = put transformed piker
-        (_, entered) = put EntryRiders.defaultValue piker
-        (_, turned) = put transformed gargoyle
-    Spec.assertEqWith s "the single-faced card is the same object, still in hand" (fmap Object.zone (Game.lookupObject refusedId refused)) (Just Zone.Hand)
-    Spec.assertEqWith s "so nothing entered the battlefield" (Game.zoneMembers Zone.Battlefield S.alice refused) []
-    Spec.assertEqWith s "the same card put there UNtransformed does enter" (fmap (\oid -> Projection.namesOf oid entered) (Game.zoneMembers Zone.Battlefield S.alice entered)) [Set.singleton (CardName.MkCardName (Text.pack "Goblin Piker"))]
-    Spec.assertEqWith s "and a double-faced card enters showing its back face" (fmap (\oid -> Projection.namesOf oid turned) (Game.zoneMembers Zone.Battlefield S.alice turned)) [Set.singleton antagonizerName]
   -- The only board that can tell the SAMPLE from a live read, and the one
   -- Parun.Types.Transformed's own argument names: a permanent that turns twice
   -- before the CR 117.5 scan. Two turns is one resolution's two clauses -- CR
