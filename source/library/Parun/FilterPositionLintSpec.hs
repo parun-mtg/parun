@@ -3448,6 +3448,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Warriors: Goma Fada Vanguard.
     -- At most, against power, in an activated ability's slot counting your
     -- Islands: Vedalken Shackles.
+    -- Less than, against power, in a spell's slot counting your graveyard:
+    -- Temporary Insanity.
     --
     -- Less than, against a count of +1/+1 counters (Filter.HasCounters), on an
     -- ACTIVATED ability whose X CR 602.2b announces: Figure of Destiny Avatar.
@@ -3483,6 +3485,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Spellstutter Sprite", 1),
         ("Goma Fada Vanguard", 1),
         ("Vedalken Shackles", 1),
+        ("Temporary Insanity", 1),
         ("Tameshi, Reality Architect", 1),
         ("Figure of Destiny Avatar", 1),
         ("Chthonian Nightmare", 1),
