@@ -59,6 +59,7 @@ import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Ledger as Ledger
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Resolve.Effect as Resolve
@@ -2652,6 +2653,39 @@ renderView gs asked viewIs =
       needPlayer = maybe (failWith (Failure.MkCheckFailed Nothing (Check.View viewIs) (Text.pack "this view needs a player") Seq.empty)) resolvePlayer (ViewIs.player viewIs)
       needObject = maybe (failWith (Failure.MkCheckFailed Nothing (Check.View viewIs) (Text.pack "this view needs an object") Seq.empty)) (\x -> resolveObject x gs) (ViewIs.object viewIs)
       turnEvents = Foldable.toList (TurnRegisters.events (GameState.turn gs))
+      -- What a seat was shown in the given turn's log, in order.
+      witnessedIn events = do
+        pid <- needPlayer
+        let nameOf snapshot = Text.intercalate (Text.pack " // ") (fmap CardName.unwrap (Set.toAscList (ProjectedCharacteristics.names snapshot)))
+            -- CR 701.38a: "<voter> voted <choice>", an object by its name as
+            -- voted for, so one that has since left still names itself, and a
+            -- player by seat label.
+            voted ballot = do
+              voter <- labelOf (Ballot.voter ballot)
+              choice <- case Ballot.choice ballot of
+                BallotChoice.ForObject snapshot -> pure (nameOf (ObjectSnapshot.characteristics snapshot))
+                BallotChoice.ForWord word -> pure (SlotName.unwrap word)
+                BallotChoice.ForPlayer candidate -> Label.unwrap <$> labelOf candidate
+              pure (Label.unwrap voter <> Text.pack " voted " <> choice)
+            secretly verb c = do
+              chooser <- labelOf (SecretChoice.player c)
+              pure [Label.unwrap chooser <> Text.pack verb <> Text.pack (show (SecretChoice.subtype c))]
+            shown logged = case LoggedEvent.event logged of
+              GameEvent.Revealed revealed -> pure [nameOf (Revealed.characteristics revealed)]
+              GameEvent.Looked looked -> pure [nameOf (Looked.characteristics looked)]
+              GameEvent.Voted vote -> fmap pure (voted (Voted.ballot vote))
+              GameEvent.VotesRevealed ballots -> mapM voted (Foldable.toList ballots)
+              -- A Killer Among Us's ruling: "<player> secretly chose
+              -- <subtype>", then "<player> revealed <subtype>".
+              GameEvent.ChoseSecretly c -> secretly " secretly chose " (ChoseSecretly.choice c)
+              GameEvent.ChoiceRevealed c -> secretly " revealed " c
+              -- CR 608.2d: "<guesser> guessed yes" (or "no"), Liar's
+              -- Pendulum's guess as its controller hears it.
+              GameEvent.Announced Announced.MkAnnounced {Announced.player = guesser, Announced.choice = AnnouncedChoice.MkGuess answer} -> do
+                who <- labelOf guesser
+                pure [Label.unwrap who <> Text.pack (case answer of GuessAnswer.Holds -> " guessed yes"; GuessAnswer.DoesNotHold -> " guessed no")]
+              _ -> pure []
+        texts (concat <$> mapM shown (filter (\logged -> Visibility.witnessed pid logged == Visibility.Type.Visible) events))
       -- A source dealing (or kept from dealing) an amount to a recipient.
       share source recipient amount = do
         from <- describeObject gs source
@@ -2775,38 +2809,8 @@ renderView gs asked viewIs =
                 pure (share source recipient amount)
           rows <- mapM shares (Maybe.mapMaybe prevented turnEvents)
           pure (ReplyType.Array (fmap ReplyType.Array rows))
-        View.Witnessed -> do
-          pid <- needPlayer
-          let nameOf snapshot = Text.intercalate (Text.pack " // ") (fmap CardName.unwrap (Set.toAscList (ProjectedCharacteristics.names snapshot)))
-              -- CR 701.38a: "<voter> voted <choice>", an object by its name as
-              -- voted for, so one that has since left still names itself, and a
-              -- player by seat label.
-              voted ballot = do
-                voter <- labelOf (Ballot.voter ballot)
-                choice <- case Ballot.choice ballot of
-                  BallotChoice.ForObject snapshot -> pure (nameOf (ObjectSnapshot.characteristics snapshot))
-                  BallotChoice.ForWord word -> pure (SlotName.unwrap word)
-                  BallotChoice.ForPlayer candidate -> Label.unwrap <$> labelOf candidate
-                pure (Label.unwrap voter <> Text.pack " voted " <> choice)
-              secretly verb c = do
-                chooser <- labelOf (SecretChoice.player c)
-                pure [Label.unwrap chooser <> Text.pack verb <> Text.pack (show (SecretChoice.subtype c))]
-              shown logged = case LoggedEvent.event logged of
-                GameEvent.Revealed revealed -> pure [nameOf (Revealed.characteristics revealed)]
-                GameEvent.Looked looked -> pure [nameOf (Looked.characteristics looked)]
-                GameEvent.Voted vote -> fmap pure (voted (Voted.ballot vote))
-                GameEvent.VotesRevealed ballots -> mapM voted (Foldable.toList ballots)
-                -- A Killer Among Us's ruling: "<player> secretly chose
-                -- <subtype>", then "<player> revealed <subtype>".
-                GameEvent.ChoseSecretly c -> secretly " secretly chose " (ChoseSecretly.choice c)
-                GameEvent.ChoiceRevealed c -> secretly " revealed " c
-                -- CR 608.2d: "<guesser> guessed yes" (or "no"), Liar's
-                -- Pendulum's guess as its controller hears it.
-                GameEvent.Announced Announced.MkAnnounced {Announced.player = guesser, Announced.choice = AnnouncedChoice.MkGuess answer} -> do
-                  who <- labelOf guesser
-                  pure [Label.unwrap who <> Text.pack (case answer of GuessAnswer.Holds -> " guessed yes"; GuessAnswer.DoesNotHold -> " guessed no")]
-                _ -> pure []
-          texts (concat <$> mapM shown (filter (\logged -> Visibility.witnessed pid logged == Visibility.Type.Visible) turnEvents))
+        View.Witnessed -> witnessedIn turnEvents
+        View.WitnessedLastTurn -> witnessedIn (Foldable.toList (PlayerView.lastTurnLog gs))
 
 -- | A value as its codec writes it, for a View to compare.
 encoded :: Codec.Codec a -> a -> ReplyType.Reply

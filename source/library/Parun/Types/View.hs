@@ -49,6 +49,8 @@ data View
     Seers
   | -- | CR 701.20a / 701.20e / 608.2d: what a player was shown this turn, in order.
     Witnessed
+  | -- | CR 728.1 / 708.9: what a player was shown in the turn before, in order.
+    WitnessedLastTurn
   | -- | CR 702.179b: a player's speed, null for a player who has none.
     Speed
   | -- | The Unstable FAQ: the cards in a player's Contraption deck, top first.
