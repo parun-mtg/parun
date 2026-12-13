@@ -53,7 +53,6 @@ import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Board as Board
-import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Choices as Choices
@@ -82,9 +81,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Placement as Placement
-import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
-import qualified Parun.Types.PlayerDesignation as PlayerDesignation
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Printing as Printing
@@ -136,7 +133,6 @@ spec s registry = Spec.describe s "Parun.Engine.Activate" $ do
   textChangedTargetSpec s registry
   graveyardEffectZoneSpec s registry
   craftSpec s registry
-  kiliTheResourcefulSpec s registry
   anyPlayerActivationSpec s registry
   instantSpeedEquipSpec s registry
   silencedSentinelSpec s registry
@@ -1443,61 +1439,6 @@ graveyardEffectZoneSpec s registry = Spec.describe s "GraveyardEffectZone" $ do
         Spec.assertEqWith s "CR 608.2f the graveyard is empty" (Game.zoneMembers Zone.Graveyard S.alice after) []
         Spec.assertEqWith s "and Sandman and the land card are on the battlefield" (length (Game.zoneMembers Zone.Battlefield S.alice after)) 7
       abilities -> Spec.assertEqWith s "exactly one ability from the graveyard" (length abilities) 1
-
--- Answers CR 601.2b's ChooseCost with `pick` and aims every target at `victim`.
-payingAt :: ([Cost.Type.Cost Keyword.Keyword] -> Cost.Type.Cost Keyword.Keyword) -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-payingAt pick victim p = case p of
-  Prompt.ChooseCost _ _ _ costs _ _ -> Cost.untagged (pick (fmap CandidateCost.cost costs))
-  _ -> aimAtOffered victim p
-
--- Kíli the Resourceful, checked against Scryfall on 2026-09-28: "As long as you
--- have an enduring story, you may pay {0} rather than pay the equip cost of the
--- first equip ability you activate each turn." CR 118.9's alternative cost,
--- reached through CR 602.2b, and announced at CR 601.2b by Prompt.ChooseCost.
---
--- WHY AEGIS OF THE LEGION AND BONESPLITTER. Equip {3} and equip {1}, so a {0}
--- paid, a {3} paid and a {1} paid are three different tapped counts. Four
--- Mountains pay both printed costs, so every leg is payable either way and what
--- discriminates is what was PAID. The enduring story is written onto alice
--- directly: storied's own check is data/scenarios/player-designation's, and
--- the pair here differs in the designation alone.
-kiliTheResourcefulSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-kiliTheResourcefulSpec s registry = Spec.describe s "KiliTheResourceful" $ do
-  let board storied = do
-        kili <- S.printingOf s registry "Kíli the Resourceful"
-        aegis <- S.printingOf s registry "Aegis of the Legion"
-        splitter <- S.printingOf s registry "Bonesplitter"
-        mammoth <- S.printingOf s registry "War Mammoth"
-        mountain <- S.printingOf s registry "Mountain"
-        let (kiliId, g0) = S.addPermanent kili S.alice (S.landsFor mountain S.alice 4 (Setup.emptyGame S.bothPlayers))
-            (aegisId, g1) = S.addPermanent aegis S.alice g0
-            (splitterId, g2) = S.addPermanent splitter S.alice g1
-            (mammothId, g3) = S.addPermanent mammoth S.alice g2
-            story = if storied then Set.insert PlayerDesignation.EnduringStory else id
-            ready =
-              g3
-                { GameState.turn =
-                    (GameState.turn g3)
-                      { TurnRegisters.phase = Phase.PrecombatMain,
-                        TurnRegisters.activePlayer = S.alice,
-                        TurnRegisters.priority = Just S.alice
-                      },
-                  GameState.players = Map.adjust (\p -> p {Player.designations = story (Player.designations p)}) S.alice (GameState.players g3)
-                }
-        pure (aegisId, splitterId, mammothId, kiliId, ready)
-      -- Equip one Equipment onto the Mammoth, answering the cost prompt with
-      -- `pick`, and resolve it.
-      equip pick equipmentId mammothId gs = case Projection.abilitiesOf equipmentId gs of
-        [ability] -> S.runPure (payingAt pick mammothId) (S.runPure (payingAt pick mammothId) gs (Activate.activateAbility S.alice equipmentId ability)) Stack.resolveTop
-        _ -> gs
-      -- The {0}, by what the cost IS rather than by position.
-      alternative :: [Cost.Type.Cost Keyword.Keyword] -> Cost.Type.Cost Keyword.Keyword
-      alternative = const (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) [])
-  -- "As long as you have an enduring story": the same board without one.
-  Spec.it s "CR 118.9 without an enduring story there is no alternative" $ do
-    (aegisId, _, mammothId, _, gs) <- board False
-    let paid = equip alternative aegisId mammothId gs
-    Spec.assertEqWith s "the Aegis's equip paid its printed {3}" (S.tappedCount S.alice paid) 3
 
 -- CR 602.1b: an activation instruction "may state which players can activate
 -- that ability", which is what CR 602.2's "unless the object specifically says

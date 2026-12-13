@@ -1,0 +1,139 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Kíli the Resourceful",
+            "label": "kili",
+            "ready": true
+          },
+          {
+            "card": "Aegis of the Legion",
+            "label": "aegis"
+          },
+          {
+            "card": "Mountain",
+            "label": "m1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m2",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m3",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m4",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.9 without an enduring story Kíli offers no alternative equip cost",
+  "final": [
+    {
+      "Tapped": {
+        "object": "$m1",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$m2",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$m3",
+        "tapped": true
+      }
+    },
+    {
+      "Tapped": {
+        "object": "$m4",
+        "tapped": false
+      }
+    },
+    {
+      "View": {
+        "is": "$kili",
+        "object": "$aegis",
+        "of": "AttachedTo"
+      }
+    }
+  ],
+  "note": "Kíli the Resourceful is legendary and the Aegis of the Legion is an artifact: two permanents, so storied gives alice no enduring story (CR 702.195a). Kíli's {0} lasts only as long as she has one, so the Aegis's equip asks no CR 601.2b cost choice and goes straight to paying its printed {3}; with the story, data/scenarios/activate/cr-118-9b-the-player-may-decline-the-alternative-and-pay-the-printed-cost.json's board offers both.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$aegis",
+          "mana": [
+            "$m1",
+            "$m2",
+            "$m3",
+            null
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseManaSource",
+            "offer": {
+              "payer": "alice",
+              "cost": [
+                {
+                  "type": "Generic",
+                  "value": 3
+                }
+              ],
+              "sources": [
+                {
+                  "source": "$m1",
+                  "makes": [
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Red"
+                      }
+                    ]
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
