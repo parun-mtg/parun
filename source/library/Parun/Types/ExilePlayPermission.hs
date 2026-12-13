@@ -84,8 +84,8 @@ import qualified Parun.Types.TapState as TapState
 -- Parun.Engine.Cast.heldAdmits -- the helper permitsCastFromExile calls in
 -- its Adventure conjunct -- is the only reader, and Parun.CastSpec's
 -- "CR 716.3d another effect's permission allows the Adventure half" against
--- Parun.AdventureSpec's "CR 716.3d from exile the creature is castable and the
--- Adventure is not" is the pair that proves it.
+-- data/scenarios/adventure/'s cr-716-3d-from-exile scenario is the pair that
+-- proves it.
 --
 -- Runtime-only: a permission is written by a resolution and never printed on a
 -- card. It does have a codec (Parun.Codec.ExilePlayPermission), because a game in

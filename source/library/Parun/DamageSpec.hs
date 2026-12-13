@@ -1764,7 +1764,7 @@ damageRecipientSpec s registry =
     -- results.
     --
     -- No card drives this either, and for the same reason: nothing in the pool
-    -- names a battle generically. Parun.BattleSpec's Damage group is what proves the
+    -- names a battle generically. data/scenarios/battle/'s cr-310-6 and cr-510-1b scenarios prove the
     -- counter removal in a real game, through AnyTarget's own ToBattle tag rather
     -- than through this arm.
     Spec.it s "a generically named battle becomes CR 120.3h's battle recipient" $ do
