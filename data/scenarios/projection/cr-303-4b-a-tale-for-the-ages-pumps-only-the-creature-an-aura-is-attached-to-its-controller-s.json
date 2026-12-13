@@ -1,0 +1,104 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "enchanted"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "equipped"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bare"
+          },
+          {
+            "attached": "enchanted",
+            "card": "Pacifism",
+            "label": "aura"
+          },
+          {
+            "attached": "equipped",
+            "card": "Bonesplitter",
+            "label": "gear"
+          },
+          {
+            "card": "A Tale for the Ages"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "theirs"
+          },
+          {
+            "attached": "theirs",
+            "card": "Pacifism",
+            "label": "theirAura"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 303.4b A Tale for the Ages' affected set reads what is attached to the candidate: an enchanted creature its controller controls gets +2/+2",
+  "note": "Four 2/1 Goblin Pikers differ in one thing each: alice's enchanted one is 4/3, her equipped one is 4/1 (the Bonesplitter alone, so the Aura subtype is tested), her bare one 2/1, and bob's enchanted one 2/1 (CR 109.5's 'you').",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$enchanted",
+          "power": 4,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$equipped",
+          "power": 4,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bare",
+          "power": 2,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$theirs",
+          "power": 2,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

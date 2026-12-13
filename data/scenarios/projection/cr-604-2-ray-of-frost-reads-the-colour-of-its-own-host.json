@@ -1,0 +1,82 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Bird Maiden",
+            "label": "enchantedMaiden"
+          },
+          {
+            "attached": "enchantedMaiden",
+            "card": "Ray of Frost"
+          },
+          {
+            "card": "Bird Maiden",
+            "label": "bareMaiden"
+          },
+          {
+            "card": "Aven Squire",
+            "label": "squire"
+          },
+          {
+            "attached": "squire",
+            "card": "Ray of Frost"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 604.2 Ray of Frost's 'as long as enchanted creature is red' clause reads the colour of the source's own host, not any red creature",
+  "note": "Bird Maiden is red, Aven Squire white, both fly. Only the enchanted red Maiden loses flying; the unenchanted red Maiden and the enchanted white Squire keep it.",
+  "timeline": [
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Flying"
+          },
+          "object": "$enchantedMaiden"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "Flying"
+          },
+          "object": "$bareMaiden"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "Flying"
+          },
+          "object": "$squire"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
