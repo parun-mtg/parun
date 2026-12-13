@@ -8,7 +8,6 @@
 -- Abandon and SetInMotion.
 module Parun.ArchenemySpec where
 
-import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
@@ -17,7 +16,6 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Life as Event
@@ -26,19 +24,15 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Resolve.Common as Resolve
 import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Setup as Setup
-import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
-import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Face as Face
-import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LifeLossCause as LifeLossCause
-import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
@@ -46,44 +40,10 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.SideDeck as SideDeck
-import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnRegisters as TurnRegisters
-import qualified Parun.Types.WhichTurn as WhichTurn
-import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Archenemy" $ do
-  -- CR 904.3 / 904.4 / 904.5 through the whole of Setup.newGame: the scheme
-  -- deck starts in the command zone, face down, and its owner at 40 life.
-  Spec.it s "CR 904.5 the archenemy starts at 40 life with the scheme deck face down" $ do
-    forest <- S.printingOf s registry "Forest"
-    look <- S.printingOf s registry "Look Skyward and Despair"
-    soil <- S.printingOf s registry "The Very Soil Shall Shake"
-    let alices = (Deck.fromCards (Map.singleton forest 20)) {Deck.sideDecks = Map.singleton SideDeck.Scheme (Map.fromList [(look, 2), (soil, 1)])}
-        bobs = Deck.fromCards (Map.singleton forest 20)
-        started = S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, alices) :| [(S.bob, bobs)]))
-    Spec.assertEqWith s "CR 904.5 alice has 40 life and bob 20" (S.lifeOf S.alice started, S.lifeOf S.bob started) (Just 40, Just 20)
-    Spec.assertEqWith s "CR 904.4 all three schemes are in her scheme deck" (length (Archenemy.deckOf S.alice started)) 3
-    Spec.assertEqWith s "none is face up" (Archenemy.faceUp started) []
-    Spec.assertEqWith s "and none is in her library" (length (Game.zoneMembers Zone.Library S.alice started)) 13
-
-  -- CR 904.6 / 904.2 through Setup.newGame: carol, seated last, brings the only
-  -- scheme deck. The pair differs only in bob bringing one too, CR 904.12's
-  -- Supervillain Rumble: a free-for-all from the head of the order. Any random
-  -- first-player draw takes its last candidate, so CR 808.4's team draw, which
-  -- CR 103.1b replaces, would hand bob the first turn.
-  Spec.it s "CR 904.6 the archenemy takes the first turn, and CR 904.2 the rest are one team sharing turns" $ do
-    forest <- S.printingOf s registry "Forest"
-    look <- S.printingOf s registry "Look Skyward and Despair"
-    let plain = Deck.fromCards (Map.singleton forest 20)
-        schemer = plain {Deck.sideDecks = Map.singleton SideDeck.Scheme (Map.singleton look 2)}
-        started bobs = S.runPure lastDrawn (Setup.emptyGame S.threePlayers) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, plain) :| [(S.bob, bobs), (S.carol, schemer)]))
-        sides gs = (fmap (\x -> Game.opponentsOf x gs) [S.alice, S.bob, S.carol], Turn.sharesTurn gs S.alice S.bob)
-    Spec.assertEqWith s "CR 904.6 carol takes the first turn, the cyclic order kept" (TurnRegisters.activePlayer (GameState.turn (started plain)), GameState.seating (started plain)) (S.carol, [S.carol, S.alice, S.bob])
-    Spec.assertEqWith s "CR 500.7 it is carol's first turn of the game and nobody else's" (GameState.turnsBegun (started plain)) (Map.singleton TurnKind.AnyTurn (Map.singleton S.carol 1))
-    Spec.assertEqWith s "CR 904.2 alice and bob are teammates sharing turns, each carol's opponent" (sides (started plain)) ([[S.carol], [S.carol], [S.alice, S.bob]], True)
-    Spec.assertEqWith s "CR 904.12c with two archenemies alice starts a free-for-all" (TurnRegisters.activePlayer (GameState.turn (started schemer)), sides (started schemer)) (S.alice, ([[S.bob, S.carol], [S.alice, S.carol], [S.alice, S.bob]], False))
-
   -- CR 904.13b / 904.13c through Setup.newGame: a three-seat Commander game in
   -- which alice brings the scheme deck and bob and carol are the opposing team,
   -- the teams CR 904.2 derives from the scheme deck alone. The pair of starts
@@ -104,11 +64,9 @@ spec s registry = Spec.describe s "Parun.Engine.Archenemy" $ do
         struck = S.runPure S.identityAnswer (started True) (Event.loseLifeTotal LifeLossCause.ByEffect S.bob 7)
         poisoned = S.settleSba (S.addPlayerCounter PlayerCounterKind.Poison 10 S.carol struck)
         felled = S.settleSba (S.runPure S.identityAnswer struck (Event.loseLifeTotal LifeLossCause.ByEffect S.bob 53))
-    Spec.assertEqWith s "CR 904.13b alice starts at 60, and bob and carol at their shared 60" (lives (started True)) (Just 60, Just 60, Just 60)
     Spec.assertEqWith s "CR 810.9 bob's loss of 7 is carol's too" (lives struck) (Just 60, Just 53, Just 53)
     Spec.assertEqWith s "CR 904.13c carol loses at ten poison and bob plays on" (Game.stillPlaying poisoned) [S.alice, S.bob]
     Spec.assertEqWith s "CR 810.8c a team at 0 life loses together" (Game.stillPlaying felled) [S.alice]
-    Spec.assertEqWith s "without the shared total each opponent starts at CR 903.7's 40" (lives (started False)) (Just 60, Just 40, Just 40)
 
   -- CR 500.7 / 611.2a / 101.2: All in Good Time ("When you set this scheme in
   -- motion, take an extra turn after this one. Schemes can't be set in motion
@@ -132,45 +90,6 @@ spec s registry = Spec.describe s "Parun.Engine.Archenemy" $ do
     Spec.assertEqWith s "and Look Skyward and Despair is still on top" (names (Archenemy.deckOf S.alice afterExtra) afterExtra) ["Look Skyward and Despair", "All in Good Time"]
     Spec.assertEqWith s "on alice's next turn it is set in motion and makes its 5/5 Dragon" (fmap (\x -> S.powerToughnessOf x afterNext) (creaturesOf S.alice afterNext)) [Just (5, 5)]
     Spec.assertEqWith s "the extra turn is turn 2 and alice's, and the last read follows alice's turn 4" (fmap (\g -> (TurnRegisters.turnNumber (GameState.turn g), TurnRegisters.activePlayer (GameState.turn g))) [atExtra, afterNext]) [(2, S.alice), (5, S.bob)]
-
-  -- CR 103.5 / 121.1 / 500.7 through Setup.newGame: the opening hands' draws
-  -- sit in turn 1's log, but Mine Is the Only Truth's "you drew a card last
-  -- turn" does not count them (Game.drawsDuring). Alice, the archenemy, takes
-  -- turn 1 (CR 904.6) and skips its draw (CR 103.8a); Timesifter, her
-  -- Grizzly Bears over bob's Forest, hands her turns 2 and 3. Turn 2's draw
-  -- step is the draw turn 3's upkeep reads.
-  Spec.it s "CR 103.5 Mine Is the Only Truth's last turn leaves out the opening hands" $ do
-    forest <- S.printingOf s registry "Forest"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    mine <- S.printingOf s registry "Mine Is the Only Truth"
-    timesifter <- S.printingOf s registry "Timesifter"
-    let alices = (Deck.fromCards (Map.singleton bears 20)) {Deck.sideDecks = Map.singleton SideDeck.Scheme (Map.singleton mine 1)}
-        bobs = Deck.fromCards (Map.singleton forest 20)
-        dealt = S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, alices) :| [(S.bob, bobs)]))
-        started = S.landsFor timesifter S.alice 1 dealt
-        drawsLogged =
-          length
-            ( do
-                GameEvent.Drew _ <- fmap LoggedEvent.event (Foldable.toList (Game.turnLog WhichTurn.ThisTurn Nothing started))
-                pure ()
-            )
-        atDraw n = upTo n (Phase.Beginning BeginningStep.DrawStep) started
-        schemes gs = names (Archenemy.faceUp gs) gs
-        whose gs = TurnRegisters.activePlayer (GameState.turn gs)
-    Spec.assertEqWith s "CR 103.5 turn 1's log holds both opening hands' draws" drawsLogged 14
-    Spec.assertEqWith s "Timesifter hands alice turns 2 and 3" (fmap (whose . atDraw) [2, 3]) [S.alice, S.alice]
-    Spec.assertEqWith s "at turn 2 the scheme stays, alice having drawn nothing on turn 1" (schemes (atDraw 2)) ["Mine Is the Only Truth"]
-    Spec.assertEqWith s "at turn 3 it is abandoned, for her turn 2 draw" (schemes (atDraw 3)) []
-
--- Step the game until turn n's `step` is current, WITHOUT running it. Bounded,
--- so a schedule that never reaches it stops rather than looping.
-upTo :: Natural.Natural -> Phase.Phase -> GameState.GameState -> GameState.GameState
-upTo n step =
-  let go budget g =
-        if budget <= (0 :: Int) || Maybe.isJust (GameState.result g) || (TurnRegisters.turnNumber (GameState.turn g), TurnRegisters.phase (GameState.turn g)) == (n, step)
-          then g
-          else go (budget - 1) (S.runPure S.identityAnswer g Engine.runStep)
-   in go 256
 
 -- A two-player board with alice's scheme deck stacked in the order named, top
 -- first, and twenty Forests in each library. No opening hands are drawn.

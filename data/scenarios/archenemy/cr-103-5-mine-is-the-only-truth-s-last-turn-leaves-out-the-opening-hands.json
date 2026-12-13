@@ -1,0 +1,173 @@
+{
+  "description": "CR 103.5, 121.1, 500.7: Mine Is the Only Truth stays face up through the extra turn Final Fortune gives alice, since her opening hand's draws are turn 1's but not a draw she made last turn (alice, the archenemy, takes turn 1 and skips its draw, CR 904.6, 103.8a)",
+  "game": [
+    {
+      "deck": [
+        "Final Fortune",
+        "2 Simian Spirit Guide",
+        "17 Grizzly Bears",
+        "Scheme Deck",
+        "Mine Is the Only Truth"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "20 Forest"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Final Fortune",
+            "Simian Spirit Guide",
+            "Simian Spirit Guide#2",
+            "Grizzly Bears",
+            "Grizzly Bears#2",
+            "Grizzly Bears#3",
+            "Grizzly Bears#4",
+            "Grizzly Bears#5",
+            "Grizzly Bears#6",
+            "Grizzly Bears#7",
+            "Grizzly Bears#8",
+            "Grizzly Bears#9",
+            "Grizzly Bears#10",
+            "Grizzly Bears#11",
+            "Grizzly Bears#12",
+            "Grizzly Bears#13",
+            "Grizzly Bears#14",
+            "Grizzly Bears#15",
+            "Grizzly Bears#16",
+            "Grizzly Bears#17"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Mine Is the Only Truth"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Forest",
+            "Forest#2",
+            "Forest#3",
+            "Forest#4",
+            "Forest#5",
+            "Forest#6",
+            "Forest#7",
+            "Forest#8",
+            "Forest#9",
+            "Forest#10",
+            "Forest#11",
+            "Forest#12",
+            "Forest#13",
+            "Forest#14",
+            "Forest#15",
+            "Forest#16",
+            "Forest#17",
+            "Forest#18",
+            "Forest#19",
+            "Forest#20"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Take": {
+          "action": "ActivateManaAbility Simian Spirit Guide"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Take": {
+          "action": "ActivateManaAbility Simian Spirit Guide"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "Final Fortune"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "alice",
+            "bob"
+          ],
+          "object": "Mine Is the Only Truth",
+          "of": "Seers"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    }
+  ]
+}
