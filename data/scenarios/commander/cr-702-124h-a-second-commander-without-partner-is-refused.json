@@ -1,0 +1,50 @@
+{
+  "description": "CR 702.124h: Rograkh beside Shimatsu, who has no partner, designates neither; bob's Rograkh alone is still designated (CR 903.3)",
+  "final": [
+    {
+      "Count": {
+        "card": "Rograkh, Son of Rohgahh",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Shimatsu the Bloodcloaked",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Rograkh, Son of Rohgahh",
+        "count": 1,
+        "player": "bob",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Rograkh, Son of Rohgahh",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Rograkh, Son of Rohgahh"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

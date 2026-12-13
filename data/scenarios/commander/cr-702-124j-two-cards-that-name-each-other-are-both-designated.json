@@ -1,0 +1,50 @@
+{
+  "description": "CR 702.124j: Silvar, Devourer of the Free and Trynn, Champion of Freedom name each other with partner with, so both are designated; bob's Silvar alone still is",
+  "final": [
+    {
+      "Count": {
+        "card": "Silvar, Devourer of the Free",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Trynn, Champion of Freedom",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Silvar, Devourer of the Free",
+        "count": 1,
+        "player": "bob",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Silvar, Devourer of the Free",
+        "Trynn, Champion of Freedom"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Silvar, Devourer of the Free"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

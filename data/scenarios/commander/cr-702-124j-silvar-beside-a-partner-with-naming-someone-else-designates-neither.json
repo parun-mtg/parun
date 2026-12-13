@@ -1,0 +1,59 @@
+{
+  "description": "CR 702.124j / 702.124f: Silvar beside Lore Weaver (who names Ley Weaver) designates neither, and Silvar beside Akiri (plain partner) designates neither",
+  "final": [
+    {
+      "Count": {
+        "card": "Silvar, Devourer of the Free",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Lore Weaver",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Silvar, Devourer of the Free",
+        "count": 0,
+        "player": "bob",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Akiri, Line-Slinger",
+        "count": 0,
+        "player": "bob",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Silvar, Devourer of the Free",
+        "Lore Weaver"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Silvar, Devourer of the Free",
+        "Akiri, Line-Slinger"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

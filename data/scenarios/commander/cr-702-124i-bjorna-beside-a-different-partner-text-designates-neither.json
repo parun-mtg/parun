@@ -1,0 +1,59 @@
+{
+  "description": "CR 702.124i / 702.124f: Bjorna beside April O'Neil (a different partner text) designates neither, and Bjorna beside Akiri (plain partner) designates neither",
+  "final": [
+    {
+      "Count": {
+        "card": "Bjorna, Nightfall Alchemist",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "April O'Neil, Live on the Scene",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Bjorna, Nightfall Alchemist",
+        "count": 0,
+        "player": "bob",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Akiri, Line-Slinger",
+        "count": 0,
+        "player": "bob",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Bjorna, Nightfall Alchemist",
+        "April O'Neil, Live on the Scene"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Bjorna, Nightfall Alchemist",
+        "Akiri, Line-Slinger"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

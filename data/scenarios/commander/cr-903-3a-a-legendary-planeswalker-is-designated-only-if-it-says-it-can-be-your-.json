@@ -1,0 +1,57 @@
+{
+  "description": "CR 903.3a: Freyalise, Llanowar's Fury says it can be your commander and starts in the command zone; Serra the Benevolent does not and is designated by no one",
+  "final": [
+    {
+      "Count": {
+        "card": "Freyalise, Llanowar's Fury",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Serra the Benevolent",
+        "count": 0,
+        "player": "bob",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Serra the Benevolent",
+        "count": 0,
+        "player": "bob",
+        "zone": "Library"
+      }
+    },
+    {
+      "Count": {
+        "card": "Serra the Benevolent",
+        "count": 0,
+        "player": "bob",
+        "zone": "Hand"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Freyalise, Llanowar's Fury"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Serra the Benevolent"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

@@ -1,0 +1,59 @@
+{
+  "description": "CR 903.6: a deck list's Commander section starts Krenko, Mob Boss in the command zone, not in the library or hand",
+  "final": [
+    {
+      "Count": {
+        "card": "Krenko, Mob Boss",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Krenko, Mob Boss",
+        "count": 0,
+        "player": "alice",
+        "zone": "Library"
+      }
+    },
+    {
+      "Count": {
+        "card": "Krenko, Mob Boss",
+        "count": 0,
+        "player": "alice",
+        "zone": "Hand"
+      }
+    },
+    {
+      "Count": {
+        "card": "Mountain",
+        "count": 4,
+        "player": "alice",
+        "zone": "Library"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Deck",
+        "4 Mountain",
+        "Commander",
+        "Krenko, Mob Boss"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

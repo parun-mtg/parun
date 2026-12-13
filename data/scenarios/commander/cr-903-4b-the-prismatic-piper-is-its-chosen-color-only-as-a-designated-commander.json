@@ -1,0 +1,43 @@
+{
+  "description": "CR 903.4b: alice's The Prismatic Piper, designated with blue chosen, is blue in the command zone; bob's undesignated Piper in his library is colorless",
+  "final": [
+    {
+      "View": {
+        "is": [
+          "Blue"
+        ],
+        "object": "The Prismatic Piper",
+        "of": "Colors"
+      }
+    },
+    {
+      "View": {
+        "is": [],
+        "object": "The Prismatic Piper#2",
+        "of": "Colors"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "The Prismatic Piper {color: U}"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Deck",
+        "The Prismatic Piper",
+        "Commander",
+        "Shimatsu the Bloodcloaked"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}
