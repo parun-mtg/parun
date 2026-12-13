@@ -118,9 +118,9 @@
                           "value": {
                             "body": [
                               {
-                                "type": "MoveToZone",
+                                "type": "BindObjects",
                                 "value": {
-                                  "ref": {
+                                  "objects": {
                                     "type": "ChosenCardFromAmong",
                                     "value": {
                                       "chooser": {
@@ -133,6 +133,16 @@
                                       },
                                       "slot": "exiled"
                                     }
+                                  },
+                                  "slot": "taken"
+                                }
+                              },
+                              {
+                                "type": "MoveToZone",
+                                "value": {
+                                  "ref": {
+                                    "type": "InSlot",
+                                    "value": "taken"
                                   },
                                   "riders": {
                                     "tapped": "Tapped",
