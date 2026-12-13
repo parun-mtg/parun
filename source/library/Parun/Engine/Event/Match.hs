@@ -2345,8 +2345,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- board this arm is handed has had state-based actions run over it (CR 117.5),
         -- and CR 704.5n is the one that moves -- an Equipment on a permanent that just
         -- turned into a noncreature has already fallen off. Proved by
-        -- Parun.TransformSpec's "CR 603.10 / 704.5n the Heirloom turns over though the
-        -- unattach beat the scan".
+        -- data/scenarios/transform/cr-603-10-704-5n-the-heirloom-turns-over-though-the-unattach-beat-the-scan.json.
         --
         -- The controller is written over the LIVE view before the snapshot is folded in
         -- rather than after, so Count.viewOfSnapshot derives its half against the same

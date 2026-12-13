@@ -1080,8 +1080,9 @@ turnPermanentsOver legal chosen resolving controller source ref = do
   -- AFTER the fold, and the order is load-bearing: Parun.Engine.Card gives a
   -- transforming permanent only the SHOWN face's abilities, so a trigger
   -- printed on the face just turned to is among recordEvent's candidates only
-  -- because the write has already happened. Parun.TransformSpec's CR 701.27f
-  -- group is what proves it.
+  -- because the write has already happened. the data/scenarios/transform/
+  -- cr-702-145c-701-27f-nightfall-* and cr-701-27g-a-turn-that-was-ignored-* scenarios
+  -- are what prove it.
   --
   -- ONE fresh timestamp for the whole instruction (CR 701.27g), minted even
   -- when nothing turns over, and ONE whole-board projection, CR 702.145b's
@@ -3951,9 +3952,8 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.DoesNotUntapNext {} -> False
         -- CR 701.27a/c-f and CR 701.28a/c-f: turnPermanentsOver's own membership
         -- test, so "you may transform" is not offered where nothing named turns over
-        -- -- a Clone of a double-faced permanent (CR 701.27d) above all. Parun.TransformSpec's
-        -- "CR 608.2d a Clone of Aang, Master of Elements is not offered the
-        -- transform" proves it.
+        -- -- a Clone of a double-faced permanent (CR 701.27d) above all. data/scenarios/transform/
+        -- cr-608-2d-a-clone-of-aang-master-of-elements-is-not-offered-the-transform.json proves it.
         Effect.Transform ref -> nothingTurnsOver ref
         Effect.Convert ref -> nothingTurnsOver ref
         Effect.Flip {} -> False
