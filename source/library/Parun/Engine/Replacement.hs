@@ -1515,7 +1515,7 @@ admitsEntry gs oid rewrite = case rewrite of
   EntryRewrite.AsCopy _ -> True
   EntryRewrite.ChoiceOf _ -> True
   EntryRewrite.ChoiceByCoinFlip _ -> True
-  EntryRewrite.ChooseQuality _ -> True
+  EntryRewrite.ChooseQuality {} -> True
   EntryRewrite.ChoosePlayer _ -> True
   EntryRewrite.ChooseCardNames _ -> True
   EntryRewrite.ChooseCardName _ -> True
@@ -1702,7 +1702,7 @@ entryCostOf rewrite = case rewrite of
   EntryRewrite.AsCopy _ -> Nothing
   EntryRewrite.ChoiceOf _ -> Nothing
   EntryRewrite.ChoiceByCoinFlip _ -> Nothing
-  EntryRewrite.ChooseQuality _ -> Nothing
+  EntryRewrite.ChooseQuality {} -> Nothing
   EntryRewrite.ChoosePlayer _ -> Nothing
   EntryRewrite.ChooseCardNames _ -> Nothing
   EntryRewrite.ChooseCardName _ -> Nothing
@@ -2374,7 +2374,7 @@ bucketOfEffect re = case re of
   -- any of those, so CR 616.1e is what applies to each.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceOf _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceByCoinFlip _)) -> ReplacementBucket.Other
-  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseQuality _)) -> ReplacementBucket.Other
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseQuality {})) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoosePlayer _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseCardNames _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseCardName _)) -> ReplacementBucket.Other
@@ -2546,9 +2546,11 @@ readsApplier re = case re of
   -- first sentence makes the face nobody's to pick, so two such rows are the same
   -- offer whoever's is applying (Molten Sentry).
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceByCoinFlip _)) -> False
-  -- Same chooser again, and the offer is the quality's, which rides the effect:
-  -- CR 105.1's colours or CR 305.6's or 205.3m's types (Painter's Servant).
-  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseQuality _)) -> False
+  -- Same chooser again, or one derived from the entering object's controller
+  -- as ChooseCardNames' opponent is (Callous Oppressor), and the offer is the
+  -- quality's, which rides the effect: CR 105.1's colours or CR 305.6's or
+  -- 205.3m's types (Painter's Servant).
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseQuality {})) -> False
   -- Same chooser again, and the CANDIDATES are the board's rather than the
   -- applier's: the players in the game standing in the relation to the
   -- entering object's controller are the whole offer whoever's row is applying
@@ -3338,7 +3340,8 @@ entryAccess gs seat oid =
         EntryRewrite.AsCopy copy -> onCopy copy
         EntryRewrite.ChoiceOf _ -> mempty
         EntryRewrite.ChoiceByCoinFlip _ -> mempty
-        EntryRewrite.ChooseQuality _ -> mempty
+        EntryRewrite.ChooseQuality PlayerRelation.You _ -> mempty
+        EntryRewrite.ChooseQuality {} -> seeingEverything
         EntryRewrite.ChoosePlayer _ -> mempty
         EntryRewrite.ChooseCardName _ -> mempty
         EntryRewrite.ChooseCardNames _ -> seeingEverything
@@ -3525,7 +3528,7 @@ entryMemberAccess gs seat oid =
 recordsAChoice :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 recordsAChoice effect = case effect of
   ReplacementEffect.EntryR (EntryR.MkEntryR matching rewrite) -> case rewrite of
-    EntryRewrite.ChooseQuality _ -> True
+    EntryRewrite.ChooseQuality {} -> True
     EntryRewrite.ChoosePlayer _ -> True
     EntryRewrite.ChooseCardName _ -> True
     -- An opponent chooses too (Null Chamber).

@@ -94,7 +94,9 @@
               "rewrite": {
                 "type": "ChooseQuality",
                 "value": {
-                  "type": "CardType"
+                  "quality": {
+                    "type": "CardType"
+                  }
                 }
               }
             }

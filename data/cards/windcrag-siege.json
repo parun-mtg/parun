@@ -81,11 +81,13 @@
               "rewrite": {
                 "type": "ChooseQuality",
                 "value": {
-                  "type": "Word",
-                  "value": [
-                    "Mardu",
-                    "Jeskai"
-                  ]
+                  "quality": {
+                    "type": "Word",
+                    "value": [
+                      "Mardu",
+                      "Jeskai"
+                    ]
+                  }
                 }
               }
             }

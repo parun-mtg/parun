@@ -19,9 +19,11 @@
               "rewrite": {
                 "type": "ChooseQuality",
                 "value": {
-                  "type": "Subtype",
-                  "value": {
-                    "family": "PlaneswalkerType"
+                  "quality": {
+                    "type": "Subtype",
+                    "value": {
+                      "family": "PlaneswalkerType"
+                    }
                   }
                 }
               }

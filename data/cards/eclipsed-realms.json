@@ -87,19 +87,21 @@
               "rewrite": {
                 "type": "ChooseQuality",
                 "value": {
-                  "type": "Subtype",
-                  "value": {
-                    "among": [
-                      "Elemental",
-                      "Elf",
-                      "Faerie",
-                      "Giant",
-                      "Goblin",
-                      "Kithkin",
-                      "Merfolk",
-                      "Treefolk"
-                    ],
-                    "family": "CreatureType"
+                  "quality": {
+                    "type": "Subtype",
+                    "value": {
+                      "among": [
+                        "Elemental",
+                        "Elf",
+                        "Faerie",
+                        "Giant",
+                        "Goblin",
+                        "Kithkin",
+                        "Merfolk",
+                        "Treefolk"
+                      ],
+                      "family": "CreatureType"
+                    }
                   }
                 }
               }

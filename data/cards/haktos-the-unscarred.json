@@ -58,11 +58,13 @@
               "rewrite": {
                 "type": "ChooseQuality",
                 "value": {
-                  "type": "Number",
-                  "value": {
-                    "least": 2,
-                    "most": 4,
-                    "selection": "AtRandom"
+                  "quality": {
+                    "type": "Number",
+                    "value": {
+                      "least": 2,
+                      "most": 4,
+                      "selection": "AtRandom"
+                    }
                   }
                 }
               }

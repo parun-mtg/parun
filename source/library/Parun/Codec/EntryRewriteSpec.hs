@@ -112,8 +112,15 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
     Common.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (EntryRewrite.ChooseQuality (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 2 2) ColorlessOption.ColorsOnly))
-      " {\"type\":\"ChooseQuality\",\"value\":{\"type\":\"Colors\",\"value\":{\"least\":2,\"most\":2}}} "
+      (EntryRewrite.ChooseQuality PlayerRelation.You (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 2 2) ColorlessOption.ColorsOnly))
+      " {\"type\":\"ChooseQuality\",\"value\":{\"quality\":{\"type\":\"Colors\",\"value\":{\"least\":2,\"most\":2}}}} "
+  -- CR 614.1c: an as-enters choice made by an opponent.
+  Spec.it s "ChooseQuality by an opponent (Callous Oppressor)" $
+    Common.assertCodec
+      s
+      (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
+      (EntryRewrite.ChooseQuality PlayerRelation.Opponent (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType Nothing))
+      " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":\"Opponent\",\"quality\":{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\"}}}} "
   -- CR 702.155b / 715.3b: read ahead's pair of intrinsic abilities as one
   -- rewrite, payload-free because rule 715.2d reads the bound off the Saga.
   Spec.it s "ReadAhead (Love Song of Night and Day)" $
@@ -389,6 +396,6 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
     Common.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (EntryRewrite.InOrder (EntryRewrite.ChooseQuality (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.BasicLandType Nothing) :| [EntryRewrite.OrTapped (OrTapped.MkOrTapped (EntryPrice.PayLife 2) Nothing Nothing)]))
-      " {\"type\":\"InOrder\",\"value\":[{\"type\":\"ChooseQuality\",\"value\":{\"type\":\"Subtype\",\"value\":{\"family\":\"BasicLandType\"}}},{\"type\":\"OrTapped\",\"value\":{\"price\":{\"type\":\"PayLife\",\"value\":2}}}]} "
+      (EntryRewrite.InOrder (EntryRewrite.ChooseQuality PlayerRelation.You (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.BasicLandType Nothing) :| [EntryRewrite.OrTapped (OrTapped.MkOrTapped (EntryPrice.PayLife 2) Nothing Nothing)]))
+      " {\"type\":\"InOrder\",\"value\":[{\"type\":\"ChooseQuality\",\"value\":{\"quality\":{\"type\":\"Subtype\",\"value\":{\"family\":\"BasicLandType\"}}}},{\"type\":\"OrTapped\",\"value\":{\"price\":{\"type\":\"PayLife\",\"value\":2}}}]} "
   Spec.it s "has a schema" $ Common.assertHasSchema s (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))

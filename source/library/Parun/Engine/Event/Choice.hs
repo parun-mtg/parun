@@ -1,8 +1,8 @@
 {-# LANGUAGE Safe #-}
 
--- The choices an object's controller makes as it enters, is turned face up,
--- transforms or is set in motion (CR 614.1c, 614.1e, 614.12), and CR 607.2's
--- announced word.
+-- The choices made for an object as it enters, is turned face up, transforms
+-- or is set in motion (CR 614.1c, 614.1e, 614.12), mostly by its controller,
+-- and CR 607.2's announced word.
 module Parun.Engine.Event.Choice where
 
 import qualified Control.Monad as Monad
@@ -81,16 +81,21 @@ choosePlayerAs candidate relation oid = do
   State.modify' $ \g -> Game.recordChoice Chosen.Players (Game.acquisitionOf oid g) withPick oid g
 
 -- CR 614.1c / 607.2d: an "as this enters" (Painter's Servant) or "as this
--- becomes attached" (Sanctuary Blade) choice, made by the object's controller
--- and written under its acquisition now (Game.acquisitionOf).
-chooseQualityAs :: ReplacementCandidate.ReplacementCandidate -> ChosenQuality.ChosenQuality -> ObjectId.ObjectId -> Game.Type.Game ()
-chooseQualityAs candidate quality oid = do
+-- becomes attached" (Sanctuary Blade) choice, made by a player in `relation`
+-- to the object's controller (Callous Oppressor's opponent), the controller
+-- picking which one as choosePlayerAs does, and written under its acquisition
+-- now (Game.acquisitionOf).
+chooseQualityAs :: ReplacementCandidate.ReplacementCandidate -> PlayerRelation.PlayerRelation -> ChosenQuality.ChosenQuality -> ObjectId.ObjectId -> Game.Type.Game ()
+chooseQualityAs candidate relation quality oid = do
   gs <- State.get
   -- Unreachable, and defensive: the object is on the battlefield (an entering
   -- one is materialized before the loop runs), so controllerOf falls back to
-  -- its owner. Nothing is chosen rather than the engine choosing for nobody.
-  Foldable.for_ (Projection.controllerOf oid gs) $ \controller ->
-    announce controller oid =<< chooseQuality quality controller Nothing (Game.acquisitionOf oid gs) oid
+  -- its owner. Nothing is chosen rather than the engine choosing for nobody,
+  -- as where no player in the relation is left (CR 104.2a).
+  Foldable.for_ (Projection.controllerOf oid gs) $ \controller -> do
+    asked <- Players.chooseOne controller oid Nothing (Players.chooserOffer controller gs relation)
+    Foldable.for_ asked $ \chooser ->
+      announce chooser oid =<< chooseQuality quality chooser Nothing (Game.acquisitionOf oid gs) oid
   Replacement.consume (ReplacementCandidate.identity candidate)
 
 -- CR 208.2b / 614.1c / 614.1e: an "as this enters" (Primal Plasma) or "as this

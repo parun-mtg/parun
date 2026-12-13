@@ -54,10 +54,12 @@
               "rewrite": {
                 "type": "ChooseQuality",
                 "value": {
-                  "type": "Colors",
-                  "value": {
-                    "least": 2,
-                    "most": 2
+                  "quality": {
+                    "type": "Colors",
+                    "value": {
+                      "least": 2,
+                      "most": 2
+                    }
                   }
                 }
               }

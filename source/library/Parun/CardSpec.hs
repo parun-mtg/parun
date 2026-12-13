@@ -4981,7 +4981,7 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   -- is what proves the descent.
   EntryRewrite.ChoiceOf options -> concatMap entryOptionFilters options
   EntryRewrite.ChoiceByCoinFlip f -> entryOptionFilters (EntryFlip.heads f) <> entryOptionFilters (EntryFlip.tails f)
-  EntryRewrite.ChooseQuality quality -> chosenQualityFilters quality
+  EntryRewrite.ChooseQuality _ quality -> chosenQualityFilters quality
   EntryRewrite.ChoosePlayer _ -> []
   EntryRewrite.ReadAhead -> []
   -- CR 614.1c's amount is a Quantity (Undergrowth Scavenger's "equal to the number

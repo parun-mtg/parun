@@ -30,11 +30,13 @@
               "rewrite": {
                 "type": "ChooseQuality",
                 "value": {
-                  "type": "Word",
-                  "value": [
-                    "Sultai",
-                    "Abzan"
-                  ]
+                  "quality": {
+                    "type": "Word",
+                    "value": [
+                      "Sultai",
+                      "Abzan"
+                    ]
+                  }
                 }
               }
             }

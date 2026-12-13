@@ -1876,7 +1876,7 @@ entryRewriteReads rewrite = case rewrite of
   EntryRewrite.AsCopy asCopy -> asCopyReads asCopy
   EntryRewrite.ChoiceOf _ -> ([], [])
   EntryRewrite.ChoiceByCoinFlip _ -> ([], [])
-  EntryRewrite.ChooseQuality _ -> ([], [])
+  EntryRewrite.ChooseQuality {} -> ([], [])
   EntryRewrite.ChoosePlayer _ -> ([], [])
   EntryRewrite.ChooseCardNames restriction -> ([restriction], [])
   EntryRewrite.ChooseCardName restriction -> ([restriction], [])
@@ -2169,7 +2169,7 @@ entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.AsCopy _ -> []
   EntryRewrite.ChoiceOf _ -> []
   EntryRewrite.ChoiceByCoinFlip _ -> []
-  EntryRewrite.ChooseQuality _ -> []
+  EntryRewrite.ChooseQuality {} -> []
   EntryRewrite.ChoosePlayer _ -> []
   EntryRewrite.ChooseCardNames _ -> []
   EntryRewrite.ChooseCardName _ -> []
