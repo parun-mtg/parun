@@ -16,6 +16,7 @@ import qualified Parun.Codec.BoundReading as BoundReading
 import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.CardType as CardType
 import qualified Parun.Codec.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Codec.ChoiceReading as ChoiceReading
 import qualified Parun.Codec.Color as Color
 import qualified Parun.Codec.Comparison as Comparison
 import qualified Parun.Codec.ControlMargin as ControlMargin
@@ -67,6 +68,7 @@ import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AttackWindow as AttackWindow.Type
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.ChoiceReading as ChoiceReading.Type
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControlMargin as ControlMargin
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -159,7 +161,7 @@ codec keywordCodec =
       Arm.nullary "HasChosenColor" Filter.HasChosenColor,
       Arm.payload "Noted" CardName.codec Filter.Noted (\x -> case x of Filter.Noted y -> Just y; _ -> Nothing),
       -- A bare tag is the first choice, a card's only one.
-      Arm.optionalPayload "HasChosenSubtype" ChoiceOrdinal.codec (Filter.HasChosenSubtype . Maybe.fromMaybe ChoiceOrdinal.First) (\x -> case x of Filter.HasChosenSubtype ChoiceOrdinal.First -> Just Nothing; Filter.HasChosenSubtype ordinal -> Just (Just ordinal); _ -> Nothing),
+      Arm.optionalPayload "HasChosenSubtype" ChoiceReading.codec (Filter.HasChosenSubtype . Maybe.fromMaybe (ChoiceReading.Type.At ChoiceOrdinal.First)) (\x -> case x of Filter.HasChosenSubtype (ChoiceReading.Type.At ChoiceOrdinal.First) -> Just Nothing; Filter.HasChosenSubtype reading -> Just (Just reading); _ -> Nothing),
       Arm.optionalPayload "HasChosenCardType" ChoiceOrdinal.codec (Filter.HasChosenCardType . Maybe.fromMaybe ChoiceOrdinal.First) (\x -> case x of Filter.HasChosenCardType ChoiceOrdinal.First -> Just Nothing; Filter.HasChosenCardType ordinal -> Just (Just ordinal); _ -> Nothing),
       Arm.payload "IsExiledWithSource" ExiledPile.codec Filter.IsExiledWithSource (\x -> case x of Filter.IsExiledWithSource y -> Just y; _ -> Nothing),
       Arm.nullary "IsLastExiledWithSource" Filter.IsLastExiledWithSource,

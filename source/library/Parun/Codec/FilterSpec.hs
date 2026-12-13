@@ -24,6 +24,7 @@ import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.ChoiceReading as ChoiceReading
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControlMargin as ControlMargin
@@ -395,14 +396,20 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     Common.assertCodec
       s
       codec
-      (Filter.HasChosenSubtype ChoiceOrdinal.First)
+      (Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First))
       " {\"type\":\"HasChosenSubtype\"} "
   Spec.it s "HasChosenSubtype Second" $
     Common.assertCodec
       s
       codec
-      (Filter.HasChosenSubtype ChoiceOrdinal.Second)
+      (Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.Second))
       " {\"type\":\"HasChosenSubtype\",\"value\":\"Second\"} "
+  Spec.it s "HasChosenSubtype AnyChoice" $
+    Common.assertCodec
+      s
+      codec
+      (Filter.HasChosenSubtype ChoiceReading.AnyChoice)
+      " {\"type\":\"HasChosenSubtype\",\"value\":\"AnyChoice\"} "
   Spec.it s "HasChosenCardType" $
     Common.assertCodec
       s

@@ -271,7 +271,8 @@ data Object = MkObject
     -- | CR 614.1c: the subtypes this object's controller chose as it entered,
     -- in the order chosen -- a basic land type (Convincing Mirage), a creature
     -- type (Pillar of Origins), or two (Illusionary Terrain), read by a
-    -- ChoiceOrdinal. Also the type a spell's
+    -- ChoiceOrdinal; or one per player in APNAP order (CR 101.4, Harsh
+    -- Mercy), read whole by ChoiceReading.AnyChoice. Also the type a spell's
     -- Behold cost chose as it was paid (Behold.chosenType). Read by
     -- Modification.ChosenSubtype and by Filter.HasChosenSubtype off the
     -- effect's SOURCE -- in a CR 106.6 restriction through the value

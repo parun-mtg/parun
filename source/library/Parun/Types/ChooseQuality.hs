@@ -20,8 +20,9 @@ data ChooseQuality = MkChooseQuality
     secret :: Bool,
     -- | Whose choice it is.
     --
-    -- Unprinted: each player choosing anything but a word, or in secret.
-    -- Parun.Codec.ChooseQuality refuses either.
+    -- Unprinted: each player choosing anything but a word or one subtype
+    -- (Harsh Mercy), the subtype at an ordinal past the first or Distinct, or
+    -- in secret. Parun.Codec.ChooseQuality refuses each.
     chooser :: QualityChooser.QualityChooser
   }
   deriving (Eq, Ord, Show)
