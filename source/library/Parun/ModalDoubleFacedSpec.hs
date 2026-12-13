@@ -265,8 +265,8 @@ spec s registry = Spec.describe s "ModalDoubleFaced" $ do
   --
   -- The falsifier is Transforming's arm applied here: the front face's {2}{R}
   -- would read 3. Both readers parun has are asserted, for the reason
-  -- Parun.TransformSpec's CR 712.6d case gives -- they are two call sites and only
-  -- one of them feeds a card's Quantity.
+  -- the CR 712.6d scenario under data/scenarios/transform/ gives -- there are two call
+  -- sites and only one of them feeds a card's Quantity.
   Spec.it s "CR 712.6e the mana value is read off the face that's up" $ do
     birgi <- S.printingOf s registry "Birgi, God of Storytelling"
     mountain <- S.printingOf s registry "Mountain"

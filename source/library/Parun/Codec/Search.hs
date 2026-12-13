@@ -25,7 +25,9 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.CardSelection as CardSelection.Type
+import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Search as Search
+import qualified Parun.Types.SearchDestination as SearchDestination.Type
 import qualified Parun.Types.Zone as Zone.Type
 
 -- | A bare object keyed by the record's field names. Naming them is the point:
@@ -35,10 +37,12 @@ import qualified Parun.Types.Zone as Zone.Type
 -- Unprinted: a random @selection@ beside @descriptions@, @differentIn@,
 -- @exactly@ or @outsideTheGame@, and a @total@ beside a random @selection@,
 -- @exactly@, @outsideTheGame@, @descriptions@ or @differentIn@, or without
--- @upTo@. Both are refused, and Parun.Codec.SearchSpec's "rejects a random
--- find beside" and "rejects a total beside" cases prove it.
+-- @upTo@, and a @destination@ beneath the top (Long-Term Plans' "third from
+-- the top") for any quantity but one card. All three are refused, and
+-- Parun.Codec.SearchSpec's "rejects a random find beside", "rejects a total
+-- beside" and "rejects a depth beside" cases prove it.
 codec :: Codec.Codec Search.Search
-codec = Fields.objectWith (randomFindIsPrinted Monad.>=> totalIsPrinted) $ do
+codec = Fields.objectWith (randomFindIsPrinted Monad.>=> totalIsPrinted Monad.>=> depthIsPrinted) $ do
   searcher <- Fields.required "searcher" PlayerRef.codec Search.searcher
   owner <- Fields.required "owner" PlayerRef.codec Search.owner
   -- Defaulted rather than required, for upTo's reason: an absent key is a card
@@ -132,3 +136,11 @@ totalIsPrinted search
       && (Search.selection search == CardSelection.Type.AtRandom || Search.exactly search || Search.outsideTheGame search || not (Seq.null (Search.descriptions search)) || not (Set.null (Search.differentIn search)) || not (Search.upTo search)) =
       Left (Text.pack "Search: a total beside a random selection, exactly, outsideTheGame, descriptions or differentIn, or without upTo, is unprinted and not supported")
   | otherwise = Right search
+
+depthIsPrinted :: Search.Search -> Either Text.Text Search.Search
+depthIsPrinted search = case Search.destination search of
+  SearchDestination.Type.Top beneath
+    | beneath > 0,
+      Search.quantity search /= Just (Quantity.Type.Literal 1) ->
+        Left (Text.pack "Search: a destination beneath the top for any quantity but one card is unprinted and not supported")
+  _ -> Right search

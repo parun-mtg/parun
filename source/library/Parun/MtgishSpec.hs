@@ -185,6 +185,18 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
           pure (Search.filter x, Search.destination x)
       )
 
+  -- CR 401.7: the find put Nth from the top after the shuffle, as many
+  -- cards above it as the ordinal names less one.
+  Spec.it s "reads a search put third from the top" $ do
+    Spec.assertEq s (Right ()) (accepts longTermPlans)
+    Spec.assertEq
+      s
+      [SearchDestination.Top 2]
+      ( do
+          Effect.Search x <- spellEffects (translated longTermPlans)
+          pure (Search.destination x)
+      )
+
   -- CR 508.1c / 509.1b: rules each permanent of a description follows.
   Spec.it s "reads rules on attacking and blocking" $ do
     Spec.assertEq s (Right ()) (accepts lightOfDay)
@@ -923,6 +935,13 @@ worldlyTutor :: (String, String)
 worldlyTutor =
   ( "{\"_OracleCard\":\"Card\",\"Name\":\"Worldly Tutor\",\"Typeline\":{\"Supertypes\":[],\"Cardtypes\":[\"Instant\"],\"Subtypes\":[]},\"ManaCost\":[{\"_ManaSymbol\":\"ManaCostG\"}],\"Rules\":[{\"_Rule\":\"SpellActions\",\"args\":{\"_Actions\":\"ActionList\",\"args\":[{\"_Action\":\"SearchLibrary\",\"args\":[{\"_SearchLibraryAction\":\"FindACardOfType\",\"args\":{\"_CardsInLibrary\":\"IsCardtype\",\"args\":\"Creature\"}},{\"_SearchLibraryAction\":\"RevealFoundCards\"},{\"_SearchLibraryAction\":\"SetAsideFoundCards\"},{\"_SearchLibraryAction\":\"Shuffle\"},{\"_SearchLibraryAction\":\"PutSetAsideCardsOnTopOfLibrary\"}]}]}}]}",
     "Search your library for a creature card, reveal it, then shuffle and put the card on top."
+  )
+
+-- | Long-Term Plans' AST, and its Oracle text.
+longTermPlans :: (String, String)
+longTermPlans =
+  ( "{\"_OracleCard\":\"Card\",\"Name\":\"Long-Term Plans\",\"Typeline\":{\"Supertypes\":[],\"Cardtypes\":[\"Instant\"],\"Subtypes\":[]},\"ManaCost\":[{\"_ManaSymbol\":\"ManaCostGeneric\",\"args\":2},{\"_ManaSymbol\":\"ManaCostU\"}],\"Rules\":[{\"_Rule\":\"SpellActions\",\"args\":{\"_Actions\":\"ActionList\",\"args\":[{\"_Action\":\"SearchLibrary\",\"args\":[{\"_SearchLibraryAction\":\"FindAGenericCard\"},{\"_SearchLibraryAction\":\"SetAsideFoundCards\"},{\"_SearchLibraryAction\":\"Shuffle\"},{\"_SearchLibraryAction\":\"PutSetAsideCardsNthFromTheTop\",\"args\":{\"_GameNumber\":\"Integer\",\"args\":3}}]}]}}]}",
+    "Search your library for a card, then shuffle and put that card third from the top."
   )
 
 -- | Light of Day's AST, and its Oracle text.

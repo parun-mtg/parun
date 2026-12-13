@@ -1152,9 +1152,9 @@ copiableCharacteristics oid gs =
         -- 707.9b), and so are the abilities a merge grafted onto it (CR 702.140e), so
         -- both are re-applied over that rebuild rather than lost with the snapshot it
         -- went around. Parun.RoomSpec's "CR 707.9a a copy of a Room keeps the
-        -- changeling its copy effect gave it" and Parun.MutateSpec's "CR 702.140e
-        -- mutating under an animated Room keeps the abilities from under it" prove
-        -- them.
+        -- changeling its copy effect gave it" and
+        -- data/scenarios/mutate/cr-702-140e-mutating-under-an-animated-room-keeps-the-abilities-from-under-it-cr.json
+        -- prove them.
         --
         -- The stamp owed is the one copiableSnapshotOf went around for its halves
         -- (Rebuilt), and none when it answered Nothing for having no stamp or for
@@ -2583,8 +2583,9 @@ withPrototype oid gs face pc = case (maybe False Object.prototyped (Game.lookupO
 -- copiable value layer 7a then overrides (CR 613.4a). It stays
 -- characteristic-defining rather than a layer-7b static ability:
 -- docs/decisions/whether-an-ability-a-merge-grafts-is-still-characteristic-defining.md.
--- Parun.MutateSpec's "CR 702.140e a Cubwarden merged over or under Tarmogoyf
--- keeps its power and toughness ability" proves it.
+--
+-- data/scenarios/mutate/cr-702-140e-a-cubwarden-merged-over-or-under-tarmogoyf-keeps-its-power-and-tough.json
+-- proves it.
 --
 -- Each side arrives at LAYER 1a, through `copiableCharacteristicsFaceUp` above,
 -- except a face-down component that stays face down under a face-up topmost

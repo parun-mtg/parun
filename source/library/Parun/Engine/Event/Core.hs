@@ -856,8 +856,9 @@ applyClaimed settle asOf batch diverting allowances applied prevented exiledBy s
   -- its card components moves those, and the rest of the event -- the
   -- permanent and its token components, which is how it still dies (CR 700.4)
   -- -- keeps its destination and goes on through the loop. The row's own
-  -- rewrite says where the cards go. Parun.MutateSpec's Cubwarden under a Cat
-  -- token with Leyline of the Void proves it.
+  -- rewrite says where the cards go.
+  -- data/scenarios/mutate/cr-731-3e-a-token-topped-merged-permanent-dies-while-leyline-of-the-void-exiles-.json
+  -- proves it.
   | Replacement.cardComponentsOnly asOf gs event candidate = do
       stepped <- stepChosen settle batch applied prevented exiledBy shuffling arriving split candidate event
       case stepped of
