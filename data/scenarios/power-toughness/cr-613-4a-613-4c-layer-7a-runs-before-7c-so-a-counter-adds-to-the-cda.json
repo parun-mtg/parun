@@ -1,0 +1,49 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Tarmogoyf",
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 1
+              }
+            ],
+            "label": "goyf"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Lightning Bolt"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.4a/613.4c layer 7a runs before 7c, so a counter adds to the CDA",
+  "note": "Lightning Bolt in the graveyard is one card type, so the Goyf's CDA is 1/2; the +1/+1 counter (layer 7c) makes it 2/3. A counter applied before 7a would be overwritten.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$goyf",
+          "power": 2,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
