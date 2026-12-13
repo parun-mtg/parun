@@ -1982,7 +1982,10 @@ yesOrNo shown request =
           Just (Text.pack ("Pay " <> show life <> " life to add {") <> Wording.manaType mana <> Text.pack "}?", ("Exercises", "Pay life"), ("Declines", "Don't"))
         "ChooseCombatDamageOption" -> do
           option <- Protocol.field "option" offer >>= Offer.decoded Codec.CombatDamageOption.codec
-          let wording = if option == CombatDamageOption.AsThoughUnblocked then Text.pack ": assign its combat damage as though it weren't blocked?" else Text.pack ": assign its combat damage to a creature the defending player controls?"
+          let wording = Text.pack $ case option of
+                CombatDamageOption.AsThoughUnblocked -> ": assign its combat damage as though it weren't blocked?"
+                CombatDamageOption.ToDefendingCreature -> ": assign its combat damage to a creature the defending player controls?"
+                CombatDamageOption.DividedAmongDefender -> ": divide its combat damage among the defending player and creatures they control?"
           Just (self <> wording, ("Exercises", "Yes"), ("Declines", "No"))
         "ChooseGuess" -> Just (self <> Text.pack ": guess whether it is as its text says.", ("Holds", "It is"), ("DoesNotHold", "It isn't"))
         "ReturnCommander" -> Just (Text.pack "Put " <> self <> Text.pack " into the command zone?", ("Returns", "Command zone"), ("Leaves", "Don't"))

@@ -538,7 +538,7 @@ data Prompt r where
   -- Map is a hint for a client pre-fill: each recipient's lethal damage from
   -- this source (0 for a player), read by no validation.
   AssignCombatDamage :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map Recipient.Recipient Natural.Natural -> Map.Map Recipient.Recipient Natural.Natural -> Map.Map Recipient.Recipient Natural.Natural -> Natural.Natural -> Prompt (Map.Map Recipient.Recipient Natural.Natural)
-  -- | CR 510.1b-c: whether the creature the ObjectId names assigns all its
+  -- | CR 510.1b-c: whether the creature the ObjectId names assigns its
   -- combat damage as the option allows rather than as those rules say. Asked
   -- just before it assigns, wherever the option changes where its damage goes.
   ChooseCombatDamageOption :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CombatDamageOption.CombatDamageOption -> Prompt OptionalDecision.OptionalDecision

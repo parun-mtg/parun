@@ -476,7 +476,7 @@ data Modification ability
   | -- | CR 510.1a: this creature assigns this amount of combat damage rather
     -- than its power's.
     AssignCombatDamage CombatDamageAmount.CombatDamageAmount
-  | -- | CR 510.1b-c: this creature assigns all its combat damage where the
+  | -- | CR 510.1b-c: this creature assigns its combat damage where the
     -- option says instead, at its controller's choice or regardless.
     AssignCombatDamageAs CombatDamageObligation.CombatDamageObligation CombatDamageOption.CombatDamageOption
   | -- | CR 701.15b: this creature is goaded by this player, baked at resolution

@@ -1,0 +1,35 @@
+{
+  "description": "CR 510.1b unblocked, Butcher Orgg's controller divides its 6 among bob and two of his creatures",
+  "board": {
+    "active": "alice",
+    "step": "BeginningOfCombat",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [{ "card": "Butcher Orgg", "label": "orgg", "ready": true }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Grizzly Bears", "label": "bears", "ready": true },
+          { "card": "Axebane Beast", "label": "beast", "ready": true }
+        ]
+      },
+      {
+        "name": "charlie",
+        "battlefield": [{ "card": "War Mammoth", "label": "mammoth", "ready": true }]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$orgg"] } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "ChooseAttackTarget": "$bob" } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "bob", "do": { "Block": {} } },
+    { "turn": 1, "step": "CombatDamage", "player": "alice", "source": "$orgg", "do": { "ChooseOptional": "Exercises" } },
+    { "turn": 1, "step": "CombatDamage", "player": "alice", "source": "$orgg", "do": { "AssignDamage": { "$bob": 1, "$bears": 2, "$beast": 3 } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Life": { "player": "bob", "life": 19 } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Grizzly Bears", "count": 1 } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Damage": { "object": "$beast", "damage": 3 } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Damage": { "object": "$mammoth", "damage": 0 } } }
+  ]
+}

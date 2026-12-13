@@ -231,3 +231,4 @@ exist and on an entry the index misses.
 - [A resolution-time draw out of a face-down pile](a-resolution-time-draw-out-of-a-face-down-pile.md)
 - [When a defending player no attacker resolves is chosen](when-a-defending-player-no-attacker-resolves-is-chosen.md)
 - [Whether a choose-then-put offers a card that cannot enter](whether-a-choose-then-put-offers-a-card-that-cannot-enter.md)
+- [Whether Butcher Orgg attacking nothing may divide its damage](whether-butcher-orgg-attacking-nothing-may-divide-its-damage.md)

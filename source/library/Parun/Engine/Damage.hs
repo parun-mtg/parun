@@ -485,10 +485,28 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
                     let banded = any (\b -> Projection.hasKeyword Keyword.Banding b gs) live || not (null (Combat.bandingWithOther live gs))
                      in offer CombatDamageOption.AsThoughUnblocked (if banded then Maybe.fromMaybe pid defending else assignerFor pid) toDefender blocked
               _ -> blocked
+            -- Butcher Orgg: divided among its defending player and any number
+            -- of creatures that player controls, blocked or not, but only where
+            -- CR 510.1b-c would have it assign at all: a blocked one whose
+            -- blockers have all left assigns nothing and cannot use it (the
+            -- card's ruling), nor can one attacking nothing
+            -- (docs/decisions/whether-butcher-orgg-attacking-nothing-may-divide-its-damage.md).
+            -- With a banding blocker, CR 702.22j's defending player
+            -- decides, as for Lone Wolf.
+            dividedAmongDefender normal = case (Projection.controllerOf attacker gs, defending) of
+              (Just pid, Just them)
+                | Projection.hasCombatDamageOption CombatDamageOption.DividedAmongDefender attacker gs,
+                  if Combat.isBlocked attacker gs then not (null live) || (trample && Maybe.isJust attacked) else Maybe.isJust attacked ->
+                    let banded = any (\b -> Projection.hasKeyword Keyword.Banding b gs) live || not (null (Combat.bandingWithOther live gs))
+                        chooser = if banded then them else assignerFor pid
+                        entries :: [(Recipient.Recipient, Natural.Type.Natural)]
+                        entries = (Recipient.ToPlayer them, 0) : fmap (\c -> (Recipient.ToCreature c, 0)) defendingCreatures
+                     in offer CombatDamageOption.DividedAmongDefender chooser (divide chooser entries) normal
+              _ -> normal
         if not (Combat.isBlocked attacker gs)
           then -- CR 510.1b, or its option: never blocked.
-            unblocked
-          else asThoughUnblocked $ case live of
+            dividedAmongDefender unblocked
+          else dividedAmongDefender . asThoughUnblocked $ case live of
             -- Blocked, but nothing is blocking it now. CR 702.19d: a trampler
             -- assigns everything to the defending player. CR 510.1c: anything
             -- else assigns no combat damage at all -- not damage addressed to an
@@ -826,7 +844,8 @@ turnUpToAssign entry = do
 -- all gone (CR 510.1d), assign none. An attacker that may or must assign as
 -- though unblocked counts as one that would (Siege Behemoth grants a face-down creature
 -- that). Cunning Giant's option counts too, a regression fence: a face-down
--- creature cannot have it (CR 708.2, 613.2b).
+-- creature cannot have it (CR 708.2, 613.2b). Butcher Orgg's needs no clause:
+-- it applies only where the creature would assign anyway.
 wouldAssign :: GameState.GameState -> Either (ObjectId.ObjectId, AttackTarget.AttackTarget) (ObjectId.ObjectId, Set.Set ObjectId.ObjectId) -> Bool
 wouldAssign gs entry =
   let creature = either fst fst entry
@@ -853,7 +872,8 @@ wouldAssign gs entry =
 --     0, so no share of them gates anything. A blocked creature that may or
 --     must assign as though unblocked reaches it through this same test.
 --   * any blocker of this one, for an unblocked creature that may assign to a
---     creature its defending player controls (Cunning Giant).
+--     creature its defending player controls (Cunning Giant), or for any
+--     creature that may divide among them (Butcher Orgg).
 --
 -- Power 0 or less is nobody's contribution (CR 510.1a), so such a creature leaves
 -- the elision alone rather than turning a forced assignment into a prompt.
@@ -872,8 +892,8 @@ contestedAssignment gs attackers (attacker, target) =
         AttackTarget.OfBattle _ -> False
       assigning oid = maybe False (> 0) (Projection.combatDamageAmountOf oid gs)
       redirects other =
-        not (Combat.isBlocked other gs)
-          && Projection.hasCombatDamageOption CombatDamageOption.ToDefendingCreature other gs
+        (not (Combat.isBlocked other gs) && Projection.hasCombatDamageOption CombatDamageOption.ToDefendingCreature other gs)
+          || Projection.hasCombatDamageOption CombatDamageOption.DividedAmongDefender other gs
       shares (other, otherTarget) =
         other /= attacker
           && assigning other

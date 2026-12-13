@@ -1,0 +1,34 @@
+{
+  "description": "CR 510.1b Butcher Orgg attacking nothing assigns no combat damage and its controller is not offered the division",
+  "note": "docs/decisions/whether-butcher-orgg-attacking-nothing-may-divide-its-damage.md: alice attacks bob's Gideon with the Orgg, then Bolts Gideon away; offering the division would ask an unscheduled question.",
+  "board": {
+    "active": "alice",
+    "step": "BeginningOfCombat",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Butcher Orgg", "label": "orgg", "ready": true },
+          { "card": "Mountain", "label": "mountain" }
+        ],
+        "hand": [{ "card": "Lightning Bolt", "label": "bolt" }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Gideon Jura", "label": "gideon", "counters": [{ "key": { "type": "Loyalty" }, "value": 3 }] },
+          { "card": "Grizzly Bears", "label": "bears", "tapped": true }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$orgg"] } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "ChooseAttackTarget": "$gideon" } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Cast": { "object": "$bolt", "targets": ["$gideon"], "mana": ["$mountain"] } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Gideon Jura", "count": 1 } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Life": { "player": "bob", "life": 20 } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Damage": { "object": "$bears", "damage": 0 } } }
+  ]
+}
