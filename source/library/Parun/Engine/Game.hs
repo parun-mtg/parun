@@ -2930,8 +2930,8 @@ turnedObject object gs
   | not (Seq.null (meldComponentsOf (Object.source object))) = Nothing
   -- CR 712.12a: "while face down, a double-faced permanent can't transform or
   -- convert", and a face-down merged permanent's components are face down with
-  -- it (CR 731.2f). Parun.TransformSpec's "CR 712.12a Moonmist does not
-  -- transform a face-down Thallid that Maskwood Nexus made a Human" proves it.
+  -- it (CR 731.2f). data/scenarios/transform/cr-712-12a-moonmist-does-not-transform-a-face-down-thallid-that-maskwood-nexus-made-a-human.json
+  -- proves it.
   | Facing.isFaceDown (Object.facing object) = Nothing
   | otherwise = case Object.source object of
       Source.OfMerge components ->

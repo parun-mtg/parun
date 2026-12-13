@@ -59,7 +59,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 701.27g the gate is only for the permanent's own abilities",
-  "note": "The other half of CR 701.27g: its gate is only for an activated or triggered ability of the permanent, and a spell is neither. Maskwood Nexus makes alice's Gargoyle a Human so Moonmist's \"transform all Humans\" names it. The Gargoyle's own {6} resolves first and turns it over; Moonmist, resolving the same turn, turns it straight back. Widening the gate to any resolving object leaves it on the back face.",
+  "note": "The other half of CR 701.27g: its gate is only for an activated or triggered ability of the permanent, and a spell is neither. Maskwood Nexus makes alice's Gargoyle a Human so Moonmist's \"transform all Humans\" names it. Moonmist is on the stack first and the Gargoyle's own {6} is activated in response, so the ability resolves first and turns it over after the spell was put on the stack: a gate widened to any resolving object would ignore Moonmist. It turns the Gargoyle straight back to its front face.",
   "timeline": [
     {
       "check": {
@@ -116,16 +116,30 @@
     },
     {
       "do": {
-        "Activate": {
-          "ability": 0,
+        "Cast": {
           "mana": [
             "$f1",
             "$f2",
+            null
+          ],
+          "object": "$mist"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "mana": [
             "$f3",
             "$f4",
             "$f5",
             "$f6",
-            null
+            "$f7",
+            "$f8"
           ],
           "object": "$gargoyle"
         }
@@ -187,20 +201,6 @@
             "type": "Flying"
           },
           "object": "$gargoyle"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Cast": {
-          "mana": [
-            "$f7",
-            "$f8"
-          ],
-          "object": "$mist"
         }
       },
       "player": "alice",

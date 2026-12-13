@@ -1035,7 +1035,7 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
     Spec.assertEqWith s "carol, two seats from alice, does not reach it, so it is exiled" (landing S.carol) (Just Zone.Exile)
 
   -- CR 603.9 on Elbrus, the Binding Blade's back face, written onto Object.face
-  -- directly (Parun.TransformSpec's racerBoard) so the case is about the trigger
+  -- directly, as a scenario's `face` placement does, so the case is about the trigger
   -- alone. Three seats, so bob leaving does not end the game; the pair differs
   -- only in why he leaves.
   Spec.it s "CR 603.9 Withengar Unbound grows when a player concedes, and not when the game is a draw for them" $ do
