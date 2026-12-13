@@ -360,8 +360,8 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
       --
       -- Unobserved for rule 702.146a's half: no board in the pool offers a cast
       -- of a disturb card under an alternative cost of the offer's own, so only
-      -- rule 702.162a's limb is driven (Parun.InvestigateSpec's "CR 118.9a a free
-      -- offer does not also offer the converted face").
+      -- rule 702.162a's limb is driven (the scenario
+      -- data/scenarios/investigate/cr-118-9a-a-free-offer-does-not-also-offer-the-converted-face.json).
       --
       -- Game.castableFacesOf carries the HALVES and never Card.fusedFace, so rule
       -- 702.102a's third offer is added here, beside them and never instead of
