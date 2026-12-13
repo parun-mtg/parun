@@ -362,7 +362,7 @@ conjure settle resolving source controller legal payload =
             -- ability a zone-change trigger, CR 603.6c's last sentence naming that
             -- wording outright, and CR 400.6's event moves an object from one zone to
             -- another, so a materialization is no event such a trigger or a CR 614.1
-            -- replacement can see. Parun.ConjureSpec's Planar Void case proves it,
+            -- replacement can see. The scenario data/scenarios/conjure/cr-603-6-*, a Planar Void, proves it,
             -- against a cast Think Twice reaching the same graveyard on the same
             -- board.
             --
@@ -377,7 +377,7 @@ conjure settle resolving source controller legal payload =
             -- earlier ones; unproven, since no card in data/cards/ conjures more
             -- than one card to a depth. A random depth is ASKED (Prompt.RandomNumber), over the places the
             -- library has -- a library of k other cards has k + 1 -- and never
-            -- raised for one place. Parun.ConjureSpec's Calim and Mine Security cases
+            -- raised for one place. The scenarios data/scenarios/conjure/cr-701-9a-* (Calim) and cr-701-20-* (Mine Security)
             -- prove the two. The clamp of an answer outside the places is a
             -- regression fence: no case there answers outside them.
             --
@@ -468,7 +468,7 @@ conjure settle resolving source controller legal payload =
             -- `n` entries per named object on the duplicate road, the whole count
             -- per object as the battlefield road below mints it. `pure` rather than
             -- a prompt for a duplicate: the object was named before the conjure ran.
-            -- Parun.ConjureSpec's Gyox case proves the count reaches exile.
+            -- the scenario data/scenarios/conjure/gyox-conjures-one-duplicate-*.json proves the count reaches exile.
             pickers n = case cards of
               ConjureCards.Written written -> pure (replicate (Integer.toIntSaturating n) (fmap Just (pickWritten written)))
               ConjureCards.Duplicate ref -> pure (concatMap (replicate (Integer.toIntSaturating n) . pure . Just) (duplicatesOf ref))
