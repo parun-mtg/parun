@@ -2818,7 +2818,7 @@ isFlashPermission permission = case permission of
 -- to say "for this player".
 permitsCastFromGraveyard :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
 permitsCastFromGraveyard pid oid face gs =
-  (ownedBy pid oid gs && (any (Cost.permitsFromZone Zone.Graveyard) (Cost.permissionsOf (Projection.project oid gs) oid face gs) || permitsDisturb oid face gs))
+  (PlayerEffect.inGraveyardAsYours pid oid gs && (any (Cost.permitsFromZone Zone.Graveyard) (Cost.permissionsOf (Projection.project oid gs) oid face gs) || permitsDisturb oid face gs))
     || PlayerEffect.mayCastFrom pid Zone.Graveyard oid gs
     || permitsCastUnderPermission pid oid face gs
 
@@ -2875,10 +2875,10 @@ castableFacesFor oid gs = case (Game.lookupObject oid gs, Game.cardOf oid gs) of
 -- CR 400.1 / 400.3: is this the object's owner, and so the player whose copy of a
 -- per-player zone it lies in?
 --
--- The conjunct the two arms above owe once zoneCandidates offers every player's
--- hand and graveyard: rule 304.1's "their hand" and rule 702.34a's "your
--- graveyard" each name one seat, and neither the candidate list nor a Filter says
--- which any more; see #2169.
+-- The conjunct the hand arm above owes once zoneCandidates offers every player's
+-- hand: rule 304.1's "their hand" names one seat, and neither the candidate list
+-- nor a Filter says which any more; see #2169. Rule 702.34a's "your graveyard"
+-- is PlayerEffect.inGraveyardAsYours instead, which CR 609.4a widens.
 --
 -- An object with no record answers False, which is the only honest reading: a
 -- permission scoped to a seat cannot be judged for a card that is not there.
@@ -3751,7 +3751,7 @@ installSpellEntry pid permission spell gs = case permission of
 castWays :: (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CastOrigin.CastOrigin -> Face.Face Card.Type.Card -> GameState.GameState -> Maybe Keyword.Type.Keyword -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
 castWays rides pid oid origin face gs castFor =
   let named =
-        ownedBy pid oid gs
+        PlayerEffect.inGraveyardAsYours pid oid gs
           && any
             (\family -> (castFor >>= Keyword.familyOf) == Just family)
             ( do
@@ -3769,12 +3769,11 @@ castWays rides pid oid origin face gs castFor =
         _ -> False
       -- CR 118.8: a cast an effect offers never asks, that offer being the
       -- permission it is made under (StickerSpec's "a stickered card offered
-      -- by Chandra, Acolyte of Flame"). Only its owner's, the permission's
-      -- "your graveyard": a regression fence, since
-      -- data/cards/ holds no CastFrom row and no graveyard GrantPlayFromExile over
-      -- another player's graveyard outside an offer (jq, `from.player` other than
-      -- You, 2026-11-01); a card standing over an opponent's graveyard would refute it.
-      own = if origin == CastOrigin.FromZone Zone.Graveyard && ownedBy pid oid gs then ownPayingWays oid face gs else []
+      -- by Chandra, Acolyte of Flame"). Only one in the caster's graveyard, the
+      -- permission's "your graveyard", Shaman's Trance's CR 609.4a widening
+      -- included: a regression fence, no test casting a card printing such a
+      -- permission out of another player's graveyard.
+      own = if origin == CastOrigin.FromZone Zone.Graveyard && PlayerEffect.inGraveyardAsYours pid oid gs then ownPayingWays oid face gs else []
    in PlayerEffect.castPermissionOptions rides ownOpen own pid origin oid gs
 
 -- CR 118.8 / 118.9 / 601.3: each graveyard permission the card carries for
@@ -3803,7 +3802,8 @@ ownPayingWays oid face gs =
             CastFromZone.exiledInstead = exiled,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
-            CastFromZone.outsideTheGame = False
+            CastFromZone.outsideTheGame = False,
+            CastFromZone.asThoughYours = False
           }
       )
 

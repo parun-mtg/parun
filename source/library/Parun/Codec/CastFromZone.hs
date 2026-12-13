@@ -22,10 +22,12 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.CastFromZone as CastFromZone
+import qualified Parun.Types.InZone as InZone.Type
 import qualified Parun.Types.ManaSpending as ManaSpending.Type
 import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PermissionPool as PermissionPool
 import qualified Parun.Types.PermissionVerb as PermissionVerb
+import qualified Parun.Types.Zone as Zone
 
 -- | A bare object keyed by the record's field names. The zone reference is
 -- Parun.Codec.InZone's, so CR 400.1's shared/per-player invariant is enforced here
@@ -60,11 +62,13 @@ codec = Fields.objectWith verbIsPrinted $ do
   amount <- Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) CastFromZone.amount
   creatureTypes <- Fields.defaulted "creatureTypes" Set.empty (Common.set Subtype.codec) CastFromZone.creatureTypes
   outsideTheGame <- Fields.defaulted "outsideTheGame" False Common.boolean CastFromZone.outsideTheGame
-  pure CastFromZone.MkCastFromZone {CastFromZone.from = from, CastFromZone.matching = matching, CastFromZone.limit = limit, CastFromZone.verb = verb, CastFromZone.pool = pool, CastFromZone.additionalCosts = additionalCosts, CastFromZone.reduction = reduction, CastFromZone.spending = spending, CastFromZone.alternativeCost = alternativeCost, CastFromZone.entersWith = entersWith, CastFromZone.exiledInstead = exiledInstead, CastFromZone.amount = amount, CastFromZone.creatureTypes = creatureTypes, CastFromZone.outsideTheGame = outsideTheGame}
+  asThoughYours <- Fields.defaulted "asThoughYours" False Common.boolean CastFromZone.asThoughYours
+  pure CastFromZone.MkCastFromZone {CastFromZone.from = from, CastFromZone.matching = matching, CastFromZone.limit = limit, CastFromZone.verb = verb, CastFromZone.pool = pool, CastFromZone.additionalCosts = additionalCosts, CastFromZone.reduction = reduction, CastFromZone.spending = spending, CastFromZone.alternativeCost = alternativeCost, CastFromZone.entersWith = entersWith, CastFromZone.exiledInstead = exiledInstead, CastFromZone.amount = amount, CastFromZone.creatureTypes = creatureTypes, CastFromZone.outsideTheGame = outsideTheGame, CastFromZone.asThoughYours = asThoughYours}
 
 verbIsPrinted :: CastFromZone.CastFromZone -> Either Text.Text CastFromZone.CastFromZone
 verbIsPrinted grant
   | CastFromZone.verb grant == PermissionVerb.CastAsAdventure = Left (Text.pack "CastFromZone: casting as an Adventure is unprinted and not supported")
   | CastFromZone.verb grant == PermissionVerb.PlayLand = Left (Text.pack "CastFromZone: a permission to play lands alone from a zone is PlayerEffect.PlayLandsFrom")
   | Maybe.isNothing (CastFromZone.from grant) && not (CastFromZone.outsideTheGame grant) = Left (Text.pack "CastFromZone: a permission opening no zone must open outside the game")
+  | CastFromZone.asThoughYours grant && fmap InZone.Type.zone (CastFromZone.from grant) /= Just Zone.Graveyard = Left (Text.pack "CastFromZone: \"as though those cards were in your graveyard\" is unprinted outside a graveyard")
   | otherwise = Right grant

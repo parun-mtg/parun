@@ -29,7 +29,8 @@ import qualified Parun.Types.WithCounters as WithCounters
 -- graveyard somebody else owns (Sen Triplets). Parun.Engine.Cast.zoneCandidates
 -- offers every player's copy of a per-player zone, so the OWNER conjunct is this
 -- record's rather than that list's: Yawgmoth's Will writes PlayerRef.Relative You
--- and reaches no other graveyard for it.
+-- and reaches no other graveyard for it, except one `asThoughYours` makes count as
+-- the holder's (CR 609.4a).
 --
 -- The Filter reads the card's CR 613.1 view in the zone, so a continuous effect
 -- changing it there widens or narrows the permission: the cast-permission
@@ -82,6 +83,10 @@ data CastFromZone = MkCastFromZone
     -- 400.11a). A Bool beside `from`, Parun.Types.Search's `outsideTheGame`
     -- being the precedent: outside the game is no zone, and one budget covers
     -- both.
-    outsideTheGame :: Bool
+    outsideTheGame :: Bool,
+    -- | CR 609.4 / 609.4a: whether a card it opens is played or cast as though
+    -- it were in the holder's graveyard, so a permission reading "your
+    -- graveyard" (flashback's) reaches it too (Shaman's Trance).
+    asThoughYours :: Bool
   }
   deriving (Eq, Ord, Show)

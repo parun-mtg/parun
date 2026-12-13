@@ -1,0 +1,289 @@
+{
+  "board": {
+    "active": "bob",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "am1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "am2",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "am3",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "ai1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "ai2",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "ai3",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Shaman's Trance",
+            "label": "trance"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Think Twice",
+            "label": "twice"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Crucible of Worlds",
+            "label": "crucible"
+          },
+          {
+            "card": "Mountain",
+            "label": "bm1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "bm2",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "bm3",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "bm4",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "bm5",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Mountain",
+            "label": "gm"
+          },
+          {
+            "card": "Firebolt",
+            "label": "firebolt"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "carol",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "description": "Shaman's Trance cast on bob's turn stops bob playing a land or casting a spell from his graveyard, and leaves its caster's own graveyard open",
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "bob",
+          "is": [
+            "Pass",
+            "PlayLand $gm",
+            "Cast $firebolt",
+            "ActivateManaAbility $bm1",
+            "ActivateManaAbility $bm2",
+            "ActivateManaAbility $bm3",
+            "ActivateManaAbility $bm4",
+            "ActivateManaAbility $bm5"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$trance",
+          "mana": [
+            "$am1",
+            "$am2",
+            "$am3",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "bob",
+          "is": [
+            "Pass",
+            "ActivateManaAbility $bm1",
+            "ActivateManaAbility $bm2",
+            "ActivateManaAbility $bm3",
+            "ActivateManaAbility $bm4",
+            "ActivateManaAbility $bm5"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$twice",
+          "mana": [
+            "$ai1",
+            "$ai2",
+            "$ai3"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "check": {
+        "Count": {
+          "player": "alice",
+          "zone": "Hand",
+          "card": "Island",
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "check": {
+        "Count": {
+          "player": "alice",
+          "zone": "Exile",
+          "card": "Think Twice",
+          "count": 1
+        }
+      }
+    }
+  ]
+}
