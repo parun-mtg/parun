@@ -240,7 +240,7 @@ applies pid controller gs affected =
 -- controller (CR 613.1b layer 2). A player controlling nothing still has a row, so on an empty board Damping
 -- Engine's strict lead names nobody rather than an arbitrary seat.
 -- data/scenarios/special-action/cr-801-11-damping-engine-*.json proves the range.
--- A chosen number is @source@'s current choice (CR 607.2f), none without one.
+-- A chosen number is @source@'s current choice (CR 608.2d), none without one.
 leaders :: Maybe ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> GameState.GameState -> Superlative.Superlative -> Maybe [PlayerId.PlayerId]
 leaders source reach perspective gs leading =
   let grants = Projection.controlGrants gs

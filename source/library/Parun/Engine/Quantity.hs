@@ -878,7 +878,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- Nothing for an undefined choice (CR 607.5a), which `determine` makes 0
         -- in a CDA's calculation (CR 107.2, 208.2a).
         Quantity.ChosenNumber Nothing -> fmap toInteger (Filter.sourceChosenNumber context)
-        -- CR 607.2f: one player's own number for the source, under the
+        -- CR 608.2d: one player's own number for the source, under the
         -- reader's acquisition (CR 607.5); Nothing where the reference names
         -- no one player or they chose none.
         Quantity.ChosenNumber (Just ref) -> case (playersOf ref, Filter.source context) of

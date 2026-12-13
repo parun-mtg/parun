@@ -538,7 +538,7 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.ChosenNumber Nothing)
       " {\"type\":\"ChosenNumber\"} "
-  -- CR 607.2f: one player's number, the arm above's tag with a value.
+  -- CR 608.2d: one player's number, the arm above's tag with a value.
   Spec.it s "ChosenNumber by a player" $
     Common.assertCodec
       s

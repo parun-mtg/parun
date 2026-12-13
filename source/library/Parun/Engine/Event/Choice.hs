@@ -296,11 +296,11 @@ chooseWordEach table distinct offered acquisition oid = do
       State.modify' (Game.recordChoice Chosen.NumberBy acquisition (Just . Map.insert chooser n . Maybe.fromMaybe Map.empty) oid)
     announce chooser oid (fmap AnnouncedChoice.MkWord (Maybe.maybeToList (picked <* position)))
 
--- CR 101.4 / 607.2f: each player on `table` in APNAP order chooses a number
+-- CR 101.4 / 608.2d: each player on `table` in APNAP order chooses a number
 -- from `least` through `most` (unbounded above where Nothing) for `oid`,
 -- written under its chooser and `acquisition` to Object.chosenNumberBy,
 -- replacing that player's last; `table` is chooseWordEach's. Secretly (Menacing
--- Ogre), against CR 101.4b: nothing is recorded or announced until every
+-- Ogre), card text overriding CR 101.4b (CR 101.1): nothing is recorded or announced until every
 -- player has chosen, so no chooser sees an earlier number, and then every
 -- number is revealed at once. Proved by data/scenarios/menacing-ogre-*.json.
 chooseNumberEach :: [PlayerId.PlayerId] -> Natural.Type.Natural -> Maybe Natural.Type.Natural -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game ()

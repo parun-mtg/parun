@@ -393,7 +393,7 @@ superlative controllerOf' chosen roster' gs leading =
       stands (pid, n) = all (\(other, m) -> other == pid || Filter.compares (Superlative.comparison leading) n m) tallies
    in fmap fst (filter stands tallies)
 
--- | CR 607.2f: the number each player last chose for the position's source
+-- | CR 608.2d: the number each player last chose for the position's source
 -- (Object.chosenNumberBy) under the acquisition it reads (CR 607.5), through
 -- CR 608.2h's last known information.
 numbersChosen :: Reads -> GameState.GameState -> Map.Map PlayerId.PlayerId Natural.Natural
