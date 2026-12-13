@@ -104,8 +104,8 @@ data Event = MkEvent
 -- whether it is a creature. "At" opens a step or phase beginning (CR
 -- 603.1). Several events of the source's own read as one: "When this
 -- creature enters or dies". Only the events below render yet.
-event :: Target.Context -> Bool -> TriggerCondition.TriggerCondition -> [Event]
-event context creature c =
+event :: Target.Context -> Bool -> [String] -> TriggerCondition.TriggerCondition -> [Event]
+event context creature kinds c =
   let self = Text.unpack (Target.self context)
       itself openings happens slots mine = fmap (\word -> MkEvent (Text.pack (word <> " " <> self <> " ") <> happens) True (slotted slots) mine) openings
       other happens slots = MkEvent (Text.pack happens) False (slotted slots) []
@@ -120,6 +120,9 @@ event context creature c =
       -- of them or not, which is not read here.
       also one = case words one of
         article : rest | creature, article /= "another" -> [one, self <> " or another " <> unwords rest]
+        -- The same for a source that is not a creature but is of the kind named
+        -- (Serum Tank's "this artifact or another artifact").
+        article : kind : rest | article /= "another", elem kind kinds -> [one, self <> " or another " <> unwords (kind : rest)]
         _ -> [one]
    in case c of
         -- One description of the creature for both: "blocks or becomes blocked by
@@ -130,7 +133,7 @@ event context creature c =
         -- CR 701.31d: the plane's own arrival, then a step beginning: "When you
         -- planeswalk to Amy's Home and at the beginning of your upkeep".
         TriggerCondition.AnyOf [TriggerCondition.TurnedUpOffDeck ActingPermanent.Self, begins@TriggerCondition.StepBegins {}] -> do
-          later <- event context creature begins
+          later <- event context creature kinds begins
           rest <- Maybe.maybeToList (Text.stripPrefix (Text.pack "At ") (opening later))
           [later {opening = Text.pack ("When you planeswalk to " <> self <> " and at ") <> rest, named = True}]
         TriggerCondition.AnyOf cs@(_ : _ : _) -> do
