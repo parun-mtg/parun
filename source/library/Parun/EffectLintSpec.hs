@@ -1978,7 +1978,10 @@ effectObjectRefs effect =
         Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong], BindObjects.objects payload)]
         Effect.BindLeaders {} -> []
         Effect.Tap tap -> read_ [Tap.ref tap]
-        Effect.Untap ref -> [(permanentQuestions, ref)]
+        -- The scenario
+        -- mist-of-stagnation-untaps-a-permanent-per-graveyard-card-the-upkeep-player-chooses
+        -- reaches SeveralPermanents.
+        Effect.Untap ref -> [(SeveralPermanents : permanentQuestions, ref)]
         Effect.Unattach ref -> [(permanentQuestions, ref)]
         Effect.Detain ref -> read_ [ref]
         Effect.Goad ref -> read_ [ref]
@@ -3249,9 +3252,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let tokenCopies ref = Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.OfObject ref) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing)
         oneOfYours = ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.EachCard anyCard)
     Spec.assertEqWith s "a copy allows one card from among them, one chosen among, and no other chosen arm" (inert (fmap tokenCopies [inGraveyard, inHand, fromAmong, atRandom, anyFromAmong, oneOfYours])) [True, True, False, True, True, False]
-    -- An exact count other than one: only a move's test (Split the Party) reaches it.
+    -- An exact count other than one: a move's test (Split the Party) and an
+    -- untap's (Mist of Stagnation) reach it.
     let exactlyTwo = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) (HowMany.Exactly (Quantity.Type.Literal 2)) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
-    Spec.assertEqWith s "two exactly chosen permanents are allowed by a move alone" (inert [moves exactlyTwo, Effect.Transform exactlyTwo, Effect.Untap exactlyTwo]) [False, True, True]
+    Spec.assertEqWith s "two exactly chosen permanents are allowed by a move and an untap alone" (inert [moves exactlyTwo, Effect.Transform exactlyTwo, Effect.Untap exactlyTwo]) [False, True, False]
     -- A choice out of exile is not a battlefield question at any count, so the
     -- permanent opcodes refuse it and a move alone allows it.
     let exiled count = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) count Nothing Zone.Exile Set.empty CardSelection.ByChoice Set.empty)
