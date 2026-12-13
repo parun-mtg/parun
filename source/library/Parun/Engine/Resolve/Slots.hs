@@ -4298,10 +4298,9 @@ copyRetargets perspective judged live candidates = Maybe.fromMaybe [] $ do
 -- has left the stack is put back into the object map off Snapshots.stackArchive,
 -- in no zone's list, so every live reader of its face, slots, targets and
 -- controller answers its last known information while nothing else on the board
--- can see it. A live original answers the board unchanged. Parun.CopySpec's "CR
--- 608.2h the copy is made even when the Growth was countered first" (Ivy,
--- Gleeful Spellthief) and "CR 608.2h Zada still copies a Growth countered while
--- the trigger waited" prove the stated and the for-each roads.
+-- can see it. A live original answers the board unchanged. data/scenarios/copy's
+-- cr-608-2h-ivy-* (Ivy, Gleeful Spellthief) and cr-608-2h-zada-* prove the
+-- stated and the for-each roads.
 lastKnownOriginal :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 lastKnownOriginal original gs = case (Game.lookupObject original gs, Map.lookup original (Snapshots.stackArchive (GameState.snapshots gs))) of
   (Nothing, Just obj) -> gs {GameState.objects = Map.insert original obj (GameState.objects gs)}
