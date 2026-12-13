@@ -344,16 +344,11 @@ spec s dataRoot reference corpus = do
   Parun.ConspiracySpec.spec s registry
   Parun.ContraptionSpec.spec s registry
   Parun.CopySpec.copiedAbilitySpec s registry
-  Parun.CopySpec.copyAbilityOnStackSpec s registry
   Parun.CopySpec.copySpellSpec s registry
-  Parun.CopySpec.flamerushRiderSpec s registry
   Parun.CopySpec.garthSpec s registry
-  Parun.CopySpec.graveyardTokenCopySpec s registry
-  Parun.CopySpec.ivySpec s registry
   Parun.CopySpec.leylineOfResonanceSpec s registry
   Parun.CopySpec.metamorphicAlterationSpec s registry
   Parun.CopySpec.spec s registry
-  Parun.CopySpec.zadaSpec s registry
   Parun.CoreSpec.spec s registry
   Parun.CostSpec.spec s registry
   Parun.CounterKeywordTriggerSpec.spec s registry

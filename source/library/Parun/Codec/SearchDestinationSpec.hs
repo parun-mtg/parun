@@ -68,17 +68,19 @@ spec s = Spec.describe s "Parun.Codec.SearchDestination" $ do
     Common.assertCodec
       s
       SearchDestination.codec
-      SearchDestination.Top
+      (SearchDestination.Top 0)
       " \"Top\" "
+  Spec.it s "Top beneath two cards" $
+    Common.assertCodec
+      s
+      SearchDestination.codec
+      (SearchDestination.Top 2)
+      " { \"Beneath\": 2 } "
   Spec.it s "Hand" $
     Common.assertCodec
       s
       SearchDestination.codec
       SearchDestination.Hand
       " \"Hand\" "
-  -- Exhaustive where the literals above are representative: Arm.enum derives
-  -- the arm list from the type, so this is what would catch a constructor the
-  -- derivation missed or two that encode alike.
-  Spec.it s "round trips every constructor" $ Common.assertEnumCodec s SearchDestination.codec
   Spec.it s "has a schema" $
     Common.assertHasSchema s SearchDestination.codec

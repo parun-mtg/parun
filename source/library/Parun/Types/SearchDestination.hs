@@ -2,6 +2,8 @@
 
 module Parun.Types.SearchDestination where
 
+import qualified Numeric.Natural as Natural
+
 -- | CR 701.23: where a search puts what it finds. The searching rule says only
 -- how to find a card; every card that searches then says what happens to it.
 --
@@ -83,8 +85,10 @@ data SearchDestination
     RevealThenTop
   | -- | Cruel Tutor's "then shuffle and put that card on top", unrevealed (CR
     -- 701.23e): RevealThenTop's move with no reveal, as Hand is
-    -- RevealThenHand's.
-    Top
+    -- RevealThenHand's. Just beneath this many cards, or on the bottom of a
+    -- library holding fewer (CR 401.7): Cruel Tutor's is 0, Long-Term Plans'
+    -- "third from the top" 2, as Parun.Types.LibraryPlacement.Beneath counts.
+    Top Natural.Natural
   | -- | Rhystic Tutor's "put that card into your hand", unrevealed (CR 701.23e).
     Hand
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Eq, Ord, Show)

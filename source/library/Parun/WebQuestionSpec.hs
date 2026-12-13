@@ -44,6 +44,7 @@ import qualified Parun.Engine.Resolve.Effect as Resolve.Effect
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Subtype as Engine.Subtype
+import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Exceptions.PlayedThrough as PlayedThrough
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Int as Int
@@ -137,6 +138,7 @@ import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.RoomHalf as RoomHalf
+import qualified Parun.Types.ScenarioFailure as Failure
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Settle as Settle
@@ -1824,37 +1826,85 @@ asking kind offer = (requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAc
 -- scenario, as a rule the cheapest to replay, replayed to the stops about its
 -- first answer to the kind (a stop counts entries, not prompts, so a few
 -- either side).
-corpusSpec :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
-corpusSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.it s "every kind of question the scenarios answer has a form" $ do
+--
+-- The first case never enumerates the card pool (CR 108.1's reference, which
+-- CR 612.7's names and a random card read): a scenario that would gives way
+-- to its kind's next shortest, and a kind all of whose scenarios would is
+-- left to the second case, which pays the pool's parse in its own budget.
+corpusSpec :: (Stack.HasCallStack, Monad n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
+corpusSpec dataRoot s registry = Spec.describe s "WebQuestion" $ do
   let root = Load.rootIn dataRoot
+      pooled = InvalidCorpus.MkInvalidCorpus root ["this case enumerates no pool"]
+      unpooled = registry {Registry.cards = pure (Left pooled), Registry.characteristics = pure (Left pooled)}
+      enumerates = any (\stop -> case stop of Left (Failure.MkInvalidCorpus corpus) -> corpus == pooled; _ -> False)
+      -- The first of the paths whose replay enumerates no pool, with its stops.
+      firstOf kind paths = case paths of
+        [] -> pure Nothing
+        path : rest -> do
+          stops <- stopsAbout unpooled kind path
+          if enumerates stops then firstOf kind rest else pure (Just (path, stops))
+  Spec.it s "every kind of question the scenarios answer has a form" $ do
+    byLength <- scenariosByKind root
+    results <- Monad.forM (Map.toList byLength) $ \(kind, paths) -> fmap ((,) kind) (firstOf kind paths)
+    let unanswered = fmap fst (filter (Maybe.isNothing . snd) results)
+    Spec.assertBool s (all (\kind -> elem kind poolOnlyKinds) unanswered) ("only poolOnlyKinds lack a scenario that enumerates no pool: " <> show unanswered)
+    Spec.assertEqWith s "typed" (ListUtils.nubOrd (concatMap (uncurry formless) (Maybe.mapMaybe snd results))) []
+  Spec.it s "every kind of question only a pool-reading scenario answers has a form" $ do
+    byLength <- scenariosByKind root
+    found <- Monad.forM poolOnlyKinds $ \kind -> case Map.findWithDefault [] kind byLength of
+      [] -> pure [(kind, "", Text.pack "no scenario answers it")]
+      path : _ -> do
+        stops <- stopsAbout registry kind path
+        let asked = do
+              Right (Stop.MkBefore _ _ question) <- stops
+              Just request <- [Protocol.requestFor question]
+              pure (Question.kind (Request.question request))
+            unasked = if elem kind asked then [] else [(kind, path, Text.pack "never asked")]
+        pure (unasked <> formless path stops)
+    Spec.assertEqWith s "typed" (ListUtils.nubOrd (concat found)) []
+
+-- | The kinds of question whose every scenario enumerates the card pool:
+-- Maelstrom Archangel Avatar's random creature card (CR 108.1).
+poolOnlyKinds :: [Text.Text]
+poolOnlyKinds = [Text.pack "OfferedTokenCopy"]
+
+-- | The scenarios answering each kind of question, shortest first.
+scenariosByKind :: FilePath -> IO (Map.Map Text.Text [FilePath])
+scenariosByKind root = do
   paths <- Load.listRoot root
-  shortest <-
+  byLength <-
     Monad.foldM
       ( \found path -> do
           contents <- Encoding.decodeUtf8Lenient <$> ByteString.readFile path
-          pure $! foldr (\kind -> Map.insertWith min kind (Text.length contents, path)) found (kindsIn contents)
+          pure $! foldr (\kind -> Map.insertWith (<>) kind (Set.singleton (Text.length contents, path))) found (kindsIn contents)
       )
       Map.empty
       paths
-  found <- fmap concat . Monad.forM (Map.toList shortest) $ \(kind, (_, path)) -> do
-    bytes <- ByteString.readFile path
-    case (Load.parse bytes, Common.parse (Encoding.decodeUtf8Lenient bytes) >>= Codec.Reply.fromValue) of
-      (Right scenario, Right raw) -> do
-        let entries = Maybe.fromMaybe [] (Protocol.field "timeline" raw >>= Protocol.arrayOf)
-            answering entry = (Protocol.field "do" entry >>= Protocol.field "Answer" >>= Protocol.field "prompt") == Just (R.Text kind)
-            at = maybe 0 Int.toNaturalSaturating (List.findIndex answering entries)
-        -- Each stop goes on from the run the stop before it kept (Scenario.replay).
-        (_, stops) <- Monad.foldM (\(kept, sofar) i -> fmap (: sofar) <$> Scenario.replay registry kept (Just i) scenario) (Scenario.keeping, []) [Natural.minusSaturating at 2 .. at + 3]
-        pure
-          ( do
-              Right (Stop.MkBefore _ _ asked) <- stops
-              Just request <- [Protocol.requestFor asked]
-              Monad.guard (Question.kind (Request.question request) /= Text.pack "Concede")
-              Monad.guard (Question.Web.answersTyped Wording.unnamed request || Text.isInfixOf (Text.pack "{\"") (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)))
-              pure (Question.kind (Request.question request), path, if Question.Web.answersTyped Wording.unnamed request then Text.pack "typed as JSON" else Text.take 160 (snd (Text.Extra.breakOn (Text.pack "{\"") (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)))))
-          )
-      _ -> pure []
-  Spec.assertEqWith s "typed" (ListUtils.nubOrd found) []
+  pure (fmap (fmap snd . Set.toAscList) byLength)
+
+-- | A scenario replayed to the stops about its first answer to the kind, each
+-- going on from the run the stop before it kept (Scenario.replay); none for
+-- a file that does not parse.
+stopsAbout :: Registry.Registry IO -> Text.Text -> FilePath -> IO [Either Failure.ScenarioFailure Stop.Stop]
+stopsAbout registry kind path = do
+  bytes <- ByteString.readFile path
+  case (Load.parse bytes, Common.parse (Encoding.decodeUtf8Lenient bytes) >>= Codec.Reply.fromValue) of
+    (Right scenario, Right raw) -> do
+      let entries = Maybe.fromMaybe [] (Protocol.field "timeline" raw >>= Protocol.arrayOf)
+          answering entry = (Protocol.field "do" entry >>= Protocol.field "Answer" >>= Protocol.field "prompt") == Just (R.Text kind)
+          at = maybe 0 Int.toNaturalSaturating (List.findIndex answering entries)
+      snd <$> Monad.foldM (\(kept, sofar) i -> fmap (: sofar) <$> Scenario.replay registry kept (Just i) scenario) (Scenario.keeping, []) [Natural.minusSaturating at 2 .. at + 3]
+    _ -> pure []
+
+-- | Each question but Concede, among the stops, whose form falls back to a
+-- reply typed as JSON or labels an option in JSON.
+formless :: FilePath -> [Either Failure.ScenarioFailure Stop.Stop] -> [(Text.Text, FilePath, Text.Text)]
+formless path stops = do
+  Right (Stop.MkBefore _ _ asked) <- stops
+  Just request <- [Protocol.requestFor asked]
+  Monad.guard (Question.kind (Request.question request) /= Text.pack "Concede")
+  Monad.guard (Question.Web.answersTyped Wording.unnamed request || Text.isInfixOf (Text.pack "{\"") (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)))
+  pure (Question.kind (Request.question request), path, if Question.Web.answersTyped Wording.unnamed request then Text.pack "typed as JSON" else Text.take 160 (snd (Text.Extra.breakOn (Text.pack "{\"") (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)))))
 
 -- | CR 730.1a: a question a subgame raises says so, in its request and on
 -- the turn bar; the main game's does not.

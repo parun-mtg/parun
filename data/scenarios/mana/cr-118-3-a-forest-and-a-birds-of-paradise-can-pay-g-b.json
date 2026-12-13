@@ -1,0 +1,53 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "forest",
+            "ready": true
+          },
+          {
+            "card": "Birds of Paradise",
+            "label": "birds",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Grim Flayer",
+            "label": "flayer"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 a Forest and a Birds of Paradise can pay {G}{B}",
+  "note": "A greedy walk taps the Forest for {G} and the Birds for white; only matching sources to symbols pays {G}{B}.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $flayer",
+            "ActivateManaAbility $forest",
+            "ActivateManaAbility $birds"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

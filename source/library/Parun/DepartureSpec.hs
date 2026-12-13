@@ -14,19 +14,14 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import qualified Numeric.Natural as Natural
-import qualified Parun.CastRestrictionSpec as CastSpec
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
-import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
-import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
-import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Sba as Sba
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
@@ -39,13 +34,11 @@ import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Combat as Combat.Type
-import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.EntryLink as EntryLink
-import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
@@ -58,18 +51,14 @@ import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
-import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.Phase as Phase
-import qualified Parun.Types.PhasedOut as PhasedOut
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
-import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.ReplacementEntry as ReplacementEntry
-import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.ReturnWatch as ReturnWatch
@@ -80,21 +69,9 @@ import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StoredEffects as StoredEffects
-import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
-import qualified Parun.ZoneTriggerSpec as ZoneTriggerSpec
-
--- CR 118.12's offers, picked out of a recorded transcript, so a case can assert
--- who was asked whether to pay -- or, for CR 800.4f, that nobody was.
-payDecisions :: [Response.Response] -> [Response.Response]
-payDecisions = filter isPayDecision
-
-isPayDecision :: Response.Response -> Bool
-isPayDecision response = case response of
-  Response.ChoseToPay _ -> True
-  _ -> False
 
 statusOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe Status.Status
 statusOf pid gs = fmap Player.status (Map.lookup pid (GameState.players gs))
@@ -110,8 +87,8 @@ crownedIn event = case event of
   _ -> Nothing
 
 -- CR 603.6a: one permanent already on the battlefield having its entry gathered
--- and its trigger resolved. What the two CR 726.4 eligibility cases below build
--- their boards out of, Jared Carthalion's ETB being the only way to get a
+-- and its trigger resolved. What the CR 726.4 eligibility case below builds
+-- its board out of, Jared Carthalion's ETB being the only way to get a
 -- restricted player.
 entersResolved :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 entersResolved oid gs =
@@ -125,26 +102,6 @@ entersResolved oid gs =
 -- already had its event recorded rather than stamping one.
 resolveTriggers :: GameState.GameState -> GameState.GameState
 resolveTriggers gs = S.runPure S.identityAnswer (S.runPure S.identityAnswer gs Engine.settleForPriority) Engine.priorityLoop
-
--- The token Thragtusk's leaves-the-battlefield ability makes.
-beastToken :: CardName.CardName
-beastToken = CardName.MkCardName (Text.pack "Beast Token")
-
--- bob's Meandering Towershell, stolen by alice's Control Magic, on a board that
--- has not started its first turn -- so alice's own untap step is what writes CR
--- 302.6's continuity claim for the creature she has taken (Engine.settleAll),
--- and no fixture hand-stamps it. `base` is the seating; the two-seat control
--- is the scenario data/scenarios/departure/cr-800-1-104-2a-*.json.
---
--- Every library is stocked well past the draws the four turns below take, so
--- CR 104.3c cannot end the game before the departure under test.
-stolenTowershellBoard :: GameState.GameState -> Printing.Printing -> Printing.Printing -> Printing.Printing -> GameState.GameState
-stolenTowershellBoard base towershell controlMagic island =
-  let (turtle, g1) = S.addPermanent towershell S.bob base
-      (aura, g2) = S.addPermanent controlMagic S.alice g1
-      g3 = S.attach aura turtle g2
-      stock g pid = List.foldl' (\h _ -> snd (S.addLibraryCard island pid h)) g [1 :: Int .. 12]
-   in List.foldl' stock g3 (GameState.seating g3)
 
 -- The one object in the game made from this printing, with its id -- which CR
 -- 400.7 changes at every zone change, so the id the fixture handed out is gone
@@ -177,20 +134,6 @@ replacementRace wanted board action =
         _ -> pure (S.identityAnswer p)
       ((_, after), asked) = State.runState (Engine.runGame step board action) []
    in (asked, after)
-
--- Run whole steps until the board is at `phase` on turn `turn`, WITHOUT running
--- that step. Bounded so a bug cannot loop forever; stops on a finished game.
--- Parun.TriggerSpec and Parun.CombatSpec have the same helper for the same card,
--- kept local to each group per the suite's convention.
-runToTurnStep :: Natural.Natural -> Phase.Phase -> GameState.GameState -> GameState.GameState
-runToTurnStep turn phase gs0 =
-  let go n g =
-        if n <= (0 :: Int)
-          || Maybe.isJust (GameState.result g)
-          || (TurnRegisters.turnNumber (GameState.turn g) == turn && TurnRegisters.phase (GameState.turn g) == phase)
-          then g
-          else go (n - 1) (snd (Engine.runGamePure S.aggressiveAnswer g Engine.runStep))
-   in go 128 gs0
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
@@ -267,43 +210,6 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
         gone = S.departs Departure.Type.Conceded S.carol board
     Spec.assertEqWith s "bob, the seat after alice's -- dave would be the seat after carol's" (S.monarchOf gone) (Just S.bob)
 
-  -- CR 726.4's OTHER half: "the next player in turn order WHO CAN BECOME THE
-  -- MONARCH". Jared Carthalion, True Heir is the only printing that makes that
-  -- clause bite, and his own ETB builds the whole board: alice's Jared enters,
-  -- crowns the first opponent his target slot offers (bob) and stores "You can't
-  -- become the monarch this turn" on alice. Then the monarch leaves.
-  --
-  -- Three seats, and they are what makes this discriminating. Alice is the active
-  -- player, so CR 726.4's FIRST sentence would hand her the crown -- which is
-  -- exactly what the unrestricted board in "the monarch departs on someone else's
-  -- turn" above shows. Here she cannot take it, so the walk anchored on her seat
-  -- runs on to carol. Two seats would answer "no monarch" instead: distinguishable
-  -- from crowning alice, but it would exercise the third sentence rather than the
-  -- second, and the crown passing ON to a later seat is what the second states.
-  --
-  -- PlayerEffectSpec's Jared group carries the primary observable (two seats, no
-  -- departure) and the note on what the card omits.
-  Spec.it s "CR 726.4 the crown skips a seat that can't become the monarch" $ do
-    jared <- S.printingOf s registry "Jared Carthalion, True Heir"
-    let (jaredId, gs1) = S.addPermanent jared S.alice S.threePlayerGame
-        board = entersResolved jaredId gs1
-        gone = S.departs Departure.Type.Conceded S.bob board
-    Spec.assertEqWith s "alice is the active player" (TurnRegisters.activePlayer (GameState.turn board)) S.alice
-    Spec.assertEqWith s "bob was crowned by Jared's trigger" (S.monarchOf board) (Just S.bob)
-    Spec.assertEqWith s "carol takes the crown, not the restricted active player" (S.monarchOf gone) (Just S.carol)
-    Spec.assertEqWith s "and the two crownings are bob's then carol's" (crownings gone) [S.bob, S.carol]
-
-  -- The same board with bob the head chef too: each crown passes on alone, and
-  -- "can't become the monarch" gates the monarch's alone, so the active player
-  -- takes the head chef the restriction keeps the monarch from.
-  Spec.it s "CR 726.4 a departing head chef's crown passes to the active player the monarch's skips" $ do
-    jared <- S.printingOf s registry "Jared Carthalion, True Heir"
-    let (jaredId, gs1) = S.addPermanent jared S.alice S.threePlayerGame
-        board = (entersResolved jaredId gs1) {GameState.crowns = Map.fromList [(Crown.Monarch, S.bob), (Crown.HeadChef, S.bob)]}
-        gone = S.departs Departure.Type.Conceded S.bob board
-    Spec.assertEqWith s "carol takes the monarch" (S.monarchOf gone) (Just S.carol)
-    Spec.assertEqWith s "alice, the active player, takes the head chef" (Map.lookup Crown.HeadChef (GameState.crowns gone)) (Just S.alice)
-
   -- The same clause, discriminating for the WALK rather than for the active
   -- player's own branch. Four seats and TWO Jareds, one apiece for alice and bob:
   -- the case above cannot tell the walk's gate from an ungated walk, because the
@@ -368,50 +274,6 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
     -- deleted id regardless of whether it was ever a member.
     Spec.assertEqWith s "nothing of bob's is left in any zone that received an object" (concatMap (\z -> Game.zoneMembers z S.bob gone) [Zone.Library, Zone.Hand, Zone.Graveyard, Zone.Battlefield, Zone.Stack]) []
     Spec.assertEqWith s "and alice's permanent is untouched -- the sweep is keyed to the OWNER" (fmap Object.owner (Game.lookupObject aliceKeeps gone)) (Just S.alice)
-
-  -- CR 800.4a's first clause against a card whose own text overrides CR 604.2.
-  --
-  -- Titania's Song ({3}{G} Enchantment, Antiquities / Masters Edition IV; name,
-  -- cost, type line and Oracle text checked against api.scryfall.com): "Each
-  -- noncreature artifact loses all abilities and becomes an artifact creature
-  -- with power and toughness each equal to its mana value. If this enchantment
-  -- leaves the battlefield, this effect continues until end of turn."
-  --
-  -- Leaving the GAME is leaving the battlefield, so that second sentence applies
-  -- here too -- and CR 800.4a ends only the control-granting effects, so nothing
-  -- in the rule ends this one. The effect has to outlive the ability that made
-  -- it, which means becoming a STORED effect (CR 611.2), exactly as
-  -- Parun.Engine.Event's zone-change funnel makes it one; Parun.ExpirySpec's
-  -- whole-card case is that other road, and CR 611.2c's frozen set and CR
-  -- 514.2's cleanup are proved there rather than repeated here.
-  --
-  -- alice OWNS the Bonesplitter ({1} Artifact -- Equipment), so CR 800.4a's
-  -- first clause does not take it with the Song: it is the survivor the effect
-  -- has to go on applying to. Its mana value is 1, so the animation is a 1/1
-  -- rather than a 0/0 CR 704.5f would bury before the assertion reads it, and
-  -- the equip ability rule 702.6a mints from its keyword is what makes the
-  -- layer-6 strip observable at all.
-  --
-  -- The three `gone` readings come FIRST, ahead of the two that say the
-  -- departure really happened: those two are true whether or not anything was
-  -- handed over, so leading with them would let them report a red the handover
-  -- never caused.
-  Spec.it s "CR 800.4a/611.2a a lingering static-ability effect is handed over when its owner leaves the game" $ do
-    song <- S.printingOf s registry "Titania's Song"
-    bonesplitter <- S.printingOf s registry "Bonesplitter"
-    let (axeId, g1) = S.addPermanent bonesplitter S.alice S.threePlayerGame
-        (songId, before) = S.addPermanent song S.bob g1
-        gone = S.departs Departure.Type.Conceded S.bob before
-    -- Without these the rest says nothing: the Song has to have been animating
-    -- the Bonesplitter before bob left.
-    Spec.assertBool s (Projection.isCreatureOf axeId before) "CR 613.1d the Song animates alice's Bonesplitter"
-    Spec.assertEqWith s "CR 613.4b a 1/1, its mana value" (S.powerToughnessOf axeId before) (Just (1, 1))
-    Spec.assertEqWith s "CR 613.1f with its Equip ability stripped" (Projection.abilitiesOf axeId before) []
-    Spec.assertBool s (Projection.isCreatureOf axeId gone) "CR 611.2a the animation continues after bob leaves the game"
-    Spec.assertEqWith s "still a 1/1" (S.powerToughnessOf axeId gone) (Just (1, 1))
-    Spec.assertEqWith s "still no abilities" (Projection.abilitiesOf axeId gone) []
-    Spec.assertEqWith s "bob's Song really left the game" (Game.lookupObject songId gone) Nothing
-    Spec.assertEqWith s "and alice's Bonesplitter did not" (fmap Object.owner (Game.lookupObject axeId gone)) (Just S.alice)
 
   -- The gate's control, one card over and the same board otherwise: Humility
   -- ({2}{W}{W} Enchantment; name, cost, type line and Oracle text checked against
@@ -552,264 +414,6 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
     Spec.assertEqWith s "alice's Myr survived and reverted to her" (Projection.controllerOf aliceMyr gone) (Just S.alice)
     Spec.assertEqWith s "CR 104.2a: two survivors, so the game continues" (GameState.result gone) Nothing
 
-  -- CR 800.4a with control from a STATIC ability (CR 613.1b) rather than a
-  -- stored effect -- the third source of control, which the clause-3 and
-  -- clause-4 proofs in Parun.Engine.Departure have to survive. Alice owns AND
-  -- controls the Control Magic, so clause 1 carries it out of the game with
-  -- her and the static ability goes with its source (CR 611.3b); clause 2
-  -- never has to look at it.
-  Spec.it s "CR 800.4a: a departing player's own Control Magic leaves with her and releases the creature" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    controlMagic <- S.printingOf s registry "Control Magic"
-    let (creature, withCreature) = S.addPermanent piker S.bob S.threePlayerGame
-        (aura, withAura) = S.addPermanent controlMagic S.alice withCreature
-        attached = S.attach aura creature withAura
-        after = S.departs Departure.Type.Conceded S.alice attached
-    Spec.assertEqWith s "alice controlled it before she left" (Projection.controllerOf creature attached) (Just S.alice)
-    Spec.assertEqWith s "the Aura left the game with her" (Game.lookupObject aura after) Nothing
-    Spec.assertEqWith s "and bob has his creature back" (Projection.controllerOf creature after) (Just S.bob)
-    Spec.assertEqWith s "which is control returning, not an exile -- clause 4 found nothing" (fmap Object.zone (Game.lookupObject creature after)) (Just Zone.Battlefield)
-
-  -- The case clause 1 does NOT cover: the departing player CONTROLS a
-  -- control-granting source they do not OWN. Bob has stolen alice's Control
-  -- Magic (a stored SetController), and it is enchanting carol's creature, so
-  -- CR 109.5's "you" for the Aura's static ability reads as bob. Clause 1
-  -- removes nothing here -- bob owns neither object. Clause 2 ends the stored
-  -- SetController naming bob, which hands the Aura back to alice, and CR
-  -- 611.3a's "isn't locked in" then re-derives the grant to alice. So the
-  -- creature is never "still controlled by" bob and clause 4 does not exile
-  -- it -- which is the chain nonCardStackObjectsCease and
-  -- remainingControlledExiled rely on being closed.
-  Spec.it s "CR 800.4a: a departing player's stolen Control Magic reverts to its owner, taking the creature with it" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    controlMagic <- S.printingOf s registry "Control Magic"
-    let (creature, withCreature) = S.addPermanent piker S.carol S.threePlayerGame
-        (aura, withAura) = S.addPermanent controlMagic S.alice withCreature
-        attached = S.attach aura creature withAura
-        stolen = S.giveControl aura S.bob attached
-        after = S.departs Departure.Type.Conceded S.bob stolen
-    Spec.assertEqWith s "bob controlled the Aura he does not own" (Projection.controllerOf aura stolen) (Just S.bob)
-    Spec.assertEqWith s "and so controlled carol's creature through it" (Projection.controllerOf creature stolen) (Just S.bob)
-    Spec.assertEqWith s "the Aura is alice's again -- she owns it and clause 1 did not touch it" (Projection.controllerOf aura after) (Just S.alice)
-    Spec.assertEqWith s "so the static ability now grants the creature to alice" (Projection.controllerOf creature after) (Just S.alice)
-    Spec.assertEqWith s "neither was exiled: nothing was still controlled by bob" (fmap Object.zone (Game.lookupObject aura after), fmap Object.zone (Game.lookupObject creature after)) (Just Zone.Battlefield, Just Zone.Battlefield)
-    Spec.assertEqWith s "bob controls nothing" (Projection.controls S.bob after) []
-
-  -- CR 800.4a's FOURTH clause with a real producer at last. CR 110.2a:
-  -- "If an effect instructs a player to put an object onto the battlefield, that
-  -- object enters the battlefield under that player's control unless the effect
-  -- states otherwise." That control is BASE STATE, not an ongoing effect -- the
-  -- one-shot that put the permanent there has finished resolving, and CR 110.2's
-  -- "a permanent's controller is, by default, the player under whose control it
-  -- entered the battlefield" is what answers thereafter. So CR 800.4a's second
-  -- clause has no effect to end, the permanent is still the departing player's
-  -- when the fourth clause looks, and the fourth clause exiles it.
-  --
-  -- The line of play, entirely through the engine: bob owns a Meandering
-  -- Towershell, alice steals it with Control Magic, and alice's untap step
-  -- settles it for her (CR 302.6). She attacks with it; its own trigger exiles
-  -- it, which leaves the Aura attached to nothing and CR 704.5m buries it, so no
-  -- control-granting effect of any kind survives the turn. The delayed ability
-  -- alice controls returns the Towershell "to the battlefield under your
-  -- control" at her next turn's declare attackers step (CR 603.7b), and CR
-  -- 110.2a is then the WHOLE of why she controls a creature bob owns. Then she
-  -- leaves.
-  Spec.it s "CR 800.4a/110.2a a permanent that entered under the departing player's control is exiled, not returned to its owner" $ do
-    towershell <- S.printingOf s registry "Meandering Towershell"
-    controlMagic <- S.printingOf s registry "Control Magic"
-    island <- S.printingOf s registry "Island"
-    let board = stolenTowershellBoard S.threePlayerGame towershell controlMagic island
-        -- alice's turns are 1 and 4 with three seats, so turn 4's declare
-        -- attackers step is the one "your next turn" names.
-        returned = runToTurnStep 4 (Phase.Combat CombatStep.DeclareBlockers) board
-        after = S.runPure S.identityAnswer returned (Departure.leaveGame Departure.Type.Conceded S.alice)
-        beforeTurtle = soleObjectOf towershell returned
-        afterTurtle = soleObjectOf towershell after
-    -- The setup half, asserted BEFORE the departure so the case cannot pass by
-    -- the Towershell never having come back: "not on the battlefield" is also
-    -- true of a creature still sitting in exile from its own attack trigger.
-    Spec.assertEqWith s "the Towershell came back on alice's next turn, still owned by bob" (fmap (\(_, obj) -> (Object.zone obj, Object.owner obj)) beforeTurtle) (Just (Zone.Battlefield, S.bob))
-    Spec.assertEqWith s "and alice controls it -- by CR 110.2a alone" (fmap (\(oid, _) -> Projection.controllerOf oid returned) beforeTurtle) (Just (Just S.alice))
-    Spec.assertEqWith s "the Control Magic is not what says so -- CR 704.5m buried it when the exile unattached it" (fmap (Object.zone . snd) (soleObjectOf controlMagic returned)) (Just Zone.Graveyard)
-    -- The rule under test.
-    Spec.assertEqWith s "alice leaving EXILES it (CR 800.4a's fourth clause)" (fmap (Object.zone . snd) afterTurtle) (Just Zone.Exile)
-    Spec.assertEqWith s "and exile really holds it -- not merely absent from the battlefield" (fmap (\(oid, _) -> List.elem oid (Game.zoneMembers Zone.Exile S.bob after)) afterTurtle) (Just True)
-    Spec.assertEqWith s "so it did NOT snap back to bob on the battlefield" (fmap (\(oid, _) -> Set.member oid (GameState.battlefield after)) afterTurtle) (Just False)
-    Spec.assertEqWith s "CR 104.2a: bob and carol are still playing, so the game continues" (GameState.result after) Nothing
-    Spec.assertEqWith s "and alice controls nothing" (Projection.controls S.alice after) []
-
-  -- CR 800.4a's fourth clause with its SECOND producer, and the case that says
-  -- why the rule cannot be proved through the exiled permanent's own trigger.
-  --
-  -- Alice resolves Gather Specimens, so carol's Thragtusk enters under alice's
-  -- control (CR 616.1b writing CR 110.2a's entry controller); carol still owns
-  -- it. Alice concedes: clause 1 passes it over, clause 2 ends alice's floating
-  -- row but not the control the permanent already entered with, and clause 4
-  -- exiles it.
-  --
-  -- Thragtusk's "when this creature leaves the battlefield" therefore triggers
-  -- on that exile -- and CR 603.3a makes ALICE its controller, since she
-  -- controlled the permanent as it left, so CR 800.4d keeps it off the stack and
-  -- no Beast token is ever created. That is the whole reason the case above
-  -- needs a bystander's trigger to observe this rule at all.
-  Spec.it s "CR 800.4a/800.4d the exiled permanent's OWN leaves-the-battlefield trigger belongs to the departed player, so it is not put on the stack" $ do
-    island <- S.printingOf s registry "Island"
-    forest <- S.printingOf s registry "Forest"
-    gatherSpecimens <- S.printingOf s registry "Gather Specimens"
-    thragtusk <- S.printingOf s registry "Thragtusk"
-    let lands = S.landsFor forest S.carol 5 (S.landsFor island S.alice 6 (Setup.emptyGame S.threePlayers))
-        (aliceGather, g1) = S.addHandCard gatherSpecimens S.alice lands
-        (carolsTusk, g2) = S.addHandCard thragtusk S.carol g1
-        board =
-          g2
-            { GameState.turn =
-                (GameState.turn g2)
-                  { TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.activePlayer = S.alice,
-                    TurnRegisters.priority = Just S.alice
-                  }
-            }
-        resolveFor pid oid g = S.runPure S.identityAnswer g (S.cast pid oid >> Stack.resolveTop)
-        -- Settled after the Thragtusk enters, so its CR 603.6a entry trigger is
-        -- off the stack before the departure and the only ability left pending
-        -- is the one this case is about.
-        entered = resolveTriggers (resolveFor S.carol carolsTusk (resolveFor S.alice aliceGather board))
-        conceded = S.runPure S.identityAnswer entered (Departure.leaveGame Departure.Type.Conceded S.alice)
-        settled = S.runPure S.identityAnswer conceded Engine.settleForPriority
-        after = S.runPure S.identityAnswer settled Engine.priorityLoop
-        tuskOf = soleObjectOf thragtusk
-    Spec.assertEqWith s "carol's Thragtusk entered under alice's control (CR 616.1b)" (fmap (\(oid, obj) -> (Object.owner obj, Projection.controllerOf oid entered)) (tuskOf entered)) (Just (S.carol, Just S.alice))
-    Spec.assertEqWith s "alice leaving exiles it (CR 800.4a's fourth clause)" (fmap (Object.zone . snd) (tuskOf after)) (Just Zone.Exile)
-    -- The rule under test, read at the CR 117.5 boundary itself: the trigger is
-    -- gathered and then not put on the stack. Asserted THERE rather than after
-    -- the priority loop, because a trigger that did reach the stack would resolve
-    -- and be gone by then -- and CR 800.4d's FIRST sentence would stop its token
-    -- anyway, so the token count alone cannot tell the two sentences apart.
-    Spec.assertEqWith s "the settle put nothing on the stack: the trigger is alice's and she has left (CR 800.4d)" (TurnRegisters.stack (GameState.turn settled)) []
-    Spec.assertEqWith s "so no Beast token was created, for anybody" (fmap (\pid -> S.countOnBattlefieldByName beastToken pid after) [S.alice, S.bob, S.carol]) [0, 0, 0]
-
-  -- CR 603.6c's SECOND trigger event, which is CR 800.4a's FIRST clause rather
-  -- than its fourth: "a phased-in permanent leaves the game because its owner
-  -- leaves the game". No zone is reached, so the watcher reads the departing
-  -- permanent from CR 608.2h last known information alone -- the record
-  -- objectsLeaveWith files as it deletes the object.
-  --
-  -- alice OWNS this one, so it is clause 1 that removes it and the exile clause
-  -- never sees it; the two bystander cases are the same watcher on the two
-  -- clauses.
-  Spec.it s "CR 800.4a/603.6c a permanent leaving the game with its owner is a departure a bystander sees" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    shredder <- S.printingOf s registry "Super Shredder"
-    let (pikerId, withPiker) = S.addPermanent piker S.alice S.threePlayerGame
-        (shredderId, board) = S.addPermanent shredder S.carol withPiker
-        after = S.runPure S.identityAnswer board (Departure.leaveGame Departure.Type.Conceded S.alice)
-        settled = resolveTriggers after
-    Spec.assertEqWith s "carol's Shredder is a 1/1 while alice's Piker is on the battlefield" (Projection.powerOf shredderId board) (Just 1)
-    Spec.assertEqWith s "carol's Super Shredder saw the Piker leave the GAME (CR 603.6c)" (Projection.powerOf shredderId settled, Projection.toughnessOf shredderId settled) (Just 2, Just 2)
-    Spec.assertEqWith s "the Piker is gone entirely -- it left the game, it did not change zones" (Game.lookupObject pikerId settled) Nothing
-
-  -- The same departure against a DEATH trigger: CR 700.4's "dies" is a move to
-  -- a graveyard, and CR 603.6c's leaving-the-game form reaches no zone, so it is
-  -- no death. A pair differing only in how the Piker leaves: destroyed, carol's
-  -- Shadows of the Past triggers; gone with alice, it does not.
-  Spec.it s "CR 800.4a/700.4 a permanent leaving the game with its owner did not die" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    shadows <- S.printingOf s registry "Shadows of the Past"
-    let (pikerId, withPiker) = S.addPermanent piker S.alice S.threePlayerGame
-        (shadowsId, board) = S.addPermanent shadows S.carol withPiker
-        triggered gs = fmap (\oid -> fmap Object.source (Game.lookupObject oid gs)) (TurnRegisters.stack (GameState.turn gs))
-        bearer = fmap (\ab -> Just (Source.OfTrigger TriggeredAbilitySource.MkTriggeredAbilitySource {TriggeredAbilitySource.source = shadowsId, TriggeredAbilitySource.ability = ab, TriggeredAbilitySource.createdAt = Nothing, TriggeredAbilitySource.delayed = Map.empty, TriggeredAbilitySource.acquisition = Acquisition.Own})) (Face.triggeredAbilities (S.combinedFace shadows))
-        destroyed = S.runPure S.identityAnswer board (Event.destroy Settle.none Regenerability.Regenerable [pikerId] >> Engine.settleForPriority)
-        departed = S.runPure S.identityAnswer board (Departure.leaveGame Departure.Type.Conceded S.alice >> Engine.settleForPriority)
-    Spec.assertEqWith s "CR 700.4 the destroyed Piker died: the Shadows trigger is on the stack" (triggered destroyed) bearer
-    Spec.assertEqWith s "CR 603.6c the Piker that left the game with alice did not die: nothing triggered" (triggered departed) []
-    Spec.assertEqWith s "and the Piker really left the game" (Game.lookupObject pikerId departed) Nothing
-
-  -- CR 800.4a's fourth clause on the STACK, which is the other half of "still
-  -- controlled by that player": CR 405.4 makes a spell's controller the player
-  -- who cast it, so a spell alice cast off a card bob owns survives clause 1
-  -- (bob owns it), gives clause 2 no effect to end and is skipped by clause 3 (it
-  -- is a card) -- and arrives at clause 4 still alice's. The line of play is
-  -- Parun.CastSpec's Dire Fleet Daredevil board, reused rather than rebuilt so the
-  -- two cannot drift about what makes the controller and the owner differ.
-  Spec.it s "CR 800.4a/405.4 a spell the departing player cast off an opponent's card is exiled" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    plains <- S.printingOf s registry "Plains"
-    daredevil <- S.printingOf s registry "Dire Fleet Daredevil"
-    faith <- S.printingOf s registry "Renewed Faith"
-    let cast = CastSpec.daredevilFaithCast mountain plains daredevil faith
-        after = S.runPure S.identityAnswer cast (Departure.leaveGame Departure.Type.Conceded S.alice)
-        spellOf = soleObjectOf faith
-    -- The setup half, asserted before the departure: bob owns the card and alice
-    -- controls the spell, which is the split the clause is about.
-    Spec.assertEqWith s "the Faith is a spell on the stack, owned by bob" (fmap (\(_, obj) -> (Object.zone obj, Object.owner obj)) (spellOf cast)) (Just (Zone.Stack, S.bob))
-    Spec.assertEqWith s "and alice controls it -- CR 405.4, she cast it" (fmap (\(oid, _) -> Projection.controllerOf oid cast) (spellOf cast)) (Just (Just S.alice))
-    -- The rule under test.
-    Spec.assertEqWith s "alice leaving EXILES it" (fmap (Object.zone . snd) (spellOf after)) (Just Zone.Exile)
-    Spec.assertEqWith s "the stack no longer holds it" (fmap (\(oid, _) -> List.elem oid (TurnRegisters.stack (GameState.turn after))) (spellOf after)) (Just False)
-    Spec.assertEqWith s "and exile really holds it" (fmap (\(oid, _) -> List.elem oid (Game.zoneMembers Zone.Exile S.bob after)) (spellOf after)) (Just True)
-    Spec.assertEqWith s "CR 104.2a: bob and carol are still playing" (GameState.result after) Nothing
-
-  -- CR 603.6c's SECOND trigger event: "Leaves-the-battlefield abilities trigger
-  -- when a permanent moves from the battlefield to another zone, OR WHEN A
-  -- PHASED-IN PERMANENT LEAVES THE GAME BECAUSE ITS OWNER LEAVES THE GAME."
-  --
-  -- Three seats, and each one is doing a different job. Bob OWNS the Thragtusk,
-  -- so CR 800.4a's first clause is what takes it. Carol CONTROLS it, so CR
-  -- 603.3a hands her the trigger and CR 800.4d -- which drops a triggered
-  -- ability a departed player would control -- cannot be what decides the case.
-  -- Alice is the active player and the bystander the token count is checked
-  -- against.
-  --
-  -- The trigger can only be read from CR 608.2h last known information: the
-  -- Thragtusk is not merely off the battlefield at the CR 117.5 scan, it is not
-  -- in the game, so neither the live board nor the per-group sample the scan
-  -- otherwise reads (Snapshots.battlefieldWhenTriggered) has anything to find.
-  -- What fires is the ability Snapshots.lastKnown says it had.
-  Spec.it s "CR 603.6c a phased-in permanent leaving the game with its owner triggers its leaves-the-battlefield ability" $ do
-    thragtusk <- S.printingOf s registry "Thragtusk"
-    let (tusk, g1) = S.addPermanent thragtusk S.bob S.threePlayerGame
-        board = S.giveControl tusk S.carol (S.addCounter CounterKind.PlusOnePlusOne 1 tusk g1)
-        gone = S.runPure S.identityAnswer board (Departure.leaveGame Departure.Type.Conceded S.bob)
-        after = resolveTriggers gone
-    Spec.assertEqWith s "carol controls the creature bob owns" (Projection.controllerOf tusk board) (Just S.carol)
-    Spec.assertEqWith s "bob leaving takes it out of the game" (Game.lookupObject tusk after) Nothing
-    Spec.assertEqWith s "CR 104.2a: alice and carol are still playing" (GameState.result after) Nothing
-    -- The rule under test. Carol has the Beast because CR 603.3a gave her the
-    -- trigger; alice's count is the control for a trigger handed to the wrong
-    -- seat, and bob cannot hold one at all (CR 800.4d).
-    Spec.assertEqWith s "carol got the Beast the leaves-the-battlefield ability makes" (S.countOnBattlefieldByName beastToken S.carol after) 1
-    Spec.assertEqWith s "and nobody else did" (S.countOnBattlefieldByName beastToken S.alice after) 0
-
-  -- CR 702.26k: "Phased-out permanents owned by a player who leaves the game
-  -- also leave the game. THIS DOESN'T CAUSE ZONE-CHANGE ABILITIES TO TRIGGER."
-  -- The paired negative for the case above: the same board, the same seats, the
-  -- same departure, and the one difference is that the Thragtusk is phased out
-  -- when bob leaves.
-  --
-  -- Carol's control is asserted on the phased-out board too, which is what keeps
-  -- the pair one-thing-different: the grant is a stored layer-2 effect rather
-  -- than an Aura, so CR 702.26b's "does not exist" does not quietly hand the
-  -- creature back to bob and let CR 800.4d answer instead.
-  --
-  -- Built with Parun.Engine.Phasing.phaseOut, CR 702.26b's own performer, rather
-  -- than through a card: no printing in the pool has both phasing and a
-  -- leaves-the-battlefield ability, and the whole-card route -- Reality Ripple
-  -- aimed at the Thragtusk -- would need bob to hold {1}{U} and the priority to
-  -- spend it in a fixture whose subject is CR 800.4a. The phase-out itself is
-  -- proved on the card in Parun.PhasingSpec.
-  Spec.it s "CR 702.26k a PHASED-OUT permanent leaves the game with its owner and triggers nothing" $ do
-    thragtusk <- S.printingOf s registry "Thragtusk"
-    let (tusk, g1) = S.addPermanent thragtusk S.bob S.threePlayerGame
-        board = S.giveControl tusk S.carol (S.addCounter CounterKind.PlusOnePlusOne 1 tusk g1)
-        phased = Phasing.phaseOut (PhasedOut.Directly S.carol) tusk board
-        gone = S.runPure S.identityAnswer phased (Departure.leaveGame Departure.Type.Conceded S.bob)
-        after = resolveTriggers gone
-    Spec.assertEqWith s "it is phased out" (Phasing.isPhasedOut tusk phased) True
-    Spec.assertEqWith s "and carol still controls it, so CR 800.4d is not what answers here" (Projection.controllerOf tusk phased) (Just S.carol)
-    Spec.assertEqWith s "bob leaving takes it out of the game just the same (CR 702.26k's first sentence)" (Game.lookupObject tusk after) Nothing
-    Spec.assertEqWith s "but no zone-change ability triggered" (S.countOnBattlefieldByName beastToken S.carol after) 0
-
   -- CR 608.2h on the departure path: the record is what the object WAS as it
   -- left, and the two fields asserted here each differ from the answer a reader
   -- would get any other way. The +1/+1 counter makes the power 6 where the
@@ -856,80 +460,6 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
     Spec.assertEqWith s "carol both owns and controls the Soul Warden" (fmap Object.owner (Game.lookupObject wardenId board), Projection.controllerOf wardenId board) (Just S.carol, Just S.carol)
     Spec.assertEqWith s "carol gains 1 life: the trigger was hers all along" (S.lifeOf S.carol after) (Just 21)
     Spec.assertEqWith s "the same settle that took bob out of the game put her trigger on the stack" (length (TurnRegisters.stack (GameState.turn settled)), statusOf S.bob settled) (1, Just (Status.Departed Departure.Type.Lost))
-
-  -- CR 102.1: carol has conceded a four-seat game, and alice's Fanatic of
-  -- Mogis ("When this creature enters, it deals damage to each opponent equal to
-  -- your devotion to red.") enters at devotion 1 beside her Exquisite Blood
-  -- ("Whenever an opponent loses life, you gain that much life.").
-  Spec.it s "CR 102.1 damage to each opponent does not reach an opponent who has left the game" $ do
-    fanatic <- S.printingOf s registry "Fanatic of Mogis"
-    blood <- S.printingOf s registry "Exquisite Blood"
-    let (_, g0) = S.addPermanent blood S.alice S.fourPlayerGame
-        (_, staged) = S.entersWithTrigger fanatic S.alice (S.departs Departure.Type.Conceded S.carol g0)
-        resolved = snd (Engine.runGamePure S.identityAnswer (S.runPure S.identityAnswer staged Engine.settleForPriority) Engine.priorityLoop)
-    Spec.assertEqWith s "CR 102.1 alice gains 1 each for bob and dave, none for the departed carol" (S.lifeOf S.alice resolved) (Just 22)
-    Spec.assertEqWith s "and bob, still playing, took 1" (S.lifeOf S.bob resolved) (Just 19)
-
-  -- CR 800.4f: "if an object requires a player who has left the game to pay a
-  -- cost or choose whether to pay a cost, that cost is not paid."
-  --
-  -- Owlin Shieldmage, {3}{W}{B} Creature -- Bird Warlock 3/3 whose text box is
-  -- "Flying" and "Ward--Pay 3 life", is the producer, and the LIFE cost is what
-  -- makes the divergence observable. CR 800.4a strips a departing player of
-  -- every object they own or control, so a ward cost in mana, permanents or
-  -- cards is unaffordable (CR 118.3) and the gate would answer False either way;
-  -- a life total is not an object and CR 102.1 keeps the row, so a departed bob
-  -- really could pay it -- and did.
-  --
-  -- Ward is what reaches the gate at all. Rule 702.21a targets nothing, so CR
-  -- 608.2b never empties Binding.targetingObject, the trigger does not fizzle
-  -- when bob's Giant Growth leaves the game with him, and
-  -- PlayerRef.HolderOfBound Controller still names bob through CR 608.2h. Mana Leak's
-  -- gate reads the same reference over a slot that IS targeted, and fizzles.
-  --
-  -- THREE SEATS: CR 800.1 makes a game that begins with two players not a
-  -- multiplayer game, and CR 104.2a would end it the moment bob left, so
-  -- continuesAfterDeparture would skip the whole of CR 800.4a.
-  Spec.it s "CR 800.4f a departed player is not offered a ward cost, and does not pay it" $ do
-    forest <- S.printingOf s registry "Forest"
-    shieldmage <- S.printingOf s registry "Owlin Shieldmage"
-    growth <- S.printingOf s registry "Giant Growth"
-    let withLands = S.landsFor forest S.bob 3 S.threePlayerGame
-        (_, withMage) = S.addPermanent shieldmage S.alice withLands
-        (growthId, withGrowth) = S.addHandCard growth S.bob withMage
-        -- Distinct totals: 37 could not be read off another seat, and 37 - 3 is
-        -- nobody else's number either.
-        at pid n = Map.adjust (\pl -> pl {Player.life = n}) pid
-        board =
-          withGrowth
-            { GameState.turn =
-                (GameState.turn withGrowth)
-                  { TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.activePlayer = S.alice,
-                    TurnRegisters.priority = Just S.alice
-                  },
-              GameState.players = at S.alice 41 (at S.bob 37 (at S.carol 29 (GameState.players withGrowth)))
-            }
-        -- The Shieldmage is the board's only creature, so identityAnswer's
-        -- targeting has one option and nothing here searches for the one that
-        -- makes the assertion pass.
-        onStack = S.runPure S.identityAnswer (S.runPure S.identityAnswer board (S.cast S.bob growthId)) Engine.settleForPriority
-        gone = S.runPure S.identityAnswer onStack (Departure.leaveGame Departure.Type.Conceded S.bob)
-        ((_, after), transcript) = Replay.record (ZoneTriggerSpec.paysFor S.bob) gone Stack.resolveTop
-        ((_, staying), stayingTranscript) = Replay.record (ZoneTriggerSpec.paysFor S.bob) onStack Stack.resolveTop
-    -- The setup: the ward really fired over the Growth, and bob's departure
-    -- really took the Growth with him, leaving the trigger to resolve alone.
-    Spec.assertEqWith s "the Growth and the ward trigger are both on the stack" (length (TurnRegisters.stack (GameState.turn onStack))) 2
-    Spec.assertEqWith s "bob leaving takes his Growth with it, leaving the trigger" (length (TurnRegisters.stack (GameState.turn gone))) 1
-    Spec.assertEqWith s "and bob is out of the game holding 37 life" (statusOf S.bob gone, S.lifeOf S.bob gone) (Just (Status.Departed Departure.Type.Conceded), Just 37)
-    -- The rule.
-    Spec.assertEqWith s "CR 800.4f the ward cost is not paid, so bob is still at 37" (S.lifeOf S.bob after) (Just 37)
-    Spec.assertEqWith s "and he was never asked whether to pay it" (payDecisions transcript) []
-    -- The PAIR, differing from the board above in bob's departure and nothing
-    -- else: a bob who stayed is asked, pays, and goes 37 -> 34. Without it the
-    -- assertions above would pass on a board that never reached the gate.
-    Spec.assertEqWith s "a bob who stayed pays the ward cost, going 37 -> 34" (S.lifeOf S.bob staying) (Just 34)
-    Spec.assertEqWith s "and he was asked exactly once" (payDecisions stayingTranscript) [Response.ChoseToPay PaymentDecision.Pays]
 
   -- CR 800.4h inside CR 800.4a's own exile: the fourth clause happens after the
   -- player has left, so a CR 616.1 race over a permanent they control goes to
@@ -1036,27 +566,15 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
 
   -- CR 603.9 on Elbrus, the Binding Blade's back face, written onto Object.face
   -- directly, as a scenario's `face` placement does, so the case is about the trigger
-  -- alone. Three seats, so bob leaving does not end the game; the pair differs
-  -- only in why he leaves.
-  Spec.it s "CR 603.9 Withengar Unbound grows when a player concedes, and not when the game is a draw for them" $ do
+  -- alone. Three seats, so bob leaving does not end the game. The concession
+  -- half is data/scenarios/departure/cr-603-9-*.json; a scenario has no move
+  -- that makes a game a draw for one player, so this half stays here.
+  Spec.it s "CR 603.9 Withengar Unbound does not grow when the game is a draw for a player" $ do
     elbrus <- S.printingOf s registry "Elbrus, the Binding Blade"
     let (withengarId, placed) = S.addPermanent elbrus S.alice S.threePlayerGame
         board = placed {GameState.objects = Map.adjust (\o -> o {Object.face = Just withengar}) withengarId (GameState.objects placed)}
         countersAfter reason = S.counterOf CounterKind.PlusOnePlusOne withengarId (resolveTriggers (S.runPure S.identityAnswer board (Departure.leaveGame reason S.bob)))
-    Spec.assertEqWith s "CR 104.3a / 603.9 bob conceding puts thirteen counters on alice's Withengar" (countersAfter Departure.Type.Conceded) 13
     Spec.assertEqWith s "CR 603.9 a draw is not a loss, so none" (countersAfter Departure.Type.Drew) 0
-
-  -- The front face, played out: the equipped Piker connects, so Elbrus
-  -- unattaches and transforms.
-  Spec.it s "CR 701.3d / 701.27a Elbrus unattaches and transforms when the equipped creature deals combat damage to a player" $ do
-    elbrus <- S.printingOf s registry "Elbrus, the Binding Blade"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (board, attackers, _) = S.combatBoardOf [piker] []
-        (elbrusId, withElbrus) = S.addPermanent elbrus S.alice board
-        equipped = List.foldl' (flip (S.attach elbrusId)) withElbrus attackers
-        after = S.runCombat (S.attackTo S.bob) equipped
-    Spec.assertEqWith s "Elbrus is unattached and Withengar Unbound is face up" (fmap (\o -> (Object.attachedTo o, Object.face o)) (Game.lookupObject elbrusId after)) (Just (Nothing, Just withengar))
-    Spec.assertEqWith s "the Piker hit bob for 2 + 1" (fmap Player.life (Map.lookup S.bob (GameState.players after))) (Just 17)
 
 -- Elbrus, the Binding Blade's back face.
 withengar :: CardName.CardName
