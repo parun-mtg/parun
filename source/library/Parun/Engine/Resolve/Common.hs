@@ -1491,7 +1491,7 @@ recipientSeat gs recipient = case recipient of
 -- than a performance -- the whole sweep goes to Event.sacrificeAll as one CR
 -- 608.2f batch, so this names each member's sacrificing player and performs
 -- nothing. The rule's second sentence -- "a player can't sacrifice ... something
--- that's a permanent they don't control" -- is what makes the two arms observably
+-- that's a permanent they don't control" -- is what makes the arms observably
 -- different rather than two spellings of one thing.
 --
 -- EffectController names this effect's controller and lets the funnel REFUSE,
@@ -1507,10 +1507,15 @@ recipientSeat gs recipient = case recipient of
 -- the board the BATCH was swept from, which is the same board the funnel judges
 -- its two refusals against (CR 608.2f). Nothing to pair for an object that is
 -- gone or has no controller (CR 400.7), which is also how the funnel answers.
+--
+-- PermanentOwner names the permanent's owner (CR 108.3), Animate Spell's
+-- "enchanted card's owner sacrifices it", and lets the funnel refuse as
+-- EffectController does where the owner does not control it.
 sacrificerFor :: Sacrificer.Sacrificer -> PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Maybe (PlayerId.PlayerId, ObjectId.ObjectId)
 sacrificerFor sacrificer controller gs oid = case sacrificer of
   Sacrificer.EffectController -> Just (controller, oid)
   Sacrificer.PermanentController -> fmap (\pid -> (pid, oid)) (Projection.controllerOf oid gs)
+  Sacrificer.PermanentOwner -> fmap (\obj -> (Object.owner obj, oid)) (Game.lookupObject oid gs)
 
 -- slotGroup's singular: the ONE object bound at a slot, read live off the
 -- resolving object rather than out of `chosen`, which is a PROJECTION -- CR

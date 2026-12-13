@@ -39,6 +39,7 @@ codec abilityCodec = Fields.object $ do
   flipped <- Fields.defaulted "flipped" (EntryRiders.flipped EntryRiders.defaultValue) Common.boolean EntryRiders.flipped
   noted <- Fields.defaulted "noted" (EntryRiders.noted EntryRiders.defaultValue) Common.boolean EntryRiders.noted
   characteristics <- Fields.defaulted "characteristics" (EntryRiders.characteristics EntryRiders.defaultValue) (Common.seq (Modification.codec abilityCodec)) EntryRiders.characteristics
+  admitsInstantOrSorcery <- Fields.defaulted "admitsInstantOrSorcery" (EntryRiders.admitsInstantOrSorcery EntryRiders.defaultValue) Common.boolean EntryRiders.admitsInstantOrSorcery
   pure
     EntryRiders.MkEntryRiders
       { EntryRiders.tapped = tapped,
@@ -52,7 +53,8 @@ codec abilityCodec = Fields.object $ do
         EntryRiders.faceDown = faceDown,
         EntryRiders.flipped = flipped,
         EntryRiders.noted = noted,
-        EntryRiders.characteristics = characteristics
+        EntryRiders.characteristics = characteristics,
+        EntryRiders.admitsInstantOrSorcery = admitsInstantOrSorcery
       }
 
 -- | One kind, the entrant it is conditioned on, and its count: WithCounters'
