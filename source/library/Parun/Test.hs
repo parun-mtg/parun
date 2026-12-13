@@ -110,7 +110,6 @@ import qualified Parun.FaceDownSpec
 import qualified Parun.FilterPositionLintSpec
 import qualified Parun.FilterSpec
 import qualified Parun.FlipSpec
-import qualified Parun.ForageSpec
 import qualified Parun.FragmentedSpec
 import qualified Parun.GameSpec
 import qualified Parun.GoadSpec
@@ -139,7 +138,6 @@ import qualified Parun.JsonSchema.PatternSpec
 import qualified Parun.JsonSchema.SchemaSpec
 import qualified Parun.JsonSchema.ValidateSpec
 import qualified Parun.KeywordTriggerSpec
-import qualified Parun.LearnSpec
 import qualified Parun.LeavesTriggerSpec
 import qualified Parun.LedgerSpec
 import qualified Parun.LegalitySpec
@@ -405,7 +403,6 @@ spec s dataRoot reference corpus = do
   Parun.FilterPositionLintSpec.spec s registry corpus pool
   Parun.FilterSpec.spec s
   Parun.FlipSpec.spec s registry
-  Parun.ForageSpec.spec s registry
   Parun.FragmentedSpec.spec s registry
   Parun.GameSpec.spec s registry
   Parun.GoadSpec.spec s registry
@@ -434,7 +431,6 @@ spec s dataRoot reference corpus = do
   Parun.JsonSchema.SchemaSpec.spec s
   Parun.JsonSchema.ValidateSpec.spec s
   Parun.KeywordTriggerSpec.spec s registry
-  Parun.LearnSpec.spec s registry
   Parun.LeavesTriggerSpec.spec s registry
   Parun.LedgerSpec.spec s registry
   Parun.LibraryOrderSpec.spec s registry
