@@ -4,8 +4,8 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Replacement over damage prevention (CR 615) and the prevention
--- shields' referents (CR 609.7): step skipping, the shield cards from Mending
--- Hands to Test of Faith, and their text-changed forms. Split out of
+-- shields' referents (CR 609.7): what no scenario under data/scenarios/prevention/
+-- can express. Split out of
 -- Parun.ReplacementSpec, which keeps the machinery.
 module Parun.PreventionSpec where
 
@@ -35,7 +35,6 @@ import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.ActiveReplacement as ActiveReplacement
-import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Combat as Combat.Type
@@ -75,7 +74,6 @@ import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SourceChoices as SourceChoices
-import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -133,18 +131,6 @@ aimObject oid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToObject oid))) sets
   _ -> S.identityAnswer p
 
--- What each COUNTDOWN shield on the board has left (CR 615.7), read off the
--- floating rows themselves. An empty list is a shield spent to 0 and dropped,
--- which is why the count of rows would not say the same thing; a Fog-shaped or
--- counter-backed prevention does not appear here at all, having no amount on its
--- row to report.
-shieldsLeft :: GameState.GameState -> [Natural.Natural]
-shieldsLeft gs =
-  let remaining re = case re of
-        ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.PreventNext n) _ _) -> Just n
-        _ -> Nothing
-   in Maybe.mapMaybe (remaining . ActiveReplacement.effect) (StoredEffects.replacements (GameState.stored gs))
-
 -- The damage CR 615.5's rider dealt to `pid`, ONE ENTRY PER EVENT rather than
 -- summed. What tells CR 615.13's one application apart from one application per
 -- recipient: both throw the same total back, and only the number of events
@@ -181,33 +167,6 @@ wasAskedToAllocateDamage =
         _ -> False
    in any isAllocation
 
-countersOn :: CounterKind.CounterKind Keyword.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Natural.Natural
-countersOn kind oid gs =
-  maybe 0 (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject oid gs)
-
-castAndResolve :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
-castAndResolve answer gs spellId =
-  S.runPure answer gs (S.cast S.alice spellId >> Stack.resolveTop)
-
--- alice controls `n` untapped Islands in a main phase with priority, holding one
--- card of each printing in `hand`. Returns the state and the hand ids in order --
--- unlike S.handOne, which replaces the whole hand.
-blueBoard :: Printing.Printing -> Int -> [Printing.Printing] -> (GameState.GameState, [ObjectId.ObjectId])
-blueBoard island n hand =
-  let base = S.landsInPlay island n
-      addOne (ids, g) p = let (oid, g1) = S.addHandCard p S.alice g in (ids <> [oid], g1)
-      (held, gs) = List.foldl' addOne ([], base) hand
-   in ( gs
-          { GameState.turn =
-              (GameState.turn gs)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          },
-        held
-      )
-
 -- The newest battlefield object whose printed card has this name.
 newestNamed :: CardName.CardName -> GameState.GameState -> Maybe ObjectId.ObjectId
 newestNamed wanted gs =
@@ -242,72 +201,6 @@ aimPlayer pid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToPlayer pid))) sets
   _ -> S.identityAnswer p
 
--- Fatigue {1}{U} Sorcery: "Target player skips their next draw step."
---
--- The three things Eon Hub above does not do, and this card does:
---
---   1. The skip is created by an EFFECT. Nothing on the battlefield carries it --
---      Fatigue is in a graveyard by the time the skip matters -- so it lives in
---      StoredEffects.replacements, the floating store CR 614.3 describes as lasting
---      "until they're used up".
---   2. It is scoped to ONE player (PhasePattern.whosePhase), where Eon Hub's
---      "players skip their upkeep steps" is symmetric.
---   3. CR 614.10a: it is CONSUMED after one occurrence, and two of them
---      ACCUMULATE rather than coalescing -- "if two effects each cause a player
---      to skip their next occurrence, that player must skip the next two".
---
--- The observables are the same pair the Eon Hub cases use, read together so a
--- skipped step cannot be confused with a step that happened and drew nothing:
--- the CR 603.2b StepBegan record (CR 614.6, "if an event is replaced, it never
--- happens"), and alice's library, which a real draw step empties by one.
-fatigueSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-fatigueSpec s registry = Spec.describe s "Fatigue" $ do
-  let drawStep = Phase.Beginning BeginningStep.DrawStep
-      -- alice's turn, positioned at her draw step with the precombat main phase
-      -- scheduled after it. Not an empty schedule: that hands the turn off, which
-      -- would clear the event log these cases count and move the active player.
-      --
-      -- CR 103.8a's first-turn skip is the rules' (Engine.skipsDraw), not a
-      -- replacement effect, and it would skip the control case's draw step;
-      -- turn 2 puts it out of the way, which is also what makes this the SECOND
-      -- turn's draw step -- exactly the "next" one Fatigue named.
-      atDraw gs =
-        gs
-          { GameState.turn =
-              (GameState.turn gs)
-                { TurnRegisters.phase = drawStep,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.remaining = Seq.singleton Phase.PrecombatMain,
-                  TurnRegisters.turnNumber = 2
-                }
-          }
-      -- One draw step. Applied repeatedly, each call is alice's NEXT draw step:
-      -- the store under test is not turn-scoped (Expiry.Never, and no sweep ends
-      -- it -- every Parun.Engine.Expiry sweep keeps a Never), so what a real
-      -- intervening turn would contribute is a longer log, not a different
-      -- answer.
-      runDraw gs = snd (Engine.runGamePure S.identityAnswer (atDraw gs) Engine.runStep)
-      begun gs = length (filter (== GameEvent.StepBegan (StepBegan.MkStepBegan drawStep S.alice)) (S.eventsOf gs))
-      libraryOf pid gs = length (Game.zoneMembers Zone.Library pid gs)
-      -- alice: two Islands per Fatigue to cast, a stocked library to draw from,
-      -- and `n` Fatigues in hand. Only alice's draw step is ever run below, so
-      -- only her library needs stocking.
-      board island piker fatigue n =
-        let (base, held) = blueBoard island (2 * n) (replicate n fatigue)
-            stocked = List.foldl' (\g _ -> snd (S.addLibraryCard piker S.alice g)) base [1 .. (5 :: Int)]
-         in (stocked, held)
-  -- The control: the same board with the spell never cast. Without it
-  -- alice's draw step begins and draws, which is what every case below is
-  -- measured against.
-  Spec.it s "CR 500.6 without a skip alice's draw step begins and draws" $ do
-    island <- S.printingOf s registry "Island"
-    piker <- S.printingOf s registry "Goblin Piker"
-    fatigue <- S.printingOf s registry "Fatigue"
-    let (gs, _) = board island piker fatigue 1
-        after = runDraw gs
-    Spec.assertEqWith s "the draw step began" (begun after) 1
-    Spec.assertEqWith s "and took a card off the library" (libraryOf S.alice after) 4
-
 -- Run whole steps until `done` holds of the board, the game ends, or the bound
 -- runs out. The bound is three turns' worth of steps, so a skip that dropped
 -- more of the schedule than it should still terminates and fails an assertion
@@ -324,114 +217,6 @@ runUntil done answer gs0 =
 -- of the next turn.
 nextTurn :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
 nextTurn answer gs = runUntil ((/= TurnRegisters.turnNumber (GameState.turn gs)) . (TurnRegisters.turnNumber . GameState.turn)) answer gs
-
--- CR 615.7's prevention shield, whose plainest producer in data/cards/ is Mending
--- Hands ({W} Instant: "Prevent the next 4 damage that would be dealt to any
--- target this turn") -- the same countdown shield as Healing Grace below, minus
--- CR 609.7a's chosen source.
---
--- Three properties, and they are the three halves of the rule: the shield is
--- spent in DAMAGE rather than in events ("such effects count only the amount of
--- damage; the number of events or sources dealing it doesn't matter"), it is
--- scoped to the recipient it shields, and where two simultaneous sources contend
--- for it the shielded side chooses which damage it prevents rather than the
--- engine.
---
--- The group's last case is not about CR 615.7 at all: this card is the pool's
--- floating replacement that grants nobody CONTROL, which is what makes it the
--- discriminating twin for CR 800.4a's second clause
--- (Departure.givesControlOnEntryTo). It says why it is here.
---
--- The DAMAGE BATCHES below are hand-built and the SPELL is not: casting Mending
--- Hands for real is what proves the card, and reaching a real combat-damage batch
--- of two attackers with different powers would mean driving a whole combat phase
--- to produce a fixture these assertions read straight off.
-mendingHandsSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-mendingHandsSpec s registry = Spec.describe s "Mending Hands (CR 615.7)" $ do
-  let -- One noncombat damage event, from `src`, at `n`.
-      hit src recipient n =
-        DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat False
-      amounts gs = fmap DamageEvent.amount (S.damageEventsOf gs)
-      -- Order a contested batch by preferring the event from `src`, by SOURCE id
-      -- rather than by position, so the assertion does not depend on the order
-      -- the batch was gathered in.
-      -- Take 2 off every event the shield is offered. Pinned by shape rather
-      -- than searched for, so a mutation cannot be repaired into an answer that
-      -- happens to be legal.
-      twoEach :: Prompt.Prompt r -> r
-      twoEach p = case p of
-        Prompt.AllocateDamage _ _ events _ -> fmap (const 2) events
-        _ -> S.identityAnswer p
-  -- CR 615.7's arithmetic, one event at a time: the shield takes what it can of
-  -- each event and reduces by exactly that much. Three 3-damage events against a
-  -- shield of 4 -- so the first is prevented whole, the second only partly, and
-  -- the third not at all.
-  Spec.it s "CR 615.7 the shield counts DAMAGE, not events: 4 covers one 3 and part of the next" $ do
-    plains <- S.printingOf s registry "Plains"
-    pikerPrinting <- S.printingOf s registry "Goblin Piker"
-    mendingHands <- S.printingOf s registry "Mending Hands"
-    let base = S.landsInPlay plains 1
-        (victim, g1) = S.addPermanent pikerPrinting S.alice base
-        (attacker, g2) = S.addPermanent pikerPrinting S.bob g1
-        (g3, spellId) = S.handOne mendingHands g2
-        shielded = castAndResolve (aimCreature victim) g3 spellId
-        strike g = S.runPure S.identityAnswer g (Damage.applyDamage Settle.none [hit attacker (Recipient.ToCreature victim) 3])
-        once = strike shielded
-        twice = strike once
-        thrice = strike twice
-    Spec.assertEqWith s "setup: the shield is a floating replacement" (length (StoredEffects.replacements (GameState.stored shielded))) 1
-    -- CR 615.6: a fully prevented event never happens, so nothing is marked and
-    -- nothing is recorded.
-    Spec.assertEqWith s "the first 3 is prevented whole" (S.damageOf victim once) (Just 0)
-    Spec.assertEqWith s "and no damage event happened at all" (amounts once) []
-    Spec.assertEqWith s "the shield is still there, holding 1" (length (StoredEffects.replacements (GameState.stored once))) 1
-    -- The partial case, which is what makes this a shield rather than a Fog: 1
-    -- of the second 3 is prevented and the other 2 are dealt.
-    Spec.assertEqWith s "1 of the second 3 is prevented, 2 are dealt" (S.damageOf victim twice) (Just 2)
-    Spec.assertEqWith s "and the surviving event carries the reduced amount" (amounts twice) [2]
-    -- CR 615.7: "once the shield has been reduced to 0, any remaining damage is
-    -- dealt normally."
-    Spec.assertEqWith s "the spent shield is gone" (StoredEffects.replacements (GameState.stored twice)) []
-    Spec.assertEqWith s "so the third 3 lands in full" (S.damageOf victim thrice) (Just 5)
-  -- CR 615.7's "shielded permanent": a shield names ONE recipient, so a second
-  -- creature is not covered by it and does not spend it. The discriminating twin
-  -- of the case above -- a shield that ignored DamagePattern.whichRecipient,
-  -- which is what every damage pattern in the pool did before this card, would
-  -- prevent this damage and be spent doing it.
-  Spec.it s "CR 615.7 a shield covers the recipient it names and no other" $ do
-    plains <- S.printingOf s registry "Plains"
-    pikerPrinting <- S.printingOf s registry "Goblin Piker"
-    mendingHands <- S.printingOf s registry "Mending Hands"
-    let base = S.landsInPlay plains 1
-        (shieldedOne, g1) = S.addPermanent pikerPrinting S.alice base
-        (bystander, g2) = S.addPermanent pikerPrinting S.alice g1
-        (attacker, g3) = S.addPermanent pikerPrinting S.bob g2
-        (g4, spellId) = S.handOne mendingHands g3
-        shielded = castAndResolve (aimCreature shieldedOne) g4 spellId
-        after = S.runPure S.identityAnswer shielded (Damage.applyDamage Settle.none [hit attacker (Recipient.ToCreature bystander) 3])
-    Spec.assertEqWith s "the unshielded creature takes all of it" (S.damageOf bystander after) (Just 3)
-    Spec.assertEqWith s "and the shield was not spent on damage it does not cover" (length (StoredEffects.replacements (GameState.stored after))) 1
-  -- CR 615.7 by the POINT rather than by the event: "each 1 damage that would be
-  -- dealt to the shielded permanent or player is prevented", so the shielded
-  -- side may split the shield across the batch and not merely rank it. The same
-  -- board as the case above, divided 2 and 2: both events survive, at 3 and at
-  -- 1, which no ranking of a 5 and a 3 against a shield of 4 can produce -- the
-  -- orders reach [1,3] and [4] and nothing else.
-  Spec.it s "CR 615.7 bob splits the shield between the two events, which no order can do" $ do
-    plains <- S.printingOf s registry "Plains"
-    pikerPrinting <- S.printingOf s registry "Goblin Piker"
-    mendingHands <- S.printingOf s registry "Mending Hands"
-    let base = S.landsInPlay plains 1
-        (big, g1) = S.addPermanent pikerPrinting S.alice base
-        (small, g2) = S.addPermanent pikerPrinting S.alice g1
-        (g3, spellId) = S.handOne mendingHands g2
-        shielded = castAndResolve (aimPlayer S.bob) g3 spellId
-        batch = [hit big (Recipient.ToPlayer S.bob) 5, hit small (Recipient.ToPlayer S.bob) 3]
-        halved = settleDamage twoEach shielded batch
-    -- THE gameplay assertion: both events happened, each cut by 2.
-    Spec.assertEqWith s "2 off each: a 3 and a 1 are dealt" (amounts halved) [3, 1]
-    Spec.assertEqWith s "and the shield still prevented exactly 4" (S.lifeOf S.bob halved) (Just 16)
-    Spec.assertEqWith s "and it is spent" (StoredEffects.replacements (GameState.stored halved)) []
 
 -- Which sources CR 609.7a's prompt was answered with, in order. The proxy half
 -- of the group below: it says a choice was MADE, where the damage assertions say
@@ -553,114 +338,65 @@ auriokReplicaSpec s registry = Spec.describe s "Auriok Replica (CR 609.7a)" $ do
 -- CR 611.2c's LIVE recipient set on the UNBOUNDED shield, whose producer is Pack
 -- Leader ({1}{W} Creature -- Dog, 2/2: "Other Dogs you control get +1/+1.
 -- Whenever this creature attacks, prevent all combat damage that would be dealt
--- this turn to Dogs you control.").
+-- this turn to Dogs you control."). The shield DESCRIBES its recipients, so a Dog
+-- that comes under alice's control after it resolved is covered too.
 --
--- The shield DESCRIBES its recipients rather than naming them, and that is the
--- whole point of the card here: a prevention effect modifies no characteristic
--- and no controller, so CR 611.2c leaves its set live and the description is
--- re-asked at each damage event. Spelling the same clause as a ref over "each Dog
--- you control" would sweep the set as the trigger resolved -- weaker than printed
--- in one direction and stricter in the other -- which is what the third case
--- below tells apart.
---
--- Two seats is enough: the card says "you control" and names no opponent, so the
--- three-seat trap does not apply. bob's own Dog is what makes "you control" do
--- work, and it is a recipient rather than a role.
+-- Only this half stays here: the scenario
+-- data/scenarios/prevention/cr-611-2c-the-shield-covers-whatever-matches-its-description-when-the-damage-would-happen.json
+-- holds the rest, and cannot express this one, because no Dog can be dealt
+-- combat damage after the declare attackers step it entered in (no check kind
+-- or move puts a Dog into an attack already declared).
 packLeaderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 packLeaderSpec s registry = Spec.describe s "Pack Leader (CR 611.2c)" $ do
-  Spec.it s "CR 611.2c the shield covers whatever matches its description when the damage would happen" $ do
+  Spec.it s "CR 611.2c the Dog that entered after the shield resolved is covered too" $ do
     leader <- S.printingOf s registry "Pack Leader"
     tracker <- S.printingOf s registry "Ainok Tracker"
     piker <- S.printingOf s registry "Goblin Piker"
     kinGuard <- S.printingOf s registry "Fortress Kin-Guard"
     let (gs, mine, theirs) = S.combatBoardOf [leader, tracker, piker] [tracker, piker]
-        -- The declare blockers step, Hanweir Garrison's vantage point: the
-        -- trigger fired at the declaration (CR 508.2b) and resolved in the
-        -- declare attackers step's priority round, so the shield is up and no
-        -- combat damage has been dealt yet.
         atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers) S.aggressiveAnswer gs
-        -- A Dog that comes under alice's control AFTER the shield resolved, which
-        -- is exactly the object CR 611.2c's second sentence admits and a swept
-        -- set could not.
         (latecomer, board) = S.addPermanent kinGuard S.alice atBlockers
         hit src recipient n =
           DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat False
-        -- ONE source for every case, so each pair below differs in the recipient
-        -- alone: the shield says nothing about its source, and a case that
-        -- swapped sources would not be a twin of the one beside it.
         strike src oid n = S.damageOf oid (S.runPure S.identityAnswer board (Damage.applyDamage Settle.none [hit src (Recipient.ToCreature oid) n]))
     case (mine, theirs) of
-      ([leaderId, ourDog, ourPiker], [theirDog, theirPiker]) -> do
-        let strikeFrom = strike theirPiker
-        -- THE gameplay assertion: a recipient the shield only DESCRIBES is
-        -- covered, which is the field this card exists to exercise.
-        Spec.assertEqWith s "the 3 combat damage to a Dog alice controls is prevented whole" (strikeFrom ourDog 3) (Just 0)
-        -- Its twin, differing in the RECIPIENT alone and on the same board: a
-        -- creature of alice's that is not a Dog takes its damage, so the case
-        -- above cannot pass on a shield that covers everything.
-        Spec.assertEqWith s "the 4 to alice's non-Dog Piker is marked in full" (strikeFrom ourPiker 4) (Just 4)
-        -- CR 611.2c's own case: this Dog was not on the battlefield when the
-        -- shield was created, and the shield covers it anyway.
-        Spec.assertEqWith s "CR 611.2c the Dog that entered after the shield resolved is covered too" (strikeFrom latecomer 5) (Just 0)
-        -- The other half of the description -- "you control" -- with the same
-        -- creature type on the other side of the table.
-        Spec.assertEqWith s "bob's own Dog is not covered, the clause saying you control" (strikeFrom theirDog 6) (Just 6)
-        -- The proxies, after the behaviour.
-        Spec.assertEqWith s "setup: the shield is one floating replacement" (length (StoredEffects.replacements (GameState.stored atBlockers))) 1
-        Spec.assertEqWith s "setup: Pack Leader was declared as an attacker" (elem leaderId (S.attackerDeclarationsOf atBlockers)) True
-        Spec.assertEqWith s "setup: the latecomer is on the battlefield and undamaged" (S.damageOf latecomer board) (Just 0)
-      _ -> Spec.assertFailure s "fixture should have three creatures for alice and two for bob"
+      (_ : _, theirPiker : _) ->
+        Spec.assertEqWith s "CR 611.2c the Dog that entered after the shield resolved is covered too" (strike theirPiker latecomer 5) (Just 0)
+      _ -> Spec.assertFailure s "fixture should have attackers for alice and a creature for bob"
 
--- CR 615.5's ADDITIONAL EFFECT, whose producer is Test of Faith ({1}{W} Instant:
--- "Prevent the next 3 damage that would be dealt to target creature this turn.
--- For each 1 damage prevented this way, put a +1/+1 counter on that creature").
---
--- Not a triggered ability, and that is the whole of what these cases
--- discriminate. Test of Faith's 2004-12-01 ruling: "The +1/+1 counters are put
--- onto the creature at the same time the damage is prevented. If a 1/1 creature
--- would be dealt 6 damage, 3 damage is prevented and three +1/+1 counters are
--- put on the creature." Under a triggered reading the counters would wait for
--- the stack and CR 704.5g would have destroyed the creature first.
---
--- Two seats is enough: no relational text is under test -- the rider names the
--- shielded creature, never "an opponent" or "the defending player" -- so the
--- three-seat trap does not apply.
---
--- The COMBAT case really runs the combat steps through Parun.Engine.Engine, which
--- the other groups in this file avoid: the ordering under test is the one
--- between the rider and the step's state-based action check, and only the engine
--- has both.
-testOfFaithSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-testOfFaithSpec s registry = Spec.describe s "Test of Faith (CR 615.5)" $ do
-  let -- Put a board at declare attackers with alice active and bob defending,
-  -- The other funnel: damage dealt by a RESOLVING ability rather than by combat,
-  -- which drains the rider inside Parun.Engine.Resolve instead of inside the
-  -- combat damage step. One ping against a shield of 3 -- so the counter count
-  -- is 1, the amount THIS application prevented, and not the shield's printed 3.
-  Spec.it s "CR 615.5 a shield spent by a resolving ability runs its rider too" $ do
-    plains <- S.printingOf s registry "Plains"
-    pikerPrinting <- S.printingOf s registry "Goblin Piker"
-    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    testOfFaith <- S.printingOf s registry "Test of Faith"
-    let base = S.landsInPlay plains 2
-        (victim, g1) = S.addPermanent pikerPrinting S.alice base
-        (pinger, g2) = S.addPermanent sorcerer S.alice g1
-        (g3, spellId) = S.handOne testOfFaith g2
-        shielded = castAndResolve (aimCreature victim) g3 spellId
-        ping g = S.runPure (aimCreature victim) g (Activate.activateAbility S.alice pinger (theAbility sorcerer) >> Stack.resolveTop)
-        after = ping shielded
-        control = ping g3
-    Spec.assertEqWith s "setup: the shield holds 3" (shieldsLeft shielded) [3]
-    Spec.assertEqWith s "the ping's 1 damage is prevented, so nothing is marked" (S.damageOf victim after) (Just 0)
-    Spec.assertEqWith s "and exactly one counter goes on -- the amount prevented, not the shield" (countersOn CounterKind.PlusOnePlusOne victim after) 1
-    Spec.assertEqWith s "so the 2/1 is a 3/2" (S.powerToughnessOf victim after) (Just (3, 2))
-    Spec.assertEqWith s "with 2 of the shield left (CR 615.7)" (shieldsLeft after) [2]
-    Spec.assertEqWith s "and unshielded the same ping marks 1 and puts no counter on" (S.damageOf victim control, countersOn CounterKind.PlusOnePlusOne victim control) (Just 1, 0)
+-- What each COUNTDOWN shield on the board has left (CR 615.7), read off the
+-- floating rows themselves. An empty list is a shield spent to 0 and dropped,
+-- which is why the count of rows would not say the same thing; a Fog-shaped or
+-- counter-backed prevention does not appear here at all, having no amount on its
+-- row to report.
+shieldsLeft :: GameState.GameState -> [Natural.Natural]
+shieldsLeft gs =
+  let remaining re = case re of
+        ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.PreventNext n) _ _) -> Just n
+        _ -> Nothing
+   in Maybe.mapMaybe (remaining . ActiveReplacement.effect) (StoredEffects.replacements (GameState.stored gs))
 
--- How many UNBOUNDED shields (CR 615.1 / 615.3) are on the board. `shieldsLeft`
--- above is the wrong reader for these: it reports a countdown amount, and this
--- row has none, so it answers the empty list whether the shield is installed or
--- not.
+countersOn :: CounterKind.CounterKind Keyword.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Natural.Natural
+countersOn kind oid gs =
+  maybe 0 (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject oid gs)
+
+castAndResolve :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
+castAndResolve answer gs spellId =
+  S.runPure answer gs (S.cast S.alice spellId >> Stack.resolveTop)
+
+-- Apply one damage batch under a given interpreter. Top-level rather than a
+-- local binding because the answer is rank-2 and GHC will not infer it.
+settleDamage :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> [DamageEvent.DamageEvent] -> GameState.GameState
+settleDamage answer gs batch = S.runPure answer gs (Damage.applyDamage Settle.none batch)
+
+-- Aim every target slot at one creature. Mending Hands' slot is Pool.AnyTarget
+-- (CR 115.4), whose creature members are tagged ToCreature.
+aimCreature :: ObjectId.ObjectId -> Prompt.Prompt r -> r
+aimCreature oid p = case p of
+  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToCreature oid))) sets
+  _ -> S.identityAnswer p
+
+-- How many UNBOUNDED shields (CR 615.1 / 615.3) are on the board.
 preventAllRows :: GameState.GameState -> Int
 preventAllRows gs =
   let isPreventAll re = case re of
@@ -709,38 +445,6 @@ onlyCreature oid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter (== Recipient.ToCreature oid) . snd) sets
   _ -> S.identityAnswer p
 
--- CR 510.2 vs CR 608: a shield that names a KIND. Decorated Griffin ({4}{W}
--- Creature -- Griffin 2/3, flying) prints "{1}{W}: Prevent the next 1 combat
--- damage that would be dealt to you this turn" -- a counted shield (CR 615.7)
--- over a PLAYER, with no CR 615.5 clause, so the kind is the only thing under
--- test. Inkshield below is the same recipient WITH the CR 615.5 clause.
---
--- The discrimination needs both halves and a control each. A group using only
--- combat damage would pass identically on a shield that named no kind at all.
---
--- Numbers all distinct: the ping is 1 and the attack is 5, so alice ends on 19
--- where the kind is respected and 16 where the shield bites, against 20 and 15
--- for the two readings that are wrong.
-decoratedGriffinSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-decoratedGriffinSpec s registry = Spec.describe s "Decorated Griffin (CR 510.2)" $ do
-  Spec.it s "a combat-only shield leaves noncombat damage alone (CR 608)" $ do
-    plains <- S.printingOf s registry "Plains"
-    griffin <- S.printingOf s registry "Decorated Griffin"
-    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
-    let base = S.landsInPlay plains 2
-        (bird, g1) = S.addPermanent griffin S.alice base
-        (pinger, g2) = S.addPermanent sorcerer S.alice g1
-        shielded = S.runPure S.identityAnswer g2 (Activate.activateAbility S.alice bird (theAbility griffin) >> Stack.resolveTop)
-        ping g = S.runPure (aimPlayer S.alice) g (Activate.activateAbility S.alice pinger (theAbility sorcerer) >> Stack.resolveTop)
-        after = ping shielded
-        -- The CONTROL is the same board with the ability never activated, so
-        -- the only difference is the shield.
-        control = ping g2
-    Spec.assertEqWith s "setup: the activation installed a shield of 1" (shieldsLeft shielded) [1]
-    Spec.assertEqWith s "the Sorcerer's noncombat 1 is dealt anyway (CR 608)" (S.lifeOf S.alice after) (Just 19)
-    Spec.assertEqWith s "and the combat-only shield is untouched" (shieldsLeft after) [1]
-    Spec.assertEqWith s "which is what the unshielded board does too" (S.lifeOf S.alice control) (Just 19)
-
 -- CR 307.1: hand a player their own precombat main phase, so a sorcery they hold
 -- is castable. `bobAttacks` above for the combat half.
 inMainPhase :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
@@ -758,23 +462,7 @@ inMainPhase pid gs =
 atLife :: PlayerId.PlayerId -> Integer -> GameState.GameState -> GameState.GameState
 atLife pid n gs = gs {GameState.players = Map.adjust (\p -> p {Player.life = n}) pid (GameState.players gs)}
 
--- Apply one damage batch under a given interpreter. Top-level rather than a
--- local binding because the answer is rank-2 and GHC will not infer it.
-settleDamage :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> [DamageEvent.DamageEvent] -> GameState.GameState
-settleDamage answer gs batch = S.runPure answer gs (Damage.applyDamage Settle.none batch)
-
--- Aim every target slot at one creature. Mending Hands' slot is Pool.AnyTarget
--- (CR 115.4), whose creature members are tagged ToCreature.
-aimCreature :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-aimCreature oid p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToCreature oid))) sets
-  _ -> S.identityAnswer p
-
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
-  fatigueSpec s registry
-  mendingHandsSpec s registry
   auriokReplicaSpec s registry
   packLeaderSpec s registry
-  testOfFaithSpec s registry
-  decoratedGriffinSpec s registry
