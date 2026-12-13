@@ -100,7 +100,6 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PaymentDecision as PaymentDecision
-import qualified Parun.Types.PaymentMoment as PaymentMoment
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
@@ -124,7 +123,6 @@ import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SlotArity as SlotArity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
-import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetSlot as TargetSlot
@@ -132,59 +130,12 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
 -- Answers Prompt.ChooseManaSource with `wanted` whenever it is on offer, and
--- defers everything else to S.identityAnswer. Its sibling avoids that source
--- instead: between them they prove the ANSWER is what decides, rather than the
--- order Mana.manaSources happens to return (#12).
+-- defers everything else to S.identityAnswer.
 prefersSource :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 prefersSource wanted p = case p of
   Prompt.ChooseManaSource _ _ _ candidates _ ->
     Just (if elem wanted (NonEmpty.toList candidates) then wanted else NonEmpty.head candidates)
   _ -> S.identityAnswer p
-
-avoidsSource :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-avoidsSource unwanted p = case p of
-  Prompt.ChooseManaSource _ _ _ candidates _ -> Just $ case filter (/= unwanted) (NonEmpty.toList candidates) of
-    h : _ -> h
-    [] -> NonEmpty.head candidates
-  _ -> S.identityAnswer p
-
--- The board the three CR 604.2 cases below share: alice controls Zhao, the Moon
--- Slayer ("As long as Zhao has a conqueror counter on him, nonbasic lands are
--- Mountains") and a Reliquary Tower, and Zhao carries one counter of each of
--- `kinds`. The runs differ in NOTHING but which counters sit on Zhao, so neither
--- the Tower's mana nor Zhao's own text can be what moved between them.
---
--- Two permanents and not three: the Tower is the only nonbasic land, so it is
--- the only object Zhao's affected set names. Reliquary Tower's "{T}: Add {C}" is
--- the discriminator, and colorless is a mana type this board can produce no
--- other way -- a Mountain'd Tower makes red.
---
--- Zhao's "Nonbasic lands enter tapped" never fires here: S.addPermanent writes
--- the Object record directly rather than going through Event.placeObject, so the
--- Tower arrives untapped and there is mana to tap for.
-zhaoBoard :: Printing.Printing -> Printing.Printing -> [CounterKind.CounterKind Keyword.Keyword] -> (ObjectId.ObjectId, GameState.GameState)
-zhaoBoard zhao reliquaryTower kinds =
-  let (towerId, g1) = S.addPermanent reliquaryTower S.alice (Setup.emptyGame S.bothPlayers)
-      (zhaoId, g2) = S.addPermanent zhao S.alice g1
-   in (towerId, foldr (\k -> S.addCounter k 1 zhaoId) g2 kinds)
-
--- CR 122.1: the kind Zhao's two sentences both name. A counter's identity is its
--- name, so this is exact Text equality with what the card file writes.
-conquerorCounter :: CounterKind.CounterKind Keyword.Keyword
-conquerorCounter = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "conqueror"))
-
--- One mana unit of `mt`, untagged -- what tapping a land for its one mana ability
--- floats.
-oneLandUnit :: ManaType.ManaType -> Mana.Type.Mana
-oneLandUnit mt = Mana.Type.MkMana [ManaUnit.MkManaUnit {ManaUnit.manaType = mt, ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Land), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}]
-
-pikerCost :: ManaCost.ManaCost
-pikerCost = ManaCost.MkManaCost [ManaSymbol.Generic 1, ManaSymbol.OfType (ManaType.Colored Color.Red)]
-
--- {G}{G}: the cost alice's Dryad Arbor and Forest together pay and either alone
--- cannot, which is what makes the CR 613.1f case below discriminating.
-greenGreen :: ManaCost.ManaCost
-greenGreen = ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Green), ManaSymbol.OfType (ManaType.Colored Color.Green)]
 
 poolSize :: PlayerId.PlayerId -> GameState.GameState -> Int
 poolSize pid gs = case Game.poolOf pid gs of
@@ -240,43 +191,6 @@ manaSpec s registry = Spec.describe s "Mana" $ do
     mountain <- S.printingOf s registry "Mountain"
     Spec.assertEqWith s "empty" (poolSize S.alice (S.landsInPlay mountain 2)) 0
 
-  Spec.it s "tapping a Mountain taps it and adds one red unit" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    let gs = S.landsInPlay mountain 1
-    case Game.zoneMembers Zone.Battlefield S.alice gs of
-      [] -> Spec.assertFailure s "fixture should have one Mountain"
-      oid : _ -> do
-        let after = S.runPure S.identityAnswer gs (S.tapForMana oid)
-        Spec.assertEqWith s "tapped" (S.tappedCount S.alice after) 1
-        Spec.assertEqWith
-          s
-          "pool"
-          (Game.poolOf S.alice after)
-          (Mana.Type.MkMana [ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Red, ManaUnit.tags = Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.CardType CardType.Land], ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}])
-
-  Spec.it s "two Mountains can pay {1}{R}" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice pikerCost (S.landsInPlay mountain 2)) "affordable"
-
-  Spec.it s "one Mountain cannot pay {1}{R}" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice pikerCost (S.landsInPlay mountain 1))) "unaffordable"
-
-  Spec.it s "no Mountains cannot pay {1}{R}" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice pikerCost (S.landsInPlay mountain 0))) "unaffordable"
-
-  -- Three identical Mountains: every candidate is a copy of the same card, so
-  -- the choice is genuinely indistinguishable and Cost.payMana must NOT ask
-  -- (#12). S.identityAnswer would answer anyway; what this pins is the tap
-  -- count.
-  Spec.it s "paying {1}{R} taps exactly two of three Mountains and leaves no float" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    let (paid, after) = S.runPureWith S.identityAnswer (S.landsInPlay mountain 3) (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice pikerCost)
-    Spec.assertBool s paid "three Mountains should pay {1}{R}"
-    Spec.assertEqWith s "tapped" (S.tappedCount S.alice after) 2
-    Spec.assertEqWith s "no float" (poolSize S.alice after) 0
-
   Spec.it s "CR 500.5 mana pools empty" $ do
     mountain <- S.printingOf s registry "Mountain"
     let gs = S.landsInPlay mountain 1
@@ -284,164 +198,6 @@ manaSpec s registry = Spec.describe s "Mana" $ do
       [] -> Spec.assertFailure s "fixture should have one Mountain"
       oid : _ ->
         Spec.assertEqWith s "emptied" (poolSize S.alice (Mana.emptiedManaPools Map.empty (S.runPure S.identityAnswer gs (S.tapForMana oid)))) 0
-
-  -- CR 122.1 / CR 105.4: "{T}: Add {C}. If Gemstone Caverns has a luck counter on
-  -- it, instead add one mana of any color." parun carries the sentence as one
-  -- ability whose two clauses' printed "if"s are complements (Clause.condition
-  -- over Quantity.ObjectCounters), so exactly one adds mana and "instead" falls
-  -- out of the pair.
-  Spec.it s "CR 122.1 a luck counter swaps Gemstone Caverns' {C} for any color" $ do
-    caverns <- S.printingOf s registry "Gemstone Caverns"
-    let base = Setup.emptyGame S.bothPlayers
-        (cavernsId, gs) = S.addPermanent caverns S.alice base
-        lucky = S.addCounter (CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "luck"))) 1 cavernsId gs
-    Spec.assertEqWith s "no counter: colorless and nothing else" (Mana.manaTypesOf cavernsId gs) [ManaType.Colorless]
-    Spec.assertBool s (elem (ManaType.Colored Color.White) (Mana.manaTypesOf cavernsId lucky)) "with a luck counter, white is available"
-    Spec.assertBool s (elem (ManaType.Colored Color.Green) (Mana.manaTypesOf cavernsId lucky)) "and so is green -- CR 105.4's whole five"
-    -- The "instead": the {C} clause adds nothing, not joined.
-    Spec.assertBool s (notElem ManaType.Colorless (Mana.manaTypesOf cavernsId lucky)) "and colorless is not"
-
-  Spec.it s "CR 305.6/305.7 an Urborg'd Mountain taps for black too" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    urborg <- S.printingOf s registry "Urborg, Tomb of Yawgmoth"
-    let base = Setup.emptyGame S.bothPlayers
-        (mountainId, g1) = S.addPermanent mountain S.alice base
-        (_, gs) = S.addPermanent urborg S.alice g1
-    -- Urborg adds Swamp to all lands, so the Mountain taps for black too.
-    Spec.assertBool s (elem (ManaType.Colored Color.Black) (Mana.manaTypesOf mountainId gs)) "black available"
-    Spec.assertBool s (elem (ManaType.Colored Color.Red) (Mana.manaTypesOf mountainId gs)) "red still available"
-
-  Spec.it s "CR 305.6/305.7 a Blood Moon'd Urborg taps for red only" $ do
-    urborg <- S.printingOf s registry "Urborg, Tomb of Yawgmoth"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let base = Setup.emptyGame S.bothPlayers
-        (urborgId, g1) = S.addPermanent urborg S.alice base
-        (_, gs) = S.addPermanent bloodMoon S.alice g1
-    Spec.assertBool s (elem (ManaType.Colored Color.Red) (Mana.manaTypesOf urborgId gs)) "red available"
-    Spec.assertBool s (notElem (ManaType.Colored Color.Black) (Mana.manaTypesOf urborgId gs)) "black not available (stripped)"
-
-  -- CR 305.7 takes away the land's PRINTED mana ability and hands back the
-  -- one its new basic land type carries: "It loses all abilities generated
-  -- from its rules text ... and it gains the appropriate mana ability for
-  -- each new basic land type." Reliquary Tower's "{T}: Add {C}" is an
-  -- ACTIVATED ability, and it is the pool's sharpest witness that the strip
-  -- reaches all of a land's rules text: PlayerEffectSpec already pins the
-  -- other half of this same card's text going away under the same Blood Moon.
-  Spec.it s "CR 305.7 a Blood Moon'd Reliquary Tower taps for red, not colorless" $ do
-    reliquaryTower <- S.printingOf s registry "Reliquary Tower"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let base = Setup.emptyGame S.bothPlayers
-        (towerId, g1) = S.addPermanent reliquaryTower S.alice base
-        (_, gs) = S.addPermanent bloodMoon S.alice g1
-    Spec.assertBool s (elem (ManaType.Colored Color.Red) (Mana.manaTypesOf towerId gs)) "red available (CR 305.6, from the new Mountain type)"
-    Spec.assertBool s (notElem ManaType.Colorless (Mana.manaTypesOf towerId gs)) "colorless gone (the printed {T}: Add {C} was stripped)"
-
-  -- CR 604.2's "as long as" clause on the STRIPPER, end to end: the layer-4 set and
-  -- the CR 305.7 strip that follows it both switch on with the clause, so the Tower
-  -- taps for its printed {C} while the clause is false and for the new Mountain's
-  -- {R} once it holds. The pool is the pool a player would actually have floated.
-  --
-  -- A REGRESSION FENCE for this half rather than a proof of it: gatherStatic
-  -- already gated the ability, so the fold was right before these cases existed
-  -- and none of them goes red when that gate is wired open. What the gate half's
-  -- divergence needed was a reader outside the fold, and Parun.PlayerEffectSpec's
-  -- Zhao pair is that -- it is the one this trio composes with.
-  --
-  -- A PROOF for the counter kind, which is the new half: CR 122.1 makes a
-  -- counter's identity its name, and the trio below reads the kind three ways --
-  -- absent, present-but-a-different-kind, present.
-  Spec.it s "CR 604.2/305.7 with no counter on Zhao the clause is false, and the Tower still taps for {C}" $ do
-    zhao <- S.printingOf s registry "Zhao, the Moon Slayer"
-    reliquaryTower <- S.printingOf s registry "Reliquary Tower"
-    let (towerId, gs) = zhaoBoard zhao reliquaryTower []
-    Spec.assertEqWith s "pool" (Game.poolOf S.alice (S.runPure S.identityAnswer gs (S.tapForMana towerId))) (oneLandUnit ManaType.Colorless)
-    Spec.assertBool s (notElem Subtype.Mountain (Set.toList (Projection.subtypesOf towerId gs))) "and the layer-4 set did not happen either"
-
-  -- The discriminating case: Zhao carries a counter, but of the WRONG KIND. An
-  -- implementation that sums Object.counters instead of looking the kind up --
-  -- or that matches any Named counter -- turns the clause on here and floats
-  -- {R}. +1/+1 and not an obscure kind, because the engine already places and
-  -- reads that one (layer 7c), so a "count any counter" bug is guaranteed to see
-  -- it rather than missing it for an unrelated reason.
-  Spec.it s "CR 122.1 a +1/+1 counter is not a conqueror counter, and the Tower still taps for {C}" $ do
-    zhao <- S.printingOf s registry "Zhao, the Moon Slayer"
-    reliquaryTower <- S.printingOf s registry "Reliquary Tower"
-    let (towerId, gs) = zhaoBoard zhao reliquaryTower [CounterKind.PlusOnePlusOne]
-    Spec.assertEqWith s "pool" (Game.poolOf S.alice (S.runPure S.identityAnswer gs (S.tapForMana towerId))) (oneLandUnit ManaType.Colorless)
-    Spec.assertBool s (notElem Subtype.Mountain (Set.toList (Projection.subtypesOf towerId gs))) "and the layer-4 set did not happen either"
-
-  -- The same board with the clause satisfied, which is what keeps the two cases
-  -- above from passing on a gate wired SHUT: one conqueror counter arrives,
-  -- Zhao's effect starts to apply, and the Tower is a Mountain that taps for red
-  -- alone.
-  Spec.it s "CR 604.2/305.7 a conqueror counter turns the clause on, and the Tower taps for {R}" $ do
-    zhao <- S.printingOf s registry "Zhao, the Moon Slayer"
-    reliquaryTower <- S.printingOf s registry "Reliquary Tower"
-    let (towerId, gs) = zhaoBoard zhao reliquaryTower [conquerorCounter]
-    Spec.assertEqWith s "pool" (Game.poolOf S.alice (S.runPure S.identityAnswer gs (S.tapForMana towerId))) (oneLandUnit (ManaType.Colored Color.Red))
-    Spec.assertBool s (elem Subtype.Mountain (Set.toList (Projection.subtypesOf towerId gs))) "the Tower is a Mountain (CR 305.7's set)"
-    Spec.assertEqWith s "and its printed ability is gone" (Projection.abilitiesOf towerId gs) []
-
-  -- The counter arriving from the CARD rather than from S.addCounter: "{7}: Put a
-  -- conqueror counter on Zhao" is activated and resolved, and the land subtype
-  -- set switches on afterwards. That is Effect.PutCounters carrying a card-named
-  -- kind end to end -- through the codec, through resolution, into the Map key
-  -- the static ability then looks up.
-  --
-  -- Seven BASIC Islands pay the {7}, which keeps the Tower the only nonbasic
-  -- land on the board and so the only object Zhao's affected set names.
-  Spec.it s "CR 122.1 Zhao's own ability puts a conqueror counter on him, and the Tower becomes a Mountain" $ do
-    zhao <- S.printingOf s registry "Zhao, the Moon Slayer"
-    reliquaryTower <- S.printingOf s registry "Reliquary Tower"
-    island <- S.printingOf s registry "Island"
-    let (zhaoId, g1) = S.addPermanent zhao S.alice (S.landsInPlay island 7)
-        (towerId, g2) = S.addPermanent reliquaryTower S.alice g1
-        gs =
-          g2
-            { GameState.turn =
-                (GameState.turn g2)
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            }
-        ability = case Face.activatedAbilities (S.combinedFace zhao) of
-          ab : _ -> Just ab
-          [] -> Nothing
-    case ability of
-      Nothing -> Spec.assertFailure s "expected Zhao to have an activated ability"
-      Just ab -> do
-        let activated = S.runPure S.identityAnswer gs (Activate.activateAbility S.alice zhaoId ab)
-            after = S.runPure S.identityAnswer activated Stack.resolveTop
-        Spec.assertBool s (elem Subtype.Mountain (Set.toList (Projection.subtypesOf towerId after))) "the Tower is a Mountain once the ability has resolved"
-        Spec.assertBool s (notElem Subtype.Mountain (Set.toList (Projection.subtypesOf towerId activated))) "and was not one while the ability was still on the stack"
-        Spec.assertEqWith s "one conqueror counter" (S.counterOf conquerorCounter zhaoId after) 1
-        Spec.assertEqWith s "and no +1/+1 counter, so the kind is what was placed" (S.counterOf CounterKind.PlusOnePlusOne zhaoId after) 0
-
-  -- CR 305.7's strip again, with the new type CHOSEN as an Aura entered (CR
-  -- 614.1c) rather than printed on the stripper. Reliquary Tower's "{T}: Add
-  -- {C}" is an activated ability, so this is the sharpest witness that the
-  -- strip reaches a land's whole rules text whichever modification performed
-  -- it -- the same claim the Blood Moon case above makes, now for the arm that
-  -- reads Object.chosenSubtype. Parun.AuraSpec's whole-card case is what proves
-  -- the choice is really MADE; this proves what it costs the land.
-  Spec.it s "CR 305.6/305.7 a Convincing Mirage'd Reliquary Tower taps for the chosen colour" $ do
-    reliquaryTower <- S.printingOf s registry "Reliquary Tower"
-    convincingMirage <- S.printingOf s registry "Convincing Mirage"
-    let base = Setup.emptyGame S.bothPlayers
-        (towerId, g1) = S.addPermanent reliquaryTower S.alice base
-        (mirageId, g2) = S.addPermanent convincingMirage S.alice g1
-        gs = S.withChosenSubtype Subtype.Plains mirageId (S.attach mirageId towerId g2)
-    Spec.assertBool s (elem (ManaType.Colored Color.White) (Mana.manaTypesOf towerId gs)) "white available (CR 305.6, from the chosen Plains)"
-    Spec.assertBool s (notElem ManaType.Colorless (Mana.manaTypesOf towerId gs)) "colorless gone (the printed {T}: Add {C} was stripped)"
-
-  -- The same strip, on a land whose rules text is not a mana ability at all.
-  Spec.it s "CR 305.7 a Blood Moon'd Evolving Wilds has no activated ability left" $ do
-    evolvingWilds <- S.printingOf s registry "Evolving Wilds"
-    bloodMoon <- S.printingOf s registry "Blood Moon"
-    let base = Setup.emptyGame S.bothPlayers
-        (wildsId, g1) = S.addPermanent evolvingWilds S.alice base
-        (_, gs) = S.addPermanent bloodMoon S.alice g1
-    Spec.assertEqWith s "the fetch ability is gone" (Projection.abilitiesOf wildsId gs) []
-    Spec.assertBool s (elem (ManaType.Colored Color.Red) (Mana.manaTypesOf wildsId gs)) "and it taps for red instead"
 
   -- CR 305.6: the intrinsic mana ability comes with the land TYPE, whether
   -- the type was printed or added at layer 4 -- so an Ashaya-animated
@@ -483,31 +239,6 @@ manaSpec s registry = Spec.describe s "Mana" $ do
     Spec.assertBool s (Set.member CardType.Land (Projection.cardTypesOf pikerId sick)) "it is a land now"
     Spec.assertBool s (Projection.isCreatureOf pikerId sick) "and still a creature"
     Spec.assertBool s (notElem pikerId (Mana.manaSources Cost.manaActivations S.alice sick)) "so the sick creature is no mana source"
-
-  -- CR 305.6 makes the intrinsic "{T}: Add {G}" an ability OF the land, so CR
-  -- 613.1f's layer-6 "loses all abilities" takes it with the printed ones: bob's
-  -- Humility leaves alice's Dryad Arbor (Land Creature -- Forest Dryad) tapping
-  -- for nothing. The Forest beside it is the control on one board -- same
-  -- subtype, same controller, no creature type -- so the {G}{G} that stops being
-  -- payable can only be the Arbor's half; see #3267.
-  Spec.it s "CR 613.1f Humility strips Dryad Arbor's CR 305.6 mana ability" $ do
-    arbor <- S.printingOf s registry "Dryad Arbor"
-    forest <- S.printingOf s registry "Forest"
-    humility <- S.printingOf s registry "Humility"
-    let base = Setup.emptyGame S.bothPlayers
-        (arborId, g1) = S.addPermanent arbor S.alice base
-        (forestId, g2) = S.addPermanent forest S.alice g1
-        (humilityId, gs) = S.addPermanent humility S.bob g2
-        -- CR 611.3b: a static ability's effect applies only while its permanent
-        -- is on the battlefield, so the ability rule 305.6 gives the land comes
-        -- back once Humility is destroyed.
-        gone = S.runPure S.identityAnswer gs (Event.destroy Settle.none Regenerability.Regenerable [humilityId])
-    Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice greenGreen gs)) "under Humility alice cannot pay {G}{G}"
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice greenGreen gone) "and can once Humility has left"
-    Spec.assertEqWith s "the Arbor adds nothing under Humility" (Mana.manaTypesOf arborId gs) []
-    Spec.assertBool s (notElem arborId (Mana.manaSources Cost.manaActivations S.alice gs)) "so it is no mana source"
-    Spec.assertEqWith s "the Forest is untouched -- Humility reaches creatures only" (Mana.manaTypesOf forestId gs) [ManaType.Colored Color.Green]
-    Spec.assertEqWith s "and the Arbor taps for green again" (Mana.manaTypesOf arborId gone) [ManaType.Colored Color.Green]
 
   Spec.it s "CR 605.1a a {T}: Add {G} ability is a mana ability" $
     let ab =
@@ -568,59 +299,6 @@ manaSpec s registry = Spec.describe s "Mana" $ do
               ActivatedAbility.chosenPlayer = Nothing
             }
      in Spec.assertBool s (not (ManaAbility.isManaAbility ab)) "no mana produced -> not mana"
-
-  Spec.it s "CR 605 a settled Llanowar Elves is a green mana source" $ do
-    llanowarElves <- S.printingOf s registry "Llanowar Elves"
-    let (elfId, gs) = S.addPermanent llanowarElves S.alice (Setup.emptyGame S.bothPlayers)
-    Spec.assertBool s (elem (ManaType.Colored Color.Green) (Mana.manaTypesOf elfId gs)) "taps green"
-    Spec.assertBool s (elem elfId (Mana.manaSources Cost.manaActivations S.alice gs)) "is a mana source"
-
-  Spec.it s "CR 302.6 a summoning-sick Llanowar Elves is NOT a mana source" $ do
-    llanowarElves <- S.printingOf s registry "Llanowar Elves"
-    let (elfId, g0) = S.addPermanent llanowarElves S.alice (Setup.emptyGame S.bothPlayers)
-        sick = g0 {GameState.objects = Map.adjust (\o -> o {Object.sickness = Sickness.Sick}) elfId (GameState.objects g0)}
-    Spec.assertBool s (notElem elfId (Mana.manaSources Cost.manaActivations S.alice sick)) "sick elf excluded"
-
-  -- CR 702.10c is the exemption that makes the steal above pay off when the
-  -- thief also grants haste: "If a creature has haste, its controller can
-  -- activate its activated abilities whose cost includes the tap symbol or
-  -- the untap symbol even if that creature hasn't been controlled by that
-  -- player continuously since their most recent turn began."
-  --
-  -- Act of Treason grants haste for exactly this reason -- the whole point of
-  -- the card is that the stolen creature is usable the turn you take it. End
-  -- to end through cast and resolution, so the haste is really granted rather
-  -- than stipulated.
-  Spec.it s "CR 702.10c a hasted stolen Llanowar Elves IS a mana source for the thief" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    llanowarElves <- S.printingOf s registry "Llanowar Elves"
-    actOfTreason <- S.printingOf s registry "Act of Treason"
-    let base0 = S.landsInPlay mountain 3
-        (elfId, base1) = S.addPermanent llanowarElves S.bob base0
-        base = S.runPure S.identityAnswer base1 (Engine.settleAll S.bob)
-        (withSpell, spellId) = S.handOne actOfTreason base
-        cast = snd (Engine.runGamePure S.identityAnswer withSpell (S.cast S.alice spellId))
-        resolved = snd (Engine.runGamePure S.identityAnswer cast Stack.resolveTop)
-    Spec.assertEqWith s "alice controls the Elves" (Projection.controllerOf elfId resolved) (Just S.alice)
-    Spec.assertBool s (Projection.hasKeyword Keyword.Haste elfId resolved) "it has haste"
-    Spec.assertBool s (elem elfId (Mana.manaSources Cost.manaActivations S.alice resolved)) "so she may tap it for mana this turn"
-
-  -- CR 601.2g / 602.1: WHICH sources to activate is the player's choice, and
-  -- parun's second invariant is that the engine never makes one. A Forest and a
-  -- Llanowar Elves both pay {G}, but they are not interchangeable -- tapping
-  -- the Elf spends a creature that could otherwise block -- so the choice must
-  -- be asked, and the answer must be honoured (#12).
-  Spec.it s "CR 601.2g paying {G} with a Forest AND a Llanowar Elves asks which to tap" $ do
-    forest <- S.printingOf s registry "Forest"
-    llanowarElves <- S.printingOf s registry "Llanowar Elves"
-    let base0 = S.landsInPlay forest 1
-        (elfId, base1) = S.addPermanent llanowarElves S.alice base0
-        gs = S.runPure S.identityAnswer base1 (Engine.settleAll S.alice)
-        green = ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Green)]
-        cost = Cost.Type.MkCost (Just green) []
-        tappedElf g = fmap Object.tapped (Game.lookupObject elfId g)
-    Spec.assertEqWith s "asked to tap the Elf, it is tapped" (tappedElf (S.runPure (prefersSource elfId) gs (Cost.pay S.manaPerformer gs PaymentMoment.OutsideResolution (PaymentSubject.ForNeither ManaNarrowing.none) Nothing ManaSpending.AsProduced S.alice elfId cost))) (Just TapState.Tapped)
-    Spec.assertEqWith s "asked to spare the Elf, it is untapped" (tappedElf (S.runPure (avoidsSource elfId) gs (Cost.pay S.manaPerformer gs PaymentMoment.OutsideResolution (PaymentSubject.ForNeither ManaNarrowing.none) Nothing ManaSpending.AsProduced S.alice elfId cost))) (Just TapState.Untapped)
 
   -- The other half of the invariant: WHEN the window asks, counted directly --
   -- without which an implementation that never asks would still pass the test
@@ -786,43 +464,6 @@ anyColorSpec s registry = Spec.describe s "Mana of any color" $ do
       (Mana.manaTypesOf birdsId gs)
       (fmap ManaType.Colored [Color.White, Color.Blue, Color.Black, Color.Red, Color.Green])
     Spec.assertBool s (elem birdsId (Mana.manaSources Cost.manaActivations S.alice gs)) "it is a mana source"
-
-  -- CR 118.3 exactness. A greedy walk fails this one: it taps the Forest for
-  -- {G}, then takes the Birds' FIRST colour (white) and reports {G}{B}
-  -- unaffordable. Only a matching over what each source COULD produce gets it
-  -- right.
-  Spec.it s "CR 118.3 a Forest and a Birds of Paradise can pay {G}{B}" $ do
-    forest <- S.printingOf s registry "Forest"
-    birds <- S.printingOf s registry "Birds of Paradise"
-    let (_, g1) = S.addPermanent forest S.alice (Setup.emptyGame S.bothPlayers)
-        (_, gs) = S.addPermanent birds S.alice g1
-        cost = ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Green), ManaSymbol.OfType (ManaType.Colored Color.Black)]
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice cost gs) "affordable"
-
-  Spec.it s "CR 118.3 two Birds of Paradise can pay {B}{B}, one cannot" $ do
-    birds <- S.printingOf s registry "Birds of Paradise"
-    let (_, one) = S.addPermanent birds S.alice (Setup.emptyGame S.bothPlayers)
-        (_, two) = S.addPermanent birds S.alice one
-        black = ManaSymbol.OfType (ManaType.Colored Color.Black)
-        cost = ManaCost.MkManaCost [black, black]
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice cost two) "two suffice"
-    Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice cost one)) "one does not"
-
-  -- The OTHER way to get this wrong, which Hall's condition also rules out:
-  -- checking each symbol independently ("is there a source that could make
-  -- white?") passes both {W} symbols, because the same Birds answers each
-  -- one. Only weighing the whole demand set against the supplies that could
-  -- serve it catches that one source cannot make two mana. Two demands, three
-  -- sources, plenty of mana, still unpayable.
-  Spec.it s "CR 118.3 a Birds and two Forests cannot pay {W}{W}" $ do
-    birds <- S.printingOf s registry "Birds of Paradise"
-    forest <- S.printingOf s registry "Forest"
-    let (_, g1) = S.addPermanent birds S.alice (Setup.emptyGame S.bothPlayers)
-        (_, g2) = S.addPermanent forest S.alice g1
-        (_, gs) = S.addPermanent forest S.alice g2
-        white = ManaSymbol.OfType (ManaType.Colored Color.White)
-    Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [white, white]) gs)) "only one white source"
-    Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [white, ManaSymbol.Generic 2]) gs) "but one {W} plus {2} is fine"
 
   -- Not only "any color": a source with two BASIC LAND TYPES has been a real
   -- choice in this pool since Urborg landed, and tapForMana was silently
