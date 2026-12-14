@@ -1970,8 +1970,12 @@ confineX confinement x adjustments untotalled totalled = case confinement of
 -- nothing confines X. What Mana.xShares splits the spent mana by.
 --
 -- XConfinement.OneOfEachColor spends the X as one mana per color, of distinct
--- colors: a way per set of that many of CR 105.1's five colors, so none at all
--- for an X above five (CR 601.2h's unpayable cost).
+-- colors: a way per set of that many of CR 105.1's five colors. Past five, the
+-- one way takes every color and makes the rest ManaSymbol.ConfinedX of no type,
+-- which no mana pays and convoke, improvise or delve still may
+-- (docs/decisions/whether-convoke-pays-a-spend-only-on-x-restriction.md);
+-- the scenario emblazoned-golem-with-granted-convoke-convokes-an-x-of-six
+-- proves it.
 splitX :: Maybe XConfinement.XConfinement -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> ManaCost.ManaCost -> [(ManaCost.ManaCost, ManaCost.ManaCost)]
 splitX confinement x adjustments untotalled totalled =
   let generic = sum . fmap genericOf . ManaCost.unwrap
@@ -1986,7 +1990,10 @@ splitX confinement x adjustments untotalled totalled =
         Nothing -> [[ManaSymbol.Generic onX]]
         Just (XConfinement.EachAs symbol) -> [List.genericReplicate onX (ManaSymbol.ConfinedX (typesOf symbol))]
         Just XConfinement.OneOfEachColor ->
-          fmap (fmap (ManaSymbol.ConfinedX . Set.singleton . ManaType.Colored)) (filter ((== onX) . List.genericLength) (List.subsequences [minBound .. maxBound]))
+          let colors = fmap ManaType.Colored [minBound .. maxBound]
+              -- Past one mana of each color, X is paid only without mana.
+              beyond = Natural.minusSaturating onX (Natural.length colors)
+           in fmap (\chosen -> fmap (ManaSymbol.ConfinedX . Set.singleton) chosen <> List.genericReplicate beyond (ManaSymbol.ConfinedX Set.empty)) (filter ((== onX - beyond) . List.genericLength) (List.subsequences colors))
    in fmap ((,) (withoutMana (ManaSymbol.Generic 0) onX totalled) . ManaCost.MkManaCost) ways
 
 -- The `splitX` split a total chosen by `announceTotal` came from: the only one,

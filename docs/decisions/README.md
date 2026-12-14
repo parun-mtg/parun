@@ -243,4 +243,5 @@ exist and on an entry the index misses.
 - [Whether Cultural Exchange's unequal groups exchange](whether-cultural-exchanges-unequal-groups-exchange.md)
 - [Whether a replacement's "If you can't" instruction is carried out in part](whether-a-replacements-if-you-cant-instruction-is-carried-out-in-part.md)
 - [Whether spend-as-though reaches a spend-only-on-X restriction](whether-spend-as-though-reaches-a-spend-only-on-x-restriction.md)
+- [Whether convoke pays a spend-only-on-X restriction](whether-convoke-pays-a-spend-only-on-x-restriction.md)
 - [A target chosen at random is drawn past a targeting requirement](a-target-chosen-at-random-is-drawn-past-a-targeting-requirement.md)

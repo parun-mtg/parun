@@ -4634,8 +4634,9 @@ manaSubstitutesFor symbol keywords =
               <> narrower
           )
       substituteOf keyword = case keyword of
-        -- A confined X is generic mana in the total cost, and tapping spends
-        -- no mana for its confinement to refuse (CR 702.51a).
+        -- A confined X is generic mana in the total cost, and paying it this
+        -- way spends no mana for its confinement to refuse (CR 107.4b,
+        -- 702.51a). docs/decisions/whether-convoke-pays-a-spend-only-on-x-restriction.md.
         Keyword.Convoke -> case symbol of
           ManaSymbol.Generic _ -> Just (TapToConvoke (untapped CardType.Creature []))
           ManaSymbol.ConfinedX _ -> Just (TapToConvoke (untapped CardType.Creature []))
