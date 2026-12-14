@@ -1271,12 +1271,14 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- binds it while it freezes, and nowhere else. A frozen lend's Filter is
   -- matched as the effect begins (Common.expandGrant), so its slots are read
   -- here too: Quicksilver Elemental's "target creature", Havengul Lich's "that
-  -- card".
+  -- card". A granted keyword's quality baked from a slot is read the same way
+  -- (Keyword.slotBakedQuality): Samite Elder's "that permanent's colors".
   Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration modification _ each) ->
-    let lenders = case modification of
+    let grants = case modification of
           Modification.GainCardAbilities lend | Projection.freezesLend (CardAbilities.from lend) -> filterSlotsOf (CardAbilities.cards lend)
+          Modification.GainKeyword k -> foldMap filterSlotsOf (Keyword.slotBakedQuality k)
           _ -> Map.empty
-     in joinTwo (joinTwo (maybe id Map.delete each (joinSlots (fmap quantitySlots (Projection.quantitiesOf modification)))) (durationSlots duration)) lenders
+     in joinTwo (joinTwo (maybe id Map.delete each (joinSlots (fmap quantitySlots (Projection.quantitiesOf modification)))) (durationSlots duration)) grants
   Effect.ChangeText (ChangeText.MkChangeText _ _ slot duration) -> joinTwo (oneSlot slot) (durationSlots duration)
   -- The count is a read too: The Last Agni Kai's "add that much {R}" names
   -- the slot its fight bound.
