@@ -1,0 +1,54 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Divine Presence",
+      "oracleText": "If a source would deal 4 or more damage to a permanent or player, that source deals 3 damage to that permanent or player instead.",
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "DamageR",
+            "value": {
+              "matching": {
+                "whatAmount": {
+                  "comparison": "AtLeast",
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 4
+                  }
+                }
+              },
+              "rewrite": {
+                "type": "Scale",
+                "value": {
+                  "type": "Exactly",
+                  "value": {
+                    "type": "Literal",
+                    "value": 3
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}
