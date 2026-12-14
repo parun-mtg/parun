@@ -79,6 +79,7 @@ import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChooseCardName as ChooseCardName
+import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
@@ -1061,6 +1062,7 @@ effectPlayerRefs effect = case effect of
   -- one whose opponents are offered (Shared Fate's drawing player).
   Effect.ChoosePlayer choice -> [ChoosePlayer.chooser choice, ChoosePlayer.perspective choice]
   Effect.ChoosePlayerAtRandom {} -> []
+  Effect.ChooseDamageSource {} -> []
   -- The seat that picks -- Archfiend of Depravity's "that player" -- and the
   -- one that picks a pile (CR 700.3).
   Effect.ChoosePermanents choice -> ChosenPermanents.chooser (ChoosePermanents.permanents choice) : Foldable.toList (ChoosePermanents.pileChooser choice)
@@ -1621,6 +1623,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- A DEFINITION only, for ChoosePlayer's reason.
   Effect.ChooseGroup _ -> Map.empty
   Effect.ChoosePlayerAtRandom _ -> Map.empty
+  -- The slot is a DEFINITION; the reads are the Filter's.
+  Effect.ChooseDamageSource choice -> filterSlotsOf (ChooseDamageSource.filter choice)
   -- The slot is a DEFINITION; the reads are the ceiling's and the Filter's, and
   -- the chooser is a PlayerRef, reported at the head with every other one.
   Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _) ->
@@ -2545,6 +2549,7 @@ ownSlotsAreExhaustive effect = case effect of
   -- PlaySubgame's answer: a definition reads no slot.
   Effect.ChooseGroup _ -> True
   Effect.ChoosePlayerAtRandom _ -> True
+  Effect.ChooseDamageSource _ -> True
   Effect.ChoosePermanents choice -> all Quantity.slotsAreExhaustive (chosenPermanentsQuantities (ChoosePermanents.permanents choice))
   Effect.RollDie rollDie -> Quantity.slotsAreExhaustive (RollDie.count rollDie) && all Quantity.slotsAreExhaustive (RollDie.modifier rollDie)
   Effect.FlipCoin flipCoin -> case FlipCoin.count flipCoin of
@@ -2832,6 +2837,7 @@ hasRead wanted =
         Effect.ChoosePlayer _ -> False
         Effect.ChooseGroup _ -> False
         Effect.ChoosePlayerAtRandom _ -> False
+        Effect.ChooseDamageSource _ -> False
         Effect.ChoosePermanents choice -> any (Quantity.hasRead wanted) (chosenPermanentsQuantities (ChoosePermanents.permanents choice))
         -- CR 706.2's modifier and CR 706.1's count are ordinary Quantities, so
         -- either may be the X the caster announced (CR 601.2b; Neverwinter
@@ -2904,6 +2910,7 @@ boundSlots effect = case effect of
   -- CR 608.2d: the player this effect chose.
   Effect.ChoosePlayer choice -> Set.singleton (ChoosePlayer.slot choice)
   Effect.ChoosePlayerAtRandom choice -> Set.singleton (ChoosePlayerAtRandom.slot choice)
+  Effect.ChooseDamageSource choice -> Set.singleton (ChooseDamageSource.slot choice)
   -- CR 608.2d: the permanents this effect's chooser picked.
   Effect.ChoosePermanents choice -> Set.singleton (ChoosePermanents.slot choice) <> foldMap Set.singleton (ChoosePermanents.rest choice)
   Effect.ChooseGroup choice -> Set.singleton (ChooseGroup.slot choice)

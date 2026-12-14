@@ -369,6 +369,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.PlaySubgame _ -> Set.empty
         Effect.ChoosePlayer _ -> Set.empty
         Effect.ChoosePlayerAtRandom _ -> Set.empty
+        Effect.ChooseDamageSource _ -> Set.empty
         Effect.ChoosePermanents _ -> Set.empty
         Effect.ChooseGroup _ -> Set.empty
         Effect.RollDie {} -> Set.empty

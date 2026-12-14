@@ -55,6 +55,7 @@ import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseCardName as ChooseCardName
+import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
@@ -2605,6 +2606,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom (PlayerScope.Related PlayerRelation.Opponent) (SlotName.MkSlotName (Text.pack "opponent"))))
       " {\"type\":\"ChoosePlayerAtRandom\",\"value\":{\"scope\":{\"type\":\"Opponent\"},\"slot\":\"opponent\"}} "
+  Spec.it s "ChooseDamageSource" $
+    Common.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)) (SlotName.MkSlotName (Text.pack "source"))))
+      " {\"type\":\"ChooseDamageSource\",\"value\":{\"filter\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}},\"slot\":\"source\"}} "
   Spec.it s "ChoosePermanents" $
     Common.assertJsonCodec
       s

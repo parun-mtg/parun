@@ -71,6 +71,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChangeWord as ChangeWord
+import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
@@ -1593,6 +1594,18 @@ choosePlayerAtRandom resolving source controller choice = do
       candidates = Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just source) (Plane.rangePerspective source controller gs) (Just controller) gs (ChoosePlayerAtRandom.scope choice))
   chosenPlayer <- Game.drawAmong Prompt.RandomPlayer candidates
   Monad.forM_ chosenPlayer $ \pid -> State.modify' (Common.bindPlayerSlot resolving slot (Set.singleton pid))
+
+-- CR 609.7a: the resolving controller chooses a source among the rule's
+-- candidates the payload's Filter admits, through the shields' own ask
+-- (Common.chooseDamageSource), and the pick is bound for a later instruction
+-- to name. An empty pool binds nothing, so that instruction names nothing (CR
+-- 101.3). Proved by the desperate-gambit scenarios.
+chooseDamageSource :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChooseDamageSource.ChooseDamageSource -> Game.Type.Game ()
+chooseDamageSource resolving source controller legal (ChooseDamageSource.MkChooseDamageSource filter_ slot) = do
+  gs <- State.get
+  let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+  picked <- Common.chooseDamageSource controller resolving context gs (Just filter_)
+  Monad.forM_ picked $ \(_, oid) -> State.modify' (Common.bindObjectsSlot resolving slot (Seq.singleton oid))
 
 -- CR 608.2d: the seat the payload names picks any number of the matching
 -- permanents -- Archfiend of Depravity's "that player chooses up to two

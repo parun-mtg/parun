@@ -486,6 +486,8 @@ library
     Parun.Codec.ChooseBetween
     Parun.Codec.ChooseBetweenSpec
     Parun.Codec.ChooseCardName
+    Parun.Codec.ChooseDamageSource
+    Parun.Codec.ChooseDamageSourceSpec
     Parun.Codec.ChooseGroup
     Parun.Codec.ChooseGroupSpec
     Parun.Codec.ChooseInstead
@@ -2920,6 +2922,7 @@ library
     Parun.Types.Choices
     Parun.Types.ChooseBetween
     Parun.Types.ChooseCardName
+    Parun.Types.ChooseDamageSource
     Parun.Types.ChooseGroup
     Parun.Types.ChooseInstead
     Parun.Types.ChooseNumber

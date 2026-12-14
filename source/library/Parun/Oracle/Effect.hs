@@ -1483,6 +1483,7 @@ effect context e = case e of
   Effect.PlaySubgame {} -> []
   Effect.ChoosePlayer {} -> []
   Effect.ChoosePlayerAtRandom {} -> []
+  Effect.ChooseDamageSource {} -> []
   Effect.ChooseGroup {} -> []
   Effect.RollDie {} -> []
   Effect.Rethrow {} -> []

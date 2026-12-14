@@ -1,0 +1,21 @@
+{
+  "description": "CR 609.7a: Desperate Gambit's chosen source is asked before its coin is flipped, and a won flip doubles that spell's damage",
+  "note": "alice casts Shock at bob, then Desperate Gambit in response, is asked for a source before the flip, offered her permanents and both her spells on the stack, and chooses the Shock; she wins it, so Shock deals 4 and bob ends at 16.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "battlefield": [{"card": "Mountain", "label": "m1"}, {"card": "Mountain", "label": "m2"}, {"card": "Grizzly Bears", "label": "bears"}], "hand": [{"card": "Shock", "label": "shock"}, {"card": "Desperate Gambit", "label": "gambit"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$shock", "mana": ["$m1", null], "targets": ["$bob"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$gambit", "mana": ["$m2"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Prompt", "is": {"kind": "ChooseDamageSource", "offer": {"source": "Desperate Gambit", "options": ["$m1", "$m2", "$bears", "Shock", "Desperate Gambit"]}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseDamageSource", "with": "Shock"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "CallCoin", "with": "Heads"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "FlipCoin", "with": "Heads"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Life": {"player": "bob", "life": 16}}}
+  ]
+}
