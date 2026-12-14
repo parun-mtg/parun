@@ -145,6 +145,7 @@
           "is": {
             "kind": "ChooseManaSource",
             "offer": {
+              "payer": "alice",
               "cost": [
                 {
                   "type": "OfType",
@@ -154,9 +155,9 @@
                   }
                 }
               ],
-              "payer": "alice",
               "sources": [
                 {
+                  "source": "$elfA",
                   "makes": [
                     [
                       {
@@ -164,10 +165,10 @@
                         "value": "Green"
                       }
                     ]
-                  ],
-                  "source": "$elfA"
+                  ]
                 },
                 {
+                  "source": "$f1",
                   "makes": [
                     [
                       {
@@ -175,8 +176,7 @@
                         "value": "Green"
                       }
                     ]
-                  ],
-                  "source": "$f1"
+                  ]
                 }
               ]
             }

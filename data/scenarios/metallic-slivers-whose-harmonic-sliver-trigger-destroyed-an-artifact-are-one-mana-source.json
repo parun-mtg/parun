@@ -275,6 +275,7 @@
           "is": {
             "kind": "ChooseManaSource",
             "offer": {
+              "payer": "alice",
               "cost": [
                 {
                   "type": "OfType",
@@ -284,9 +285,9 @@
                   }
                 }
               ],
-              "payer": "alice",
               "sources": [
                 {
+                  "source": "$i1",
                   "makes": [
                     [
                       {
@@ -294,10 +295,10 @@
                         "value": "Blue"
                       }
                     ]
-                  ],
-                  "source": "$i1"
+                  ]
                 },
                 {
+                  "source": "$f1",
                   "makes": [
                     [
                       {
@@ -305,10 +306,10 @@
                         "value": "Green"
                       }
                     ]
-                  ],
-                  "source": "$f1"
+                  ]
                 },
                 {
+                  "source": "$p1",
                   "makes": [
                     [
                       {
@@ -316,45 +317,10 @@
                         "value": "White"
                       }
                     ]
-                  ],
-                  "source": "$p1"
+                  ]
                 },
                 {
-                  "makes": [
-                    [
-                      {
-                        "type": "Colored",
-                        "value": "White"
-                      }
-                    ],
-                    [
-                      {
-                        "type": "Colored",
-                        "value": "Blue"
-                      }
-                    ],
-                    [
-                      {
-                        "type": "Colored",
-                        "value": "Black"
-                      }
-                    ],
-                    [
-                      {
-                        "type": "Colored",
-                        "value": "Red"
-                      }
-                    ],
-                    [
-                      {
-                        "type": "Colored",
-                        "value": "Green"
-                      }
-                    ]
-                  ],
-                  "source": "Metallic Sliver"
-                },
-                {
+                  "source": "Metallic Sliver",
                   "makes": [
                     [
                       {
@@ -386,8 +352,42 @@
                         "value": "Green"
                       }
                     ]
-                  ],
-                  "source": "Harmonic Sliver"
+                  ]
+                },
+                {
+                  "source": "Harmonic Sliver",
+                  "makes": [
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "White"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Blue"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Red"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Green"
+                      }
+                    ]
+                  ]
                 }
               ]
             }
