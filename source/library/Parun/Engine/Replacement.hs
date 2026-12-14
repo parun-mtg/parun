@@ -5475,10 +5475,19 @@ contestedResource gs candidate = case ReplacementCandidate.effect candidate of
     -- every event it admits and the order cannot matter. Nothing for a
     -- permanent's static replacement ability too, which carries no lifetime at
     -- all and whose `consume` is a no-op.
-    DamageRewrite.RunEffects _ _ -> case fmap snd (ReplacementCandidate.lifetime candidate) of
+    --
+    -- Unless the row says what happens where it "can't": then its events'
+    -- effects draw on one supply, each judged against what the earlier left,
+    -- so the order they run in is the affected player's to choose (CR 101.4c;
+    -- docs/decisions/in-what-order-simultaneous-events-replaced-by-one-if-you-cant-row-run.md).
+    -- Every two such events are asked about: what the effects can do is
+    -- Resolve's question (Common.clauseIsImpossible), not this layer's.
+    DamageRewrite.RunEffects _ ifCant -> case fmap snd (ReplacementCandidate.lifetime candidate) of
       Just Uses.Once -> Just (1, Int.toNaturalSaturating . length)
       Just Uses.Unlimited -> Nothing
-      Nothing -> Nothing
+      Nothing
+        | null ifCant -> Nothing
+        | otherwise -> Just (1, Int.toNaturalSaturating . length)
     -- Turning face up spends the STATUS the row is minted from, and a batch's
     -- later events then find no row at all, so there is nothing to allocate:
     -- whichever event comes first turns the permanent up, and every one of them
