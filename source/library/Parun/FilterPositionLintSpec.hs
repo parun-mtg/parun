@@ -2301,12 +2301,12 @@ unreadAnchorCounts value =
    in (count unread, count (const True))
 
 -- How many of those atoms this card carries in a Count's filter, a damage
--- tally's or a static protection grant's quality grantedEvaluated admits, and how
--- many its encoding carries in all.
+-- tally's, a damage pattern's recipient or a static protection grant's quality
+-- grantedEvaluated admits, and how many its encoding carries in all.
 evaluatedCounts :: CardSpec.Surveyed -> (Int, Int)
 evaluatedCounts card =
   let encoded = CardSpec.surveyedEncoding card
-   in ( sum (fmap (evaluatedAtoms . atomJson . Count.Type.filter) (CardSpec.cardCounts (CardSpec.surveyedFace card))) + damageSourceAtoms encoded + grantedEvaluated card,
+   in ( sum (fmap (evaluatedAtoms . atomJson . Count.Type.filter) (CardSpec.cardCounts (CardSpec.surveyedFace card))) + damageSourceAtoms encoded + damageRecipientAtoms encoded + grantedEvaluated card,
         evaluatedAtoms encoded
       )
 
@@ -2344,12 +2344,27 @@ damageSourceAtoms value = case value of
   Value.Number _ -> 0
   Value.Boolean _ -> 0
 
+-- How many evaluated-object atoms sit in a damage pattern's recipient filter
+-- (Parun.Types.DamagePattern's `whatRecipient`, and each effect's field of that
+-- name the engine installs as one), where the damage's source is the evaluated
+-- object.
+damageRecipientAtoms :: Value.Value -> Int
+damageRecipientAtoms value = case value of
+  Value.Object o ->
+    sum (fmap (\p -> if String.unwrap (Pair.name p) == Text.pack "whatRecipient" then evaluatedAtoms (Pair.value p) else damageRecipientAtoms (Pair.value p)) (Object.unwrap o))
+  Value.Array a -> sum (fmap damageRecipientAtoms (Array.unwrap a))
+  Value.String _ -> 0
+  Value.Null _ -> 0
+  Value.Number _ -> 0
+  Value.Boolean _ -> 0
+
 -- Filter.Context.evaluated and evaluatedView are filled by
--- Parun.Engine.Quantity's Count and DamageDealtThisTurn arms and by nothing
--- else, so the atoms anywhere but a Count's filter, a damage tally's source
--- filter or the grant Parun.Engine.Projection bakes are a silent False. An atom
--- the codec finds and those do not is the offence -- misplaced, or in a blind
--- spot of a traversal.
+-- Parun.Engine.Quantity's Count and DamageDealtThisTurn arms and
+-- Parun.Engine.Replacement.matchesDamageRecipient and by nothing else, so the
+-- atoms anywhere but a Count's filter, a damage tally's source filter, a damage
+-- pattern's recipient or the grant Parun.Engine.Projection bakes are a silent
+-- False. An atom the codec finds and those do not is the offence -- misplaced,
+-- or in a blind spot of a traversal.
 evaluatedOffends :: CardSpec.Surveyed -> Bool
 evaluatedOffends card =
   let (inCounts, total) = evaluatedCounts card
@@ -2367,12 +2382,9 @@ grantedEvaluated = sum . fmap (evaluatedAtoms . atomJson) . grantedReceiverShare
 grantedReceiverShared :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
 grantedReceiverShared = filter (\quality -> case quality of Filter.Type.Shares Trait.Color Anchor.Evaluated -> True; _ -> False) . grantedShared
 
--- The anchored atoms Parun.Engine.Filter has no reading for outside the bare
--- static protection grant qualities grantedReceiverShared admits, which
--- Parun.Engine.Projection bakes before any filter reads them.
+-- Any anchored atom Parun.Engine.Filter has no reading for.
 unreadAnchorOffends :: CardSpec.Surveyed -> Bool
-unreadAnchorOffends card =
-  fst (unreadAnchorCounts (CardSpec.surveyedEncoding card)) /= sum (fmap (fst . unreadAnchorCounts . atomJson) (grantedReceiverShared (CardSpec.surveyedFace card)))
+unreadAnchorOffends card = fst (unreadAnchorCounts (CardSpec.surveyedEncoding card)) /= 0
 
 -- Earnest Fellowship granting Empty-Shrine Kannushi's quality instead, its
 -- group the filter given.
@@ -4113,11 +4125,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         doctored = (S.combinedFace wings) {Face.activatedAbilities = fmap (\a -> a {ActivatedAbility.modal = evading}) (Face.activatedAbilities (S.combinedFace wings))}
     Spec.assertEqWith s "an evasion's blockers asking it are an offence" (hostOfSourceCounts (CardSpec.survey doctored)) (1, 1)
   -- CR 613.4c's "it": the atoms aimed at a quantity's object are answerable only
-  -- in a Count's filter, a damage tally's source filter, or a static protection
-  -- grant's quality naming its receiver. See evaluatedOffends.
-  Spec.it s "CR 613.4c no card asks an evaluated-object atom outside a Count, a damage tally or a static protection grant" $ do
+  -- in a Count's filter, a damage tally's source filter, a damage pattern's
+  -- recipient, or a static protection grant's quality naming its receiver. See
+  -- evaluatedOffends.
+  Spec.it s "CR 613.4c no card asks an evaluated-object atom outside a Count, a damage tally, a damage pattern's recipient or a static protection grant" $ do
     let offenders = fmap fst (filter (any evaluatedOffends . snd) pool)
-    Spec.assertEqWith s "the atom sits only in a Count's, a damage tally's or a protection grant's filter" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "the atom sits only in a Count's, a damage tally's, a damage recipient's or a protection grant's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: Thran Power Suit writes it twice, once per half of its pump.
     suit <- S.printingOf s registry "Thran Power Suit"
     Spec.assertEqWith s "Thran Power Suit's two atoms are both in Counts" (evaluatedCounts (CardSpec.survey (S.combinedFace suit))) (2, 2)
@@ -4127,6 +4140,10 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Blazing Effigy writes IsEvaluated once, in its damage tally's source filter.
     effigy <- S.printingOf s registry "Blazing Effigy"
     Spec.assertEqWith s "Blazing Effigy's atom is in its damage tally" (evaluatedCounts (CardSpec.survey (S.combinedFace effigy))) (1, 1)
+    -- Well-Laid Plans writes IsEvaluated and the Evaluated anchor in its
+    -- prevention's recipient filter.
+    plans <- S.printingOf s registry "Well-Laid Plans"
+    Spec.assertEqWith s "Well-Laid Plans' atoms are in its damage recipient" (evaluatedCounts (CardSpec.survey (S.combinedFace plans))) (2, 2)
     -- Earnest Fellowship writes the Evaluated anchor once, in its grant's
     -- quality; the same quality printed as a keyword is an offence.
     fellowship <- S.printingOf s registry "Earnest Fellowship"
@@ -4161,12 +4178,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "every anchored atom has a reading" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: the pool writes the atoms the sweep is about.
     Spec.assertBool s (sum (fmap (snd . unreadAnchorCounts . CardSpec.surveyedEncoding) (concatMap snd pool)) > 10) "the pool writes anchored atoms"
-    -- Earnest Fellowship's unread atom is baked by its grant; the same quality
-    -- printed as a keyword is an offence.
+    -- Shares Color Evaluated has a reading (a damage pattern's recipient), so
+    -- Earnest Fellowship's quality printed as a keyword is fenced by position
+    -- instead, in the CR 613.4c evaluated-object lint.
     fellowship <- S.printingOf s registry "Earnest Fellowship"
-    Spec.assertBool s (not (unreadAnchorOffends (CardSpec.survey (S.combinedFace fellowship)))) "Earnest Fellowship's grant is baked"
-    Spec.assertBool s (unreadAnchorOffends (CardSpec.survey (printedFellowship fellowship))) "Earnest Fellowship's quality printed as a keyword is an offence"
-    Spec.assertBool s (unreadAnchorOffends (CardSpec.survey (groupedFellowship fellowship (Filter.Type.Shares Trait.Color Anchor.Evaluated)))) "the quality buried in a granted group is an offence"
+    Spec.assertBool s (not (unreadAnchorOffends (CardSpec.survey (printedFellowship fellowship)))) "Earnest Fellowship's quality printed as a keyword has a reading"
+    Spec.assertBool s (evaluatedOffends (CardSpec.survey (printedFellowship fellowship))) "and is out of position"
     -- The rejected side: an owner shared with a group anchor, planted in a
     -- target slot, beside a read pair that is not counted.
     piker <- S.printingOf s registry "Goblin Piker"

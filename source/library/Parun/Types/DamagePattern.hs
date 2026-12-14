@@ -69,7 +69,9 @@ import qualified Parun.Types.SlotName as SlotName
 -- OBJECT recipient matching the filter, since a Filter describes objects and CR
 -- 120.3a's player is not one. A Maybe rather than `And []`, for exactly that
 -- reason: the trivial filter would otherwise have to mean "any object OR any
--- player", which is not what any other Filter position means.
+-- player", which is not what any other Filter position means. The damage's
+-- source is its Evaluated object (CR 120.1): Well-Laid Plans' "by another
+-- creature if they share a color".
 --
 -- `whoRecipient` is the PLAYER half of that same printed question -- CR 120.3a's
 -- other kind of recipient, which no Filter can describe -- as the

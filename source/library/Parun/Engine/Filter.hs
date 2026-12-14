@@ -1913,11 +1913,12 @@ data Context = MkContext
     -- The object the surrounding Quantity is evaluated against, which
     -- IsAttachedTo Evaluated compares a candidate's host with and IsEvaluated the
     -- candidate itself. Filled by Parun.Engine.Quantity's Count and
-    -- DamageDealtThisTurn arms alone; Nothing everywhere else, where the atoms
-    -- answer False. Parun.FilterPositionLintSpec's "CR 613.4c no card asks an
-    -- evaluated-object atom outside a Count, a damage tally or a static
-    -- protection grant" keeps a card to the filled positions and the grant
-    -- Parun.Engine.Projection bakes first.
+    -- DamageDealtThisTurn arms, and with the damage's source (CR 120.1) by
+    -- Parun.Engine.Replacement.matchesDamageRecipient; Nothing everywhere else,
+    -- where the atoms answer False. Parun.FilterPositionLintSpec's "CR 613.4c no
+    -- card asks an evaluated-object atom outside a Count, a damage tally, a
+    -- damage pattern's recipient or a static protection grant" keeps a card to
+    -- the filled positions and the grant Parun.Engine.Projection bakes first.
     evaluated :: Maybe ObjectId.ObjectId,
     -- That object's view, for Shares at Evaluated (Coat of Arms' "shares at
     -- least one creature type with it", Locket of Yesterdays' "with the same
@@ -2660,7 +2661,9 @@ sharesAnchored trait anchor =
           -- narrow a widened answer afterwards.
           Trait.CreatureType -> Just (\context view -> maybe False (meets (creatureTypes view) . creatureTypes) (evaluatedView context))
           Trait.Name -> Just (\context view -> maybe False (meets (names view) . names) (evaluatedView context))
-          Trait.Color -> Nothing
+          -- CR 105.2: in a damage pattern's recipient filter, the damage's source
+          -- (Well-Laid Plans' "if they share a color").
+          Trait.Color -> Just (\context view -> maybe False (meets (colors view) . colors) (evaluatedView context))
           Trait.Owner -> Nothing
           Trait.Controller -> Nothing
           Trait.Sector -> Nothing
