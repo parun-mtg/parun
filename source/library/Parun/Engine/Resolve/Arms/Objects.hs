@@ -1525,6 +1525,7 @@ nextDamageInstance resolving source controller legal chosen (NextDamageInstance.
         NextDamageOutcome.PreventedAllBut surviving -> DamageRewrite.PreventAllBut surviving
         NextDamageOutcome.PreventedHalf rounding -> DamageRewrite.PreventHalf rounding
         NextDamageOutcome.AlsoToSourceController -> DamageRewrite.AlsoToSourceController
+        NextDamageOutcome.Multiplied times -> DamageRewrite.Scale (Scaling.Multiply times)
       install shields = State.modify' (\g0 -> List.foldl' (Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind rewrite Uses.Once rider printedSource describedRecipient) g0 shields)
   case direction of
     -- Awe Strike's "the next time target creature would deal damage": the ref

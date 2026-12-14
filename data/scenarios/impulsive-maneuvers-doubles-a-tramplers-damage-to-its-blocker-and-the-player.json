@@ -1,0 +1,19 @@
+{
+  "description": "CR 614.1a / 510.2: Impulsive Maneuvers' won flip doubles a blocked trampler's damage to the blocker and to the player, one instance",
+  "note": "alice controls Impulsive Maneuvers and wins the flip for bob's attacking Argothian Swine, which assigns 2 to Grizzly Bears and 1 to alice in one combat damage step: the Bears take 4 and alice 2, and the Bears' own damage to the Swine is not doubled.",
+  "board": {"active": "bob", "step": "BeginningOfCombat", "seats": [
+    {"name": "bob", "battlefield": [{"card": "Argothian Swine", "label": "swine", "ready": true}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "alice", "battlefield": [{"card": "Impulsive Maneuvers", "label": "maneuvers"}, {"card": "Grizzly Bears", "label": "bears"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "bob", "do": {"Attack": ["$swine"]}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Answer": {"prompt": "CallCoin", "with": "Heads"}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "bob", "do": {"Answer": {"prompt": "FlipCoin", "with": "Heads"}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "do": {"Block": {"$bears": ["$swine"]}}},
+    {"turn": 1, "step": "CombatDamage", "player": "bob", "do": {"Answer": {"prompt": "AssignCombatDamage", "with": [[["Creature", "$bears"], 2], [["Player", "alice"], 1]]}}},
+    {"turn": 1, "step": "CombatDamage", "player": "bob", "check": {"Life": {"player": "alice", "life": 18}}},
+    {"turn": 1, "step": "CombatDamage", "player": "bob", "check": {"Damage": {"object": "$swine", "damage": 2}}}
+  ]
+}

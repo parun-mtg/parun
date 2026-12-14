@@ -192,7 +192,7 @@ codec resolve = Fields.object $ do
   enteringPending <- Fields.defaulted "enteringPending" Map.empty (Common.naturalMap ObjectId.codec PlayerId.codec) (Scratch.enteringPending . GameState.scratch)
   enteringSince <- Fields.defaulted "enteringSince" Nothing (Common.maybe ObjectId.codec) (Scratch.enteringSince . GameState.scratch)
   deferredLots <- Fields.defaulted "deferredLots" Nothing (Common.maybe (Common.seq DeferredLot.codec)) (Scratch.deferredLots . GameState.scratch)
-  spentEntries <- Fields.defaulted "spentEntries" Set.empty (Common.set FloatingCandidate.codec) (Scratch.spentEntries . GameState.scratch)
+  heldUses <- Fields.defaulted "heldUses" Set.empty (Common.set FloatingCandidate.codec) (Scratch.heldUses . GameState.scratch)
   refusedEntries <- Fields.defaulted "refusedEntries" Nothing (Common.maybe (Common.set ObjectId.codec)) (Scratch.refusedEntries . GameState.scratch)
   enteringCounters <- Fields.defaulted "enteringCounters" Map.empty (Common.naturalMap ObjectId.codec (Common.keyedList (Common.keyValue (Common.maybe PlayerId.codec) (Common.multiset (CounterKind.codec Keyword.codec))))) (Scratch.enteringCounters . GameState.scratch)
   copyExceptionCounters <- Fields.defaulted "copyExceptionCounters" Map.empty (Common.naturalMap ObjectId.codec (Common.multiset (CounterKind.codec Keyword.codec))) (Scratch.copyExceptionCounters . GameState.scratch)
@@ -315,7 +315,7 @@ codec resolve = Fields.object $ do
               Scratch.enteringPending = enteringPending,
               Scratch.enteringSince = enteringSince,
               Scratch.deferredLots = deferredLots,
-              Scratch.spentEntries = spentEntries,
+              Scratch.heldUses = heldUses,
               Scratch.refusedEntries = refusedEntries,
               Scratch.enteringCounters = enteringCounters,
               Scratch.copyExceptionCounters = copyExceptionCounters,

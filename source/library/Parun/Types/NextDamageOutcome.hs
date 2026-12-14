@@ -17,4 +17,6 @@ data NextDamageOutcome
   | -- | CR 614.1a: the instance still happens, and the effect's source deals that
     -- much to the damage source's controller as well (Eye for an Eye).
     AlsoToSourceController
+  | -- | CR 614.1a: the instance is dealt this many times over instead (Impulsive Maneuvers' "double").
+    Multiplied Natural.Natural
   deriving (Eq, Ord, Show)

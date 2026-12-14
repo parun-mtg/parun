@@ -35,4 +35,10 @@ spec s = Spec.describe s "Parun.Codec.NextDamageOutcome" $ do
       NextDamageOutcome.codec
       NextDamageOutcome.AlsoToSourceController
       " {\"type\":\"AlsoToSourceController\"} "
+  Spec.it s "Multiplied" $
+    Common.assertCodec
+      s
+      NextDamageOutcome.codec
+      (NextDamageOutcome.Multiplied 2)
+      " {\"type\":\"Multiplied\",\"value\":2} "
   Spec.it s "has a schema" $ Common.assertHasSchema s NextDamageOutcome.codec

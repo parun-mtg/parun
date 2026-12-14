@@ -3951,8 +3951,8 @@ controlledOnEntry pid filter_ gs =
 -- same two destructions, and only the Skeletons' shield is spent.
 --
 -- An ENTRY row applied inside a simultaneous move (Event.arrivingTogether) is
--- held standing until the move ends (Scratch.spentEntries, spent by
--- `spendEntries`): what enters at once enters in one event, so "the next time
+-- held standing until the move ends (`holdUse`, spent by `spendHeld`): what
+-- enters at once enters in one event, so "the next time
 -- one or more ... enter" serves each of them, as spendPrevented does for a CR
 -- 615.8 damage batch. Each entrant's own CR 616.1 loop still applies the row
 -- once. Proved by the scenario
@@ -3962,20 +3962,35 @@ consume identity_ = case identity_ of
   CandidateId.OfPermanent {} -> pure ()
   CandidateId.OfFloating floating ->
     State.modify' $ \gs ->
-      let scratch = GameState.scratch gs
-          entry active = case ActiveReplacement.effect active of
+      let entry active = case ActiveReplacement.effect active of
             ReplacementEffect.EntryR {} -> isRow floating active && ActiveReplacement.uses active == Uses.Once
             _ -> False
-       in if Maybe.isJust (Scratch.arrivals scratch) && any entry (StoredEffects.replacements (GameState.stored gs))
-            then gs {GameState.scratch = scratch {Scratch.spentEntries = Set.insert floating (Scratch.spentEntries scratch)}}
+       in if any entry (StoredEffects.replacements (GameState.stored gs))
+            then holdFloating floating gs
             else spendOnce floating gs
 
--- | `consume`'s held-back entry rows, spent as Event.arrivingTogether's scope
--- ends.
-spendEntries :: GameState.GameState -> GameState.GameState
-spendEntries gs =
-  let held = Scratch.spentEntries (GameState.scratch gs)
-   in List.foldl' (flip spendOnce) gs {GameState.scratch = (GameState.scratch gs) {Scratch.spentEntries = Set.empty}} (Set.toList held)
+-- | CR 614.3: `consume` for a row whose use is spent as the simultaneous
+-- action under way ends (`spendHeld`), so each of its events meets the row.
+-- Every damage batch is inside one (Event.simultaneously).
+holdUse :: CandidateId.CandidateId -> Game.Type.Game ()
+holdUse identity_ = case identity_ of
+  CandidateId.OfPermanent {} -> pure ()
+  CandidateId.OfFloating floating -> State.modify' (holdFloating floating)
+
+-- | Hold the row while an Event.arrivingTogether scope is open; spend it now
+-- outside one.
+holdFloating :: FloatingCandidate.FloatingCandidate -> GameState.GameState -> GameState.GameState
+holdFloating floating gs =
+  let scratch = GameState.scratch gs
+   in if Maybe.isJust (Scratch.arrivals scratch)
+        then gs {GameState.scratch = scratch {Scratch.heldUses = Set.insert floating (Scratch.heldUses scratch)}}
+        else spendOnce floating gs
+
+-- | The held rows, spent as Event.arrivingTogether's scope ends.
+spendHeld :: GameState.GameState -> GameState.GameState
+spendHeld gs =
+  let held = Scratch.heldUses (GameState.scratch gs)
+   in List.foldl' (flip spendOnce) gs {GameState.scratch = (GameState.scratch gs) {Scratch.heldUses = Set.empty}} (Set.toList held)
 
 -- | Drop a floating row whose `uses` is Once.
 spendOnce :: FloatingCandidate.FloatingCandidate -> GameState.GameState -> GameState.GameState
