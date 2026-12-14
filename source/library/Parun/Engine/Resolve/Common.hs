@@ -1782,7 +1782,11 @@ installDamageRow resolving targets slots controller source duration kind rewrite
                     -- PRINTED properties instead contributes them here
                     -- too, and the trivial predicate drops out of the
                     -- conjunction rather than nesting inside it.
-                    DamagePattern.whatSource = case filter (/= Filter.Type.And []) (printed : Maybe.maybeToList (fmap fst sourceChoice)) of
+                    --
+                    -- The mana that paid for this resolution is baked, CR
+                    -- 615.9's recheck outliving the object that records it
+                    -- (Filter.bakeSpentColors).
+                    DamagePattern.whatSource = Filter.bakeSpentColors (Slots.spentColorsOf resolving g) $ case filter (/= Filter.Type.And []) (printed : Maybe.maybeToList (fmap fst sourceChoice)) of
                       [only] -> only
                       named -> Filter.Type.And named,
                     -- CR 611.2c's DESCRIBED recipient side, disjoined on the

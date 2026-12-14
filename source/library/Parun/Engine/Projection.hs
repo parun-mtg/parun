@@ -5590,6 +5590,7 @@ filterReadsPeers f = case f of
     Anchor.Evaluated -> False
     Anchor.Source -> False
     Anchor.YourCommander -> False
+    Anchor.SpentMana -> False
   Filter.Type.HasSubtype _ -> False
   Filter.Type.ProducesColorOf _ -> False
   Filter.Type.HasName _ -> False

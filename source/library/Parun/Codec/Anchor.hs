@@ -34,7 +34,8 @@ codec filterCodec =
             <> (anyBound <$> quantifiers <*> inclusions)
             <> [ Arm.nullary "YourCommander" Anchor.YourCommander,
                  Arm.nullary "Host" Anchor.Host,
-                 Arm.payload "Spliced" SlotName.codec Anchor.Spliced (\x -> case x of Anchor.Spliced y -> Just y; _ -> Nothing)
+                 Arm.payload "Spliced" SlotName.codec Anchor.Spliced (\x -> case x of Anchor.Spliced y -> Just y; _ -> Nothing),
+                 Arm.nullary "SpentMana" Anchor.SpentMana
                ]
         )
 
@@ -85,3 +86,4 @@ tagOf x = case x of
   Anchor.YourCommander {} -> "YourCommander"
   Anchor.Host {} -> "Host"
   Anchor.Spliced {} -> "Spliced"
+  Anchor.SpentMana {} -> "SpentMana"

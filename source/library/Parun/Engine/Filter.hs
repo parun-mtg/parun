@@ -1446,6 +1446,11 @@ data Context = MkContext
     -- empty is the right answer both where it is unfilled and for a colourless
     -- source.
     sourceColors :: Set.Set Color.Color,
+    -- | CR 601.2h / 602.2b / 106.1a: the colours of the mana spent to cast or
+    -- activate the resolving spell or ability, for Shares Color SpentMana.
+    -- Filled by Parun.Engine.Resolve.Slots.effectContext; empty where unfilled,
+    -- and for colourless mana (CR 106.1b).
+    spentColors :: Set.Set Color.Color,
     -- | CR 702.158e: the SOURCE's sector designations, for Shares Sector
     -- Source. Filled with sourceMeasures; empty where unfilled and for a
     -- source in no sector alike.
@@ -2266,7 +2271,7 @@ data Context = MkContext
 -- here owes both halves of the same pair: which way its unfilled read answers,
 -- and what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, playerViews = Map.empty, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, playerViews = Map.empty, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
 
 -- contextFor over a game: its teams (CR 102.4), its active players (CR 102.1,
 -- 805.4a), its draft notes (CR 905.2b), what was exiled before it (CR
@@ -2771,6 +2776,20 @@ sharesAnchored trait anchor =
           Trait.CardType _ -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
+        -- CR 106.1a / 106.1b: colourless mana spent adds no colour, so a
+        -- payment of colourless mana alone shares a colour with nothing. The
+        -- scenarios named for Protective Sphere prove it, and
+        -- Parun.FilterPositionLintSpec keeps the anchor to a chosen source.
+        Anchor.SpentMana -> case trait of
+          Trait.Color -> Just (\context view -> meets (colors view) (spentColors context))
+          Trait.Name -> Nothing
+          Trait.Owner -> Nothing
+          Trait.Controller -> Nothing
+          Trait.Sector -> Nothing
+          Trait.CreatureType -> Nothing
+          Trait.CardType _ -> Nothing
+          Trait.LandType -> Nothing
+          Trait.ManaValue -> Nothing
 
 -- CR 701.3a / 301.5a: does a candidate attached to this object or player
 -- relate to the anchor -- the match's source, or under CR 613.4c the object the
@@ -2810,6 +2829,8 @@ attachedAnchored anchor =
         Anchor.Host -> Nothing
         -- A spliced card is in a hand, never a host.
         Anchor.Spliced _ -> Nothing
+        -- Mana is no host.
+        Anchor.SpentMana -> Nothing
 
 -- CR 702.95b: is a candidate's partner the anchored object -- the match's
 -- source, or the object a slot of this resolution holds (CR 608.2c), read off
@@ -2827,6 +2848,7 @@ pairedAnchored anchor = case anchor of
   Anchor.YourCommander -> Nothing
   Anchor.Host -> Nothing
   Anchor.Spliced _ -> Nothing
+  Anchor.SpentMana -> Nothing
 
 -- CR 205.2a: a view's card types, among the named ones where a Trait names some.
 cardTypesAmong :: Maybe (Set.Set CardType.CardType) -> View -> Set.Set CardType.CardType
@@ -4069,6 +4091,16 @@ bakeChosenColors chosen predicate = case predicate of
   Filter.HasChosenColor -> Filter.Or (fmap Filter.HasColor (Set.toList chosen))
   _ -> Identity.runIdentity (Children.filterChildren (Children.descending (Identity.Identity . bakeChosenColors chosen)) predicate)
 
+-- CR 601.2h / 609.7b: every Shares Color SpentMana named outright as the
+-- colours `spent` holds, so a shield rechecking its source after the resolution
+-- that paid for it has ended still compares against that payment (Protective
+-- Sphere). The empty Or where the mana was colourless. bakeBound's descent, and
+-- its reason for not entering a keyword.
+bakeSpentColors :: Set.Set Color.Color -> Filter.Filter Keyword.Type.Keyword -> Filter.Filter Keyword.Type.Keyword
+bakeSpentColors spent predicate = case predicate of
+  Filter.Shares Trait.Color Anchor.SpentMana -> Filter.Or (fmap Filter.HasColor (Set.toList spent))
+  _ -> Identity.runIdentity (Children.filterChildren (Children.descending (Identity.Identity . bakeSpentColors spent)) predicate)
+
 -- CR 305.6: every ProducesColorOf whose slot `produced` binds named outright, as
 -- the land types adding one of those colours, so a reference pick
 -- (Prompt.ReferenceCards), matched with no slot bound, reads it: the atom's own
@@ -4571,6 +4603,7 @@ readsSourceValues predicate = case predicate of
     Anchor.YourCommander -> False
     Anchor.Host -> False
     Anchor.Spliced _ -> False
+    Anchor.SpentMana -> False
   Filter.HasSubtype _ -> False
   Filter.ProducesColorOf _ -> False
   -- The source's names matter only to a graveyard candidate (matches'
@@ -4887,6 +4920,7 @@ anchorFilter anchor = case anchor of
   Anchor.YourCommander -> Nothing
   Anchor.Host -> Nothing
   Anchor.Spliced _ -> Nothing
+  Anchor.SpentMana -> Nothing
 
 -- CR 702.16k's three disjuncts for the players `named` picks: the candidate's
 -- controller, its owner while no player controls it (CR 108.4), and the
