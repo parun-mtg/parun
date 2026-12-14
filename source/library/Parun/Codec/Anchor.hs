@@ -44,6 +44,7 @@ groupTag quantifier inclusion pool =
   let quantified = case quantifier of
         GroupQuantifier.AnyMember -> "Any"
         GroupQuantifier.EachMember -> "Each"
+        GroupQuantifier.MostCommon -> "MostCommon"
       included = case inclusion of
         SelfInclusion.IncludesCandidate -> ""
         SelfInclusion.ExcludesCandidate -> "Other"

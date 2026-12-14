@@ -2677,8 +2677,12 @@ sharesAnchored trait anchor =
         -- EachMember asks it of every admitted member instead, and is likewise
         -- False over an empty group (Cryptic Gateway's "each creature tapped this
         -- way", whose cost binds two); the scenarios named for it prove it.
+        -- MostCommon asks whether the candidate holds a value as many admitted
+        -- members hold as hold any value; the scenarios named for Heroic Defiance
+        -- and Barrin's Unmaking prove it.
         --
-        -- Unprinted: EachMember at any pool but BoundAt, answered Nothing.
+        -- Unprinted: EachMember at any pool but BoundAt, and MostCommon at any but
+        -- Permanents, answered Nothing.
         Anchor.AnyObject quantifier pool inclusion group ->
           let pooled context = case pool of
                 AnchorPool.Permanents -> battlefieldViews context
@@ -2689,13 +2693,22 @@ sharesAnchored trait anchor =
                 AnchorPool.BoundAt slot -> Map.findWithDefault Seq.empty slot (slotViews context)
               -- AnyMember stops at the first admitted member sharing, never filtering
               -- the whole pool first.
-              sweep :: Maybe ((View -> Bool) -> (View -> Bool) -> Seq.Seq View -> Bool)
-              sweep = case (quantifier, pool) of
-                (GroupQuantifier.AnyMember, _) -> Just (\admits holds -> any (\member -> admits member && holds member))
-                (GroupQuantifier.EachMember, AnchorPool.BoundAt _) -> Just (\admits holds members -> let admitted = Seq.filter admits members in not (null admitted) && all holds admitted)
+              sweep :: (Ord value) => (View -> Set.Set value) -> Maybe ((View -> Bool) -> View -> Seq.Seq View -> Bool)
+              sweep traitOf = case (quantifier, pool) of
+                (GroupQuantifier.AnyMember, _) -> Just (\admits view -> any (\member -> admits member && meets (traitOf view) (traitOf member)))
+                (GroupQuantifier.EachMember, AnchorPool.BoundAt _) -> Just (\admits view members -> let admitted = Seq.filter admits members in not (null admitted) && all (meets (traitOf view) . traitOf) admitted)
                 (GroupQuantifier.EachMember, _) -> Nothing
+                (GroupQuantifier.MostCommon, AnchorPool.Permanents) -> Just (\admits view -> meets (traitOf view) . mostCommon . Map.unionsWith (+) . fmap (Map.fromSet (const (1 :: Int)) . traitOf) . Foldable.toList . Seq.filter admits)
+                (GroupQuantifier.MostCommon, _) -> Nothing
+              -- Each value as many admitted members hold as hold any value. A value no
+              -- member holds is no candidate: with none held, all five colours tie at
+              -- zero, but only a candidate holding none of them can then be asked.
+              mostCommon :: Map.Map value Int -> Set.Set value
+              mostCommon counts = case Map.elems counts of
+                [] -> Set.empty
+                tallies -> Map.keysSet (Map.filter (== maximum tallies) counts)
               admittedBy context view permanent = eligible view permanent && matches context permanent group
-              peerShares traitOf = fmap (\quantified context view -> quantified (admittedBy context view) (meets (traitOf view) . traitOf) (pooled context)) sweep
+              peerShares traitOf = fmap (\quantified context view -> quantified (admittedBy context view) view (pooled context)) (sweep traitOf)
               eligible view permanent = case inclusion of
                 SelfInclusion.IncludesCandidate -> True
                 SelfInclusion.ExcludesCandidate -> case identity view of
