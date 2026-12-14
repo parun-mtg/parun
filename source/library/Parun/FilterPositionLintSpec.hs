@@ -2872,6 +2872,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "each author's atoms are framed where the resolution overlays the chosen names"
       hasChosenNameCounts
       [ ("Ancient Vendetta", 1), -- its own search
+        ("Desperate Research", 1), -- its move of the revealed cards with the name
         ("Dementia Sliver", 1), -- its granted ability's condition
         ("Tunnel Vision", 5), -- its reveal, its two counts and its two moves
         ("Brain Pry", 1), -- its discard's ObjectRef
@@ -3969,6 +3970,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "each author's atoms are framed"
       hostOfSourceCounts
       [ ("Clout of the Dominus", 2), -- Edge of the Divinity's wording
+        ("Essence Leak", 1), -- its one CR 604.2 clause
         ("Helm of the Ghastlord", 2), -- Edge of the Divinity's wording
         ("Ray of Frost", 3), -- a CR 604.2 clause, a CR 603.4 clause and an Effect.Tap's ObjectRef
         ("Scourge of the Nobilis", 2), -- two CR 604.2 clauses, one per colour of its host
