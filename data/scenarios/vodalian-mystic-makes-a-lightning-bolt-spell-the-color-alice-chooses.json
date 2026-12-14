@@ -1,0 +1,137 @@
+{
+ "description": "CR 608.2d / 105.3: Vodalian Mystic's tap ability makes the Lightning Bolt on the stack the color alice chooses (Blue), and the spell still resolves",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Vodalian Mystic",
+      "label": "vm",
+      "ready": true
+     }
+    ],
+    "hand": [
+     {
+      "card": "Lightning Bolt",
+      "label": "bolt"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "manaPool": "R"
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$bolt",
+     "targets": [
+      "$bob"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$vm"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseColor",
+     "with": "Blue"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "object": "Lightning Bolt",
+     "of": "Colors",
+     "is": [
+      "Blue"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "bob",
+     "life": 17
+    }
+   }
+  }
+ ]
+}
