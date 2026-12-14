@@ -1,0 +1,27 @@
+{
+  "description": "CR 601.2c Standard Bearer lets a caster announce no targets for up to two target creatures",
+  "note": "bob's Standard Bearer is a legal target, but alice announces Adverse Conditions with no targets: the count is fixed before the targets are chosen, so no requirement can be obeyed and the spell resolves, making her Scion.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "UUUU",
+        "hand": [{ "card": "Adverse Conditions", "label": "adverse" }],
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [{ "card": "Standard Bearer", "label": "bearer" }],
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$adverse", "targets": [] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Eldrazi Scion Token", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Tapped": { "object": "$bearer", "tapped": false } } }
+  ]
+}

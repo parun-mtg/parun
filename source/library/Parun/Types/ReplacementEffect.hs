@@ -222,10 +222,13 @@ data ReplacementEffect card ability effect
   | -- | CR 701.31 / 614.1a: "if you would planeswalk, instead" (Susan Foreman).
     PlaneswalkR (PlaneswalkR.PlaneswalkR effect)
   | -- | CR 106.12b / 614.1a: "if tapped for mana, Plains produce {R} ...
-    -- instead of any other type" (Naked Singularity). Its own arm because
-    -- producing mana is its own event class, and one no ProposedEvent carries:
-    -- CR 605.3b resolves the ability inline, so Parun.Engine.Mana reads the rows
-    -- into the mana a route offers (Parun.Engine.Replacement.manaRewrites).
+    -- instead of any other type" (Naked Singularity), and False Dawn's
+    -- "spells and abilities you control that would add colored mana". Its own
+    -- arm because producing mana is its own event class, and one no
+    -- ProposedEvent carries: CR 605.3b resolves the ability inline, so
+    -- Parun.Engine.Mana reads the rows into the mana a route offers, and
+    -- Parun.Engine.Resolve.Arms.Damage.addMana into what a resolution adds
+    -- (Parun.Engine.Replacement.manaRewrites).
     ManaR ManaR.ManaR
   | PhaseR (PhaseR.PhaseR effect)
   deriving (Eq, Ord, Show)

@@ -1,0 +1,120 @@
+{
+ "description": "CR 608.2d / 305.7: Reef Shaman's tap ability turns bob's Island into the basic land type alice chooses until end of turn",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Reef Shaman",
+      "label": "rs",
+      "ready": true
+     },
+     {
+      "card": "Plains",
+      "label": "pl"
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Island",
+      "label": "isl"
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$rs",
+     "targets": [
+      "$isl"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseBasicLandType",
+     "with": "Swamp"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Subtypes": {
+     "object": "$isl",
+     "subtypes": [
+      "Swamp"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "Upkeep",
+   "player": "bob",
+   "check": {
+    "Subtypes": {
+     "object": "$isl",
+     "subtypes": [
+      "Island"
+     ]
+    }
+   }
+  }
+ ]
+}

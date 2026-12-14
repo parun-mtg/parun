@@ -1,0 +1,184 @@
+{
+ "description": "Symbiotic Deployment: alice skips her draw step (CR 614.1b), then pays {1} and taps two untapped creatures to draw a card",
+ "board": {
+  "active": "alice",
+  "step": "Upkeep",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Symbiotic Deployment",
+      "label": "sd"
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "b1",
+      "ready": true
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "b2",
+      "ready": true
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "b3",
+      "ready": true
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "b4",
+      "tapped": true
+     },
+     {
+      "card": "Island",
+      "label": "i1"
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ],
+  "turn": 2
+ },
+ "timeline": [
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Hand",
+     "card": "Island",
+     "count": 0
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Library",
+     "card": "Island",
+     "count": 4
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$sd",
+     "mana": [
+      "$i1"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseTaps",
+     "with": [
+      "$b1",
+      "$b2"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Hand",
+     "card": "Island",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$b1",
+     "tapped": true
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$b2",
+     "tapped": true
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$b3",
+     "tapped": false
+    }
+   }
+  }
+ ]
+}

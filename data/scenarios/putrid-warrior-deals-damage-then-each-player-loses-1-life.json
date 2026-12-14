@@ -1,0 +1,106 @@
+{
+ "description": "Putrid Warrior's damage trigger lets its controller choose a mode (CR 700.2); mode 0 each player loses 1 life",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Putrid Warrior",
+      "label": "w",
+      "ready": true
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$w"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "CombatDamage",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseModes",
+     "with": [
+      0
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "CombatDamage",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "EndOfCombat",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "alice",
+     "life": 19
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndOfCombat",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "bob",
+     "life": 17
+    }
+   }
+  }
+ ]
+}

@@ -292,6 +292,9 @@ amounts context q = case q of
           -- Free: a countered spell's value (Draining Whelk's "where X is that
           -- spell's mana value").
           Just Pool.Spells -> [MkAmount (EqualTo (Text.pack "that spell's " <> word)) []]
+          -- Free: a destroyed permanent's value (Orim's Thunder's "that
+          -- permanent's mana value").
+          Just Pool.Permanents -> [MkAmount (EqualTo (Text.pack "that permanent's " <> word)) []]
           _ -> []
     [MkAmount (EqualTo (Text.pack "its " <> word)) [], MkAmount (EqualTo (Text.pack "the " <> word <> Text.pack " of " <> wording whose)) (mentions whose)] <> carded
   _ -> Monad.guard (not (null (amount q))) *> [MkAmount (Stated q) []]

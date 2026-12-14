@@ -392,12 +392,15 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaCostOf as ManaCostOf
 import qualified Parun.Types.ManaCount as ManaCount
 import qualified Parun.Types.ManaFilter as ManaFilter
+import qualified Parun.Types.ManaInstead as ManaInstead
+import qualified Parun.Types.ManaProducer as ManaProducer
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaR as ManaR
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaRider as ManaRider
 import qualified Parun.Types.ManaRiderEffect as ManaRiderEffect
+import qualified Parun.Types.ManaScale as ManaScale
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -3147,7 +3150,7 @@ protectionFromEach = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Etch
 -- "from artifacts and from each color" is a list (CR 702.16g) whose second
 -- member is a whole domain.
 protectionListed :: Set.Set CardName.CardName
-protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma, Angel of Fury", "Akroma, Angel of Wrath", "Akroma, Angel of Wrath Avatar", "Akroma's Memorial", "Animar, Soul of Elements", "Auriok Champion", "Blood Baron of Vizkopa", "Council Guardian", "Crown of Awe", "Devoted Caretaker", "Eight-and-a-Half-Tails Avatar", "Great Sable Stag", "Grotesque Hybrid", "Masked Gorgon", "Mirran Crusader", "Mystic Crusader", "Oversoul of Dusk", "Paladin en-Vec", "Phyrexian Crusader", "Pristine Angel", "Sphinx of the Steel Wind", "Stillmoon Cavalier", "Sword of Body and Mind", "Sword of Feast and Famine", "Sword of Fire and Ice", "Sword of Forge and Frontier", "Sword of Light and Shadow", "Sword of Once and Future", "Sword of War and Peace", "Sword of Wealth and Power", "Ureni, the Song Unending"])
+protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma, Angel of Fury", "Akroma, Angel of Wrath", "Akroma, Angel of Wrath Avatar", "Akroma's Memorial", "Animar, Soul of Elements", "Auriok Champion", "Blood Baron of Vizkopa", "Council Guardian", "Crown of Awe", "Devoted Caretaker", "Eight-and-a-Half-Tails Avatar", "Great Sable Stag", "Grotesque Hybrid", "Masked Gorgon", "Mirran Crusader", "Mystic Crusader", "Oversoul of Dusk", "Paladin en-Vec", "Phyrexian Crusader", "Pristine Angel", "Shield of Duty and Reason", "Sphinx of the Steel Wind", "Stillmoon Cavalier", "Sword of Body and Mind", "Sword of Feast and Famine", "Sword of Fire and Ice", "Sword of Forge and Frontier", "Sword of Light and Shadow", "Sword of Once and Future", "Sword of War and Peace", "Sword of Wealth and Power", "Ureni, the Song Unending"])
 
 -- The qualities of each protection group a face prints: its own keywords, each
 -- static ability's grants, and every grant its resolution effects make.
@@ -7870,6 +7873,30 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         doctored = elves {Face.activatedAbilities = fmap (\a -> a {ActivatedAbility.cost = (ActivatedAbility.cost a) {Cost.Type.mana = Just (ManaCost.MkManaCost [colorless])}}) (Face.activatedAbilities elves)}
     Spec.assertBool s (not (offending elves)) "Llanowar Elves is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a mana ability costing {C}"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace offending . Printing.card) ps)) []
+  -- Unprinted: a ManaProducer.YourSpellOrAbility row resizing, scaling,
+  -- offering a color choice or keyed to an amount. Resolve.Arms.Damage.addMana
+  -- applies such a row's retypes alone; False Dawn retypes to white and keeps
+  -- the amount.
+  Spec.it s "CR 614.1a no card writes a spell-or-ability mana replacement beyond a retype" $ do
+    ps <- S.allPrintings s corpus
+    dawn <- S.combinedFace <$> S.printingOf s registry "False Dawn"
+    let beyond row =
+          ManaR.producer row == ManaProducer.YourSpellOrAbility
+            && ( ManaR.amount row /= ManaScale.Keeps
+                   || Maybe.isJust (ManaR.atLeast row)
+                   || not (all (\p -> case p of ManaInstead.OfType _ -> True; ManaInstead.AnyColor -> False) (ManaR.produces row))
+               )
+        offending f = any (\r -> case r of ReplacementEffect.ManaR row -> beyond row; _ -> False) (cardReplacementEffects f)
+        doctor r = case r of
+          ReplacementEffect.ManaR row -> ReplacementEffect.ManaR row {ManaR.amount = ManaScale.Times 2}
+          _ -> r
+        doctorEffect e = case e of
+          Effect.Replace replace -> Effect.Replace replace {Replace.effect = doctor (Replace.effect replace)}
+          _ -> e
+        doctored = dawn {Face.spell = (Face.spell dawn) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = fmap doctorEffect (Clause.effects clause)}) (Mode.clauses mode)}) (Modal.modes (Face.spell dawn))}}
+    Spec.assertBool s (not (offending dawn)) "False Dawn is accepted"
+    Spec.assertBool s (offending doctored) "the lint itself catches a doubling row"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace offending . Printing.card) ps)) []
   -- CR 608.2d's either-or, whose two branches must name each other: the corpus
   -- half, with the same shape the slot-name pair above has.
