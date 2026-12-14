@@ -766,7 +766,9 @@ enters context board gs bearer you t event =
 -- a named one admits neither, since leaving the game reaches no zone. An
 -- excluded destination refuses a move into it alone, so "without dying" admits
 -- leaving the game. The `/= Battlefield` guard is against recordMintedArrival's
--- pseudo-move.
+-- pseudo-move. LeavesTrigger.destroyed admits only a move Moved.destroyed
+-- marks (CR 701.8b), never leaving the game; the Karmic Justice scenarios
+-- prove it.
 --
 -- Matched on ZoneChange.departed, never the CR 400.7 incarnation the card
 -- became: CR 603.10a makes leaves-the-battlefield abilities look back in time,
@@ -859,8 +861,9 @@ leaves bindings context before gs bearer you t event =
                 && not (any (reaches (ZoneChange.to zc) (ZoneChange.departed zc)) (LeavesTrigger.excluded t))
                 && deathTriggers before before you bearer zc
                 && all (\designator -> any (activatedBy designator) (Moved.whileActivating moved)) (LeavesTrigger.whileActivating t)
+                && (Moved.destroyed moved || not (LeavesTrigger.destroyed t))
                 && watched (ZoneChange.departed zc)
-        GameEvent.LeftTheGame l -> Set.null destinations && LeftTheGame.from l == Zone.Battlefield && watched (LeftTheGame.object l)
+        GameEvent.LeftTheGame l -> Set.null destinations && not (LeavesTrigger.destroyed t) && LeftTheGame.from l == Zone.Battlefield && watched (LeftTheGame.object l)
         _ -> False
 
 -- CR 400.7: a card left the zone the trigger names, for the destination it
@@ -2597,7 +2600,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- event recorded as it happened (Moved.causedBy), so a later change of
         -- control cannot reach back.
         TriggerCondition.CausedBy narrowed ->
-          maybe False (causeAdmitted bearerContext atEvent gs bearer you narrowed) (causeOf event)
+          maybe False (causeAdmitted bearerContext atEvent gs bearer you narrowed) (Event.Binding.causeOf event)
             && matchesAt bindings frozen board atEvent beforeEvent groupEvents gs bearer you (CausedBy.condition narrowed) event
         -- CR 715.2d's watcher. At ChapterMoment.Triggers it is CR 603.3b's second
         -- class, the one condition in this type whose event is another ability
@@ -3019,18 +3022,6 @@ producedSpecified gs bearer specified produced = case specified of
   -- lint "no card narrows a mana trigger or an activation to mana a kind of
   -- source produced" (Parun.FilterPositionLintSpec) keeps it out of card data.
   ManaSpecification.ProducedBy _ -> False
-
--- CR 609.1: the spell or ability whose effect made this
--- event, on the four events that record one. Every other event records no
--- cause, so a CausedBy condition never matches it: a card whose condition
--- reads a cause off another event would add its field here.
-causeOf :: GameEvent.GameEvent -> Maybe Cause.Cause
-causeOf event = case event of
-  GameEvent.Moved moved -> Moved.causedBy moved
-  GameEvent.Discarded discarded -> Discarded.causedBy discarded
-  GameEvent.LifeGained change -> LifeChange.causedBy change
-  GameEvent.LifeLost change -> LifeChange.causedBy change
-  _ -> Nothing
 
 -- CR 609.1: whether a CausedBy condition admits `cause` -- its controller
 -- related as stated to CR 109.5's "you", under a sourceKeyword an ability of

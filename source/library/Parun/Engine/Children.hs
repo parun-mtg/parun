@@ -1783,7 +1783,7 @@ triggerConditionChildren c condition = case condition of
           <*> pure batching
           <*> traverse (triggerState c) while_
       )
-  TriggerCondition.Leaves (LeavesTrigger.MkLeavesTrigger permanent destinations excluded batching whileActivating) ->
+  TriggerCondition.Leaves (LeavesTrigger.MkLeavesTrigger permanent destinations excluded batching whileActivating destroyed) ->
     fmap
       TriggerCondition.Leaves
       ( LeavesTrigger.MkLeavesTrigger
@@ -1799,6 +1799,7 @@ triggerConditionChildren c condition = case condition of
           <*> pure excluded
           <*> pure batching
           <*> traverse (triggerDesignator c) whileActivating
+          <*> pure destroyed
       )
   TriggerCondition.LeavesZone (LeavesZoneTrigger.MkLeavesZoneTrigger card from to whose turn batching) ->
     fmap TriggerCondition.LeavesZone (LeavesZoneTrigger.MkLeavesZoneTrigger <$> actingChildren c card <*> pure from <*> pure to <*> pure whose <*> triggerTurn c turn <*> pure batching)

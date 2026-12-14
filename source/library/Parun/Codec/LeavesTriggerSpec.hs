@@ -47,8 +47,8 @@ spec s = Spec.describe s "Parun.Codec.LeavesTrigger" $ do
     Common.assertCodec
       s
       LeavesTrigger.codec
-      (LeavesTrigger.MkLeavesTrigger (LeavingPermanent.Matching (Filter.Not (Filter.HasCardType CardType.Creature))) (Set.singleton (OwnedZone.MkOwnedZone Zone.Hand PlayerRelation.AnyPlayer)) (Set.singleton (OwnedZone.MkOwnedZone Zone.Graveyard PlayerRelation.AnyPlayer)) Batching.OneOrMore (Just (KeywordDesignator.OfFamily KeywordFamily.Craft)))
-      " {\"batching\":\"OneOrMore\",\"destinations\":[{\"zone\":\"Hand\"}],\"excluded\":[{\"zone\":\"Graveyard\"}],\"permanent\":{\"type\":\"Matching\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}},\"whileActivating\":{\"type\":\"OfFamily\",\"value\":\"Craft\"}} "
+      (LeavesTrigger.MkLeavesTrigger (LeavingPermanent.Matching (Filter.Not (Filter.HasCardType CardType.Creature))) (Set.singleton (OwnedZone.MkOwnedZone Zone.Hand PlayerRelation.AnyPlayer)) (Set.singleton (OwnedZone.MkOwnedZone Zone.Graveyard PlayerRelation.AnyPlayer)) Batching.OneOrMore (Just (KeywordDesignator.OfFamily KeywordFamily.Craft)) True)
+      " {\"batching\":\"OneOrMore\",\"destinations\":[{\"zone\":\"Hand\"}],\"destroyed\":true,\"excluded\":[{\"zone\":\"Graveyard\"}],\"permanent\":{\"type\":\"Matching\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}},\"whileActivating\":{\"type\":\"OfFamily\",\"value\":\"Craft\"}} "
   -- Unprinted, and refused: a departure from the game records no activation.
   Spec.it s "rejects whileActivating without a destination" $
     Spec.assertBool
