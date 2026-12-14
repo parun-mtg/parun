@@ -2933,6 +2933,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("March of Burgeoning Life", 1), -- its search's filter
         ("Hour of Glory", 1), -- its hand sweep's filter
         ("Grim Reminder", 1), -- its life loss amount's Count filter
+        ("Dwarven Shrine", 1), -- its damage amount's Count filter, against its trigger's spell
         ("Haunting Echoes", 1), -- its search's filter
         ("Summoner's Bond", 1), -- its search's filter, against its trigger's spell
         ("Doubling Chant", 1), -- its search's filter, against its loop's member
