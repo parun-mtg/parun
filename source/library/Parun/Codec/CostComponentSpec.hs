@@ -3,6 +3,7 @@
 module Parun.Codec.CostComponentSpec where
 
 import qualified Data.Either as Either
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -505,14 +506,25 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       codec
       (CostComponent.ChooseQuality (ChosenQuality.Number 0 (Just 5) CardSelection.ByChoice))
       " {\"type\":\"ChooseQuality\",\"value\":{\"type\":\"Number\",\"value\":{\"least\":0,\"most\":5}}} "
-  -- Unprinted: a cost choosing a subtype from a list, or an exiled card, so
-  -- refused.
-  Spec.it s "ChooseQuality rejects a listed subtype and an exiled card" $ do
+    Common.assertCodec
+      s
+      codec
+      (CostComponent.ChooseQuality (ChosenQuality.Word (Text.pack "A through M" NonEmpty.:| [Text.pack "N through Z"])))
+      " {\"type\":\"ChooseQuality\",\"value\":{\"type\":\"Word\",\"value\":[\"A through M\",\"N through Z\"]}} "
+  -- Unprinted: every other quality as a cost (CostComponent.unprintedAsCost),
+  -- so refused.
+  Spec.it s "ChooseQuality rejects every quality no printed cost chooses" $ do
     let refused inner = do
           Spec.assertBool s (Either.isRight (Codec.decode (ChosenQuality.Codec.codec Keyword.codec) =<< Common.parse (Text.pack inner))) ("a quality elsewhere: " <> inner)
           Spec.assertBool s (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack ("{\"type\":\"ChooseQuality\",\"value\":" <> inner <> "}")))) ("refused as a cost: " <> inner)
     refused "{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\",\"except\":[\"Wall\"]}}"
     refused "{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\",\"among\":[\"Elf\"]}}"
+    refused "{\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":1}}"
+    refused "{\"type\":\"CardType\"}"
+    refused "{\"type\":\"Parity\"}"
+    refused "{\"type\":\"Letter\"}"
+    refused "{\"type\":\"Number\",\"value\":{\"least\":1}}"
+    refused "{\"type\":\"Number\",\"value\":{\"least\":1,\"most\":6,\"selection\":\"AtRandom\"}}"
     refused "{\"type\":\"ExiledCard\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"pile\":{\"type\":\"OwnAbilities\"}}}"
   -- CR 701.67a as a cost: a bare amount, which is how much of the cost's generic
   -- mana rule 701.67b lets taps pay for.

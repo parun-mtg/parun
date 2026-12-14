@@ -1,4 +1,5 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Engine.Game where
@@ -1250,7 +1251,19 @@ handChoices :: Acquisition.Acquisition -> ObjectId.ObjectId -> ObjectId.ObjectId
 handChoices acquisition from to gs =
   let hand :: Chosen.Chosen a -> GameState.GameState -> GameState.GameState
       hand field = recordChoice field (acquisitionOf to gs) (const (choiceWithLastKnown field acquisition from gs)) to
-   in (hand Chosen.Colors . hand Chosen.Colorless . hand Chosen.Subtype . hand Chosen.CardType . hand Chosen.Names . hand Chosen.Players . hand Chosen.Number . hand Chosen.NumberBy . hand Chosen.Objects) gs
+   in everyChoice hand gs
+
+-- | CR 707.10: `o`'s choices made under `from`, kept under `to` alone, for a
+-- copy of `o` that reads its choices as `to`.
+rekeyChoices :: Acquisition.Acquisition -> Acquisition.Acquisition -> Object.Object -> Object.Object
+rekeyChoices from to =
+  let rekey :: Chosen.Chosen a -> Object.Object -> Object.Object
+      rekey field = overObjectChoices field (maybe Map.empty (Map.singleton to) . Map.lookup from)
+   in everyChoice rekey
+
+-- | `f` applied for every Chosen field in turn.
+everyChoice :: (forall a. Chosen.Chosen a -> b -> b) -> b -> b
+everyChoice f = f Chosen.Colors . f Chosen.Colorless . f Chosen.Subtype . f Chosen.CardType . f Chosen.Names . f Chosen.Players . f Chosen.Number . f Chosen.NumberBy . f Chosen.Objects
 
 -- | The Object field `field` names.
 objectChoices :: Chosen.Chosen a -> Object.Object -> Map.Map Acquisition.Acquisition a

@@ -286,7 +286,7 @@ data CostComponent keyword
     ChooseOpponent Gift.Gift
   | -- | CR 601.2h / Caller of the Hunt, Liquid Fire: the paying player chooses this quality, recorded on the object the cost is on as Parun.Engine.Event.chooseQuality writes it; CR 400.7d carries a subtype to the permanent the spell becomes. A cast cost's alone, Behold.chosenType's reason.
     --
-    -- Unprinted: an exiled card, or a subtype choice listing types, which Parun.Codec.CostComponent refuses; a permanent spell choosing anything but a subtype, which Parun.CardSpec's "no permanent card chooses a quality other than a subtype as a cost" keeps out.
+    -- Unprinted: any quality but a subtype of a family, a number by choice up to a most, or a word, which Parun.Codec.CostComponent.unprintedAsCost refuses; a permanent spell choosing anything but a subtype, which Parun.CardSpec's "no permanent card chooses a quality other than a subtype as a cost" keeps out.
     ChooseQuality (ChosenQuality.ChosenQuality keyword)
   | -- | CR 701.67a as a cost / Geyser Leaper: this much of the cost's generic
     -- mana is a waterbend cost, so the payer may tap an untapped artifact or

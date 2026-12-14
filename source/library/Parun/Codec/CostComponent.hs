@@ -33,6 +33,7 @@ import qualified Parun.Codec.TapPermanents as TapPermanents
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.Types.CardSelection as CardSelection.Type
 import qualified Parun.Types.ChosenQuality as ChosenQuality.Type
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.DiscardCause as DiscardCause
@@ -182,12 +183,17 @@ chosenQuality keywordCodec =
     { Codec.decode = Codec.decode (ChosenQuality.codec keywordCodec) Monad.>=> unprintedAsCost
     }
 
--- | Unprinted: a cost choosing an exiled card, or a subtype from a list.
--- Parun.Engine.Children has no subtype of a cost to rewrite, and
--- Parun.Engine.Cost reads no exiled pile.
+-- | Unprinted: a cost choosing anything but a subtype of a family (Caller of
+-- the Hunt), a number by choice up to a most (Liquid Fire) or a word (Main
+-- Event Horizon). A colour or card type would need
+-- Parun.Engine.Resolve.Common.acquireChoices to carry it onto a spell that
+-- becomes a copy (CR 707.2), a random number Parun.Engine.Cost.paidInSecondPass
+-- to pay it last (CR 601.2h), a subtype from a list a subtype of a cost for
+-- Parun.Engine.Children to rewrite, and an exiled card a pile for
+-- Parun.Engine.Cost to read.
 unprintedAsCost :: ChosenQuality.Type.ChosenQuality keyword -> Either Text.Text (ChosenQuality.Type.ChosenQuality keyword)
 unprintedAsCost quality = case quality of
-  ChosenQuality.Type.ExiledCard {} -> Left (Text.pack "ChooseQuality: an exiled card as a cost is unprinted and not supported")
-  ChosenQuality.Type.Subtype _ _ _ (_ : _) _ -> Left (Text.pack "ChooseQuality: a subtype choice listing types as a cost is unprinted and not supported")
-  ChosenQuality.Type.Subtype _ _ _ _ (Just _) -> Left (Text.pack "ChooseQuality: a subtype choice listing types as a cost is unprinted and not supported")
-  _ -> Right quality
+  ChosenQuality.Type.Subtype _ _ _ [] Nothing -> Right quality
+  ChosenQuality.Type.Number _ (Just _) CardSelection.Type.ByChoice -> Right quality
+  ChosenQuality.Type.Word _ -> Right quality
+  _ -> Left (Text.pack "ChooseQuality: as a cost, only a subtype of a family, a number by choice up to a most, or a word is printed and supported")
