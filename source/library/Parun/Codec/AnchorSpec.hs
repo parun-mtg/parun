@@ -154,6 +154,12 @@ spec s = Spec.describe s "Parun.Codec.Anchor" $ do
       codec
       (Anchor.Spliced (SlotName.MkSlotName (Text.pack "target")))
       " {\"type\":\"Spliced\",\"value\":\"target\"} "
+  Spec.it s "SpentMana" $
+    Common.assertCodec
+      s
+      codec
+      Anchor.SpentMana
+      " {\"type\":\"SpentMana\"} "
 
 codec :: Codec.Codec (Anchor.Anchor (Filter.Type.Filter Keyword.Type.Keyword))
 codec = Anchor.codec (Filter.codec Keyword.codec)

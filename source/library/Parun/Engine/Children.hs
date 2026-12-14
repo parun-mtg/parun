@@ -793,6 +793,7 @@ anchorChildren children anchor = case anchor of
   Anchor.AnyObject quantifier pool inclusion group -> Anchor.AnyObject quantifier <$> anchorPoolChildren children pool <*> pure inclusion <*> nest children group
   Anchor.YourCommander -> pure anchor
   Anchor.Host -> pure anchor
+  Anchor.SpentMana -> pure anchor
   Anchor.Spliced name -> fmap Anchor.Spliced (slot children SlotArity.Many name)
 
 -- | A group anchor's pool's children: the slot it ranges over, read at MANY.

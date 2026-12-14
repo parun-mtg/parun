@@ -2259,6 +2259,25 @@ sourcePoolAnchorOffends card =
   let (framed, elsewhere) = sourcePoolAnchorCounts card
    in elsewhere /= 0 || framed + elsewhere /= sourcePoolAnchorAtoms (CardSpec.surveyedEncoding card)
 
+-- How many Filter.Shares atoms anchored at the mana spent this card asks on a
+-- CR 609.7a chosen source, and how many elsewhere: the one position that reads
+-- Filter.Context.spentColors through Parun.Engine.Resolve.Slots.effectContext
+-- and that a damage row bakes for CR 615.9's recheck (Filter.bakeSpentColors).
+spentManaAnchorCounts :: CardSpec.Surveyed -> (Int, Int)
+spentManaAnchorCounts card =
+  let atoms framing = sum (fmap (\(_, f) -> spentManaAnchorAtoms (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
+   in (atoms (== CardSpec.ChosenSourceFramed), atoms (/= CardSpec.ChosenSourceFramed))
+
+-- The anchor asked off a chosen source, or the traversal and the codec
+-- disagreeing about how many the card holds (hostOfSourceOffends' fence).
+spentManaAnchorOffends :: CardSpec.Surveyed -> Bool
+spentManaAnchorOffends card =
+  let (framed, elsewhere) = spentManaAnchorCounts card
+   in elsewhere /= 0 || framed + elsewhere /= spentManaAnchorAtoms (CardSpec.surveyedEncoding card)
+
+spentManaAnchorAtoms :: Value.Value -> Int
+spentManaAnchorAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares _ Anchor.SpentMana -> True; _ -> False)
+
 -- How many Filter.HeldByMatching atoms this card asks where `sourceFramed`
 -- admits them, and how many elsewhere: the positions
 -- Parun.Engine.SourceContext.framedWith fills Filter.Context's playerViews in.
@@ -3911,6 +3930,22 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Mirror Golem's quality printed as a keyword is an offence" (sourcePoolAnchorCounts (CardSpec.survey printed)) (0, 1)
   -- CR 303.4b's Filter.IsHostOfSource is CR 709.4a's atom one axis over again:
   -- answerable only in the positions `hostFramed` admits. See hostOfSourceOffends for the two offences.
+  -- Unprinted: the mana spent read anywhere but a chosen source, where nothing
+  -- fills it, or where no damage row bakes it past the resolution that paid.
+  Spec.it s "CR 601.2h / 609.7a no card anchors Shares at the mana spent outside a chosen source" $ do
+    let offenders = fmap fst (filter (any spentManaAnchorOffends . snd) pool)
+    Spec.assertEqWith s "the anchor sits only on a chosen source" (fmap (S.nameOf . Printing.card) offenders) []
+    assertAuthors s registry pool "each author's anchor is on a chosen source" spentManaAnchorCounts [("Protective Sphere", 1)]
+    -- The rejected side: the anchor in a target slot, chosen before the mana
+    -- is spent (CR 601.2c, 601.2h).
+    piker <- S.printingOf s registry "Goblin Piker"
+    let slotted =
+          (S.combinedFace piker)
+            { Face.spell =
+                Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just (Filter.Type.Shares Trait.Color Anchor.SpentMana)))) Seq.empty
+            }
+    Spec.assertEqWith s "a planted anchor in a target slot is an offence" (spentManaAnchorCounts (CardSpec.survey slotted)) (0, 1)
+    Spec.assertBool s (spentManaAnchorOffends (CardSpec.survey slotted)) "and the lint says so"
   Spec.it s "CR 303.4b no card asks IsHostOfSource where the source's host is unknown" $ do
     let offenders = fmap fst (filter (any hostOfSourceOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only where the host is supplied" (fmap (S.nameOf . Printing.card) offenders) []

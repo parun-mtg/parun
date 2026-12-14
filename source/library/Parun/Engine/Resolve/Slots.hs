@@ -25,6 +25,7 @@ import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
+import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.Modal as Modal.Engine
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
@@ -94,6 +95,7 @@ import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clash as Clash
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Cloak as Cloak
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorAmong as ColorAmong
 import qualified Parun.Types.ComparedTo as ComparedTo
 import qualified Parun.Types.Compares as Compares
@@ -3849,8 +3851,17 @@ effectContext gs resolving controller source legal bindings =
           -- CR 107.2 / 208.3: an amount over a noncreature's missing power or
           -- toughness reads 0 for that operand (Drizzt Do'Urden made an
           -- enchantment by One with the Stars).
-          Filter.zeroMissingPowerToughness = True
+          Filter.zeroMissingPowerToughness = True,
+          -- CR 601.2h / 602.2b: what paid for the resolving object itself, an
+          -- activation's record being on the ability and not its source
+          -- (Object.manaSpent).
+          Filter.spentColors = spentColorsOf resolving gs
         }
+
+-- CR 106.1a: the colours of the mana spent to cast or activate the resolving
+-- spell or ability, none for an object nothing paid for.
+spentColorsOf :: ObjectId.ObjectId -> GameState.GameState -> Set.Set Color.Color
+spentColorsOf resolving = maybe Set.empty (ManaSymbolText.colorsOf . Object.manaSpent) . Game.lookupObject resolving
 
 -- effectContext with `slot` naming `oid` alone, for an effect applied once per
 -- object -- CR 701.10b's "that creature" under ModifyTarget's `each`. Re-framed
