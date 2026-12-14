@@ -1758,7 +1758,9 @@ pooledAtom atom = case atom of
 -- amount's Count filter (Grim Reminder's CR 119.3 life loss), an effect's own object
 -- (Legion's End), a CR 603.4 intervening "if" (Spellweaver Helix), a mode
 -- clause's own "if" (Jester's Scepter, read by Parun.Engine.Resolve.gateHolds
--- through effectContext) or a stored player effect's filter (Reflector Mage,
+-- through effectContext), a RepeatIf's condition (Tainted Pact, read by
+-- Parun.Engine.Resolve.Arms.Zones.repeatIf through effectContext) or a stored
+-- player effect's filter (Reflector Mage,
 -- whose row Parun.Engine.PlayerEffect.contextFor frames by the slots it
 -- captured) -- and how many anywhere else. The second number is the offence.
 --
@@ -1810,7 +1812,7 @@ pooledAtom atom = case atom of
 -- is not, Mana.manaOptionsOfGiven reading its count in a bare source context.
 framedNameCounts :: CardSpec.Surveyed -> (Int, Int)
 framedNameCounts card =
-  let total wanted = sum (fmap (\(_, f) -> framedNameAtoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.InTargetSlot, CardSpec.SearchFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.SourceHostFramed, CardSpec.InterveningFramed, CardSpec.ClauseGateFramed, CardSpec.StoredPlayerEffectFramed] == wanted) (CardSpec.surveyedFilters card)))
+  let total wanted = sum (fmap (\(_, f) -> framedNameAtoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.InTargetSlot, CardSpec.SearchFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.SourceHostFramed, CardSpec.InterveningFramed, CardSpec.ClauseGateFramed, CardSpec.RepeatGateFramed, CardSpec.StoredPlayerEffectFramed] == wanted) (CardSpec.surveyedFilters card)))
       inside =
         sum (fmap (framedNameAtoms . atomJson) (discardCostCriteria (CardSpec.surveyedFace card) <> choiceCriteria (CardSpec.surveyedFace card) <> triggeredManaCounts (CardSpec.surveyedFace card)))
           + sum (fmap (pooledAtoms . atomJson) (castTriggerCriteria (CardSpec.surveyedFace card) <> offerRestrictionCriteria (CardSpec.surveyedFace card)))
@@ -2901,8 +2903,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- a silent False -- everywhere else. The positions ADMITTED here are a MODE's
   -- target slot, a CR 701.23 search filter, a CR 608.2c hand sweep's own filter,
   -- a resolution's amount (CR 119.3's, CR 608.2h's), an effect's own object, a mode clause's own
-  -- "if" (Jester's Scepter's scenarios) and a CR 603.4
-  -- intervening "if" (framedByBindings, Spellweaver Helix), the five before it since
+  -- "if" (Jester's Scepter's scenarios), a RepeatIf's condition (Tainted Pact's
+  -- scenarios) and a CR 603.4
+  -- intervening "if" (framedByBindings, Spellweaver Helix), the six before it since
   -- their arms take their context from the resolution (Parun.ResolveSpec's
   -- Bifurcate, Hour of Glory and Grim Reminder cases; Legion's End's scenario),
   -- a stored player effect's filter, its row framed by the slots it captured
@@ -2916,9 +2919,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- -- so this rejects in the safe direction only. See framedNameOffends
   -- for the two offences and Framing for why CR 303.4a's enchant slot is not one
   -- of the safe positions.
-  Spec.it s "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if, a stored player effect, a discard cost, a cast trigger's spell, a cast offer's restriction, an affected set or a static protection grant" $ do
+  Spec.it s "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if, a repeat's condition, a stored player effect, a discard cost, a cast trigger's spell, a cast offer's restriction, an affected set or a static protection grant" $ do
     let offenders = fmap fst (filter (any framedNameOffends . snd) pool)
-    Spec.assertEqWith s "the atom sits only in a target slot's, a search's, a hand sweep's, a resolution's amount's, an effect object's, a clause if's, a stored player effect's, a discard cost's, a cast trigger spell's, a cast offer restriction's, an affected set's or a static protection grant's filter" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "the atom sits only in a target slot's, a search's, a hand sweep's, a resolution's amount's, an effect object's, a clause if's, a repeat condition's, a stored player effect's, a discard cost's, a cast trigger spell's, a cast offer restriction's, an affected set's or a static protection grant's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous, the way the sibling sweeps would be alone: the pool authors the
     -- atom, and the cards that do are ACCEPTED here rather than skipped -- one in
     -- each admitted position, so no member of the set is unwitnessed.
@@ -2973,6 +2976,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Viridian Zealot Avatar", 1), -- its search's filter, against its sacrificed creature
         ("Remembrance", 1), -- its search's filter, against its died creature
         ("Central Elevator", 1), -- its search's filter, negated, at AnyPermanent
+        ("Tainted Pact", 2), -- its offer's object and its repeat's condition, negated, against its earlier exiles
         ("Curse of Misfortunes", 1), -- its search's filter, negated, at AnyPermanent against its bound player
         ("Seasinger", 1), -- its ability's target slot, Controller at AnyPermanent
         ("Key to the Side-Door", 1), -- its ability's discard cost, at AnyPermanent
