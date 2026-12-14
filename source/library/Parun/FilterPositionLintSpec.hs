@@ -3132,6 +3132,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Twinning Glass", 1), -- its cast offer's restriction, Name at AnySpellCastThisTurn
         ("Mana Maze", 1), -- its static cast prohibition's filter, Color at LatestSpellCastThisTurn
         ("Empty-Shrine Kannushi", 1), -- its static protection grant's quality, Color at AnyPermanent
+        ("Pledge of Loyalty", 1), -- its static protection grant's quality, Color at AnyPermanent
         ("Sasaya, Orochi Ascendant", 1) -- its flipped face's triggered AddMana count, against the tapped land
       ]
     -- The triggered ability admits it alone: the same AddMana as an activated
