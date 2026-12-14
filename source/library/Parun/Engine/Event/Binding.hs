@@ -59,6 +59,7 @@ import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChapterMoment as ChapterMoment
 import qualified Parun.Types.CountedAct as CountedAct
@@ -96,6 +97,7 @@ import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LeftTheGame as LeftTheGame
+import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.LifeTrigger as LifeTrigger
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
 import qualified Parun.Types.ManifestedDread as ManifestedDread
@@ -984,8 +986,12 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- binds are eventBindingSlotsSometimes' AnyOf arm.
   (TriggerCondition.AnyOf conditions, _) ->
     Map.unions (fmap (\c -> eventBindingsOver board gs bearerBecame becameInGraveyard bearer you c event) conditions)
+  -- CR 609.1's causer's controller, Karmic Justice's "that opponent", beside
+  -- what the narrowed condition binds. A matched event records a cause
+  -- (Event.Match's CausedBy arm), so the slot is claimed unconditionally.
   (TriggerCondition.CausedBy narrowed, _) ->
-    eventBindingsOver board gs bearerBecame becameInGraveyard bearer you (CausedBy.condition narrowed) event
+    maybe id (Binding.setCausingController . Cause.controller) (causeOf event) $
+      eventBindingsOver board gs bearerBecame becameInGraveyard bearer you (CausedBy.condition narrowed) event
   -- The CR 701/702 keyword-action conditions reach this fallthrough and
   -- stamp nothing, deliberately: no card in the pool reads the scrying player,
   -- the plotted card, the explorer or the forager, and
@@ -1967,7 +1973,7 @@ eventBindingSlots cond = case cond of
   TriggerCondition.AnyOf conditions -> case fmap eventBindingSlots conditions of
     [] -> Set.empty
     slots : rest -> List.foldl' Set.intersection slots rest
-  TriggerCondition.CausedBy narrowed -> eventBindingSlots (CausedBy.condition narrowed)
+  TriggerCondition.CausedBy narrowed -> Set.insert Binding.causingController (eventBindingSlots (CausedBy.condition narrowed))
   TriggerCondition.TurnedFaceUp trigger -> fst (turnedFaceUpSlots (TurnedFaceUpTrigger.permanent trigger))
   -- A Self subject binds nothing: CR 701.27f's event names the permanent that
   -- transformed, which CR 113.7a's source slot already names, and the face it
@@ -2264,3 +2270,15 @@ namesRecipients watched =
         DamageRecipient.Player _ -> True
         DamageRecipient.Permanent {} -> False
    in (any isPlayer recipients, not (all isPlayer recipients))
+
+-- CR 609.1: the spell or ability whose effect made this
+-- event, on the four events that record one. Every other event records no
+-- cause, so a CausedBy condition never matches it: a card whose condition
+-- reads a cause off another event would add its field here.
+causeOf :: GameEvent.GameEvent -> Maybe Cause.Cause
+causeOf event = case event of
+  GameEvent.Moved moved -> Moved.causedBy moved
+  GameEvent.Discarded discarded -> Discarded.causedBy discarded
+  GameEvent.LifeGained change -> LifeChange.causedBy change
+  GameEvent.LifeLost change -> LifeChange.causedBy change
+  _ -> Nothing

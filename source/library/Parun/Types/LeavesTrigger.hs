@@ -26,7 +26,11 @@ data LeavesTrigger = MkLeavesTrigger
     -- activating an ability of this rule-702 keyword (Moved.whileActivating) --
     -- Market Gnome's "while you're activating a craft ability". Nothing for
     -- every departure.
-    whileActivating :: Maybe (KeywordDesignator.KeywordDesignator Keyword.Keyword)
+    whileActivating :: Maybe (KeywordDesignator.KeywordDesignator Keyword.Keyword),
+    -- | CR 701.8a / 701.8b: True admits only a destruction (Moved.destroyed),
+    -- not a sacrifice or another departure -- Karmic Justice's "destroys a
+    -- noncreature permanent you control". False for every departure.
+    destroyed :: Bool
   }
   deriving (Eq, Ord, Show)
 
@@ -39,7 +43,8 @@ defaultValue =
       destinations = Set.empty,
       excluded = Set.empty,
       batching = Batching.EachOccurrence,
-      whileActivating = Nothing
+      whileActivating = Nothing,
+      destroyed = False
     }
 
 -- | CR 700.4's "dies": the permanent is put into a graveyard, anyone's.

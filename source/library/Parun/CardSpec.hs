@@ -2682,6 +2682,7 @@ reservedSlots =
       Binding.departedPermanent,
       Binding.sparedPermanent,
       Binding.causingSource,
+      Binding.causingController,
       Binding.earthbentLand,
       Binding.airbentObjects,
       Binding.discoveredCards,

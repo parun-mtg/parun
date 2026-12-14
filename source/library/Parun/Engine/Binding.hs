@@ -1201,6 +1201,15 @@ departedCard = SlotName.MkSlotName (Text.pack "thatDepartedCard")
 causingSource :: SlotName.SlotName
 causingSource = SlotName.MkSlotName (Text.pack "thatCausingSource")
 
+-- CR 609.1: the reserved slot under which the CONTROLLER of the spell or
+-- ability whose effect caused a CausedBy condition's event is bound -- Karmic
+-- Justice's "target permanent that opponent controls". Stamped by
+-- Parun.Engine.Event.Binding.eventBindings; not a target, so the same CR
+-- 608.2b posture and "no card's targetSlots may name it" sweep as
+-- `triggerPlayer`, which the narrowed condition may bind to another player.
+causingController :: SlotName.SlotName
+causingController = SlotName.MkSlotName (Text.pack "thatCausingController")
+
 -- CR 614.1a / 614.6: the reserved slot under which the permanent whose
 -- destruction a DestructionRewrite.RunEffects, whose untap an
 -- UntapRewrite.RunEffects, or whose being dealt damage a
@@ -1891,6 +1900,10 @@ setAttackingPlayer pid = Map.insert attackingPlayer (toPlayer pid)
 -- Bind a player under the reserved damagersController slot (CR 603.2c).
 setDamagersController :: PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setDamagersController pid = Map.insert damagersController (toPlayer pid)
+
+-- Bind a player under the reserved causingController slot (CR 609.1).
+setCausingController :: PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setCausingController pid = Map.insert causingController (toPlayer pid)
 
 -- Bind an object under the reserved combatDamager slot (CR 510.2).
 setCombatDamager :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding

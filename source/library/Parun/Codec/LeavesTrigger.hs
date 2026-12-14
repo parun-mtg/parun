@@ -17,8 +17,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 
 -- | A bare object keyed by the record's field names. The source, any
--- destination, no exclusion, EachOccurrence and no activation write no key
--- (LeavesTrigger.defaultValue).
+-- destination, no exclusion, EachOccurrence, no activation and any departure
+-- write no key (LeavesTrigger.defaultValue).
 --
 -- Unprinted: `whileActivating` with no destination, which would have to see a
 -- departure from the game (CR 800.4a), whose GameEvent.LeftTheGame records no
@@ -31,13 +31,15 @@ codec = Fields.objectWith activationHasDestination $ do
   excluded <- Fields.defaulted "excluded" (LeavesTrigger.excluded LeavesTrigger.defaultValue) (Common.set OwnedZone.codec) LeavesTrigger.excluded
   batching <- Fields.defaulted "batching" (LeavesTrigger.batching LeavesTrigger.defaultValue) Batching.codec LeavesTrigger.batching
   whileActivating <- Fields.defaulted "whileActivating" Nothing (Common.maybe (KeywordDesignator.codec Keyword.codec)) LeavesTrigger.whileActivating
+  destroyed <- Fields.defaulted "destroyed" (LeavesTrigger.destroyed LeavesTrigger.defaultValue) Common.boolean LeavesTrigger.destroyed
   pure
     LeavesTrigger.MkLeavesTrigger
       { LeavesTrigger.permanent = permanent,
         LeavesTrigger.destinations = destinations,
         LeavesTrigger.excluded = excluded,
         LeavesTrigger.batching = batching,
-        LeavesTrigger.whileActivating = whileActivating
+        LeavesTrigger.whileActivating = whileActivating,
+        LeavesTrigger.destroyed = destroyed
       }
 
 activationHasDestination :: LeavesTrigger.LeavesTrigger -> Either Text.Text LeavesTrigger.LeavesTrigger

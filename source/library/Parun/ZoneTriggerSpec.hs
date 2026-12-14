@@ -88,6 +88,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.CastUnderWay as CastUnderWay
+import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChapterMoment as ChapterMoment
 import qualified Parun.Types.ClassLevel as ClassLevel
@@ -1399,6 +1400,18 @@ bareAbility condition =
     Nothing
     (Mint.oneModeOf Map.empty Seq.empty)
 
+-- CR 609.1: `event` as bob's spell's effect, on the events that record a
+-- cause (Event.Binding.causeOf); any other is unchanged.
+causedByBob :: GameEvent.GameEvent -> GameEvent.GameEvent
+causedByBob event =
+  let cause = Just (Cause.MkCause S.bob (ObjectId.MkObjectId 99) Nothing (Just StackObjectKind.Spell))
+   in case event of
+        GameEvent.Moved m -> GameEvent.Moved m {Moved.causedBy = cause}
+        GameEvent.Discarded d -> GameEvent.Discarded d {Discarded.causedBy = cause}
+        GameEvent.LifeGained c -> GameEvent.LifeGained c {LifeChange.causedBy = cause}
+        GameEvent.LifeLost c -> GameEvent.LifeLost c {LifeChange.causedBy = cause}
+        _ -> event
+
 representativeEvents :: TriggerCondition.TriggerCondition -> NonEmpty.NonEmpty (Map.Map ObjectId.ObjectId ObjectId.ObjectId, GameEvent.GameEvent)
 representativeEvents cond =
   let departed = representativeDeparted
@@ -1727,9 +1740,10 @@ representativeEvents cond =
         TriggerCondition.AnyOf conditions -> case conditions of
           [] -> one (GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Ending EndingStep.EndStep) S.alice))
           c : cs -> Foldable.foldr1 (<>) (fmap representativeEvents (c :| cs))
-        -- The narrowed condition's own events: the cause narrows which of them
-        -- match, never what a matched one binds.
-        TriggerCondition.CausedBy narrowed -> representativeEvents (CausedBy.condition narrowed)
+        -- The narrowed condition's own events, each caused by bob's spell (CR
+        -- 609.1): the cause narrows which of them match, and a matched one
+        -- binds its controller beside what the narrowed condition binds.
+        TriggerCondition.CausedBy narrowed -> fmap (fmap causedByBob) (representativeEvents (CausedBy.condition narrowed))
         -- CR 708.7's own event, and the only one this condition admits, on
         -- `departed`, the BEARER -- so the pair really matches under either
         -- subject, the Matching one's Filter below being the trivial one, which
