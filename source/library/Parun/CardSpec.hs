@@ -3267,7 +3267,8 @@ withCountersFilters w =
 payGateFilters :: PayGate.PayGate -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 payGateFilters gate =
   fmap ((,) SlotPoolFramed) (concatMap costFilters (CostChoice.unwrap (PayGate.cost gate)))
-    <> concatMap quantityFilters (Maybe.maybeToList (PayGate.perEach gate) <> Maybe.maybeToList (PayGate.x gate))
+    <> concatMap quantityFilters (Maybe.maybeToList (PayGate.perEach gate))
+    <> frame ResolutionAmountFramed (foldMap quantityFilters (PayGate.x gate))
 
 -- CR 122.1b: the one counter kind with a Filter under it, since it carries a
 -- whole Keyword. Exhaustive so a new kind with a payload breaks this build.
@@ -5473,7 +5474,11 @@ blockPermissionFilters permission =
 --     Reminder), CR 121.1's, which the Effect.Draw arm reads per drawer
 --     (Curse of Surveillance), and CR 701.17a's, which the Effect.Mill arm
 --     reads per miller (Fraying Sanity), CR 120.1's, which the Effect.DealDamage
---     arm reads per recipient (Curse of Thirst); and the quantities an Effect.ModifyTarget's modification
+--     arm reads per recipient (Curse of Thirst), CR 119.3's gain, which the
+--     Effect.GainLife arm reads per gainer (Aven Shrine), CR 701.9a's, which
+--     Discard.Counted reads per discarder (Cabal Shrine), CR 111.1's, which the
+--     Effect.Create arm reads per creator (Nantuko Shrine), and a PayGate.x,
+--     which Resolve.Common.gateCostOf reads (CR 107.3, Cephalid Shrine); and the quantities an Effect.ModifyTarget's modification
 --     carries, which CR 608.2h locks as it resolves
 --     (Parun.Engine.Projection.freezeQuantities), so CR 205.3m's
 --     Filter.Shares CreatureType Bound answers there (Shared Animosity).
@@ -5799,8 +5804,9 @@ sweptForSingularSlots framing = case framing of
   SlotPoolFramed -> True
   -- SWEPT for ResolvedMatchFramed's reason: repeatIf's context carries the slots.
   RepeatGateFramed -> True
-  -- SWEPT for ResolvedMatchFramed's reason: the LoseLife, Draw, Mill, DealDamage
-  -- and ModifyTarget arms read effectContext.
+  -- SWEPT for ResolvedMatchFramed's reason: the LoseLife, GainLife, Draw, Mill,
+  -- DealDamage, Discard, Create and ModifyTarget arms and gateCostOf read
+  -- effectContext.
   ResolutionAmountFramed -> True
   -- SWEPT, as all three were while they were Unframed: the split is about CR
   -- 607.2d's chosen values, not about slots.
@@ -6157,13 +6163,13 @@ effectFilters effect = case effect of
   -- The These arm's ref carries a Filter a card author writes -- Amnesia's
   -- "nonland" -- so the lint reaches it, as Reveal's does.
   Effect.Discard subject -> case subject of
-    Discard.Counted (CountedDiscard.MkCountedDiscard _ quantity _) -> frame Unframed (quantityFilters quantity)
+    Discard.Counted (CountedDiscard.MkCountedDiscard _ quantity _) -> frame ResolutionAmountFramed (quantityFilters quantity)
     Discard.These (TheseDiscard.MkTheseDiscard ref _) -> frame SourceHostFramed (objectRefFilters ref)
     -- The card filter is a position a card author writes -- Borborygmos and
     -- Fblthp's "land" -- read as ObjectRef.ChosenPermanents' is.
     Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard _ (AnyNumberMatching.MkAnyNumberMatching f atMost) _) -> unframed [f] <> frame Unframed (foldMap quantityFilters atMost)
   Effect.LoseLife (LifeLoss.MkLifeLoss _ quantity _ _) -> frame ResolutionAmountFramed (quantityFilters quantity)
-  Effect.GainLife (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
+  Effect.GainLife (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame ResolutionAmountFramed (quantityFilters quantity)
   Effect.ExchangeLifeTotals _ -> []
   Effect.ExchangeValues (ExchangeValues.MkExchangeValues one other duration) -> frame Unframed (durationFilters duration) <> frame SourceHostFramed (foldMap objectRefFilters (foldMap Resolve.exchangedObjectRefs [one, other]))
   Effect.ExchangeZones _ -> []
@@ -6178,7 +6184,7 @@ effectFilters effect = case effect of
   Effect.DecreaseSpeed d -> frame Unframed (quantityFilters (SpeedDecrease.quantity d))
   -- CR 111.1's token is a whole card, and every Filter position it has is one a
   -- card author can write -- the same nesting Parun.Codec's round trip walks.
-  Effect.Create (Create.MkCreate quantity card riders _ _ _ _ die lenders) -> frame Unframed (quantityFilters quantity <> foldMap (quantityFilters . ShownDie.result) die <> riderFilters Unframed riders) <> frame SourceHostFramed (foldMap objectRefFilters lenders) <> overFaces cardFilters card
+  Effect.Create (Create.MkCreate quantity card riders _ _ _ _ die lenders) -> frame ResolutionAmountFramed (quantityFilters quantity) <> frame Unframed (foldMap (quantityFilters . ShownDie.result) die <> riderFilters Unframed riders) <> frame SourceHostFramed (foldMap objectRefFilters lenders) <> overFaces cardFilters card
   -- A DUPLICATE names an object rather than writing a card out, so the Filters
   -- it can carry are the ref's, framed the way CreateCopy's arm below frames its
   -- own.
