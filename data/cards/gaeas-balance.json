@@ -1,0 +1,97 @@
+{
+  "faces": [
+    {
+      "additionalCosts": [
+        {
+          "type": "Sacrifice",
+          "value": {
+            "count": {
+              "type": "Fixed",
+              "value": 5
+            },
+            "whichPermanents": {
+              "type": "HasCardType",
+              "value": "Land"
+            }
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Gaea's Balance",
+      "oracleText": "As an additional cost to cast this spell, sacrifice five lands.\nSearch your library for a land card of each basic land type, put those cards onto the battlefield, then shuffle.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Search",
+                    "value": {
+                      "descriptions": [
+                        {
+                          "type": "HasSubtype",
+                          "value": "Forest"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Island"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Mountain"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Plains"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Swamp"
+                        }
+                      ],
+                      "destination": "Battlefield",
+                      "filter": {
+                        "type": "HasCardType",
+                        "value": "Land"
+                      },
+                      "owner": {
+                        "type": "Relative",
+                        "value": "You"
+                      },
+                      "quantity": {
+                        "type": "Literal",
+                        "value": 5
+                      },
+                      "searcher": {
+                        "type": "Relative",
+                        "value": "You"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

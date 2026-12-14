@@ -1,0 +1,161 @@
+{
+ "board": {
+  "active": "alice",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "mine"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Divine Light",
+      "label": "dl"
+     },
+     {
+      "card": "Shock",
+      "label": "s1"
+     },
+     {
+      "card": "Shock",
+      "label": "s2"
+     }
+    ],
+    "manaPool": "WRR"
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "theirs"
+     }
+    ]
+   }
+  ],
+  "step": "PrecombatMain"
+ },
+ "description": "Divine Light prevents every bit of damage that would be dealt to creatures alice controls this turn, not bob's",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$dl"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$s1",
+     "targets": [
+      "$mine"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$s2",
+     "targets": [
+      "$theirs"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Damage": {
+     "object": "$mine",
+     "damage": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Damage": {
+     "object": "$theirs",
+     "damage": 2
+    }
+   }
+  }
+ ],
+ "note": "Alice shocks her own Hill Giant and bob's, after Divine Light; only bob's takes damage."
+}

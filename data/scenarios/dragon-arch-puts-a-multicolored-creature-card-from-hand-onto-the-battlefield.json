@@ -1,0 +1,104 @@
+{
+ "board": {
+  "active": "alice",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Dragon Arch",
+      "label": "da"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Hill Giant"
+     },
+     {
+      "card": "Cromat",
+      "label": "cromat"
+     },
+     {
+      "card": "Fire"
+     }
+    ],
+    "manaPool": "CC"
+   }
+  ],
+  "step": "PrecombatMain"
+ },
+ "description": "Dragon Arch puts a multicolored creature card, and only one, from alice's hand onto the battlefield",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$da"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "ChooseOptional": "Exercises"
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Battlefield",
+     "card": "Cromat",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Hand",
+     "card": "Hill Giant",
+     "count": 1
+    }
+   }
+  }
+ ],
+ "note": "The monocolored Hill Giant and the multicolored non-creature Fire stay in hand; Cromat is the one legal card."
+}

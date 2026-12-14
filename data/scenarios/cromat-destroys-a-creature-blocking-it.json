@@ -1,0 +1,160 @@
+{
+ "board": {
+  "active": "alice",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Cromat",
+      "label": "cr",
+      "ready": true
+     },
+     {
+      "card": "Plains",
+      "label": "p",
+      "ready": true
+     },
+     {
+      "card": "Swamp",
+      "label": "sw",
+      "ready": true
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Craw Wurm",
+      "label": "wurm",
+      "ready": true
+     },
+     {
+      "card": "Hill Giant"
+     }
+    ]
+   }
+  ],
+  "step": "PrecombatMain"
+ },
+ "description": "{W}{B}: Cromat destroys target creature blocking or blocked by it",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$cr"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "bob",
+   "do": {
+    "Block": {
+     "$wurm": [
+      "$cr"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$cr",
+     "ability": 0,
+     "mana": [
+      "$p",
+      "$sw"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Graveyard",
+     "card": "Craw Wurm",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Battlefield",
+     "card": "Hill Giant",
+     "count": 1
+    }
+   }
+  }
+ ],
+ "note": "Craw Wurm blocks the attacking Cromat; destroying it needs no regeneration shield."
+}

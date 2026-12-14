@@ -1,0 +1,129 @@
+{
+ "board": {
+  "active": "alice",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Island",
+      "label": "i"
+     },
+     {
+      "card": "Forest",
+      "label": "f1"
+     },
+     {
+      "card": "Forest",
+      "label": "f2"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Cetavolver",
+      "label": "cv"
+     }
+    ]
+   }
+  ],
+  "step": "PrecombatMain"
+ },
+ "description": "Cetavolver kicked with its {G} kicker enters with a +1/+1 counter and trample",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseKicker",
+     "with": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$cv",
+     "mana": [
+      "$i",
+      "$f1",
+      "$f2"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Counters": {
+     "object": "Cetavolver",
+     "kind": {
+      "type": "PlusOnePlusOne"
+     },
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "Cetavolver",
+     "keyword": {
+      "type": "Trample"
+     },
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "Cetavolver",
+     "keyword": {
+      "type": "FirstStrike"
+     },
+     "count": 0
+    }
+   }
+  }
+ ],
+ "note": "Only the {G} kicker is paid, so the {1}{R} kicker's two counters and first strike are absent."
+}

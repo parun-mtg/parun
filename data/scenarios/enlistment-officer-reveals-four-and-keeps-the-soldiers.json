@@ -1,0 +1,157 @@
+{
+ "board": {
+  "active": "alice",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Elite Vanguard"
+     },
+     {
+      "card": "Forest",
+      "label": "pl"
+     },
+     {
+      "card": "Elite Vanguard"
+     },
+     {
+      "card": "Mountain",
+      "label": "isl"
+     },
+     {
+      "card": "Swamp",
+      "label": "tail"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Plains",
+      "label": "l0"
+     },
+     {
+      "card": "Plains",
+      "label": "l1"
+     },
+     {
+      "card": "Plains",
+      "label": "l2"
+     },
+     {
+      "card": "Plains",
+      "label": "l3"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Enlistment Officer",
+      "label": "eo"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ],
+  "step": "PrecombatMain"
+ },
+ "description": "CR 701.20a: Enlistment Officer reveals the top four cards, puts the Soldiers into hand and the rest on the bottom",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$eo",
+     "mana": [
+      "$l0",
+      "$l1",
+      "$l2",
+      "$l3"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ArrangeLibraryArrivals",
+     "with": [
+      0,
+      1
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Zone",
+     "player": "alice",
+     "zone": "Hand",
+     "is": [
+      "Elite Vanguard",
+      "Elite Vanguard#2"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Zone",
+     "player": "alice",
+     "zone": "Library",
+     "is": [
+      "$tail",
+      "Mountain",
+      "Forest"
+     ]
+    }
+   }
+  }
+ ],
+ "note": "Two Elite Vanguards (Soldiers) among the top four go to hand; the Forest and Mountain go to the bottom and the Swamp under the revealed four stays on top."
+}

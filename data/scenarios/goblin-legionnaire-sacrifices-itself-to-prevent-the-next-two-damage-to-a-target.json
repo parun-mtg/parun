@@ -1,0 +1,115 @@
+{
+ "board": {
+  "active": "alice",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Goblin Legionnaire",
+      "label": "gl"
+     },
+     {
+      "card": "Hill Giant",
+      "label": "hg"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Shock",
+      "label": "sh"
+     }
+    ],
+    "manaPool": "WR"
+   }
+  ],
+  "step": "PrecombatMain"
+ },
+ "description": "{W}, Sacrifice Goblin Legionnaire: prevent the next 2 damage that would be dealt to any target this turn",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$gl",
+     "ability": 1,
+     "targets": [
+      "$hg"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$sh",
+     "targets": [
+      "$hg"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Damage": {
+     "object": "$hg",
+     "damage": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Goblin Legionnaire",
+     "count": 1
+    }
+   }
+  }
+ ],
+ "note": "Alice then shocks the protected Hill Giant, which takes none."
+}

@@ -1,0 +1,157 @@
+{
+ "board": {
+  "active": "alice",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Walking Corpse"
+     },
+     {
+      "card": "Forest",
+      "label": "pl"
+     },
+     {
+      "card": "Walking Corpse"
+     },
+     {
+      "card": "Mountain",
+      "label": "isl"
+     },
+     {
+      "card": "Swamp",
+      "label": "tail"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Swamp",
+      "label": "l0"
+     },
+     {
+      "card": "Swamp",
+      "label": "l1"
+     },
+     {
+      "card": "Swamp",
+      "label": "l2"
+     },
+     {
+      "card": "Swamp",
+      "label": "l3"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Grave Defiler",
+      "label": "gd"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ],
+  "step": "PrecombatMain"
+ },
+ "description": "CR 701.20a: Grave Defiler reveals the top four cards, puts the Zombies into hand and the rest on the bottom",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$gd",
+     "mana": [
+      "$l0",
+      "$l1",
+      "$l2",
+      "$l3"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ArrangeLibraryArrivals",
+     "with": [
+      0,
+      1
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Zone",
+     "player": "alice",
+     "zone": "Hand",
+     "is": [
+      "Walking Corpse",
+      "Walking Corpse#2"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Zone",
+     "player": "alice",
+     "zone": "Library",
+     "is": [
+      "$tail",
+      "Mountain",
+      "Forest"
+     ]
+    }
+   }
+  }
+ ],
+ "note": "Two Walking Corpses (Zombies) among the top four go to hand; the Forest and Mountain go to the bottom and the Swamp under the revealed four stays on top."
+}
