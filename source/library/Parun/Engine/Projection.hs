@@ -156,6 +156,7 @@ import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as PC
+import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
@@ -402,11 +403,20 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
                 Just (fmap Filter.Type.HasCardType (Set.toList (foldMap (Filter.cardTypesAmong among) (admitted group (Filter.exiledViews context)))))
               _ -> Nothing
             baked = Keyword.grantedBy src chosen (Game.currentChoice Chosen.Colorless src gs) (Game.currentChoice Chosen.Subtype src gs) (Game.currentChoice Chosen.CardType src gs) (Game.currentChoice Chosen.Number src gs) (View.controllerOf src gs) already shared k
+            -- A granted "protection from each of" no values is no ability:
+            -- Earnest Fellowship's ruling (2004-10-04), "a creature with no
+            -- color does not gain any Protection ability". The scenarios
+            -- earnest-fellowship-grants-a-colorless-creature-no-ability and
+            -- earnest-fellowship-grants-a-colored-creature-an-ability prove it.
+            grantsNothing = case k of
+              Keyword.Type.Protection protection
+                | Filter.Type.Shares trait anchor <- Protection.quality protection -> maybe False null (shared trait anchor)
+              _ -> False
          in -- CR 113.11: no effect or keyword counter adds a keyword the
             -- object can't have, whichever came first. The scenarios under
             -- data/scenarios/archetype-of-courage prove the static grant, the
             -- counter and the resolution.
-            if barred (PC.barredKeywords receiver) baked
+            if grantsNothing || barred (PC.barredKeywords receiver) baked
               then receiver
               else receiver {PC.keywords = Map.insertWith (+) baked 1 (PC.keywords receiver)}
    in case m of
