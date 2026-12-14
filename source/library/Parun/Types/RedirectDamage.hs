@@ -9,6 +9,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.RedirectDestination as RedirectDestination
 import qualified Parun.Types.Uses as Uses
 
 -- | CR 614.9's redirection: for a duration, damage of some kind headed for one
@@ -38,7 +39,9 @@ data RedirectDamage = MkRedirectDamage
     -- | The covered PLAYER, as CR 109.5's relation to the controller -- Harm's
     -- Way's "you"; DamagePattern.whoRecipient's half.
     whoRecipient :: Maybe PlayerRelation.PlayerRelation,
-    to :: ObjectRef.ObjectRef,
+    -- | Where the damage goes: an ObjectRef the resolution settles, or CR
+    -- 108.4a's controller of the damage source, read at the event (Aegis of Honor).
+    to :: RedirectDestination.RedirectDestination ObjectRef.ObjectRef,
     -- | CR 609.7a's "by a source of your choice" (Oracle's Attendants), as the
     -- PROPERTIES the chosen source must have, exactly as
     -- Parun.Types.PreventAllDamage carries it on the unbounded shield. Nothing is

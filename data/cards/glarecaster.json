@@ -31,8 +31,11 @@
                             "type": "UntilEndOfTurn"
                           },
                           "to": {
-                            "type": "InSlot",
-                            "value": "target"
+                            "type": "Fixed",
+                            "value": {
+                              "type": "InSlot",
+                              "value": "target"
+                            }
                           },
                           "uses": "Once",
                           "whatRecipient": {

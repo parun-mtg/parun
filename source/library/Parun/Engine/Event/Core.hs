@@ -2642,7 +2642,7 @@ apply settle batch applied batchPrevented candidate event =
           DamageRewrite.Redirect dest -> do
             Replacement.consume (ReplacementCandidate.identity candidate)
             gs <- State.get
-            pure . Just $ case Replacement.redirectDestination gs candidate dest of
+            pure . Just $ case Replacement.redirectDestination gs candidate de dest of
               Nothing -> event
               Just live -> ProposedEvent.WouldDealDamage de {DamageEvent.target = live}
           -- The arm above with a countdown: Harm's Way moves as much of THIS event
@@ -2662,7 +2662,7 @@ apply settle batch applied batchPrevented candidate event =
           -- rather than per application, and `setShield` drops it at 0.
           DamageRewrite.RedirectNext remaining dest -> do
             gs <- State.get
-            case Replacement.redirectDestination gs candidate dest of
+            case Replacement.redirectDestination gs candidate de dest of
               Nothing -> pure (Just event)
               Just live -> do
                 let moved = min remaining (DamageEvent.amount de)

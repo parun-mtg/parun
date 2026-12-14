@@ -231,6 +231,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Reach as Reach
 import qualified Parun.Types.RecipientRef as RecipientRef
 import qualified Parun.Types.RedirectDamage as RedirectDamage
+import qualified Parun.Types.RedirectDestination as RedirectDestination
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.RemovalCount as RemovalCount
 import qualified Parun.Types.RemoveCounters as RemoveCounters
@@ -1372,13 +1373,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               RedirectDamage.from = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "you"))),
               RedirectDamage.whatRecipient = Nothing,
               RedirectDamage.whoRecipient = Nothing,
-              RedirectDamage.to = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")),
+              RedirectDamage.to = RedirectDestination.Fixed (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))),
               RedirectDamage.chosenSource = Nothing,
               RedirectDamage.uses = Uses.Unlimited,
               RedirectDamage.whatSource = Filter.And []
             }
       )
-      " {\"type\":\"RedirectDamage\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"kind\":\"Combat\",\"from\":{\"type\":\"InSlot\",\"value\":\"you\"},\"to\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
+      " {\"type\":\"RedirectDamage\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"kind\":\"Combat\",\"from\":{\"type\":\"InSlot\",\"value\":\"you\"},\"to\":{\"type\":\"Fixed\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}}}} "
   -- CR 113.9: this opcode counters an ability as well as a spell, with the type
   -- unchanged, so the wire shape is too.
   Spec.it s "Counter" $

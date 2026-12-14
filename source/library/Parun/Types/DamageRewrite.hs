@@ -10,6 +10,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.RedirectDestination as RedirectDestination
 import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Scaling as Scaling
 
@@ -49,10 +50,12 @@ import qualified Parun.Types.Scaling as Scaling
 -- Redirect is CR 614.9's redirection effect (Turn the Tables): the event's
 -- RECIPIENT is replaced and nothing else is. A rule-614 replacement, not a rule
 -- 615 prevention -- it never says "prevent" (CR 615.1a) -- so `prevents` refuses
--- it and CR 615.13's trigger never sees it. Its Recipient is engine-baked and
+-- it and CR 615.13's trigger never sees it. Its destination is engine-baked and
 -- never authored, exactly as DamagePattern.whichRecipient is: card data cannot
 -- name an ObjectId, so Resolve's RedirectDamage arm is the one producer, and
--- Parun.CardSpec's engineOnlyOffends is what keeps the corpus off it.
+-- Parun.CardSpec's engineOnlyOffends is what keeps the corpus off it. A
+-- RedirectDestination.SourceController names no id and is settled at the damage
+-- event (Aegis of Honor).
 --
 -- RunEffects is CR 614.1a's "instead" with an ACTION rather than an amount or a
 -- destination -- Kill-Suit Cultist's "destroy that creature instead". The damage
@@ -153,7 +156,7 @@ data DamageRewrite effect
     -- gisela-blade-of-goldnight-halves-the-whole-when-pariah-lands-after-her-wurm-settled.
     PreventHalf Rounding.Rounding
   | Scale Scaling.Scaling
-  | Redirect Recipient.Recipient
+  | Redirect (RedirectDestination.RedirectDestination Recipient.Recipient)
   | -- | CR 614.9's redirection with a REMAINING amount, PreventNext's counted twin
     -- -- Harm's Way's "the next 2 damage ... is dealt to any target instead".
     -- The Natural is rewritten in place as it is spent and the row dropped at 0,
@@ -161,7 +164,7 @@ data DamageRewrite effect
     -- preventions; the redirect's countdown rests on Harm's Way's rulings). A
     -- redirect, not a prevention (CR 615.1a), so `prevents` refuses it as it
     -- does Redirect. Engine-baked for Redirect's reason.
-    RedirectNext Natural.Natural Recipient.Recipient
+    RedirectNext Natural.Natural (RedirectDestination.RedirectDestination Recipient.Recipient)
   | -- | CR 614.9's redirection with a PRINTED destination: the damage is dealt
     -- instead to the one permanent on the battlefield this Filter describes.
     --

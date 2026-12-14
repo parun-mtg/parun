@@ -41,8 +41,11 @@
                       },
                       "kind": "Combat",
                       "to": {
-                        "type": "InSlot",
-                        "value": "target"
+                        "type": "Fixed",
+                        "value": {
+                          "type": "InSlot",
+                          "value": "target"
+                        }
                       }
                     }
                   }

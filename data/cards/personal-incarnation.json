@@ -30,14 +30,17 @@
                             "value": "self"
                           },
                           "to": {
-                            "type": "Players",
+                            "type": "Fixed",
                             "value": {
-                              "players": {
-                                "type": "HolderOfBound",
-                                "value": {
-                                  "holder": "Owner",
-                                  "hop": "Itself",
-                                  "slot": "self"
+                              "type": "Players",
+                              "value": {
+                                "players": {
+                                  "type": "HolderOfBound",
+                                  "value": {
+                                    "holder": "Owner",
+                                    "hop": "Itself",
+                                    "slot": "self"
+                                  }
                                 }
                               }
                             }

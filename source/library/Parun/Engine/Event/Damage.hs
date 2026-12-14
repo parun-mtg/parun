@@ -11,7 +11,6 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Event.Record as Record
-import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Projection as Projection
@@ -36,6 +35,7 @@ import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.RedirectDestination as RedirectDestination
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
@@ -231,17 +231,13 @@ unscannedDamage gs =
 
 -- CR 614.1a: the noncombat damage a DamageRewrite.AlsoToSourceController row adds
 -- beside the event it replaces, from the row's source, sized as the event is now,
--- to the damage source's controller as the damage is dealt (CR 108.4a: its owner
--- if it has none; kept because the CR states it, no scenario reaches a source with
--- no controller). redirectDestination is CR 801.13a's range check and leaves out a
--- player no longer in the game.
+-- to the damage source's controller as the damage is dealt (CR 108.4a,
+-- Replacement.sourceController). redirectDestination is CR 801.13a's range check
+-- and leaves out a player no longer in the game.
 alsoDealt :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> DamageEvent.DamageEvent -> Maybe DamageEvent.DamageEvent
 alsoDealt gs candidate de = case ReplacementCandidate.effect candidate of
   ReplacementEffect.DamageR (DamageR.MkDamageR _ DamageRewrite.AlsoToSourceController _ _) -> do
-    payer <- case DamageEvent.dealtByController de of
-      Just controller -> Just controller
-      Nothing -> Filter.owner =<< Projection.viewWithLastKnownAnywhere gs (DamageEvent.source de)
-    target <- Replacement.redirectDestination gs candidate (Recipient.ToPlayer payer)
+    target <- Replacement.redirectDestination gs candidate de RedirectDestination.SourceController
     pure (damageEvent gs DamageKind.Noncombat (ReplacementCandidate.source candidate) target (DamageEvent.amount de))
   _ -> Nothing
 

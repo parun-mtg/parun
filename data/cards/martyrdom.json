@@ -71,8 +71,11 @@
                                               "value": "target"
                                             },
                                             "to": {
-                                              "type": "InSlot",
-                                              "value": "self"
+                                              "type": "Fixed",
+                                              "value": {
+                                                "type": "InSlot",
+                                                "value": "self"
+                                              }
                                             }
                                           }
                                         }

@@ -175,6 +175,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.RedirectDestination as RedirectDestination
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.ReplacementBucket as ReplacementBucket
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
@@ -4102,7 +4103,7 @@ partialCoverage gs allowances candidate event = case (ReplacementCandidate.effec
   (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _), ProposedEvent.WouldDealDamage de) -> case rewrite of
     DamageRewrite.RedirectNext remaining dest ->
       let covered = min remaining (maybe (DamageEvent.amount de) mostOf (Map.lookup (ReplacementCandidate.identity candidate) allowances))
-       in if Maybe.isJust (redirectDestination gs candidate dest) && covered < DamageEvent.amount de
+       in if Maybe.isJust (redirectDestination gs candidate de dest) && covered < DamageEvent.amount de
             then Just covered
             else Nothing
     -- CR 615.7's shield does its own arithmetic (Event.apply), shrinking the
@@ -4384,10 +4385,24 @@ recipientInRange gs you recipient = case (Recipient.objectOf recipient, Recipien
 --
 -- CR 801.13a: a destination outside the redirecting effect's controller's
 -- range is no destination either, so that portion does nothing.
-redirectDestination :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Recipient.Recipient -> Maybe Recipient.Recipient
-redirectDestination gs candidate dest = Monad.mfilter (withinRangeOf gs (reachOf gs candidate)) $ case Recipient.objectOf dest of
-  Nothing -> Monad.mfilter (maybe True (\x -> elem x (Game.stillPlaying gs)) . Recipient.playerOf) (Just dest)
-  Just oid -> liveDestination gs oid
+--
+-- A destination naming the damage source's controller is settled against this
+-- event first (sourceController).
+redirectDestination :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> DamageEvent.DamageEvent -> RedirectDestination.RedirectDestination Recipient.Recipient -> Maybe Recipient.Recipient
+redirectDestination gs candidate de destination = do
+  dest <- case destination of
+    RedirectDestination.Fixed recipient -> Just recipient
+    RedirectDestination.SourceController -> Recipient.ToPlayer <$> sourceController gs de
+  Monad.mfilter (withinRangeOf gs (reachOf gs candidate)) $ case Recipient.objectOf dest of
+    Nothing -> Monad.mfilter (maybe True (\x -> elem x (Game.stillPlaying gs)) . Recipient.playerOf) (Just dest)
+    Just oid -> liveDestination gs oid
+
+-- | CR 108.4a: the damage source's controller as the damage is dealt, or its
+-- owner if it has none (no scenario reaches a source with no controller).
+sourceController :: GameState.GameState -> DamageEvent.DamageEvent -> Maybe PlayerId.PlayerId
+sourceController gs de = case DamageEvent.dealtByController de of
+  Just controller -> Just controller
+  Nothing -> Filter.owner =<< Projection.viewWithLastKnownAnywhere gs (DamageEvent.source de)
 
 -- CR 801.13a / 801.18: whose range of influence bounds this replacement's
 -- reach -- its controller's, or nobody's for a planar card's

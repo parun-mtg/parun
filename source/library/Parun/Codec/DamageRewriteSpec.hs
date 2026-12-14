@@ -21,6 +21,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.RedirectDestination as RedirectDestination
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Scaling as Scaling
@@ -111,16 +112,16 @@ spec s = Spec.describe s "Parun.Codec.DamageRewrite" $ do
     Common.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (DamageRewrite.Redirect (Recipient.ToCreature (ObjectId.MkObjectId 7)))
-      " {\"type\":\"Redirect\",\"value\":{\"type\":\"ToCreature\",\"value\":7}} "
+      (DamageRewrite.Redirect (RedirectDestination.Fixed (Recipient.ToCreature (ObjectId.MkObjectId 7))))
+      " {\"type\":\"Redirect\",\"value\":{\"type\":\"Fixed\",\"value\":{\"type\":\"ToCreature\",\"value\":7}}} "
   -- Redirect with CR 615.7's countdown (Harm's Way), keyed by name for #1464's
   -- reason; the replay path's, as Redirect's is.
   Spec.it s "RedirectNext" $
     Common.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (DamageRewrite.RedirectNext 2 (Recipient.ToCreature (ObjectId.MkObjectId 7)))
-      " {\"type\":\"RedirectNext\",\"value\":{\"remaining\":2,\"to\":{\"type\":\"ToCreature\",\"value\":7}}} "
+      (DamageRewrite.RedirectNext 2 (RedirectDestination.Fixed (Recipient.ToCreature (ObjectId.MkObjectId 7))))
+      " {\"type\":\"RedirectNext\",\"value\":{\"remaining\":2,\"to\":{\"type\":\"Fixed\",\"value\":{\"type\":\"ToCreature\",\"value\":7}}}} "
   -- CR 614.9's redirection with a PRINTED destination (Pariah's "dealt to
   -- enchanted creature instead"). The authored twin of Redirect above, so this
   -- wire form IS a card's.

@@ -82,8 +82,11 @@
                             }
                           },
                           "to": {
-                            "type": "InSlot",
-                            "value": "chosen"
+                            "type": "Fixed",
+                            "value": {
+                              "type": "InSlot",
+                              "value": "chosen"
+                            }
                           },
                           "whatRecipient": {
                             "type": "And",
@@ -168,8 +171,11 @@
                             }
                           },
                           "to": {
-                            "type": "InSlot",
-                            "value": "chosen"
+                            "type": "Fixed",
+                            "value": {
+                              "type": "InSlot",
+                              "value": "chosen"
+                            }
                           },
                           "whatRecipient": {
                             "type": "And",

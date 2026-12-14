@@ -29,9 +29,12 @@
                           },
                           "kind": "Combat",
                           "to": {
-                            "type": "EachMatching",
+                            "type": "Fixed",
                             "value": {
-                              "type": "IsSource"
+                              "type": "EachMatching",
+                              "value": {
+                                "type": "IsSource"
+                              }
                             }
                           },
                           "whatSource": {

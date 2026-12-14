@@ -2119,8 +2119,9 @@ referentsOfReplacement re = case re of
 damageRewriteRecipients :: DamageRewrite.DamageRewrite effect -> [Recipient.Recipient]
 damageRewriteRecipients rewrite = case rewrite of
   DamageRewrite.RedirectMatching _ -> []
-  DamageRewrite.Redirect recipient -> [recipient]
-  DamageRewrite.RedirectNext _ recipient -> [recipient]
+  -- The damage source's controller is read at the event, no baked recipient.
+  DamageRewrite.Redirect destination -> Foldable.toList destination
+  DamageRewrite.RedirectNext _ destination -> Foldable.toList destination
   DamageRewrite.PreventAll -> []
   DamageRewrite.PreventRemovingShieldCounter -> []
   DamageRewrite.PreventRemovingCounters _ -> []
