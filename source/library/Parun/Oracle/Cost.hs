@@ -47,6 +47,7 @@ import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
+import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
@@ -179,6 +180,14 @@ component self named c =
         CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed n)) f axes) -> do
           p <- Filter.phrase f named
           fmap (Text.pack "Sacrifice " <>) (some (toInteger n) (Filter.MkNoun (Text.pack "permanent") (Just (Text.pack "permanents"))) (Filter.merge p (Filter.MkPhrase [] [] (fmap Filter.apart (Set.toList axes)))))
+        -- Faerie Impostor's and the Lairs' "unless you return ... to its owner's hand".
+        CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents 1 f) -> do
+          p <- Filter.phrase f named
+          returned <- some 1 (Filter.MkNoun (Text.pack "permanent") (Just (Text.pack "permanents"))) p
+          -- Free: "you control" is implied by the payer (Drake Familiar) or
+          -- spelled out (the Lairs).
+          returning <- [returned, Text.replace (Text.pack " you control") Text.empty returned]
+          [Text.pack "Return " <> returning <> Text.pack " to its owner's hand"]
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every (Filter.Type.And []) _ Nothing) -> [Text.pack "Discard your hand"]
         CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand ObjectCount.Every (Filter.Type.And []) Nothing) -> [Text.pack "Reveal your hand"]
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) f CardSelection.AtRandom Nothing) -> do
