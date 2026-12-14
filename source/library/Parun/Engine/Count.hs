@@ -1977,6 +1977,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
     { -- CR 201.1 off the snapshot, which carries the set: this reads what the
       -- object's names were AT THE EVENT, which is the whole point of a snapshot.
       Filter.names = PC.names snapshot,
+      Filter.countsAsNamedFor = PC.countsAsNamedFor snapshot,
       Filter.cardTypes = PC.cardTypes snapshot,
       -- CR 205.4a off the snapshot, beside the card types it qualifies: a
       -- supertype IS a characteristic (CR 109.3), so a past event has a real
@@ -2327,6 +2328,7 @@ overlaySnapshot deploy zone home lapsed snapshot live =
   let sampled = viewOfSnapshot deploy (Filter.controller live) (Filter.owner live) (Filter.token live) (Filter.counters live) zone home lapsed snapshot
    in live
         { Filter.names = Filter.names sampled,
+          Filter.countsAsNamedFor = Filter.countsAsNamedFor sampled,
           Filter.cardTypes = Filter.cardTypes sampled,
           Filter.supertypes = Filter.supertypes sampled,
           Filter.colors = Filter.colors sampled,

@@ -499,6 +499,9 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- object itself (Parun.Engine.Commander.chosenColorOf), so a copy takes the
     -- ability but not the choice (CR 607.5a).
     definesChosenColor :: Bool,
+    -- | CR 113.6b: Parun.Types.Face.countsAsNamedFor, copiable rules
+    -- text (CR 707.2) that a layer-6 wipe empties (CR 613.1f; Yixlid Jailer).
+    countsAsNamedFor :: Set.Set CardName.CardName,
     -- | CR 707.3 / 710.1b: a copy snapshot's reading once the copy is flipped,
     -- and Nothing for copiable values with no flip card's alternative half.
     -- Stamped by Parun.Engine.Event.Copy.copiedSnapshot; a printed flip card's

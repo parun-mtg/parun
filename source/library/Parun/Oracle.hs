@@ -209,7 +209,7 @@ described face =
       context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face)), Target.delayed = Face.delayedAbilities face}
       -- A printed loyalty (CR 306.5a) or vanguard modifier (CR 313.6, CR
       -- 313.7) is no Oracle text, as power is not.
-      rest = face {Face.loyalty = Nothing, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.costReductions = [], Face.castingRestrictions = [], Face.delayedAbilities = if Set.isSubsetOf (Map.keysSet (Face.delayedAbilities face)) armed then Map.empty else Face.delayedAbilities face}
+      rest = face {Face.loyalty = Nothing, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.costReductions = [], Face.castingRestrictions = [], Face.delayedAbilities = if Set.isSubsetOf (Map.keysSet (Face.delayedAbilities face)) armed then Map.empty else Face.delayedAbilities face}
       subtypes = Set.fromList (TypeLine.subtypes (Face.typeLine face))
       -- The delayed abilities the spell's own instructions arm, which they word.
       armed =
@@ -248,6 +248,7 @@ described face =
         <> each CastingRestriction castingRestriction (Face.castingRestrictions face)
         <> each Triggered (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face))) (fmap (Text.unpack . Text.toLower . Text.pack . show) (Set.toList (TypeLine.types (Face.typeLine face))))) (Face.triggeredAbilities face)
         <> each DeckLimit (deckLimit self) (Maybe.maybeToList (Face.deckLimit face))
+        <> each Static countsAsNamed (Set.toList (Face.countsAsNamedFor face))
         <> (Monad.guard unread *> [MkDescribed Unread (show rest) []])
 
 -- | CR 601.2f: the sentence a spell's own cost change is printed as, for the
@@ -321,6 +322,13 @@ deckLimit self limit =
         DeckLimit.UpTo most -> Text.pack "up to " <> Prose.cardinal (toInteger most)
         DeckLimit.AnyNumber -> Text.pack "any number of"
    in [Text.pack "A deck can have " <> many <> Text.pack " cards named " <> self <> Text.pack "."]
+
+-- | CR 113.6b: the line by which a graveyard card counts as named `n` for
+-- effects of spells named `n` (Diligent Farmhand).
+countsAsNamed :: CardName.CardName -> [Text.Text]
+countsAsNamed n =
+  let named = CardName.unwrap n
+   in [Text.pack "If this card is in a graveyard, effects from spells named " <> named <> Text.pack " count it as a card named " <> named <> Text.pack "."]
 
 -- | What an ability of the card named `self` renders in, `host` being what an
 -- aura's or equipment's ability calls the object it is attached to.

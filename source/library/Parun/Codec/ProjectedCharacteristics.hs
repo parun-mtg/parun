@@ -128,6 +128,7 @@ codec = Fields.object $ do
   copyability <- Fields.defaulted "copyability" Copyability.Type.Copyable Copyability.codec PC.copyability
   circled <- Fields.defaulted "circled" Set.empty (Common.set Color.codec) PC.circled
   definesChosenColor <- Fields.defaulted "definesChosenColor" False Common.boolean PC.definesChosenColor
+  countsAsNamedFor <- Fields.defaulted "countsAsNamedFor" Set.empty (Common.set CardName.codec) PC.countsAsNamedFor
   flipped <- Fields.defaulted "flipped" Nothing (Common.maybe codec) PC.flipped
   pure
     PC.MkProjectedCharacteristics
@@ -194,5 +195,6 @@ codec = Fields.object $ do
         PC.copyability = copyability,
         PC.circled = circled,
         PC.definesChosenColor = definesChosenColor,
+        PC.countsAsNamedFor = countsAsNamedFor,
         PC.flipped = flipped
       }

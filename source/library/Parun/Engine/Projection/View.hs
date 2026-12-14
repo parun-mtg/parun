@@ -139,6 +139,7 @@ viewOfCardLapsed lapsed face =
           -- 709.4a's set is viewOfCharacteristics', which has an id to ask
           -- Game.namesOf about.
           Filter.names = Set.singleton (Face.name face),
+          Filter.countsAsNamedFor = Face.countsAsNamedFor face,
           Filter.cardTypes = TypeLine.types typeLine,
           Filter.supertypes = TypeLine.supertypes typeLine,
           -- CR 604.3 / 702.114a: a CDA functions in all zones, and this view
@@ -527,6 +528,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
     { -- CR 201.1 / 709.4a off the PROJECTION: names are copiable (CR 707.2), so a
       -- Clone answers to what it copied.
       Filter.names = PC.names pc,
+      Filter.countsAsNamedFor = PC.countsAsNamedFor pc,
       Filter.cardTypes = PC.cardTypes pc,
       -- CR 205.4 / 613.1d off the PROJECTION: layer 4 writes supertypes too.
       Filter.supertypes = PC.supertypes pc,
@@ -2259,6 +2261,8 @@ noCharacteristics =
       PC.circled = Set.empty,
       -- CR 604.3: no card, so no colour-defining ability.
       PC.definesChosenColor = False,
+      -- CR 113.6b: no card, so no rules text.
+      PC.countsAsNamedFor = Set.empty,
       -- CR 710.1b, for the same reason again.
       PC.flipped = Nothing
     }
@@ -2487,6 +2491,8 @@ baseCharacteristics printed oid gs = case printed of
               PC.circled = Game.circledOf oid gs,
               -- CR 607.2p: rules text, so copiable for enchant's reason.
               PC.definesChosenColor = any CharacteristicColors.chosen (Face.characteristicColors face),
+              -- CR 707.2: rules text, so copiable.
+              PC.countsAsNamedFor = Face.countsAsNamedFor face,
               -- CR 707.3: a copy stamp's alternative reading, which
               -- Parun.Engine.Event.Copy.copiedSnapshot stamps. A printed flip card's
               -- alternative half is its card's, read at Game.resolveFaceFor.
@@ -2632,6 +2638,7 @@ withMergedAbilities donor base =
       -- CR 604.3 / 607.2p: a component's colour-defining ability, its choice
       -- read off the commander card among them (Commander.chosenColorOf).
       PC.definesChosenColor = PC.definesChosenColor base || PC.definesChosenColor donor,
+      PC.countsAsNamedFor = Set.union (PC.countsAsNamedFor base) (PC.countsAsNamedFor donor),
       -- CR 702.140e / 118.8 / 118.9: a cost line in a component's rules text is
       -- one of its abilities too, so a duplicate of the merged permanent owes
       -- every component's. data/scenarios/conjure's "CR 702.140e a duplicate

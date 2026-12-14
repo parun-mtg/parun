@@ -91,6 +91,7 @@ sampleSnapshot =
       PC.copyability = Copyability.Copyable,
       PC.circled = Set.empty,
       PC.definesChosenColor = False,
+      PC.countsAsNamedFor = Set.empty,
       PC.flipped = Nothing
     }
 

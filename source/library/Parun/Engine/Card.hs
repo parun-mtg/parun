@@ -141,6 +141,7 @@ faceDownFace listed =
           Face.deckLimit = Nothing,
           Face.commanderDeckRules = Set.empty,
           Face.pregameExile = Nothing,
+          Face.countsAsNamedFor = Set.empty,
           Face.keywords = Map.fromSet (const 1) (FaceDownCharacteristics.keywords listed),
           Face.colorIndicator = Set.empty,
           Face.characteristicPT = Nothing,

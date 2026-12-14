@@ -220,6 +220,8 @@ codec cardCodec = Fields.objectWith (modeCostsInRange >=> chooserHasModes) $ do
   -- CR 903.5e: empty is the absence of a commander's deck-construction rule.
   commanderDeckRules <- Fields.defaulted "commanderDeckRules" Set.empty (Common.set CommanderDeckRule.codec) Face.commanderDeckRules
   pregameExile <- Fields.defaulted "pregameExile" Nothing (Common.maybe PregameExile.codec) Face.pregameExile
+  -- CR 113.6b: empty is the absence of a "count it as a card named" line.
+  countsAsNamedFor <- Fields.defaulted "countsAsNamedFor" Set.empty (Common.set CardName.codec) Face.countsAsNamedFor
   pure
     Face.MkFace
       { Face.name = name,
@@ -286,5 +288,6 @@ codec cardCodec = Fields.objectWith (modeCostsInRange >=> chooserHasModes) $ do
         Face.circlesTwo = circlesTwo,
         Face.deckLimit = deckLimit,
         Face.commanderDeckRules = commanderDeckRules,
-        Face.pregameExile = pregameExile
+        Face.pregameExile = pregameExile,
+        Face.countsAsNamedFor = countsAsNamedFor
       }

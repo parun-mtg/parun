@@ -2004,6 +2004,7 @@ stubView table oid =
                 -- -- HasName, and CR 206.3's HasNameOriginallyPrintedIn -- is
                 -- vacuously False against this stub.
                 Filter.names = Set.empty,
+                Filter.countsAsNamedFor = Set.empty,
                 Filter.cardTypes = ts,
                 Filter.supertypes = Set.empty,
                 Filter.colors = Set.empty,
