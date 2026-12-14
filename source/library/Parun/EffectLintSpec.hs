@@ -827,7 +827,7 @@ engineOnlyArmOffends replacement = case replacement of
   -- and name CR 109.5's relation to the row's controller (Divine Deflection's
   -- "to you"), it just may not name one by id. The REWRITE's destination is the
   -- same split one field over -- DamageRewrite.RedirectMatching describes and is
-  -- printed (Pariah), DamageRewrite.Redirect names and is swept.
+  -- printed (Pariah), a Fixed DamageRewrite.Redirect names and is swept.
   ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern rewrite _ _) ->
     Maybe.isJust (DamagePattern.whichRecipient damagePattern) || Maybe.isJust (DamagePattern.whichSource damagePattern) || engineMintedDamage rewrite
   -- CR 122.1c's destruction half is engine-minted for the same reason its damage
@@ -879,9 +879,10 @@ engineOnlyArmOffends replacement = case replacement of
 --   * CR 122.1c -- the prevention shield counters create is created by the RULE, off
 --     a permanent's counters (Parun.Engine.Projection.shieldOf), so a card printing
 --     it would be claiming a static ability the rule does not give it.
---   * CR 614.9 -- a redirection whose destination is a Recipient names an
---     ObjectId or a PlayerId, which is card data's own prohibition; Resolve's
---     RedirectDamage arm is the one producer (#2378).
+--   * CR 614.9 -- a redirection whose Fixed destination names an ObjectId or a
+--     PlayerId, which is card data's own prohibition; Resolve's RedirectDamage
+--     arm is the one producer (#2378). A SourceController destination names
+--     neither.
 --
 -- A printed one either way would be a rule that does not exist.
 engineMintedDamage :: DamageRewrite.DamageRewrite (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
@@ -901,9 +902,13 @@ engineMintedDamage rewrite = case rewrite of
   -- Gisela, Blade of Goldnight prints hers.
   DamageRewrite.PreventHalf _ -> False
   DamageRewrite.Scale _ -> False
-  DamageRewrite.Redirect _ -> True
-  -- Redirect with CR 615.7's countdown: the same baked Recipient, and the
-  -- remaining amount beside it is engine-written for PreventNext's reason.
+  DamageRewrite.Redirect destination -> case destination of
+    RedirectDestination.Fixed _ -> True
+    -- CR 108.4a's controller of the damage source, read at the event: no id,
+    -- so a static redirection a card prints may say it (Harsh Judgment).
+    RedirectDestination.SourceController -> False
+  -- Redirect with CR 615.7's countdown: the remaining amount is engine-written
+  -- for PreventNext's reason, whatever the destination names.
   DamageRewrite.RedirectNext _ _ -> True
   -- CR 614.9's redirection with the destination DESCRIBED rather than named,
   -- which is exactly the shape a card may print: Pariah's "dealt to enchanted
@@ -4213,6 +4218,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         bakeRedirect replacement = case replacement of
           ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Redirect (RedirectDestination.Fixed (Recipient.ToCreature (ObjectId.MkObjectId 7)))) riders optional)
           other -> other
+        redirectToController replacement = case replacement of
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Redirect RedirectDestination.SourceController) riders optional)
+          other -> other
         printRedirect replacement = case replacement of
           ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.RedirectMatching Filter.Type.IsHostOfSource) riders optional)
           other -> other
@@ -4229,6 +4237,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- answered one way for every redirect.
     Spec.assertBool s (any (engineOnlyOffends . bakeRedirect) printed) "and so is a redirection naming its destination by id"
     Spec.assertBool s (not (any (engineOnlyOffends . printRedirect) printed)) "while one describing that destination is accepted"
+    Spec.assertBool s (not (any (engineOnlyOffends . redirectToController) printed)) "as is one naming the source's controller"
     Spec.assertBool s (engineOnlyOffends (ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing DestructionRewrite.RemoveShieldCounter))) "and so is CR 122.1c's destruction half"
     Spec.assertBool s (not (engineOnlyOffends (ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing DestructionRewrite.Regenerate)))) "while CR 701.19a's printed regeneration is accepted"
     -- CR 122.1d's row, which only Projection.stunOf may mint.
