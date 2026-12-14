@@ -165,12 +165,26 @@ objectData view o =
   let oid = ObjectView.object o
    in Element.attr objectAttribute (objectToken oid)
         : listedAttribute fromAttribute (fmap objectToken (movedFrom view oid))
-          <> pointing
-            ""
-            ( fmap MkTargets (ObjectView.targets o)
-                <> foldMap (pure . MkAttacks) (Map.lookup oid (PlayerView.attackers view))
-                <> fmap MkBlocks (Map.keys (Map.filter (Set.member oid) (PlayerView.blockers view)))
-            )
+          <> pointing "" (pointers view o)
+
+-- | The arrows from an object's tile that the board draws solid: what it
+-- targets (CR 115.1), attacks (CR 508.1b) or blocks (CR 509.1a).
+pointers :: PlayerView.PlayerView -> ObjectView.ObjectView -> [Pointer]
+pointers view o =
+  let oid = ObjectView.object o
+   in fmap MkTargets (ObjectView.targets o)
+        <> foldMap (pure . MkAttacks) (Map.lookup oid (PlayerView.attackers view))
+        <> fmap MkBlocks (Map.keys (Map.filter (Set.member oid) (PlayerView.blockers view)))
+
+-- | The objects the board's arrows end at, solid (pointers) or proposed by
+-- a cue: a tile page.js must find by its data-object.
+pointedAt :: PlayerView.PlayerView -> (ObjectView.ObjectView -> Cue msg) -> Set.Set ObjectId.ObjectId
+pointedAt view cue =
+  Set.fromList $ do
+    o <- Map.elems (Wording.objects view)
+    pointer <- pointers view o <> proposed (cue o)
+    Right x <- ends pointer
+    pure x
 
 -- | The cue's proposed arrows, as page.js reads them (data-proposed-targets,
 -- data-proposed-attacks, data-proposed-blocks), drawn as objectData's are.
@@ -180,26 +194,31 @@ proposing = pointing "proposed-" . proposed
 -- | Arrows as an attribute per kind present, its tokens objects by id and
 -- players as "p" and their seat.
 pointing :: String -> [Pointer] -> [Attribute.Attribute msg]
-pointing prefix pointers =
+pointing prefix arrows =
   let player = Text.pack . ('p' :) . show . PlayerId.unwrap
-      listed name = listedAttribute ("data-" <> prefix <> name)
-      aim r = case r of
-        Recipient.ToCreature x -> [objectToken x]
-        Recipient.ToPlaneswalker x -> [objectToken x]
-        Recipient.ToBattle x -> [objectToken x]
-        Recipient.ToObject x -> [objectToken x]
-        Recipient.ToPlayer p -> [player p]
-        Recipient.ToPile _ -> []
-      attacked t = case t of
-        AttackTarget.OfPlayer p -> player p
-        AttackTarget.OfPlaneswalker x -> objectToken x
-        AttackTarget.OfBattle x -> objectToken x
-      targets pointer = case pointer of MkTargets r -> aim r; _ -> []
-      attacks pointer = case pointer of MkAttacks t -> [attacked t]; _ -> []
-      blocks pointer = case pointer of MkBlocks x -> [objectToken x]; _ -> []
-   in listed "targets" (concatMap targets pointers)
-        <> listed "attacks" (concatMap attacks pointers)
-        <> listed "blocks" (concatMap blocks pointers)
+      listed name pick = listedAttribute ("data-" <> prefix <> name) (fmap (either player objectToken) (concatMap ends (filter pick arrows)))
+      targets pointer = case pointer of MkTargets _ -> True; _ -> False
+      attacks pointer = case pointer of MkAttacks _ -> True; _ -> False
+      blocks pointer = case pointer of MkBlocks _ -> True; _ -> False
+   in listed "targets" targets
+        <> listed "attacks" attacks
+        <> listed "blocks" blocks
+
+-- | Where an arrow ends: a player, or an object by id.
+ends :: Pointer -> [Either PlayerId.PlayerId ObjectId.ObjectId]
+ends pointer = case pointer of
+  MkTargets r -> case r of
+    Recipient.ToCreature x -> [Right x]
+    Recipient.ToPlaneswalker x -> [Right x]
+    Recipient.ToBattle x -> [Right x]
+    Recipient.ToObject x -> [Right x]
+    Recipient.ToPlayer p -> [Left p]
+    Recipient.ToPile _ -> []
+  MkAttacks t -> case t of
+    AttackTarget.OfPlayer p -> [Left p]
+    AttackTarget.OfPlaneswalker x -> [Right x]
+    AttackTarget.OfBattle x -> [Right x]
+  MkBlocks x -> [Right x]
 
 objectToken :: ObjectId.ObjectId -> Text.Text
 objectToken = Text.pack . show . ObjectId.unwrap
