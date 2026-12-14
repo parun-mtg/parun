@@ -2,6 +2,7 @@
 
 module Parun.Codec.ManaSymbolSpec where
 
+import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaSymbol as ManaSymbol
 import qualified Parun.JsonCodec.Codec as Codec
@@ -81,5 +82,11 @@ spec s = Spec.describe s "Parun.Codec.ManaSymbol" $ do
       ManaSymbol.codec
       ManaSymbol.Variable
       " {\"type\":\"Variable\"} "
+  Spec.it s "ConfinedX" $
+    Common.assertCodec
+      s
+      ManaSymbol.codec
+      (ManaSymbol.ConfinedX (Set.fromList [ManaType.Colored Color.Black, ManaType.Colored Color.Red]))
+      " {\"type\":\"ConfinedX\",\"value\":[{\"type\":\"Colored\",\"value\":\"Black\"},{\"type\":\"Colored\",\"value\":\"Red\"}]} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s ManaSymbol.codec

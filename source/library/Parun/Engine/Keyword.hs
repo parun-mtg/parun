@@ -4634,15 +4634,20 @@ manaSubstitutesFor symbol keywords =
               <> narrower
           )
       substituteOf keyword = case keyword of
+        -- A confined X is generic mana in the total cost, and tapping spends
+        -- no mana for its confinement to refuse (CR 702.51a).
         Keyword.Convoke -> case symbol of
           ManaSymbol.Generic _ -> Just (TapToConvoke (untapped CardType.Creature []))
+          ManaSymbol.ConfinedX _ -> Just (TapToConvoke (untapped CardType.Creature []))
           ManaSymbol.OfType (ManaType.Colored color) -> Just (TapToConvoke (untapped CardType.Creature [Filter.HasColor color]))
           _ -> Nothing
         Keyword.Improvise -> case symbol of
           ManaSymbol.Generic _ -> Just (TapUntapped (untapped CardType.Artifact []))
+          ManaSymbol.ConfinedX _ -> Just (TapUntapped (untapped CardType.Artifact []))
           _ -> Nothing
         Keyword.Delve -> case symbol of
           ManaSymbol.Generic _ -> Just (ExileFromGraveyard (Filter.And []))
+          ManaSymbol.ConfinedX _ -> Just (ExileFromGraveyard (Filter.And []))
           _ -> Nothing
         _ -> Nothing
    in Maybe.mapMaybe substituteOf (Set.toAscList keywords)

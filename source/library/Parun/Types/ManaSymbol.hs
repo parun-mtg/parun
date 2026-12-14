@@ -2,6 +2,7 @@
 
 module Parun.Types.ManaSymbol where
 
+import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Hybrid as Hybrid
@@ -109,4 +110,10 @@ data ManaSymbol
     -- of X once chosen (0 before, for the CR 601.2b castability floor and for a
     -- mana value off the stack, CR 202.3e).
     Variable
+  | -- | CR 601.2h / 609.4b: one generic mana of a total cost's confined X, paid
+    -- only by mana actually of one of these types (Parun.Engine.Cost.splitX).
+    --
+    -- Unprinted: a printed cost never says this, so Parun.CardSpec's "no card
+    -- writes a confined X symbol" keeps it out of card data.
+    ConfinedX (Set.Set ManaType.ManaType)
   deriving (Eq, Ord, Show)

@@ -2167,12 +2167,19 @@ mayTakeRoute controls pid oid gs activator
 -- constrains how the mana was PRODUCED and not what it is. Empty for every other
 -- symbol, which is what keeps them all indifferent to how their mana was made.
 --
--- GENERIC is a third axis, set by anyTypeDemand alone: CR 107.4b's generic mana,
--- which mana CR 106.6 bars from it cannot serve (Jegantha, the Wellspring).
+-- GENERIC is a third axis, set by anyTypeDemand and a confined X: CR 107.4b's
+-- generic mana, which mana CR 106.6 bars from it cannot serve (Jegantha, the
+-- Wellspring).
+--
+-- ACTUAL is the fourth, set by a confined X alone (ManaSymbol.ConfinedX): the
+-- types are what the mana must BE, not what it may be spent as, since CR
+-- 609.4b's spend-as-though leaves what was actually spent unchanged.
+-- docs/decisions/whether-spend-as-though-reaches-a-spend-only-on-x-restriction.md.
 data Demand = MkDemand
   { demandTypes :: Set.Set ManaType.ManaType,
     demandTags :: Set.Set ProductionTag.ProductionTag,
-    demandGeneric :: Bool
+    demandGeneric :: Bool,
+    demandActual :: Bool
   }
   deriving (Eq, Ord, Show)
 
@@ -2222,7 +2229,7 @@ data Supply = MkSupply
 -- with the payment it belongs to before asking `supplyAdmits`.
 serves :: Supply -> Demand -> Bool
 serves supply demand =
-  not (Set.disjoint (supplyTypes supply) (demandTypes demand))
+  not (Set.disjoint ((if demandActual demand then supplyMade else supplyTypes) supply) (demandTypes demand))
     && Set.isSubsetOf (demandTags demand) (supplyTags supply)
     && (supplyGeneric supply || not (demandGeneric demand))
 
@@ -2454,7 +2461,7 @@ rewriteSupply clauses supply = case clauses of
 -- TYPED symbol but CR 107.4h's {S}. A symbol demanding no particular mana
 -- (Generic, and either symbol's second way) builds no demand at all.
 ofTypes :: Set.Set ManaType.ManaType -> Demand
-ofTypes types = MkDemand {demandTypes = types, demandTags = Set.empty, demandGeneric = False}
+ofTypes types = MkDemand {demandTypes = types, demandTags = Set.empty, demandGeneric = False, demandActual = False}
 
 -- A GENERIC symbol of a SOURCE's own activation cost, said as a demand: CR
 -- 106.1b's six types and no tag, so any supply's TYPE serves it, though not
@@ -2495,6 +2502,9 @@ anyTypeDemand = (ofTypes everyManaType) {demandGeneric = True}
 relax :: ManaSpending.ManaSpending -> Demand -> Demand
 relax spending demand = case spending of
   ManaSpending.AsProduced -> demand
+  -- A confined X's demand is what the mana actually is, which the rider leaves
+  -- alone (CR 609.4b's last sentence).
+  ManaSpending.AnyType | demandActual demand -> demand
   ManaSpending.AnyType -> demand {demandTypes = everyManaType}
   ManaSpending.AnyColor _ -> demand
 
@@ -2597,6 +2607,9 @@ waysOf symbol = case symbol of
   -- The match must be total, so a bare {X} demands nothing and counts as 0
   -- generic.
   ManaSymbol.Variable -> [(Nothing, 0, 0)]
+  -- CR 601.2h / 609.4b: generic mana, which only mana actually of these types
+  -- pays.
+  ManaSymbol.ConfinedX types -> [(Just (ofTypes types) {demandGeneric = True, demandActual = True}, 0, 0)]
 
 -- CR 601.2b's "nonhybrid equivalent cost", enumerated: every way the whole cost
 -- resolves into typed demands, an amount of generic mana and an amount of life,
@@ -2859,8 +2872,8 @@ couldPayFrom mana cost = case cost of
 -- announced, and CR 601.2h's confinement of it, Cost.splitX): whatever is
 -- left once `rest` is paid out of `spent`, provided it pays `onX` exactly. Both
 -- payments under the payer's CR 609.4b clauses and the cast's own `spending`,
--- so green mana Chromatic Orrery or Kotose, the Silent Spider let pay Soul
--- Burn's X is a share of it. Several when the payment does not
+-- so a Swamp's black is Soul Burn's X where Chromatic Orrery or Kotose, the
+-- Silent Spider let a Forest pay its {B}. Several when the payment does not
 -- say which unit went where, as a cost increase's generic mana does not
 -- (Illusionary Mask's ruling: "you must keep track of the amount and types of
 -- mana you spent on {X}").
@@ -2919,6 +2932,8 @@ hybridHalvesOf symbol = case symbol of
   -- announcement, which grantedForetellCost does; a cost being TOTALLED never
   -- carries one, CR 601.2b preceding CR 601.2f.
   ManaSymbol.Variable -> Nothing
+  -- One generic mana, however confined.
+  ManaSymbol.ConfinedX _ -> Nothing
 
 -- CR 106.8-106.11: the ways an effect adding the mana one symbol represents
 -- can go, each half (hybridHalvesOf) beside the mana it adds. A generic number
@@ -2933,6 +2948,8 @@ symbolAdds symbol =
         ManaSymbol.Phyrexian color -> [ManaType.Colored color]
         ManaSymbol.Snow -> [ManaType.Colorless]
         ManaSymbol.Variable -> []
+        -- Generic mana, as CR 106.10 adds it; never printed on a cost read here.
+        ManaSymbol.ConfinedX _ -> [ManaType.Colorless]
         -- Unreachable: hybridHalvesOf halves every hybrid symbol.
         ManaSymbol.Hybrid _ -> []
         ManaSymbol.MonocoloredHybrid _ -> []
@@ -3791,8 +3808,12 @@ sourceOptions clauses admitting contends board demanded needs supplies =
               Monad.guard (not (null units))
               pure (fmap (rewriteSupply clauses . supplyOf admitting) (List.genericTake demanded units), Activations.claims own)
             single units = case units of
-              first : rest | all ((== supplyTypes first) . supplyTypes) rest && all (\u -> supplyTags u == supplyTags first && supplyAdmits u == supplyAdmits first) rest -> Just (Natural.length units, (supplyTags first, supplyAdmits first), supplyTypes first)
+              first : rest | all ((== supplyTypes first) . supplyTypes) rest && all (\u -> supplyTags u == supplyTags first && supplyAdmits u == supplyAdmits first) rest && hidesNothing first -> Just (Natural.length units, (supplyTags first, supplyAdmits first), supplyTypes first)
               _ -> Nothing
+            -- A colour a confined X names that the units are but may not be
+            -- spent as (CR 609.4b, Celestial Dawn) is one `supplyTypes` cannot
+            -- cover, so such a group takes the enumeration instead.
+            hidesNothing supply = Set.isSubsetOf (Set.intersection (supplyMade supply) relevant) (supplyTypes supply)
             -- The candidates an activation takes one of, each told by its
             -- signature.
             candidatesOf own = case own of
@@ -3936,7 +3957,8 @@ sourceOptions clauses admitting contends board demanded needs supplies =
       --
       --   * a yield's units past `demanded` serve nothing, so they are dropped;
       --   * two alternatives alike in what each unit could serve -- the types
-      --     some demand names, whether it could pay generic mana, the tags and the
+      --     some demand names, as spent and as made (a confined X's, CR
+      --     609.4b), whether it could pay generic mana, the tags and the
       --     payments admitting it -- are one, claiming either's candidates;
       --   * and one whose every unit serves strictly less than another's, on
       --     the same claims, is never the better choice: Food Chain's red where
@@ -3951,7 +3973,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
               (units, own) <- entries
               Monad.guard (not (null units))
               pure (fmap (rewriteSupply clauses . supplyOf admitting) (List.genericTake demanded units), Activations.claims own)
-            normal supply = (Set.intersection (supplyTypes supply) relevant, not (Set.null (supplyTypes supply)) && supplyGeneric supply, supplyTags supply, supplyAdmits supply)
+            normal supply = (Set.intersection (supplyTypes supply) relevant, Set.intersection (supplyMade supply) relevant, not (Set.null (supplyTypes supply)) && supplyGeneric supply, supplyTags supply, supplyAdmits supply)
             widened = zipWith (\x y -> x {Claim.Type.pool = Set.union (Claim.Type.pool x) (Claim.Type.pool y)})
             merged = Map.elems (Map.fromListWith (\(units, a) (_, b) -> (units, widened a b)) (fmap (\(units, own) -> (fmap normal units, (units, own))) raw))
             uniform units = case units of
@@ -3961,7 +3983,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
               betterClaims == worseClaims
                 && length better == length worse
                 && case (uniform better, uniform worse) of
-                  (Just (typesB, anyB, tagsB, admitsB), Just (typesW, anyW, tagsW, admitsW)) -> anyB == anyW && tagsB == tagsW && admitsB == admitsW && Set.isProperSubsetOf typesW typesB
+                  (Just (typesB, madeB, anyB, tagsB, admitsB), Just (typesW, madeW, anyW, tagsW, admitsW)) -> anyB == anyW && tagsB == tagsW && admitsB == admitsW && Set.isProperSubsetOf typesW typesB && Set.isSubsetOf madeW madeB
                   _ -> False
          in fmap (\alternative -> (alternative, Claim.repeats (snd alternative))) (filter (\alternative -> not (any (\z -> dominates z alternative) merged)) merged)
       collapsed (admits, generic) units =
@@ -4639,8 +4661,8 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
             --
             -- A supply that could still be made as one of several types is
             -- settled first, since its doubled copy is of the type it became:
-            -- to each type whose mana may be spent as a type some demand on
-            -- the board names, and to one other type. Settled by what it is
+            -- to each type that is, or whose mana may be spent as, a type some
+            -- demand on the board names, and to one other type. Settled by what it is
             -- made as rather than what it may be spent as (CR 609.4b), since
             -- only the first is what CR 701.10f copies: under Celestial Dawn a
             -- white mana's copy is white and spends as any colour, and never
@@ -4659,7 +4681,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
                           pure (List.delete supply pool)
                       )
                   settle doubling supply =
-                    let (naming, unnamed) = List.partition (not . Set.disjoint named . spendableAs clauses (supplyTags supply)) (Set.toList (supplyMade supply))
+                    let (naming, unnamed) = List.partition (\manaType -> not (Set.disjoint named (Set.insert manaType (spendableAs clauses (supplyTags supply) manaType)))) (Set.toList (supplyMade supply))
                         other = take 1 (List.sortOn (\y -> Map.notMember y doubling) unnamed)
                      in if Set.size (supplyMade supply) <= 1 then [supply] else fmap (\manaType -> supply {supplyTypes = spendableAs clauses (supplyTags supply) manaType, supplyMade = Set.singleton manaType}) (naming <> other)
                   double pool doubling = do

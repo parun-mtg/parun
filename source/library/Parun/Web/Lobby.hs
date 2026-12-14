@@ -924,6 +924,7 @@ costColours printed =
         ManaSymbol.HybridPhyrexian h -> Set.fromList [HybridPhyrexian.left h, HybridPhyrexian.right h]
         ManaSymbol.Snow -> Set.empty
         ManaSymbol.Variable -> Set.empty
+        ManaSymbol.ConfinedX _ -> Set.empty
    in foldMap symbol (ManaCost.unwrap printed)
 
 -- | A deck list's colours: those of each card a line names, by `colours`.

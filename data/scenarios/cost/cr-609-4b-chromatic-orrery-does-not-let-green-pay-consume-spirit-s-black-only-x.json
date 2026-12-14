@@ -13,25 +13,17 @@
           },
           {
             "card": "Forest",
-            "label": "f1"
-          },
-          {
-            "card": "Forest",
             "label": "f2"
           },
           {
             "card": "Forest",
             "label": "f3"
-          },
-          {
-            "card": "Forest",
-            "label": "f4"
           }
         ],
         "hand": [
           {
-            "card": "Soul Burn",
-            "label": "burn"
+            "card": "Consume Spirit",
+            "label": "spirit"
           }
         ],
         "library": [
@@ -52,36 +44,43 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 609.4b Under Chromatic Orrery a Forest may pay Soul Burn's {B}, leaving the Swamp's black for X",
-  "note": "A Swamp, four Forests and an untapped Orrery cast X 2. Green may pay the {B} as though black, so the Swamp's mana is a share of X, and alice says X held it: bob takes 2 and alice gains 1.",
+  "description": "CR 609.4b Chromatic Orrery does not let green or colorless mana pay Consume Spirit's black-only X",
+  "note": "A Swamp, two Forests and an untapped Orrery. X 2 is refused: mana spent as though black keeps its own color (CR 609.4b), and one Swamp is the only black mana. X 1 is cast with the Swamp on X: bob takes 1 and alice gains 1.",
   "timeline": [
     {
-      "do": {
+      "player": "alice",
+      "refuse": {
         "Cast": {
           "mana": [
             "$s1",
-            "$f1",
             "$f2",
             "$f3",
-            "$f4",
             null
           ],
-          "object": "$burn",
+          "object": "$spirit",
           "targets": [
             "$bob"
           ],
           "x": 2
         }
       },
-      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },
     {
       "do": {
-        "Answer": {
-          "prompt": "ChooseManaSpentOnX",
-          "with": 0
+        "Cast": {
+          "mana": [
+            "$s1",
+            "$f2",
+            "$f3",
+            null
+          ],
+          "object": "$spirit",
+          "targets": [
+            "$bob"
+          ],
+          "x": 1
         }
       },
       "player": "alice",
@@ -97,7 +96,7 @@
     {
       "check": {
         "Life": {
-          "life": 18,
+          "life": 19,
           "player": "bob"
         }
       },

@@ -8,6 +8,10 @@
             "card": "Chromatic Orrery"
           },
           {
+            "card": "Swamp",
+            "label": "s1"
+          },
+          {
             "card": "Forest",
             "label": "f1"
           },
@@ -22,10 +26,6 @@
           {
             "card": "Forest",
             "label": "f4"
-          },
-          {
-            "card": "Forest",
-            "label": "f5"
           }
         ],
         "hand": [
@@ -52,18 +52,19 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 609.4b Chromatic Orrery lets green pay Soul Burn's X, but no {B} was spent on it",
-  "note": "Five Forests and an untapped Orrery cast X 2: the green pays as though black and red, and stays green (CR 609.4b), so bob takes 2 and alice gains 0.",
+  "description": "CR 609.4b Chromatic Orrery lets a Forest pay Soul Burn's {B} but not its X, so only the Swamp's black pays X",
+  "note": "A Swamp, four Forests and an untapped Orrery. X 2 is refused: green spent as though black stays green (CR 609.4b), and X wants black or red. X 1 is cast with the Swamp on X and a Forest on the {B}: bob takes 1 and alice gains 1.",
   "timeline": [
     {
-      "do": {
+      "player": "alice",
+      "refuse": {
         "Cast": {
           "mana": [
+            "$s1",
             "$f1",
             "$f2",
             "$f3",
             "$f4",
-            "$f5",
             null
           ],
           "object": "$burn",
@@ -71,6 +72,26 @@
             "$bob"
           ],
           "x": 2
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$s1",
+            "$f1",
+            "$f2",
+            "$f3",
+            null
+          ],
+          "object": "$burn",
+          "targets": [
+            "$bob"
+          ],
+          "x": 1
         }
       },
       "player": "alice",
@@ -86,7 +107,7 @@
     {
       "check": {
         "Life": {
-          "life": 18,
+          "life": 19,
           "player": "bob"
         }
       },
@@ -97,7 +118,7 @@
     {
       "check": {
         "Life": {
-          "life": 20,
+          "life": 21,
           "player": "alice"
         }
       },
