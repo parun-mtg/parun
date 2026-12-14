@@ -425,7 +425,7 @@ resolveSpellWith runSubgame oid = do
                               instanceView = Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode)
                               legalHere = instanceView (Map.mapWithKey legalSlot (Binding.targetsOf gateBindings))
                               boundHere = Map.keysSet (instanceView (Set.empty <$ gateBindings))
-                          gated <- gateHolds effectController oid oid (instanceView (Binding.targetsOf gateBindings)) gateBindings limb
+                          gated <- gateHolds effectController oid oid (instanceView (gateTargets slots legalSlot gateBindings)) gateBindings limb
                           before <- State.get
                           (_, _, admitted, answers2) <-
                             if gated
@@ -457,7 +457,7 @@ resolveSpellWith runSubgame oid = do
                         -- re-read adds only defined slots. A REGRESSION FENCE --
                         -- mutating this half back leaves the suite green.
                         gateBindings <- State.gets (liveBindings obj oid)
-                        gated <- if hangs then gateHolds effectController oid oid (Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode) (Binding.targetsOf gateBindings)) gateBindings clause else pure False
+                        gated <- if hangs then gateHolds effectController oid oid (Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode) (gateTargets slots legalSlot gateBindings)) gateBindings clause else pure False
                         -- CR 603.5 / 608.2d: then the printed "may", against the
                         -- SAME live bindings CR 608.2b's filter is applied to, so
                         -- a clause whose every read is dead is not asked about.
@@ -476,7 +476,7 @@ resolveSpellWith runSubgame oid = do
                         let eligible i = case lookup i indexedClauses of
                               Nothing -> pure False
                               Just sibling -> do
-                                held <- gateHolds effectController oid oid (Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode) (Binding.targetsOf gateBindings)) gateBindings sibling
+                                held <- gateHolds effectController oid oid (Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode) (gateTargets slots legalSlot gateBindings)) gateBindings sibling
                                 State.gets (\gsNow -> held && not (Common.clauseIsImpossible Feasibility.AsOption oid oid effectController legalNowForMay gsNow sibling))
                         -- CR 701.55d's exception to rule 608.2e, ahead of the
                         -- ordinary either-or: a villainous pair is chosen AND
@@ -947,7 +947,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                       gateBindings <- State.gets (liveBindings obj stackId)
                       let legalHere = instanceView (Map.mapWithKey legalSlot (Binding.targetsOf gateBindings))
                           boundHere = Map.keysSet (instanceView (Set.empty <$ gateBindings))
-                      gated <- gateHolds effectController stackId srcId (instanceView (Binding.targetsOf gateBindings)) gateBindings limb
+                      gated <- gateHolds effectController stackId srcId (instanceView (gateTargets slots legalSlot gateBindings)) gateBindings limb
                       before <- State.get
                       (_, _, admitted, answers2) <-
                         if gated
@@ -979,7 +979,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                         -- the STACK object (CR 608.2c), where this resolution's
                         -- slots are bound (see bindSlot).
                         gateBindings <- State.gets (liveBindings obj stackId)
-                        gated <- if hangs then gateHolds effectController stackId srcId (instanceView (Binding.targetsOf gateBindings)) gateBindings clause else pure False
+                        gated <- if hangs then gateHolds effectController stackId srcId (instanceView (gateTargets slots legalSlot gateBindings)) gateBindings clause else pure False
                         -- CR 603.5 / 608.2d: then the printed "may", against the
                         -- SAME live bindings CR 608.2b's filter is applied to, so a
                         -- clause whose every read is dead is not asked about.
@@ -1002,7 +1002,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                         let eligible i = case lookup i indexedClauses of
                               Nothing -> pure False
                               Just sibling -> do
-                                held <- gateHolds effectController stackId srcId (instanceView (Binding.targetsOf gateBindings)) gateBindings sibling
+                                held <- gateHolds effectController stackId srcId (instanceView (gateTargets slots legalSlot gateBindings)) gateBindings sibling
                                 State.gets (\gsNow -> held && not (Common.clauseIsImpossible Feasibility.AsOption stackId srcId effectController legalNowForMay gsNow sibling))
                         -- CR 701.55d's exception to rule 608.2e, ahead of the
                         -- ordinary either-or and off the same helper the spell
@@ -1202,6 +1202,13 @@ recordTaken clause admitted before after cIdx ran =
         Optionality.Optional _ _ -> True
    in if admitted && happened then Set.insert cIdx ran else ran
 
+-- CR 608.2b: the target recipients a clause gate reads (gateHolds) -- each
+-- target slot's chosen recipients narrowed by `legalSlot`, the caller's
+-- legality judged against the state the resolution began in; a binding on no
+-- target slot passes whole.
+gateTargets :: Map.Map SlotName.SlotName slot -> (SlotName.SlotName -> Set.Set Recipient.Recipient -> Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
+gateTargets slots legalSlot = Map.mapWithKey (\slot recipients -> if Map.member slot slots then legalSlot slot recipients else recipients) . Binding.targetsOf
+
 -- CR 701.46a: does this clause's printed "if" hold? CR 701.37a prints the same
 -- gate on a proper prefix of a longer ability, which is why the rider is on CR
 -- 608.2e's clause rather than on the mode. A clause stating no condition always
@@ -1212,9 +1219,12 @@ recordTaken clause admitted before after cIdx ran =
 -- the ability on the stack (CR 701.46a's "this permanent", CR 113.7a).
 --
 -- CR 608.2h's view, not the live one: a gate asked BETWEEN clauses may read an
--- object an earlier clause already moved. The CHOSEN slots rather than CR
--- 608.2b's surviving ones -- a target THIS resolution moved is not one that
--- became illegal before it.
+-- object an earlier clause already moved. Of the targets, only those CR 608.2b
+-- left legal as the resolution BEGAN (gateTargets): a target this resolution
+-- moved is not one that became illegal before it, while one illegal from the
+-- start is one the gate can learn nothing about. The
+-- scenario "CR 608.2b Dead Ringers destroys nothing when one of its targets is
+-- illegal" proves it.
 --
 -- The resolving object's WHOLE binding map comes in beside them, from the same
 -- live read the caller takes the chosen slots off, so a gate can ask after a
