@@ -1,0 +1,193 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Tainted Pact",
+      "oracleText": "Exile the top card of your library. You may put that card into your hand unless it has the same name as another card exiled this way. Repeat this process until you put a card into your hand or you exile two cards with the same name, whichever comes first.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "RepeatIf",
+                    "value": {
+                      "condition": {
+                        "type": "All",
+                        "value": [
+                          {
+                            "type": "Compares",
+                            "value": {
+                              "comparison": "Exactly",
+                              "measured": {
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Members"
+                                  },
+                                  "filter": {
+                                    "type": "And",
+                                    "value": []
+                                  },
+                                  "scope": {
+                                    "type": "OverBoundBeforeMove",
+                                    "value": "put"
+                                  }
+                                }
+                              },
+                              "threshold": {
+                                "type": "Literal",
+                                "value": 0
+                              }
+                            }
+                          },
+                          {
+                            "type": "Compares",
+                            "value": {
+                              "comparison": "AtLeast",
+                              "measured": {
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Members"
+                                  },
+                                  "filter": {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "Shares",
+                                      "value": {
+                                        "anchor": {
+                                          "type": "Bound",
+                                          "value": {
+                                            "slot": "earlier"
+                                          }
+                                        },
+                                        "trait": {
+                                          "type": "Name"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "scope": {
+                                    "type": "OverBound",
+                                    "value": "exiled"
+                                  }
+                                }
+                              },
+                              "threshold": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "ifHolds": [
+                        {
+                          "type": "BindObjects",
+                          "value": {
+                            "objects": {
+                              "type": "AllOf",
+                              "value": [
+                                {
+                                  "type": "InSlot",
+                                  "value": "earlier"
+                                },
+                                {
+                                  "type": "InSlot",
+                                  "value": "exiled"
+                                }
+                              ]
+                            },
+                            "slot": "earlier"
+                          }
+                        }
+                      ],
+                      "process": [
+                        {
+                          "type": "MoveToZone",
+                          "value": {
+                            "ref": {
+                              "type": "TopOfLibrary",
+                              "value": {
+                                "count": {
+                                  "type": "Literal",
+                                  "value": 1
+                                },
+                                "player": {
+                                  "type": "Relative",
+                                  "value": "You"
+                                }
+                              }
+                            },
+                            "slot": "exiled",
+                            "zone": "Exile"
+                          }
+                        },
+                        {
+                          "type": "MoveToZone",
+                          "value": {
+                            "ref": {
+                              "type": "ChosenCardFromAmong",
+                              "value": {
+                                "count": {
+                                  "type": "UpTo",
+                                  "value": {
+                                    "type": "Literal",
+                                    "value": 1
+                                  }
+                                },
+                                "filter": {
+                                  "type": "Not",
+                                  "value": {
+                                    "type": "Shares",
+                                    "value": {
+                                      "anchor": {
+                                        "type": "Bound",
+                                        "value": {
+                                          "slot": "earlier"
+                                        }
+                                      },
+                                      "trait": {
+                                        "type": "Name"
+                                      }
+                                    }
+                                  }
+                                },
+                                "slot": "exiled"
+                              }
+                            },
+                            "slot": "put",
+                            "zone": "Hand"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}
