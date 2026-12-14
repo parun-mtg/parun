@@ -41,6 +41,7 @@ import qualified Parun.Types.RuleWaiver as RuleWaiver
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TargetRestriction as TargetRestriction
+import qualified Parun.Types.TargetStance as TargetStance
 import qualified Parun.Types.UntapHold as UntapHold
 import qualified Parun.Types.UntapRestriction as UntapRestriction
 import qualified Parun.Types.Zone as Zone
@@ -68,7 +69,7 @@ testRuleAbilities =
       RuleAbilities.keywordCostRestrictions = [KeywordCostRestriction.MkKeywordCostRestriction KeywordCostPart.Crew Affected.Attached],
       RuleAbilities.entryRestrictions = [EntryRestriction.MkEntryRestriction Affected.Attached (Set.singleton Zone.Graveyard)],
       RuleAbilities.objectRestrictions = [ObjectRestriction.MkObjectRestriction RestrictedAction.Sacrifice Affected.Attached],
-      RuleAbilities.targetRestrictions = [TargetRestriction.MkTargetRestriction Affected.Attached StackObjectKind.Spell (Filter.And [])],
+      RuleAbilities.targetRestrictions = [TargetRestriction.MkTargetRestriction Affected.Attached StackObjectKind.Spell (Filter.And []) TargetStance.CantBeChosen],
       RuleAbilities.untapRestrictions = [UntapRestriction.MkUntapRestriction Affected.Attached UntapHold.Forbidden Nothing],
       RuleAbilities.counterLimits = [CounterLimit.MkCounterLimit CounterKind.Age 7]
     }

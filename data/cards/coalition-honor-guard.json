@@ -1,0 +1,94 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Coalition Honor Guard",
+      "oracleText": "While an opponent is choosing targets as part of casting a spell they control or activating an ability they control, that player must choose at least one Flagbearer on the battlefield if able.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "targetRestrictions": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "HasSubtype",
+                  "value": "Flagbearer"
+                },
+                {
+                  "type": "IsInZone",
+                  "value": "Battlefield"
+                }
+              ]
+            }
+          },
+          "aimers": {
+            "type": "HeldBy",
+            "value": {
+              "holder": "Controller",
+              "relation": "Opponent"
+            }
+          },
+          "kind": "Spell",
+          "stance": "OneMustBeChosen"
+        },
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "HasSubtype",
+                  "value": "Flagbearer"
+                },
+                {
+                  "type": "IsInZone",
+                  "value": "Battlefield"
+                }
+              ]
+            }
+          },
+          "aimers": {
+            "type": "HeldBy",
+            "value": {
+              "holder": "Controller",
+              "relation": "Opponent"
+            }
+          },
+          "kind": "ActivatedAbility",
+          "stance": "OneMustBeChosen"
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 4
+      },
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Flagbearer"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
