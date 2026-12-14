@@ -1,0 +1,180 @@
+{
+ "description": "Wild Research's {1}{W}: search for an enchantment card, reveal it, put it into hand, discard a card at random, shuffle (CR 701.23, 701.9b)",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Wild Research",
+      "label": "wr"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Forest",
+      "label": "forest"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island",
+      "label": "i1"
+     },
+     {
+      "card": "Demonic Vigor",
+      "label": "vigor"
+     },
+     {
+      "card": "Island",
+      "label": "i2"
+     }
+    ],
+    "manaPool": "CW"
+   },
+   {
+    "name": "bob",
+    "battlefield": [],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$wr",
+     "ability": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "Search",
+     "with": [
+      "$vigor"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "RandomObject",
+     "with": "$forest"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "Shuffle",
+     "with": [
+      "$i2",
+      "$i1"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Hand",
+     "card": "Demonic Vigor",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Hand",
+     "card": "Forest",
+     "count": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Forest",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Library",
+     "card": "Island",
+     "count": 2
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Library",
+     "card": "Demonic Vigor",
+     "count": 0
+    }
+   }
+  }
+ ]
+}

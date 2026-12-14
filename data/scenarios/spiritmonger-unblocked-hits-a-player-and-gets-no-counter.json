@@ -1,0 +1,94 @@
+{
+ "description": "Spiritmonger's trigger only reads damage to a creature: unblocked, it hits bob and stays 6/6",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Spiritmonger",
+      "label": "sm",
+      "ready": true
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$sm"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "CombatDamage",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "EndOfCombat",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "bob",
+     "life": 14
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndOfCombat",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$sm",
+     "power": 6,
+     "toughness": 6
+    }
+   }
+  }
+ ]
+}

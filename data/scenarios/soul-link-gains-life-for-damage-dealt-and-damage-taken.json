@@ -1,0 +1,115 @@
+{
+ "description": "Soul Link: alice gains life equal to the damage her enchanted Hill Giant deals (3) and is dealt (2) in combat",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "giant",
+      "ready": true
+     },
+     {
+      "card": "Soul Link",
+      "label": "link",
+      "attached": "giant"
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "bears"
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$giant"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "bob",
+   "do": {
+    "Block": {
+     "$bears": [
+      "$giant"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "CombatDamage",
+   "player": "alice",
+   "do": {
+    "OrderTriggers": [
+     "$link",
+     "$link"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "CombatDamage",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "EndOfCombat",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "alice",
+     "life": 25
+    }
+   }
+  }
+ ]
+}
