@@ -75,6 +75,7 @@ import qualified Parun.Types.Move as Move
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PlacedSticker as PlacedSticker
 import qualified Parun.Types.Placement as Placement
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.Prompt as Prompt
@@ -89,6 +90,9 @@ import qualified Parun.Types.Seat as Seat
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StackPlacement as StackPlacement
 import qualified Parun.Types.Staged as Staged
+import qualified Parun.Types.StickerKind as StickerKind
+import qualified Parun.Types.StickerPlacement as StickerPlacement
+import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.StickerSheet as StickerSheet
 import qualified Parun.Types.Stop as Stop
 import qualified Parun.Types.TapCause as TapCause
@@ -198,6 +202,27 @@ spec s registry = Spec.describe s "Scenario" $ do
         setup = S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
     result <- Scenario.stage registry setup
     Spec.assertEqWith s "unknown sheet" result (Left (ScenarioFailure.MkUnknownStickerSheet (Text.pack "Night Brushwagg Clown")))
+
+  Spec.it s "CR 123.1 a placement carries a sticker already on it, put without its event" $ do
+    let sticker i = PlacedSticker.MkPlacedSticker {PlacedSticker.owner = Label.MkLabel (Text.pack "alice"), PlacedSticker.sheet = 0, PlacedSticker.kind = StickerKind.Ability, PlacedSticker.index = i, PlacedSticker.position = Nothing}
+        piker = (S.permanent "Goblin Piker") {Placement.stickers = [sticker 0]}
+        alice = (S.playerSetup S.alice) {Seat.stickerSheets = Seq.singleton (Text.pack "Night Brushwagg Ringmaster"), Seat.battlefield = Seq.singleton piker}
+        setup = S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
+    result <- Scenario.stage registry setup
+    case result of
+      Left failure -> Spec.assertFailure s (S.renderFailure failure)
+      Right built -> do
+        let carried = foldMap (fmap StickerPlacement.sticker . Foldable.toList . Object.stickers) (Map.elems (GameState.objects (Staged.state built)))
+        Spec.assertEqWith s "the sticker, on its object" carried [StickerRef.MkStickerRef {StickerRef.owner = S.alice, StickerRef.sheet = 0, StickerRef.kind = StickerKind.Ability, StickerRef.index = 0}]
+        Spec.assertEqWith s "no placement event" (S.eventsOf (Staged.state built)) []
+
+  Spec.it s "CR 123.3a a placed sticker no sheet prints is rejected" $ do
+    let missing = PlacedSticker.MkPlacedSticker {PlacedSticker.owner = Label.MkLabel (Text.pack "alice"), PlacedSticker.sheet = 0, PlacedSticker.kind = StickerKind.Ability, PlacedSticker.index = 99, PlacedSticker.position = Nothing}
+        piker = (S.permanent "Goblin Piker") {Placement.stickers = [missing]}
+        alice = (S.playerSetup S.alice) {Seat.stickerSheets = Seq.singleton (Text.pack "Night Brushwagg Ringmaster"), Seat.battlefield = Seq.singleton piker}
+        setup = S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
+    result <- Scenario.stage registry setup
+    Spec.assertEqWith s "unknown sticker" result (Left (ScenarioFailure.MkUnknownPlacedSticker missing))
 
   Spec.it s "a spell on the stack whose owner names no seat is rejected" $ do
     let spell = StackPlacement.MkStackPlacement {StackPlacement.owner = Label.MkLabel (Text.pack "carol"), StackPlacement.placement = S.permanent "Goblin Piker"}
