@@ -1,0 +1,44 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Earnest Fellowship"
+          },
+          {
+            "card": "Muraganda Petroglyphs"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Savannah Lions",
+            "label": "creature"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.16a / 613.1f Earnest Fellowship grants a colored vanilla creature protection, so it has an ability",
+  "note": "Bob's vanilla white Savannah Lions gains protection from white and loses Muraganda Petroglyphs' +2/+2. The paired scenario earnest-fellowship-grants-a-colorless-creature-no-ability differs only in the creature's color.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$creature",
+          "power": 2,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -1831,7 +1831,8 @@ framedNameCounts card =
 -- the receiver: the keyword positions those anchors are answered at, since
 -- Parun.Engine.Projection bakes them in through Parun.Engine.Keyword.grantedBy.
 -- A printed keyword, a resolution's grant, or the atom buried in a quality
--- stays an offence.
+-- stays an offence; an evaluated or unread atom in a group filter too
+-- (grantedReceiverShared).
 grantedShared :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
 grantedShared card = do
   ability <- Face.staticAbilities card
@@ -2300,7 +2301,7 @@ unreadAnchorCounts value =
    in (count unread, count (const True))
 
 -- How many of those atoms this card carries in a Count's filter, a damage
--- tally's or a static protection grant's quality grantedShared admits, and how
+-- tally's or a static protection grant's quality grantedEvaluated admits, and how
 -- many its encoding carries in all.
 evaluatedCounts :: CardSpec.Surveyed -> (Int, Int)
 evaluatedCounts card =
@@ -2355,16 +2356,32 @@ evaluatedOffends card =
    in inCounts /= total
 
 -- The evaluated-object atoms in the static protection grants' qualities
--- grantedShared admits.
+-- grantedShared admits: the bare Shares Color Evaluated alone, the one atom
+-- Parun.Engine.Projection answers with the receiver. A group filter's atoms
+-- stay offences, since the bake matches the group with Filter.matches, where
+-- Filter.Context.evaluated is Nothing.
 grantedEvaluated :: CardSpec.Surveyed -> Int
-grantedEvaluated = sum . fmap (evaluatedAtoms . atomJson) . grantedShared . CardSpec.surveyedFace
+grantedEvaluated = sum . fmap (evaluatedAtoms . atomJson) . grantedReceiverShared . CardSpec.surveyedFace
 
--- The anchored atoms Parun.Engine.Filter has no reading for outside the static
--- protection grants' qualities grantedShared admits, which
+-- The qualities grantedShared admits that are the bare Shares Color Evaluated.
+grantedReceiverShared :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
+grantedReceiverShared = filter (\quality -> case quality of Filter.Type.Shares Trait.Color Anchor.Evaluated -> True; _ -> False) . grantedShared
+
+-- The anchored atoms Parun.Engine.Filter has no reading for outside the bare
+-- static protection grant qualities grantedReceiverShared admits, which
 -- Parun.Engine.Projection bakes before any filter reads them.
 unreadAnchorOffends :: CardSpec.Surveyed -> Bool
 unreadAnchorOffends card =
-  fst (unreadAnchorCounts (CardSpec.surveyedEncoding card)) /= sum (fmap (fst . unreadAnchorCounts . atomJson) (grantedShared (CardSpec.surveyedFace card)))
+  fst (unreadAnchorCounts (CardSpec.surveyedEncoding card)) /= sum (fmap (fst . unreadAnchorCounts . atomJson) (grantedReceiverShared (CardSpec.surveyedFace card)))
+
+-- Earnest Fellowship granting Empty-Shrine Kannushi's quality instead, its
+-- group the filter given.
+groupedFellowship :: Printing.Printing -> Filter.Type.Filter Keyword.Keyword -> Face.Face Card.Type.Card
+groupedFellowship fellowship group =
+  let quality = Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate group)
+      grant ability = ability {StaticAbility.modifications = pure (Modification.GainKeyword (Keyword.Protection (Protection.MkProtection quality Nothing)))}
+      face = S.combinedFace fellowship
+   in face {Face.staticAbilities = fmap grant (Face.staticAbilities face)}
 
 -- Earnest Fellowship with its granted quality printed as its own keyword
 -- instead, read in the OTHER object's frame.
@@ -4104,6 +4121,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     fellowship <- S.printingOf s registry "Earnest Fellowship"
     Spec.assertEqWith s "Earnest Fellowship's atom is in its grant" (evaluatedCounts (CardSpec.survey (S.combinedFace fellowship))) (1, 1)
     Spec.assertEqWith s "Earnest Fellowship's quality printed as a keyword is an offence" (evaluatedCounts (CardSpec.survey (printedFellowship fellowship))) (0, 1)
+    -- The atom buried in an admitted grant's group is an offence: the bake
+    -- matches the group with no evaluated object.
+    Spec.assertEqWith s "an atom in a granted group is an offence" (evaluatedCounts (CardSpec.survey (groupedFellowship fellowship (Filter.Type.IsAttachedTo Anchor.Evaluated)))) (0, 1)
     -- The rejected side: the same atom planted in a target slot.
     piker <- S.printingOf s registry "Goblin Piker"
     let buried = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not (Filter.Type.IsAttachedTo Anchor.Evaluated)]]
@@ -4135,6 +4155,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     fellowship <- S.printingOf s registry "Earnest Fellowship"
     Spec.assertBool s (not (unreadAnchorOffends (CardSpec.survey (S.combinedFace fellowship)))) "Earnest Fellowship's grant is baked"
     Spec.assertBool s (unreadAnchorOffends (CardSpec.survey (printedFellowship fellowship))) "Earnest Fellowship's quality printed as a keyword is an offence"
+    Spec.assertBool s (unreadAnchorOffends (CardSpec.survey (groupedFellowship fellowship (Filter.Type.Shares Trait.Color Anchor.Evaluated)))) "the quality buried in a granted group is an offence"
     -- The rejected side: an owner shared with a group anchor, planted in a
     -- target slot, beside a read pair that is not counted.
     piker <- S.printingOf s registry "Goblin Piker"

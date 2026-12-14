@@ -5273,7 +5273,8 @@ withBoundQualities related bound shared keyword = case keyword of
 -- protection from nothing, where it answers none; left standing where it
 -- answers Nothing. Sharing a value with some member of a pool is having one of
 -- the pool's values, so an anchor whose pool may hold the candidate itself
--- loses nothing in the bake.
+-- loses nothing in the bake. A static grant answered none grants nothing
+-- instead (Parun.Engine.Projection's grantsNothing).
 withShared :: (Trait.Trait -> Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe [Filter.Filter Keyword.Keyword]) -> Keyword.Keyword -> Keyword.Keyword
 withShared shared keyword = case keyword of
   Keyword.Protection protection
