@@ -2116,6 +2116,10 @@ eventBindingSlots cond = case cond of
 -- CR 603.8: the slots a state trigger binds as it triggers, which has no event
 -- for eventBindingSlots to read: a bystander subject's object under `became`,
 -- Bomb Squad's "it" and "that creature" (Event.Trigger.stateTriggersOn).
+--
+-- Unprinted: a CausedBy around a state trigger, which would need its `became`
+-- read through the wrapper; Parun.FilterPositionLintSpec's anyOfOffends rejects
+-- it.
 stateBindingSlots :: TriggerCondition.TriggerCondition -> Set.Set SlotName.SlotName
 stateBindingSlots cond = case cond of
   TriggerCondition.StateIs (StateTrigger.MkStateTrigger (ActingPermanent.Matching _) _) -> Set.singleton Binding.became
