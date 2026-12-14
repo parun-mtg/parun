@@ -2781,7 +2781,7 @@ damageRewriteChildren c rewrite = case rewrite of
   DamageRewrite.Redirect destination -> DamageRewrite.Redirect <$> traverse (replacementRecipient c) destination
   DamageRewrite.RedirectNext amount destination -> DamageRewrite.RedirectNext amount <$> traverse (replacementRecipient c) destination
   DamageRewrite.RedirectMatching filter_ -> DamageRewrite.RedirectMatching <$> replacementFilter c filter_
-  DamageRewrite.RunEffects effects -> DamageRewrite.RunEffects <$> traverse (replacementEffect c) effects
+  DamageRewrite.RunEffects effects ifCant -> DamageRewrite.RunEffects <$> traverse (replacementEffect c) effects <*> traverse (replacementEffect c) ifCant
   DamageRewrite.TurnFaceUp -> pure rewrite
   DamageRewrite.AlsoToSourceController -> pure rewrite
   DamageRewrite.HealSourceFirst -> pure rewrite
@@ -3573,9 +3573,10 @@ pendingEntryEffectChildren c (PendingEntryEffect.MkPendingEntryEffect entering c
 
 -- | A pending replacement effect's children: what it runs, in its environment (CR 608.2c).
 pendingReplacementEffectChildren :: (Applicative f) => StoredChildren f -> PendingReplacementEffect.PendingReplacementEffect -> f PendingReplacementEffect.PendingReplacementEffect
-pendingReplacementEffectChildren c (PendingReplacementEffect.MkPendingReplacementEffect effects targets controller source origin replaced amount spent) =
+pendingReplacementEffectChildren c (PendingReplacementEffect.MkPendingReplacementEffect effects ifCant targets controller source origin replaced amount spent) =
   PendingReplacementEffect.MkPendingReplacementEffect
     <$> traverse (storedEffect c) effects
+    <*> traverse (storedEffect c) ifCant
     <*> traverseSlots c (traverseSet (storedRecipient c)) targets
     <*> pure controller
     <*> storedObject c source

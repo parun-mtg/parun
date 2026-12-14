@@ -239,3 +239,4 @@ exist and on an entry the index misses.
 - [Whether a choose-then-put offers a card that cannot enter](whether-a-choose-then-put-offers-a-card-that-cannot-enter.md)
 - [Whether Butcher Orgg attacking nothing may divide its damage](whether-butcher-orgg-attacking-nothing-may-divide-its-damage.md)
 - [Whether Cultural Exchange's unequal groups exchange](whether-cultural-exchanges-unequal-groups-exchange.md)
+- [Whether a replacement's "If you can't" instruction is carried out in part](whether-a-replacements-if-you-cant-instruction-is-carried-out-in-part.md)

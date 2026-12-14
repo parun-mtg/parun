@@ -28,25 +28,27 @@
               },
               "rewrite": {
                 "type": "RunEffects",
-                "value": [
-                  {
-                    "type": "PutCounters",
-                    "value": {
-                      "kind": {
-                        "type": "Named",
-                        "value": "delay"
-                      },
-                      "quantity": {
-                        "type": "InSlot",
-                        "value": "thatMuch"
-                      },
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "self"
+                "value": {
+                  "effects": [
+                    {
+                      "type": "PutCounters",
+                      "value": {
+                        "kind": {
+                          "type": "Named",
+                          "value": "delay"
+                        },
+                        "quantity": {
+                          "type": "InSlot",
+                          "value": "thatMuch"
+                        },
+                        "ref": {
+                          "type": "InSlot",
+                          "value": "self"
+                        }
                       }
                     }
-                  }
-                ]
+                  ]
+                }
               }
             }
           }

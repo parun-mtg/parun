@@ -19,6 +19,8 @@ import qualified Parun.Types.Effect as Effect.Type
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RedirectDestination as RedirectDestination
@@ -138,8 +140,15 @@ spec s = Spec.describe s "Parun.Codec.DamageRewrite" $ do
     Common.assertCodec
       s
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (DamageRewrite.RunEffects (Seq.fromList [Effect.Type.Destroy (Destroy.MkDestroy (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "creature"))) Regenerability.Regenerable Nothing Nothing Nothing)]))
-      " {\"type\":\"RunEffects\",\"value\":[{\"type\":\"Destroy\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"creature\"},\"regenerability\":\"Regenerable\"}}]} "
+      (DamageRewrite.RunEffects (Seq.fromList [Effect.Type.Destroy (Destroy.MkDestroy (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "creature"))) Regenerability.Regenerable Nothing Nothing Nothing)]) Seq.empty)
+      " {\"type\":\"RunEffects\",\"value\":{\"effects\":[{\"type\":\"Destroy\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"creature\"},\"regenerability\":\"Regenerable\"}}]}} "
+  -- CR 118.12: Nefarious Lich's "If you can't, you lose the game" after them.
+  Spec.it s "RunEffects with ifCant (Nefarious Lich)" $
+    Common.assertCodec
+      s
+      (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
+      (DamageRewrite.RunEffects (Seq.fromList [Effect.Type.Proliferate Nothing]) (Seq.fromList [Effect.Type.LoseGame (PlayerRef.Relative PlayerRelation.You)]))
+      " {\"type\":\"RunEffects\",\"value\":{\"effects\":[{\"type\":\"Proliferate\"}],\"ifCant\":[{\"type\":\"LoseGame\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}]}} "
   Spec.it s "TurnFaceUp" $
     Common.assertCodec
       s

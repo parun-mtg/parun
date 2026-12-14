@@ -804,7 +804,7 @@ unspent rewrite = case rewrite of
   -- CR 614.1a's "instead [do something]" stores no amount either: Kill-Suit
   -- Cultist's "the next time" is Uses.Once on the row that carries it, which the
   -- CR 614.3 use count spends rather than this.
-  DamageRewrite.RunEffects _ -> True
+  DamageRewrite.RunEffects _ _ -> True
   -- Illusionary Mask's row stores nothing either: turning the permanent face up
   -- ends the status it is minted from, which is what takes the row away.
   DamageRewrite.TurnFaceUp -> True
@@ -836,7 +836,7 @@ admitsRecipient src rewrite de = case rewrite of
   DamageRewrite.Redirect _ -> True
   DamageRewrite.RedirectNext _ _ -> True
   DamageRewrite.RedirectMatching _ -> True
-  DamageRewrite.RunEffects _ -> True
+  DamageRewrite.RunEffects _ _ -> True
   -- Illusionary Mask's two rows scope themselves by pattern, one naming the
   -- source and one the recipient (Projection.turnUpOf).
   DamageRewrite.TurnFaceUp -> True
@@ -2957,7 +2957,7 @@ computedAmount rewrite = case rewrite of
   DamageRewrite.Redirect _ -> False
   DamageRewrite.RedirectNext _ _ -> False
   DamageRewrite.RedirectMatching _ -> False
-  DamageRewrite.RunEffects _ -> False
+  DamageRewrite.RunEffects _ _ -> False
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
   DamageRewrite.HealSourceFirst -> False
@@ -4085,7 +4085,7 @@ remainingOf rewrite = case rewrite of
   DamageRewrite.Scale _ -> Nothing
   DamageRewrite.Redirect _ -> Nothing
   DamageRewrite.RedirectMatching _ -> Nothing
-  DamageRewrite.RunEffects _ -> Nothing
+  DamageRewrite.RunEffects _ _ -> Nothing
   DamageRewrite.TurnFaceUp -> Nothing
   DamageRewrite.AlsoToSourceController -> Nothing
   DamageRewrite.HealSourceFirst -> Nothing
@@ -4139,7 +4139,7 @@ partialCoverage gs allowances candidate event = case (ReplacementCandidate.effec
     DamageRewrite.Redirect _ -> Nothing
     -- CR 614.1a's "instead [do something]" takes the event whole, however large:
     -- the effects replace it rather than covering some of its damage.
-    DamageRewrite.RunEffects _ -> Nothing
+    DamageRewrite.RunEffects _ _ -> Nothing
     DamageRewrite.RedirectMatching _ -> Nothing
     -- Illusionary Mask's rewrite leaves the event whole: the damage it lets
     -- through is all of it.
@@ -4283,7 +4283,7 @@ prevents rewrite = case rewrite of
   -- Kill-Suit Cultist says "destroy that creature instead" and never "prevent",
   -- so CR 615.1a keeps this one out too -- though, unlike a redirect, no damage
   -- is dealt anywhere. CR 615.13's trigger does not see it.
-  DamageRewrite.RunEffects _ -> False
+  DamageRewrite.RunEffects _ _ -> False
   -- Illusionary Mask says "instead it's turned face up and ... is dealt damage":
   -- the damage is dealt, so CR 615.1a has nothing to call a prevention.
   DamageRewrite.TurnFaceUp -> False
@@ -4329,7 +4329,7 @@ spentInertly rewrite = case rewrite of
   DamageRewrite.Redirect _ -> False
   DamageRewrite.RedirectNext _ _ -> False
   DamageRewrite.RedirectMatching _ -> False
-  DamageRewrite.RunEffects _ -> False
+  DamageRewrite.RunEffects _ _ -> False
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
   DamageRewrite.HealSourceFirst -> False
@@ -4561,7 +4561,7 @@ redirects rewrite = case rewrite of
   DamageRewrite.Scale _ -> False
   -- The effects run in the damage's place, so nothing is dealt to anybody: no
   -- recipient moves and CR 614.17's prohibition has nothing to stop.
-  DamageRewrite.RunEffects _ -> False
+  DamageRewrite.RunEffects _ _ -> False
   -- The damage reaches the recipient it was proposed for.
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
@@ -5173,7 +5173,7 @@ ceilingLeft gs (earlier, _) candidate event = case (ReplacementCandidate.effect 
     DamageRewrite.PreventHalf _ -> Nothing
     DamageRewrite.Scale _ -> Nothing
     DamageRewrite.Redirect _ -> Nothing
-    DamageRewrite.RunEffects _ -> Nothing
+    DamageRewrite.RunEffects _ _ -> Nothing
     DamageRewrite.RedirectNext _ _ -> Nothing
     DamageRewrite.RedirectMatching _ -> Nothing
     DamageRewrite.TurnFaceUp -> Nothing
@@ -5201,7 +5201,7 @@ floorLeft (_, passed) candidate event = case (ReplacementCandidate.effect candid
     DamageRewrite.PreventHalf _ -> Nothing
     DamageRewrite.Scale _ -> Nothing
     DamageRewrite.Redirect _ -> Nothing
-    DamageRewrite.RunEffects _ -> Nothing
+    DamageRewrite.RunEffects _ _ -> Nothing
     DamageRewrite.RedirectNext _ _ -> Nothing
     DamageRewrite.RedirectMatching _ -> Nothing
     DamageRewrite.TurnFaceUp -> Nothing
@@ -5287,7 +5287,7 @@ tallied rewrite = case rewrite of
   DamageRewrite.PreventUpTo _ _ -> False
   DamageRewrite.Scale _ -> False
   DamageRewrite.Redirect _ -> False
-  DamageRewrite.RunEffects _ -> False
+  DamageRewrite.RunEffects _ _ -> False
   DamageRewrite.RedirectNext _ _ -> False
   DamageRewrite.RedirectMatching _ -> False
   DamageRewrite.TurnFaceUp -> False
@@ -5475,7 +5475,7 @@ contestedResource gs candidate = case ReplacementCandidate.effect candidate of
     -- every event it admits and the order cannot matter. Nothing for a
     -- permanent's static replacement ability too, which carries no lifetime at
     -- all and whose `consume` is a no-op.
-    DamageRewrite.RunEffects _ -> case fmap snd (ReplacementCandidate.lifetime candidate) of
+    DamageRewrite.RunEffects _ _ -> case fmap snd (ReplacementCandidate.lifetime candidate) of
       Just Uses.Once -> Just (1, Int.toNaturalSaturating . length)
       Just Uses.Unlimited -> Nothing
       Nothing -> Nothing

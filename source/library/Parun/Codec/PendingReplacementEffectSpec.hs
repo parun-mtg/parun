@@ -34,6 +34,7 @@ spec s = Spec.describe s "Parun.Codec.PendingReplacementEffect" $ do
       PendingReplacementEffect.codec
       PendingReplacementEffect.MkPendingReplacementEffect
         { PendingReplacementEffect.effects = Seq.fromList [Effect.Proliferate Nothing],
+          PendingReplacementEffect.ifCant = Seq.empty,
           PendingReplacementEffect.targets = Map.singleton (SlotName.MkSlotName (Text.pack "creature")) (Set.singleton (Recipient.ToObject (ObjectId.MkObjectId 5))),
           PendingReplacementEffect.controller = PlayerId.MkPlayerId 1,
           PendingReplacementEffect.source = ObjectId.MkObjectId 3,
@@ -50,6 +51,7 @@ spec s = Spec.describe s "Parun.Codec.PendingReplacementEffect" $ do
       PendingReplacementEffect.codec
       PendingReplacementEffect.MkPendingReplacementEffect
         { PendingReplacementEffect.effects = Seq.fromList [Effect.Proliferate Nothing],
+          PendingReplacementEffect.ifCant = Seq.empty,
           PendingReplacementEffect.targets = Map.empty,
           PendingReplacementEffect.controller = PlayerId.MkPlayerId 1,
           PendingReplacementEffect.source = ObjectId.MkObjectId 3,
@@ -66,6 +68,7 @@ spec s = Spec.describe s "Parun.Codec.PendingReplacementEffect" $ do
       PendingReplacementEffect.codec
       PendingReplacementEffect.MkPendingReplacementEffect
         { PendingReplacementEffect.effects = Seq.fromList [Effect.Proliferate Nothing],
+          PendingReplacementEffect.ifCant = Seq.empty,
           PendingReplacementEffect.targets = Map.empty,
           PendingReplacementEffect.controller = PlayerId.MkPlayerId 1,
           PendingReplacementEffect.source = ObjectId.MkObjectId 3,
@@ -82,6 +85,7 @@ spec s = Spec.describe s "Parun.Codec.PendingReplacementEffect" $ do
       PendingReplacementEffect.codec
       PendingReplacementEffect.MkPendingReplacementEffect
         { PendingReplacementEffect.effects = Seq.fromList [Effect.Proliferate Nothing],
+          PendingReplacementEffect.ifCant = Seq.empty,
           PendingReplacementEffect.targets = Map.empty,
           PendingReplacementEffect.controller = PlayerId.MkPlayerId 1,
           PendingReplacementEffect.source = ObjectId.MkObjectId 3,
@@ -98,6 +102,7 @@ spec s = Spec.describe s "Parun.Codec.PendingReplacementEffect" $ do
       PendingReplacementEffect.codec
       PendingReplacementEffect.MkPendingReplacementEffect
         { PendingReplacementEffect.effects = Seq.fromList [Effect.Proliferate Nothing],
+          PendingReplacementEffect.ifCant = Seq.empty,
           PendingReplacementEffect.targets = Map.empty,
           PendingReplacementEffect.controller = PlayerId.MkPlayerId 1,
           PendingReplacementEffect.source = ObjectId.MkObjectId 3,
@@ -107,5 +112,22 @@ spec s = Spec.describe s "Parun.Codec.PendingReplacementEffect" $ do
           PendingReplacementEffect.spent = Set.singleton (CandidateId.OfFloating (FloatingCandidate.MkFloatingCandidate (ObjectId.MkObjectId 3) (Timestamp.MkTimestamp 8)))
         }
       " {\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{},\"controller\":1,\"source\":3,\"spent\":[{\"type\":\"OfFloating\",\"value\":{\"source\":3,\"timestamp\":8}}]} "
+  -- CR 118.12: Nefarious Lich's "If you can't", written only when set.
+  Spec.it s "a queued damage-replacement effect with an if-you-can't" $
+    Common.assertCodec
+      s
+      PendingReplacementEffect.codec
+      PendingReplacementEffect.MkPendingReplacementEffect
+        { PendingReplacementEffect.effects = Seq.fromList [Effect.Proliferate Nothing],
+          PendingReplacementEffect.ifCant = Seq.fromList [Effect.Proliferate Nothing],
+          PendingReplacementEffect.targets = Map.empty,
+          PendingReplacementEffect.controller = PlayerId.MkPlayerId 1,
+          PendingReplacementEffect.source = ObjectId.MkObjectId 3,
+          PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+          PendingReplacementEffect.replaced = Nothing,
+          PendingReplacementEffect.amount = Nothing,
+          PendingReplacementEffect.spent = Set.empty
+        }
+      " {\"effects\":[{\"type\":\"Proliferate\"}],\"ifCant\":[{\"type\":\"Proliferate\"}],\"targets\":{},\"controller\":1,\"source\":3} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s PendingReplacementEffect.codec

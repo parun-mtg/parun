@@ -28,6 +28,7 @@ spec s = Spec.describe s "Parun.Codec.PendingSkipEffect" $ do
         { PendingSkipEffect.pending =
             PendingReplacementEffect.MkPendingReplacementEffect
               { PendingReplacementEffect.effects = Seq.fromList [Effect.Proliferate Nothing],
+                PendingReplacementEffect.ifCant = Seq.empty,
                 PendingReplacementEffect.targets = Map.empty,
                 PendingReplacementEffect.controller = PlayerId.MkPlayerId 1,
                 PendingReplacementEffect.source = ObjectId.MkObjectId 3,
@@ -50,6 +51,7 @@ spec s = Spec.describe s "Parun.Codec.PendingSkipEffect" $ do
         { PendingSkipEffect.pending =
             PendingReplacementEffect.MkPendingReplacementEffect
               { PendingReplacementEffect.effects = Seq.fromList [Effect.Proliferate Nothing],
+                PendingReplacementEffect.ifCant = Seq.empty,
                 PendingReplacementEffect.targets = Map.empty,
                 PendingReplacementEffect.controller = PlayerId.MkPlayerId 1,
                 PendingReplacementEffect.source = ObjectId.MkObjectId 3,

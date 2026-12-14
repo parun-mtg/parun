@@ -41,6 +41,10 @@ import qualified Parun.Types.SlotName as SlotName
 -- 113.7's source of the effect that created the replacement.
 data PendingReplacementEffect = MkPendingReplacementEffect
   { effects :: Seq.Seq (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)),
+    -- | CR 118.3 / 118.12: run in place of `effects` where they cannot be
+    -- carried out in full (DamageRewrite.RunEffects' second sequence); empty
+    -- where the replacement prints no "If you can't".
+    ifCant :: Seq.Seq (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)),
     targets :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient),
     controller :: PlayerId.PlayerId,
     source :: ObjectId.ObjectId,

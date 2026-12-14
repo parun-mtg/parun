@@ -42,18 +42,20 @@
                               },
                               "rewrite": {
                                 "type": "RunEffects",
-                                "value": [
-                                  {
-                                    "type": "Destroy",
-                                    "value": {
-                                      "ref": {
-                                        "type": "InSlot",
-                                        "value": "creature"
-                                      },
-                                      "regenerability": "Regenerable"
+                                "value": {
+                                  "effects": [
+                                    {
+                                      "type": "Destroy",
+                                      "value": {
+                                        "ref": {
+                                          "type": "InSlot",
+                                          "value": "creature"
+                                        },
+                                        "regenerability": "Regenerable"
+                                      }
                                     }
-                                  }
-                                ]
+                                  ]
+                                }
                               }
                             }
                           },

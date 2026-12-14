@@ -1028,6 +1028,7 @@ apply settle batch applied batchPrevented candidate event =
                           StoredEffects.pendingReplacementEffects (GameState.stored g)
                             |> PendingReplacementEffect.MkPendingReplacementEffect
                               { PendingReplacementEffect.effects = riders,
+                                PendingReplacementEffect.ifCant = Seq.empty,
                                 PendingReplacementEffect.targets =
                                   Map.insert Binding.departedPermanent (Set.singleton (Recipient.ToObject (ZoneChange.departed zc))) (ReplacementCandidate.slots candidate),
                                 PendingReplacementEffect.controller = controller,
@@ -2713,7 +2714,7 @@ apply settle batch applied batchPrevented candidate event =
           -- -1/-1 counters on that creature", Undead Alchemist's "that player
           -- mills that many cards", Delaying Shield's "that many delay counters on
           -- this enchantment".
-          DamageRewrite.RunEffects effects -> do
+          DamageRewrite.RunEffects effects ifCant -> do
             Replacement.consume (ReplacementCandidate.identity candidate)
             case ReplacementCandidate.controller candidate of
               -- CR 109.5 has nobody to answer with: a permanent-sourced candidate
@@ -2730,6 +2731,7 @@ apply settle batch applied batchPrevented candidate event =
                               StoredEffects.pendingReplacementEffects (GameState.stored g)
                                 |> PendingReplacementEffect.MkPendingReplacementEffect
                                   { PendingReplacementEffect.effects = effects,
+                                    PendingReplacementEffect.ifCant = ifCant,
                                     PendingReplacementEffect.targets =
                                       maybe id (Map.insert Binding.sparedPermanent . Set.singleton . Recipient.ToObject) (Recipient.objectOf (DamageEvent.target de))
                                         . maybe id (Map.insert Binding.triggerPlayer . Set.singleton . Recipient.ToPlayer) (Recipient.playerOf (DamageEvent.target de))
@@ -3024,6 +3026,7 @@ apply settle batch applied batchPrevented candidate event =
             queued =
               PendingReplacementEffect.MkPendingReplacementEffect
                 { PendingReplacementEffect.effects = effects,
+                  PendingReplacementEffect.ifCant = Seq.empty,
                   PendingReplacementEffect.targets = Map.empty,
                   PendingReplacementEffect.controller = pid,
                   PendingReplacementEffect.source = ReplacementCandidate.source candidate,
@@ -3253,6 +3256,7 @@ apply settle batch applied batchPrevented candidate event =
         let loss =
               PendingReplacementEffect.MkPendingReplacementEffect
                 { PendingReplacementEffect.effects = Seq.singleton (Effect.Type.LoseGame (PlayerRef.Relative PlayerRelation.You)),
+                  PendingReplacementEffect.ifCant = Seq.empty,
                   PendingReplacementEffect.targets = Map.empty,
                   PendingReplacementEffect.controller = pid,
                   PendingReplacementEffect.source = ReplacementCandidate.source candidate,
@@ -3417,6 +3421,7 @@ apply settle batch applied batchPrevented candidate event =
                             StoredEffects.pendingReplacementEffects (GameState.stored g)
                               |> PendingReplacementEffect.MkPendingReplacementEffect
                                 { PendingReplacementEffect.effects = effects,
+                                  PendingReplacementEffect.ifCant = Seq.empty,
                                   PendingReplacementEffect.targets = causedFrom (ReplacementCandidate.slots candidate),
                                   PendingReplacementEffect.controller = controller,
                                   PendingReplacementEffect.source = ReplacementCandidate.source candidate,
@@ -3583,6 +3588,7 @@ apply settle batch applied batchPrevented candidate event =
                       StoredEffects.pendingReplacementEffects (GameState.stored g)
                         |> PendingReplacementEffect.MkPendingReplacementEffect
                           { PendingReplacementEffect.effects = effects,
+                            PendingReplacementEffect.ifCant = Seq.empty,
                             PendingReplacementEffect.targets = ReplacementCandidate.slots candidate,
                             PendingReplacementEffect.controller = controller,
                             PendingReplacementEffect.source = ReplacementCandidate.source candidate,
@@ -3631,6 +3637,7 @@ apply settle batch applied batchPrevented candidate event =
                           StoredEffects.pendingReplacementEffects (GameState.stored g)
                             |> PendingReplacementEffect.MkPendingReplacementEffect
                               { PendingReplacementEffect.effects = effects,
+                                PendingReplacementEffect.ifCant = Seq.empty,
                                 PendingReplacementEffect.targets = ReplacementCandidate.slots candidate,
                                 PendingReplacementEffect.controller = controller,
                                 PendingReplacementEffect.source = ReplacementCandidate.source candidate,
@@ -3885,6 +3892,7 @@ apply settle batch applied batchPrevented candidate event =
                             { PendingSkipEffect.pending =
                                 PendingReplacementEffect.MkPendingReplacementEffect
                                   { PendingReplacementEffect.effects = effects,
+                                    PendingReplacementEffect.ifCant = Seq.empty,
                                     -- "this artifact" (Time Vault), Replacement.printedRider's binding.
                                     PendingReplacementEffect.targets = Map.insert Binding.triggerSource (Set.singleton (Recipient.ToObject (ReplacementCandidate.source candidate))) (ReplacementCandidate.slots candidate),
                                     PendingReplacementEffect.controller = decider,
@@ -4042,6 +4050,7 @@ apply settle batch applied batchPrevented candidate event =
                       StoredEffects.pendingReplacementEffects (GameState.stored g)
                         |> PendingReplacementEffect.MkPendingReplacementEffect
                           { PendingReplacementEffect.effects = effects,
+                            PendingReplacementEffect.ifCant = Seq.empty,
                             PendingReplacementEffect.targets = Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject oid)),
                             PendingReplacementEffect.controller = controller,
                             PendingReplacementEffect.source = oid,
