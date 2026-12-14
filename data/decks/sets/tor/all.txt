@@ -1,0 +1,143 @@
+1 Accelerate
+1 Acorn Harvest
+1 Alter Reality
+1 Ambassador Laquatus
+1 Angel of Retribution
+1 Anurid Scavenger
+1 Aquamoeba
+1 Arrogant Wurm
+1 Aven Trooper
+1 Balshan Collaborator
+1 Balthor the Stout
+1 Barbarian Outcast
+1 Basking Rootwalla
+1 Boneshard Slasher
+1 Breakthrough
+1 Cabal Coffers
+1 Cabal Ritual
+1 Cabal Surgeon
+1 Cabal Torturer
+1 Carrion Rats
+1 Carrion Wurm
+1 Centaur Chieftain
+1 Centaur Veteran
+1 Cephalid Aristocrat
+1 Cephalid Illusionist
+1 Cephalid Sage
+1 Cephalid Snitch
+1 Cephalid Vandal
+1 Chainer's Edict
+1 Chainer, Dementia Master
+1 Churning Eddy
+1 Circular Logic
+1 Cleansing Meditation
+1 Compulsion
+1 Coral Net
+1 Crackling Club
+1 Crazed Firecat
+1 Crippling Fatigue
+1 Dawn of the Dead
+1 Deep Analysis
+1 Devastating Dreams
+1 Dwell on the Past
+1 Enslaved Dwarf
+1 Equal Treatment
+1 Faceless Butcher
+1 False Memories
+1 Far Wanderings
+1 Fiery Temper
+1 Flaming Gambit
+1 Flash of Defiance
+1 Floating Shield
+1 Frantic Purification
+1 Ghostly Wings
+1 Gloomdrifter
+1 Gravegouger
+1 Grim Lavamancer
+1 Grotesque Hybrid
+1 Gurzigost
+1 Hell-Bent Raider
+1 Hydromorph Guardian
+1 Hydromorph Gull
+1 Hypnox
+1 Hypochondria
+1 Ichorid
+1 Insidious Dreams
+1 Insist
+1 Invigorating Falls
+1 Kamahl's Sledge
+1 Krosan Constrictor
+1 Krosan Restorer
+1 Laquatus's Champion
+1 Last Laugh
+1 Liquify
+1 Llawan, Cephalid Empress
+1 Longhorn Firebeast
+1 Major Teroh
+1 Mesmeric Fiend
+1 Militant Monk
+1 Mind Sludge
+1 Morningtide
+1 Mortal Combat
+1 Mortiphobia
+1 Mutilate
+1 Mystic Familiar
+1 Nantuko Blightcutter
+1 Nantuko Calmer
+1 Nantuko Cultivator
+1 Nantuko Shade
+1 Narcissism
+1 Nostalgic Dreams
+1 Obsessive Search
+1 Organ Grinder
+1 Overmaster
+1 Parallel Evolution
+1 Pardic Arsonist
+1 Pardic Collaborator
+1 Pardic Lancer
+1 Pay No Heed
+1 Petradon
+1 Petravark
+1 Pitchstone Wall
+1 Plagiarize
+1 Possessed Aven
+1 Possessed Barbarian
+1 Possessed Centaur
+1 Possessed Nomad
+1 Psychotic Haze
+1 Putrid Imp
+1 Pyromania
+1 Radiate
+1 Rancid Earth
+1 Reborn Hero
+1 Restless Dreams
+1 Retraced Image
+1 Sengir Vampire
+1 Seton's Scout
+1 Shade's Form
+1 Shambling Swarm
+1 Sickening Dreams
+1 Skullscorch
+1 Skywing Aven
+1 Slithery Stalker
+1 Sonic Seizure
+1 Soul Scourge
+1 Spirit Flare
+1 Stern Judge
+1 Strength of Isolation
+1 Strength of Lunacy
+1 Stupefying Touch
+1 Tainted Field
+1 Tainted Isle
+1 Tainted Peak
+1 Tainted Wood
+1 Temporary Insanity
+1 Teroh's Faithful
+1 Teroh's Vanguard
+1 Transcendence
+1 Turbulent Dreams
+1 Unhinge
+1 Vengeful Dreams
+1 Violent Eruption
+1 Waste Away
+1 Zombie Trailblazer
