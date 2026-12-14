@@ -29,8 +29,8 @@
 -- naming the card.
 --
 -- All three of rule 902.7's limbs are done; the activated one is
--- Parun.Engine.Activate's command-zone arm, proved on Barrin in
--- Parun.VanguardSpec.
+-- Parun.Engine.Activate's command-zone arm, proved on Barrin by
+-- data/scenarios/vanguard/cr-902-7-a-vanguard-s-activated-ability-may-be-activated-from-the-command-zone.json.
 --
 -- CR 902.3's vanguard card for every player is deck validation, before the
 -- game: Parun.Legality.checkGame.

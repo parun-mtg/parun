@@ -6315,7 +6315,7 @@ drawInstructionReturning settle first spent pid n = do
 -- place -- since each is CR 121.2's individual draws. data/scenarios/cant-draw
 -- proves each. An opening hand's draw passes it unasked
 -- (docs/decisions/whether-a-vanguards-draw-prohibition-reaches-the-opening-hand.md),
--- proved by Parun.VanguardSpec's Maralen of the Mornsong Avatar case.
+-- proved by data/scenarios/vanguard's Maralen of the Mornsong Avatar scenarios.
 drawCardSpentReturning :: DrawKind.DrawKind -> Settle.Settle -> Set.Set CandidateId.CandidateId -> PlayerId.PlayerId -> Game.Type.Game (Maybe ObjectId.ObjectId)
 drawCardSpentReturning kind settle spent pid = do
   let prohibited who = if kind == DrawKind.OpeningHand then pure False else State.gets (PlayerEffect.prohibitsDrawing who)

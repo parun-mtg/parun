@@ -1,0 +1,384 @@
+{
+  "description": "docs/decisions/when-a-vanguards-game-start-actions-are-taken.md (CR 103.4, 103.6): Elvish Champion Avatar's Elf is on the battlefield before alice's seven Leylines of Vitality, so none sees it enter and she gains no life",
+  "game": [
+    {
+      "deck": [
+        "30 Leyline of Vitality",
+        "Vanguard",
+        "Elvish Champion Avatar"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "30 Leyline of Vitality"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Leyline of Vitality",
+            "Leyline of Vitality#2",
+            "Leyline of Vitality#3",
+            "Leyline of Vitality#4",
+            "Leyline of Vitality#5",
+            "Leyline of Vitality#6",
+            "Leyline of Vitality#7",
+            "Leyline of Vitality#8",
+            "Leyline of Vitality#9",
+            "Leyline of Vitality#10",
+            "Leyline of Vitality#11",
+            "Leyline of Vitality#12",
+            "Leyline of Vitality#13",
+            "Leyline of Vitality#14",
+            "Leyline of Vitality#15",
+            "Leyline of Vitality#16",
+            "Leyline of Vitality#17",
+            "Leyline of Vitality#18",
+            "Leyline of Vitality#19",
+            "Leyline of Vitality#20",
+            "Leyline of Vitality#21",
+            "Leyline of Vitality#22",
+            "Leyline of Vitality#23",
+            "Leyline of Vitality#24",
+            "Leyline of Vitality#25",
+            "Leyline of Vitality#26",
+            "Leyline of Vitality#27",
+            "Leyline of Vitality#28",
+            "Leyline of Vitality#29",
+            "Leyline of Vitality#30"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Leyline of Vitality#31",
+            "Leyline of Vitality#32",
+            "Leyline of Vitality#33",
+            "Leyline of Vitality#34",
+            "Leyline of Vitality#35",
+            "Leyline of Vitality#36",
+            "Leyline of Vitality#37",
+            "Leyline of Vitality#38",
+            "Leyline of Vitality#39",
+            "Leyline of Vitality#40",
+            "Leyline of Vitality#41",
+            "Leyline of Vitality#42",
+            "Leyline of Vitality#43",
+            "Leyline of Vitality#44",
+            "Leyline of Vitality#45",
+            "Leyline of Vitality#46",
+            "Leyline of Vitality#47",
+            "Leyline of Vitality#48",
+            "Leyline of Vitality#49",
+            "Leyline of Vitality#50",
+            "Leyline of Vitality#51",
+            "Leyline of Vitality#52",
+            "Leyline of Vitality#53",
+            "Leyline of Vitality#54",
+            "Leyline of Vitality#55",
+            "Leyline of Vitality#56",
+            "Leyline of Vitality#57",
+            "Leyline of Vitality#58",
+            "Leyline of Vitality#59",
+            "Leyline of Vitality#60"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OpeningHandAction",
+          "with": [
+            "Leyline of Vitality#47",
+            0
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OpeningHandAction",
+          "with": [
+            "Leyline of Vitality#47",
+            0
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OpeningHandAction",
+          "with": [
+            "Leyline of Vitality#47",
+            0
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OpeningHandAction",
+          "with": [
+            "Leyline of Vitality#47",
+            0
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OpeningHandAction",
+          "with": [
+            "Leyline of Vitality#47",
+            0
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OpeningHandAction",
+          "with": [
+            "Leyline of Vitality#47",
+            0
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OpeningHandAction",
+          "with": [
+            "Leyline of Vitality#47",
+            0
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OpeningHandAction",
+          "with": [
+            "Leyline of Vitality#47",
+            0
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OpeningHandAction",
+          "with": [
+            "Leyline of Vitality#47",
+            0
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OpeningHandAction",
+          "with": [
+            "Leyline of Vitality#47",
+            0
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OpeningHandAction",
+          "with": [
+            "Leyline of Vitality#47",
+            0
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OpeningHandAction",
+          "with": [
+            "Leyline of Vitality#47",
+            0
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OpeningHandAction",
+          "with": [
+            "Leyline of Vitality#47",
+            0
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OpeningHandAction",
+          "with": [
+            "Leyline of Vitality#47",
+            0
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Leyline of Vitality",
+          "count": 7,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Leyline of Vitality",
+          "count": 7,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Elf Token",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 15,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 20,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}

@@ -1,0 +1,258 @@
+{
+  "description": "CR 902.7: alice begins the game with Elvish Champion Avatar's 1/1 green Elf token, which she has controlled since her first turn began (CR 302.6), so its {T}: Add {G} casts a Llanowar Elves on turn one; bob, under no vanguard, begins with none",
+  "game": [
+    {
+      "deck": [
+        "30 Llanowar Elves",
+        "Vanguard",
+        "Elvish Champion Avatar"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "30 Llanowar Elves"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Llanowar Elves",
+            "Llanowar Elves#2",
+            "Llanowar Elves#3",
+            "Llanowar Elves#4",
+            "Llanowar Elves#5",
+            "Llanowar Elves#6",
+            "Llanowar Elves#7",
+            "Llanowar Elves#8",
+            "Llanowar Elves#9",
+            "Llanowar Elves#10",
+            "Llanowar Elves#11",
+            "Llanowar Elves#12",
+            "Llanowar Elves#13",
+            "Llanowar Elves#14",
+            "Llanowar Elves#15",
+            "Llanowar Elves#16",
+            "Llanowar Elves#17",
+            "Llanowar Elves#18",
+            "Llanowar Elves#19",
+            "Llanowar Elves#20",
+            "Llanowar Elves#21",
+            "Llanowar Elves#22",
+            "Llanowar Elves#23",
+            "Llanowar Elves#24",
+            "Llanowar Elves#25",
+            "Llanowar Elves#26",
+            "Llanowar Elves#27",
+            "Llanowar Elves#28",
+            "Llanowar Elves#29",
+            "Llanowar Elves#30"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Llanowar Elves#31",
+            "Llanowar Elves#32",
+            "Llanowar Elves#33",
+            "Llanowar Elves#34",
+            "Llanowar Elves#35",
+            "Llanowar Elves#36",
+            "Llanowar Elves#37",
+            "Llanowar Elves#38",
+            "Llanowar Elves#39",
+            "Llanowar Elves#40",
+            "Llanowar Elves#41",
+            "Llanowar Elves#42",
+            "Llanowar Elves#43",
+            "Llanowar Elves#44",
+            "Llanowar Elves#45",
+            "Llanowar Elves#46",
+            "Llanowar Elves#47",
+            "Llanowar Elves#48",
+            "Llanowar Elves#49",
+            "Llanowar Elves#50",
+            "Llanowar Elves#51",
+            "Llanowar Elves#52",
+            "Llanowar Elves#53",
+            "Llanowar Elves#54",
+            "Llanowar Elves#55",
+            "Llanowar Elves#56",
+            "Llanowar Elves#57",
+            "Llanowar Elves#58",
+            "Llanowar Elves#59",
+            "Llanowar Elves#60"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Elf Token",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Elf Token",
+          "count": 0,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Elf Token",
+          "power": 1,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Green"
+          ],
+          "object": "Elf Token",
+          "of": "Colors"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "Elf Token",
+          "subtypes": [
+            "Elf"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "alice",
+          "object": "Elf Token",
+          "of": "Controller"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 15,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "Elf Token"
+          ],
+          "object": "Llanowar Elves#47"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Llanowar Elves",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "Elf Token",
+          "tapped": true
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

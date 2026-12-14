@@ -16,6 +16,6 @@
   starting plane is set: each Leyline put out from an opening hand would see
   the Elf enter. Inside CR 103.6's window: that window is for cards in an
   opening hand.
-- **Site**: `Parun.Engine.Setup.takeGameStartActions`; `Parun.VanguardSpec`'s
-  "a vanguard's game-start Elf enters before the opening-hand Leylines".
+- **Site**: `Parun.Engine.Setup.takeGameStartActions`;
+  `data/scenarios/vanguard/elvish-champion-avatar-s-elf-enters-before-the-opening-hand-leylines.json`.
 - **Issue**: none.
