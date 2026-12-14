@@ -190,6 +190,7 @@ exist and on an entry the index misses.
 - [Whether Etrata's ability exiles a creature already turned face up](whether-etratas-ability-exiles-a-creature-already-turned-face-up.md)
 - [A capped target set is re-totalled over its legal targets](a-capped-target-set-is-re-totalled-over-its-legal-targets.md)
 - [Two "that mana becomes" replacements are chosen between once for the pool](two-that-mana-becomes-replacements-are-chosen-between-once-for-the-pool.md)
+- [Whether False Dawn retypes the mana Drain Power moves](whether-false-dawn-retypes-the-mana-drain-power-moves.md)
 - [Whose lands Mojave Desert's chaos counts](whose-lands-mojave-deserts-chaos-counts.md)
 - [Whether a warp granted to a card in a hand carries onto the spell](whether-a-warp-granted-to-a-card-in-a-hand-carries-onto-the-spell.md)
 - [One opponent losing exactly the amount is enough](one-opponent-losing-exactly-the-amount-is-enough.md)

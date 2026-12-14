@@ -53,6 +53,7 @@ import qualified Parun.Engine.Expiry as Expiry.Engine
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable.Mentions as Mentions
+import qualified Parun.Engine.ManaFilter as ManaFilter
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
@@ -151,6 +152,7 @@ import qualified Parun.Types.ManaProducer as ManaProducer
 import qualified Parun.Types.ManaR as ManaR
 import qualified Parun.Types.ManaScale as ManaScale
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
@@ -639,7 +641,7 @@ changesLoss gs event candidate = case (ReplacementCandidate.effect candidate, ev
     breaches gs candidate rewrite pid n
   _ -> True
 
--- CR 106.12b / 614.1a: what `oid`'s production of `n` mana -- by an ability
+-- CR 106.12b / 614.1a: what `oid`'s production of `units` -- by an ability
 -- `activator` controls (Nothing: `oid`'s controller), tapping it for mana where
 -- `tapped` -- produces under the ManaR rows applying to it, one entry per
 -- outcome CR 616.1's ordering can reach: the retypes in the order applied,
@@ -649,15 +651,21 @@ changesLoss gs event candidate = case (ReplacementCandidate.effect candidate, ev
 -- applies. A row replacing every unit's type drops the retypes before it, one
 -- outcome per type it offers. CR 616.1f drops a row whose `atLeast` the amount
 -- so far no longer reaches: Damping Sphere after Contamination, or after Mana
--- Reflection. Parun.Engine.Mana offers these as a choice, the player tapping
--- it choosing per Naked Singularity's ruling of 2013-04-15.
+-- Reflection. CR 616.1 offers a row only once its ManaFilter admits a unit as
+-- the rows so far left it, so False Dawn's colored mana waits for
+-- Contamination to turn a Wastes' {C} into {B}, and is not spent first on
+-- nothing (the scenario
+-- false-dawn-whitens-wastes-mana-only-after-contamination-colors-it). By
+-- CR 106.12b a production of no mana is no event, so no row applies to it.
+-- Parun.Engine.Mana offers these as a choice, the player tapping it choosing
+-- per Naked Singularity's ruling of 2013-04-15.
 --
 -- A floating row is never spent here: Pale Moon's lasts the turn, and no
 -- printing spends one per use.
 --
 -- The rows are gathered before the rest is taken, so a caller asking of every
 -- source binds `manaRewrites gs` once and gathers once.
-manaRewrites :: GameState.GameState -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Bool -> Natural.Type.Natural -> [([(ManaFilter.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)]
+manaRewrites :: GameState.GameState -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [([(ManaFilter.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)]
 manaRewrites gs =
   let viewOf = Projection.viewsOf gs
       isManaR candidate = case ReplacementCandidate.effect candidate of
@@ -676,10 +684,11 @@ manaRewrites gs =
             && ReplacementCandidate.controller candidate == (activator Applicative.<|> Projection.controllerOf oid gs)
       -- Each state is the rows applied so far, the retypes, the fixed amount
       -- and the factor since.
-      outcomes applying n =
+      outcomes applying units =
         let indexed = zip [0 :: Int ..] applying
-            current amount factor = Maybe.fromMaybe n amount * factor
-            open (applied, _, amount, factor) = filter (\(i, row) -> Set.notMember i applied && all (<= current amount factor) (ManaR.atLeast row)) indexed
+            current amount factor = Maybe.fromMaybe (Natural.length units) amount * factor
+            watching retypes row = any (ManaFilter.matches (ManaR.which row) . ManaFilter.retype retypes) units
+            open (applied, retypes, amount, factor) = filter (\(i, row) -> Set.notMember i applied && all (<= current amount factor) (ManaR.atLeast row) && watching retypes row) indexed
             step state@(applied, retypes, amount, factor) =
               do
                 (i, row) <- open state
@@ -702,9 +711,23 @@ manaRewrites gs =
                in done <> if null going then [] else settle (ListUtils.nubOrd (concatMap step going))
          in ListUtils.nubOrd
               (fmap (\(_, retypes, amount, factor) -> (retypes, amount, factor)) (filter (\(applied, _, _, _) -> not (Set.null applied)) (settle [(Set.empty, [], Nothing, 1)])))
-   in \activator oid tapped ->
+   in \activator oid tapped units ->
         outcomes
           (fmap snd (filter (\(candidate, row) -> watches activator oid tapped candidate row && matchesFiltered viewOf gs candidate (ManaR.matching row) oid) rows))
+          units
+
+-- CR 614.1a: a unit a spell or ability `controller` controls adds from `oid`
+-- as it resolves, retyped by the first outcome of the ManaR rows applying:
+-- Resolve.Arms.Damage.addMana's, a cost's and Parun.Engine.Mana's measure of
+-- a triggered mana ability's. Only ManaProducer.YourSpellOrAbility rows reach
+-- an untapped production, and Parun.CardSpec keeps them to a type and the
+-- amount, so an outcome is its retypes alone.
+--
+-- Unprinted: two such rows retyping to different types, whose order CR 616.1
+-- would ask; False Dawn's white is the one printed, so the first outcome
+-- stands.
+resolutionUnit :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> ManaUnit.ManaUnit -> ManaUnit.ManaUnit
+resolutionUnit gs controller oid unit = ManaFilter.retype (foldMap (\(r, _, _) -> r) (Maybe.listToMaybe (manaRewrites gs (Just controller) oid False [unit]))) unit
 
 -- CR 614.1: does this instance apply to this proposed event? The arms must agree
 -- on the EVENT CLASS -- which the type already rules out for the impossible

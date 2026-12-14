@@ -621,15 +621,8 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
           }
       -- CR 614.1a: False Dawn's "spells and abilities you control that would
       -- add colored mana instead add that much white mana", applied to the
-      -- type each unit is added as. Only ManaProducer.YourSpellOrAbility rows
-      -- reach an untapped production, and Parun.CardSpec keeps them to a type
-      -- and the amount, so an outcome is its retypes alone.
-      --
-      -- Unprinted: two such rows retyping to different types, whose order CR
-      -- 616.1 would ask; False Dawn's white is the one printed, so the first
-      -- outcome stands.
-      retypes = foldMap (\(r, _, _) -> r) (Maybe.listToMaybe (Replacement.manaRewrites gs0 (Just controller) source False (Integer.toNaturalSaturating (toInteger howMany))))
-      final manaType = ManaUnit.manaType (Mana.retypeUnit retypes (unitOf manaType))
+      -- type each unit is added as.
+      final manaType = ManaUnit.manaType (Replacement.resolutionUnit gs0 controller source (unitOf manaType))
       -- CR 605.1b's event, per recipient. Nothing is recorded where the
       -- instruction added no mana: an addition of none is no addition, and CR
       -- 605.1b's clause is about mana that arrived.

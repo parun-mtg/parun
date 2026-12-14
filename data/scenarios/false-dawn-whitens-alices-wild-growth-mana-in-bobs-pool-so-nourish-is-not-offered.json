@@ -1,0 +1,22 @@
+{
+  "description": "CR 614.1a / 605.4a: alice's False Dawn whitens her Wild Growth's {G} even in bob's pool, so his enchanted Forest makes {G}{W}: Heroes' Reunion is offered and Nourish is not",
+  "note": "The pool pays for False Dawn. bob's Forest is his ability, so its {G} stays green; Wild Growth's trigger is alice's. bob gets priority at alice's end step, False Dawn still applying.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "manaPool": "WC", "battlefield": [{"card": "Wild Growth", "attached": "bforest"}], "hand": [{"card": "False Dawn", "label": "dawn"}], "library": [{"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "battlefield": [{"card": "Forest", "label": "bforest"}], "hand": [{"card": "Nourish", "label": "nourish"}, {"card": "Heroes' Reunion", "label": "reunion"}], "library": [{"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$dawn"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "EndStep", "player": "bob", "check": {"View": {"of": "Offered", "player": "bob", "is": ["Pass", "Cast $reunion", "ActivateManaAbility $bforest"]}}},
+    {"turn": 1, "step": "EndStep", "player": "bob", "do": {"Cast": {"object": "$reunion", "mana": ["$bforest"], "targets": ["$bob"]}}},
+    {"turn": 1, "step": "EndStep", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "EndStep", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "EndStep", "player": "bob", "check": {"Life": {"player": "bob", "life": 27}}}
+  ]
+}

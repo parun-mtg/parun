@@ -6,6 +6,7 @@
 -- which effect or card asked.
 module Parun.Engine.ManaFilter where
 
+import qualified Data.List as List
 import qualified Data.Set as Set
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaType as ManaType
@@ -32,3 +33,8 @@ matchesType filter_ = matchesMade filter_ Set.empty
 -- | The same question about a unit in a pool.
 matches :: ManaFilter.ManaFilter -> ManaUnit.ManaUnit -> Bool
 matches filter_ unit = matchesMade filter_ (ManaUnit.tags unit) (ManaUnit.manaType unit)
+
+-- | CR 614.1a: a unit under a ManaR outcome's retypes, applied in order, each
+-- rewriting it where its filter admits it as it stands by then.
+retype :: [(ManaFilter.ManaFilter, ManaType.ManaType)] -> ManaUnit.ManaUnit -> ManaUnit.ManaUnit
+retype retypes unit = List.foldl' (\u (which, manaType) -> if matches which u then u {ManaUnit.manaType = manaType} else u) unit retypes

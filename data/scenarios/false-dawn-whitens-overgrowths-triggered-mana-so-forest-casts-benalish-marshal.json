@@ -1,0 +1,22 @@
+{
+  "description": "CR 614.1a / 605.4a: under False Dawn, alice's Forest enchanted by her Overgrowth makes {W}{W}{W}, so Benalish Marshal is offered and cast off that Forest alone",
+  "note": "The pool pays for False Dawn. The supply model counts Overgrowth's triggered {G}{G} as False Dawn retypes it.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "manaPool": "WC", "battlefield": [{"card": "Forest", "label": "forest"}, {"card": "Overgrowth", "attached": "forest"}], "hand": [{"card": "False Dawn", "label": "dawn"}, {"card": "Benalish Marshal", "label": "marshal"}], "library": [{"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$dawn", "mana": [null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Offered", "player": "alice", "is": ["Pass", "PlayLand Island#4", "Cast $marshal", "ActivateManaAbility $forest"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$marshal", "mana": ["$forest"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"card": "Benalish Marshal", "count": 1, "player": "alice", "zone": "Battlefield"}}}
+  ]
+}

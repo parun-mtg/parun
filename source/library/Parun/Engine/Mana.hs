@@ -730,7 +730,7 @@ plainYield mana = MkYield {yieldMana = mana, yieldDoubling = Map.empty, yieldX =
 -- `watch` is `gs`'s watchOf and `rewritesOf` is Replacement.manaRewrites of it,
 -- handed in so a sweep samples the board and gathers its replacements once
 -- rather than per source.
-manaSuppliesGiven :: Natural.Type.Natural -> Capacity -> Watch -> (ObjectId.ObjectId -> Bool -> Natural.Type.Natural -> [([(ManaFilter.Type.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> [Maybe ManaRestriction.ManaRestriction] -> ObjectId.ObjectId -> GameState.GameState -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]
+manaSuppliesGiven :: Natural.Type.Natural -> Capacity -> Watch -> (ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [([(ManaFilter.Type.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> [Maybe ManaRestriction.ManaRestriction] -> ObjectId.ObjectId -> GameState.GameState -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]
 manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
   let -- Applied HERE and not left to the caller: this is the one reader of a
       -- route's yield on the supply side, so wrapping it once is what makes the
@@ -777,14 +777,16 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
         -- payments leaves. Its share is priced twice instead, on the payer's
         -- pool emptied and on one unit of each type: the first is what it adds
         -- whatever the pool, the difference what one unit of each type becomes,
-        -- and payableResolutionsGiven doubles its board's pool with that.
+        -- and payableResolutionsGiven doubles its board's pool with that. Each
+        -- type is priced alone, so an entry is keyed by the type in the pool
+        -- and not by what False Dawn retypes its double to.
         if any readsPool (ManaOption.steps option)
           then
             let fixed = pricedOn (Mana.MkMana []) option
-                probed = pricedOn (Mana.MkMana (fmap probeUnit (Set.toList everyManaType))) option
+                probed manaType = unitsOf (pricedOn (Mana.MkMana [probeUnit manaType]) option) \\ unitsOf fixed
              in MkYield
                   { yieldMana = fixed,
-                    yieldDoubling = Map.fromListWith (flip (<>)) (fmap (\unit -> (ManaUnit.manaType unit, [unit])) (unitsOf probed \\ unitsOf fixed)),
+                    yieldDoubling = Map.fromList (filter (not . null . snd) (fmap (\manaType -> (manaType, probed manaType)) (Set.toList everyManaType))),
                     yieldX = Nothing,
                     yieldLender = Nothing
                   }
@@ -1116,7 +1118,8 @@ triggeredYields watch pid chosen oid option share gs =
 -- What one fired triggered mana ability adds to `pid`'s pool, a list entry per
 -- choice of type: Parun.Engine.Resolve.Effect.performTriggeredManaAbility's
 -- slots and modes, and Parun.Engine.Resolve.Arms.Damage.addMana's read of each
--- AddMana. Its other effects pay for nothing and are not run.
+-- AddMana, False Dawn's retype included (Replacement.resolutionUnit). Its
+-- other effects pay for nothing and are not run.
 triggerAdds :: PlayerId.PlayerId -> GameState.GameState -> PendingTrigger.PendingTrigger -> [[ManaUnit.ManaUnit]]
 triggerAdds pid gs pending = case PendingTrigger.source pending of
   TriggerSource.Sourceless -> [[]]
@@ -1132,17 +1135,18 @@ triggerAdds pid gs pending = case PendingTrigger.source pending of
         context = Projection.framedBySlots gs bound (Projection.sourceContext gs (Just controller) source)
         sourceHere = Projection.project source gs
         unitOf addition manaType =
-          ManaUnit.MkManaUnit
-            { ManaUnit.manaType = manaType,
-              ManaUnit.tags = productionTagsGiven sourceHere source gs,
-              ManaUnit.retention = ManaAddition.retention addition,
-              ManaUnit.restrictions = Set.fromList (Maybe.maybeToList (ManaAddition.restriction addition)),
-              ManaUnit.rider = ManaAddition.rider addition,
-              ManaUnit.spendTrigger = spendTriggerOf (TriggeredAbility.name (PendingTrigger.ability pending)) controller source gs =<< ManaAddition.whenSpent addition,
-              ManaUnit.sourceChoices = sourceChoicesOf source gs,
-              ManaUnit.sourceLastExiled = lastExiledWith Nothing (Game.acquisitionOf source gs) source gs,
-              ManaUnit.producer = producerOf sourceHere source gs
-            }
+          Replacement.resolutionUnit gs controller source $
+            ManaUnit.MkManaUnit
+              { ManaUnit.manaType = manaType,
+                ManaUnit.tags = productionTagsGiven sourceHere source gs,
+                ManaUnit.retention = ManaAddition.retention addition,
+                ManaUnit.restrictions = Set.fromList (Maybe.maybeToList (ManaAddition.restriction addition)),
+                ManaUnit.rider = ManaAddition.rider addition,
+                ManaUnit.spendTrigger = spendTriggerOf (TriggeredAbility.name (PendingTrigger.ability pending)) controller source gs =<< ManaAddition.whenSpent addition,
+                ManaUnit.sourceChoices = sourceChoicesOf source gs,
+                ManaUnit.sourceLastExiled = lastExiledWith Nothing (Game.acquisitionOf source gs) source gs,
+                ManaUnit.producer = producerOf sourceHere source gs
+              }
         adds addition
           | List.notElem pid (Maybe.fromMaybe [] (Players.named resolutionReads gs (ManaAddition.player addition))) = [[]]
           | otherwise =
@@ -1263,7 +1267,7 @@ manaOptionsOfGiven pcs oid gs = manaOptionsVisiting Set.empty (Replacement.manaR
 -- The same options, worked out while the sources in `visited` are being asked
 -- what they could produce (`produced`). `rewritesOf` is
 -- Replacement.manaRewrites of `gs`, which a sweep gathers once.
-manaOptionsVisiting :: Set.Set ObjectId.ObjectId -> (ObjectId.ObjectId -> Bool -> Natural.Type.Natural -> [([(ManaFilter.Type.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
+manaOptionsVisiting :: Set.Set ObjectId.ObjectId -> (ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [([(ManaFilter.Type.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
 manaOptionsVisiting visited rewritesOf pcs oid gs = ListUtils.nubOrd (fmap fst (pricedOptionsVisiting visited rewritesOf Map.empty gs pcs oid gs))
 
 -- CR 601.2h / 608.2h: each option as OFFERED beside the same option priced with
@@ -1284,7 +1288,7 @@ manaRepricingsGiven activator paid poolBoard pcs oid gs = ListUtils.nubOrd (pric
 
 -- Both prices off ONE traversal of the colour choices, so a pair's halves are
 -- the same choice. Unshared: manaOptionsOfGiven forces the offered half alone.
-pricedOptionsVisiting :: Set.Set ObjectId.ObjectId -> (ObjectId.ObjectId -> Bool -> Natural.Type.Natural -> [([(ManaFilter.Type.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map SlotName.SlotName Binding.Type.Binding -> GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
+pricedOptionsVisiting :: Set.Set ObjectId.ObjectId -> (ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [([(ManaFilter.Type.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map SlotName.SlotName Binding.Type.Binding -> GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
 pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
   let -- The source's projection, read by its routes and stamped on every unit.
       here = sourceProjection pcs oid gs
@@ -1417,7 +1421,7 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
       -- CR 305.6's intrinsic clause is minted again for the new type, so a
       -- Tundra's {W} route and {U} route retyped alike are one option and not
       -- two the player could not tell apart.
-      rewritesAt tapped option = ListUtils.nubOrd (rewritesOf oid tapped (Natural.length (yieldUnits option)))
+      rewritesAt tapped option = ListUtils.nubOrd (rewritesOf oid tapped (yieldUnits option))
       outcomesOf rewrites option = if null rewrites then [option] else fmap (\(retypes, amount, factor) -> multiplied factor (maybe id resized amount (retype retypes option))) rewrites
       retyped cost (offered, priced) =
         let tapped = elem CostComponent.TapThis (Cost.components cost)
@@ -1430,7 +1434,7 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
                 p <- outcomesOf pricedRewrites priced
                 pure (o, p)
       retype retypes option =
-        let retypeMana = Mana.MkMana . fmap (retypeUnit retypes) . unitsOf
+        let retypeMana = Mana.MkMana . fmap (ManaFilter.retype retypes) . unitsOf
             reclause clause = case (ManaOption.ability option, ListUtils.nubOrd (fmap ManaUnit.manaType (concatMap (unitsOf . retypeMana) (Map.elems (ManaOption.yield option))))) of
               (Nothing, [manaType]) -> Mint.intrinsicManaClause manaType
               _ -> clause
@@ -1485,11 +1489,6 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
 -- recipientsOf's question, and only the payment and the supply model ask it.
 yieldUnits :: ManaOption.ManaOption -> [ManaUnit.ManaUnit]
 yieldUnits option = concatMap unitsOf (Map.elems (ManaOption.yield option))
-
--- CR 614.1a: a unit under a ManaR outcome's retypes, applied in order, each
--- rewriting it where its ManaFilter admits it as it stands by then.
-retypeUnit :: [(ManaFilter.Type.ManaFilter, ManaType.ManaType)] -> ManaUnit.ManaUnit -> ManaUnit.ManaUnit
-retypeUnit retypes unit = List.foldl' (\u (which, manaType) -> if ManaFilter.matches which u then u {ManaUnit.manaType = manaType} else u) unit retypes
 
 -- CR 106.12b's "instead of any other ... amount": the option's units, in
 -- clause order, cut or extended to `n`, its yield rebuilt from its steps. An
@@ -1789,6 +1788,9 @@ addMana pid units gs =
 -- CR 614.1a: a unit whose loss is replaced (`replacedLoss`) is not lost, so it
 -- stays where it is as what it became and is not among "the mana lost this
 -- way".
+--
+-- CR 106.13: nothing is retyped as it arrives, False Dawn included
+-- (docs/decisions/whether-false-dawn-retypes-the-mana-drain-power-moves.md).
 --
 -- Pure; moveMana below is the road that asks CR 616.1's choices and charges for
 -- the loss.
@@ -4160,7 +4162,7 @@ data Sources = MkSources
     -- What every supply's triggeredYields reads of the board, taken once.
     sourceWatch :: Watch,
     -- Replacement.manaRewrites of the board, its replacements gathered once.
-    sourceRewrites :: ObjectId.ObjectId -> Bool -> Natural.Type.Natural -> [([(ManaFilter.Type.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)],
+    sourceRewrites :: ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [([(ManaFilter.Type.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)],
     -- Each of `sourceIds`' supplies at X = 0, in the same order.
     sourceSupplies :: [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]],
     sourceBorrowed :: ObjectId.ObjectId -> [Maybe ManaRestriction.ManaRestriction],
