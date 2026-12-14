@@ -1,0 +1,30 @@
+{
+  "description": "CR 801.10 Standard Bearer does not bind a player outside its controller's range of influence",
+  "note": "Every seat has range 1, so bob, two seats from alice, cannot reach her: her Shock goes at dan though carol's Woodland Changeling, within both their ranges, is a Flagbearer she could target.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "range": 1,
+        "manaPool": "R",
+        "hand": [{ "card": "Shock", "label": "shock" }],
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+      },
+      { "name": "carol", "range": 1, "battlefield": [{ "card": "Woodland Changeling", "label": "changeling" }], "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }] },
+      {
+        "name": "bob",
+        "range": 1,
+        "battlefield": [{ "card": "Standard Bearer", "label": "bearer" }],
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+      },
+      { "name": "dan", "range": 1, "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }] }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$shock", "targets": ["$dan"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "dan", "life": 18 } } }
+  ]
+}

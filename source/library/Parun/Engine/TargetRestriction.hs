@@ -17,6 +17,7 @@ module Parun.Engine.TargetRestriction where
 
 import qualified Data.Map.Strict as Strict
 import qualified Parun.Engine.Filter as Filter
+import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -88,11 +89,17 @@ stops pcs grants rowsInForce aimer aimerView candidate gs =
 -- projection is `aimerView`, must obey, each as the test of whether a chosen
 -- object meets it. Matched as `stops` matches, so its aimers are the
 -- requiring permanent's to read (Standard Bearer's "an opponent").
+--
+-- CR 801.10: a requirement binds the choosing player, so only where that player
+-- is within the range of influence of the requiring permanent's controller.
+-- data/scenarios/target's
+-- standard-bearer-does-not-bind-a-player-outside-its-controller-s-range proves it.
 demands :: Strict.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [Row] -> StackObjectKind.StackObjectKind -> Filter.View -> GameState.GameState -> [ObjectId.ObjectId -> Bool]
 demands pcs grants rowsInForce aimer aimerView gs =
-  fmap
-    (\r candidate -> Projection.affectsOn pcs grants (source r) candidate (affected r) gs)
-    (binding TargetStance.OneMustBeChosen rowsInForce aimer aimerView gs)
+  let reaches r = and ((\you chooser -> Game.inRangeOf you chooser gs) <$> Projection.controllerOf (source r) gs <*> Filter.controller aimerView)
+   in fmap
+        (\r candidate -> Projection.affectsOn pcs grants (source r) candidate (affected r) gs)
+        (filter reaches (binding TargetStance.OneMustBeChosen rowsInForce aimer aimerView gs))
 
 -- The rows of one stance that bind a spell or ability of this kind, whose
 -- projection is `aimerView`.

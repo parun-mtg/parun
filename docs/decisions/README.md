@@ -241,3 +241,4 @@ exist and on an entry the index misses.
 - [Whether Butcher Orgg attacking nothing may divide its damage](whether-butcher-orgg-attacking-nothing-may-divide-its-damage.md)
 - [Whether Cultural Exchange's unequal groups exchange](whether-cultural-exchanges-unequal-groups-exchange.md)
 - [Whether a replacement's "If you can't" instruction is carried out in part](whether-a-replacements-if-you-cant-instruction-is-carried-out-in-part.md)
+- [A target chosen at random is drawn past a targeting requirement](a-target-chosen-at-random-is-drawn-past-a-targeting-requirement.md)
