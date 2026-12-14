@@ -439,6 +439,15 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertBool s (Oracle.says gated spark (Text.pack "Destroy target creature if you have 14 or more life. It can't be regenerated.")) "if first"
     Spec.assertBool s (not (Oracle.says gated spark (Text.pack "Destroy target creature. It can't be regenerated if you have 14 or more life."))) "if last"
 
+  -- CR 702.16a: protection from one quality per condition reads as one
+  -- sentence, and only so (Dominaria's Judgment).
+  Spec.it s "render lists gated protections in one sentence" $ do
+    let life n = Just (Condition.Compares (Compares.MkCompares (Quantity.LifeTotal (PlayerRef.Relative PlayerRelation.You)) Comparison.AtLeast (Quantity.Literal n)))
+        mine = ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])
+        from n color = (clause [modify mine Duration.UntilEndOfTurn (Modification.GainKeyword (Keyword.Protection (Protection.MkProtection (Filter.HasColor color) Nothing)))]) {Clause.condition = life n}
+    Spec.assertEq s [[Text.pack "Until end of turn, creatures you control gain protection from white if you have 10 or more life and from blue if you have 20 or more life.", Text.pack "Until end of turn, each creature you control gains protection from white if you have 10 or more life and from blue if you have 20 or more life."]] (Oracle.abilities (spell [from 10 Color.White, from 20 Color.Blue] []))
+    Spec.assertEq s (Just (Text.pack "Until end of turn, creatures you control gain protection from white if you have 1 or more life, from blue if you have 2 or more life, and from black if you have 3 or more life.")) (Oracle.render (spell [from 1 Color.White, from 2 Color.Blue, from 3 Color.Black] []))
+
   -- CR 115.4: "any target" named again reads "that permanent or player"
   -- (Lightning Surge).
   Spec.it s "render names any target again as that permanent or player" $ do

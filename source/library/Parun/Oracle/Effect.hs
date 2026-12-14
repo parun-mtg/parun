@@ -61,6 +61,7 @@ import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.IfTaken as IfTaken
+import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.ManaAddition as ManaAddition
@@ -85,6 +86,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.PreventNextDamage as PreventNextDamage
+import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
@@ -272,6 +274,14 @@ complementary a b = case (a, b) of
 steps :: Target.Context -> [(ClauseIndex.ClauseIndex, Clause.Clause Card.Card Continuous.Ability)] -> [[(Text.Text, [SlotName.SlotName])]]
 steps context cs = case cs of
   [] -> [[]]
+  -- Protection granted from one quality per condition, one sentence: "creatures
+  -- you control gain protection from white if you control a Plains, from blue
+  -- if you control an Island, ... and from green if you control a Forest."
+  -- (Dominaria's Judgment). Only so: worded apart, the run's wordings multiply.
+  _
+    | (run@(_ : _ : _), rest) <- protectionRun cs -> do
+        step <- gatedProtections context (fmap snd run)
+        fmap (step :) (steps (noted context (fmap snd run)) rest)
   (_, c) : (_, d) : rest
     | complementary (Clause.condition c) (Clause.condition d) -> do
         (first, ms) <- clause context c {Clause.condition = Nothing}
@@ -404,6 +414,54 @@ steps context cs = case cs of
   (_, c) : rest -> do
     step <- clause context c
     fmap (step :) (steps (noted context [c]) rest)
+
+-- | The longest run of clauses the first of which, gated on a condition, only
+-- grants protection, each of the rest the same but for its condition and
+-- the protection's quality ('protectionGrant').
+protectionRun :: (Eq card, Eq ability) => [(ClauseIndex.ClauseIndex, Clause.Clause card ability)] -> ([(ClauseIndex.ClauseIndex, Clause.Clause card ability)], [(ClauseIndex.ClauseIndex, Clause.Clause card ability)])
+protectionRun cs = case cs of
+  (_, c) : _
+    | Just (quality, _) <- protectionGrant c ->
+        let ungated d = fmap (\(_, granting) -> granting quality) (protectionGrant d)
+         in span ((== ungated c) . ungated . snd) cs
+  _ -> ([], cs)
+
+-- | A clause gated on a condition whose one instruction, riders aside, grants
+-- protection (CR 702.16a): its quality, and the clause ungated granting
+-- protection from another.
+protectionGrant :: (Eq card, Eq ability) => Clause.Clause card ability -> Maybe (Filter.Type.Filter Keyword.Type.Keyword, Filter.Type.Filter Keyword.Type.Keyword -> Clause.Clause card ability)
+protectionGrant c = case (Clause.condition c, Foldable.toList (Clause.effects c)) of
+  (Just _, [Effect.ModifyTarget m])
+    | Modification.GainKeyword (Keyword.Type.Protection p) <- ModifyTarget.modification m,
+      c == (unridden c) {Clause.condition = Clause.condition c} ->
+        let granting q = (unridden c) {Clause.effects = Seq.singleton (Effect.ModifyTarget m {ModifyTarget.modification = Modification.GainKeyword (Keyword.Type.Protection p {Protection.quality = q})})}
+         in Just (Protection.quality p, granting)
+  _ -> Nothing
+
+-- | A 'protectionRun' as one sentence: the first clause's instructions, its
+-- protection closing them, each quality listed with the condition it waits on,
+-- each in its first wording.
+gatedProtections :: Target.Context -> [Clause.Clause Card.Card Continuous.Ability] -> [(Text.Text, [SlotName.SlotName])]
+gatedProtections context run = do
+  grants <- Maybe.maybeToList (traverse protectionGrant run)
+  (first, granting) <- take 1 grants
+  (body, ms) <- clause context (granting first)
+  firstWord <- take 1 (Keyword.Oracle.quality (Target.self context) first)
+  let from = Text.pack "protection from "
+  opening <- Foldable.toList (Text.stripSuffix (from <> firstWord <> Text.pack ".") body)
+  Monad.guard (not (Text.isInfixOf from opening))
+  listed <-
+    traverse
+      ( \(c, (quality, _)) -> do
+          gate <- Foldable.toList (Clause.condition c)
+          (words', False) <- take 1 (condition context gate)
+          word <- take 1 (Keyword.Oracle.quality (Target.self context) quality)
+          [word <> Text.pack " if " <> words']
+      )
+      (zip run grants)
+  case listed of
+    [] -> []
+    head' : tail' -> [(opening <> from <> Prose.listing "and" (head' : fmap (Text.pack "from " <>) tail') <> Text.pack ".", ms)]
 
 -- | Instructions' sentences with closing words ending the first of them, the
 -- instruction they modify (CR 608.2c): "destroy that creature instead. It
