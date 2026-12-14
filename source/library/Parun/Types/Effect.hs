@@ -606,9 +606,9 @@ data Effect card ability
     -- the objects the ObjectRef names, for a duration; each object whose
     -- controller changed is re-Sicked (CR 302.6).
     GainControl GainControl.GainControl
-  | -- | CR 701.12b: the two objects the ControlSides names swap controllers
-    -- indefinitely (Switcheroo, Avarice Totem); one controller means the
-    -- exchange does nothing.
+  | -- | CR 701.12b: the two sides the ControlSides names swap controllers
+    -- indefinitely (Switcheroo, Avarice Totem, Cultural Exchange); one
+    -- controller means the exchange does nothing.
     ExchangeControl ControlSides.ControlSides
   | -- | CR 603.7: create the delayed triggered ability the arm carries, or the
     -- one this card declares under its name (Face.delayedAbilities), capturing

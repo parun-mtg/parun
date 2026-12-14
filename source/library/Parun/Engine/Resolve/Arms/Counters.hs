@@ -2465,8 +2465,8 @@ gainControl resolving source controller legal (GainControl.MkGainControl duratio
     _ -> gs
 
 -- CR 701.12b: each of the two sides goes to the other's controller,
--- simultaneously. TWO stored effects, because Modification.SetController names
--- one controller, and both read the PROJECTED controller off the same pre-swap
+-- simultaneously. TWO stored effects, one per side, because
+-- Modification.SetController names one controller, and both read the PROJECTED controller off the same pre-swap
 -- `gs` (Common.exchangeSides), which is what makes the two halves simultaneous
 -- rather than a chain.
 --
@@ -2483,12 +2483,12 @@ exchangeControl resolving source controller legal sides =
     -- CR 701.12a: if the entire exchange can't be completed, no part of it
     -- occurs.
     Nothing -> gs
-    Just ((one, first), (two, second)) ->
+    Just ((ones, first), (twos, second)) ->
       let (ts, gs1) = Game.freshTimestamp gs
           -- CR 611.2c / 613.1b: one layer-2 effect per side, both at the one
           -- timestamp -- they affect disjoint objects, so no CR 613.7 order
           -- between them is observable.
-          swap oid pid =
+          swap oids pid =
             ContinuousEffect.MkContinuousEffect
               { ContinuousEffect.source = source,
                 ContinuousEffect.timestamp = ts,
@@ -2497,12 +2497,12 @@ exchangeControl resolving source controller legal sides =
                 -- Legerdemain).
                 ContinuousEffect.expiry = Expiry.Type.Never,
                 ContinuousEffect.modification = Modification.SetController pid,
-                ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
+                ContinuousEffect.affected = Affected.TheseObjects (Set.fromList oids)
               }
           sicken o = o {Object.sickness = Sickness.Sick}
-          permanents = filter (\oid -> Set.member oid (GameState.battlefield gs1)) [one, two]
+          permanents = filter (\oid -> Set.member oid (GameState.battlefield gs1)) (ones <> twos)
        in gs1
-            { GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = swap one second : swap two first : StoredEffects.continuousEffects (GameState.stored gs1)},
+            { GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = swap ones second : swap twos first : StoredEffects.continuousEffects (GameState.stored gs1)},
               GameState.objects = foldr (Map.adjust sicken) (GameState.objects gs1) permanents
             }
 

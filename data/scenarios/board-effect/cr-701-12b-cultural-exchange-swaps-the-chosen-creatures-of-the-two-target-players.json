@@ -1,0 +1,49 @@
+{
+  "description": "CR 608.2d / 701.12b Cultural Exchange swaps the two creatures its caster chooses of the first target player's for two it chooses of the second's",
+  "note": "Alice casts it at bob and carol, three creatures each, so both picks are real choices; her own Grizzly Bears is no target player's. Bob's Air Elemental and carol's Wind Drake go unpicked and stay put.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "UUUUUU",
+        "library": [{ "card": "Island" }, { "card": "Island" }],
+        "hand": [{ "card": "Cultural Exchange", "label": "exchange" }],
+        "battlefield": [{ "card": "Grizzly Bears", "label": "a-bears" }]
+      },
+      {
+        "name": "bob",
+        "library": [{ "card": "Island" }, { "card": "Island" }],
+        "battlefield": [
+          { "card": "Air Elemental", "label": "b-air" },
+          { "card": "Hill Giant", "label": "b-giant" },
+          { "card": "Serra Angel", "label": "b-angel" }
+        ]
+      },
+      {
+        "name": "carol",
+        "library": [{ "card": "Island" }, { "card": "Island" }],
+        "battlefield": [
+          { "card": "Wind Drake", "label": "c-drake" },
+          { "card": "Craw Wurm", "label": "c-wurm" },
+          { "card": "Scaled Wurm", "label": "c-scaled" }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$exchange", "targetsBySlot": { "first": ["$bob"], "second": ["$carol"] } } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseAnyNumberOfPermanents", "with": ["$b-giant", "$b-angel"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChoosePermanent", "with": "$c-wurm" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChoosePermanent", "with": "$c-scaled" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$b-giant", "is": "carol" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$b-angel", "is": "carol" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$c-wurm", "is": "bob" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$c-scaled", "is": "bob" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$b-air", "is": "bob" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$c-drake", "is": "carol" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$a-bears", "is": "alice" } } }
+  ]
+}
