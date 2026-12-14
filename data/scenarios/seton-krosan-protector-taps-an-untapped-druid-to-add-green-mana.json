@@ -1,0 +1,206 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Seton, Krosan Protector",
+            "label": "seton"
+          },
+          {
+            "card": "Elvish Mystic",
+            "label": "mystic"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          }
+        ],
+        "graveyard": [],
+        "hand": [
+          {
+            "card": "Llanowar Elves",
+            "label": "elves"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island",
+            "label": "alice-l0"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l1"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l2"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l3"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l4"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l5"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l6"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l7"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "graveyard": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island",
+            "label": "bob-l0"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l1"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l2"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l3"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l4"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l5"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l6"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l7"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.1a / 106.1: Seton's tap-a-Druid mana ability adds {G}",
+  "note": "Alice taps the Elvish Mystic, not the Grizzly Bears, and spends the {G} on Llanowar Elves.",
+  "timeline": [
+    {
+      "do": {
+        "Take": {
+          "action": "ActivateManaAbility $seton"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "ChooseTaps",
+          "with": [
+            "$bears"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseTaps",
+          "with": [
+            "$mystic"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            null
+          ],
+          "object": "$elves"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Llanowar Elves",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$mystic",
+          "tapped": true
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$seton",
+          "tapped": false
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
