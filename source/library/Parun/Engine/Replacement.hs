@@ -324,7 +324,7 @@ collect affecting keeps sources floating =
             -- No resolution installed this segment, so the only slots it knows
             -- are CR 400.7d's: the cost record of the spell its source was
             -- (Binding.paidCostRecord), Scarlet Spider, Ben Reilly's "the
-            -- returned creature". Empty for every other source.
+            -- returned creature" and Dralnu's Pet's "the discarded card".
             ReplacementCandidate.slots = maybe Map.empty (fmap (Set.map Recipient.ToObject) . costRecordObjects . Object.bindings) (Game.lookupObject src sources),
             -- A static ability's row reads its source's choices live (CR
             -- 611.3a).
