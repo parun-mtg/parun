@@ -1934,14 +1934,15 @@ resolvedTotals confinement x adjustments =
 
 -- CR 601.2h: Consume Spirit's "Spend only black mana on X", laid onto a cost
 -- `totalled` from `untotalled` (X substituted, CR 601.2f not yet applied): as much
--- of its generic mana as X still accounts for becomes one confinement symbol per
--- mana -- {B} for Consume Spirit, {B/R} for Soul Burn's "black and/or red".
+-- of its generic mana as X still accounts for becomes one ManaSymbol.ConfinedX
+-- per mana -- black for Consume Spirit, black or red for Soul Burn's "black
+-- and/or red".
 -- Only a TOTALLED cost is changed, so nothing upstream -- the mana value, a
 -- reduction, an added component -- reads the symbols.
 --
 -- One total per way to spend the X (`splitX`): Emblazoned Golem's X of 2 is
--- {W}{U}, {W}{B} and the rest, so a gate asks `any` and the payer picks one
--- (`announceTotal`).
+-- white and blue, white and black and the rest, so a gate asks `any` and the
+-- payer picks one (`announceTotal`).
 --
 -- `adjustments` are the ones that reached `totalled`, hybrid halves resolved
 -- (`resolvedTotals`): an unresolved {2/B} reduces nothing here.
@@ -1952,25 +1953,25 @@ resolvedTotals confinement x adjustments =
 -- unconfined mana. data/scenarios/cost's "Jet Medallion's reduction comes off
 -- Consume Spirit's X" proves the split.
 --
--- A spend-as-though clause answers the confined symbols like any other
--- (Mana.rewriteSupply): the confinement governs how the cost may be paid, which
--- is what CR 609.4b's clause reaches, and Celestial Dawn's ruling lets white pay
--- "an ability that can only be activated by spending another color of mana".
--- data/scenarios/cost's "Chromatic Orrery lets green mana pay Consume Spirit's
--- black-only X" proves it.
+-- A spend-as-though clause does not reach the confinement: it asks what the
+-- mana spent on X actually is, which CR 609.4b's clause leaves unchanged
+-- (Mana.demandActual).
+-- docs/decisions/whether-spend-as-though-reaches-a-spend-only-on-x-restriction.md;
+-- data/scenarios/cost's "Chromatic Orrery does not let green mana pay Consume
+-- Spirit's black-only X" proves it.
 confineX :: Maybe XConfinement.XConfinement -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> ManaCost.ManaCost -> [ManaCost.ManaCost]
 confineX confinement x adjustments untotalled totalled = case confinement of
   Nothing -> [totalled]
   Just _ -> fmap (\(rest, onX) -> ManaCost.MkManaCost (ManaCost.unwrap rest <> ManaCost.unwrap onX)) (splitX confinement x adjustments untotalled totalled)
 
 -- confineX's two halves, once per way to spend the X: the rest of the total, and
--- the part X still accounts for -- one confinement symbol per mana, or that much
--- generic mana where nothing confines X. What Mana.xShares splits the spent mana
--- by.
+-- the part X still accounts for -- one ManaSymbol.ConfinedX per mana, naming the
+-- types the confinement lets it actually be, or that much generic mana where
+-- nothing confines X. What Mana.xShares splits the spent mana by.
 --
--- XConfinement.OneOfEachColor spends the X as one colored symbol per mana, of
--- distinct colors: a way per set of that many of CR 105.1's five colors, so
--- none at all for an X above five (CR 601.2h's unpayable cost).
+-- XConfinement.OneOfEachColor spends the X as one mana per color, of distinct
+-- colors: a way per set of that many of CR 105.1's five colors, so none at all
+-- for an X above five (CR 601.2h's unpayable cost).
 splitX :: Maybe XConfinement.XConfinement -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> ManaCost.ManaCost -> [(ManaCost.ManaCost, ManaCost.ManaCost)]
 splitX confinement x adjustments untotalled totalled =
   let generic = sum . fmap genericOf . ManaCost.unwrap
@@ -1980,11 +1981,12 @@ splitX confinement x adjustments untotalled totalled =
       increased = CostAdjustments.Engine.applyAdjustments unfloored {CostAdjustments.reductions = []} untotalled
       reduced = Natural.minusSaturating (generic increased) (generic (CostAdjustments.Engine.applyAdjustments unfloored untotalled))
       onX = min (generic totalled) (Natural.minusSaturating x reduced)
+      typesOf symbol = foldMap (\(demand, _, _) -> foldMap Mana.demandTypes demand) (Mana.waysOf symbol)
       ways = case confinement of
         Nothing -> [[ManaSymbol.Generic onX]]
-        Just (XConfinement.EachAs symbol) -> [List.genericReplicate onX symbol]
+        Just (XConfinement.EachAs symbol) -> [List.genericReplicate onX (ManaSymbol.ConfinedX (typesOf symbol))]
         Just XConfinement.OneOfEachColor ->
-          fmap (fmap (ManaSymbol.OfType . ManaType.Colored)) (filter ((== onX) . List.genericLength) (List.subsequences [minBound .. maxBound]))
+          fmap (fmap (ManaSymbol.ConfinedX . Set.singleton . ManaType.Colored)) (filter ((== onX) . List.genericLength) (List.subsequences [minBound .. maxBound]))
    in fmap ((,) (withoutMana (ManaSymbol.Generic 0) onX totalled) . ManaCost.MkManaCost) ways
 
 -- The `splitX` split a total chosen by `announceTotal` came from: the only one,
@@ -2104,6 +2106,7 @@ statedOffers components symbol =
             )
       waterbent = case symbol of
         ManaSymbol.Generic _ | allowance > 0 -> [(Keyword.TapUntapped waterbendCriterion, Just allowance)]
+        ManaSymbol.ConfinedX _ | allowance > 0 -> [(Keyword.TapUntapped waterbendCriterion, Just allowance)]
         _ -> []
    in waterbent <> do
         CostComponent.TapInsteadOfMana criterion <- components
@@ -8140,6 +8143,10 @@ genericOf symbol = case symbol of
   -- read (`substituteX`), so this arm is the UNannounced symbol and counts for
   -- nothing rather than guessing one.
   ManaSymbol.Variable -> 0
+  -- Unprinted: assist (CR 702.132a) beside a confined X, which would let the
+  -- chosen player pay it; Parun.CardSpec's "no card has assist and spends only
+  -- some mana on X" keeps it out of card data.
+  ManaSymbol.ConfinedX _ -> 0
 
 -- CR 702.132a's first three sentences: before the caster activates mana
 -- abilities they may choose another player, and that player then has a chance to

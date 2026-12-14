@@ -2142,6 +2142,8 @@ symbolValue symbol = case symbol of
   -- is 0. The second half needs the object's announcement:
   -- Parun.Engine.Projection.View.withAnnouncedX.
   ManaSymbol.Variable -> 0
+  -- One generic mana of a total cost; never on a printed one.
+  ManaSymbol.ConfinedX _ -> 1
 
 -- CR 107.3: how many {X} a mana cost prints. A count, since each moves the mana
 -- value by the announced X (CR 202.3e).

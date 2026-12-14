@@ -83,8 +83,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 601.2h / 609.4b: Soul Burn cast through Kotose, the Silent Spider may count black mana its controller spent on X",
-  "note": "Kotose exiles bob's Soul Burn and alice casts it at X 2 off a Swamp and four Forests. Kotose lets a Forest pay the {B}, so the Swamp's mana is a share of X, and alice says X held it: bob takes 2 and alice gains 1.",
+  "description": "CR 601.2h / 609.4b: Soul Burn cast through Kotose, the Silent Spider pays X only with black or red mana",
+  "note": "Kotose exiles bob's Soul Burn. Off a Swamp and four Forests X 2 is refused: Kotose lets a Forest pay the {B}, but the green stays green (CR 609.4b) and X wants black or red. X 1 is cast with the Swamp on X: bob takes 1 and alice gains 1.",
   "timeline": [
     {
       "do": {
@@ -154,7 +154,8 @@
       "turn": 1
     },
     {
-      "do": {
+      "player": "alice",
+      "refuse": {
         "Cast": {
           "mana": [
             "$s2",
@@ -170,15 +171,24 @@
           "x": 2
         }
       },
-      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },
     {
       "do": {
-        "Answer": {
-          "prompt": "ChooseManaSpentOnX",
-          "with": 0
+        "Cast": {
+          "mana": [
+            "$s2",
+            "$f1",
+            "$f2",
+            "$f3",
+            null
+          ],
+          "object": "Soul Burn",
+          "targets": [
+            "$bob"
+          ],
+          "x": 1
         }
       },
       "player": "alice",
@@ -194,7 +204,7 @@
     {
       "check": {
         "Life": {
-          "life": 18,
+          "life": 19,
           "player": "bob"
         }
       },

@@ -321,6 +321,8 @@ manaCost cost =
         ManaSymbol.HybridPhyrexian h -> manaType (ManaType.Colored (HybridPhyrexian.left h)) <> Text.pack "/" <> manaType (ManaType.Colored (HybridPhyrexian.right h)) <> Text.pack "/P"
         ManaSymbol.Snow -> Text.pack "S"
         ManaSymbol.Variable -> Text.pack "X"
+        -- A confined X's mana, by the types it may actually be (CR 601.2h).
+        ManaSymbol.ConfinedX types -> Text.intercalate (Text.pack "/") (fmap manaType (Set.toList types))
    in case ManaCost.unwrap cost of
         [] -> Text.pack "{0}"
         symbols -> foldMap symbol symbols

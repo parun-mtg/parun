@@ -8073,6 +8073,27 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (spendOnlyOnXWithoutX (S.combinedFace drain))) "Drain Life's restriction beside its {X} is accepted"
     golem <- S.printingOf s registry "Emblazoned Golem"
     Spec.assertBool s (not (spendOnlyOnXWithoutX (S.combinedFace golem))) "Emblazoned Golem's restriction beside its kicker {X} is accepted"
+  -- Unprinted: a cost holding a confined X's mana (ManaSymbol.ConfinedX),
+  -- which only Parun.Engine.Cost.splitX lays on a total cost.
+  Spec.it s "no card writes a confined X symbol" $ do
+    let writes = (> 0) . surveyedAtoms (Text.pack "ConfinedX")
+    Spec.assertEqWith s "no card writes a confined X symbol" (fmap (S.nameOf . Printing.card . fst) (filter (any writes . snd) pool)) []
+    drain <- S.printingOf s registry "Drain Life"
+    let face = S.combinedFace drain
+        doctored = face {Face.manaCost = Just (ManaCost.MkManaCost [ManaSymbol.ConfinedX (Set.singleton (ManaType.Colored Color.Black))])}
+    Spec.assertBool s (not (writes (survey face))) "the real Drain Life is accepted"
+    Spec.assertBool s (writes (survey doctored)) "its cost doctored to a confined X symbol is rejected"
+  -- Unprinted: assist (CR 702.132a) beside a spend-only-on-X restriction,
+  -- which would let the chosen player pay the confined X (Cost.genericOf).
+  Spec.it s "no card has assist and spends only some mana on X" $ do
+    let offends face = Map.member Keyword.Assist (Face.keywords face) && any (\restriction -> case restriction of CastingRestriction.SpendOnlyOnX _ -> True; _ -> False) (Face.castingRestrictions face)
+    Spec.assertEqWith s "no card has assist and spends only some mana on X" (fmap (S.nameOf . Printing.card . fst) (filter (any (offends . surveyedFace) . snd) pool)) []
+    drain <- S.printingOf s registry "Drain Life"
+    binox <- S.printingOf s registry "Charging Binox"
+    let face = S.combinedFace drain
+    Spec.assertBool s (not (offends face)) "the real Drain Life is accepted"
+    Spec.assertBool s (not (offends (S.combinedFace binox))) "the real Charging Binox is accepted"
+    Spec.assertBool s (offends face {Face.keywords = Map.insert Keyword.Assist 1 (Face.keywords face)}) "Drain Life doctored with assist is rejected"
   -- Unprinted: a life gain's doubler naming an entrant, which
   -- PlayerEffect.moveTriggerings never reads (CR 119.9): the corpus half.
   -- Unprinted: an enters trigger's target filter reading CR 107.3m's X through

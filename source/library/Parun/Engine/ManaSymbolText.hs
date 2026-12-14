@@ -102,6 +102,8 @@ symbolColors manaSymbol = case manaSymbol of
   -- CR 107.3 / 202.2b: {X} is a placeholder, not a coloured mana symbol, so it
   -- contributes nothing to CR 700.5's devotion whatever was announced for it.
   ManaSymbol.Variable -> []
+  -- Generic mana, however confined (CR 601.2h).
+  ManaSymbol.ConfinedX _ -> []
 
 -- CR 105.2c: colourless is not a colour, so a colourless hybrid half adds none.
 colorOfManaType :: ManaType.ManaType -> Maybe Color.Color

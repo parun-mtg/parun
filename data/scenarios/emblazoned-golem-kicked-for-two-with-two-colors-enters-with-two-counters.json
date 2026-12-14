@@ -116,18 +116,22 @@
               "value": 2
             },
             {
-              "type": "OfType",
-              "value": {
-                "type": "Colored",
-                "value": "White"
-              }
+              "type": "ConfinedX",
+              "value": [
+                {
+                  "type": "Colored",
+                  "value": "White"
+                }
+              ]
             },
             {
-              "type": "OfType",
-              "value": {
-                "type": "Colored",
-                "value": "Blue"
-              }
+              "type": "ConfinedX",
+              "value": [
+                {
+                  "type": "Colored",
+                  "value": "Blue"
+                }
+              ]
             }
           ]
         }
@@ -218,18 +222,22 @@
               "value": 2
             },
             {
-              "type": "OfType",
-              "value": {
-                "type": "Colored",
-                "value": "Blue"
-              }
+              "type": "ConfinedX",
+              "value": [
+                {
+                  "type": "Colored",
+                  "value": "Blue"
+                }
+              ]
             },
             {
-              "type": "OfType",
-              "value": {
-                "type": "Colored",
-                "value": "Black"
-              }
+              "type": "ConfinedX",
+              "value": [
+                {
+                  "type": "Colored",
+                  "value": "Black"
+                }
+              ]
             }
           ]
         }
