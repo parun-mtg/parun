@@ -1,0 +1,119 @@
+{
+ "board": {
+  "active": "alice",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Death Mutation",
+      "label": "dm"
+     }
+    ],
+    "manaPool": "BGCCCCCC"
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "hg"
+     },
+     {
+      "card": "Grizzly Bears"
+     }
+    ]
+   }
+  ],
+  "step": "PrecombatMain"
+ },
+ "description": "Death Mutation destroys the target nonblack creature, which cannot regenerate, and makes that many Saprolings",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$dm",
+     "targets": [
+      "$hg"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Graveyard",
+     "card": "Hill Giant",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Battlefield",
+     "card": "Saproling Token",
+     "count": 4
+    }
+   }
+  }
+ ],
+ "note": "Hill Giant (mana value 4) is bob's; the tokens are alice's."
+}

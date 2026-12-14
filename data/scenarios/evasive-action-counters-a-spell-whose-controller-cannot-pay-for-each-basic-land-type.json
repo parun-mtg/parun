@@ -1,0 +1,172 @@
+{
+ "board": {
+  "active": "bob",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Island",
+      "label": "i1"
+     },
+     {
+      "card": "Island",
+      "label": "i2"
+     },
+     {
+      "card": "Mountain"
+     },
+     {
+      "card": "Plains"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Evasive Action",
+      "label": "ea"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Forest",
+      "label": "f1"
+     },
+     {
+      "card": "Forest",
+      "label": "f2"
+     },
+     {
+      "card": "Swamp",
+      "label": "x0"
+     },
+     {
+      "card": "Swamp",
+      "label": "x1"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Grizzly Bears",
+      "label": "bears"
+     }
+    ]
+   }
+  ],
+  "step": "PrecombatMain"
+ },
+ "description": "Evasive Action counters the spell unless its controller pays {1} for each basic land type among lands alice controls (three: Island, Mountain, Plains)",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": {
+    "Cast": {
+     "object": "$bears",
+     "mana": [
+      "$f1",
+      "$f2",
+      null
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$ea",
+     "mana": [
+      "$i1",
+      "$i2",
+      null
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PostcombatMain",
+   "player": "bob",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Graveyard",
+     "card": "Grizzly Bears",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PostcombatMain",
+   "player": "bob",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Battlefield",
+     "card": "Grizzly Bears",
+     "count": 0
+    }
+   }
+  }
+ ],
+ "note": "Bob has only two untapped lands left after casting Grizzly Bears, so he cannot pay the three the domain count asks for; the same board with a third spare land is the paying scenario."
+}

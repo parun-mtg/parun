@@ -1,0 +1,50 @@
+{
+ "board": {
+  "active": "alice",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Dwarven Patrol",
+      "label": "dp",
+      "tapped": true,
+      "ready": true
+     }
+    ]
+   }
+  ],
+  "step": "Untap"
+ },
+ "description": "Dwarven Patrol doesn't untap during its controller's untap step",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$dp",
+     "tapped": true
+    }
+   }
+  }
+ ]
+}

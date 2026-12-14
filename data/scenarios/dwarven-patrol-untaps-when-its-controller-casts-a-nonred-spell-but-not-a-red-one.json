@@ -1,0 +1,108 @@
+{
+ "board": {
+  "active": "alice",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Dwarven Patrol",
+      "label": "dp",
+      "tapped": true,
+      "ready": true
+     }
+    ],
+    "hand": [
+     {
+      "card": "Raging Goblin",
+      "label": "rg"
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "gb"
+     }
+    ],
+    "manaPool": "RGC"
+   }
+  ],
+  "step": "PrecombatMain"
+ },
+ "description": "Dwarven Patrol untaps whenever its controller casts a nonred spell; a red spell leaves it tapped",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$rg"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$dp",
+     "tapped": true
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$gb"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$dp",
+     "tapped": false
+    }
+   }
+  }
+ ],
+ "note": "Alice casts a red Raging Goblin first, which leaves the Patrol tapped, then a green Grizzly Bears, which untaps it."
+}
