@@ -1,0 +1,150 @@
+{
+  "board": {
+    "active": "frank",
+    "attackOption": "Adjacent",
+    "deployCreatures": true,
+    "seats": [
+      {
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "alice",
+        "range": 1,
+        "team": 1
+      },
+      {
+        "emperor": true,
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "bob",
+        "range": 2,
+        "team": 1
+      },
+      {
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "carol",
+        "range": 1,
+        "team": 1
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Platinum Angel"
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "dave",
+        "range": 1,
+        "team": 2
+      },
+      {
+        "emperor": true,
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "erin",
+        "range": 2,
+        "team": 2
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Divine Intervention",
+            "counters": [
+              {
+                "key": {
+                  "type": "Named",
+                  "value": "intervention"
+                },
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "frank",
+        "range": 1,
+        "team": 2
+      }
+    ],
+    "step": "Upkeep"
+  },
+  "description": "CR 809.5c the game is a draw for a team if it is a draw for its emperor: frank's Divine Intervention draws for him and, at range 1, erin; erin's draw is team 2's, so dave's Platinum Angel (CR 101.2 stops only a loss) does not keep him in, and bob's team wins (CR 104.2c)",
+  "final": [
+    {
+      "View": {
+        "is": {
+          "teamWon": 1
+        },
+        "of": "Result"
+      }
+    }
+  ],
+  "note": "Emperor.setUp's board. Platinum Angel tells a draw from a loss: if Emperor.fallsWith recorded a loss for the draw, dave would stay and Result would stay null.",
+  "timeline": [
+    {
+      "check": {
+        "Counters": {
+          "count": 1,
+          "kind": {
+            "type": "Named",
+            "value": "intervention"
+          },
+          "object": "Divine Intervention"
+        }
+      },
+      "player": "frank",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "frank",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "frank",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}

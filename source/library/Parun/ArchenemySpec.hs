@@ -9,7 +9,6 @@
 module Parun.ArchenemySpec where
 
 import qualified Data.List as List
-import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -18,11 +17,8 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event.Life as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
-import qualified Parun.Engine.Resolve.Common as Resolve
-import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
@@ -30,44 +26,16 @@ import qualified Parun.Support as S
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Face as Face
-import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.LifeLossCause as LifeLossCause
-import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
-import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Archenemy" $ do
-  -- CR 904.13b / 904.13c through Setup.newGame: a three-seat Commander game in
-  -- which alice brings the scheme deck and bob and carol are the opposing team,
-  -- the teams CR 904.2 derives from the scheme deck alone. The pair of starts
-  -- differs only in GameSettings.sharedTeamLife. Bob loses
-  -- 7, which carol's total shows (CR 810.9a). From there, carol taking ten
-  -- poison loses alone, and bob losing the other 53 takes the whole team.
-  Spec.it s "CR 904.13b the opposing team shares one 60-point life total, and CR 904.13c keeps poison per player" $ do
-    forest <- S.printingOf s registry "Forest"
-    look <- S.printingOf s registry "Look Skyward and Despair"
-    shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"
-    let commanderDeck = (Deck.fromCards (Map.singleton forest 20)) {Deck.commander = Map.singleton shimatsu 1}
-        alices = commanderDeck {Deck.sideDecks = Map.singleton SideDeck.Scheme (Map.singleton look 2)}
-        teamed shared =
-          let gs = Setup.emptyGame S.threePlayers
-           in gs {GameState.match = (GameState.match gs) {MatchScope.settings = (MatchScope.settings (GameState.match gs)) {GameSettings.sharedTeamLife = shared}}}
-        started shared = S.runPure S.identityAnswer (teamed shared) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, alices) :| [(S.bob, commanderDeck), (S.carol, commanderDeck)]))
-        lives gs = (S.lifeOf S.alice gs, S.lifeOf S.bob gs, S.lifeOf S.carol gs)
-        struck = S.runPure S.identityAnswer (started True) (Event.loseLifeTotal LifeLossCause.ByEffect S.bob 7)
-        poisoned = S.settleSba (S.addPlayerCounter PlayerCounterKind.Poison 10 S.carol struck)
-        felled = S.settleSba (S.runPure S.identityAnswer struck (Event.loseLifeTotal LifeLossCause.ByEffect S.bob 53))
-    Spec.assertEqWith s "CR 810.9 bob's loss of 7 is carol's too" (lives struck) (Just 60, Just 53, Just 53)
-    Spec.assertEqWith s "CR 904.13c carol loses at ten poison and bob plays on" (Game.stillPlaying poisoned) [S.alice, S.bob]
-    Spec.assertEqWith s "CR 810.8c a team at 0 life loses together" (Game.stillPlaying felled) [S.alice]
-
   -- CR 500.7 / 611.2a / 101.2: All in Good Time ("When you set this scheme in
   -- motion, take an extra turn after this one. Schemes can't be set in motion
   -- that turn." -- Oracle verified on Scryfall 2026-09-28). Look Skyward and
