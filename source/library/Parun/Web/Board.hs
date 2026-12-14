@@ -281,10 +281,13 @@ seatArea naming marks board own s =
       -- but for the object it names, nothing attached) share one tile with
       -- their count; tapping it acts on the first. A tile the seat picks
       -- among stands alone, since which one it picks can matter in ways the
-      -- tile does not draw (another blocker's pairing).
+      -- tile does not draw (another blocker's pairing); so does one an
+      -- arrow ends at, since page.js finds that end by its object alone.
       picking o = any (\m -> elem m ["choosable", "chosen", "focused"]) (Card.marks (object marks o))
+      ends = Card.pointedAt board (object marks)
+      apart o = picking o || Set.member (ObjectView.object o) ends
       looks = Html.toText . Html.without Card.identifying . tileOf
-      alike a b = not (picking a || picking b) && null (ridersOf a) && null (ridersOf b) && looks a == looks b
+      alike a b = not (apart a || apart b) && null (ridersOf a) && null (ridersOf b) && looks a == looks b
       group objects = case objects of
         [] -> []
         o : alikeRest ->

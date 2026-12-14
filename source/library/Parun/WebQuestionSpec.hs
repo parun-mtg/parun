@@ -845,6 +845,29 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "the graveyard's chip" (filter (Text.isPrefixOf (Text.pack "Graveyard") . fst) chips) [(Text.pack "Graveyard1", [Text.pack "#ui-graveyard"])]
     Spec.assertEqWith s "the ante's chip" (filter (Text.isPrefixOf (Text.pack "Ante") . fst) chips) [(Text.pack "Ante1", [Text.pack "#ui-ante"])]
 
+  Spec.it s "CR 509.1h a blocked attacker has its own tile, so the block's arrow finds it, while alike unblocked attackers share one" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    let (first, b1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
+        (second, b2) = S.addPermanent bears S.alice b1
+        (blocker, b3) = S.addPermanent bears S.bob b2
+        fought blocks =
+          b3
+            { GameState.turn =
+                (GameState.turn b3)
+                  { TurnRegisters.phase = Phase.Combat CombatStep.DeclareBlockers,
+                    TurnRegisters.combat = (TurnRegisters.combat (GameState.turn b3)) {Combat.attackers = Map.fromList [(first, AttackTarget.OfPlayer S.bob), (second, AttackTarget.OfPlayer S.bob)], Combat.blockers = blocks}
+                  }
+            }
+        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
+        page gs = Html.toText (Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor S.alice gs))
+        has gs fragment = Text.isInfixOf (Text.pack fragment) (page gs)
+        token = show . ObjectId.unwrap
+        blocked = fought (Map.singleton second (Set.singleton blocker))
+    Spec.assertBool s (has blocked ("data-blocks=\"" <> token second <> "\"")) "the blocker points at the second attacker"
+    Spec.assertBool s (has blocked ("data-object=\"" <> token second <> "\"")) "the blocked attacker has a tile of its own"
+    Spec.assertBool s (has (fought Map.empty) ">\x00d7\&2<") "the unblocked attackers share one tile"
+    Spec.assertBool s (not (has (fought Map.empty) ("data-object=\"" <> token second <> "\""))) "the second has none"
+
   Spec.it s "CR 702.29a a keyword's ability is offered and stacked by its keyword, Irrigated Farmland's \"Cycling {2}\"" $ do
     farmland <- S.printingOf s registry "Irrigated Farmland"
     mountain <- S.printingOf s registry "Mountain"
