@@ -1,0 +1,64 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Alabaster Leech",
+      "oracleText": "White spells you cast cost {W} more to cast.",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "ModifyCost",
+            "value": {
+              "change": {
+                "type": "Increase",
+                "value": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  }
+                ]
+              },
+              "matching": {
+                "type": "HasColor",
+                "value": "White"
+              },
+              "subject": {
+                "type": "Spells"
+              }
+            }
+          },
+          "scope": {
+            "type": "You"
+          }
+        }
+      ],
+      "power": {
+        "type": "Literal",
+        "value": 1
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "typeLine": {
+        "subtypes": [
+          "Leech"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

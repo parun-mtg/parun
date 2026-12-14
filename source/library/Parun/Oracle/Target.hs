@@ -297,7 +297,9 @@ amounts context q = case q of
           Just Pool.Spells -> [MkAmount (EqualTo (Text.pack "that spell's " <> word)) []]
           -- Free: a destroyed permanent's value (Orim's Thunder's "that
           -- permanent's mana value").
-          Just Pool.Permanents -> [MkAmount (EqualTo (Text.pack "that permanent's " <> word)) []]
+          -- Free: a filtered target's noun (Artifact Mutation's "that
+          -- artifact's mana value").
+          Just Pool.Permanents -> MkAmount (EqualTo (Text.pack "that permanent's " <> word)) [] : foldMap (\noun -> [MkAmount (EqualTo (Text.pack "that " <> noun <> Text.pack "'s " <> word)) []]) (Text.stripPrefix (Text.pack "target ") (wording whose))
           _ -> []
     [MkAmount (EqualTo (Text.pack "its " <> word)) [], MkAmount (EqualTo (Text.pack "the " <> word <> Text.pack " of " <> wording whose)) (mentions whose)] <> carded
   _ -> Monad.guard (not (null (amount q))) *> [MkAmount (Stated q) []]
