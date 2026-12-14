@@ -831,14 +831,16 @@ yoursCounts card =
 -- weight (Parun.Engine.Target.weighing reads it under no perspective), one
 -- reading the permanents a player controls or the number they chose for the
 -- source (no Context carries either) or the cards in their hand (a Quantity
--- reads those, as Ensnaring Bridge's does), or
--- the traversal and the codec disagreeing about how many the card holds.
+-- reads those, as Ensnaring Bridge's does), one reading the top card of a
+-- library (no Context carries it), or the traversal and the codec disagreeing
+-- about how many the card holds.
 yoursOffends :: CardSpec.Surveyed -> Bool
 yoursOffends card =
   let (framed, elsewhere) = yoursCounts card
       encoded = CardSpec.surveyedEncoding card
       unread = fmap (Codec.encode Operand.Codec.codec . Operand.Yours) [PlayerMeasure.PermanentsControlled, PlayerMeasure.CardsInHand, PlayerMeasure.ChosenNumber]
-   in elsewhere /= 0 || any (\x -> occurrences x encoded /= 0) unread || sum (fmap (jsonAtoms yoursTag) (slotWeights encoded)) /= 0 || framed + elsewhere /= jsonAtoms yoursTag encoded
+      topCard = sum (fmap (filterAtoms (Text.pack "TopCardOfLibrary") . snd) (CardSpec.surveyedFilters card))
+   in elsewhere /= 0 || any (\x -> occurrences x encoded /= 0) unread || topCard /= 0 || sum (fmap (jsonAtoms yoursTag) (slotWeights encoded)) /= 0 || framed + elsewhere /= jsonAtoms yoursTag encoded
 
 -- Every encoded target slot's total weight (Parun.Types.TotalCap.weight).
 slotWeights :: Value.Value -> [Value.Value]
@@ -6353,6 +6355,13 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just chosen))) Seq.empty
             }
     Spec.assertEqWith s "and so is one comparing against the number you chose" (yoursOffends (CardSpec.survey chosenTargeted)) True
+    let topCard = Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.AtLeast (Operand.Yours (PlayerMeasure.TopCardOfLibrary Measure.ManaValue)))
+        topCardTargeted =
+          (S.combinedFace hope)
+            { Face.spell =
+                Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just topCard))) Seq.empty
+            }
+    Spec.assertEqWith s "and so is one comparing against the top card of your library" (yoursOffends (CardSpec.survey topCardTargeted)) True
     let lifeTotal = Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.AtLeast (Operand.Yours PlayerMeasure.LifeTotal))
         weight = Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) lifeTotal Aggregation.Members)
         weighed =

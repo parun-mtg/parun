@@ -7,6 +7,7 @@ import qualified Parun.Codec.Superlative as Superlative
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Comparison as Comparison
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -56,4 +57,11 @@ spec s = Spec.describe s "Parun.Codec.Superlative" $ do
       Superlative.codec
       (Superlative.MkSuperlative {Superlative.measure = PlayerMeasure.ChosenNumber, Superlative.comparison = Comparison.AtLeast, Superlative.among = PlayerRelation.AnyPlayer})
       " {\"measure\":{\"type\":\"ChosenNumber\"},\"comparison\":\"AtLeast\"} "
+  -- Psychic Battle's "the card with the greatest mana value", a tie naming nobody.
+  Spec.it s "TopCardOfLibrary, strict" $
+    Common.assertCodec
+      s
+      Superlative.codec
+      (Superlative.MkSuperlative {Superlative.measure = PlayerMeasure.TopCardOfLibrary Measure.ManaValue, Superlative.comparison = Comparison.GreaterThan, Superlative.among = PlayerRelation.AnyPlayer})
+      " {\"measure\":{\"type\":\"TopCardOfLibrary\",\"value\":\"ManaValue\"},\"comparison\":\"GreaterThan\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s Superlative.codec

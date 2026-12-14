@@ -1389,7 +1389,7 @@ placeBorne srcId pending = do
               -- joint check accepted, so a re-asked answer never made anything a
               -- target.
               announced <- State.get
-              Event.becameTarget announced abilId StackObjectKind.TriggeredAbility controller chosen
+              Event.becameTarget announced abilId StackObjectKind.TriggeredAbility controller Nothing chosen
               -- CR 700.13: and putting it on the stack may be a crime.
               Event.committedCrime announced abilId controller chosen
               -- CR 603.3: the ability is on the stack, its targets announced, which

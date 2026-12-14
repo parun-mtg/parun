@@ -32,8 +32,10 @@
                   {
                     "type": "ChooseNewTargets",
                     "value": {
-                      "type": "InSlot",
-                      "value": "spell"
+                      "objects": {
+                        "type": "InSlot",
+                        "value": "spell"
+                      }
                     }
                   },
                   {

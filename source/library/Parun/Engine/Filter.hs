@@ -2489,6 +2489,9 @@ operandValue context view operand = case operand of
       -- Unprinted: a comparison against the number you chose for the source,
       -- which no Context carries; the same lint keeps it out of card data.
       PlayerMeasure.ChosenNumber -> Nothing
+      -- Unprinted: a comparison against the top card of your library, which
+      -- no Context carries; the same lint keeps it out of card data.
+      PlayerMeasure.TopCardOfLibrary _ -> Nothing
   Operand.ChosenNumber -> toInteger <$> sourceChosenNumber context
 
 -- CR 208.1 / 202.3 / 122.1: the candidate's number `measured` relates thus to

@@ -50,8 +50,10 @@
                       {
                         "type": "ChooseNewTargets",
                         "value": {
-                          "type": "InSlot",
-                          "value": "self"
+                          "objects": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
                         }
                       }
                     ]

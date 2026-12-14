@@ -3248,7 +3248,8 @@ chooseNewTargetsFor unannounced source chooser controller copyId = do
 
 -- Effect.ChooseNewTargets' and Effect.ChangeTargets' shared walk: over each
 -- named spell or ability still on the stack, the re-aim is asked of the
--- resolving controller (Redirect's and Deflection's "you") and judged from the
+-- player the arm passes -- the resolving controller (Redirect's and
+-- Deflection's "you"), or Psychic Battle's revealer -- and judged from the
 -- object's own controller, which is the re-aim's second argument.
 retargetEach :: (PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectRef.ObjectRef -> Game.Type.Game ()
 retargetEach reaim legal resolving controller source ref = do
@@ -3263,10 +3264,11 @@ retargetEach reaim legal resolving controller source ref = do
         -- A recipient CR 115.7 newly chose becomes a target of the object (CR
         -- 601.2c's event), so CR 702.21a's ward fires on it. Only what CHANGED,
         -- per slot: unlike the copy arm, the object already held the targets it
-        -- kept. Parun.TargetSpec's Redirect group proves it.
+        -- kept. Parun.TargetSpec's Redirect group proves it. Stamped with
+        -- `source`, the change's own (BecameTarget.changedBy).
         after <- State.get
         let changed = Map.differenceWith (\new old -> let fresh = Set.difference new old in if Set.null fresh then Nothing else Just fresh) (Slots.targetsOnStack oid after) before
-        Monad.unless (Map.null changed) (Event.becameTarget after oid kind aimer changed)
+        Monad.unless (Map.null changed) (Event.becameTarget after oid kind aimer (Just source) changed)
 
 -- CR 115.7a: "each target can be changed only to another legal target", a
 -- target that can't be "is unchanged, even if the original target is itself

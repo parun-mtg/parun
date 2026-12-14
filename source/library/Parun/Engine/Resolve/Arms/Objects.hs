@@ -88,6 +88,7 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChangeTargets as ChangeTargets
+import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
 import qualified Parun.Types.Conjure as Conjure
@@ -1113,7 +1114,7 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                 -- 707.10's "a copy of a spell is itself a spell" and "a copy of an
                 -- ability is itself an ability".
                 gsCopied <- State.get
-                Event.becameTarget gsCopied copyId kind copier (Slots.targetsOnStack copyId gsCopied)
+                Event.becameTarget gsCopied copyId kind copier Nothing (Slots.targetsOnStack copyId gsCopied)
                 -- CR 707.10: a copy of a SPELL put onto the stack, which is not a
                 -- cast, is the event magecraft's "or copy" watches (SpellCast.copies).
                 -- An ABILITY's copy put onto the stack is Grip of Chaos's arrival
@@ -1127,9 +1128,14 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
         -- "those spells gain wither". data/scenarios/spinerock-tyrant proves it.
         Common.bindObjects resolving mSlot minted
 
--- CR 115.7d over each named spell or ability still on the stack.
-chooseNewTargets :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
-chooseNewTargets resolving source controller legal = Common.retargetEach (Common.chooseNewTargetsFor False source controller) legal resolving controller source
+-- CR 115.7d over each named spell or ability still on the stack, asked of each
+-- player `chooser` names as the instruction begins (CR 608.2h), nobody where
+-- it names none: Psychic Battle's tie.
+chooseNewTargets :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChooseNewTargets.ChooseNewTargets -> Game.Type.Game ()
+chooseNewTargets resolving source controller legal (ChooseNewTargets.MkChooseNewTargets ref chooser) = do
+  gs <- State.get
+  Monad.forM_ (Slots.playerRefPlayers legal resolving source controller gs chooser) $ \who ->
+    Common.retargetEach (Common.chooseNewTargetsFor False source who) legal resolving controller source ref
 
 -- CR 115.7a / 115.7b, the same walk with the stricter re-aim. `onto` is read
 -- once, against the resolving effect's own bindings, as the players or the

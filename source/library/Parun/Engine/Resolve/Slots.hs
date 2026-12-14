@@ -81,6 +81,7 @@ import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
+import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
@@ -1143,7 +1144,8 @@ effectPlayerRefs effect = case effect of
     Again.MoreTimes _ -> Maybe.maybeToList otherChooser
   Effect.RepeatIf {} -> []
   Effect.Heal {} -> []
-  Effect.ChooseNewTargets {} -> []
+  -- CR 115.7d's chooser (Psychic Battle's revealer of the greatest mana value).
+  Effect.ChooseNewTargets x -> [ChooseNewTargets.chooser x]
   -- CR 115.7's player the targets change to (Ricochet).
   Effect.ChangeTargets (ChangeTargets.MkChangeTargets _ _ onto _) -> case onto of
     Just (RecipientRef.Players ref) -> [ref]
@@ -3232,7 +3234,7 @@ playerRefPlayers legal resolving source controller gs =
 resolutionReads :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Players.Reads
 resolutionReads legal resolving source controller gs =
   let groups = Binding.objectsBySlot legal (slotBindings resolving gs)
-   in (Players.resolution (\x -> Projection.controllerWithLastKnown x gs) (\x -> Game.ownerWithLastKnown x gs) (Game.readingAcquisition resolving source gs) legal (Plane.rangePerspective source controller gs) controller gs)
+   in (Players.resolution (\x -> Projection.controllerWithLastKnown x gs) (\x -> Game.ownerWithLastKnown x gs) (\x -> Just (Projection.viewOfObject x gs)) (Game.readingAcquisition resolving source gs) legal (Plane.rangePerspective source controller gs) controller gs)
         { Players.slotObjects = \slot -> fmap Set.toList (Map.lookup slot groups),
           Players.sourceObject = Just source
         }
