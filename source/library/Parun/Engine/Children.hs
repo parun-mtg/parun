@@ -109,6 +109,7 @@ import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChooseCardName as ChooseCardName
+import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.ChooseNumber as ChooseNumber
@@ -1401,6 +1402,7 @@ effectChildren c effect = case effect of
   Effect.PlaySubgame named -> fmap Effect.PlaySubgame (onSlot c named)
   Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool named excluding attaching linked chooser perspective) -> fmap Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool <$> onSlot c named <*> traverse (onSlot c) excluding <*> pure attaching <*> pure linked <*> onPlayer c chooser <*> onPlayer c perspective)
   Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool named) -> fmap (Effect.ChoosePlayerAtRandom . ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool) (onSlot c named)
+  Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource filter_ named) -> fmap Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource <$> onFilter c filter_ <*> onSlot c named)
   Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents permanents named pileChooser rest linked) ->
     fmap Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents <$> onChosenPermanents c permanents <*> onSlot c named <*> traverse (onPlayer c) pileChooser <*> traverse (onSlot c) rest <*> pure linked)
   Effect.ChooseGroup (ChooseGroup.MkChooseGroup among named about chooser selection) -> fmap Effect.ChooseGroup (ChooseGroup.MkChooseGroup <$> groupingChildren c among <*> onSlot c named <*> traverse (onObjectRef c) about <*> onPlayer c chooser <*> pure selection)

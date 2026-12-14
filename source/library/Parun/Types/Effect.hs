@@ -24,6 +24,7 @@ import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChooseCardName as ChooseCardName
+import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
@@ -716,6 +717,9 @@ data Effect card ability
     -- pile of them, bound into its slot for a later effect of the same
     -- resolution to act on.
     ChoosePermanents ChoosePermanents.ChoosePermanents
+  | -- | CR 609.7a: the resolving controller chooses a source, bound into the
+    -- payload's slot for a later effect of the same resolution to name.
+    ChooseDamageSource ChooseDamageSource.ChooseDamageSource
   | -- | CR 702.158d / 700.3: a player chooses a sector or a pile, or randomness
     -- draws a pile, whose permanents are bound into the slot.
     ChooseGroup ChooseGroup.ChooseGroup

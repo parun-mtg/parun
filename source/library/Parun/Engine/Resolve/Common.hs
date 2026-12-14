@@ -107,6 +107,7 @@ import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeMode as ChangeMode
+import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.Chooser as Chooser
@@ -4084,6 +4085,8 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.ChoosePlayer {} -> False
         Effect.ChooseGroup {} -> False
         Effect.ChoosePlayerAtRandom {} -> False
+        -- CR 609.7a's pool, the arm's own ask.
+        Effect.ChooseDamageSource choice -> null (damageSourceCandidates context gs (ChooseDamageSource.filter choice))
         -- The ask askingObjects makes of the same choice, so "choose a creature"
         -- over an empty board is impossible and "up to" never is.
         Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _) -> choosesFromNothing (ObjectRef.ChosenPermanents choice)

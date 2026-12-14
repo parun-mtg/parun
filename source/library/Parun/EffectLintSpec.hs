@@ -2047,6 +2047,7 @@ effectObjectRefs effect =
         Effect.PlaySubgame {} -> []
         Effect.ChoosePlayer {} -> []
         Effect.ChoosePlayerAtRandom {} -> []
+        Effect.ChooseDamageSource {} -> []
         Effect.ChoosePermanents {} -> []
         Effect.ChooseGroup choice -> read_ (Resolve.groupingRefs (ChooseGroup.among choice) <> Foldable.toList (ChooseGroup.about choice))
         Effect.RollDie {} -> []
