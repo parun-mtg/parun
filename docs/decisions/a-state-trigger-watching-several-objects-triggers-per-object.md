@@ -5,7 +5,7 @@
   meet it at once, or a second meets it while the first one's instance waits on
   the stack, does the ability trigger once for each, or once in all until that
   instance leaves the stack?
-- **Rules**: CR 603.8, 603.2, 113.2c; CR of 2026-11-06. CR 603.8 holds back
+- **Rules**: CR 603.8, 603.2, 603.3b; CR of 2026-11-06. CR 603.8 holds back
   "the ability" until its instance leaves the stack, written for a condition
   about one state. Bomb Squad's rulings settle two Bomb Squads (each triggers)
   and say nothing of two creatures.
@@ -17,6 +17,9 @@
   "a creature" the only bystander condition not read per object, against every
   event trigger's "whenever a creature".
 - **Site**: `Parun.Engine.Event.Trigger.stateTriggersOn`'s `meeting` and
-  `instancesOnStack`, proved by the scenario
-  `cr-603-8-bomb-squad-triggers-once-for-each-creature-meeting-its-state`.
+  `instancesOnStack`, proved by the scenarios
+  `cr-603-8-bomb-squad-triggers-once-for-each-creature-meeting-its-state`
+  (two at once) and
+  `cr-603-8-bomb-squad-triggers-for-a-second-creature-while-the-firsts-instance-waits`
+  (one while the other's instance waits).
 - **Issue**: #12999.

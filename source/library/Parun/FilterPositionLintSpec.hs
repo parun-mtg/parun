@@ -2656,6 +2656,11 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let entersOne = TriggerCondition.Enters EntersTrigger.defaultValue {EntersTrigger.batching = Batching.OneOrMore}
     Spec.assertBool s (anyOfOffends (TriggerCondition.AnyOf [entersOne, TriggerCondition.Enters EntersTrigger.defaultValue])) "a batch disjunct beside a per-occurrence one is rejected"
     Spec.assertBool s (not (anyOfOffends (TriggerCondition.AnyOf [entersOne, entersOne]))) "and two batch disjuncts are fine"
+  -- CR 603.8: a bystander state trigger's subject is card text like an Enters
+  -- one's, so the Filter sweeps reach it.
+  Spec.it s "a state trigger's watched subject is swept as card text" $ do
+    let watched = Filter.Type.HasCardType CardType.Creature
+    Spec.assertBool s (elem watched (fmap snd (CardSpec.triggerConditionFilters (TriggerCondition.StateIs (StateTrigger.MkStateTrigger (ActingPermanent.Matching watched) (Condition.Type.All [])))))) "Bomb Squad's \"a creature\" is reached"
   Spec.it s "no mode declares a slot named enchant" $ do
     ps <- S.allPrintings s corpus
     let offends c = any (Map.member Card.enchantSlot . Mode.targetSlots) (Modal.modes (Face.spell c))

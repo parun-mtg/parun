@@ -3392,10 +3392,11 @@ zonesTriggeredFrom cond =
         TriggerCondition.Reflexive -> Set.empty
 
 -- CR 603.8: state triggers. For every battlefield permanent, each StateIs ability
--- it bears whose condition is currently TRUE and which has no instance of ITSELF
--- already on the stack -- counted, so an object carrying the same state-triggered
--- ability twice arms both (CR 113.2c makes each of them an ability in its own
--- right).
+-- it bears whose condition is currently TRUE -- once for the bearer, or once per
+-- watched permanent meeting it -- and which has no instance of ITSELF for that
+-- object already on the stack -- counted, so an object carrying the same
+-- state-triggered ability twice arms both (CR 113.2c makes each of them an
+-- ability in its own right).
 --
 -- Armedness is DERIVED, never stored: CR 603.8's three outcomes are all "no longer
 -- on the stack", so an instance sitting there is the whole suppression rule and
@@ -3639,9 +3640,9 @@ stateTriggersOn given gs =
               -- the permanent holding both thereafter, so a state read would fire
               -- it again on every settle.
               TriggerCondition.RoomFullyUnlocked _ -> []
-              -- `any`, which is matchesTrigger's AnyOf arm read into this scan:
-              -- an ability with a CR 603.8 clause is a state trigger, whatever
-              -- else it also has. Never True today -- Parun.CardSpec's lint
+              -- The union, which is matchesTrigger's AnyOf arm read into this
+              -- scan: an ability with a CR 603.8 clause is a state trigger,
+              -- whatever else it also has. Never non-empty today -- Parun.CardSpec's lint
               -- forbids a StateIs inside an AnyOf, precisely so that an ability
               -- cannot be gathered by this scan and by the event scan at once --
               -- so what this arm really says is that the classification stays
