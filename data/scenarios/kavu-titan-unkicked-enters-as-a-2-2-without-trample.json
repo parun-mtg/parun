@@ -1,0 +1,111 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "hand": [
+          {
+            "card": "Kavu Titan",
+            "label": "t"
+          }
+        ],
+        "manaPool": "GGGGG",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Kavu Titan unkicked enters as a 2/2 without trample",
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseKicker",
+          "with": 0
+        }
+      },
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$t"
+        }
+      },
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob"
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Kavu Titan",
+          "power": 2,
+          "toughness": 2
+        }
+      },
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Trample"
+          },
+          "object": "Kavu Titan"
+        }
+      },
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    }
+  ]
+}
