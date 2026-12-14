@@ -2680,10 +2680,12 @@ sharesAnchored trait anchor =
         -- way", whose cost binds two); the scenarios named for it prove it.
         -- MostCommon asks whether the candidate holds a value as many admitted
         -- members hold as hold any value; the scenarios named for Heroic Defiance
-        -- and Barrin's Unmaking prove it.
+        -- and Barrin's Unmaking prove it. LatestMember asks it of the last admitted
+        -- member in pool order, False over an empty group (Mana Maze's "the spell
+        -- most recently cast this turn"); the scenarios named for Mana Maze prove it.
         --
-        -- Unprinted: EachMember at any pool but BoundAt, and MostCommon at any but
-        -- Permanents, answered Nothing.
+        -- Unprinted: EachMember at any pool but BoundAt, MostCommon at any but
+        -- Permanents, and LatestMember at any but SpellsCastThisTurn, answered Nothing.
         Anchor.AnyObject quantifier pool inclusion group ->
           let pooled context = case pool of
                 AnchorPool.Permanents -> battlefieldViews context
@@ -2701,6 +2703,13 @@ sharesAnchored trait anchor =
                 (GroupQuantifier.EachMember, _) -> Nothing
                 (GroupQuantifier.MostCommon, AnchorPool.Permanents) -> Just (\admits view -> meets (traitOf view) . mostCommon . Map.unionsWith (+) . fmap (Map.fromSet (const (1 :: Int)) . traitOf) . Foldable.toList . Seq.filter admits)
                 (GroupQuantifier.MostCommon, _) -> Nothing
+                (GroupQuantifier.LatestMember, AnchorPool.SpellsCastThisTurn) ->
+                  Just
+                    ( \admits view members -> case Seq.viewr (Seq.filter admits members) of
+                        Seq.EmptyR -> False
+                        _ Seq.:> latest -> meets (traitOf view) (traitOf latest)
+                    )
+                (GroupQuantifier.LatestMember, _) -> Nothing
               -- Each value as many admitted members hold as hold any value. A value no
               -- member holds is no candidate: with none held, all five colours tie at
               -- zero, but only a candidate holding none of them can then be asked.

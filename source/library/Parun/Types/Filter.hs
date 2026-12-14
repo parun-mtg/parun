@@ -85,6 +85,7 @@ data Filter keyword
     -- owner, anything but CreatureType or Name at Evaluated,
     -- Controller at Source, Owner or Sector at AnyObject, EachMember at any
     -- AnyObject pool but BoundAt, MostCommon at any but Permanents,
+    -- LatestMember at any but SpellsCastThisTurn,
     -- anything but Controller at Host), which answers False and
     -- Parun.FilterPositionLintSpec keeps out of card data.
     Shares Trait.Trait (Anchor.Anchor (Filter keyword))

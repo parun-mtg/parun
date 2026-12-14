@@ -132,7 +132,6 @@ import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LentCards as LentCards
 import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LibraryPosition as LibraryPosition
-import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.ManaCost as ManaCost
@@ -1847,10 +1846,9 @@ framedBySlots gs recipients context =
           Filter.battlefieldViews = fmap (viewsOf gs) (Seq.fromList (SourceContext.seenPermanents (\oid -> View.controllerOf oid gs) context gs)),
           -- CR 404.1: every graveyard's cards, the group's own filter naming whose.
           Filter.graveyardViews = fmap (viewsOf gs) (Foldable.fold (GameState.graveyard gs)),
-          -- CR 601.2i: every spell any player cast this turn, as it became cast
-          -- (CR 608.2i), so one since countered or still on the stack counts
-          -- alike (Twinning Glass).
-          Filter.castViews = Seq.fromList (Maybe.mapMaybe (Count.snapshotView lastKnown context gs (EventShape.SpellCast CastWindow.ThisTurn) . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))),
+          -- CR 601.2i: every spell cast this turn, SourceContext.framedWith's
+          -- reading, for a context no source frames.
+          Filter.castViews = Count.castViewsThisTurn lastKnown context gs,
           -- CR 508.5's second case, for a source with no attack of its own: an
           -- ability referring to an attacking creature it has bound means that
           -- creature's defending player (Kusari-Gama's damager). Only the one

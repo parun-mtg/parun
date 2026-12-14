@@ -899,6 +899,12 @@ slotPlayers context gs name = case Map.lookup name (Filter.slotPlayers context) 
     recipients <- Map.lookup name (Binding.targetsOf (Object.bindings obj))
     Just (Maybe.mapMaybe Recipient.playerOf (Set.toList recipients))
 
+-- | CR 601.2i: every spell any player cast this turn, as it became cast (CR
+-- 608.2i), in the order cast, so one since countered or still on the stack
+-- counts alike: Filter.Context.castViews (Twinning Glass, Mana Maze).
+castViewsThisTurn :: ViewOf -> Filter.Context -> GameState.GameState -> Seq.Seq Filter.View
+castViewsThisTurn viewOf context gs = Seq.fromList (Maybe.mapMaybe (snapshotView viewOf context gs (EventShape.SpellCast CastWindow.ThisTurn) . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
+
 -- CR 608.2i: the view of a past event, built from the snapshot the event
 -- recorded rather than from any object that may no longer exist.
 --
