@@ -112,6 +112,7 @@ import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChooseGroup as ChooseGroup
+import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.Chooser as Chooser
@@ -2081,7 +2082,7 @@ effectObjectRefs effect =
         Effect.Repeat {} -> []
         Effect.RepeatIf {} -> []
         Effect.Heal ref -> read_ [ref]
-        Effect.ChooseNewTargets ref -> read_ [ref]
+        Effect.ChooseNewTargets x -> read_ [ChooseNewTargets.objects x]
         Effect.ChangeTargets x ->
           read_ . (ChangeTargets.objects x :) $ case ChangeTargets.onto x of
             Just (RecipientRef.Permanents ref) -> [ref]

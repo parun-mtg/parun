@@ -714,13 +714,16 @@ firstPlacementOn which holder gs =
 -- this targeting, the relation read of the targeting object's controller
 -- against `you`, the keyword off the event (CR 702.165a's "a backup ability"),
 -- the filter off `atEvent`'s view of the targeting object, its last known
--- information once gone (CR 115.1b's "an Aura spell").
+-- information once gone (CR 115.1b's "an Aura spell"). An exempting filter
+-- reads the change's source the same way (Psychic Battle's "permanents named
+-- Psychic Battle").
 targetingAdmitted :: Filter.Context -> GameState.GameState -> GameState.GameState -> PlayerId.PlayerId -> BecomesTargetedTrigger.BecomesTargetedTrigger -> BecameTarget.BecameTarget -> Bool
 targetingAdmitted context atEvent gs you c t =
   Set.member (BecameTarget.kind t) (BecomesTargetedTrigger.kinds c)
     && PlayerRelation.holds (Game.teams gs) (BecomesTargetedTrigger.relation c) you (BecameTarget.controller t)
     && all (\family -> BecameTarget.keyword t == Just family) (BecomesTargetedTrigger.sourceKeyword c)
     && all (\f -> maybe False (\view -> Filter.matches context view f) (Projection.viewWithLastKnownAnywhere atEvent (BecameTarget.source t))) (BecomesTargetedTrigger.sourceFilter c)
+    && all (\f -> not (any (maybe False (\view -> Filter.matches context view f) . Projection.viewWithLastKnownAnywhere atEvent) (BecameTarget.changedBy t))) (BecomesTargetedTrigger.exceptChangedBy c)
 
 -- CR 601.2c: the first event this turn that made this recipient a target of a
 -- spell or ability the condition admits; Nothing for none.
@@ -2188,7 +2191,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- would otherwise satisfy "creatures you control". The condition's `zones`
         -- widens that: Surrak, Elusive Hunter's "or a creature spell you control"
         -- (CR 112.1, 115.1) reads a target on the stack too, as it stood once the
-        -- group was recorded, the spell's controller its caster's (CR 112.2).
+        -- group was recorded, the spell's controller its caster's (CR 112.2), and
+        -- Psychic Battle's "chooses one or more targets" one in any zone.
         -- data/scenarios's surrak-elusive-hunter-draws-when-an-opponent-targets-a-creature-spell-you-control
         -- proves it.
         --
@@ -2233,7 +2237,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                   Just ActingPermanent.Self -> oid == bearer
                   Just (ActingPermanent.Matching f) -> case Map.lookup oid board of
                     Just candidate -> Set.member Zone.Battlefield (BecomesTargetedTrigger.zones c) && Filter.matches bearerContext (Projection.sampledView board oid candidate gs) f
-                    Nothing -> Set.member Zone.Stack (BecomesTargetedTrigger.zones c) && Game.zoneOf oid atEvent == Just Zone.Stack && Filter.matches bearerContext (Projection.viewOfObject oid atEvent) f
+                    Nothing -> any (\zone -> zone /= Zone.Battlefield && Set.member zone (BecomesTargetedTrigger.zones c)) (Game.zoneOf oid atEvent) && Filter.matches bearerContext (Projection.viewOfObject oid atEvent) f
           _ -> False
         -- CR 709.5h: the bearer is the permanent that was given the designation, and
         -- the door named is the one it was given for. A bare comparison of an id and a

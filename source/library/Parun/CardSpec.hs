@@ -176,6 +176,7 @@ import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseInstead as ChooseInstead
+import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChooseQuality as ChooseQuality
@@ -981,7 +982,7 @@ objectRefPositions =
         ("make-warped", Effect.MakeWarped (plantedRef "mw"), [plantedRef "mw"]),
         ("for-each", Effect.ForEach (ForEach.MkForEach (plantedRef "fe") LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Nothing), [plantedRef "fe"]),
         ("heal", Effect.Heal (plantedRef "he"), [plantedRef "he"]),
-        ("choose-new-targets", Effect.ChooseNewTargets (plantedRef "cnt"), [plantedRef "cnt"]),
+        ("choose-new-targets", Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets (plantedRef "cnt") (PlayerRef.Relative PlayerRelation.You)), [plantedRef "cnt"]),
         ("change-targets", Effect.ChangeTargets (ChangeTargets.MkChangeTargets (plantedRef "ct") ChangeCount.One (Just (RecipientRef.Permanents (plantedRef "cto"))) CardSelection.ByChoice), [plantedRef "ct", plantedRef "cto"]),
         ("exchange-values", Effect.ExchangeValues (ExchangeValues.MkExchangeValues (ExchangedValue.Power (plantedRef "xv-power")) (ExchangedValue.Toughness (plantedRef "xv-toughness")) Duration.Indefinite), [plantedRef "xv-power", plantedRef "xv-toughness"])
       ]
@@ -1039,6 +1040,7 @@ playerRefPositions =
         ("remove-player-counters", Effect.RemovePlayerCounters (RemovePlayerCounters.MkRemovePlayerCounters (plantedPlayer "rp") PlayerCounterKind.Rad one Nothing), [plantedPlayer "rp"]),
         ("require-attack", Effect.RequireAttack (RequireAttack.MkRequireAttack Duration.UntilEndOfTurn (RestrictedCreatures.Named (plantedRef "ra")) (Just (RecipientRef.Players (plantedPlayer "ra-defender")))), [plantedPlayer "ra-defender"]),
         ("change-targets", Effect.ChangeTargets (ChangeTargets.MkChangeTargets (plantedRef "ct") ChangeCount.Every (Just (RecipientRef.Players (plantedPlayer "ct-onto"))) CardSelection.ByChoice), [plantedPlayer "ct-onto"]),
+        ("choose-new-targets", Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets (plantedRef "cnt") (plantedPlayer "cnt-chooser")), [plantedPlayer "cnt-chooser"]),
         ("gain-control", Effect.GainControl (GainControl.MkGainControl Duration.Indefinite (plantedRef "gc") Nothing (plantedPlayer "gc")), [plantedPlayer "gc"]),
         ("join-attack", Effect.JoinAttack (JoinAttack.MkJoinAttack (plantedRef "ja") (plantedPlayer "ja")), [plantedPlayer "ja"]),
         ("blight", Effect.Blight (Blight.MkBlight (plantedPlayer "bl") one Nothing), [plantedPlayer "bl"]),
@@ -4709,7 +4711,7 @@ triggerConditionFilters triggerCondition =
         -- Rule 702.21a's Self subject names the bearer and a You subject CR 109.5's
         -- "you", and neither carries a Filter; a Matching one's is card text like any
         -- other: Professor Hojo's "creatures you control".
-        TriggerCondition.BecomesTargeted c -> foldMap actingFilters (TargetedSubject.permanentOf (BecomesTargetedTrigger.subject c)) <> unframed (Maybe.maybeToList (BecomesTargetedTrigger.sourceFilter c))
+        TriggerCondition.BecomesTargeted c -> foldMap actingFilters (TargetedSubject.permanentOf (BecomesTargetedTrigger.subject c)) <> unframed (Maybe.maybeToList (BecomesTargetedTrigger.sourceFilter c)) <> unframed (Maybe.maybeToList (BecomesTargetedTrigger.exceptChangedBy c))
 
 -- Every SlotName a TriggerCondition names OUTRIGHT: Parun.Engine.Children's
 -- triggerSlot, and the slots a damage recipient's PlayerRef reads at arity One
@@ -6446,7 +6448,7 @@ effectFilters effect = case effect of
   Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain payGate) -> concatMap quantityFilters (Resolve.moreTimes again) <> foldMap (frame Unframed . conditionFilters) gate <> concatMap effectFilters (body <> ifAgain) <> concatMap payGateFilters (Maybe.maybeToList payGate)
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds _) -> frame RepeatGateFramed (conditionFilters condition) <> concatMap effectFilters (process <> ifHolds)
   Effect.Heal ref -> frame SourceHostFramed (objectRefFilters ref)
-  Effect.ChooseNewTargets ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.ChooseNewTargets x -> frame SourceHostFramed (objectRefFilters (ChooseNewTargets.objects x))
   Effect.ChangeTargets x ->
     frame SourceHostFramed . (objectRefFilters (ChangeTargets.objects x) <>) $ case ChangeTargets.onto x of
       Just (RecipientRef.Permanents ref) -> objectRefFilters ref

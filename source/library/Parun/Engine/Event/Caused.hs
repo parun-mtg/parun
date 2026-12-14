@@ -131,8 +131,11 @@ doomedAmong live gs = filter (\oid -> Maybe.isJust (Game.lookupObject oid live) 
 -- ONE EVENT PER OBJECT OR PLAYER, however many of rule 601.2c's "target" words
 -- named it: it becomes a target once. Unsettled Mariner's ruling (2019-06-14),
 -- proved by its scenario's Twisted Fealty naming one creature in both slots.
-becameTarget :: GameState.GameState -> ObjectId.ObjectId -> StackObjectKind.StackObjectKind -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()
-becameTarget announced source kind controller chosen =
+--
+-- `changer` is the source of a CR 115.7 change that made them targets, Nothing
+-- for an announcement or a copy (BecameTarget.changedBy).
+becameTarget :: GameState.GameState -> ObjectId.ObjectId -> StackObjectKind.StackObjectKind -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()
+becameTarget announced source kind controller changer chosen =
   let sample = Trigger.battlefieldCandidates announced
    in Record.simultaneously . Foldable.for_ (ListUtils.nubOrdOn (\r -> (Recipient.playerOf r, Recipient.objectOf r)) (concatMap Set.toAscList (Map.elems chosen))) $ \targeted ->
         State.modify' $
@@ -144,7 +147,8 @@ becameTarget announced source kind controller chosen =
                     BecameTarget.source = source,
                     BecameTarget.kind = kind,
                     BecameTarget.controller = controller,
-                    BecameTarget.keyword = keywordOf source announced
+                    BecameTarget.keyword = keywordOf source announced,
+                    BecameTarget.changedBy = changer
                   }
             )
             . Record.fileBoardAfter announced

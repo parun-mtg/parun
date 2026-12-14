@@ -2326,7 +2326,7 @@ chooserOf controller oid source seed chooser = do
 -- them.
 chooserSeats :: PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe PlayerRef.PlayerRef -> GameState.GameState -> [PlayerId.PlayerId]
 chooserSeats controller source seed chooser gs =
-  let given = Players.resolution (\x -> Projection.controllerWithLastKnown x gs) (\x -> Game.ownerWithLastKnown x gs) (\x -> Game.acquisitionOf x gs) (Binding.targetsOf seed) (Plane.rangePerspective source controller gs) controller gs
+  let given = Players.resolution (\x -> Projection.controllerWithLastKnown x gs) (\x -> Game.ownerWithLastKnown x gs) (\x -> Just (Projection.viewOfObject x gs)) (\x -> Game.acquisitionOf x gs) (Binding.targetsOf seed) (Plane.rangePerspective source controller gs) controller gs
    in case chooser of
         Nothing -> [controller]
         Just (PlayerRef.Relative r) -> Players.chooserOffer controller gs r

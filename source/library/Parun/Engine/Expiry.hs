@@ -326,7 +326,7 @@ seatOf acquisition targets controller gs ref = case fmap Set.toList (seatsOf acq
 -- duration never started".
 seatsOf :: (ObjectId.ObjectId -> Acquisition.Acquisition) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe (Set.Set PlayerId.PlayerId)
 seatsOf acquisition targets controller gs ref =
-  let given = Players.resolution (\x -> Projection.controllerWithLastKnown x gs) (\x -> Game.ownerWithLastKnown x gs) acquisition targets (Just controller) controller gs
+  let given = Players.resolution (\x -> Projection.controllerWithLastKnown x gs) (\x -> Game.ownerWithLastKnown x gs) (\x -> Just (Projection.viewOfObject x gs)) acquisition targets (Just controller) controller gs
    in case Players.named given {Players.reaches = const True} gs ref of
         Just pids@(_ : _) -> Just (Set.fromList pids)
         _ -> Nothing

@@ -67,6 +67,9 @@ data Reads = MkReads
     controllerOf :: ObjectId.ObjectId -> Maybe PlayerId.PlayerId,
     -- | CR 108.3's owner of an object, as this position sees it.
     ownerOf :: ObjectId.ObjectId -> Maybe PlayerId.PlayerId,
+    -- | An object's characteristics, as this position sees them: what a
+    -- PlayerMeasure.TopCardOfLibrary measures.
+    viewOf :: ObjectId.ObjectId -> Maybe Filter.View,
     -- | CR 607.5: which acquisition's choices this position reads off an
     -- object -- Game.readingAcquisition for a resolution,
     -- Count.readerAcquisition for a count, Game.acquisitionOf elsewhere.
@@ -98,8 +101,8 @@ data Reads = MkReads
 -- proves it. The range is
 -- the caller's @reach@ (Plane.rangePerspective), so CR 801.18's planar source
 -- cuts nobody.
-resolution :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Acquisition.Acquisition) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Reads
-resolution controllerRead ownerRead acquisitionRead slots reach controller gs =
+resolution :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Maybe Filter.View) -> (ObjectId.ObjectId -> Acquisition.Acquisition) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Reads
+resolution controllerRead ownerRead viewRead acquisitionRead slots reach controller gs =
   let reached = table reach gs
    in MkReads
         { perspective = Just controller,
@@ -109,6 +112,7 @@ resolution controllerRead ownerRead acquisitionRead slots reach controller gs =
           slotObjects = \slot -> fmap (Maybe.mapMaybe Recipient.objectOf . Set.toList) (Map.lookup slot slots),
           controllerOf = controllerRead,
           ownerOf = ownerRead,
+          viewOf = viewRead,
           acquisitionOf = acquisitionRead,
           roster = reached,
           reaches = \x -> elem x reached,
@@ -359,7 +363,7 @@ namedUncut given gs ref =
         -- The leaders on a measure, compared among the 'roster' players in the
         -- superlative's relation alone: CR 801.11 gives a spell or ability no
         -- information from outside its controller's range.
-        PlayerRef.Superlative leading -> fmap (\compared -> superlative (controllerOf given) (numbersChosen given gs) compared gs leading) (related' (Superlative.among leading))
+        PlayerRef.Superlative leading -> fmap (\compared -> superlative (controllerOf given) (viewOf given) (numbersChosen given gs) compared gs leading) (related' (Superlative.among leading))
         -- CR 102.1 / 802.2: read off the turn, PlayerScope.InRole's answer.
         PlayerRef.InRole role -> Just (filter (\x -> elem x (Turn.roleHolders role gs)) (roster given))
         -- Every part's players in turn, a player two parts name named twice, so
@@ -386,15 +390,20 @@ attackedPlayer target = case target of
 -- object on the battlefield a permanent). Counters are read off the player row
 -- (CR 122.1), and so is a life total (CR 119.1); a hand is counted off its zone
 -- (CR 402.3). A chosen number is @chosen@'s, the source's choices by chooser;
--- a player with none is neither compared nor named.
-superlative :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> Map.Map PlayerId.PlayerId Natural.Natural -> [PlayerId.PlayerId] -> GameState.GameState -> Superlative.Superlative -> [PlayerId.PlayerId]
-superlative controllerOf' chosen roster' gs leading =
+-- a player with none is neither compared nor named. A top card is read off the
+-- library as it stands (CR 401.2), an empty library neither compared nor named
+-- (Psychic Battle's ruling of 2004-10-04).
+superlative :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Maybe Filter.View) -> Map.Map PlayerId.PlayerId Natural.Natural -> [PlayerId.PlayerId] -> GameState.GameState -> Superlative.Superlative -> [PlayerId.PlayerId]
+superlative controllerOf' viewOf' chosen roster' gs leading =
   let measureOf pid = case Superlative.measure leading of
         PlayerMeasure.PermanentsControlled -> Just (toInteger (length (filter ((== Just pid) . controllerOf') (Set.toList (GameState.battlefield gs)))))
         PlayerMeasure.CountersOf kind -> Just (maybe 0 (toInteger . Map.findWithDefault 0 kind . Player.counters) (Map.lookup pid (GameState.players gs)))
         PlayerMeasure.LifeTotal -> Just (maybe 0 Player.life (Map.lookup pid (GameState.players gs)))
         PlayerMeasure.CardsInHand -> Just (maybe 0 (toInteger . length) (Map.lookup pid (GameState.hand gs)))
         PlayerMeasure.ChosenNumber -> toInteger <$> Map.lookup pid chosen
+        PlayerMeasure.TopCardOfLibrary measure -> do
+          top <- Map.lookup pid (Game.libraryTops gs)
+          Filter.measureOf measure =<< viewOf' top
       tallies = Maybe.mapMaybe (\pid -> (,) pid <$> measureOf pid) roster'
       stands (pid, n) = all (\(other, m) -> other == pid || Filter.compares (Superlative.comparison leading) n m) tallies
    in fmap fst (filter stands tallies)
@@ -426,6 +435,8 @@ activatorPermits controllerOf' activator usual oid pid gs =
             slotObjects = \slot -> if slot == Binding.triggerSource then Just [oid] else Nothing,
             controllerOf = controllerOf',
             ownerOf = fmap Object.owner . (\x -> Game.lookupObject x gs),
+            -- Unprinted: an activator comparing cards; none is measured here.
+            viewOf = const Nothing,
             acquisitionOf = \x -> Game.acquisitionOf x gs,
             roster = Game.stillPlaying gs,
             reaches = const True,

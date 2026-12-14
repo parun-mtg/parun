@@ -44,7 +44,8 @@ data BecomesTargetedTrigger = MkBecomesTargetedTrigger
     batching :: Batching.Batching,
     -- | Where a Matching subject's object target is read (CR 115.1): the
     -- battlefield, or the stack too for Surrak, Elusive Hunter's "or a
-    -- creature spell you control". A Self subject compares ids and ignores it.
+    -- creature spell you control", or every zone for Psychic Battle's any
+    -- target. A Self subject compares ids and ignores it.
     zones :: Set.Set Zone.Zone,
     -- | FirstTimeEachTurn: only the first time this turn the target became the
     -- target of a spell or ability the other fields admit, counted per object
@@ -59,7 +60,12 @@ data BecomesTargetedTrigger = MkBecomesTargetedTrigger
     -- spell"); Nothing admits any spell or ability. The targeting object is the
     -- stack object, so an ability's CR 113.7 source is read through
     -- Filter.FromSource (Skophos Maze-Warden's "an ability of a land").
-    sourceFilter :: Maybe (Filter.Filter Keyword.Keyword)
+    sourceFilter :: Maybe (Filter.Filter Keyword.Keyword),
+    -- | CR 115.7: Just exempts a target a change made, where the Filter admits
+    -- the change's source (Psychic Battle's "changing targets this way doesn't
+    -- trigger abilities of permanents named Psychic Battle"); Nothing exempts
+    -- none.
+    exceptChangedBy :: Maybe (Filter.Filter Keyword.Keyword)
   }
   deriving (Eq, Ord, Show)
 
@@ -76,7 +82,8 @@ defaultValue =
       zones = Set.singleton Zone.Battlefield,
       frequency = TriggerFrequency.EveryTime,
       sourceKeyword = Nothing,
-      sourceFilter = Nothing
+      sourceFilter = Nothing,
+      exceptChangedBy = Nothing
     }
 
 -- | "Whenever a [permanent] becomes the target of a spell or ability": a

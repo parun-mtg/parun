@@ -56,6 +56,10 @@ data BecameTarget = MkBecameTarget
     -- triggered or activated ability a keyword mints (Event.keywordOf);
     -- Nothing for every other spell or ability. Captured at the event, for
     -- `controller`'s reason.
-    keyword :: Maybe KeywordFamily.KeywordFamily
+    keyword :: Maybe KeywordFamily.KeywordFamily,
+    -- | CR 115.7: the source of the effect that changed `source`'s targets to
+    -- this one; Nothing for an announcement and a copy's (CR 707.10c). What
+    -- Psychic Battle's "changing targets this way" reads.
+    changedBy :: Maybe ObjectId.ObjectId
   }
   deriving (Eq, Ord, Show)
