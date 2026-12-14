@@ -119,6 +119,15 @@ cost self named c = do
           (front, _ : other : back) <- [splitAt i components]
           Just rest <- [Text.stripPrefix (Text.pack "Sacrifice ") other]
           pure (front <> [Text.pack "Sacrifice " <> self <> Text.pack " and " <> rest] <> back)
+        -- Free: the source sacrificed or exiled last joins a component doing
+        -- the same, "Sacrifice two lands and this artifact" (Sandstone
+        -- Deadfall), "Exile two cards from your graveyard and this creature"
+        -- (Zombie Assassin).
+        <> do
+          verb <- [Text.pack "Sacrifice ", Text.pack "Exile "]
+          (front, [previous, final]) <- [splitAt (length components - 2) components]
+          Monad.guard (length components >= 2 && final == verb <> self && Text.isPrefixOf verb previous)
+          pure (front <> [previous <> Text.pack " and " <> self])
   pure (Text.intercalate (Text.pack ", ") (mana <> joined))
 
 -- | Each component of a cost, a card it moves and then that card's mana cost
