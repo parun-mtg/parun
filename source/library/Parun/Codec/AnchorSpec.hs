@@ -130,6 +130,12 @@ spec s = Spec.describe s "Parun.Codec.Anchor" $ do
       codec
       (Anchor.AnyObject GroupQuantifier.EachMember AnchorPool.Permanents SelfInclusion.ExcludesCandidate (Filter.Type.HasCardType CardType.Creature))
       " {\"type\":\"EachOtherPermanent\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
+  Spec.it s "MostCommonPermanent" $
+    Common.assertCodec
+      s
+      codec
+      (Anchor.AnyObject GroupQuantifier.MostCommon AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And []))
+      " {\"type\":\"MostCommonPermanent\",\"value\":{\"type\":\"And\",\"value\":[]}} "
   Spec.it s "YourCommander" $
     Common.assertCodec
       s
