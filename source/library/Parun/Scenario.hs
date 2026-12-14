@@ -66,6 +66,7 @@ import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Script as Script
 import qualified Parun.Engine.Seating as Seating
 import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Engine.Sticker as Sticker
 import qualified Parun.Engine.Subtype as Engine.Subtype
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.TextWord as Engine.TextWord
@@ -160,6 +161,7 @@ import qualified Parun.Types.OwnershipChange as OwnershipChange
 import qualified Parun.Types.Paying as Paying
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PlacedSticker as PlacedSticker
 import qualified Parun.Types.Placement as Placement
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCountersAre as PlayerCountersAre
@@ -187,6 +189,7 @@ import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StackPlacement as StackPlacement
 import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.Start as Start
+import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.Stop as Stop
 import qualified Parun.Types.SubtypesAre as SubtypesAre
 import qualified Parun.Types.Taking as Taking
@@ -759,7 +762,7 @@ stage registry board =
               seatsPlaced <- placeSeats registry (NonEmpty.toList seated) (Staged.MkStaged positioned ids Map.empty)
               placed <- either (pure . Left) (placeStack registry board) seatsPlaced
               withDecks <- either (pure . Left) (recordOutsideCards registry (NonEmpty.toList seated)) placed
-              pure (fmap (designateDefenders . settleStartingLife) (withDecks >>= recordStickerSheets registry (NonEmpty.toList seated) >>= attachAll (placementsOf board)))
+              pure (fmap (designateDefenders . settleStartingLife) (withDecks >>= recordStickerSheets registry (NonEmpty.toList seated) >>= attachAll (placementsOf board) >>= stickerAll (placementsOf board)))
 
 -- | CR 500.7: each seat's turns of the game on a board that starts at `turn`
 -- with `active`'s turn, as an ordinary rotation with no extra turn taken would
@@ -980,6 +983,26 @@ attachAll placements board =
                 Just recipient ->
                   Right sofar {Staged.state = gs {GameState.objects = Map.adjust (\obj -> obj {Object.attachedTo = Just recipient}) oid (GameState.objects gs)}}
    in Monad.foldM attachOne board (zip (Map.keys (GameState.objects (Staged.state board))) placements)
+
+-- | CR 123.1: each placement's stickers go on its object, staged as
+-- Parun.Engine.Sticker.put writes them, without its event. Run once the sheets
+-- are recorded; zips with the objects as attachAll does.
+stickerAll :: [Placement.Placement] -> Staged.Staged -> Either Failure.ScenarioFailure Staged.Staged
+stickerAll placements board =
+  let stickerOne sofar (oid, placement) = Monad.foldM (stickerPut oid) sofar (Placement.stickers placement)
+      stickerPut oid sofar placed = case Map.lookup (PlacedSticker.owner placed) (Staged.seats sofar) of
+        Nothing -> Left (Failure.MkUnknownOwner (PlacedSticker.owner placed))
+        Just pid ->
+          let gs = Staged.state sofar
+              ref = StickerRef.MkStickerRef {StickerRef.owner = pid, StickerRef.sheet = PlacedSticker.sheet placed, StickerRef.kind = PlacedSticker.kind placed, StickerRef.index = PlacedSticker.index placed}
+              printed = do
+                player <- Map.lookup pid (GameState.players gs)
+                sheet <- Seq.lookup (Natural.toIntSaturating (PlacedSticker.sheet placed)) (Player.stickerSheets player)
+                pure (elem ref (Sticker.refsOn pid (PlacedSticker.sheet placed) sheet))
+           in if printed == Just True
+                then Right sofar {Staged.state = Sticker.stage oid ref (PlacedSticker.position placed) gs}
+                else Left (Failure.MkUnknownPlacedSticker placed)
+   in Monad.foldM stickerOne board (zip (Map.keys (GameState.objects (Staged.state board))) placements)
 
 placeAll :: (Monad m) => Registry.Registry m -> Zone.Zone -> Maybe SideDeck.SideDeck -> PlayerId.PlayerId -> [Placement.Placement] -> Staged.Staged -> m (Either Failure.ScenarioFailure Staged.Staged)
 placeAll registry zone deck owner placements board = case placements of
@@ -2859,6 +2882,7 @@ render failure = case failure of
   Failure.MkUnknownStickerSheet name -> Text.pack "no sticker sheet is named " <> name
   Failure.MkInvalidCorpus corpus -> Text.pack (Exception.displayException corpus)
   Failure.MkUnreadableDeck label problem -> Label.unwrap label <> Text.pack "'s deck: " <> problem
+  Failure.MkUnknownPlacedSticker placed -> Label.unwrap (PlacedSticker.owner placed) <> Text.pack " has no such sticker on its sheets"
   Failure.MkUnknownProtector label -> Label.unwrap label <> Text.pack " protects a placed battle but has no seat"
   Failure.MkUnknownOwner label -> Label.unwrap label <> Text.pack " owns a spell on the stack but has no seat"
   Failure.MkUnannouncedSpell name -> Text.pack "a spell " <> CardName.unwrap name <> Text.pack " placed on the stack with a mode or target to choose"

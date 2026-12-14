@@ -15,6 +15,7 @@ import qualified Parun.Types.Entry as Entry
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.Move as Move
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PlacedSticker as PlacedSticker
 import qualified Parun.Types.Reference as Reference
 import qualified Parun.Types.Timed as Timed
 import qualified Parun.Types.When as When
@@ -29,6 +30,8 @@ data ScenarioFailure
   | MkUnknownCard CardName.CardName
   | -- | A seat's sticker sheet that no sheet is named (CR 123.2).
     MkUnknownStickerSheet Text.Text
+  | -- | A placed sticker no seat's sheets print (CR 123.3a).
+    MkUnknownPlacedSticker PlacedSticker.PlacedSticker
   | -- | A card lookup reached card files the registry cannot use.
     MkInvalidCorpus InvalidCorpus.InvalidCorpus
   | -- | A new game's deck list that does not read (Parun.DeckList), by seat.

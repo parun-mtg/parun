@@ -106,10 +106,15 @@ payTickets oid ref gs = case fmap Object.owner (Game.lookupObject oid gs) of
 -- name sticker's.
 put :: PlayerId.PlayerId -> ObjectId.ObjectId -> StickerRef.StickerRef -> Maybe Natural.Natural -> GameState.GameState -> GameState.GameState
 put placer oid ref position gs =
+  Event.recordEvent (GameEvent.StickerPut StickerPut.MkStickerPut {StickerPut.placer = placer, StickerPut.object = oid, StickerPut.kind = StickerRef.kind ref}) (stage oid ref position gs)
+
+-- | `put` without its event: the sticker already on the object when a game
+-- begins, which no one placed (a scenario's board).
+stage :: ObjectId.ObjectId -> StickerRef.StickerRef -> Maybe Natural.Natural -> GameState.GameState -> GameState.GameState
+stage oid ref position gs =
   let (ts, stamped) = Game.freshTimestamp gs
       placement = StickerPlacement.MkStickerPlacement {StickerPlacement.sticker = ref, StickerPlacement.timestamp = ts, StickerPlacement.position = position}
-      placed = stamped {GameState.objects = Map.adjust (\o -> o {Object.stickers = Object.stickers o |> placement}) oid (GameState.objects stamped)}
-   in Event.recordEvent (GameEvent.StickerPut StickerPut.MkStickerPut {StickerPut.placer = placer, StickerPut.object = oid, StickerPut.kind = StickerRef.kind ref}) placed
+   in stamped {GameState.objects = Map.adjust (\o -> o {Object.stickers = Object.stickers o |> placement}) oid (GameState.objects stamped)}
 
 -- | CR 123.3: the placer puts one sticker of these kinds on the object, asked
 -- among what `offered` allows; when @optional@ the placer may decline (CR

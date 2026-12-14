@@ -12,6 +12,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Label as Label
+import qualified Parun.Types.PlacedSticker as PlacedSticker
 import qualified Parun.Types.Readiness as Readiness
 import qualified Parun.Types.TapState as TapState
 
@@ -46,6 +47,8 @@ data Placement = MkPlacement
     -- game, in exile only.
     exiledWith :: Maybe CardName.CardName,
     -- | The marks it carries on entering the scenario: a Contraption's sprocket (the Unstable FAQ).
-    designations :: Set.Set Designation.Designation
+    designations :: Set.Set Designation.Designation,
+    -- | CR 123.1: the stickers already on it, oldest first.
+    stickers :: [PlacedSticker.PlacedSticker]
   }
   deriving (Eq, Ord, Show)

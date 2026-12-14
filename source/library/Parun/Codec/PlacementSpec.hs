@@ -15,8 +15,10 @@ import qualified Parun.Types.CounterKind as CounterKind.Type
 import qualified Parun.Types.Designation as Designation.Type
 import qualified Parun.Types.FaceDownReason as FaceDownReason.Type
 import qualified Parun.Types.Label as Label.Type
+import qualified Parun.Types.PlacedSticker as PlacedSticker.Type
 import qualified Parun.Types.Placement as Placement.Type
 import qualified Parun.Types.Readiness as Readiness.Type
+import qualified Parun.Types.StickerKind as StickerKind.Type
 import qualified Parun.Types.TapState as TapState.Type
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -43,9 +45,10 @@ spec s = Spec.describe s "Parun.Codec.Placement" $ do
           Placement.Type.lights = Set.fromList [2, 3, 6],
           Placement.Type.circled = Set.fromList [Color.Type.Blue, Color.Type.Black],
           Placement.Type.exiledWith = Just (CardName.Type.MkCardName (Text.pack "Arcane Savant")),
-          Placement.Type.designations = Set.singleton Designation.Type.Sprocket2
+          Placement.Type.designations = Set.singleton Designation.Type.Sprocket2,
+          Placement.Type.stickers = [PlacedSticker.Type.MkPlacedSticker {PlacedSticker.Type.owner = Label.Type.MkLabel (Text.pack "alice"), PlacedSticker.Type.sheet = 1, PlacedSticker.Type.kind = StickerKind.Type.Name, PlacedSticker.Type.index = 0, PlacedSticker.Type.position = Just 2}]
         }
-      " {\"card\":\"Goblin Piker\",\"label\":\"piker\",\"tapped\":true,\"ready\":true,\"damage\":1,\"counters\":[{\"key\":{\"type\":\"PlusOnePlusOne\"},\"value\":2}],\"token\":true,\"controller\":\"bob\",\"attached\":\"bear\",\"commander\":true,\"face\":\"Nightfall Predator\",\"faceDown\":\"Manifested\",\"protector\":\"carol\",\"lights\":[2,3,6],\"circled\":[\"Blue\",\"Black\"],\"exiledWith\":\"Arcane Savant\",\"designations\":[\"Sprocket2\"]} "
+      " {\"card\":\"Goblin Piker\",\"label\":\"piker\",\"tapped\":true,\"ready\":true,\"damage\":1,\"counters\":[{\"key\":{\"type\":\"PlusOnePlusOne\"},\"value\":2}],\"token\":true,\"controller\":\"bob\",\"attached\":\"bear\",\"commander\":true,\"face\":\"Nightfall Predator\",\"faceDown\":\"Manifested\",\"protector\":\"carol\",\"lights\":[2,3,6],\"circled\":[\"Blue\",\"Black\"],\"exiledWith\":\"Arcane Savant\",\"designations\":[\"Sprocket2\"],\"stickers\":[{\"owner\":\"alice\",\"sheet\":1,\"kind\":\"Name\",\"index\":0,\"position\":2}]} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s Placement.codec
 
@@ -68,5 +71,6 @@ plain name =
       Placement.Type.lights = Set.empty,
       Placement.Type.circled = Set.empty,
       Placement.Type.exiledWith = Nothing,
-      Placement.Type.designations = Set.empty
+      Placement.Type.designations = Set.empty,
+      Placement.Type.stickers = []
     }

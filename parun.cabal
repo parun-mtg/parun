@@ -1581,6 +1581,7 @@ library
     Parun.Codec.PileDraw
     Parun.Codec.PileDrawSpec
     Parun.Codec.PileSpec
+    Parun.Codec.PlacedSticker
     Parun.Codec.Placement
     Parun.Codec.PlacementSpec
     Parun.Codec.PlacesSticker
@@ -3569,6 +3570,7 @@ library
     Parun.Types.PhyrexianPayment
     Parun.Types.Pile
     Parun.Types.PileDraw
+    Parun.Types.PlacedSticker
     Parun.Types.Placement
     Parun.Types.PlacesSticker
     Parun.Types.PlanarDieFace

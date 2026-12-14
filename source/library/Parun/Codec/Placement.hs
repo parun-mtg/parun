@@ -12,6 +12,7 @@ import qualified Parun.Codec.Designation as Designation
 import qualified Parun.Codec.FaceDownReason as FaceDownReason
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Label as Label
+import qualified Parun.Codec.PlacedSticker as PlacedSticker
 import qualified Parun.Codec.Readiness as Readiness
 import qualified Parun.Codec.TapState as TapState
 import qualified Parun.JsonCodec.Codec as Codec
@@ -44,6 +45,7 @@ fields = do
   circled <- Fields.defaulted "circled" Set.empty (Common.set Color.codec) Placement.circled
   exiledWith <- Fields.defaulted "exiledWith" Nothing (Common.maybe CardName.codec) Placement.exiledWith
   designations <- Fields.defaulted "designations" Set.empty (Common.set Designation.codec) Placement.designations
+  stickers <- Fields.defaulted "stickers" [] (Common.list PlacedSticker.codec) Placement.stickers
   pure
     Placement.MkPlacement
       { Placement.card = card,
@@ -62,5 +64,6 @@ fields = do
         Placement.lights = lights,
         Placement.circled = circled,
         Placement.exiledWith = exiledWith,
-        Placement.designations = designations
+        Placement.designations = designations,
+        Placement.stickers = stickers
       }
