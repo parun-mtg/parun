@@ -3039,6 +3039,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Pattern Matcher", 1), -- its search's filter, at AnyPermanent
         ("Viridian Zealot Avatar", 1), -- its search's filter, against its sacrificed creature
         ("Remembrance", 1), -- its search's filter, against its died creature
+        ("Verdant Succession", 1), -- its search's filter, against its died creature
         ("Central Elevator", 1), -- its search's filter, negated, at AnyPermanent
         ("Tainted Pact", 2), -- its offer's object and its repeat's condition, negated, against its earlier exiles
         ("Curse of Misfortunes", 1), -- its search's filter, negated, at AnyPermanent against its bound player
