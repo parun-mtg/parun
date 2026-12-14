@@ -660,7 +660,13 @@ paid context mayYou g predicates
                       pure (instruction <> Text.pack " unless " <> Target.wording who <> Text.pack " " <> stem <> Text.pack "it" <> each')
                 [(Prose.sentence text, mentioned)]
               afterNo = if mayYou then instruction else clauseText p
-              mayNot = Monad.guard ((branch == PayBranch.IfNotPaid) && (person == Target.Third) && (not mayYou || maybe True ((== Text.pack "you") . Target.wording) (Predicate.subject p))) *> [(Prose.sentence (Target.wording who <> Text.pack " may " <> second <> each') <> Text.pack " If they don't, " <> afterNo <> Text.pack ".", mentioned)]
+              mayNot = do
+                Monad.guard ((branch == PayBranch.IfNotPaid) && (person == Target.Third) && (not mayYou || maybe True ((== Text.pack "you") . Target.wording) (Predicate.subject p)))
+                -- Gravestorm's "If that player doesn't" names the payer again.
+                refusal <- [Text.pack " If they don't, ", Text.pack " If that player doesn't, "]
+                -- The payer's own graveyard, not the asker's.
+                payment'' <- [second, Text.replace (Text.pack " your ") (Text.pack " their ") second]
+                pure (Prose.sentence (Target.wording who <> Text.pack " may " <> payment'' <> each') <> refusal <> afterNo <> Text.pack ".", mentioned)
           -- The asker's "may" reads first as asked: after the payment.
           if mayYou then mayNot <> unless' else unless' <> mayNot
 

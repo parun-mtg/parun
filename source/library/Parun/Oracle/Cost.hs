@@ -371,6 +371,8 @@ payment self named c = case (Cost.mana c, Cost.components c) of
   (mana, [CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every (Filter.Type.And []) _ Nothing)]) | maybe True (null . ManaCost.unwrap) mana -> [(Text.pack "discard your hand", Text.pack "discards their hand")]
   -- Likewise "their graveyard" (Grip of Amnesia).
   (mana, [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard ObjectCount.Every (Filter.Type.And []) CostDestination.Exile (PlayerScope.Related PlayerRelation.You) Nothing)]) | maybe True (null . ManaCost.unwrap) mana -> [(Text.pack "exile all cards from your graveyard", Text.pack "exiles all cards from their graveyard")]
+  -- Gravestorm's "exile a card from their graveyard".
+  (mana, [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.And []) CostDestination.Exile (PlayerScope.Related PlayerRelation.You) Nothing)]) | maybe True (null . ManaCost.unwrap) mana -> [(Text.pack "exile a card from your graveyard", Text.pack "exiles a card from their graveyard")]
   (mana, [one]) | maybe True (null . ManaCost.unwrap) mana -> do
     text <- component self named one
     Monad.guard (maybe False (Char.isAlpha . fst) (Text.uncons text))
