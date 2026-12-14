@@ -563,7 +563,7 @@ manaProduced effect = case effect of
   -- mana for each ..." being the ManaAddition COUNT rather than a repeated body
   -- (Parun.Types.ManaAddition).
   Effect.ForEach (ForEach.MkForEach _ _ _ body _ _ _) -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList body))
-  Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body) -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList body))
+  Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body _) -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList body))
   Effect.Repeat (Repeat.MkRepeat _ body _ _ ifAgain _) -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList (body <> ifAgain)))
   Effect.RepeatIf (RepeatIf.MkRepeatIf process _ ifHolds _) -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList (process <> ifHolds)))
   Effect.Heal _ -> Nothing
@@ -1297,7 +1297,7 @@ movesLibraryCard effect = case effect of
   -- Descended into for `manaProduced`'s reason: rule 608.2f's body runs as part
   -- of THIS effect.
   Effect.ForEach (ForEach.MkForEach _ _ _ body _ _ _) -> any movesLibraryCard body
-  Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body) -> any movesLibraryCard body
+  Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body _) -> any movesLibraryCard body
   Effect.Repeat (Repeat.MkRepeat _ body _ _ ifAgain _) -> any movesLibraryCard (body <> ifAgain)
   Effect.RepeatIf (RepeatIf.MkRepeatIf process _ ifHolds _) -> any movesLibraryCard (process <> ifHolds)
   Effect.Heal _ -> False

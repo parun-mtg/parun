@@ -2,6 +2,7 @@
 
 module Parun.Types.PayOffer where
 
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Recipient as Recipient
@@ -14,6 +15,9 @@ data PayOffer
   | -- | A CR 608.2f loop's gate, offered once per member (Cleansing's "for each
     -- land ... unless any player pays 1 life").
     ForMember Recipient.Recipient
+  | -- | A CR 608.2c loop over numbers' gate, offered once per number (Delaying
+    -- Shield's "for each delay counter removed this way ... unless you pay").
+    ForNumber Natural.Natural
   | -- | A draw replacement's offer (CR 614.6), Zur's Weirding's "any other player
     -- may pay 2 life"; the offering object is the replacement's source.
     InsteadOfDraw

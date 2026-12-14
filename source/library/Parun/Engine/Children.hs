@@ -1524,7 +1524,7 @@ effectChildren c effect = case effect of
   Effect.MakeWarped ref -> fmap Effect.MakeWarped (onObjectRef c ref)
   Effect.ForEach (ForEach.MkForEach ref members named body individually payGate startingWith) ->
     fmap Effect.ForEach (ForEach.MkForEach <$> onObjectRef c ref <*> pure members <*> onSlot c named <*> traverse (onEffect c) body <*> pure individually <*> traverse (onPayGate c) payGate <*> traverse (onPlayer c) startingWith)
-  Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo named body) -> fmap Effect.ForEachNumber (ForEachNumber.MkForEachNumber <$> onQuantity c upTo <*> onSlot c named <*> traverse (onEffect c) body)
+  Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo named body payGate) -> fmap Effect.ForEachNumber (ForEachNumber.MkForEachNumber <$> onQuantity c upTo <*> onSlot c named <*> traverse (onEffect c) body <*> traverse (onPayGate c) payGate)
   Effect.Repeat (Repeat.MkRepeat again body gate otherChooser ifAgain payGate) ->
     fmap Effect.Repeat (Repeat.MkRepeat <$> againChildren c again <*> traverse (onEffect c) body <*> traverse (onCondition c) gate <*> traverse (onPlayer c) otherChooser <*> traverse (onEffect c) ifAgain <*> traverse (onPayGate c) payGate)
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds across) -> fmap Effect.RepeatIf (RepeatIf.MkRepeatIf <$> traverse (onEffect c) process <*> onCondition c condition <*> traverse (onEffect c) ifHolds <*> traverseSet (onSlot c) across)

@@ -257,12 +257,14 @@ offerOf namer gs prompt = case prompt of
     fields [("source", object namer source), ("lethal", Reply.encode (Reply.mapOf Reply.recipient Reply.natural) namer lethal), ("paid", Reply.encode (Reply.mapOf Reply.recipient Reply.natural) namer paid), ("hint", Reply.encode (Reply.mapOf Reply.recipient Reply.natural) namer hint), ("total", natural total)]
   Prompt.ChooseCombatDamageOption _ _ source option -> fields [("source", object namer source), ("option", Reply.encode (Reply.viaCodec Codec.CombatDamageOption.codec) namer option)]
   -- CR 118.12 / 101.4b: the cost, and what earlier payers answered; CR
-  -- 608.2f: the member a loop's offer is for, where it is one.
+  -- 608.2f / 608.2c: the member or number a loop's offer is for, where it is
+  -- one.
   Prompt.ChooseToPay _ _ source offer cost earlier ->
     fields
-      ( [("source", object namer source), ("cost", payment namer cost), ("earlier", payerAnswers namer earlier)] <> do
-          PayOffer.ForMember member <- [offer]
-          pure ("member", Reply.encode Reply.recipient namer member)
+      ( [("source", object namer source), ("cost", payment namer cost), ("earlier", payerAnswers namer earlier)] <> case offer of
+          PayOffer.ForMember member -> [("member", Reply.encode Reply.recipient namer member)]
+          PayOffer.ForNumber number -> [("number", natural number)]
+          _ -> []
       )
   Prompt.ChooseDivision _ _ source dividing targets ->
     fields

@@ -1299,7 +1299,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
           ForEachNumber.MkForEachNumber
             { ForEachNumber.upTo = Quantity.InSlot (SlotName.MkSlotName (Text.pack "X")),
               ForEachNumber.slot = SlotName.MkSlotName (Text.pack "number"),
-              ForEachNumber.body = Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.InSlot (SlotName.MkSlotName (Text.pack "number"))) Nothing Nothing))
+              ForEachNumber.body = Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.InSlot (SlotName.MkSlotName (Text.pack "number"))) Nothing Nothing)),
+              ForEachNumber.payGate = Nothing
             }
       )
       " {\"type\":\"ForEachNumber\",\"value\":{\"upTo\":{\"type\":\"InSlot\",\"value\":\"X\"},\"slot\":\"number\",\"body\":[{\"type\":\"Draw\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"InSlot\",\"value\":\"number\"}}}]}} "

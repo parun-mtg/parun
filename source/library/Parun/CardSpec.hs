@@ -1507,6 +1507,7 @@ payGatesOf modal =
   let loopGates effect = case effect of
         Effect.ForEach loop -> Maybe.maybeToList (ForEach.payGate loop) <> concatMap loopGates (ForEach.body loop)
         Effect.Repeat loop -> Maybe.maybeToList (Repeat.payGate loop) <> concatMap loopGates (Repeat.body loop <> Repeat.ifAgain loop)
+        Effect.ForEachNumber loop -> Maybe.maybeToList (ForEachNumber.payGate loop) <> concatMap loopGates (ForEachNumber.body loop)
         _ -> []
    in concatMap (Maybe.mapMaybe Clause.payGate . Foldable.toList . Mode.clauses) (Modal.modes modal)
         <> concatMap loopGates (Modal.allEffects modal)
@@ -6418,7 +6419,7 @@ effectFilters effect = case effect of
   -- The swept ref's Filters AND the body's, the rider's shape: a nested effect
   -- list is exactly what this traversal must not stop at.
   Effect.ForEach (ForEach.MkForEach ref _ _ body _ gate _) -> frame SourceHostFramed (objectRefFilters ref) <> concatMap effectFilters body <> concatMap payGateFilters (Maybe.maybeToList gate)
-  Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body) -> concatMap effectFilters body
+  Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body gate) -> concatMap effectFilters body <> concatMap payGateFilters (Maybe.maybeToList gate)
   Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain payGate) -> concatMap quantityFilters (Resolve.moreTimes again) <> foldMap (frame Unframed . conditionFilters) gate <> concatMap effectFilters (body <> ifAgain) <> concatMap payGateFilters (Maybe.maybeToList payGate)
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds _) -> frame RepeatGateFramed (conditionFilters condition) <> concatMap effectFilters (process <> ifHolds)
   Effect.Heal ref -> frame SourceHostFramed (objectRefFilters ref)

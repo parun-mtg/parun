@@ -34,27 +34,27 @@
                 }
               },
               "rewrite": {
-                "type": "PreventAll"
-              },
-              "riders": [
-                {
-                  "type": "PutCounters",
-                  "value": {
-                    "kind": {
-                      "type": "Named",
-                      "value": "depletion"
-                    },
-                    "quantity": {
-                      "type": "InSlot",
-                      "value": "thatMuch"
-                    },
-                    "ref": {
-                      "type": "InSlot",
-                      "value": "self"
+                "type": "RunEffects",
+                "value": [
+                  {
+                    "type": "PutCounters",
+                    "value": {
+                      "kind": {
+                        "type": "Named",
+                        "value": "depletion"
+                      },
+                      "quantity": {
+                        "type": "InSlot",
+                        "value": "thatMuch"
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "self"
+                      }
                     }
                   }
-                }
-              ]
+                ]
+              }
             }
           }
         }
