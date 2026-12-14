@@ -97,7 +97,8 @@ data Filter keyword
   | -- | CR 201.2: the object's names include this LITERAL one. Membership, as CR
     -- 709.4a states the test -- a split card off the stack and a Room with both
     -- doors unlocked each show two names at once. The printed name, never a
-    -- chosen one, which is HasChosenName below.
+    -- chosen one, which is HasChosenName below. A graveyard card counting as
+    -- this name for its spells' effects matches too (CR 113.6b; Pardic Firecat).
     HasName CardName.CardName
   | -- | CR 206.3: one of the object's names is a name that rule says was
     -- originally printed in this expansion -- City in a Bottle's "with a name

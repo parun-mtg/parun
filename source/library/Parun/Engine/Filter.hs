@@ -157,6 +157,11 @@ data View = MkView
     -- the stack (CR 405.1), and a face-down object, whose CR 708.2a "no name"
     -- an empty set is the honest spelling of.
     names :: Set.Set CardName.CardName,
+    -- | CR 113.6b: the names N for which effects from spells named N
+    -- count the candidate as a card named N while it is in a graveyard
+    -- (Parun.Types.Face.countsAsNamedFor), read off the projection, so a
+    -- layer-6 wipe (Yixlid Jailer) empties it. HasName reads it.
+    countsAsNamedFor :: Set.Set CardName.CardName,
     cardTypes :: Set.Set CardType.CardType,
     supertypes :: Set.Set Supertype.Supertype,
     colors :: Set.Set Color.Color,
@@ -1166,6 +1171,7 @@ nobodyView =
     { -- CR 109.3 gives a name to an OBJECT, and CR 109.1's list of what an
       -- object is has no player in it.
       names = Set.empty,
+      countsAsNamedFor = Set.empty,
       cardTypes = Set.empty,
       supertypes = Set.empty,
       colors = Set.empty,
@@ -2889,8 +2895,17 @@ matches context view predicate = case predicate of
             )
      in maybe False (not . Set.null . Set.intersection produced) (Map.lookup slot (slotColors context))
   -- CR 709.4a's own test, said the way that rule says it: membership, so an
-  -- object showing several names matches on any one of them.
-  Filter.HasName n -> Set.member n (names view)
+  -- object showing several names matches on any one of them. Or, CR 113.6b, a
+  -- graveyard card whose rules text counts it as named n for effects of spells
+  -- named n, when the source is so named (Pardic Firecat). The source's names
+  -- stand in for "spells named n": the pool's two such names belong to instants
+  -- with no ability but their spell ability (Flame Burst, Muscle Burst). The
+  -- zone and source tests are the card's own words, kept though no printed
+  -- board observes either: the Bursts count only graveyards, and nothing else
+  -- asks HasName of their names.
+  Filter.HasName n ->
+    Set.member n (names view)
+      || (zone view == Just Zone.Graveyard && Set.member n (countsAsNamedFor view) && Set.member n (sourceNames context))
   -- All its names together, by It Came from Planet Glurg's ruling of
   -- 2022-10-07 ("six words in its name").
   Filter.NameWordsAtLeast n -> sum (fmap NameWords.wordCount (Set.toList (names view))) >= n
@@ -4544,6 +4559,8 @@ readsSourceValues predicate = case predicate of
     Anchor.Spliced _ -> False
   Filter.HasSubtype _ -> False
   Filter.ProducesColorOf _ -> False
+  -- The source's names matter only to a graveyard candidate (matches'
+  -- countsAsNamedFor), and a wish's candidates are outside the game.
   Filter.HasName _ -> False
   Filter.NameWordsAtLeast _ -> False
   Filter.HasNameOriginallyPrintedIn _ -> False

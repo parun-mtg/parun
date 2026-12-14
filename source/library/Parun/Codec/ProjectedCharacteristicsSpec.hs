@@ -172,6 +172,7 @@ testCharacteristics =
       -- Synthetic for prepare's reason: a Mountain has no colour-defining
       -- ability (CR 604.3).
       PC.definesChosenColor = True,
+      PC.countsAsNamedFor = Set.singleton (CardName.MkCardName (Text.pack "Muscle Burst")),
       -- The recursive field, carrying the all-default record so the nested
       -- object's own defaults are exercised too (CR 707.3).
       PC.flipped = Just minimalCharacteristics
@@ -232,6 +233,7 @@ testCharacteristicsJson =
     <> "\"copyability\":\"CantBeCopied\","
     <> "\"circled\":[\"Blue\",\"Black\"],"
     <> "\"definesChosenColor\":true,"
+    <> "\"countsAsNamedFor\":[\"Muscle Burst\"],"
     <> "\"flipped\":{\"names\":[\"Mountain\"],\"cardTypes\":[\"Land\"]}}"
 
 -- | Every field but the two required ones at its default.
@@ -301,6 +303,7 @@ minimalCharacteristics =
       PC.copyability = Copyability.Copyable,
       PC.circled = Set.empty,
       PC.definesChosenColor = False,
+      PC.countsAsNamedFor = Set.empty,
       PC.flipped = Nothing
     }
 

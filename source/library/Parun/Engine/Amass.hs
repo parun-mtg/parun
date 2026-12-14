@@ -123,6 +123,7 @@ armyToken subtype =
               Face.deckLimit = Nothing,
               Face.commanderDeckRules = Set.empty,
               Face.pregameExile = Nothing,
+              Face.countsAsNamedFor = Set.empty,
               Face.keywords = Map.empty,
               Face.colorIndicator = Set.singleton Color.Black,
               Face.characteristicPT = Nothing,

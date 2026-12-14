@@ -175,6 +175,12 @@ data Face card = MkFace
     -- start the game, where it prints one. A printed field for anteOnly's
     -- reason: its reader (Parun.Legality) checks a deck before any game.
     pregameExile :: Maybe PregameExile.PregameExile,
+    -- | CR 113.6b: each name N for which, while this card is in a
+    -- graveyard, effects from spells named N count it as a card named N
+    -- (Diligent Farmhand). Seeded into
+    -- Parun.Types.ProjectedCharacteristics.countsAsNamedFor, which a layer-6
+    -- wipe empties (Yixlid Jailer), and read by Filter.HasName.
+    countsAsNamedFor :: Set.Set CardName.CardName,
     -- | CR 702, counted. A card can print the same keyword twice -- Apex
     -- Devastator's "Cascade, cascade, cascade, cascade" -- and CR 702.85c makes
     -- each instance trigger separately, so the count is printed text rather than

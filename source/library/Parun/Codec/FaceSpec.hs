@@ -173,6 +173,7 @@ baseFace =
       Face.deckLimit = Nothing,
       Face.commanderDeckRules = Set.empty,
       Face.pregameExile = Nothing,
+      Face.countsAsNamedFor = Set.empty,
       Face.keywords = Map.empty,
       Face.staticAbilities = [],
       Face.spell = minimalModal,
@@ -245,6 +246,7 @@ minimalFace =
       Face.deckLimit = Nothing,
       Face.commanderDeckRules = Set.empty,
       Face.pregameExile = Nothing,
+      Face.countsAsNamedFor = Set.empty,
       Face.keywords = Map.empty,
       Face.colorIndicator = Set.empty,
       Face.characteristicPT = Nothing,
@@ -854,6 +856,11 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
   Spec.it s "a card instructing two colours circled decodes its flag" $ do
     v <- Common.assertJson s " {\"name\":\"Cryptic Spires\",\"typeLine\":{\"types\":[\"Land\"]},\"circlesTwo\":true} "
     Spec.assertEq s (Face.circlesTwo <$> decodeFace v) (Right True)
+  -- CR 113.6b: Pardic Firecat's "count it as a card named Flame Burst", carried
+  -- as the name.
+  Spec.it s "a card counting as a named Burst in a graveyard decodes the name" $ do
+    v <- Common.assertJson s " {\"name\":\"Pardic Firecat\",\"typeLine\":{\"types\":[\"Creature\"]},\"countsAsNamedFor\":[\"Flame Burst\"]} "
+    Spec.assertEq s (Face.countsAsNamedFor <$> decodeFace v) (Right (Set.singleton (CardName.MkCardName (Text.pack "Flame Burst"))))
   -- CR 100.2a: Nazgûl's "A deck can have up to nine cards named Nazgûl.", and
   -- Nothing for a face that prints no such line.
   Spec.it s "MkFace, a deck limit" $ do

@@ -724,6 +724,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
                   PC.lentKeywords = wiped (PC.lentKeywords pc),
                   PC.characteristicPT = if nonMana then Nothing else PC.characteristicPT pc,
                   PC.definesChosenColor = not nonMana && PC.definesChosenColor pc,
+                  PC.countsAsNamedFor = wiped (PC.countsAsNamedFor pc),
                   PC.activatedAbilities = filter (not . loses . ManaAbility.activatedKind) (PC.activatedAbilities pc),
                   PC.replacementEffects = wiped (PC.replacementEffects pc),
                   PC.triggeredAbilities = filter (not . loses . ManaAbility.triggeredKind) (PC.triggeredAbilities pc),
@@ -1329,7 +1330,8 @@ exchangeTextBoxFrom from pc =
       -- CR 207.5: the circled symbols are rules text, so they move with the
       -- box. A regression fence: no test exchanges a Cryptic Spires' text.
       PC.circled = PC.circled from,
-      PC.definesChosenColor = PC.definesChosenColor from
+      PC.definesChosenColor = PC.definesChosenColor from,
+      PC.countsAsNamedFor = PC.countsAsNamedFor from
     }
 
 -- CR 612.6: `from`'s full text over `pc` -- its text box as exchangeTextBoxFrom
@@ -1432,6 +1434,7 @@ setLandSubtypeTo types s pc
           PC.lentKeywords = [],
           PC.characteristicPT = Nothing,
           PC.definesChosenColor = False,
+          PC.countsAsNamedFor = Set.empty,
           PC.activatedAbilities = [],
           PC.replacementEffects = [],
           PC.triggeredAbilities = [],

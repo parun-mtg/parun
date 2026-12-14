@@ -96,6 +96,7 @@ blackCreature :: Filter.View
 blackCreature =
   Filter.MkView
     { Filter.names = Set.empty,
+      Filter.countsAsNamedFor = Set.empty,
       Filter.cardTypes = Set.singleton CardType.Creature,
       Filter.supertypes = Set.empty,
       Filter.colors = Set.singleton Color.Black,
@@ -232,6 +233,7 @@ devoidBigCreature :: Filter.View
 devoidBigCreature =
   Filter.MkView
     { Filter.names = Set.empty,
+      Filter.countsAsNamedFor = Set.empty,
       Filter.cardTypes = Set.singleton CardType.Creature,
       Filter.supertypes = Set.empty,
       Filter.colors = Set.empty,

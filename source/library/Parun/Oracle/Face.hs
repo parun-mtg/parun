@@ -112,6 +112,7 @@ bare n t c i l p x k =
       Face.deckLimit = Nothing,
       Face.commanderDeckRules = Set.empty,
       Face.pregameExile = Nothing,
+      Face.countsAsNamedFor = Set.empty,
       Face.keywords = k,
       Face.colorIndicator = i,
       Face.characteristicPT = Nothing,
