@@ -102,6 +102,7 @@ exist and on an entry the index misses.
 - [Whether a land-subtype setter strips a characteristic-defining ability that applied first](whether-a-land-subtype-setter-strips-a-characteristic-defining-ability-that-applied-first.md)
 - [What a toughness that is loyalty does](what-a-toughness-that-is-loyalty-does.md)
 - [Whether Tainted Pact ends on an empty library](whether-tainted-pact-ends-on-an-empty-library.md)
+- [Whether a commander redirected from the hand was put there](whether-a-commander-redirected-from-the-hand-was-put-there.md)
 - [Whether Shared Fate offers an opponent whose library is empty](whether-shared-fate-offers-an-opponent-whose-library-is-empty.md)
 - [One creature per opponent for Nihiloor](one-creature-per-opponent-for-nihiloor.md)
 - [Whether an attach to the host it is already on can be chosen](whether-an-attach-to-the-host-it-is-already-on-can-be-chosen.md)

@@ -352,6 +352,9 @@ heldByController zone = List.elem zone [Zone.Battlefield, Zone.Stack]
 -- CR 608.2h: the ids a slot's members are read as, under the BoundReading:
 -- each as bound, or each arrival swapped for the id it departed as. Shared by
 -- Scope.OverBound and Filter.HoldsBoundAtLeast's bake.
+-- The swap ignores where a replacement sent the arrival, so a card put
+-- "into your hand" that went elsewhere still counts:
+-- docs/decisions/whether-a-commander-redirected-from-the-hand-was-put-there.md.
 boundRead :: GameState.GameState -> BoundReading.BoundReading -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
 boundRead gs reading bound = case reading of
   BoundReading.AsBound -> bound
