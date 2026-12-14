@@ -1,0 +1,37 @@
+{
+  "description": "Ice Cave: bob casts Goblin Piker, alice declines to pay its mana cost, and the Piker resolves",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Ice Cave", "label": "cave" },
+          { "card": "Mountain", "label": "a-mountain" },
+          { "card": "Island", "label": "a-island" }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Mountain", "label": "b-mountain-1" },
+          { "card": "Mountain", "label": "b-mountain-2" },
+          { "card": "Mountain", "label": "b-mountain-3" },
+          { "card": "Mountain", "label": "b-mountain-4" }
+        ],
+        "hand": [{ "card": "Goblin Piker", "label": "piker" }]
+      }
+    ],
+    "active": "bob",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "Cast": { "object": "$piker", "mana": ["$b-mountain-1", "$b-mountain-2", null] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "ChooseToPay": { "decision": "Declines" } }, "source": "Ice Cave" },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "check": { "Count": { "player": "bob", "zone": "Stack", "card": "Goblin Piker", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "check": { "Count": { "player": "bob", "zone": "Battlefield", "card": "Goblin Piker", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "check": { "Tapped": { "object": "$a-mountain", "tapped": false } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "check": { "Tapped": { "object": "$a-island", "tapped": false } } }
+  ]
+}
