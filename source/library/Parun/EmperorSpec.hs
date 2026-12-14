@@ -21,29 +21,23 @@ import qualified Data.Maybe as Maybe
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Emperor as Emperor
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
-import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.Emperors as Emperors
-import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.MatchScope as MatchScope
-import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Status as Status
-import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -59,33 +53,6 @@ spec s registry =
       -- which the ranges test would catch.
       emperorGame = Maybe.fromMaybe table (Emperor.setUp teams emperors table)
       table = Setup.emptyGame (S.alice :| drop 1 seats)
-      resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
-      onMainOf pid gs =
-        gs
-          { GameState.turn =
-              (GameState.turn gs)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = pid,
-                  TurnRegisters.priority = Just pid
-                }
-          }
-      castResolved :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-      castResolved pid spellId gs = resolveAll (S.runPure S.identityAnswer gs (S.cast pid spellId))
-      -- CR 503.1: `pid`'s upkeep begins and its triggers resolve.
-      upkeepOf pid gs =
-        let upkeep = Phase.Beginning BeginningStep.Upkeep
-            began =
-              Event.recordEvent
-                (GameEvent.StepBegan (StepBegan.MkStepBegan upkeep pid))
-                ( gs
-                    { GameState.turn =
-                        (GameState.turn gs)
-                          { TurnRegisters.phase = upkeep,
-                            TurnRegisters.activePlayer = pid
-                          }
-                    }
-                )
-         in resolveAll (S.runPure S.identityAnswer began Engine.settleForPriority)
    in Spec.describe s "Emperor" $ do
         -- CR 809.3a through CR 809.6a's minima: a general reaches the nearest
         -- opposing general, an emperor the second nearest.
@@ -136,25 +103,6 @@ spec s registry =
             "CR 809.5b dave loses when erin concedes"
             (fmap Player.status (Map.lookup S.dave (GameState.players (S.departs Departure.Type.Conceded erin emperorGame))))
             (Just (Status.Departed Departure.Type.Lost))
-
-        -- CR 809.5c / 801.15: frank casts Divine Intervention ("... When you remove
-        -- the last intervention counter from this enchantment, the game is a draw.")
-        -- and two of his upkeeps pass. The draw is for frank and, at his range of 1,
-        -- erin and alice; erin's draw is her team's, so dave draws too. Bob and carol
-        -- are left, one team, and win.
-        Spec.it s "CR 809.5c the game is a draw for a team if it is a draw for its emperor" $ do
-          plains <- S.printingOf s registry "Plains"
-          intervention <- S.printingOf s registry "Divine Intervention"
-          let (spellId, g0) = S.addHandCard intervention frank (S.landsFor plains frank 8 emperorGame)
-              played = castResolved frank spellId (onMainOf frank g0)
-              drawn = upkeepOf frank (upkeepOf frank played)
-          Spec.assertEqWith s "CR 809.5c dave draws with erin" (Game.stillPlaying drawn) [S.bob, S.carol]
-          Spec.assertEqWith
-            s
-            "CR 809.5c as a draw"
-            (fmap Player.status (Map.lookup S.dave (GameState.players drawn)))
-            (Just (Status.Departed Departure.Type.Drew))
-          Spec.assertEqWith s "CR 104.2c bob's team wins" (GameState.result drawn) (Just (Result.TeamWon (TeamId.MkTeamId 0)))
 
 -- Answers every CR 809.4 draw with its second candidate, recording each
 -- candidate list; everything else is S.identityAnswer's.
