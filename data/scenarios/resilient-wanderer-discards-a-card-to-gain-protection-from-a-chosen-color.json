@@ -1,0 +1,180 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Resilient Wanderer",
+            "label": "rw"
+          }
+        ],
+        "graveyard": [],
+        "hand": [
+          {
+            "card": "Plains",
+            "label": "pl"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island",
+            "label": "alice-l0"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l1"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l2"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l3"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l4"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l5"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l6"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l7"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "m"
+          }
+        ],
+        "graveyard": [],
+        "hand": [
+          {
+            "card": "Shock",
+            "label": "shock"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island",
+            "label": "bob-l0"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l1"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l2"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l3"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l4"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l5"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l6"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l7"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 602.2 / 702.16: Resilient Wanderer's discard cost lends it protection from the color its controller chose",
+  "note": "Bob's Shock, a red spell, can no longer target the Wanderer once Alice chooses Red.",
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseColor",
+          "with": "Red"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "object": "$rw"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Plains",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "bob",
+      "refuse": {
+        "Cast": {
+          "mana": [
+            "$m"
+          ],
+          "object": "$shock",
+          "targets": [
+            "$rw"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

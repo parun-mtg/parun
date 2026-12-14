@@ -1,0 +1,197 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [],
+        "graveyard": [
+          {
+            "card": "Grizzly Bears",
+            "label": "c1"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "c2"
+          },
+          {
+            "card": "Gray Ogre",
+            "label": "c3"
+          },
+          {
+            "card": "Forest",
+            "label": "f"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Piper's Melody",
+            "label": "melody"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island",
+            "label": "alice-l0"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l1"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l2"
+          }
+        ],
+        "manaPool": "G",
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "graveyard": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island",
+            "label": "bob-l0"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l1"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l2"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l3"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l4"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l5"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l6"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l7"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 701.24 / 115.1: Piper's Melody targets any number of creature cards in its controller's graveyard and shuffles them into the library",
+  "note": "Two of three graveyard creature cards are targeted, the Forest cannot be.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$melody",
+          "targets": [
+            "$c1",
+            "$c2"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Grizzly Bears",
+            "Hill Giant",
+            "$alice-l0",
+            "$alice-l1",
+            "$alice-l2"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Grizzly Bears",
+          "count": 0,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Hill Giant",
+          "count": 0,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Gray Ogre",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Forest",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Piper's Melody",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

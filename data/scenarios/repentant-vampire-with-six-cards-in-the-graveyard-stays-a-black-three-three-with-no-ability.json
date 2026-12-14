@@ -1,0 +1,172 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Repentant Vampire",
+            "label": "rv",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Forest",
+            "label": "g0"
+          },
+          {
+            "card": "Swamp",
+            "label": "g1"
+          },
+          {
+            "card": "Plains",
+            "label": "g2"
+          },
+          {
+            "card": "Mountain",
+            "label": "g3"
+          },
+          {
+            "card": "Island",
+            "label": "g4"
+          },
+          {
+            "card": "Forest",
+            "label": "g5"
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island",
+            "label": "alice-l0"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l1"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l2"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l3"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l4"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l5"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l6"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l7"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Walking Corpse",
+            "label": "corpse"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          }
+        ],
+        "graveyard": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island",
+            "label": "bob-l0"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l1"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l2"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l3"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l4"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l5"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l6"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l7"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 604.2: below seven cards in the graveyard Repentant Vampire is a plain black 3/3 flier",
+  "note": "The same board a card short.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Black"
+          ],
+          "object": "$rv",
+          "of": "Colors"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$rv",
+          "power": 3,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

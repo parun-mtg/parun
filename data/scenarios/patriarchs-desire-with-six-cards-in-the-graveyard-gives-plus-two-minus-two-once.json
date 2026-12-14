@@ -1,0 +1,139 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          },
+          {
+            "attached": "giant",
+            "card": "Patriarch's Desire",
+            "label": "pd"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Forest",
+            "label": "g0"
+          },
+          {
+            "card": "Swamp",
+            "label": "g1"
+          },
+          {
+            "card": "Plains",
+            "label": "g2"
+          },
+          {
+            "card": "Mountain",
+            "label": "g3"
+          },
+          {
+            "card": "Island",
+            "label": "g4"
+          },
+          {
+            "card": "Forest",
+            "label": "g5"
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island",
+            "label": "alice-l0"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l1"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l2"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l3"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l4"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l5"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l6"
+          },
+          {
+            "card": "Island",
+            "label": "alice-l7"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "graveyard": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island",
+            "label": "bob-l0"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l1"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l2"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l3"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l4"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l5"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l6"
+          },
+          {
+            "card": "Island",
+            "label": "bob-l7"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 604.2: below threshold Patriarch's Desire gives just +2/-2",
+  "note": "Hill Giant 3/3 is 5/1 with six.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$giant",
+          "power": 5,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
