@@ -256,7 +256,10 @@ amounts context q = case q of
   Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal f) (Quantity.Count c)))
     | f > 1 -> do
         (one, _, ms) <- counting context c
-        [MkAmount (ForEach f one) ms]
+        -- Free: kinds disjoined read "and/or" as a bare count's do
+        -- (Honorable Scout's "2 life for each black and/or red creature").
+        let replaced = Text.Extra.replace (' ' :| "or ") (Text.pack " and/or ") one
+        fmap (\o -> MkAmount (ForEach f o) ms) (ListUtils.nubOrd [one, replaced])
   -- CR 509.1g: the creatures blocking the source, "for each creature blocking
   -- it" (Gang of Elk), or blocking the creature a slot names (Beastmaster's
   -- Magemark).

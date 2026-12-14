@@ -561,7 +561,16 @@ combatRestrictions context attached enchants rs =
       restricted a verb = case a of
         AffectedUnless.MkAffectedUnless affected' Nothing Nothing Nothing -> do
           subject <- ruled context attached enchants affected'
-          [Prose.sentence (Target.wording subject <> Text.pack " " <> verb)]
+          -- Free: one colour of the subject read as a condition (Hobble's
+          -- "Enchanted creature can't block if it's black.").
+          let coloured = case affected' of
+                Affected.Matching (Filter.Type.And fs) | [c] <- Maybe.mapMaybe (\f -> case f of Filter.Type.HasColor c' -> Just c'; _ -> Nothing) fs -> [(c, Affected.Matching (Filter.Type.And (filter (/= Filter.Type.HasColor c) fs)))]
+                _ -> []
+          let conditioned = do
+                (c, rest) <- coloured
+                plain <- ruled context attached enchants rest
+                [Prose.sentence (Target.wording plain <> Text.pack " " <> verb <> Text.pack " if it's " <> Filter.color c)]
+          Prose.sentence (Target.wording subject <> Text.pack " " <> verb) : conditioned
         _ -> []
    in case rs of
         [] -> []
