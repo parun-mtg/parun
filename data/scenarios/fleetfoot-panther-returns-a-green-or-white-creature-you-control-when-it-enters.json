@@ -86,7 +86,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.6a, 701.21: when Fleetfoot Panther enters its controller returns a green or white creature they control, never an off-colour creature or an opponent's",
+  "description": "CR 603.6a: when Fleetfoot Panther enters its controller returns a green or white creature they control, never an off-colour creature or an opponent's",
   "timeline": [
     {
       "do": {

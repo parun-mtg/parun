@@ -86,7 +86,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.6a, 701.21: when Horned Kavu enters its controller returns a red or green creature they control, never an off-colour creature or an opponent's",
+  "description": "CR 603.6a: when Horned Kavu enters its controller returns a red or green creature they control, never an off-colour creature or an opponent's",
   "timeline": [
     {
       "do": {

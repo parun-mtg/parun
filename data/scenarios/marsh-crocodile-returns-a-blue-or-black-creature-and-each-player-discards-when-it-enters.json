@@ -92,7 +92,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.6a, 701.21, 701.9: when Marsh Crocodile enters its controller returns a blue or black creature they control and each player discards a card",
+  "description": "CR 603.6a, 701.9: when Marsh Crocodile enters its controller returns a blue or black creature they control and each player discards a card",
   "timeline": [
     {
       "do": {

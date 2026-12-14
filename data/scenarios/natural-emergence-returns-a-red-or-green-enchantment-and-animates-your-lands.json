@@ -95,7 +95,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.6a, 701.21, 613.1d: when Natural Emergence enters its controller returns a red or green enchantment they control; their lands, not an opponent's, are 2/2 first-strike creatures that stay lands",
+  "description": "CR 603.6a, 613.1d: when Natural Emergence enters its controller returns a red or green enchantment they control; their lands, not an opponent's, are 2/2 first-strike creatures that stay lands",
   "timeline": [
     {
       "do": {
