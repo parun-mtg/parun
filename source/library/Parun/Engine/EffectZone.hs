@@ -395,7 +395,7 @@ zonesFunctionedAgainst itself delayed effect =
         -- and is never "the object it's on", so only the body can answer at all. No
         -- card in the pool writes such a body.
         Effect.ForEach (ForEach.MkForEach _ _ _ body _ _ _) -> foldMap (zonesFunctionedAgainst itself delayed) body
-        Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body) -> foldMap (zonesFunctionedAgainst itself delayed) body
+        Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body _) -> foldMap (zonesFunctionedAgainst itself delayed) body
         Effect.Repeat (Repeat.MkRepeat _ body _ _ ifAgain _) -> foldMap (zonesFunctionedAgainst itself delayed) (body <> ifAgain)
         Effect.RepeatIf (RepeatIf.MkRepeatIf process _ ifHolds _) -> foldMap (zonesFunctionedAgainst itself delayed) (process <> ifHolds)
         Effect.Heal _ -> Set.empty

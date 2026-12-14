@@ -190,6 +190,7 @@ import qualified Parun.Types.Fight as Fight
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.ForEach as ForEach
+import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.ForbidAttack as ForbidAttack
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.FromReference as FromReference
@@ -3557,6 +3558,32 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       s
       "Another Round's Repeat is refused exactly when doctored with Shrouded Lore's pay gate"
       (fmap (\doctor -> fmap (offends . Effect.Repeat . doctor) another) [id, \loop -> loop {Repeat.payGate = Maybe.listToMaybe gates}])
+      [[False], [True]]
+  -- Unprinted: a pay-gated ForEachNumber whose gate reads the loop's number.
+  -- Parun.Engine.Resolve.Effect.numberOffers binds no number while it offers,
+  -- so such a gate would read none. Delaying Shield keeps the sweep from being
+  -- vacuous and, doctored, is the rejecting side.
+  Spec.it s "no pay-gated ForEachNumber's gate reads its number" $ do
+    let gated effect = case effect of
+          Effect.ForEachNumber loop -> Maybe.isJust (ForEachNumber.payGate loop)
+          _ -> False
+        offends effect = case effect of
+          Effect.ForEachNumber loop -> any (Map.member (ForEachNumber.slot loop) . Resolve.payGateSlots) (ForEachNumber.payGate loop)
+          _ -> False
+        numberLoopsOf printing =
+          let loopOf effect = case effect of
+                Effect.ForEachNumber loop -> Just loop
+                _ -> Nothing
+           in concatMap (Maybe.mapMaybe loopOf . CardSpec.cardAuthoredEffects) (Card.Type.faces (Printing.card printing))
+        offenders = fmap fst (filter (any (any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
+    Spec.assertBool s (any (any (any gated . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a pay-gated ForEachNumber"
+    Spec.assertEqWith s "no pay-gated ForEachNumber's gate reads its number" (fmap (S.nameOf . Printing.card) offenders) []
+    shield <- numberLoopsOf <$> S.printingOf s registry "Delaying Shield"
+    let perNumber loop = loop {ForEachNumber.payGate = fmap (\gate -> gate {PayGate.perEach = Just (Quantity.Type.InSlot (ForEachNumber.slot loop))}) (ForEachNumber.payGate loop)}
+    Spec.assertEqWith
+      s
+      "Delaying Shield's ForEachNumber is refused exactly when doctored with a cost per its number"
+      (fmap (\doctor -> fmap (offends . Effect.ForEachNumber . doctor) shield) [id, perNumber])
       [[False], [True]]
   -- Unprinted: a pay-gated Repeat whose chooser is not its payer.
   -- Parun.Engine.Resolve.Arms.Zones.repeatArm lets the gate's payer answer, the

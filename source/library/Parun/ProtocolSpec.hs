@@ -277,7 +277,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "CR 118.9 the budgets spent" (field "spending" spending) (Just (R.Array [R.Null, Reply.encode Reply.object Protocol.namer space]))
     Spec.assertEqWith s "and none where no candidate spends one" (field "spending" choosing) Nothing
 
-  Spec.it s "CR 101.4b / 608.2f a may offers what earlier seats answered, and a loop's offer to pay names its member" $ do
+  Spec.it s "CR 101.4b / 608.2f a may offers what earlier seats answered, and a loop's offer to pay names its member or number" $ do
     let oid = ObjectId.MkObjectId 7
         land = ObjectId.MkObjectId 9
         gs = Setup.emptyGame S.bothPlayers
@@ -289,6 +289,8 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "CR 101.4b earlier answers to a may" (field "earlier" optional) (Just (R.Array [R.Array [player S.alice, decision OptionalDecision.Declines]]))
     Spec.assertEqWith s "CR 608.2f the member a loop's offer is for" (field "member" (paying (PayOffer.ForMember (Recipient.ToObject land)))) (Just (Reply.encode Reply.recipient Protocol.namer (Recipient.ToObject land)))
     Spec.assertEqWith s "and no member for a clause's own offer" (field "member" (paying (PayOffer.AtClause (ModeIndex.MkModeIndex 0) (ClauseIndex.MkClauseIndex 0)))) Nothing
+    Spec.assertEqWith s "CR 608.2c the number a loop over numbers' offer is for" (field "number" (paying (PayOffer.ForNumber 3))) (Just (R.Number 3))
+    Spec.assertEqWith s "and no number for a member's offer" (field "number" (paying (PayOffer.ForMember (Recipient.ToObject land)))) Nothing
 
   Spec.it s "CR 510.1 a combat damage assignment offers each recipient's lethal damage and what is already paid in the answer's vocabulary" $ do
     let o7 = ObjectId.MkObjectId 7

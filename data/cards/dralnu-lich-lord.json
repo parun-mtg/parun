@@ -104,34 +104,34 @@
                 }
               },
               "rewrite": {
-                "type": "PreventAll"
-              },
-              "riders": [
-                {
-                  "type": "Sacrifice",
-                  "value": {
-                    "ref": {
-                      "type": "ChosenPermanents",
-                      "value": {
-                        "count": {
-                          "type": "Exactly",
-                          "value": {
-                            "type": "InSlot",
-                            "value": "thatMuch"
-                          }
-                        },
-                        "filter": {
-                          "type": "HeldBy",
-                          "value": {
-                            "holder": "Controller",
-                            "relation": "You"
+                "type": "RunEffects",
+                "value": [
+                  {
+                    "type": "Sacrifice",
+                    "value": {
+                      "ref": {
+                        "type": "ChosenPermanents",
+                        "value": {
+                          "count": {
+                            "type": "Exactly",
+                            "value": {
+                              "type": "InSlot",
+                              "value": "thatMuch"
+                            }
+                          },
+                          "filter": {
+                            "type": "HeldBy",
+                            "value": {
+                              "holder": "Controller",
+                              "relation": "You"
+                            }
                           }
                         }
                       }
                     }
                   }
-                }
-              ]
+                ]
+              }
             }
           }
         }

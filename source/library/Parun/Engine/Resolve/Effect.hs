@@ -704,8 +704,8 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.MakeForetold payload -> Zones.makeForetold resolving source controller legal payload
   Effect.MakeWarped payload -> Zones.makeWarped resolving source controller legal payload
   Effect.Heal payload -> Zones.healArm resolving source controller legal payload
-  Effect.ForEach payload -> Zones.forEach (settleWith runSubgame) applyEffectWith loopOffers runSubgame resolving source controller legal chosen payload
-  Effect.ForEachNumber payload -> Zones.forEachNumber applyLoopBody runSubgame resolving source controller legal chosen payload
+  Effect.ForEach payload -> Zones.forEach (settleWith runSubgame) applyEffectWith memberOffers runSubgame resolving source controller legal chosen payload
+  Effect.ForEachNumber payload -> Zones.forEachNumber applyLoopBody numberOffers runSubgame resolving source controller legal chosen payload
   Effect.Repeat payload -> Zones.repeatArm applyLoopBody (instructionGatePaid runSubgame resolving source controller legal) runSubgame resolving source controller legal chosen payload
   Effect.RepeatIf payload -> Zones.repeatIf applyLoopBody runSubgame resolving source controller legal chosen payload
   Effect.Discover payload -> Zones.discover applyLoopBody runSubgame resolving source controller legal chosen payload
@@ -2530,11 +2530,27 @@ jointOffer resolving source controller offer legal committed gate team = do
 -- is made, and what the payments bound is folded on first (foldPaid). Proved
 -- by Parun.ResolveSpec's "an offer per member" group, whose Exquisite Blood case
 -- counts the life-loss events.
-loopOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [Recipient.Recipient]
-loopOffers runSubgame resolving source controller slot legal members gate = do
+--
+-- A loop over numbers (CR 608.2c) offers the same way, one offer per number
+-- (numberOffers).
+--
+-- Unprinted: a loop over numbers whose gate reads the loop's number, which no
+-- offer binds; Parun.EffectLintSpec's "no pay-gated ForEachNumber's gate reads
+-- its number" keeps it out of card data.
+memberOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [Recipient.Recipient]
+memberOffers runSubgame resolving source controller slot legal =
+  loopOffers runSubgame resolving source controller PayOffer.ForMember (\member -> Map.insert slot (Set.singleton member) legal)
+
+numberOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Natural.Type.Natural] -> PayGate.PayGate -> Game.Type.Game [Natural.Type.Natural]
+numberOffers runSubgame resolving source controller legal =
+  loopOffers runSubgame resolving source controller PayOffer.ForNumber (const legal)
+
+-- The members whose offers' branch selects anybody, each member's offer made
+-- under the map `legalFor` gives it.
+loopOffers :: (Eq member) => Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> (member -> PayOffer.PayOffer) -> (member -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)) -> [member] -> PayGate.PayGate -> Game.Type.Game [member]
+loopOffers runSubgame resolving source controller offerOf legalFor members gate = do
   gs <- State.get
-  let legalFor member = Map.insert slot (Set.singleton member) legal
-      payersOf member = Common.apnapDecidersOf (PayGate.payer gate) (legalFor member) resolving source controller gs
+  let payersOf member = Common.apnapDecidersOf (PayGate.payer gate) (legalFor member) resolving source controller gs
       order = Game.apnapOrder gs
       offers = do
         payer <- order
@@ -2556,7 +2572,7 @@ loopOffers runSubgame resolving source controller slot legal members gate = do
               Monad.guard (elem p (Game.lifeSharers payer gs))
               pure (Cost.lifePart cost)
             owed = fmap Cost.together (NonEmpty.nonEmpty (fmap snd (agreedBy payer acc) <> teammates))
-        agreed <- Common.payGateAgreed resolving source controller (PayOffer.ForMember member) earlier payer gate slots owed options
+        agreed <- Common.payGateAgreed resolving source controller (offerOf member) earlier payer gate slots owed options
         pure (payer, member, fmap ((,) slots) agreed)
       -- One payer's offers answered again, in place, each against what was
       -- answered before it; later payers' answers stand, CR 734.1 reversing

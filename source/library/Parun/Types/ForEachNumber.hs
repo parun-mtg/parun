@@ -3,6 +3,7 @@
 module Parun.Types.ForEachNumber where
 
 import qualified Data.Sequence as Seq
+import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 
@@ -20,6 +21,14 @@ data ForEachNumber effect = MkForEachNumber
     -- as a Quantity.InSlot.
     slot :: SlotName.SlotName,
     -- | The instructions run once per number, in written order (CR 608.2c).
-    body :: Seq.Seq effect
+    body :: Seq.Seq effect,
+    -- | CR 118.12a's "unless [a player] pays", offered once PER NUMBER, the
+    -- body running for a number only where the gate's branch selects someone --
+    -- Delaying Shield's "for each delay counter removed this way, you lose 1
+    -- life unless you pay {1}{W}". Offered as Parun.Types.ForEach's gate is,
+    -- every offer before the first body runs. Nothing is the ungated loop.
+    -- Proved by the scenario
+    -- delaying-shield-loses-1-life-per-delay-counter-left-unpaid.
+    payGate :: Maybe PayGate.PayGate
   }
   deriving (Eq, Ord, Show)
