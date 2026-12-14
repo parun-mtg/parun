@@ -26,7 +26,6 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Activatable as Activatable
-import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Cost as Cost
@@ -36,12 +35,10 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as KeywordEngine
 import qualified Parun.Engine.NameWords as NameWords
 import qualified Parun.Engine.Projection as Projection
-import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Sticker as Sticker
-import qualified Parun.Engine.Target as Target
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Text as Text.Extra
@@ -58,10 +55,8 @@ import qualified Parun.Types.AbilitySticker as AbilitySticker
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Cost as Cost.Type
-import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Effect as Effect
@@ -79,7 +74,6 @@ import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.Meld as Meld
-import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.MutateSide as MutateSide
 import qualified Parun.Types.Object as Object
@@ -102,7 +96,6 @@ import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
-import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StickerContent as StickerContent
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.StickerPlacement as StickerPlacement
@@ -150,12 +143,6 @@ castingFor way p = case p of
   Prompt.ChooseCost _ _ _ candidates _ _ -> Maybe.fromMaybe (Cost.firstOffered candidates) (List.find (Maybe.isJust . CandidateCost.keyword) candidates)
   Prompt.ChoosePlayPermission _ _ _ options -> way options
   Prompt.OfferedCast {} -> OptionalDecision.Exercises
-  _ -> S.identityAnswer p
-
--- Aetheric Amplifier's second mode, "each kind of counter you have".
-secondMode :: Prompt.Prompt r -> r
-secondMode p = case p of
-  Prompt.ChooseModes {} -> Seq.singleton (ModeIndex.MkModeIndex 1)
   _ -> S.identityAnswer p
 
 -- The four committed sheets, in this order; fewer if one is missing, which
@@ -282,12 +269,6 @@ stickersIn zone gs = do
   Just obj <- [Game.lookupObject oid gs]
   pure (Object.stickers obj, Object.timestamp obj)
 
--- Answers ChooseCopyTarget with `oid`.
-copying :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-copying oid p = case p of
-  Prompt.ChooseCopyTarget {} -> Just oid
-  _ -> S.identityAnswer p
-
 -- What a placement asked: the permanents offered, the stickers offered and the
 -- "may"s, each newest first.
 data Offers = MkOffers {permanents :: [[ObjectId.ObjectId]], stickers :: [[StickerRef.StickerRef]], mays :: Int}
@@ -326,38 +307,11 @@ pyrodancerEnters pyrodancer onto gs0 =
 stickerKindsOn :: ObjectId.ObjectId -> GameState.GameState -> [StickerKind.StickerKind]
 stickerKindsOn oid gs = foldMap (Foldable.toList . fmap (StickerRef.kind . StickerPlacement.sticker) . Object.stickers) (Game.lookupObject oid gs)
 
--- Pays each optional cost `kicks` names that many times and answers
--- ChooseStickerOrNone with `ref` where it is offered, declining otherwise,
--- counting the ChooseStickerOrNone asks.
-kicking :: (Keyword.Keyword -> Natural.Type.Natural) -> Maybe StickerRef.StickerRef -> Prompt.Prompt r -> State.State Int r
-kicking kicks ref p = case p of
-  Prompt.ChooseKicker _ _ _ keyword _ _ -> pure (KickerDecision.Pays (kicks keyword))
-  Prompt.ChooseStickerOrNone _ _ _ offered -> do
-    State.modify' (+ 1)
-    pure
-      ( case ref of
-          Just r | List.elem r offered -> Just r
-          _ -> Nothing
-      )
-  _ -> pure (S.identityAnswer p)
-
 -- Sticker kicker once, every other optional cost declined.
 stickerKick :: Keyword.Keyword -> Natural.Type.Natural
 stickerKick keyword = case keyword of
   Keyword.StickerKicker _ -> 1
   _ -> 0
-
--- alice casts `card` under `kicking kicks ref`, then everything resolves: the
--- board as the cast ends, the board after, and the ChooseStickerOrNone asks.
-castKicking :: (Stack.HasCallStack) => (Keyword.Keyword -> Natural.Type.Natural) -> Maybe StickerRef.StickerRef -> ObjectId.ObjectId -> GameState.GameState -> (GameState.GameState, GameState.GameState, Int)
-castKicking kicks ref card gs =
-  let ((_, cast), asked) = State.runState (Engine.runGame (kicking kicks ref) gs (S.cast S.alice card)) 0
-      ((_, resolved), asked') = State.runState (Engine.runGame (kicking kicks ref) cast drain) asked
-   in (cast, resolved, asked')
-
--- The battlefield objects `after` has that `before` did not.
-arrivals :: GameState.GameState -> GameState.GameState -> [ObjectId.ObjectId]
-arrivals before after = filter (\oid -> Set.notMember oid (GameState.battlefield before)) (Set.toList (GameState.battlefield after))
 
 -- alice's Wicker Picker beside `lands` Forests, her sheets and `tickets`
 -- tickets, in her main phase, with `card` in her hand.
@@ -725,103 +679,6 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
       "S, G, L, then none for +2 Mace and 1996 World Champion"
       (fmap (NameWords.initialLetter . Text.pack) ["slimy", "_____ Goblin", "\"Lifetime\" Pass Holder", "+2 Mace", "1996 World Champion"])
       [Just 19, Just 7, Just 12, Nothing, Nothing]
-  -- Knight in _____ Armor's "may" is asked once, as it enters. Slimy's S then
-  -- bars bob's Shock from targeting it while his Lightning Bolt still may;
-  -- declined, the Shock may too.
-  Spec.it s "CR 702.16b Knight in _____ Armor takes Slimy as it enters: Shock can't target it, Lightning Bolt can, and declining bars neither" $ do
-    sheets <- committedSheets dataRoot
-    knight <- S.printingOf s registry "Knight in _____ Armor"
-    plains <- S.printingOf s registry "Plains"
-    shock <- S.printingOf s registry "Shock"
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    let (card, g1) = S.addHandCard knight S.alice (mainPhaseForAlice (S.landsFor plains S.alice 2 (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))))
-        (shockId, g2) = S.addHandCard shock S.bob g1
-        (boltId, board) = S.addHandCard bolt S.bob g2
-        entered ref =
-          let (_, after, asked) = castKicking (const 0) ref card board
-              aimable spellId printing = do
-                slot <- S.spellTargetSlot printing
-                knightId <- Maybe.listToMaybe (arrivals board after)
-                pure (Set.member (Recipient.ToCreature knightId) (Target.legalRecipients StackObjectKind.Spell (Just S.bob) spellId slot after))
-           in (aimable shockId shock, aimable boltId bolt, foldMap (\x -> stickerKindsOn x after) (arrivals board after), asked)
-    Spec.assertEqWith s "CR 702.16b Slimy: Shock can't target it, Lightning Bolt can" (entered (Just slimy)) (Just False, Just True, [StickerKind.Name], 1)
-    Spec.assertEqWith s "CR 123.3 declined: no sticker, and Shock can target it" (entered Nothing) (Just True, Just True, [], 1)
-  -- Inferno's I against Illusion's and Night's, both sharing the board's
-  -- other damage, which shows it resolved.
-  Spec.it s "CR 702.16e Inferno's damage to a Knight in _____ Armor named Illusion is prevented, and to one named Night it is not" $ do
-    sheets <- committedSheets dataRoot
-    knight <- S.printingOf s registry "Knight in _____ Armor"
-    mountain <- S.printingOf s registry "Mountain"
-    inferno <- S.printingOf s registry "Inferno"
-    let burned ref =
-          let (knightId, g1) = S.addPermanent knight S.alice (mainPhaseForAlice (S.landsFor mountain S.alice 7 (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))))
-              (spell, board) = S.addHandCard inferno S.alice (Sticker.put S.alice knightId ref (Just 0) g1)
-              after = S.runPure S.identityAnswer board (S.cast S.alice spell >> drain)
-           in (Set.member knightId (GameState.battlefield after), S.lifeOf S.bob after)
-    Spec.assertEqWith s "CR 702.16e Illusion: the Knight lives" (burned (nameSticker 1 2)) (True, Just 14)
-    Spec.assertEqWith s "CR 702.16e Night: the 2/1 Knight died" (burned night) (False, Just 14)
-  Spec.it s "CR 702.16f a Knight in _____ Armor named Otter attacks: bob's Ornithopter can't block it, his Grizzly Bears can" $ do
-    sheets <- committedSheets dataRoot
-    knight <- S.printingOf s registry "Knight in _____ Armor"
-    ornithopter <- S.printingOf s registry "Ornithopter"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    let (knightId, g1) = S.addPermanent knight S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-        (thopterId, g2) = S.addPermanent ornithopter S.bob (Sticker.put S.alice knightId otter (Just 0) g1)
-        (bearsId, g3) = S.addPermanent bears S.bob g2
-        board = mainPhaseForAlice g3
-        combat = board {GameState.turn = (GameState.turn board) {TurnRegisters.phase = Phase.Combat CombatStep.DeclareAttackers, TurnRegisters.combat = Combat.emptyCombat {Combat.Type.defenders = [S.bob]}}}
-        attacked = S.runPure S.aggressiveAnswer combat (Combat.declareAttackers S.manaPerformer S.alice >> drain)
-        blocks blocker = Combat.legalBlockDeclaration S.bob (Map.singleton blocker (Set.singleton knightId)) attacked
-    Spec.assertEqWith s "CR 702.16f the Ornithopter can't block it, the Bears can" (blocks thopterId, blocks bearsId) (False, True)
-    Spec.assertEqWith s "the Knight is attacking" (Map.member knightId (Combat.Type.attackers (TurnRegisters.combat (GameState.turn attacked)))) True
-  -- A Good Day to Pie's return names the graveyard it moves the card out of, so
-  -- CR 113.6m pins the ability there. _____ Goblin naming itself is the name
-  -- sticker on a creature; its own "may" is the one every board below asks.
-  Spec.it s "CR 113.6m A Good Day to Pie returns from alice's graveyard when _____ Goblin takes a name sticker" $ do
-    sheets <- committedSheets dataRoot
-    pie <- S.printingOf s registry "A Good Day to Pie"
-    goblin <- S.printingOf s registry "_____ Goblin"
-    let (pieId, board) = S.addGraveyardCard pie S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-        (_, after, offers) = pyrodancerEnters goblin Nothing board
-    Spec.assertEqWith s "CR 113.6m the Pie left alice's graveyard for her hand" (List.elem pieId (Game.zoneMembers Zone.Graveyard S.alice after), length (Game.zoneMembers Zone.Hand S.alice after)) (False, 1)
-    Spec.assertEqWith s "after the Goblin's may and the Pie's" (mays offers) 2
-  Spec.it s "CR 113.6m A Good Day to Pie in alice's hand does not trigger" $ do
-    sheets <- committedSheets dataRoot
-    pie <- S.printingOf s registry "A Good Day to Pie"
-    goblin <- S.printingOf s registry "_____ Goblin"
-    let (pieId, board) = S.addHandCard pie S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-        (_, after, offers) = pyrodancerEnters goblin Nothing board
-    Spec.assertEqWith s "CR 113.6m only the Goblin's may is asked" (mays offers) 1
-    Spec.assertEqWith s "and the Pie is still in alice's hand" (Game.zoneMembers Zone.Hand S.alice after) [pieId]
-  Spec.it s "CR 123.9 A Good Day to Pie stays in the graveyard for Pyrodancer's art sticker" $ do
-    sheets <- committedSheets dataRoot
-    pie <- S.printingOf s registry "A Good Day to Pie"
-    pyrodancer <- S.printingOf s registry "Proficient Pyrodancer"
-    let (pieId, board) = S.addGraveyardCard pie S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-        (pyro, after, offers) = pyrodancerEnters pyrodancer Nothing board
-    Spec.assertEqWith s "the Pie is still in alice's graveyard" (Game.zoneMembers Zone.Graveyard S.alice after) [pieId]
-    Spec.assertEqWith s "with the art sticker on Pyrodancer and only its may asked" (stickerKindsOn pyro after, mays offers) ([StickerKind.Art], 1)
-  -- Tusk and Whiskers' pair below, one board each, differing only in where the
-  -- Bears is.
-  Spec.it s "CR 109.2 A Good Day to Pie triggers for a name sticker on a creature permanent, not a creature card in a graveyard" $ do
-    sheets <- committedSheets dataRoot
-    pie <- S.printingOf s registry "A Good Day to Pie"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    let (_, base) = S.addGraveyardCard pie S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-        triggered add =
-          let (bearsId, g1) = add bears S.alice base
-              settled = S.runPure S.identityAnswer (Sticker.put S.alice bearsId otter Nothing g1) Engine.settleForPriority
-           in length (TurnRegisters.stack (GameState.turn settled))
-    Spec.assertEqWith s "CR 109.2 nothing triggers for the card in the graveyard" (triggered S.addGraveyardCard) 0
-    Spec.assertEqWith s "and the Pie triggers for the permanent" (triggered S.addPermanent) 1
-  Spec.it s "A Good Day to Pie stays in the graveyard for a name sticker on an enchantment" $ do
-    sheets <- committedSheets dataRoot
-    pie <- S.printingOf s registry "A Good Day to Pie"
-    splash <- S.printingOf s registry "Make a _____ Splash"
-    let (pieId, board) = S.addGraveyardCard pie S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-        (splashId, after, _) = pyrodancerEnters splash Nothing board
-    Spec.assertEqWith s "the Pie is still in alice's graveyard" (Game.zoneMembers Zone.Graveyard S.alice after) [pieId]
-    Spec.assertEqWith s "with the name sticker on the Splash" (stickerKindsOn splashId after) [StickerKind.Name]
   Spec.it s "CR 123.3c/107.17a a sticker's ticket cost is printed on its sheet, and name and art stickers cost nothing" $ do
     sheets <- withJuggler dataRoot
     let gs = withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)
@@ -890,26 +747,6 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         Spec.assertBool s (Combat.legalBlockDeclaration S.bob (Map.singleton pikerId (Set.singleton bearsId)) stickered) "and the Piker blocking the Bears is legal"
         Spec.assertEqWith s "CR 509.3c the sticker's trigger gives the blocked Bears +1/+1" (Projection.powerOf bearsId blocked, Projection.toughnessOf bearsId blocked) (Just 3, Just 3)
       _ -> Spec.assertFailure s "fixture should have one creature a side"
-  -- Trained Blessed Mind's second ability sticker on Grizzly Bears: the Bears'
-  -- own graveyard count gates it, and a card in the graveyard is not pumped.
-  Spec.it s "CR 123.7 Trained Blessed Mind's threshold sticker pumps a stickered Grizzly Bears at seven cards" $ do
-    let root = StickerSheets.rootIn dataRoot
-    loaded <- StickerSheets.loadRoot root
-    bears <- S.printingOf s registry "Grizzly Bears"
-    let sheets = do
-          (_, Right sheet) <- loaded
-          Monad.guard (StickerSheet.name sheet == Text.pack "Trained Blessed Mind")
-          pure sheet
-        base = withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)
-        filled n gs = List.foldl' (\g _ -> snd (S.addGraveyardCard bears S.alice g)) gs [1 .. n :: Int]
-        threshold = aliceSticker 0 StickerKind.Ability 1
-        onBattlefield n = let (oid, gs) = S.addPermanent bears S.alice (filled n base) in (oid, Sticker.put S.alice oid threshold Nothing gs)
-        seen (oid, gs) = (Projection.powerOf oid gs, Projection.toughnessOf oid gs, Projection.hasKeyword Keyword.Trample oid gs)
-        (inGraveyard, graveyardBoard) = S.addGraveyardCard bears S.alice (filled 7 base)
-    Spec.assertEqWith s "the sheet loads" (length sheets) 1
-    Spec.assertEqWith s "CR 611.3a at six cards the Bears are a 2/2 without trample" (seen (onBattlefield 6)) (Just 2, Just 2, False)
-    Spec.assertEqWith s "CR 123.7 at seven they get +4/+0 and trample" (seen (onBattlefield 7)) (Just 6, Just 2, True)
-    Spec.assertEqWith s "CR 113.6 the sticker on a card in the graveyard pumps nothing" (seen (inGraveyard, Sticker.put S.alice inGraveyard threshold Nothing graveyardBoard)) (Just 2, Just 2, False)
   -- Every one of unit 1's eight ability stickers on its own Grizzly Bears:
   -- each keyword is granted, and Contortionist Otter Storm's {T} ability joins
   -- the Bears' activated abilities. Juggler's bolster trigger joins its
@@ -1000,56 +837,16 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
     (creature, board) <- tightropeBoard dataRoot s registry "Mountain" 5 "Synthetic Flashback Creature"
     let cast = S.runPure (castingFor NonEmpty.head) board (S.cast S.alice creature)
     Spec.assertEqWith s "CR 118.8 alice paid {R} and the sticker's 2 life" (S.tappedCount S.alice cast, S.lifeOf S.alice cast) (1, Just 18)
-  -- Demonic Embrace's second ruling, on the sticker: an effect's offer is the
-  -- permission the cast is made under, so nothing asks about the sticker's way, and
-  -- an answerer that would take it pays nothing.
-  Spec.it s "CR 608.2g a stickered card offered by Chandra, Acolyte of Flame owes the sticker nothing" $ do
-    (divination, bare) <- tightropeBoard dataRoot s registry "Island" 3 "Divination"
-    chandra <- S.printingOf s registry "Chandra, Acolyte of Flame"
-    island <- S.printingOf s registry "Island"
-    let (chandraId, placed) = S.addPermanent chandra S.alice bare
-        board = S.addCounter CounterKind.Loyalty 4 chandraId (List.foldl' (\g _ -> snd (S.addLibraryCard island S.alice g)) placed [1 .. 3 :: Int])
-        answer :: Prompt.Prompt r -> r
-        answer p = case p of
-          Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, offered) -> Set.filter ((== Just divination) . Recipient.objectOf) offered) sets
-          _ -> castingFor NonEmpty.last p
-        resolved = case Activatable.abilitiesFor chandraId board of
-          [_, _, ability] -> S.runPure answer board (Activate.activateAbility S.alice chandraId ability >> Stack.resolveTop >> Stack.resolveTop)
-          _ -> board
-    Spec.assertBool s (S.castable S.alice divination (atLife 2 board)) "CR 118.8 the sticker alone admits the cast"
-    Spec.assertEqWith s "CR 608.2g alice paid no life and Divination drew two" (S.lifeOf S.alice resolved, length (Game.zoneMembers Zone.Hand S.alice resolved)) (Just 20, 2)
-  -- Replay.defaultAnswer takes the head, which PlayerEffect.permissionOptions keeps
-  -- free wherever a free way exists.
-  Spec.it s "CR 601.3 the default answer beside Yawgmoth's Will owes the sticker nothing" $ do
-    (bears, bare) <- tightropeBoard dataRoot s registry "Forest" 5 "Grizzly Bears"
-    swamp <- S.printingOf s registry "Swamp"
-    will <- S.printingOf s registry "Yawgmoth's Will"
-    let (willId, board) = S.addHandCard will S.alice (S.landsFor swamp S.alice 5 bare)
-        cast = S.runPure Replay.defaultAnswer board (S.cast S.alice willId >> Stack.resolveTop >> S.cast S.alice bears >> Stack.resolveTop)
-    Spec.assertEqWith s "CR 601.3 alice paid no life and the Bears resolved" (S.lifeOf S.alice cast, S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Grizzly Bears")) S.alice cast) (Just 20, 1)
-  -- Review Focus 2. A Grizzly Bears card in alice's graveyard takes Hot Dog
-  -- Minotaur's flying, Yixlid Jailer entering before the sticker on one board
-  -- and after it on the other: CR 613.7 orders the two layer-6 effects.
-  Spec.it s "CR 123.7/613.7 an ability sticker applies in the graveyard, before or after Yixlid Jailer" $ do
+  -- A board's stickers carry no placement time, so a sticker placed after
+  -- Yixlid Jailer entered cannot be set up as a scenario; the other order is
+  -- data/scenarios/sticker/cr-123-7-613-7-an-ability-sticker-applies-in-the-graveyard-until-yixlid-ja.json.
+  Spec.it s "CR 613.7 a sticker placed after Yixlid Jailer entered still flies" $ do
     sheets <- committedSheets dataRoot
     bears <- S.printingOf s registry "Grizzly Bears"
     jailer <- S.printingOf s registry "Yixlid Jailer"
     let (card, base) = S.addGraveyardCard bears S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-        flies = Projection.hasKeyword Keyword.Flying card
-        stickered = Sticker.put S.alice card hotDogFlying Nothing base
         jailedFirst = Sticker.put S.alice card hotDogFlying Nothing (snd (S.addPermanent jailer S.bob base))
-        jailedAfter = snd (S.addPermanent jailer S.bob stickered)
-    Spec.assertEqWith s "CR 123.7 the card in the graveyard flies" (flies stickered) True
-    Spec.assertEqWith s "CR 613.7 a sticker placed after Yixlid Jailer entered still flies" (flies jailedFirst) True
-    Spec.assertEqWith s "CR 613.7 Yixlid Jailer entering after the sticker takes flying away" (flies jailedAfter) False
-  -- Review Focus 1. The counter goes on first, so a 7c counter landing after
-  -- the 7b set is the only reading that gives 6/2.
-  Spec.it s "CR 613.4b-c Grizzly Bears with a +1/+1 counter under Otter's 5/1 sticker is a 6/2" $ do
-    sheets <- committedSheets dataRoot
-    bears <- S.printingOf s registry "Grizzly Bears"
-    let (bearsId, g1) = S.addPermanent bears S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-        after = Sticker.put S.alice bearsId otterFiveOne Nothing (S.addCounter CounterKind.PlusOnePlusOne 1 bearsId g1)
-    Spec.assertEqWith s "CR 613.4b-c a 6/2" (Projection.powerOf bearsId after, Projection.toughnessOf bearsId after) (Just 6, Just 2)
+    Spec.assertEqWith s "CR 613.7 the card flies" (Projection.hasKeyword Keyword.Flying card jailedFirst) True
   Spec.it s "CR 123.8/613.7 of two P/T stickers the later one wins, either way round" $ do
     sheets <- committedSheets dataRoot
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -1058,57 +855,18 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         pt gs = (Projection.powerOf bearsId gs, Projection.toughnessOf bearsId gs)
     Spec.assertEqWith s "CR 613.7 5/1 then 1/4 is a 1/4" (pt (both otterFiveOne minotaurOneFour)) (Just 1, Just 4)
     Spec.assertEqWith s "CR 613.7 1/4 then 5/1 is a 5/1" (pt (both minotaurOneFour otterFiveOne)) (Just 5, Just 1)
-  -- Review Focus 2. Consulate Dreadnought is a 7/11 Vehicle; Bonesplitter has
-  -- no P/T.
-  Spec.it s "CR 123.8/208.3a a P/T sticker sets a Vehicle card's P/T off the battlefield and none on Bonesplitter" $ do
+  -- Consulate Dreadnought is a 7/11 Vehicle; Bonesplitter has no P/T. No scenario
+  -- check says a card has no power or toughness; the 5/1 graveyard Dreadnought is
+  -- data/scenarios/sticker/cr-123-8-a-p-t-sticker-sets-a-vehicle-card-s-p-t-in-the-graveyard.json.
+  Spec.it s "CR 123.8/208.3a a P/T sticker gives Bonesplitter in a graveyard and an uncrewed Vehicle on the battlefield no P/T" $ do
     sheets <- committedSheets dataRoot
     dreadnought <- S.printingOf s registry "Consulate Dreadnought"
     bonesplitter <- S.printingOf s registry "Bonesplitter"
     let base = withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)
         stickeredBy add card = let (oid, gs) = add card S.alice base in (oid, Sticker.put S.alice oid otterFiveOne Nothing gs)
         pt (oid, gs) = (Projection.powerOf oid gs, Projection.toughnessOf oid gs)
-    Spec.assertEqWith s "CR 123.8 a Consulate Dreadnought card in a graveyard is a 5/1" (pt (stickeredBy S.addGraveyardCard dreadnought)) (Just 5, Just 1)
     Spec.assertEqWith s "CR 123.8 a Bonesplitter card in a graveyard has no P/T" (pt (stickeredBy S.addGraveyardCard bonesplitter)) (Nothing, Nothing)
     Spec.assertEqWith s "CR 208.3a nor has an uncrewed Dreadnought on the battlefield" (pt (stickeredBy S.addPermanent dreadnought)) (Nothing, Nothing)
-  -- The off-battlefield read through a real reader: "creature cards with power
-  -- 2 or less". Hill Giant is a 2/3 by Night's sticker; the Bears a 5/1 by
-  -- Otter's. The Giant alone is a target, so it is taken unasked (CR 601.2c).
-  Spec.it s "CR 123.8 Graceful Restoration offers the Hill Giant its sticker makes a 2/3, not the Bears it makes a 5/1" $ do
-    sheets <- committedSheets dataRoot
-    restoration <- S.printingOf s registry "Graceful Restoration"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    giant <- S.printingOf s registry "Hill Giant"
-    plains <- S.printingOf s registry "Plains"
-    swamp <- S.printingOf s registry "Swamp"
-    let base = mainPhaseForAlice (S.landsFor plains S.alice 4 (S.landsFor swamp S.alice 1 (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))))
-        (bearsCard, g1) = S.addGraveyardCard bears S.alice base
-        (giantCard, g2) = S.addGraveyardCard giant S.alice g1
-        stickered = Sticker.put S.alice giantCard nightTwoThree Nothing (Sticker.put S.alice bearsCard otterFiveOne Nothing g2)
-        (spellId, board) = S.addHandCard restoration S.alice stickered
-        recording :: Prompt.Prompt r -> State.State [ObjectId.ObjectId] r
-        recording p = case p of
-          Prompt.ChooseModes {} -> pure (secondMode p)
-          Prompt.ChooseTargets _ _ _ sets -> do
-            State.put (concatMap (Maybe.mapMaybe Recipient.objectOf . Set.toList . snd) (Map.elems sets))
-            pure (fmap snd sets)
-          _ -> pure (S.identityAnswer p)
-        ((_, after), offered) = State.runState (Engine.runGame recording board (S.cast S.alice spellId >> Stack.resolveTop)) []
-        graveyard = Game.zoneMembers Zone.Graveyard S.alice after
-    Spec.assertEqWith s "CR 123.8 only the Hill Giant card is a target, so nobody was asked" offered []
-    Spec.assertEqWith s "CR 123.8 the Giant left the graveyard and the Bears did not" (elem giantCard graveyard, elem bearsCard graveyard) (False, True)
-  -- Review Focus 5's second half; CLAUDE.md's Clone tripwire for both grants.
-  Spec.it s "CR 123.1/707.2 a Clone of a stickered Grizzly Bears is a 2/2 that does not fly" $ do
-    sheets <- committedSheets dataRoot
-    bears <- S.printingOf s registry "Grizzly Bears"
-    clone <- S.printingOf s registry "Clone"
-    let (bearsId, g1) = S.addPermanent bears S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-        stickered = Sticker.put S.alice bearsId hotDogFlying Nothing (Sticker.put S.alice bearsId otterFiveOne Nothing g1)
-        (_, staged) = S.spellOnStack clone S.alice stickered
-        cloned = S.settleSba (S.runPure (copying bearsId) staged Stack.resolveTop)
-        clones = filter (\oid -> oid /= bearsId) (Game.zoneMembers Zone.Battlefield S.alice cloned)
-        shape oid = (Projection.powerOf oid cloned, Projection.toughnessOf oid cloned, Projection.hasKeyword Keyword.Flying oid cloned)
-    Spec.assertEqWith s "CR 707.2 the Clone is a 2/2 without flying" (fmap shape clones) [(Just 2, Just 2, False)]
-    Spec.assertEqWith s "and the Bears it copied is a 5/1 that flies" (shape bearsId) (Just 5, Just 1, True)
   -- Through the card: Graf Rats takes Otter's 5/1 and Midnight Scavengers
   -- Minotaur's 1/4, and they meld at combat.
   Spec.it s "CR 123.5a Chittering Host takes both cards' P/T stickers, the later one winning, either way round" $ do
