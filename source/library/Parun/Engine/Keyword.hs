@@ -5273,6 +5273,24 @@ withBoundQualities related bound shared keyword = case keyword of
     _ -> withShared shared keyword
   _ -> keyword
 
+-- CR 608.2h: the quality withBoundQualities bakes out of a resolution's slot
+-- -- an OfBoundPlayer, or a Shares whose anchor boundColorSlot names -- which
+-- Parun.Engine.Resolve.Slots.slotsOf reports as the grant's read.
+slotBakedQuality :: Keyword.Keyword -> Maybe (Filter.Filter Keyword.Keyword)
+slotBakedQuality keyword = case keyword of
+  Keyword.Protection protection -> case Protection.quality protection of
+    quality@(Filter.OfBoundPlayer _) -> Just quality
+    quality@(Filter.Shares trait anchor) | Maybe.isJust (boundColorSlot trait anchor) -> Just quality
+    _ -> Nothing
+  _ -> Nothing
+
+-- CR 702.16a: the slot whose object's colours a Shares anchor bakes in,
+-- Parun.Engine.Projection.freezeQuantities' `shared` (Opal Titan).
+boundColorSlot :: Trait.Trait -> Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe SlotName.SlotName
+boundColorSlot trait anchor = case (trait, anchor) of
+  (Trait.Color, Anchor.Bound Nothing slot) -> Just slot
+  _ -> Nothing
+
 -- CR 702.16a: a bare Filter.Shares protection quality as the Or of the
 -- qualities `shared` answers its trait and anchor with -- Filter.HasColor of
 -- each colour, Filter.HasCardType of each card type -- and the empty Or,

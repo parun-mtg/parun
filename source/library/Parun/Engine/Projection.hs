@@ -2333,9 +2333,7 @@ freezeQuantities viewOf gs announcedOn source context m =
               bound slot = Filter.soleInSlot Filter.slotPlayers slot context
               acquisition = Game.readingAcquisition announcedOn source gs source
               chosen = Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors acquisition source gs)
-              shared trait anchor = case (trait, anchor) of
-                (Trait.Color, Anchor.Bound Nothing slot) -> Just (fmap Filter.Type.HasColor (Set.toList (Map.findWithDefault Set.empty slot (Filter.slotColors context))))
-                _ -> Nothing
+              shared trait anchor = fmap (\slot -> fmap Filter.Type.HasColor (Set.toList (Map.findWithDefault Set.empty slot (Filter.slotColors context)))) (Keyword.boundColorSlot trait anchor)
            in Just (Modification.GainKeyword (Keyword.withBoundQualities related bound shared (Keyword.withChoices chosen (Game.choiceWithLastKnown Chosen.Colorless acquisition source gs) (Game.choiceWithLastKnown Chosen.Subtype acquisition source gs) (Game.choiceWithLastKnown Chosen.CardType acquisition source gs) (Game.choiceWithLastKnown Chosen.Number acquisition source gs) k)))
         -- Its cost is derived at projection time, not evaluated from a Quantity,
         -- so there is nothing here to freeze.
