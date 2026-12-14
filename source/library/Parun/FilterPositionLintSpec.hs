@@ -4027,6 +4027,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Crown of Vigor", 1), -- Carapace's sacrifice cost, its host the ForEach's ref
         ("Thrull Retainer", 1), -- the same as Carapace
         ("Keldon Mantle", 3), -- Strands of Undeath's regenerate, Armor of Faith's pump, and the pump's keyword sibling
+        ("Crown of Flames", 1), -- Armor of Faith's pump, with +1/+0
         ("Prismatic Ward", 1), -- a CR 614.1 replacement row's own Filter, as Pariah's
         ("Unstable Mutation", 1), -- a trigger putting a counter on it
         ("Takklemaggot", 1), -- Unstable Mutation's wording
