@@ -6172,7 +6172,7 @@ aimingSignature sentences pid oid gs cost =
               borrowed = PlayerEffect.tapForManaGrants effects gs
               (pcs, off) = Projection.projectBoard gs
               watch = Mana.watchOf pcs (Projection.controlGrants gs) gs
-              rewritesOf = Replacement.manaRewrites gs
+              rewritesOf = Replacement.manaRewrites gs (Just pid)
               -- A route announcing an X is read at X = 0 alone: what it claims is
               -- the same at every X.
               supplies =
@@ -8301,7 +8301,7 @@ tapForManaWith perform window inFlight refused activator oid = do
           access option = Mana.routeAccess (Mana.mayTakeRoute (Projection.controllerOf oid gs == Just activator) activator oid gs) borrowed (ManaOption.cost option) (ManaOption.ability option)
           permitted = Maybe.isJust . access
           capacity = window (manaActivationsGiven effects)
-      case filter (\option -> permitted option && not (Mana.inFlightRoute (Set.union inFlight refused) oid (ManaOption.ability option)) && Activations.times (capacity Mana.ForOffer Map.empty controller oid (ManaOption.cost option) (ManaOption.restrictions option) (ManaOption.ability option) gs) > 0) (Mana.manaOptionsOf oid gs) of
+      case filter (\option -> permitted option && not (Mana.inFlightRoute (Set.union inFlight refused) oid (ManaOption.ability option)) && Activations.times (capacity Mana.ForOffer Map.empty controller oid (ManaOption.cost option) (ManaOption.restrictions option) (ManaOption.ability option) gs) > 0) (Mana.manaOptionsOf (Just activator) oid gs) of
         [] -> pure (False, noActivations, [], everyRoute)
         first : rest -> do
           -- CR 106.3 / 608.2d: the activator picks the route and the mana for
@@ -8378,7 +8378,7 @@ tapForManaWith perform window inFlight refused activator oid = do
                   -- its cost paid" keeps that read out of card data.
                   gsPaid <- State.get
                   let paid = if printedX then Map.insert Binding.variableX (Binding.toAmount x) paidSlots else paidSlots
-                      pricedAlike = fmap snd (filter (\(offered, _) -> List.elem offered alike) (Mana.manaRepricingsGiven paid gsPaid Map.empty oid gs))
+                      pricedAlike = fmap snd (filter (\(offered, _) -> List.elem offered alike) (Mana.manaRepricingsGiven (Just activator) paid gsPaid Map.empty oid gs))
                   pricedChosen <- case ListUtils.nubOrdOn ownPart pricedAlike of
                     route : routes -> chooseManaYield controller oid (route :| routes) gsPaid
                     [] -> pure chosen
@@ -8462,7 +8462,7 @@ tapForManaWith perform window inFlight refused activator oid = do
                             let slotted = Map.union paid (fmap Binding.paidRecipients bound1)
                                 shareOf option = maybe Map.empty snd (Maybe.listToMaybe (drop i (ManaOption.steps option)))
                                 ownAt = Map.filterWithKey (\ref _ -> ref == you) . shareOf
-                                candidates = filter (\option -> ManaOption.ability option == ManaOption.ability pricedChosen) (fmap snd (Mana.manaRepricingsGiven slotted gsNow Map.empty oid gsNow))
+                                candidates = filter (\option -> ManaOption.ability option == ManaOption.ability pricedChosen) (fmap snd (Mana.manaRepricingsGiven (Just activator) slotted gsNow Map.empty oid gsNow))
                                 settle picked = (shareOf picked, filter (\option -> ownAt option == ownAt picked) candidates)
                              in case ListUtils.nubOrdOn ownAt candidates of
                                   [] -> pure (offeredShare, pricedShares)
@@ -9609,12 +9609,16 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- CR 106.3 / 106.4: one mana of the type into the payer's pool, its source
   -- the object the cost is on. CR 605.5a: paid while a triggered ability
   -- resolves, which is no mana ability, so the record's cause is Resolution.
-  -- data/scenarios/braid-of-fire is the proof.
-  CostComponent.AddMana manaType -> do
+  -- data/scenarios/braid-of-fire is the proof. CR 614.1a: the ability adding
+  -- it is the payer's, so False Dawn's row retypes it as
+  -- Resolve.Arms.Damage.addMana's does.
+  CostComponent.AddMana printed -> do
     State.modify' $ \g ->
       let here = Projection.project oid g
-          unit = (Mana.lifeForManaUnit manaType) {ManaUnit.tags = Mana.productionTagsGiven here oid g, ManaUnit.producer = Mana.producerOf here oid g}
-          added = ManaAdded.MkManaAdded {ManaAdded.player = pid, ManaAdded.source = oid, ManaAdded.mana = Set.singleton manaType, ManaAdded.cause = ManaAddedCause.Resolution}
+          stamped manaType = (Mana.lifeForManaUnit manaType) {ManaUnit.tags = Mana.productionTagsGiven here oid g, ManaUnit.producer = Mana.producerOf here oid g}
+          retypes = foldMap (\(r, _, _) -> r) (Maybe.listToMaybe (Replacement.manaRewrites g (Just pid) oid False 1))
+          unit = Mana.retypeUnit retypes (stamped printed)
+          added = ManaAdded.MkManaAdded {ManaAdded.player = pid, ManaAdded.source = oid, ManaAdded.mana = Set.singleton (ManaUnit.manaType unit), ManaAdded.cause = ManaAddedCause.Resolution}
        in Event.recordEvent (GameEvent.ManaAdded added) (Mana.addMana pid [unit] g)
     pure bindsNothing
   -- CR 613.1b: the payer chooses among `criterionPool` and gains control of it

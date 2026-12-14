@@ -2691,7 +2691,7 @@ replacementEffectChildren c replacement = case replacement of
   ReplacementEffect.CounteringR (CounteringR.MkCounteringR whose instead) -> fmap ReplacementEffect.CounteringR (CounteringR.MkCounteringR <$> replacementWhose c whose <*> traverse (replacementEffect c) instead)
   ReplacementEffect.PlaneswalkR (PlaneswalkR.MkPlaneswalkR whose cause rewrite) ->
     fmap ReplacementEffect.PlaneswalkR (PlaneswalkR.MkPlaneswalkR <$> replacementWhose c whose <*> pure cause <*> planeswalkRewriteChildren c rewrite)
-  ReplacementEffect.ManaR (ManaR.MkManaR matching produces amount atLeast) -> fmap ReplacementEffect.ManaR (ManaR.MkManaR <$> replacementFilter c matching <*> pure produces <*> pure amount <*> pure atLeast)
+  ReplacementEffect.ManaR (ManaR.MkManaR matching produces amount atLeast producer which) -> fmap ReplacementEffect.ManaR (ManaR.MkManaR <$> replacementFilter c matching <*> pure produces <*> pure amount <*> pure atLeast <*> pure producer <*> pure which)
   ReplacementEffect.PhaseR (PhaseR.MkPhaseR (PhasePattern.MkPhasePattern which whose) rewrite) ->
     fmap ReplacementEffect.PhaseR (PhaseR.MkPhaseR . PhasePattern.MkPhasePattern which <$> replacementWhose c whose <*> phaseRewriteChildren c rewrite)
 

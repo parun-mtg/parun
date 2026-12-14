@@ -619,6 +619,17 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
             ManaUnit.sourceLastExiled = Mana.lastExiledWith (Slots.resolvingAbilityName resolving gs0) (Game.readingAcquisition resolving source gs0 source) source gs0,
             ManaUnit.producer = Mana.producerOf sourceHere source gs0
           }
+      -- CR 614.1a: False Dawn's "spells and abilities you control that would
+      -- add colored mana instead add that much white mana", applied to the
+      -- type each unit is added as. Only ManaProducer.YourSpellOrAbility rows
+      -- reach an untapped production, and Parun.CardSpec keeps them to a type
+      -- and the amount, so an outcome is its retypes alone.
+      --
+      -- Unprinted: two such rows retyping to different types, whose order CR
+      -- 616.1 would ask; False Dawn's white is the one printed, so the first
+      -- outcome stands.
+      retypes = foldMap (\(r, _, _) -> r) (Maybe.listToMaybe (Replacement.manaRewrites gs0 (Just controller) source False (Integer.toNaturalSaturating (toInteger howMany))))
+      final manaType = ManaUnit.manaType (Mana.retypeUnit retypes (unitOf manaType))
       -- CR 605.1b's event, per recipient. Nothing is recorded where the
       -- instruction added no mana: an addition of none is no addition, and CR
       -- 605.1b's clause is about mana that arrived.
@@ -656,8 +667,9 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
     -- of mixed types (Ice Cauldron, Doubling Cube). An empty run is CR
     -- 607.2d's "the chosen color" with nothing chosen, nothing noted or an
     -- empty pool: adding nothing is the honest answer.
-    Mana.Settles run ->
-      let units = concat (replicate howMany (fmap unitOf run))
+    Mana.Settles printed ->
+      let run = fmap final printed
+          units = concat (replicate howMany (fmap unitOf run))
           recipients = Slots.playerRefPlayers legal resolving source controller gs0 ref
        in Monad.unless (null run) $ do
             State.modify' (\gs -> foldr (\pid -> Mana.addMana pid units) gs recipients)
@@ -692,10 +704,11 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
                 pickDistinct runs candidates = case runs of
                   [] -> pure []
                   run : rest -> pickAmong candidates >>= maybe (pure []) (\picked -> (replicate run picked <>) <$> pickDistinct rest (filter (/= picked) candidates))
-            manaTypes <- case spread of
-              ColorSpread.OneColor -> fmap (replicate howMany) pick
-              ColorSpread.AnyCombination -> Monad.replicateM howMany pick
-              ColorSpread.DifferentColors perColor -> pickDistinct (Mana.colorRuns perColor howMany) (NonEmpty.toList offered)
+            manaTypes <-
+              fmap final <$> case spread of
+                ColorSpread.OneColor -> fmap (replicate howMany) pick
+                ColorSpread.AnyCombination -> Monad.replicateM howMany pick
+                ColorSpread.DifferentColors perColor -> pickDistinct (Mana.colorRuns perColor howMany) (NonEmpty.toList offered)
             State.modify' (Mana.addMana pid (fmap unitOf manaTypes))
             recordAdded pid (Set.fromList manaTypes)
             choose manaTypes
@@ -713,7 +726,7 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
               half <- Maybe.fromMaybe (fst first) <$> Game.chooseAmong (\decider who -> Prompt.ChooseHybridHalf decider who resolving symbol) pid (fmap fst (NonEmpty.toList halves))
               pure (maybe (snd first) snd (List.find ((==) half . fst) (NonEmpty.toList halves)))
        in Monad.forM_ recipients $ \pid -> do
-            manaTypes <- concat <$> Monad.replicateM howMany (concat <$> traverse (added pid) symbols)
+            manaTypes <- fmap final . concat <$> Monad.replicateM howMany (concat <$> traverse (added pid) symbols)
             Monad.unless (null manaTypes) $ do
               State.modify' (Mana.addMana pid (fmap unitOf manaTypes))
               recordAdded pid (Set.fromList manaTypes)

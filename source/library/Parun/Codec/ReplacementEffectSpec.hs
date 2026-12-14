@@ -56,7 +56,9 @@ import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LifeLossPattern as LifeLossPattern
 import qualified Parun.Types.LifeLossR as LifeLossR
 import qualified Parun.Types.LifeLossRewrite as LifeLossRewrite
+import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaInstead as ManaInstead
+import qualified Parun.Types.ManaProducer as ManaProducer
 import qualified Parun.Types.ManaR as ManaR
 import qualified Parun.Types.ManaScale as ManaScale
 import qualified Parun.Types.ManaType as ManaType
@@ -295,7 +297,7 @@ spec s =
           Common.assertCodec
             s
             codec
-            (ReplacementEffect.ManaR (ManaR.MkManaR (Filter.HasSubtype Subtype.Plains) (Just (ManaInstead.OfType (ManaType.Colored Color.Red))) ManaScale.Keeps Nothing))
+            (ReplacementEffect.ManaR (ManaR.MkManaR (Filter.HasSubtype Subtype.Plains) (Just (ManaInstead.OfType (ManaType.Colored Color.Red))) ManaScale.Keeps Nothing ManaProducer.TappedForMana ManaFilter.Any))
             " {\"type\":\"ManaR\",\"value\":{\"matching\":{\"type\":\"HasSubtype\",\"value\":\"Plains\"},\"produces\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Red\"}}}} "
         -- CR 701.6a / 614.1a: Guile, its effects left out.
         Spec.it s "CounteringR (Guile)" $

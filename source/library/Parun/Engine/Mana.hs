@@ -115,6 +115,7 @@ import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaAmong as ManaAmong
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaCostOf as ManaCostOf
+import qualified Parun.Types.ManaFilter as ManaFilter.Type
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaOption as ManaOption
 import qualified Parun.Types.ManaProduction as ManaProduction
@@ -729,7 +730,7 @@ plainYield mana = MkYield {yieldMana = mana, yieldDoubling = Map.empty, yieldX =
 -- `watch` is `gs`'s watchOf and `rewritesOf` is Replacement.manaRewrites of it,
 -- handed in so a sweep samples the board and gathers its replacements once
 -- rather than per source.
-manaSuppliesGiven :: Natural.Type.Natural -> Capacity -> Watch -> (ObjectId.ObjectId -> Natural.Type.Natural -> [(Maybe ManaType.ManaType, Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> [Maybe ManaRestriction.ManaRestriction] -> ObjectId.ObjectId -> GameState.GameState -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]
+manaSuppliesGiven :: Natural.Type.Natural -> Capacity -> Watch -> (ObjectId.ObjectId -> Bool -> Natural.Type.Natural -> [([(ManaFilter.Type.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> [Maybe ManaRestriction.ManaRestriction] -> ObjectId.ObjectId -> GameState.GameState -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]
 manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
   let -- Applied HERE and not left to the caller: this is the one reader of a
       -- route's yield on the supply side, so wrapping it once is what makes the
@@ -794,7 +795,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
           (Mana.MkMana [])
           shareOf
           ( Maybe.listToMaybe
-              (fmap snd (filter (\(offered, _) -> offered == option) (manaRepricingsGiven Map.empty (setPool pid pool gs) pcs oid gs)))
+              (fmap snd (filter (\(offered, _) -> offered == option) (manaRepricingsGiven (Just pid) Map.empty (setPool pid pool gs) pcs oid gs)))
           )
       probeUnit manaType =
         ManaUnit.MkManaUnit
@@ -837,7 +838,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
               [(slot, [claim])]
                 | readsSlot option slot && Claim.Type.count claim == 1 && Maybe.isNothing (Claim.Type.selection claim) ->
                     let pricedFor candidate = do
-                          (offered, priced) <- manaRepricingsGiven (Binding.paidObjects slot (Set.singleton (Recipient.ToObject candidate))) gs pcs oid gs
+                          (offered, priced) <- manaRepricingsGiven (Just pid) (Binding.paidObjects slot (Set.singleton (Recipient.ToObject candidate))) gs pcs oid gs
                           Monad.guard (offered == option)
                           pure (shareOf priced)
                         byYield =
@@ -859,7 +860,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                           (x, fixed) <- takeWhile ((> 0) . Activations.times . snd) (fmap (\x -> (x, measuredAt x option)) [1 .. componentCeiling])
                           yield <-
                             ListUtils.nubOrd
-                              (fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (manaRepricingsGiven (Map.singleton Binding.variableX (Binding.toAmount x)) gs pcs oid gs)))
+                              (fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (manaRepricingsGiven (Just pid) (Map.singleton Binding.variableX (Binding.toAmount x)) gs pcs oid gs)))
                           Monad.guard (not (null (unitsOf yield)))
                           pure (activations, plainYield yield, manaCost, fixed)
                       )
@@ -868,7 +869,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                           x <- [0 .. xCeiling]
                           yield <-
                             ListUtils.nubOrd
-                              (fmap (\(_, priced) -> plainYield (shareOf priced)) (filter (\(offered, _) -> offered == option) (manaRepricingsGiven (Map.singleton Binding.variableX (Binding.toAmount x)) gs pcs oid gs)))
+                              (fmap (\(_, priced) -> plainYield (shareOf priced)) (filter (\(offered, _) -> offered == option) (manaRepricingsGiven (Just pid) (Map.singleton Binding.variableX (Binding.toAmount x)) gs pcs oid gs)))
                           pure (activations, yield {yieldX = Just x}, manaCost, activations)
                       )
                   | Just yields <- revealed option -> fmap (\yield -> (activations, plainYield yield, manaCost, activations)) yields
@@ -893,7 +894,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
       revealed option = case pricedEffectSlot (concatMap (Foldable.toList . Clause.effects . fst) (ManaOption.steps option)) of
         Just (slot, filter_) ->
           let candidates = filter (not . Game.beingCast gs) (Slots.handCardsOf (Projection.sourceContext gs (Just pid) oid) gs pid filter_)
-              pricedWith picked = fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (manaRepricingsGiven (bound picked) gs pcs oid (shown picked)))
+              pricedWith picked = fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (manaRepricingsGiven (Just pid) (bound picked) gs pcs oid (shown picked)))
               -- CR 701.20a: a card in a hand counts only once revealed
               -- (Count.arrivedFindable), so the board is priced as the reveal
               -- leaves it.
@@ -978,7 +979,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                     -- Refused by Parun.Codec.CountersFromPermanents.
                     CounterSpread.FromAmongAtMost -> []
         _ -> Nothing
-      pricedRemoving option n = fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (manaRepricingsGiven (Map.singleton Binding.removedCounters (Binding.toAmount n)) gs pcs oid gs))
+      pricedRemoving option n = fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (manaRepricingsGiven (Just pid) (Map.singleton Binding.removedCounters (Binding.toAmount n)) gs pcs oid gs))
       choosable option =
         Map.fromList $
           do
@@ -1252,17 +1253,17 @@ spendTriggerOf reader controller source gs whenSpent = do
 -- is keyed to the ability, so spending one leaves the other, and a player choosing
 -- between them is choosing. What survives here is what
 -- Parun.Engine.Cost.chooseManaYield offers whole.
-manaOptionsOf :: ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
-manaOptionsOf = manaOptionsOfGiven Map.empty
+manaOptionsOf :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
+manaOptionsOf activator oid gs = manaOptionsVisiting Set.empty (Replacement.manaRewrites gs activator) Map.empty oid gs
 
 -- The same options against a pre-projected board (#200).
 manaOptionsOfGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
-manaOptionsOfGiven pcs oid gs = manaOptionsVisiting Set.empty (Replacement.manaRewrites gs) pcs oid gs
+manaOptionsOfGiven pcs oid gs = manaOptionsVisiting Set.empty (Replacement.manaRewrites gs Nothing) pcs oid gs
 
 -- The same options, worked out while the sources in `visited` are being asked
 -- what they could produce (`produced`). `rewritesOf` is
 -- Replacement.manaRewrites of `gs`, which a sweep gathers once.
-manaOptionsVisiting :: Set.Set ObjectId.ObjectId -> (ObjectId.ObjectId -> Natural.Type.Natural -> [(Maybe ManaType.ManaType, Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
+manaOptionsVisiting :: Set.Set ObjectId.ObjectId -> (ObjectId.ObjectId -> Bool -> Natural.Type.Natural -> [([(ManaFilter.Type.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
 manaOptionsVisiting visited rewritesOf pcs oid gs = ListUtils.nubOrd (fmap fst (pricedOptionsVisiting visited rewritesOf Map.empty gs pcs oid gs))
 
 -- CR 601.2h / 608.2h: each option as OFFERED beside the same option priced with
@@ -1278,12 +1279,12 @@ manaOptionsVisiting visited rewritesOf pcs oid gs = ListUtils.nubOrd (fmap fst (
 -- 701.10f read): the payment, not the board it began on, is what left the pool
 -- a doubling adds to, which this scenario proves:
 -- data/scenarios/doubling-cube-doubles-what-its-own-cost-leaves.json.
-manaRepricingsGiven :: Map.Map SlotName.SlotName Binding.Type.Binding -> GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
-manaRepricingsGiven paid poolBoard pcs oid gs = ListUtils.nubOrd (pricedOptionsVisiting Set.empty (Replacement.manaRewrites gs) paid poolBoard pcs oid gs)
+manaRepricingsGiven :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
+manaRepricingsGiven activator paid poolBoard pcs oid gs = ListUtils.nubOrd (pricedOptionsVisiting Set.empty (Replacement.manaRewrites gs activator) paid poolBoard pcs oid gs)
 
 -- Both prices off ONE traversal of the colour choices, so a pair's halves are
 -- the same choice. Unshared: manaOptionsOfGiven forces the offered half alone.
-pricedOptionsVisiting :: Set.Set ObjectId.ObjectId -> (ObjectId.ObjectId -> Natural.Type.Natural -> [(Maybe ManaType.ManaType, Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map SlotName.SlotName Binding.Type.Binding -> GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
+pricedOptionsVisiting :: Set.Set ObjectId.ObjectId -> (ObjectId.ObjectId -> Bool -> Natural.Type.Natural -> [([(ManaFilter.Type.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map SlotName.SlotName Binding.Type.Binding -> GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
 pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
   let -- The source's projection, read by its routes and stamped on every unit.
       here = sourceProjection pcs oid gs
@@ -1401,38 +1402,39 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
                       pure (i, addition)
                   )
               )
-      -- CR 106.12b: a route tapping the permanent (CR 106.12) produces what
-      -- each outcome of the ManaR rows applying to it makes of it: retyped,
-      -- resized and then multiplied, each where the outcome says, one option
-      -- per outcome (Replacement.manaRewrites). Read here, so CR 106.7's
-      -- "could produce", the offer and the payment all see it. Each half is
-      -- asked at its own amount, which a row's `atLeast` reads; halves whose
-      -- outcomes differ stand beside each other as additionRuns' do.
+      -- CR 106.12b / 614.1a: a route produces what each outcome of the ManaR
+      -- rows applying to it makes of it: retyped, resized and then multiplied,
+      -- each where the outcome says, one option per outcome
+      -- (Replacement.manaRewrites). Read here, so CR 106.7's "could produce",
+      -- the offer and the payment all see it. Each half is asked at its own
+      -- amount, which a row's `atLeast` reads; halves whose outcomes differ
+      -- stand beside each other as additionRuns' do.
       --
       -- The {T} gate is CR 106.12's definition of tapping for mana: Mana
-      -- Reflection does not double a route without {T}.
+      -- Reflection does not double a route without {T}, and False Dawn's row
+      -- watches every route (ManaProducer.YourSpellOrAbility).
       --
       -- CR 305.6's intrinsic clause is minted again for the new type, so a
       -- Tundra's {W} route and {U} route retyped alike are one option and not
       -- two the player could not tell apart.
-      rewritesAt option = ListUtils.nubOrd (rewritesOf oid (Natural.length (yieldUnits option)))
-      outcomesOf rewrites option = if null rewrites then [option] else fmap (\(manaType, amount, factor) -> multiplied factor (maybe id resized amount (maybe id retype manaType option))) rewrites
+      rewritesAt tapped option = ListUtils.nubOrd (rewritesOf oid tapped (Natural.length (yieldUnits option)))
+      outcomesOf rewrites option = if null rewrites then [option] else fmap (\(retypes, amount, factor) -> multiplied factor (maybe id resized amount (retype retypes option))) rewrites
       retyped cost (offered, priced) =
-        let offeredRewrites = rewritesAt offered
-            pricedRewrites = rewritesAt priced
-         in if notElem CostComponent.TapThis (Cost.components cost)
-              then [(offered, priced)]
-              else
-                if offeredRewrites == pricedRewrites
-                  then zip (outcomesOf offeredRewrites offered) (outcomesOf pricedRewrites priced)
-                  else do
-                    o <- outcomesOf offeredRewrites offered
-                    p <- outcomesOf pricedRewrites priced
-                    pure (o, p)
-      retype manaType option =
-        let retypeMana = Mana.MkMana . fmap (\unit -> unit {ManaUnit.manaType = manaType}) . unitsOf
-            reclause clause = maybe (Mint.intrinsicManaClause manaType) (const clause) (ManaOption.ability option)
-         in option {ManaOption.yield = fmap retypeMana (ManaOption.yield option), ManaOption.steps = fmap (Bifunctor.bimap reclause (fmap retypeMana)) (ManaOption.steps option)}
+        let tapped = elem CostComponent.TapThis (Cost.components cost)
+            offeredRewrites = rewritesAt tapped offered
+            pricedRewrites = rewritesAt tapped priced
+         in if offeredRewrites == pricedRewrites
+              then zip (outcomesOf offeredRewrites offered) (outcomesOf pricedRewrites priced)
+              else do
+                o <- outcomesOf offeredRewrites offered
+                p <- outcomesOf pricedRewrites priced
+                pure (o, p)
+      retype retypes option =
+        let retypeMana = Mana.MkMana . fmap (retypeUnit retypes) . unitsOf
+            reclause clause = case (ManaOption.ability option, ListUtils.nubOrd (fmap ManaUnit.manaType (concatMap (unitsOf . retypeMana) (Map.elems (ManaOption.yield option))))) of
+              (Nothing, [manaType]) -> Mint.intrinsicManaClause manaType
+              _ -> clause
+         in if null retypes then option else option {ManaOption.yield = fmap retypeMana (ManaOption.yield option), ManaOption.steps = fmap (Bifunctor.bimap reclause (fmap retypeMana)) (ManaOption.steps option)}
       -- CR 106.5: an addition of an undefined type -- CR 607.2d's chosen colour
       -- with none chosen -- adds no mana, and the activation is still one the
       -- player may make. Resolve.Effect's AddMana arm answers the same. A
@@ -1483,6 +1485,11 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
 -- recipientsOf's question, and only the payment and the supply model ask it.
 yieldUnits :: ManaOption.ManaOption -> [ManaUnit.ManaUnit]
 yieldUnits option = concatMap unitsOf (Map.elems (ManaOption.yield option))
+
+-- CR 614.1a: a unit under a ManaR outcome's retypes, applied in order, each
+-- rewriting it where its ManaFilter admits it as it stands by then.
+retypeUnit :: [(ManaFilter.Type.ManaFilter, ManaType.ManaType)] -> ManaUnit.ManaUnit -> ManaUnit.ManaUnit
+retypeUnit retypes unit = List.foldl' (\u (which, manaType) -> if ManaFilter.matches which u then u {ManaUnit.manaType = manaType} else u) unit retypes
 
 -- CR 106.12b's "instead of any other ... amount": the option's units, in
 -- clause order, cut or extended to `n`, its yield rebuilt from its steps. An
@@ -1748,7 +1755,7 @@ manaTypesOf = manaTypesVisiting Set.empty
 -- The same question asked while the sources in `visited` are being asked it
 -- (`produced`).
 manaTypesVisiting :: Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> [ManaType.ManaType]
-manaTypesVisiting visited oid gs = ListUtils.nubOrd (concatMap (typesOf . Mana.MkMana . yieldUnits) (manaOptionsVisiting visited (Replacement.manaRewrites gs) Map.empty oid gs))
+manaTypesVisiting visited oid gs = ListUtils.nubOrd (concatMap (typesOf . Mana.MkMana . yieldUnits) (manaOptionsVisiting visited (Replacement.manaRewrites gs Nothing) Map.empty oid gs))
 
 setPool :: PlayerId.PlayerId -> Mana.Mana -> GameState.GameState -> GameState.GameState
 setPool pid pool gs = gs {GameState.manaPool = Map.insert pid pool (GameState.manaPool gs)}
@@ -4153,7 +4160,7 @@ data Sources = MkSources
     -- What every supply's triggeredYields reads of the board, taken once.
     sourceWatch :: Watch,
     -- Replacement.manaRewrites of the board, its replacements gathered once.
-    sourceRewrites :: ObjectId.ObjectId -> Natural.Type.Natural -> [(Maybe ManaType.ManaType, Maybe Natural.Type.Natural, Natural.Type.Natural)],
+    sourceRewrites :: ObjectId.ObjectId -> Bool -> Natural.Type.Natural -> [([(ManaFilter.Type.ManaFilter, ManaType.ManaType)], Maybe Natural.Type.Natural, Natural.Type.Natural)],
     -- Each of `sourceIds`' supplies at X = 0, in the same order.
     sourceSupplies :: [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]],
     sourceBorrowed :: ObjectId.ObjectId -> [Maybe ManaRestriction.ManaRestriction],
@@ -4183,7 +4190,7 @@ supplySourcesGiven capacity grants pcs off pid gs =
       ids = manaSourcesGiven Set.empty (supplyCapacity capacity) grants pcs off effects pid gs
       borrowed = PlayerEffect.tapForManaGrants effects gs
       watch = watchOf pcs grants gs
-      rewritesOf = Replacement.manaRewrites gs
+      rewritesOf = Replacement.manaRewrites gs (Just pid)
       supplies = fmap (\oid -> manaSuppliesGiven 0 capacity watch rewritesOf pcs pid (borrowed oid) oid gs) ids
       rows = PlayerEffect.spendManaAsThoughRows pid gs
       clauses = PlayerEffect.spendManaAsThoughEvery rows

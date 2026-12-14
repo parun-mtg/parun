@@ -4,8 +4,8 @@ module Parun.Types.ManaScale where
 
 import qualified Numeric.Natural as Natural
 
--- | CR 106.12b: the amount a ManaR row makes a permanent tapped for mana
--- produce instead.
+-- | CR 106.12b / 614.1a: the amount a ManaR row makes the production it
+-- watches produce instead.
 data ManaScale
   = -- | The amount it would produce (Naked Singularity).
     Keeps
