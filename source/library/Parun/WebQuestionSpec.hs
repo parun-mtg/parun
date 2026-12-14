@@ -60,6 +60,7 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Scenario.Load as Load
 import qualified Parun.Scenario.PromptOffer as PromptOffer
+import qualified Parun.Slug as Slug
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Action as Action
@@ -1830,7 +1831,8 @@ asking kind offer = (requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAc
 -- The first case never enumerates the card pool (CR 108.1's reference, which
 -- CR 612.7's names and a random card read): a scenario that would gives way
 -- to its kind's next shortest, and a kind all of whose scenarios would is
--- left to the second case, which pays the pool's parse in its own budget.
+-- left to the second case, which replays it over the pool of the cards it
+-- names ('namedPool'), so neither case's budget pays the whole pool's parse.
 corpusSpec :: (Stack.HasCallStack, Monad n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
 corpusSpec dataRoot s registry = Spec.describe s "WebQuestion" $ do
   let root = Load.rootIn dataRoot
@@ -1854,7 +1856,8 @@ corpusSpec dataRoot s registry = Spec.describe s "WebQuestion" $ do
     found <- Monad.forM poolOnlyKinds $ \kind -> case Map.findWithDefault [] kind byLength of
       [] -> pure [(kind, "", Text.pack "no scenario answers it")]
       path : _ -> do
-        stops <- stopsAbout registry kind path
+        narrowed <- namedPool (Registry.rootIn dataRoot) registry path
+        stops <- stopsAbout narrowed kind path
         let asked = do
               Right (Stop.MkBefore _ _ question) <- stops
               Just request <- [Protocol.requestFor question]
@@ -1867,6 +1870,22 @@ corpusSpec dataRoot s registry = Spec.describe s "WebQuestion" $ do
 -- Maelstrom Archangel Avatar's random creature card (CR 108.1).
 poolOnlyKinds :: [Text.Text]
 poolOnlyKinds = [Text.pack "OfferedTokenCopy"]
+
+-- | The registry enumerating as the pool only the cards whose file names a
+-- scenario's strings slug to, its lookups the registry's own.
+namedPool :: FilePath -> Registry.Registry IO -> FilePath -> IO (Registry.Registry IO)
+namedPool cardRoot registry path = do
+  bytes <- ByteString.readFile path
+  let texts value = case value of
+        R.Text text -> [text]
+        R.Array values -> concatMap texts values
+        R.Object fields -> concatMap (texts . snd) fields
+        _ -> []
+      named = Set.fromList (fmap Slug.fromText (either (const []) texts (Common.parse (Encoding.decodeUtf8Lenient bytes) >>= Codec.Reply.fromValue)))
+  files <- filter (\file -> Set.member (Registry.stemOf file) named) <$> Registry.listRoot cardRoot
+  loaded <- traverse (\file -> (,) file . Registry.parseCard <$> ByteString.readFile file) files
+  let small = Registry.registryOver cardRoot loaded
+  pure registry {Registry.cards = Registry.cards small, Registry.characteristics = Registry.characteristics small}
 
 -- | The scenarios answering each kind of question, shortest first.
 scenariosByKind :: FilePath -> IO (Map.Map Text.Text [FilePath])
