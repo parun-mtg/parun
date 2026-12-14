@@ -7875,7 +7875,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (offending doctored) "the lint itself catches a mana ability costing {C}"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace offending . Printing.card) ps)) []
   -- Unprinted: a ManaProducer.YourSpellOrAbility row resizing, scaling,
-  -- offering a color choice or keyed to an amount. Resolve.Arms.Damage.addMana
+  -- offering a color choice or keyed to an amount. Replacement.resolutionUnit
   -- applies such a row's retypes alone; False Dawn retypes to white and keeps
   -- the amount.
   Spec.it s "CR 614.1a no card writes a spell-or-ability mana replacement beyond a retype" $ do

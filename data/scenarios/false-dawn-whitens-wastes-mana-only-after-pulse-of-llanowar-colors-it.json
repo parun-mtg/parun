@@ -1,0 +1,20 @@
+{
+  "description": "CR 616.1 / 616.1f: under False Dawn and Pulse of Llanowar, alice's Wastes adds {W} and nothing else: False Dawn watches colored mana, so it applies only after Pulse of Llanowar's chosen color",
+  "note": "The pool pays for False Dawn, so no land is tapped before it resolves. Applied first, False Dawn would change nothing and leave Pulse of Llanowar's chosen color.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "manaPool": "WC", "battlefield": [{"card": "Pulse of Llanowar"}, {"card": "Wastes", "label": "wastes"}], "hand": [{"card": "False Dawn", "label": "dawn"}], "library": [{"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$dawn", "mana": [null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Take": {"action": "ActivateManaAbility $wastes"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "alice", "is": [{"manaType": {"type": "Colored", "value": "White"}, "tags": [{"Supertype": "Basic"}, {"CardType": "Land"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Asked", "is": [["alice", "ChooseExtraManaSource"]]}}}
+  ]
+}

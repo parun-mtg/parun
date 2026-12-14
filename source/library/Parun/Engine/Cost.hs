@@ -9645,8 +9645,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
     State.modify' $ \g ->
       let here = Projection.project oid g
           stamped manaType = (Mana.lifeForManaUnit manaType) {ManaUnit.tags = Mana.productionTagsGiven here oid g, ManaUnit.producer = Mana.producerOf here oid g}
-          retypes = foldMap (\(r, _, _) -> r) (Maybe.listToMaybe (Replacement.manaRewrites g (Just pid) oid False 1))
-          unit = Mana.retypeUnit retypes (stamped printed)
+          unit = Replacement.resolutionUnit g pid oid (stamped printed)
           added = ManaAdded.MkManaAdded {ManaAdded.player = pid, ManaAdded.source = oid, ManaAdded.mana = Set.singleton (ManaUnit.manaType unit), ManaAdded.cause = ManaAddedCause.Resolution}
        in Event.recordEvent (GameEvent.ManaAdded added) (Mana.addMana pid [unit] g)
     pure bindsNothing

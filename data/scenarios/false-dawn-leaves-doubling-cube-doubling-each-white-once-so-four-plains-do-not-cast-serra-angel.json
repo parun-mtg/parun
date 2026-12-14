@@ -1,0 +1,18 @@
+{
+  "description": "CR 701.10f / 614.1a: under False Dawn, four Plains and Doubling Cube make at most {W}{W} past the Cube's {3}, so Serra Angel is not offered",
+  "note": "The pool pays for False Dawn. The Cube's double of each type in the pool is white under False Dawn, but one white unit still adds only one.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "manaPool": "WC", "battlefield": [{"card": "Plains"}, {"card": "Plains"}, {"card": "Plains"}, {"card": "Plains"}, {"card": "Doubling Cube"}], "hand": [{"card": "False Dawn", "label": "dawn"}, {"card": "Serra Angel", "label": "angel"}], "library": [{"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$dawn", "mana": [null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Offered", "player": "alice", "is": ["Pass", "PlayLand Island#4", "ActivateManaAbility Plains", "ActivateManaAbility Plains#2", "ActivateManaAbility Plains#3", "ActivateManaAbility Plains#4", "ActivateManaAbility Doubling Cube"]}}}
+  ]
+}
