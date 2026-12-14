@@ -5127,7 +5127,9 @@ mintedRemovalRestrictionsFor keyword =
 -- CR 702.16a's "protection from each color among permanents you control"
 -- likewise (Empty-Shrine Kannushi): `shared` answers a Filter.Shares anchor
 -- with the values it reads in the granter's frame (withShared), since unbaked
--- the quality's "you" is the OTHER object's controller. CR 607.2a's "each of
+-- the quality's "you" is the OTHER object's controller, and Earnest
+-- Fellowship's "each of its colors", the receiver's, which the host's frame
+-- does not aim a quality at. CR 607.2a's "each of
 -- the exiled card's card types" likewise (Mirror Golem), whose pile only the
 -- granter's frame holds.
 grantedBy :: ObjectId.ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> (Trait.Trait -> Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe [Filter.Filter Keyword.Keyword]) -> Keyword.Keyword -> Keyword.Keyword

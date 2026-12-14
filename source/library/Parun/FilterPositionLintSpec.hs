@@ -1800,7 +1800,7 @@ pooledAtom atom = case atom of
 --
 -- A sixth admits one pooled atom alone: a static ability's granted bare
 -- protection quality, Color at AnyObject's Permanents including the candidate
--- (grantedPooled, Empty-Shrine Kannushi), which
+-- (grantedShared, Empty-Shrine Kannushi), which
 -- Parun.Engine.Keyword.grantedBy bakes in the granter's frame.
 --
 -- A seventh: a printed triggered ability's AddMana count (Sasaya's Essence,
@@ -1815,25 +1815,28 @@ framedNameCounts card =
         sum (fmap (framedNameAtoms . atomJson) (discardCostCriteria (CardSpec.surveyedFace card) <> choiceCriteria (CardSpec.surveyedFace card) <> triggeredManaCounts (CardSpec.surveyedFace card)))
           + sum (fmap (pooledAtoms . atomJson) (castTriggerCriteria (CardSpec.surveyedFace card) <> offerRestrictionCriteria (CardSpec.surveyedFace card)))
           + sum (fmap (\(_, f) -> permanentPoolAtoms (atomJson f)) (filter ((== CardSpec.AffectedSetFramed) . fst) (CardSpec.surveyedFilters card)))
-          + sum (fmap (pooledAtoms . atomJson) (grantedPooled (CardSpec.surveyedFace card)))
+          + sum (fmap (pooledAtoms . atomJson) (grantedShared (CardSpec.surveyedFace card)))
    in (total True + inside, total False - inside)
 
 -- CR 702.16a's "protection from each color among permanents you control"
 -- granted by a STATIC ability, a bare Shares Color quality at AnyObject's
 -- Permanents including the candidate, and CR 607.2a's "each of the exiled
 -- card's card types" (Mirror Golem), a bare Shares CardType quality at
--- AnyObject's ExiledCards including the candidate: the keyword positions those
--- pools are answered at, since Parun.Engine.Projection bakes them in through
--- Parun.Engine.Keyword.grantedBy. A printed keyword, a resolution's grant, or
--- the atom buried in a quality stays an offence.
-grantedPooled :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
-grantedPooled card = do
+-- AnyObject's ExiledCards including the candidate, and CR 702.16a's "each of
+-- its colors" (Earnest Fellowship), a bare Shares Color quality at Evaluated,
+-- the receiver: the keyword positions those anchors are answered at, since
+-- Parun.Engine.Projection bakes them in through Parun.Engine.Keyword.grantedBy.
+-- A printed keyword, a resolution's grant, or the atom buried in a quality
+-- stays an offence.
+grantedShared :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
+grantedShared card = do
   ability <- Face.staticAbilities card
   Modification.GainKeyword (Keyword.Protection protection) <- NonEmpty.toList (StaticAbility.modifications ability)
   let quality = Protection.quality protection
   case quality of
     Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate _) -> pure quality
     Filter.Type.Shares (Trait.CardType _) (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.ExiledCards SelfInclusion.IncludesCandidate _) -> pure quality
+    Filter.Type.Shares Trait.Color Anchor.Evaluated -> pure quality
     _ -> []
 
 -- The pooled atoms at AnyObject's Permanents alone, in an encoding: the ones
@@ -2234,14 +2237,14 @@ sourceFramedPool pool = case pool of
   AnchorPool.BoundAt _ -> False
 
 -- How many source-framed-pool atoms this card asks where `sourceFramed` admits
--- them, a static grant's protection quality grantedPooled admits among them,
+-- them, a static grant's protection quality grantedShared admits among them,
 -- and how many elsewhere.
 sourcePoolAnchorCounts :: CardSpec.Surveyed -> (Int, Int)
 sourcePoolAnchorCounts card =
   let atoms framing =
         sum
           (fmap (\(_, f) -> sourcePoolAnchorAtoms (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
-      granted = sum (fmap (sourcePoolAnchorAtoms . atomJson) (grantedPooled (CardSpec.surveyedFace card)))
+      granted = sum (fmap (sourcePoolAnchorAtoms . atomJson) (grantedShared (CardSpec.surveyedFace card)))
    in (atoms sourceFramed + granted, atoms (not . sourceFramed) - granted)
 
 -- The atom asked outside `sourceFramed`, or the traversal and the codec
@@ -2292,12 +2295,13 @@ unreadAnchorCounts value =
       count wanted = decodedAtoms "Shares" wanted value + decodedAtoms "IsAttachedTo" wanted value + decodedAtoms "IsPairedWith" wanted value
    in (count unread, count (const True))
 
--- How many of those atoms this card carries in a Count's filter, and how many
--- its encoding carries in all.
+-- How many of those atoms this card carries in a Count's filter, a damage
+-- tally's or a static protection grant's quality grantedShared admits, and how
+-- many its encoding carries in all.
 evaluatedCounts :: CardSpec.Surveyed -> (Int, Int)
 evaluatedCounts card =
   let encoded = CardSpec.surveyedEncoding card
-   in ( sum (fmap (evaluatedAtoms . atomJson . Count.Type.filter) (CardSpec.cardCounts (CardSpec.surveyedFace card))) + damageSourceAtoms encoded,
+   in ( sum (fmap (evaluatedAtoms . atomJson . Count.Type.filter) (CardSpec.cardCounts (CardSpec.surveyedFace card))) + damageSourceAtoms encoded + grantedEvaluated card,
         evaluatedAtoms encoded
       )
 
@@ -2337,14 +2341,35 @@ damageSourceAtoms value = case value of
 
 -- Filter.Context.evaluated and evaluatedView are filled by
 -- Parun.Engine.Quantity's Count and DamageDealtThisTurn arms and by nothing
--- else, so the atoms anywhere but a Count's filter or a damage tally's source
--- filter are a silent False. An atom the codec finds and
--- cardCounts does not is the offence -- misplaced, or in a blind spot of that
--- traversal.
+-- else, so the atoms anywhere but a Count's filter, a damage tally's source
+-- filter or the grant Parun.Engine.Projection bakes are a silent False. An atom
+-- the codec finds and those do not is the offence -- misplaced, or in a blind
+-- spot of a traversal.
 evaluatedOffends :: CardSpec.Surveyed -> Bool
 evaluatedOffends card =
   let (inCounts, total) = evaluatedCounts card
    in inCounts /= total
+
+-- The evaluated-object atoms in the static protection grants' qualities
+-- grantedShared admits.
+grantedEvaluated :: CardSpec.Surveyed -> Int
+grantedEvaluated = sum . fmap (evaluatedAtoms . atomJson) . grantedShared . CardSpec.surveyedFace
+
+-- The anchored atoms Parun.Engine.Filter has no reading for outside the static
+-- protection grants' qualities grantedShared admits, which
+-- Parun.Engine.Projection bakes before any filter reads them.
+unreadAnchorOffends :: CardSpec.Surveyed -> Bool
+unreadAnchorOffends card =
+  fst (unreadAnchorCounts (CardSpec.surveyedEncoding card)) /= sum (fmap (fst . unreadAnchorCounts . atomJson) (grantedShared (CardSpec.surveyedFace card)))
+
+-- Earnest Fellowship with its granted quality printed as its own keyword
+-- instead, read in the OTHER object's frame.
+printedFellowship :: Printing.Printing -> Face.Face Card.Type.Card
+printedFellowship fellowship =
+  (S.combinedFace fellowship)
+    { Face.staticAbilities = [],
+      Face.keywords = Map.singleton (Keyword.Protection (Protection.MkProtection (Filter.Type.Shares Trait.Color Anchor.Evaluated) Nothing)) 1
+    }
 
 -- The CR 115.10a bound-object tag, spelled once.
 isBoundTag :: Text.Text
@@ -3784,7 +3809,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 406.1's exiled pool and CR 401.2's library tops are answerable only
   -- where Filter.Context.exiledViews and libraryTopViews are filled, which
   -- Parun.Engine.SourceContext.framedWith fills: the positions `sourceFramed`
-  -- admits, and a static grant's protection quality, which grantedPooled admits.
+  -- admits, and a static grant's protection quality, which grantedShared admits.
   -- Filter.contextFor leaves them empty, so the anchor elsewhere is a silent
   -- False. See sourcePoolAnchorOffends.
   Spec.it s "CR 406.1 / 401.2 no card anchors Shares at the exiled pool or the library tops outside a source-framed position" $ do
@@ -4034,10 +4059,11 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         doctored = (S.combinedFace wings) {Face.activatedAbilities = fmap (\a -> a {ActivatedAbility.modal = evading}) (Face.activatedAbilities (S.combinedFace wings))}
     Spec.assertEqWith s "an evasion's blockers asking it are an offence" (hostOfSourceCounts (CardSpec.survey doctored)) (1, 1)
   -- CR 613.4c's "it": the atoms aimed at a quantity's object are answerable only
-  -- in a Count's filter or a damage tally's source filter. See evaluatedOffends.
-  Spec.it s "CR 613.4c no card asks an evaluated-object atom outside a Count or a damage tally" $ do
+  -- in a Count's filter, a damage tally's source filter, or a static protection
+  -- grant's quality naming its receiver. See evaluatedOffends.
+  Spec.it s "CR 613.4c no card asks an evaluated-object atom outside a Count, a damage tally or a static protection grant" $ do
     let offenders = fmap fst (filter (any evaluatedOffends . snd) pool)
-    Spec.assertEqWith s "the atom sits only in a Count's or a damage tally's filter" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "the atom sits only in a Count's, a damage tally's or a protection grant's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: Thran Power Suit writes it twice, once per half of its pump.
     suit <- S.printingOf s registry "Thran Power Suit"
     Spec.assertEqWith s "Thran Power Suit's two atoms are both in Counts" (evaluatedCounts (CardSpec.survey (S.combinedFace suit))) (2, 2)
@@ -4047,6 +4073,11 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Blazing Effigy writes IsEvaluated once, in its damage tally's source filter.
     effigy <- S.printingOf s registry "Blazing Effigy"
     Spec.assertEqWith s "Blazing Effigy's atom is in its damage tally" (evaluatedCounts (CardSpec.survey (S.combinedFace effigy))) (1, 1)
+    -- Earnest Fellowship writes the Evaluated anchor once, in its grant's
+    -- quality; the same quality printed as a keyword is an offence.
+    fellowship <- S.printingOf s registry "Earnest Fellowship"
+    Spec.assertEqWith s "Earnest Fellowship's atom is in its grant" (evaluatedCounts (CardSpec.survey (S.combinedFace fellowship))) (1, 1)
+    Spec.assertEqWith s "Earnest Fellowship's quality printed as a keyword is an offence" (evaluatedCounts (CardSpec.survey (printedFellowship fellowship))) (0, 1)
     -- The rejected side: the same atom planted in a target slot.
     piker <- S.printingOf s registry "Goblin Piker"
     let buried = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not (Filter.Type.IsAttachedTo Anchor.Evaluated)]]
@@ -4069,10 +4100,15 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- that needs such a pair adds its reading.
   Spec.it s "no card writes a Shares, IsAttachedTo or IsPairedWith anchor the filter context carries no values for" $ do
     let encodedFace = CardSpec.encodeFace
-        offenders = fmap fst (filter (any ((/= 0) . fst . unreadAnchorCounts . CardSpec.surveyedEncoding) . snd) pool)
+        offenders = fmap fst (filter (any unreadAnchorOffends . snd) pool)
     Spec.assertEqWith s "every anchored atom has a reading" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: the pool writes the atoms the sweep is about.
     Spec.assertBool s (sum (fmap (snd . unreadAnchorCounts . CardSpec.surveyedEncoding) (concatMap snd pool)) > 10) "the pool writes anchored atoms"
+    -- Earnest Fellowship's unread atom is baked by its grant; the same quality
+    -- printed as a keyword is an offence.
+    fellowship <- S.printingOf s registry "Earnest Fellowship"
+    Spec.assertBool s (not (unreadAnchorOffends (CardSpec.survey (S.combinedFace fellowship)))) "Earnest Fellowship's grant is baked"
+    Spec.assertBool s (unreadAnchorOffends (CardSpec.survey (printedFellowship fellowship))) "Earnest Fellowship's quality printed as a keyword is an offence"
     -- The rejected side: an owner shared with a group anchor, planted in a
     -- target slot, beside a read pair that is not counted.
     piker <- S.printingOf s registry "Goblin Piker"
