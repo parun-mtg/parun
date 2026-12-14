@@ -3000,6 +3000,10 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Hint of Insanity", 1), -- its hand sweep's filter, against the rest of its revealed hand
         ("Grim Reminder", 1), -- its life loss amount's Count filter
         ("Dwarven Shrine", 1), -- its damage amount's Count filter, against its trigger's spell
+        ("Aven Shrine", 1), -- its life gain amount's Count filter
+        ("Cabal Shrine", 1), -- its discard count's Count filter
+        ("Nantuko Shrine", 1), -- its token count's Count filter
+        ("Cephalid Shrine", 1), -- its pay gate's X
         ("Haunting Echoes", 1), -- its search's filter
         ("Summoner's Bond", 1), -- its search's filter, against its trigger's spell
         ("Doubling Chant", 1), -- its search's filter, against its loop's member
@@ -3797,14 +3801,14 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let offenders = fmap fst (filter (any attackedPlayerOffends . snd) pool)
     Spec.assertEqWith s "the atom names only a player its position supplies" (fmap (S.nameOf . Printing.card) offenders) []
     assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Accursed Witch", 1), ("Bow to My Command", 1), ("Canker Abomination", 1), ("Curse of Clinging Webs", 1), ("Curse of Echoes", 1), ("Curse of Hospitality", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Trespasser's Curse", 1), ("Two Streams Facility", 1)]
-    -- The rejected side: the atom in a spell's life-gain amount, which no source
+    -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, and an InSlot relation in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"
     curse <- S.printingOf s registry "Curse of Hospitality"
     let counting atom =
           (S.combinedFace piker)
             { Face.spell =
-                Mint.oneMode (Seq.singleton (Effect.GainLife (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.And [Filter.Type.Not atom]) Aggregation.Members)))))
+                Mint.oneMode (Seq.singleton (Effect.Scry (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.And [Filter.Type.Not atom]) Aggregation.Members)))))
             }
         slotted atom =
           (S.combinedFace piker)
@@ -3833,21 +3837,21 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let offenders = fmap fst (filter (any heldByMatchingOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only where the views are supplied" (fmap (S.nameOf . Printing.card) offenders) []
     assertAuthors s registry pool "each author's atoms are framed" heldByMatchingCounts [("Admiral Beckett Brass", 1)]
-    -- The rejected side: the atom in a spell's life-gain amount, which no source
+    -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, beside the same atom in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"
     let atom = Filter.Type.HeldByMatching Holder.Controller Filter.Type.LostLifeThisTurn
         counting =
           (S.combinedFace piker)
             { Face.spell =
-                Mint.oneMode (Seq.singleton (Effect.GainLife (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.And [Filter.Type.Not atom]) Aggregation.Members)))))
+                Mint.oneMode (Seq.singleton (Effect.Scry (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.And [Filter.Type.Not atom]) Aggregation.Members)))))
             }
         slotted =
           (S.combinedFace piker)
             { Face.spell =
                 Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just atom))) Seq.empty
             }
-    Spec.assertEqWith s "a planted atom in a life-gain amount is an offence" (heldByMatchingCounts (CardSpec.survey counting)) (0, 1)
+    Spec.assertEqWith s "a planted atom in a scry amount is an offence" (heldByMatchingCounts (CardSpec.survey counting)) (0, 1)
     Spec.assertBool s (heldByMatchingOffends (CardSpec.survey counting)) "and the lint says so"
     Spec.assertBool s (not (heldByMatchingOffends (CardSpec.survey slotted))) "a target slot is framed by its source"
   -- CR 406.1's exiled pool and CR 401.2's library tops are answerable only
@@ -3860,21 +3864,21 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let offenders = fmap fst (filter (any sourcePoolAnchorOffends . snd) pool)
     Spec.assertEqWith s "the anchor sits only where its pool is supplied" (fmap (S.nameOf . Printing.card) offenders) []
     assertAuthors s registry pool "each author's anchors are framed" sourcePoolAnchorCounts [("Ashiok's Erasure", 1), ("Cemetery Gatekeeper", 1), ("Cemetery Illuminator", 1), ("Cemetery Protector", 1), ("Circle of Confinement", 1), ("Circu, Dimir Lobotomist", 1), ("Crown of Convergence", 1), ("Exclusion Ritual", 1), ("Extraplanar Lens", 1), ("Godsend", 1), ("Grimoire Thief", 1), ("Invader Parasite", 1), ("Ixalan's Binding", 1), ("Mindreaver", 1), ("Mirror Golem", 1), ("Mourner's Shield", 1), ("Semblance Anvil", 1), ("Skybreen", 1), ("Thought Prison", 2)]
-    -- The rejected side: the anchor in a spell's life-gain amount, which no source
+    -- The rejected side: the anchor in a spell's scry amount, which no source
     -- frames, beside the same anchor in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"
     let exiled = Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.ExiledCards SelfInclusion.IncludesCandidate (Filter.Type.And []))
         counting =
           (S.combinedFace piker)
             { Face.spell =
-                Mint.oneMode (Seq.singleton (Effect.GainLife (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.And [Filter.Type.Not exiled]) Aggregation.Members)))))
+                Mint.oneMode (Seq.singleton (Effect.Scry (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.And [Filter.Type.Not exiled]) Aggregation.Members)))))
             }
         slotted =
           (S.combinedFace piker)
             { Face.spell =
                 Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just exiled))) Seq.empty
             }
-    Spec.assertEqWith s "a planted anchor in a life-gain amount is an offence" (sourcePoolAnchorCounts (CardSpec.survey counting)) (0, 1)
+    Spec.assertEqWith s "a planted anchor in a scry amount is an offence" (sourcePoolAnchorCounts (CardSpec.survey counting)) (0, 1)
     Spec.assertBool s (sourcePoolAnchorOffends (CardSpec.survey counting)) "and the lint says so"
     Spec.assertEqWith s "the same anchor in a target slot is not" (sourcePoolAnchorCounts (CardSpec.survey slotted)) (1, 0)
     Spec.assertBool s (not (sourcePoolAnchorOffends (CardSpec.survey slotted))) "and the lint accepts it"
@@ -3882,9 +3886,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         countingTops =
           (S.combinedFace piker)
             { Face.spell =
-                Mint.oneMode (Seq.singleton (Effect.GainLife (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.And [Filter.Type.Not tops]) Aggregation.Members)))))
+                Mint.oneMode (Seq.singleton (Effect.Scry (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.And [Filter.Type.Not tops]) Aggregation.Members)))))
             }
-    Spec.assertBool s (sourcePoolAnchorOffends (CardSpec.survey countingTops)) "a planted library-top anchor in a life-gain amount is an offence too"
+    Spec.assertBool s (sourcePoolAnchorOffends (CardSpec.survey countingTops)) "a planted library-top anchor in a scry amount is an offence too"
     -- The static grant admits the bare quality alone: the same quality printed
     -- as a keyword is read in the OTHER object's frame, and is an offence.
     golem <- S.printingOf s registry "Mirror Golem"
@@ -6236,7 +6240,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("a spell's own filter before its own choice", base {Face.spell = spellOf [destroying f, Effect.ChooseQuality (ChooseQuality.MkChooseQuality quality False False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)))] Map.empty}),
             ("a spell's draw count with no choice", base {Face.spell = spellOf [drawing f] Map.empty}),
             ("a spell's draw count before its own choice", base {Face.spell = spellOf [drawing f, Effect.ChooseQuality (ChooseQuality.MkChooseQuality quality False False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)))] Map.empty}),
-            ("an activated ability's life-gain amount with no entry choice", withAbility (\a -> a {ActivatedAbility.modal = spellOf [gaining f] Map.empty})),
+            ("an activated ability's scry amount with no entry choice", withAbility (\a -> a {ActivatedAbility.modal = spellOf [scrying f] Map.empty})),
             ( "a spell's own filter in another mode than its choice",
               base {Face.spell = (spellOf [Effect.ChooseQuality (ChooseQuality.MkChooseQuality quality False False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)))] Map.empty) {Modal.modes = Modal.modes (spellOf [Effect.ChooseQuality (ChooseQuality.MkChooseQuality quality False False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)))] Map.empty) <> Modal.modes (spellOf [destroying f] Map.empty)}}
             )
@@ -6257,7 +6261,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         draw = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing)
         choosingAsItEnters quality = [PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.ChooseQuality PlayerRelation.You quality))) Set.empty Nothing]
         drawing f = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)) Nothing Nothing)
-        gaining f = Effect.GainLife (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)))
+        scrying f = Effect.Scry (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)))
     Monad.forM_
       [ (Filter.Type.HasChosenColor, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly, hasChosenColorCounts, hasChosenColorTag),
         (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First), ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.BasicLandType [] Nothing, hasChosenSubtypeCounts, hasChosenSubtypeTag),
