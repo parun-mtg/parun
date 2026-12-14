@@ -1,0 +1,542 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m2",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m3",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m4",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m5",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m6",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m7",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m8",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m9",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i1",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Proficient Pyrodancer",
+            "label": "pyro1"
+          },
+          {
+            "card": "Proficient Pyrodancer",
+            "label": "pyro2"
+          },
+          {
+            "card": "Proficient Pyrodancer",
+            "label": "pyro3"
+          },
+          {
+            "card": "Unsummon",
+            "label": "uns"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "stickerSheets": [
+          "Night Brushwagg Ringmaster",
+          "Night Brushwagg Ringmaster"
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain",
+    "turn": 1
+  },
+  "description": "CR 123.3 and 123.3a: a sticker used on a Goblin Piker is not offered again, and a bounce to hand frees it (CR 123.5)",
+  "note": "Two copies of one sheet are six art stickers: Pyrodancer offers six, then five with one on the Piker, and six again once the Piker is back in hand.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$pyro1",
+          "mana": [
+            "$m1",
+            "$m2",
+            "$m3",
+            null
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChoosePermanent",
+          "with": "$piker"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseSticker",
+            "offer": {
+              "source": "$piker",
+              "options": [
+                {
+                  "owner": "alice",
+                  "sheet": 0,
+                  "kind": "Art",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 0,
+                  "kind": "Art",
+                  "index": 1
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 0,
+                  "kind": "Art",
+                  "index": 2
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 1,
+                  "kind": "Art",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 1,
+                  "kind": "Art",
+                  "index": 1
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 1,
+                  "kind": "Art",
+                  "index": 2
+                }
+              ]
+            }
+          }
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseSticker",
+          "with": {
+            "owner": "alice",
+            "sheet": 0,
+            "kind": "Art",
+            "index": 0
+          }
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$pyro2",
+          "mana": [
+            "$m4",
+            "$m5",
+            "$m6",
+            null
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChoosePermanent",
+          "with": "$piker"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseSticker",
+            "offer": {
+              "source": "$piker",
+              "options": [
+                {
+                  "owner": "alice",
+                  "sheet": 0,
+                  "kind": "Art",
+                  "index": 1
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 0,
+                  "kind": "Art",
+                  "index": 2
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 1,
+                  "kind": "Art",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 1,
+                  "kind": "Art",
+                  "index": 1
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 1,
+                  "kind": "Art",
+                  "index": 2
+                }
+              ]
+            }
+          }
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseSticker",
+          "with": {
+            "owner": "alice",
+            "sheet": 0,
+            "kind": "Art",
+            "index": 1
+          }
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$uns",
+          "mana": [
+            "$i1",
+            null
+          ],
+          "targets": [
+            "$piker"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "player": "alice",
+          "zone": "Hand",
+          "card": "Goblin Piker",
+          "count": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$pyro3",
+          "mana": [
+            "$m7",
+            "$m8",
+            "$m9"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChoosePermanent",
+          "with": "Proficient Pyrodancer#3"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseSticker",
+            "offer": {
+              "source": "Proficient Pyrodancer#3",
+              "options": [
+                {
+                  "owner": "alice",
+                  "sheet": 0,
+                  "kind": "Art",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 0,
+                  "kind": "Art",
+                  "index": 1
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 0,
+                  "kind": "Art",
+                  "index": 2
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 1,
+                  "kind": "Art",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 1,
+                  "kind": "Art",
+                  "index": 1
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 1,
+                  "kind": "Art",
+                  "index": 2
+                }
+              ]
+            }
+          }
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseSticker",
+          "with": {
+            "owner": "alice",
+            "sheet": 0,
+            "kind": "Art",
+            "index": 0
+          }
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
