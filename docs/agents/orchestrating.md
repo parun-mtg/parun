@@ -132,7 +132,9 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
 5. **Finish.** When every other sub-issue and every issue blocking the
    tracker is closed, file the finish issue and label it. Its PR commits the
    set list as `data/decks/sets/<set>/all.txt` (`1 Name` a line, one per
-   card name; `DecksSpec` proves each resolves), regenerates
+   card name; `DecksSpec` proves each resolves), adds the set's code, name
+   and release date to `data/decks/sets.json` (`DecksSpec` fails on a set
+   directory it does not name), regenerates
    `data/legalities.json` with `parun ingest` (no other unit commits it),
    and writes `docs/sets/<set>.md`; once it merges, the orchestrator ticks
    the set on its ladder. The doc is the tracker's census snapshot, then
