@@ -1116,8 +1116,8 @@ effectPlayerRefs effect = case effect of
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players _ _ _ _ _) -> [players]
   -- CR 701.38a's specified player, the seat the vote starts with.
   Effect.Vote (Vote.MkVote starter _ _ _) -> [starter]
-  -- The bidders are every player, CR 109.5's "you" opening.
-  Effect.Bid {} -> []
+  -- Who bids beside CR 109.5's "you".
+  Effect.Bid bid -> [Bid.bidders bid]
   Effect.TakeExtraTurn takeExtraTurn -> [TakeExtraTurn.player takeExtraTurn]
   Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary named _ _) -> Maybe.maybeToList named
   Effect.Ante (Ante.MkAnte player _ _) -> [player]
@@ -3046,7 +3046,7 @@ boundSlots effect = case effect of
     VoteChoices.Words voteWords -> Set.fromList (NonEmpty.toList voteWords)
     VoteChoices.Players players -> Set.singleton (VotePlayers.slot players)
   -- The high bid and the high bidder, for the instructions that act on them.
-  Effect.Bid (Bid.MkBid _ highBid highBidder) -> Set.fromList [highBid, highBidder]
+  Effect.Bid (Bid.MkBid _ _ highBid highBidder) -> Set.fromList [highBid, highBidder]
   Effect.RestartGame _ -> Set.empty
   Effect.ControlPlayerNext _ -> Set.empty
   Effect.ControlPlayerThisResolution _ -> Set.empty

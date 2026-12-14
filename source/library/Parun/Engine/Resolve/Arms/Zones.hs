@@ -2829,11 +2829,13 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
       let tally = Map.fromList (fmap (\pid -> (pid, Natural.length (filter (== Just (BallotChoice.ForPlayer pid)) picks))) (concatMap candidatesFor voters))
       Monad.when (any Maybe.isJust picks) (State.modify' (Common.overHolderBindings resolving (Map.insert slot (Binding.toVotes tally))))
 
--- CR 608.2d: CR 109.5's "you" holds the opening bid, then each other seat in
+-- CR 608.2d: CR 109.5's "you" holds the opening bid, then each other bidder in
 -- turn order may top the high bid, round after round, until every seat but
 -- the high bidder has declined to top it (Pain's Reward's ruling), so a seat
 -- that passed may top a later bid. The bidders are the seats still playing
--- within the controller's range (CR 801.10), Vote's roster.
+-- within the controller's range (CR 801.10), Vote's roster, cut to "you" and
+-- the seats Bid.bidders names: Mages' Contest's "you and target spell's
+-- controller" is one seat, or none beyond you when you control that spell.
 --
 -- A bid is a number with no ceiling: Illicit Auction's ruling has the high
 -- bidder LOSE that much life rather than pay it, so a bid past the bidder's
@@ -2843,12 +2845,13 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
 -- Nothing on the board changes while the seats bid, so the roster and the
 -- deciders are read off this one `gs`.
 bid :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Bid.Bid -> Game.Type.Game ()
-bid resolving source controller legal (Bid.MkBid opening highBidSlot highBidderSlot) = do
+bid resolving source controller legal (Bid.MkBid opening others highBidSlot highBidderSlot) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       start = maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf context gs resolving source opening)
-      bidders = filter (\pid -> List.elem pid (Players.table (Plane.rangePerspective source controller gs) gs)) (Game.turnOrderFrom controller gs)
+      named = Slots.playerRefPlayers legal resolving source controller gs others
+      bidders = filter (\pid -> (pid == controller || List.elem pid named) && List.elem pid (Players.table (Plane.rangePerspective source controller gs) gs)) (Game.turnOrderFrom controller gs)
       -- The seats after `holder` in turn order, wrapping, `holder` left out.
       after holder = case List.break (== holder) bidders of
         (before, _ : rest) -> rest <> before

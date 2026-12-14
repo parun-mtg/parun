@@ -572,8 +572,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Bid (Bid.MkBid (Quantity.Literal 0) (SlotName.MkSlotName (Text.pack "bid")) (SlotName.MkSlotName (Text.pack "bidder"))))
-      " {\"type\":\"Bid\",\"value\":{\"opening\":{\"type\":\"Literal\",\"value\":0},\"highBid\":\"bid\",\"highBidder\":\"bidder\"}} "
+      (Effect.Bid (Bid.MkBid (Quantity.Literal 0) (PlayerRef.Relative PlayerRelation.AnyPlayer) (SlotName.MkSlotName (Text.pack "bid")) (SlotName.MkSlotName (Text.pack "bidder"))))
+      " {\"type\":\"Bid\",\"value\":{\"opening\":{\"type\":\"Literal\",\"value\":0},\"bidders\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"highBid\":\"bid\",\"highBidder\":\"bidder\"}} "
   Spec.it s "Sacrifice" $
     Common.assertJsonCodec
       s
