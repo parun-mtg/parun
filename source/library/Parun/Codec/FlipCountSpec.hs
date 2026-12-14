@@ -17,6 +17,8 @@ spec s = Spec.describe s "Parun.Codec.FlipCount" $ do
   Spec.it s "UntilLoss" $
     Common.assertCodec s FlipCount.codec (FlipCount.UntilLoss FlipStop.AtLoss) " {\"type\":\"UntilLoss\"} "
   Spec.it s "UntilLoss AtLossOrChoice" $
-    Common.assertCodec s FlipCount.codec (FlipCount.UntilLoss FlipStop.AtLossOrChoice) " {\"type\":\"UntilLoss\",\"value\":\"AtLossOrChoice\"} "
+    Common.assertCodec s FlipCount.codec (FlipCount.UntilLoss FlipStop.AtLossOrChoice) " {\"type\":\"UntilLoss\",\"value\":{\"type\":\"AtLossOrChoice\"}} "
+  Spec.it s "UntilLoss AtLossOrCount" $
+    Common.assertCodec s FlipCount.codec (FlipCount.UntilLoss (FlipStop.AtLossOrCount (Quantity.Literal 3))) " {\"type\":\"UntilLoss\",\"value\":{\"type\":\"AtLossOrCount\",\"value\":{\"type\":\"Literal\",\"value\":3}}} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s FlipCount.codec

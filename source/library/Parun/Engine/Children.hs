@@ -284,6 +284,7 @@ import qualified Parun.Types.Fight as Fight
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.FlipCount as FlipCount
+import qualified Parun.Types.FlipStop as FlipStop
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.ForbidAttack as ForbidAttack
@@ -1423,7 +1424,7 @@ effectChildren c effect = case effect of
   Effect.Rethrow -> pure effect
   Effect.RerollStoredResults named -> fmap Effect.RerollStoredResults (onSlot c named)
   Effect.FlipCoin (FlipCoin.MkFlipCoin count reading named misses flipper each) ->
-    fmap Effect.FlipCoin (FlipCoin.MkFlipCoin <$> (case count of FlipCount.Coins coins -> FlipCount.Coins <$> onQuantity c coins; FlipCount.UntilLoss stop -> pure (FlipCount.UntilLoss stop)) <*> pure reading <*> onSlot c named <*> traverse (onSlot c) misses <*> onPlayer c flipper <*> traverse (onObjectRef c) each)
+    fmap Effect.FlipCoin (FlipCoin.MkFlipCoin <$> (case count of FlipCount.Coins coins -> FlipCount.Coins <$> onQuantity c coins; FlipCount.UntilLoss (FlipStop.AtLossOrCount coins) -> FlipCount.UntilLoss . FlipStop.AtLossOrCount <$> onQuantity c coins; FlipCount.UntilLoss stop -> pure (FlipCount.UntilLoss stop)) <*> pure reading <*> onSlot c named <*> traverse (onSlot c) misses <*> onPlayer c flipper <*> traverse (onObjectRef c) each)
   Effect.Guess (Guess.MkGuess subject over named guesser proposition right) ->
     fmap Effect.Guess (Guess.MkGuess <$> onObjectRef c subject <*> pure over <*> onSlot c named <*> onPlayer c guesser <*> onFilter c proposition <*> onSlot c right)
   Effect.ExileHandThenDraw -> pure effect
