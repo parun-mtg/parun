@@ -159,8 +159,9 @@ objectsAmong pcs gs candidates =
   let grants = Projection.View.controlGrants gs
       isQuiet = quiet gs
       parents = Game.departures WhichTurn.ThisGame gs
-      built = Map.fromList (fmap (\oid -> (oid, lone pcs grants parents gs oid)) candidates)
-      loneOf oid = Maybe.fromMaybe (lone pcs grants parents gs oid) (Map.lookup oid built)
+      targeted = Game.playersTargeted gs
+      built = Map.fromList (fmap (\oid -> (oid, lone pcs grants parents targeted gs oid)) candidates)
+      loneOf oid = Maybe.fromMaybe (lone pcs grants parents targeted gs oid) (Map.lookup oid built)
    in \a b -> a == b || (isQuiet && alike gs (loneOf a) (loneOf b))
 
 -- What objects reads of one object alone. Every field is lazy, so a pair
@@ -180,16 +181,16 @@ data Lone = MkLone
     -- | namedByRelation, namedByAnother or namedByStored.
     loneNamed :: Bool,
     lonePendingAttacks :: [(PlayerId.PlayerId, Bool)],
-    -- | Game.playersTargetedBy: who its triggers targeted, which "that
+    -- | Game.playersTargeted: who its triggers targeted, which "that
     -- player" reads (CR 607.1). Compared rather than searched, so two
     -- permanents whose triggers targeted the same players stay alike.
     loneTargeted :: Map.Map (Acquisition.Acquisition, AbilityName.AbilityName) (Map.Map SlotName.SlotName (Set.Set PlayerId.PlayerId))
   }
 
--- One object's Lone, over a projection, grant list and Game.departures map
--- taken of that same `gs`.
-lone :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Projection.View.ControlGrant] -> Map.Map ObjectId.ObjectId ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> Lone
-lone pcs grants parents gs oid =
+-- One object's Lone, over a projection, grant list, Game.departures map and
+-- Game.playersTargeted map taken of that same `gs`.
+lone :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Projection.View.ControlGrant] -> Map.Map ObjectId.ObjectId ObjectId.ObjectId -> Map.Map ObjectId.ObjectId (Map.Map (Acquisition.Acquisition, AbilityName.AbilityName) (Map.Map SlotName.SlotName (Set.Set PlayerId.PlayerId))) -> GameState.GameState -> ObjectId.ObjectId -> Lone
+lone pcs grants parents targeted gs oid =
   let -- An identity's serial is bookkeeping, on the object and on each card a
       -- merged or melded one is made of, save for the one rule that reads it:
       -- CR 903.3's designation names one card (Commander.commanderCardOf), so
@@ -246,7 +247,7 @@ lone pcs grants parents gs oid =
           loneNamed = namedByRelation oid gs || namedByAnother oid gs || namedByStored oid gs,
           -- The queued entries rowNames leaves unsearched, keyed by their object.
           lonePendingAttacks = fmap (\row -> (PendingEntryEffect.controller row, PendingEntryEffect.attacking row)) (filter (\row -> (PendingEntryEffect.object row == oid) && Seq.null (PendingEntryEffect.effects row)) (Foldable.toList (StoredEffects.pendingEntryEffects (GameState.stored gs)))),
-          loneTargeted = Game.playersTargetedBy oid gs
+          loneTargeted = Map.findWithDefault Map.empty oid targeted
         }
 
 -- objects' answer for two distinct objects on a quiet board, from their Lones.
