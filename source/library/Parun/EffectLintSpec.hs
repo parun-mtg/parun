@@ -128,7 +128,6 @@ import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.Connive as Connive
 import qualified Parun.Types.ControlDirection as ControlDirection
 import qualified Parun.Types.ControlSides as ControlSides
-import qualified Parun.Types.ControlSlots as ControlSlots
 import qualified Parun.Types.ControlSubject as ControlSubject
 import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -2608,10 +2607,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.ExileHaunting (ExileHaunting.MkExileHaunting _ host) -> [host]
           -- CR 122.8's read.
           Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from _ _) -> [from]
-          -- CR 701.12b's WithSource and BetweenSlots: WithinSlot takes both
-          -- permanents out of the one slot and reads it whole.
+          -- CR 701.12b's WithSource: WithinSlot and BetweenSlots read each
+          -- slot whole.
           Effect.ExchangeControl (ControlSides.WithSource slot) -> [slot]
-          Effect.ExchangeControl (ControlSides.BetweenSlots (ControlSlots.MkControlSlots one two)) -> [one, two]
           -- CR 122.5 names NO slot read singly: both its sides are ObjectRefs and
           -- go through objectRefObjects, which reads slotGroup and moves counters
           -- off every member of one and onto every member of the other. Its third

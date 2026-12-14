@@ -1215,14 +1215,14 @@ exchangedPlayerRefs value = case value of
   ExchangedValue.Toughness _ -> []
 
 -- exchangeSidesSlots one type over: WithinSlot takes both permanents out of
--- one slot -- CR 601.2c's target or CR 608.2d's choices -- and so must see the
--- whole set, where WithSource reads the one permanent or spell beside CR
--- 113.7's source object.
+-- one slot -- CR 601.2c's target or CR 608.2d's choices -- and BetweenSlots
+-- each slot's group, so both must see the whole set, where WithSource reads
+-- the one permanent or spell beside CR 113.7's source object.
 controlSidesSlots :: ControlSides.ControlSides -> Map.Map SlotName.SlotName SlotArity.SlotArity
 controlSidesSlots sides = case sides of
   ControlSides.WithinSlot slot -> Map.singleton slot SlotArity.Many
   ControlSides.WithSource slot -> Map.singleton slot SlotArity.One
-  ControlSides.BetweenSlots (ControlSlots.MkControlSlots one two) -> Map.fromList [(one, SlotArity.One), (two, SlotArity.One)]
+  ControlSides.BetweenSlots (ControlSlots.MkControlSlots one two) -> Map.fromList [(one, SlotArity.Many), (two, SlotArity.Many)]
 
 -- The one legitimate home of `case effect of`: this module is the VM's opcode
 -- semantics (design.md section 1). slotsOf is the read half of the dataflow lint;

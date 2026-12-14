@@ -5513,11 +5513,11 @@ installControl legal resolving controller source recipient duration ref mSlot gs
           -- begins it.
           Just expiry -> objectsBound resolving mSlot targets (Cost.storeControl source recipient expiry targets gs)
 
--- CR 701.12a / 701.12b: the two objects a control exchange runs between, each
--- with its controller now, or Nothing where the exchange does nothing --
--- Effect.ExchangeControl's arm and its effectIsImpossible answer, so the "may"
--- offered and the exchange made cannot disagree.
-exchangeSides :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ControlSides.ControlSides -> GameState.GameState -> Maybe ((ObjectId.ObjectId, PlayerId.PlayerId), (ObjectId.ObjectId, PlayerId.PlayerId))
+-- CR 701.12a / 701.12b: the two sides a control exchange runs between, each
+-- its objects and their one controller now, or Nothing where the exchange does
+-- nothing -- Effect.ExchangeControl's arm and its effectIsImpossible answer, so
+-- the "may" offered and the exchange made cannot disagree.
+exchangeSides :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ControlSides.ControlSides -> GameState.GameState -> Maybe (([ObjectId.ObjectId], PlayerId.PlayerId), ([ObjectId.ObjectId], PlayerId.PlayerId))
 exchangeSides legal resolving controller source sides gs =
   let -- CR 702.26b / 701.12a: a side off the battlefield is none, whichever arm
       -- named it. A slot that is no target gets no CR 608.2b re-check, and
@@ -5536,9 +5536,14 @@ exchangeSides legal resolving controller source sides gs =
       -- A target slot's CR 608.2b-legal recipients, or the group earlier
       -- instructions of this resolution bound (CR 608.2c).
       named slot = Set.toList (Map.findWithDefault Set.empty slot (Binding.objectsBySlot legal (Slots.slotBindings resolving gs)))
+      single (oid, pid) = ([oid], pid)
+      -- A group side: every member a permanent, all under one controller.
+      group oids = case traverse permanent oids of
+        Just ((oid, pid) : rest) | all ((== pid) . snd) rest -> Just (oid : fmap fst rest, pid)
+        _ -> Nothing
       twoSides = case sides of
         ControlSides.WithinSlot slot -> case named slot of
-          [one, two] -> (,) <$> permanent one <*> permanent two
+          [one, two] -> (,) <$> fmap single (permanent one) <*> fmap single (permanent two)
           _ -> Nothing
         -- CR 113.7's source object, found through the funnel Filter.IsSource
         -- reads it by rather than off Object.source: a permanent that is a COPY
@@ -5551,13 +5556,16 @@ exchangeSides legal resolving controller source sides gs =
         -- 701.12b's "controlled by the same player" says it is.
         ControlSides.WithSource slot ->
           case (Slots.battlefieldMatching legal resolving controller source gs Filter.Type.IsSource, named slot) of
-            ([self], [other]) -> (,) <$> permanent self <*> permanentOrSpell other
+            ([self], [other]) -> (,) <$> fmap single (permanent self) <*> fmap single (permanentOrSpell other)
             _ -> Nothing
-        -- One permanent out of each slot: Karona, False God Avatar's two random
-        -- picks are bound by ChoosePermanents rather than targeted.
+        -- Each slot's whole group, the two the same size: Spawnbroker's one
+        -- target each, Karona, False God Avatar's two random picks bound by
+        -- ChoosePermanents, Cultural Exchange's "the same number of creatures".
+        -- Unequal groups are an exchange that can't be completed (CR 701.12a),
+        -- proved by the cultural-exchange-* scenarios.
         ControlSides.BetweenSlots (ControlSlots.MkControlSlots one two) ->
           case (named one, named two) of
-            ([this], [that]) -> (,) <$> permanent this <*> permanent that
+            (these, those) | length these == length those -> (,) <$> group these <*> group those
             _ -> Nothing
    in case twoSides of
         -- CR 701.12b: controlled by the same player, the exchange effect does

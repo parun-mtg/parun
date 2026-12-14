@@ -5,10 +5,11 @@ module Parun.Types.ControlSides where
 import qualified Parun.Types.ControlSlots as ControlSlots
 import qualified Parun.Types.SlotName as SlotName
 
--- | Which two objects a control exchange runs between (CR 701.12b, whose
--- subject is control of TWO permanents, and Perplexing Chimera's spell side;
--- CR 701.12a is what makes an exchange left with fewer than two sides do
--- nothing). Read by Effect.ExchangeControl.
+-- | Which two sides a control exchange runs between (CR 701.12b, whose
+-- subject is control of TWO permanents, Perplexing Chimera's spell side and
+-- Cultural Exchange's two groups; CR 701.12a is what makes an exchange left
+-- with fewer than two sides, or unequal ones, do nothing). Read by
+-- Effect.ExchangeControl.
 --
 -- Parun.Types.ExchangeSides' shape over objects rather than players, and a
 -- separate type because the unnamed side is a different thing: a life-total
@@ -24,7 +25,6 @@ data ControlSides
     -- permanent": CR 113.7's source object and the one permanent, or spell on
     -- the stack (Perplexing Chimera's "that spell"), the slot names.
     WithSource SlotName.SlotName
-  | -- | Spawnbroker's "exchange control of target creature you control and target
-    -- creature ... an opponent controls": one permanent out of each of two slots.
+  | -- | Each of two slots' permanents, equal-sized groups each under one controller (CR 701.12a / 701.12b).
     BetweenSlots ControlSlots.ControlSlots
   deriving (Eq, Ord, Show)
