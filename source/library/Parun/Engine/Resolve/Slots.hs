@@ -176,6 +176,7 @@ import qualified Parun.Types.Fight as Fight
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.FlipCount as FlipCount
+import qualified Parun.Types.FlipStop as FlipStop
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.ForbidAttack as ForbidAttack
@@ -1641,6 +1642,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- And a DEFINITION too, on top of the slots the coin count reads.
   Effect.FlipCoin flipCoin -> case FlipCoin.count flipCoin of
     FlipCount.Coins coins -> quantitySlots coins
+    FlipCount.UntilLoss (FlipStop.AtLossOrCount coins) -> quantitySlots coins
     FlipCount.UntilLoss {} -> Map.empty
   -- The slots the turn count reads (Ral Zarek's tally of heads).
   Effect.TakeExtraTurn takeExtraTurn -> quantitySlots (TakeExtraTurn.count takeExtraTurn)
@@ -2554,6 +2556,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.RollDie rollDie -> Quantity.slotsAreExhaustive (RollDie.count rollDie) && all Quantity.slotsAreExhaustive (RollDie.modifier rollDie)
   Effect.FlipCoin flipCoin -> case FlipCoin.count flipCoin of
     FlipCount.Coins coins -> Quantity.slotsAreExhaustive coins
+    FlipCount.UntilLoss (FlipStop.AtLossOrCount coins) -> Quantity.slotsAreExhaustive coins
     FlipCount.UntilLoss {} -> True
   Effect.TakeExtraTurn takeExtraTurn -> Quantity.slotsAreExhaustive (TakeExtraTurn.count takeExtraTurn)
   Effect.ShuffleIntoLibrary {} -> True
@@ -2844,9 +2847,11 @@ hasRead wanted =
         -- Hydra's "roll X dice").
         Effect.RollDie rollDie -> Quantity.hasRead wanted (RollDie.count rollDie) || any (Quantity.hasRead wanted) (RollDie.modifier rollDie)
         -- The number of coins is an ordinary Quantity, so it may be the X the
-        -- caster announced (Flock of Rabid Sheep's "flip X coins").
+        -- caster announced (Flock of Rabid Sheep's "flip X coins"), as may the
+        -- most an until-loss flip makes.
         Effect.FlipCoin flipCoin -> case FlipCoin.count flipCoin of
           FlipCount.Coins coins -> Quantity.hasRead wanted coins
+          FlipCount.UntilLoss (FlipStop.AtLossOrCount coins) -> Quantity.hasRead wanted coins
           FlipCount.UntilLoss {} -> False
         -- The number of turns is an ordinary Quantity too.
         Effect.TakeExtraTurn takeExtraTurn -> Quantity.hasRead wanted (TakeExtraTurn.count takeExtraTurn)

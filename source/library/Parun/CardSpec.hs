@@ -6380,7 +6380,7 @@ effectFilters effect = case effect of
   -- CR 706.2's modifier is a Quantity, so its filters are reachable here.
   Effect.RollDie rollDie -> frame Unframed (quantityFilters (RollDie.count rollDie) <> foldMap quantityFilters (RollDie.modifier rollDie))
   -- CR 705.1's number of coins is a Quantity, so its filters are reachable here.
-  Effect.FlipCoin flipCoin -> frame Unframed (case FlipCoin.count flipCoin of FlipCount.Coins coins -> quantityFilters coins; FlipCount.UntilLoss {} -> []) <> foldMap (frame SourceHostFramed . objectRefFilters) (FlipCoin.each flipCoin)
+  Effect.FlipCoin flipCoin -> frame Unframed (case FlipCoin.count flipCoin of FlipCount.Coins coins -> quantityFilters coins; FlipCount.UntilLoss (FlipStop.AtLossOrCount coins) -> quantityFilters coins; FlipCount.UntilLoss {} -> []) <> foldMap (frame SourceHostFramed . objectRefFilters) (FlipCoin.each flipCoin)
   -- CR 500.7's number of turns is a Quantity, so its filters are reachable here.
   Effect.TakeExtraTurn takeExtraTurn -> frame Unframed (quantityFilters (TakeExtraTurn.count takeExtraTurn))
   Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary _ ref _) -> frame SourceHostFramed (objectRefFilters ref)

@@ -15,7 +15,7 @@ codec =
   Arm.tagged
     tagOf
     [ Arm.payload "Coins" Quantity.codec FlipCount.Coins (\x -> case x of FlipCount.Coins y -> Just y; _ -> Nothing),
-      -- AtLoss, every printing but Fiery Gambit, is the bare tag.
+      -- AtLoss, every printing but Fiery Gambit and Squee's Revenge, is the bare tag.
       Arm.optionalPayload "UntilLoss" FlipStop.codec (FlipCount.UntilLoss . Maybe.fromMaybe FlipStop.Type.AtLoss) (\x -> case x of FlipCount.UntilLoss FlipStop.Type.AtLoss -> Just Nothing; FlipCount.UntilLoss stop -> Just (Just stop); _ -> Nothing)
     ]
 

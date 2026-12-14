@@ -27,7 +27,9 @@
                     "value": {
                       "count": {
                         "type": "UntilLoss",
-                        "value": "AtLossOrChoice"
+                        "value": {
+                          "type": "AtLossOrChoice"
+                        }
                       },
                       "misses": "lost",
                       "slot": "won"
