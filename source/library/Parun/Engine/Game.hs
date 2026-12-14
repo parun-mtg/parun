@@ -1194,19 +1194,26 @@ choiceWithLastKnown field acquisition oid gs = Map.lookup acquisition =<< liveOr
 -- docs/decisions/that-player-is-every-player-the-linked-ability-targeted.md.
 targetedBy :: AbilityName.AbilityName -> SlotName.SlotName -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> [PlayerId.PlayerId]
 targetedBy ability target acquisition oid =
-  Set.toList . Map.findWithDefault Set.empty target . Map.findWithDefault Map.empty (acquisition, ability) . playersTargetedBy oid
+  Set.toList . Map.findWithDefault Set.empty target . Map.findWithDefault Map.empty (acquisition, ability) . Map.findWithDefault Map.empty oid . playersTargeted
 
--- | CR 607.1: every player each slot of each of `oid`'s named triggered
--- abilities targets, keyed by acquisition and ability: all targetedBy reads of
--- `oid`, live and archived alike.
-playersTargetedBy :: ObjectId.ObjectId -> GameState.GameState -> Map.Map (Acquisition.Acquisition, AbilityName.AbilityName) (Map.Map SlotName.SlotName (Set.Set PlayerId.PlayerId))
-playersTargetedBy oid gs =
+-- | CR 607.1: every player each slot of each named triggered ability targets,
+-- keyed by its source, then acquisition and ability: all targetedBy reads,
+-- live and archived alike. Only the slots the ability declares as targets,
+-- and only those naming a player: the rest targetedBy reads as no one, so a
+-- trigger that targeted no player, Kira, Great Glass-Spinner's grant, does
+-- not tell its source apart (Interchangeable's loneTargeted).
+playersTargeted :: GameState.GameState -> Map.Map ObjectId.ObjectId (Map.Map (Acquisition.Acquisition, AbilityName.AbilityName) (Map.Map SlotName.SlotName (Set.Set PlayerId.PlayerId)))
+playersTargeted gs =
   let instanceOf obj = case Object.source obj of
-        Source.OfTrigger t | TriggeredAbilitySource.source t == oid -> do
-          name <- TriggeredAbility.name (TriggeredAbilitySource.ability t)
-          pure ((TriggeredAbilitySource.acquisition t, name), Binding.slotPlayers (Object.bindings obj))
+        Source.OfTrigger t -> do
+          let ability = TriggeredAbilitySource.ability t
+          name <- TriggeredAbility.name ability
+          let declared = Map.keysSet (Modal.allTargetSlots (TriggeredAbility.modal ability))
+              slots = Map.filter (not . Set.null) (Map.restrictKeys (Binding.slotPlayers (Object.bindings obj)) declared)
+          Monad.guard (not (Map.null slots))
+          pure (TriggeredAbilitySource.source t, Map.singleton (TriggeredAbilitySource.acquisition t, name) slots)
         _ -> Nothing
-   in Map.fromListWith (Map.unionWith Set.union) (Maybe.mapMaybe instanceOf (Map.elems (GameState.objects gs) <> Map.elems (Snapshots.stackArchive (GameState.snapshots gs))))
+   in Map.fromListWith (Map.unionWith (Map.unionWith Set.union)) (Maybe.mapMaybe instanceOf (Map.elems (GameState.objects gs) <> Map.elems (Snapshots.stackArchive (GameState.snapshots gs))))
 
 -- | CR 607.5: the choice `field` holds for the abilities the LIVE object has
 -- now (acquisitionOf), for a static ability or a restriction read off its
