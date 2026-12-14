@@ -5,15 +5,18 @@
         {
           "type": "SpendOnlyOnX",
           "value": {
-            "type": "Hybrid",
+            "type": "EachAs",
             "value": {
-              "left": {
-                "type": "Colored",
-                "value": "Black"
-              },
-              "right": {
-                "type": "Colored",
-                "value": "Red"
+              "type": "Hybrid",
+              "value": {
+                "left": {
+                  "type": "Colored",
+                  "value": "Black"
+                },
+                "right": {
+                  "type": "Colored",
+                  "value": "Red"
+                }
               }
             }
           }

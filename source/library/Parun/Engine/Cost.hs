@@ -266,6 +266,7 @@ import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Undoing as Undoing
 import qualified Parun.Types.VariableChoice as VariableChoice
 import qualified Parun.Types.WhichCounters as WhichCounters
+import qualified Parun.Types.XConfinement as XConfinement
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 
@@ -1856,7 +1857,10 @@ adjustmentResolutions adjustments =
 -- The search branches over DISTINCT remaining reductions, so two copies of one
 -- reducer cost nothing, and the uniform-restriction prune ends every tail; what is
 -- left to enumerate is the interleaving of reductions that genuinely differ.
-reductionOrders :: Maybe ManaSymbol.ManaSymbol -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> NonEmpty.NonEmpty (CostAdjustments.CostAdjustments, ManaCost.ManaCost)
+--
+-- An order reaches one total per way `confineX` spends the X (Emblazoned
+-- Golem's colors), each an entry; none where no way does (`splitX`).
+reductionOrders :: Maybe XConfinement.XConfinement -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> [(CostAdjustments.CostAdjustments, ManaCost.ManaCost)]
 reductionOrders confinement x adjustments manaCost =
   let restrictionsOf r = (AppliedReduction.atLeast r, AppliedReduction.reducesOnly r)
       uniform rs = case fmap restrictionsOf rs of
@@ -1868,15 +1872,9 @@ reductionOrders confinement x adjustments manaCost =
           else concatMap (\r -> fmap (r :) (orders (List.delete r rs))) (ListUtils.nubOrd rs)
       withTotal order =
         let reordered = adjustments {CostAdjustments.reductions = order}
-         in (reordered, confineX confinement x reordered manaCost (CostAdjustments.Engine.applyAdjustments reordered manaCost))
+         in fmap ((,) reordered) (confineX confinement x reordered manaCost (CostAdjustments.Engine.applyAdjustments reordered manaCost))
       manaValue (_, ManaCost.MkManaCost symbols) = sum (fmap Quantity.symbolValue symbols)
-      candidates = List.sortOn manaValue (fmap withTotal (orders (CostAdjustments.reductions adjustments)))
-   in case ListUtils.nubOrdOn snd candidates of
-        entry : rest -> entry :| rest
-        -- Unreachable: `orders` answers at least one order for every list, the
-        -- empty one included, so the deduplication has something to keep. Left
-        -- rather than made partial, and the answer is the unreordered fold.
-        [] -> (adjustments, confineX confinement x adjustments manaCost (CostAdjustments.Engine.applyAdjustments adjustments manaCost)) :| []
+   in ListUtils.nubOrdOn snd (List.sortOn manaValue (concatMap withTotal (orders (CostAdjustments.reductions adjustments))))
 
 -- The same totalling over adjustments the CALLER already has, which is what CR
 -- 118.7e's prompt needs: `announceReductions`' answers have to reach
@@ -1929,10 +1927,10 @@ totalManas adjustments = fmap (fmap snd) (resolvedTotals Nothing 0 adjustments)
 -- 118.7e's halves resolved and CR 601.2f's order applied, which is what
 -- `splitX` measures a total's reduction from -- each total CONFINED by the
 -- confinement and X given (`reductionOrders`).
-resolvedTotals :: Maybe ManaSymbol.ManaSymbol -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> [(CostAdjustments.CostAdjustments, ManaCost.ManaCost)]
+resolvedTotals :: Maybe XConfinement.XConfinement -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> [(CostAdjustments.CostAdjustments, ManaCost.ManaCost)]
 resolvedTotals confinement x adjustments =
   let resolutions = adjustmentResolutions adjustments
-   in \manaCost -> concatMap (NonEmpty.toList . (\resolved -> reductionOrders confinement x resolved manaCost)) resolutions
+   in \manaCost -> concatMap (\resolved -> reductionOrders confinement x resolved manaCost) resolutions
 
 -- CR 601.2h: Consume Spirit's "Spend only black mana on X", laid onto a cost
 -- `totalled` from `untotalled` (X substituted, CR 601.2f not yet applied): as much
@@ -1940,6 +1938,10 @@ resolvedTotals confinement x adjustments =
 -- mana -- {B} for Consume Spirit, {B/R} for Soul Burn's "black and/or red".
 -- Only a TOTALLED cost is changed, so nothing upstream -- the mana value, a
 -- reduction, an added component -- reads the symbols.
+--
+-- One total per way to spend the X (`splitX`): Emblazoned Golem's X of 2 is
+-- {W}{U}, {W}{B} and the rest, so a gate asks `any` and the payer picks one
+-- (`announceTotal`).
 --
 -- `adjustments` are the ones that reached `totalled`, hybrid halves resolved
 -- (`resolvedTotals`): an unresolved {2/B} reduces nothing here.
@@ -1956,15 +1958,20 @@ resolvedTotals confinement x adjustments =
 -- "an ability that can only be activated by spending another color of mana".
 -- data/scenarios/cost's "Chromatic Orrery lets green mana pay Consume Spirit's
 -- black-only X" proves it.
-confineX :: Maybe ManaSymbol.ManaSymbol -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> ManaCost.ManaCost -> ManaCost.ManaCost
+confineX :: Maybe XConfinement.XConfinement -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> ManaCost.ManaCost -> [ManaCost.ManaCost]
 confineX confinement x adjustments untotalled totalled = case confinement of
-  Nothing -> totalled
-  Just _ -> let (rest, onX) = splitX confinement x adjustments untotalled totalled in ManaCost.MkManaCost (ManaCost.unwrap rest <> ManaCost.unwrap onX)
+  Nothing -> [totalled]
+  Just _ -> fmap (\(rest, onX) -> ManaCost.MkManaCost (ManaCost.unwrap rest <> ManaCost.unwrap onX)) (splitX confinement x adjustments untotalled totalled)
 
--- confineX's two halves: the rest of the total, and the part X still accounts
--- for -- one confinement symbol per mana, or that much generic mana where
--- nothing confines X. What Mana.xShares splits the spent mana by.
-splitX :: Maybe ManaSymbol.ManaSymbol -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> ManaCost.ManaCost -> (ManaCost.ManaCost, ManaCost.ManaCost)
+-- confineX's two halves, once per way to spend the X: the rest of the total, and
+-- the part X still accounts for -- one confinement symbol per mana, or that much
+-- generic mana where nothing confines X. What Mana.xShares splits the spent mana
+-- by.
+--
+-- XConfinement.OneOfEachColor spends the X as one colored symbol per mana, of
+-- distinct colors: a way per set of that many of CR 105.1's five colors, so
+-- none at all for an X above five (CR 601.2h's unpayable cost).
+splitX :: Maybe XConfinement.XConfinement -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> ManaCost.ManaCost -> [(ManaCost.ManaCost, ManaCost.ManaCost)]
 splitX confinement x adjustments untotalled totalled =
   let generic = sum . fmap genericOf . ManaCost.unwrap
       -- Both without the floors: Trinisphere's "additional mana" is paid with
@@ -1973,9 +1980,19 @@ splitX confinement x adjustments untotalled totalled =
       increased = CostAdjustments.Engine.applyAdjustments unfloored {CostAdjustments.reductions = []} untotalled
       reduced = Natural.minusSaturating (generic increased) (generic (CostAdjustments.Engine.applyAdjustments unfloored untotalled))
       onX = min (generic totalled) (Natural.minusSaturating x reduced)
-   in ( withoutMana (ManaSymbol.Generic 0) onX totalled,
-        ManaCost.MkManaCost (maybe [ManaSymbol.Generic onX] (List.genericReplicate onX) confinement)
-      )
+      ways = case confinement of
+        Nothing -> [[ManaSymbol.Generic onX]]
+        Just (XConfinement.EachAs symbol) -> [List.genericReplicate onX symbol]
+        Just XConfinement.OneOfEachColor ->
+          fmap (fmap (ManaSymbol.OfType . ManaType.Colored)) (filter ((== onX) . List.genericLength) (List.subsequences [minBound .. maxBound]))
+   in fmap ((,) (withoutMana (ManaSymbol.Generic 0) onX totalled) . ManaCost.MkManaCost) ways
+
+-- The `splitX` split a total chosen by `announceTotal` came from: the only one,
+-- or the one `confineX` joined into it.
+chosenSplit :: Maybe ManaCost.ManaCost -> [(ManaCost.ManaCost, ManaCost.ManaCost)] -> Maybe (ManaCost.ManaCost, ManaCost.ManaCost)
+chosenSplit chosen splits = case splits of
+  [only] -> Just only
+  _ -> List.find (\(rest, onX) -> chosen == Just (ManaCost.MkManaCost (ManaCost.unwrap rest <> ManaCost.unwrap onX))) splits
 
 -- CR 107.3 / 601.2h: Object.manaSpentOnX for `oid`, once its payment has
 -- settled -- the share of what it records as spent that paid the `onX` half of
@@ -2777,8 +2794,16 @@ announce subject spending pid oid total_ printed = do
 -- reduction the one that will be applied, and the ANNOUNCED COST, which must be
 -- the one `totalWith` is about to be handed: the order is chosen against the cost
 -- it will be applied to, and a different cost could rank the orders differently.
-announceReductions :: Maybe ManaSymbol.ManaSymbol -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> CostAdjustments.CostAdjustments -> Game.Type.Game CostAdjustments.CostAdjustments
-announceReductions confinement x pid oid gs cost adjustments =
+announceReductions :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> CostAdjustments.CostAdjustments -> Game.Type.Game CostAdjustments.CostAdjustments
+announceReductions pid oid gs cost adjustments = fst <$> announceTotal Nothing 0 pid oid gs cost adjustments
+
+-- `announceReductions` with the mana total chosen beside the adjustments
+-- reaching it, Nothing for a cost with no mana part. Where a confinement spends
+-- the X more than one way (Emblazoned Golem's colors), the same prompt asks which
+-- way, unfiltered by payability like the orders: no way a payment could take is
+-- withheld, and CR 601.2h refuses one the payer cannot pay.
+announceTotal :: Maybe XConfinement.XConfinement -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> CostAdjustments.CostAdjustments -> Game.Type.Game (CostAdjustments.CostAdjustments, Maybe ManaCost.ManaCost)
+announceTotal confinement x pid oid gs cost adjustments =
   let chooseOne symbol = case Mana.hybridHalvesOf symbol of
         -- Not a hybrid symbol, so CR 118.7e has nothing to ask about it.
         Nothing -> pure symbol
@@ -2799,19 +2824,23 @@ announceReductions confinement x pid oid gs cost adjustments =
         case Cost.mana cost of
           -- CR 118.6: an object with no mana cost has no generic component for a
           -- reduction to come off, so no order changes anything.
-          Nothing -> pure halved
+          Nothing -> pure (halved, Nothing)
           Just manaCost -> case reductionOrders confinement x halved manaCost of
+            -- Unreachable: no way to spend the X is an unpayable cost, which
+            -- castSpell's gate refuses at the announced X before this is asked;
+            -- see #417. Left rather than made partial, and the total is unconfined.
+            [] -> pure (halved, Just (CostAdjustments.Engine.applyAdjustments halved manaCost))
             -- One total, so every order CR 601.2f allows pays the same mana and
             -- the prompt would have one outcome. Elided, and the reductions keep
             -- the order they were gathered in.
-            only :| [] -> pure (fst only)
-            first :| others -> do
+            [only] -> pure (Just <$> only)
+            first : others -> do
               answer <-
                 Game.choose
                   (Prompt.ChooseReducedCost (Decide.deciderFor pid gs) pid oid (fmap snd (first :| others)))
               -- FILTERED, NOT TRUSTED, `chooseOne`'s posture again: an answer that
               -- is not one of the offered totals falls back to the cheapest.
-              pure (maybe (fst first) fst (List.find ((==) answer . snd) (first : others)))
+              pure (Just <$> Maybe.fromMaybe first (List.find ((==) answer . snd) (first : others)))
 
 -- CR 302.6: does paying this cost put the object's ability behind the
 -- summoning-sickness gate? The CLASSIFICATION Parun.Engine.Activate reads.
@@ -8355,7 +8384,7 @@ tapForManaWith perform window inFlight refused activator oid = do
               -- 601.2f's order of several reductions -- both the payer's, and both
               -- elided by announceReductions wherever the answers cannot differ,
               -- which is every board `data/cards/` can build today.
-              announced <- announceReductions Nothing 0 controller oid gs announcedCost gathered
+              announced <- announceReductions controller oid gs announcedCost gathered
               (outcome, nested, nestedSpent) <- payActivation perform (Set.insert (oid, ManaOption.ability chosen) inFlight) controller oid (ActivatedAbility.name =<< ManaOption.ability chosen) narrowing (totalWith announced announcedCost)
               case outcome of
                 Payment.Unpaid -> pure (False, nested, [], Set.singleton (oid, ManaOption.ability chosen))

@@ -1190,7 +1190,8 @@ data Prompt r where
   -- symbol; not filtered by payability, and elided only for the degenerate
   -- `Hybrid t t`.
   ChooseHybridHalf :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ManaSymbol.ManaSymbol -> NonEmpty.NonEmpty ManaSymbol.ManaSymbol -> Prompt ManaSymbol.ManaSymbol
-  -- | CR 601.2f: which of the totals the cost reductions' orders reach the
-  -- payer takes, cheapest first (Parun.Engine.CostAdjustments.applyAdjustments); raised
+  -- | CR 601.2f / 601.2h: which of the totals the cost reductions' orders, and
+  -- a confined X's ways to be spent (Emblazoned Golem's colors), reach the payer
+  -- takes, cheapest first (Parun.Engine.CostAdjustments.applyAdjustments); raised
   -- only where two totals differ, and not filtered by payability.
   ChooseReducedCost :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ManaCost.ManaCost -> Prompt ManaCost.ManaCost

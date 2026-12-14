@@ -126,7 +126,6 @@ import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaSpending as ManaSpending
-import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Modal as Modal.Type
 import qualified Parun.Types.Mode as Mode
@@ -185,6 +184,7 @@ import qualified Parun.Types.Undoing as Undoing
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.VariableChoice as VariableChoice
 import qualified Parun.Types.WithCounters as WithCounters
+import qualified Parun.Types.XConfinement as XConfinement
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
@@ -2153,16 +2153,16 @@ printedRestrictionsOk spell pid oid name gs = case proposedFace oid name gs of
         aftermath = if Keyword.hasAftermath (Face.keywordSet face) then [CastingRestriction.OnlyFrom Zone.Graveyard] else []
      in not (Card.isLand face) && all (restrictionMet pid oid gs) (Face.castingRestrictions wiped <> aftermath)
 
--- The symbol a printed "Spend only [colour] mana on X" pays the spell's X as
+-- The mana a printed "Spend only [colour] mana on X" lets pay the spell's X
 -- (CastingRestriction.SpendOnlyOnX), read as `printedRestrictionsOk` reads the
 -- rest. `here` is the card's Projection.project on `gs`.
-xConfinement :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Maybe ManaSymbol.ManaSymbol
+xConfinement :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Maybe XConfinement.XConfinement
 xConfinement here oid gs = do
   face <- Game.faceOf oid gs
   Maybe.listToMaybe
     ( do
-        CastingRestriction.SpendOnlyOnX symbol <- Face.castingRestrictions (Projection.wipedFace here face)
-        pure symbol
+        CastingRestriction.SpendOnlyOnX confinement <- Face.castingRestrictions (Projection.wipedFace here face)
+        pure confinement
     )
 
 -- Does the game state satisfy this one printed clause?
@@ -5198,7 +5198,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                           pricedGs <- State.get
                           -- CR 601.2c's targets are fixed by now, so an adjustment
                           -- reading them (Bury in Books, Hinata) is asked here.
-                          adjustments <- Cost.announceReductions confinement (Maybe.fromMaybe 0 mAmount) pid sid pricedGs announcedCost (CostAdjustments.Engine.plusReductions chosenReductions (Cost.spellAdjustments (Cost.asSpellProjected pid sid pricedGs) (Cost.announcedRecords announcedCost) chosen pid sid pricedGs))
+                          (adjustments, chosenTotal) <- Cost.announceTotal confinement (Maybe.fromMaybe 0 mAmount) pid sid pricedGs announcedCost (CostAdjustments.Engine.plusReductions chosenReductions (Cost.spellAdjustments (Cost.asSpellProjected pid sid pricedGs) (Cost.announcedRecords announcedCost) chosen pid sid pricedGs))
                           -- CR 601.2f's "plus all additional costs", gathered NOW
                           -- that the targets are fixed, where `gathered` at CR
                           -- 601.2b above could not see them: a component read off
@@ -5221,9 +5221,10 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- ruling. A fence: the payment reads the same slots,
                               -- and no board changes a target's mana value mid-payment.
                               totalledPaid = Cost.totalWith adjustments announcedCost {Cost.Type.components = Cost.Type.components lateCost <> announcedSuffix}
-                              -- CR 601.2h's "Spend only black mana on X", on the
-                              -- total just locked in (Cost.confineX).
-                              confinedPaid = totalledPaid {Cost.Type.mana = Cost.confineX confinement (Maybe.fromMaybe 0 mAmount) adjustments <$> Cost.Type.mana announcedCost <*> Cost.Type.mana totalledPaid}
+                              -- CR 601.2h's "Spend only black mana on X": the
+                              -- total chosen with the adjustments, confined
+                              -- (Cost.confineX).
+                              confinedPaid = totalledPaid {Cost.Type.mana = chosenTotal}
                               paidCost = Cost.fixComputedIn chosen pricedGs confinedPaid
                           -- CR 702.51b / 702.66b / 702.126b: convoke, delve and
                           -- improvise apply once the total cost is determined, so the
@@ -5289,7 +5290,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- CR 107.3 / 601.2h: which of the spent mana paid X
                               -- (Object.manaSpentOnX), split off the total as
                               -- confineX split it.
-                              Cost.recordXShares (PaymentSubject.Casting sid chosenNarrowing) chosenSpending pid sid (Slots.hasRead StaticRead.ReadsManaSpentOnX (Card.allEffects face)) (Cost.splitX confinement <$> mAmount <*> pure adjustments <*> Cost.Type.mana announcedCost <*> Cost.Type.mana totalledPaid)
+                              Cost.recordXShares (PaymentSubject.Casting sid chosenNarrowing) chosenSpending pid sid (Slots.hasRead StaticRead.ReadsManaSpentOnX (Card.allEffects face)) (Cost.chosenSplit chosenTotal =<< (Cost.splitX confinement <$> mAmount <*> pure adjustments <*> Cost.Type.mana announcedCost <*> Cost.Type.mana totalledPaid))
                               -- CR 702.51c: the creatures tapped to pay for mana in
                               -- this spell's total cost convoked it, so the relation
                               -- is recorded at the payment and a spell that is

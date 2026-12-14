@@ -182,7 +182,7 @@ foretell perform pid oid = do
   before <- State.get
   Monad.when (canForetell Map.empty pid oid before) $ do
     let (adjustments, cost) = foretellCost pid oid before
-    announced <- Cost.announceReductions Nothing 0 pid oid before cost adjustments
+    announced <- Cost.announceReductions pid oid before cost adjustments
     paid <- Cost.payAction perform before (PaymentSubject.Foretelling oid) 0 pid oid (Cost.totalWith announced cost)
     Monad.forM_ paid $ \_ -> do
       -- One stamp per arrival, Parun.Engine.Plot's reason: the funnel answers

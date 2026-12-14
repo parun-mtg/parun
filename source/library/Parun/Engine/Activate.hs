@@ -529,7 +529,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                   -- the ones charged below.
                   let aimedAt = Set.unions (fmap Activatable.recipientObjects (Map.elems chosen))
                       targeted = Cost.activationAdjustments aimedAt stamp (ActivatedAbility.name ability) AbilityKind.NonManaAbility (Loyalty.loyaltyKindOf (ActivatedAbility.cost ability)) pid srcId gs
-                  adjustments <- Cost.announceReductions Nothing 0 pid srcId gs announcedCost targeted
+                  adjustments <- Cost.announceReductions pid srcId gs announcedCost targeted
                   -- Cast.castProposed's lock of a computed amount, one road over.
                   boundGs <- State.get
                   let paidCost = Cost.fixComputedIn chosen boundGs (Cost.totalWith adjustments announcedCost)
@@ -590,7 +590,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                       -- (Object.manaSpentOnX), split off CR 601.2f's total the mana
                       -- was spent against, an increase's included.
                       xNow <- State.gets (Game.lookupObject abilId >=> (Binding.amountOf Binding.variableX . Object.bindings))
-                      Cost.recordXShares (PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp paying) ManaSpending.AsProduced pid abilId (Slots.hasRead StaticRead.ReadsManaSpentOnX (Modal.allEffects (ActivatedAbility.modal ability))) ((\x paid -> Cost.splitX Nothing x CostAdjustments.Engine.noAdjustments paid paid) <$> xNow <*> Cost.Type.mana paidCost)
+                      Cost.recordXShares (PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp paying) ManaSpending.AsProduced pid abilId (Slots.hasRead StaticRead.ReadsManaSpentOnX (Modal.allEffects (ActivatedAbility.modal ability))) (Maybe.listToMaybe =<< ((\x paid -> Cost.splitX Nothing x CostAdjustments.Engine.noAdjustments paid paid) <$> xNow <*> Cost.Type.mana paidCost))
                       -- CR 602.5b: record that THIS ability of this permanent has now
                       -- been activated, which is the whole of both counted riders'
                       -- storage -- see ActivationRestriction.recordActivation, the
