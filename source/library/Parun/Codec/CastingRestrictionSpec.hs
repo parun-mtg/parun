@@ -29,6 +29,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.WhichTurn as WhichTurn
+import qualified Parun.Types.XConfinement as XConfinement
 import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -142,8 +143,15 @@ spec s = Spec.describe s "Parun.Codec.CastingRestriction" $ do
     Common.assertCodec
       s
       CastingRestriction.codec
-      (CastingRestriction.SpendOnlyOnX (ManaSymbol.Hybrid (Hybrid.MkHybrid (ManaType.Colored Color.Black) (ManaType.Colored Color.Red))))
-      " {\"type\":\"SpendOnlyOnX\",\"value\":{\"type\":\"Hybrid\",\"value\":{\"left\":{\"type\":\"Colored\",\"value\":\"Black\"},\"right\":{\"type\":\"Colored\",\"value\":\"Red\"}}}} "
+      (CastingRestriction.SpendOnlyOnX (XConfinement.EachAs (ManaSymbol.Hybrid (Hybrid.MkHybrid (ManaType.Colored Color.Black) (ManaType.Colored Color.Red)))))
+      " {\"type\":\"SpendOnlyOnX\",\"value\":{\"type\":\"EachAs\",\"value\":{\"type\":\"Hybrid\",\"value\":{\"left\":{\"type\":\"Colored\",\"value\":\"Black\"},\"right\":{\"type\":\"Colored\",\"value\":\"Red\"}}}}} "
+  -- Emblazoned Golem's colored mana, at most one of each color (CR 601.2h).
+  Spec.it s "SpendOnlyOnX OneOfEachColor" $
+    Common.assertCodec
+      s
+      CastingRestriction.codec
+      (CastingRestriction.SpendOnlyOnX XConfinement.OneOfEachColor)
+      " {\"type\":\"SpendOnlyOnX\",\"value\":{\"type\":\"OneOfEachColor\"}} "
   -- Myr Superion's "Spend only mana produced by creatures to cast this spell"
   -- (CR 601.2h).
   Spec.it s "SpendOnly" $

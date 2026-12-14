@@ -2190,6 +2190,7 @@ library
     Parun.Codec.WithCountersSpec
     Parun.Codec.WordFamily
     Parun.Codec.WordFamilySpec
+    Parun.Codec.XConfinement
     Parun.Codec.Zone
     Parun.Codec.ZoneChange
     Parun.Codec.ZoneChangePattern
@@ -3928,6 +3929,7 @@ library
     Parun.Types.WhileLimit
     Parun.Types.WithCounters
     Parun.Types.WordFamily
+    Parun.Types.XConfinement
     Parun.Types.XDecision
     Parun.Types.Zone
     Parun.Types.ZoneChange

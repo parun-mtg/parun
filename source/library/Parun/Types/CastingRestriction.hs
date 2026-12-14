@@ -7,9 +7,9 @@ import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.ManaSpecification as ManaSpecification
-import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.XConfinement as XConfinement
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 601.3's PROHIBITION half -- a rule or effect that stops a player casting a
@@ -120,11 +120,10 @@ data CastingRestriction
   | -- | CR 601.3 / 113.6f: castable from this zone and no other (Haakon,
     -- Stromgald Scourge's graveyard).
     OnlyFrom Zone.Zone
-  | -- | CR 601.2h: each mana spent on the spell's X pays as this symbol -- {B}
-    -- for Consume Spirit's "Spend only black mana on X", {B/R} for Soul Burn's
-    -- "black and/or red". A payment rule, not a gate: Parun.Engine.Cost.confineX
-    -- reads it.
-    SpendOnlyOnX ManaSymbol.ManaSymbol
+  | -- | CR 601.2h: only this mana may pay the spell's X -- Consume Spirit's
+    -- "Spend only black mana on X", Emblazoned Golem's colored mana of distinct
+    -- colors. A payment rule, not a gate: Parun.Engine.Cost.confineX reads it.
+    SpendOnlyOnX XConfinement.XConfinement
   | -- | CR 601.2h: only this mana may be spent to cast the spell, whichever cost
     -- is paid -- Myr Superion's "mana produced by creatures". The mirror of
     -- Parun.Types.ActivationRestriction's arm of this name. A payment rule, not

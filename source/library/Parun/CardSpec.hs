@@ -617,6 +617,7 @@ import qualified Parun.Types.Ward as Ward
 import qualified Parun.Types.WhenSpent as WhenSpent
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WithCounters as WithCounters
+import qualified Parun.Types.XConfinement as XConfinement
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
@@ -2504,11 +2505,13 @@ cardJointUnsplittable =
           && (refused gate || PayGate.payer gate /= PlayerRef.InRole TurnRole.Active || Maybe.isJust (PayGate.basis gate) || Maybe.isJust (PayGate.perEach gate) || Maybe.isJust (PayGate.x gate))
    in any (\modal -> any unsplittable (clauseGates modal) || any joint (loopGates modal) || any chosen (Modal.modes modal)) . faceModals
 
--- A face writing "spend only ... mana on X" (CR 107.3) with no {X} in its mana cost.
+-- A face writing "spend only ... mana on X" (CR 107.3) with no {X} in its mana
+-- cost or a kicker cost (CR 107.3a, Emblazoned Golem).
 spendOnlyOnXWithoutX :: Face.Face Card.Type.Card -> Bool
 spendOnlyOnXWithoutX face =
-  any (\restriction -> case restriction of CastingRestriction.SpendOnlyOnX _ -> True; _ -> False) (Face.castingRestrictions face)
-    && notElem ManaSymbol.Variable (foldMap ManaCost.unwrap (Face.manaCost face))
+  let kickers = Maybe.mapMaybe (\k -> case k of Keyword.Kicker cost -> Just cost; _ -> Nothing) (Map.keys (Face.keywords face))
+   in any (\restriction -> case restriction of CastingRestriction.SpendOnlyOnX _ -> True; _ -> False) (Face.castingRestrictions face)
+        && notElem ManaSymbol.Variable (foldMap ManaCost.unwrap (Face.manaCost face) <> foldMap (foldMap ManaCost.unwrap . Cost.Type.mana) kickers)
 
 -- A land face whose mana cost is {0}, by Filter.manaCostKey.
 landCostsZero :: Face.Face Card.Type.Card -> Bool
@@ -8017,11 +8020,13 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "the lint itself catches spend-only-on-X without an {X}" $ do
     flare <- S.printingOf s registry "Zenith Flare"
     drain <- S.printingOf s registry "Drain Life"
-    let restriction = CastingRestriction.SpendOnlyOnX (ManaSymbol.OfType (ManaType.Colored Color.Black))
+    let restriction = CastingRestriction.SpendOnlyOnX (XConfinement.EachAs (ManaSymbol.OfType (ManaType.Colored Color.Black)))
         doctored = (S.combinedFace flare) {Face.castingRestrictions = [restriction]}
     Spec.assertBool s (not (spendOnlyOnXWithoutX (S.combinedFace flare))) "Zenith Flare is accepted"
     Spec.assertBool s (spendOnlyOnXWithoutX doctored) "Zenith Flare doctored with the restriction is rejected"
     Spec.assertBool s (not (spendOnlyOnXWithoutX (S.combinedFace drain))) "Drain Life's restriction beside its {X} is accepted"
+    golem <- S.printingOf s registry "Emblazoned Golem"
+    Spec.assertBool s (not (spendOnlyOnXWithoutX (S.combinedFace golem))) "Emblazoned Golem's restriction beside its kicker {X} is accepted"
   -- Unprinted: a life gain's doubler naming an entrant, which
   -- PlayerEffect.moveTriggerings never reads (CR 119.9): the corpus half.
   -- Unprinted: an enters trigger's target filter reading CR 107.3m's X through

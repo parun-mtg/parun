@@ -525,7 +525,7 @@ castingRestrictionNames asking x = case x of
   CastingRestriction.NotDuringFirstTurns _turns -> mempty
   CastingRestriction.OnlyIf condition -> conditionNames asking condition
   CastingRestriction.OnlyFrom _zone -> mempty
-  CastingRestriction.SpendOnlyOnX _color -> mempty
+  CastingRestriction.SpendOnlyOnX _confinement -> mempty
   CastingRestriction.SpendOnly _specified -> mempty
 
 characteristicPTNames :: (Monoid r) => Asking r -> CharacteristicPT.CharacteristicPT -> r
