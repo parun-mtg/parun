@@ -795,6 +795,9 @@ keptPrefix = Text.pack "keptByCopy"
 -- read is CURRENT information, and unbound where the card did not arrive in a
 -- public zone.
 --
+-- Carried onto the permanent a spell becomes by paidCostRecord (CR 400.7d), where
+-- its entry replacement reads it: Dralnu's Pet's "the discarded card's mana value".
+--
 -- Not a target, so the same CR 608.2b posture and the same "no card's
 -- targetSlots may name it" sweep as sacrificedPermanent above.
 discardedCard :: SlotName.SlotName
@@ -1049,9 +1052,10 @@ loyaltyRemoved = SlotName.MkSlotName (Text.pack "thatManyLoyaltyRemoved")
 -- Vitu-Ghazi Inspector is the reader.
 --
 -- collectedEvidence, waterbendCost (Katara, Seeking Revenge), revealedCard
--- (Orator of Ojutai, Scaleguard Sentinels) and returnedPermanent, which a
--- permanent's own entry replacement reads through
--- Parun.Engine.Replacement.collect (Scarlet Spider, Ben Reilly): beheldObject
+-- (Orator of Ojutai, Scaleguard Sentinels), and returnedPermanent and
+-- discardedCard, which a permanent's own entry replacement reads through
+-- Parun.Engine.Replacement.collect (Scarlet Spider, Ben Reilly; Dralnu's Pet's
+-- kicker): beheldObject
 -- is the other slot a cost binds for a later "if" to read, and Scryfall
 -- `o:beheld -t:instant -t:sorcery`, 2026-09-25, returns no permanent that reads
 -- it. A permanent printing "if a [quality] was beheld" would want it here.
@@ -1060,16 +1064,17 @@ paidCostRecord bindings = Map.restrictKeys bindings paidCostRecordSlots
 
 -- The slots paidCostRecord keeps.
 paidCostRecordSlots :: Set.Set SlotName.SlotName
-paidCostRecordSlots = Set.fromList [collectedEvidence, waterbendCost, revealedCard, returnedPermanent]
+paidCostRecordSlots = Set.fromList [collectedEvidence, waterbendCost, revealedCard, returnedPermanent, discardedCard]
 
 -- CR 400.7d / 609.7a: what of paidCostRecord an ability the permanent TRIGGERS
 -- carries. Not returnedPermanent: only the entry replacement reads it, and an
 -- ability on the stack holding it would refer to the returned creature, which
 -- no triggered text names. Parun.ScenarioSpec's "CR 609.7a a web-slung
 -- permanent's trigger does not refer to the creature returned for its cost"
--- proves it.
+-- proves it. Not discardedCard either, for the same reason: only Dralnu's Pet's
+-- entry replacement reads it.
 triggeredCostRecord :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
-triggeredCostRecord = Map.delete returnedPermanent . paidCostRecord
+triggeredCostRecord = flip Map.withoutKeys (Set.fromList [returnedPermanent, discardedCard]) . paidCostRecord
 
 -- CR 702.122b / 702.171c: the reserved slot under which the VEHICLE a creature
 -- just crewed, or the MOUNT it just saddled, is bound -- the "that Vehicle" in
