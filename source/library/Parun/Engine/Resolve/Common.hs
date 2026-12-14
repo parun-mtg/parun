@@ -5538,7 +5538,8 @@ exchangeSides legal resolving controller source sides gs =
       -- instructions of this resolution bound (CR 608.2c).
       named slot = Set.toList (Map.findWithDefault Set.empty slot (Binding.objectsBySlot legal (Slots.slotBindings resolving gs)))
       single (oid, pid) = ([oid], pid)
-      -- A group side: every member a permanent, all under one controller.
+      -- A group side: nonempty, every member a permanent, all under one
+      -- controller.
       group oids = case traverse permanent oids of
         Just ((oid, pid) : rest) | all ((== pid) . snd) rest -> Just (oid : fmap fst rest, pid)
         _ -> Nothing
@@ -5559,15 +5560,13 @@ exchangeSides legal resolving controller source sides gs =
           case (Slots.battlefieldMatching legal resolving controller source gs Filter.Type.IsSource, named slot) of
             ([self], [other]) -> (,) <$> fmap single (permanent self) <*> fmap single (permanentOrSpell other)
             _ -> Nothing
-        -- Each slot's whole group, the two the same size: Spawnbroker's one
-        -- target each, Karona, False God Avatar's two random picks bound by
-        -- ChoosePermanents, Cultural Exchange's "the same number of creatures".
-        -- Unequal groups are an exchange that can't be completed (CR 701.12a),
-        -- proved by the cultural-exchange-* scenarios.
+        -- Each slot's whole group: Spawnbroker's one target each, Karona, False
+        -- God Avatar's two random picks bound by ChoosePermanents, Cultural
+        -- Exchange's "the same number of creatures". Groups of unequal size
+        -- still exchange, and an empty one exchanges nothing
+        -- (docs/decisions/whether-cultural-exchanges-unequal-groups-exchange.md).
         ControlSides.BetweenSlots (ControlSlots.MkControlSlots one two) ->
-          case (named one, named two) of
-            (these, those) | length these == length those -> (,) <$> group these <*> group those
-            _ -> Nothing
+          (,) <$> group (named one) <*> group (named two)
    in case twoSides of
         -- CR 701.12b: controlled by the same player, the exchange effect does
         -- nothing. data/scenarios/board-effect's Switcheroo scenarios are the
