@@ -160,7 +160,7 @@
                           "origin": "Graveyard",
                           "ref": {
                             "type": "InSlot",
-                            "value": "self"
+                            "value": "became"
                           },
                           "riders": {
                             "under": {

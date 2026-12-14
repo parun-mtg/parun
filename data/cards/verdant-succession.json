@@ -95,17 +95,6 @@
                             }
                           }
                         }
-                      },
-                      {
-                        "type": "Shuffle",
-                        "value": {
-                          "type": "HolderOfBound",
-                          "value": {
-                            "holder": "Controller",
-                            "hop": "Itself",
-                            "slot": "thatDepartedPermanent"
-                          }
-                        }
                       }
                     ],
                     "optionality": {
