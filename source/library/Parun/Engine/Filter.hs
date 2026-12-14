@@ -2161,7 +2161,8 @@ data Context = MkContext
     -- keeps a card to those positions. `Just Map.empty` is the pool-gathering
     -- read: with no other candidate to compare against, every comparison holds.
     candidateMeasures :: Maybe (Map.Map ObjectId.ObjectId View),
-    -- CR 109.2: the projected view of every permanent, for Shares at
+    -- CR 109.2 / 801.11: the projected view of every permanent the reader
+    -- sees (Parun.Engine.SourceContext.seenPermanents), for Shares at
     -- Anchor.AnyObject's Permanents. Filled lazily by Parun.Engine.Projection.framedBySlots
     -- and Parun.Engine.SourceContext.framedWith; empty in contextFor below, so the atom is vacuously False there, and
     -- Parun.FilterPositionLintSpec keeps a card to the positions it is filled in.

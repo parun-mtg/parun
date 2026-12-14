@@ -14,6 +14,7 @@
 -- every caller outside the fold goes through those instead.
 module Parun.Engine.SourceContext where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -100,11 +101,11 @@ framedWith viewOf choices source gs context =
       -- pool (Skybreen); a top CR 401.5 holds back is none, per the
       -- docs/decisions/whether-a-librarys-held-back-top-card-is-its-top-card.md.
       Filter.libraryTopViews = Seq.fromList (Maybe.mapMaybe (\pid -> Game.shownTop pid gs >>= viewOf) (Map.keys (GameState.players gs))),
-      -- CR 109.2: every permanent, for a group anchor over that pool, whose
-      -- nest reads sourceAttachedTo above (Konda's Banner's "equipped
-      -- creature"); less a batch still entering (CR 614.12), framedBySlots'
-      -- reading, which overrides this one where it frames a resolution.
-      Filter.battlefieldViews = Seq.fromList (Maybe.mapMaybe viewOf (Set.toList (Set.difference (GameState.battlefield gs) (Scratch.enteringBeside (GameState.scratch gs))))),
+      -- CR 109.2: the permanents the reader sees (seenPermanents), for a
+      -- group anchor over that pool, whose nest reads sourceAttachedTo above
+      -- (Konda's Banner's "equipped creature"); framedBySlots' reading, which
+      -- overrides this one where it frames a resolution.
+      Filter.battlefieldViews = Seq.fromList (Maybe.mapMaybe viewOf (seenPermanents (Filter.controller Monad.<=< viewOf) context gs)),
       -- CR 607.2d: the objects the source last chose under the choices'
       -- acquisition, read off the board as sourceExiled is.
       Filter.sourceChosenObjects = Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Objects (SourceChoices.acquisition choices) source gs),
@@ -118,6 +119,20 @@ framedWith viewOf choices source gs context =
       -- Each player's view, for Filter.HeldByMatching.
       Filter.playerViews = Map.fromSet (Count.playerView gs) (Map.keysSet (GameState.players gs))
     }
+
+-- | CR 109.2 / 801.11: the permanents a reader sees -- every one but a batch
+-- still entering (CR 614.12, Scratch.enteringBeside), within the range of
+-- influence of the context's perspective, or of nobody for a planar source
+-- (Plane.rangePerspective). `ctrl` answers each permanent's controller: the
+-- layer fold's running one inside it. Filter.Context.battlefieldViews, so
+-- every AnchorPool.Permanents reader; data/scenarios' cr-801-11 Barrin's
+-- Unmaking and Heroic Defiance cases prove it.
+seenPermanents :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> Filter.Context -> GameState.GameState -> [ObjectId.ObjectId]
+seenPermanents ctrl context gs =
+  let reach = Filter.perspective context >>= \you -> maybe (Just you) (\source -> Plane.rangePerspective source you gs) (Filter.source context)
+   in filter
+        (\oid -> all (\you -> Game.objectInRangeBy Game.inRangeOf ctrl you oid gs) reach)
+        (Set.toList (Set.difference (GameState.battlefield gs) (Scratch.enteringBeside (GameState.scratch gs))))
 
 -- | The choices `source`'s abilities acquired as `acquisition` have made so
 -- far (CR 607.5), carrying that acquisition, through CR 608.2h's last known
