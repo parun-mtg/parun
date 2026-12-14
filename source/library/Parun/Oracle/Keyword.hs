@@ -19,6 +19,7 @@ import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.BeamMeUp as BeamMeUp
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Casualty as Casualty
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostComponent as CostComponent
@@ -411,9 +412,15 @@ startingLoyalty loyalty =
 -- | What a keyword is "from" or "for": a colour as its name ("protection from
 -- red"), anything else as the plural it describes ("affinity for artifacts").
 quality :: Text.Text -> Filter.Type.Filter Keyword.Keyword -> [Text.Text]
-quality self f = case f of
-  Filter.Type.HasColor c -> [Filter.color c]
-  _ -> Filter.phrase f (keywordWord self) >>= Filter.describe Filter.Plural (Filter.MkNoun Text.empty Nothing)
+quality self f =
+  let general = Filter.phrase f (keywordWord self) >>= Filter.describe Filter.Plural (Filter.MkNoun Text.empty Nothing)
+      spelled t = [Text.toLower (Filter.cardTypeWord t) <> Text.pack " spells"]
+   in case f of
+        Filter.Type.HasColor c -> [Filter.color c]
+        -- Free: a spell type's protection says "spells" (Devoted Caretaker's
+        -- "from instant spells and from sorcery spells").
+        Filter.Type.HasCardType t | elem t [CardType.Instant, CardType.Sorcery] -> spelled t <> general
+        _ -> general
 
 -- | A keyword as a filter names it: "with flying".
 keywordWord :: Text.Text -> Keyword.Keyword -> [Text.Text]

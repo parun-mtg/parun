@@ -423,14 +423,15 @@ static context attached enchants a =
                   -- the sentence, a later tier of the same grant saying so
                   -- (Jetmir, Nexus of Revels).
                   let alsos = bodyWith (Text.pack " also ") context
-                  -- Free for hellbent: "an additional" where the tier adds to another
-                  -- static ability's pump (Taste for Mayhem).
+                  -- Free for hellbent and an ability word: "an additional" where the
+                  -- tier adds to another static ability's pump (Taste for Mayhem,
+                  -- Divine Sacrament's threshold).
                   let additionals = do
-                        Monad.guard (words' == Text.pack "you have no cards in hand")
+                        Monad.guard (words' == Text.pack "you have no cards in hand" || not (Text.null word))
                         subject <- affected context attached enchants (StaticAbility.affected a)
                         (verb, defined) <- modifications Static (Target.number subject) False context (Foldable.toList (StaticAbility.modifications a))
-                        rest <- Foldable.toList (Text.stripPrefix (Text.pack "gets ") verb)
-                        [Target.wording subject <> Text.pack " gets an additional " <> rest <> defined]
+                        (leadWord, rest) <- Maybe.mapMaybe (\w -> fmap ((,) w) (Text.stripPrefix (Text.pack w <> Text.pack " ") verb)) ["gets", "get"]
+                        [Target.wording subject <> Text.pack " " <> Text.pack leadWord <> Text.pack " an additional " <> rest <> defined]
                   -- Free: the source's own status closing a sentence about other
                   -- objects keeps its name, "Creatures you control have vigilance
                   -- as long as this creature is enchanted" (Gate Hound).
