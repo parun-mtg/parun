@@ -7,9 +7,8 @@ import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.ColorAmong as ColorAmong
 import qualified Parun.Codec.ColorSpread as ColorSpread
 import qualified Parun.Codec.CouldProduce as CouldProduce
-import qualified Parun.Codec.Filter as Filter
-import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.ManaAmong as ManaAmong
+import qualified Parun.Codec.ManaCostOf as ManaCostOf
 import qualified Parun.Codec.ManaCount as ManaCount
 import qualified Parun.Codec.ManaType as ManaType
 import qualified Parun.JsonCodec.Arm as Arm
@@ -36,7 +35,7 @@ codec =
       Arm.nullary "Circled" ManaProduction.Circled,
       Arm.payload "DraftNoted" CardName.codec ManaProduction.DraftNoted (\x -> case x of ManaProduction.DraftNoted y -> Just y; _ -> Nothing),
       Arm.payload "ColorAmong" ColorAmong.codec ManaProduction.ColorAmong (\x -> case x of ManaProduction.ColorAmong y -> Just y; _ -> Nothing),
-      Arm.payload "ManaCostOf" (Filter.codec Keyword.codec) ManaProduction.ManaCostOf (\x -> case x of ManaProduction.ManaCostOf y -> Just y; _ -> Nothing)
+      Arm.payload "ManaCostOf" ManaCostOf.codec ManaProduction.ManaCostOf (\x -> case x of ManaProduction.ManaCostOf y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: ManaProduction.ManaProduction -> String

@@ -388,6 +388,7 @@ import qualified Parun.Types.MadnessCost as MadnessCost
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaCostOf as ManaCostOf
 import qualified Parun.Types.ManaCount as ManaCount
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaProduction as ManaProduction
@@ -2695,6 +2696,7 @@ reservedSlots =
       Binding.totalledExiles,
       Binding.discardedCard,
       Binding.graveyardedCard,
+      Binding.milledCard,
       Binding.tappedPermanent,
       Binding.grantingPermanent,
       Binding.untappedPermanent,
@@ -5965,7 +5967,7 @@ manaProductionFilters production = case production of
   ManaProduction.Circled -> []
   ManaProduction.DraftNoted _ -> []
   ManaProduction.ColorAmong among -> [ColorAmong.among among]
-  ManaProduction.ManaCostOf among -> [among]
+  ManaProduction.ManaCostOf among -> [ManaCostOf.among among]
 
 -- AddMana's and Firebend's shared payload: CR 106.7's group, CR 106.3's
 -- count, CR 106.6's restriction, rider and spend trigger.

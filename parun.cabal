@@ -679,6 +679,8 @@ library
     Parun.Codec.CostSpec
     Parun.Codec.CostSubject
     Parun.Codec.CostSubjectSpec
+    Parun.Codec.CostSymbols
+    Parun.Codec.CostSymbolsSpec
     Parun.Codec.CouldProduce
     Parun.Codec.CouldProduceSpec
     Parun.Codec.Count
@@ -1298,6 +1300,8 @@ library
     Parun.Codec.ManaAmong
     Parun.Codec.ManaAmongSpec
     Parun.Codec.ManaCost
+    Parun.Codec.ManaCostOf
+    Parun.Codec.ManaCostOfSpec
     Parun.Codec.ManaCostSource
     Parun.Codec.ManaCostSourceSpec
     Parun.Codec.ManaCostSpec
@@ -3022,6 +3026,7 @@ library
     Parun.Types.CostScale
     Parun.Types.CostStep
     Parun.Types.CostSubject
+    Parun.Types.CostSymbols
     Parun.Types.CouldProduce
     Parun.Types.Count
     Parun.Types.CountedAct
@@ -3381,6 +3386,7 @@ library
     Parun.Types.ManaAddition
     Parun.Types.ManaAmong
     Parun.Types.ManaCost
+    Parun.Types.ManaCostOf
     Parun.Types.ManaCostSource
     Parun.Types.ManaCount
     Parun.Types.ManaFilter
