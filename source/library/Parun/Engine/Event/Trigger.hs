@@ -3680,18 +3680,20 @@ stateTriggersOn given gs =
 -- state matches", so one armed on any of `boards` (Engine.settlePasses') has
 -- triggered although a later state-based action check made its condition false,
 -- and is gathered off the board it was armed on, CR 603.4's check with it. Each
--- earlier board adds only the instances of a source's ability beyond what the
--- later readings already hold: an instance armed on two boards is one waiting
+-- earlier board adds only the instances of a source's ability, for one watched
+-- object (`became`, as stateTriggersOn arms them), beyond what the later
+-- readings already hold: an instance armed on two boards is one waiting
 -- ability, CR 603.8 holding it back until it has left the stack. The live
 -- reading comes first and keeps its order. data/scenarios/trigger's City in a
--- Bottle scenario proves it, and data/scenarios/turn's Synthetic Final
+-- Bottle scenario proves it, its Bomb Squad one for a watched object a
+-- state-based action then kills, and data/scenarios/turn's Synthetic Final
 -- Raising one the boards CR 725.1c's check hands on (Snapshots.heldBoards).
 --
 -- `given` is stateTriggersOn's, for `live` alone.
 stateTriggers :: Maybe Snapshot.Snapshot -> [GameState.GameState] -> GameState.GameState -> [PendingTrigger.PendingTrigger]
 stateTriggers given boards live =
   let armedOn snapshot board = Maybe.mapMaybe (asTriggered board) (stateTriggersOn snapshot board)
-      key pending = (PendingTrigger.source pending, PendingTrigger.ability pending)
+      key pending = (PendingTrigger.source pending, PendingTrigger.ability pending, Map.lookup Binding.became (PendingTrigger.bindings pending))
       held k = length . filter ((== k) . key)
       widen acc board =
         let earlier = armedOn Nothing board
