@@ -111,7 +111,7 @@ data ManaSymbol
     -- mana value off the stack, CR 202.3e).
     Variable
   | -- | CR 601.2h / 609.4b: one generic mana of a total cost's confined X, paid
-    -- only by mana actually of one of these types (Parun.Engine.Cost.splitX).
+    -- only by mana actually of one of these types, if any (Parun.Engine.Cost.splitX).
     --
     -- Unprinted: a printed cost never says this, so Parun.CardSpec's "no card
     -- writes a confined X symbol" keeps it out of card data.

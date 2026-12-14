@@ -2192,6 +2192,11 @@ data Demand = MkDemand
   }
   deriving (Eq, Ord, Show)
 
+-- A type some typed demand names, and whether as the mana is actually made
+-- (`demandActual`) rather than as it may be spent: what `sourceOptions`'
+-- exclusive groups count their blocks against.
+type Need = (ManaType.ManaType, Bool)
+
 -- ONE mana the player could put toward a cost, as what it could be: the types it
 -- might have, the tags it would carry, and WHICH of the board's payments CR
 -- 106.6 lets it be spent on. A pool unit is the settled case (its type is
@@ -3650,11 +3655,14 @@ data SourceOption = MkSourceOption
 --
 -- `demanded` and `needs` bound the EXCLUSIVE groups below, and only them: how
 -- many mana every payment on the board could ask for at most, and for each type
--- some typed demand names, how many typed demands on the board could take it
--- (payableResolutionsGiven's `demandBound` and `typedNeeds`).
-sourceOptions :: [SpendManaAsThough.SpendManaAsThough] -> (ManaUnit.ManaUnit -> Set.Set PaymentSubject.PaymentSubject) -> ([Claim.Type.Claim] -> Bool) -> [(Maybe GroupShape, [Claim.Type.Claim])] -> Natural.Type.Natural -> Map.Map ManaType.ManaType Natural.Type.Natural -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)] -> [(Maybe ObjectId.ObjectId, [SourceOption])]
+-- some typed demand names, as spent or as actually made (`Need`), how many typed
+-- demands on the board could take it (payableResolutionsGiven's `demandBound`
+-- and `typedNeeds`).
+sourceOptions :: [SpendManaAsThough.SpendManaAsThough] -> (ManaUnit.ManaUnit -> Set.Set PaymentSubject.PaymentSubject) -> ([Claim.Type.Claim] -> Bool) -> [(Maybe GroupShape, [Claim.Type.Claim])] -> Natural.Type.Natural -> Map.Map Need Natural.Type.Natural -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)] -> [(Maybe ObjectId.ObjectId, [SourceOption])]
 sourceOptions clauses admitting contends board demanded needs supplies =
   let relevant = Map.keysSet needs
+      -- The needs one supply could take, by `serves` itself.
+      servesOf supply = Set.filter (\(manaType, actual) -> serves supply (ofTypes (Set.singleton manaType)) {demandActual = actual}) relevant
       groups = groupsOf supplies
       -- CR 106.6 joins the key the narrow yields are unioned by, so the collapse
       -- never unions a mana one payment admits with one it does not into a supply
@@ -3794,14 +3802,19 @@ sourceOptions clauses admitting contends board demanded needs supplies =
       --     a claim holding it can hold the inside one instead. Uncontested,
       --     that is the `count` largest. Contested, fewer activations leave
       --     candidates to the rival, so every count from `count` down.
-      --   * which colours: for each type a typed demand names, the blocks whose
-      --     units serve it. A block serving none of them serves only generic
-      --     demands, as every colour does, so it takes any one. A block serving
-      --     a type can be re-matched so the type's units come from as few blocks
-      --     as possible, so the blocks a type takes leave it short once their
-      --     smallest is dropped (at most its need). And one block meeting the
-      --     whole need may as well be the smallest such: swapping it with
-      --     whoever holds that one hands them a larger block.
+      --   * which colours: for each `Need`, the blocks whose units serve it,
+      --     each colour told by the needs it serves (`servesOf`) rather than by
+      --     its `supplyTypes`, which Chromatic Orrery makes alike for black and
+      --     green that are still two colours to a confined X (CR 609.4b). A
+      --     block serving none of them serves only generic demands, as every
+      --     colour does, so it takes any one. A block serving a need can be
+      --     re-matched so the need's units come from as few blocks as possible,
+      --     so the blocks a need takes leave it short once their smallest is
+      --     dropped (at most its count). And one block meeting the whole need
+      --     may as well be the smallest such: swapping it with whoever holds
+      --     that one hands them a larger block. The scenario
+      --     emblazoned-golem-under-chromatic-orrery-spends-food-chain-s-black-and-green-on-x
+      --     proves the key.
       --
       -- A TWIN's claims (`twin`), a second Food Chain's, discriminate nothing:
       -- its blocks are this group's, so a board taking both may hand them all
@@ -3817,12 +3830,8 @@ sourceOptions clauses admitting contends board demanded needs supplies =
               Monad.guard (not (null units))
               pure (fmap (rewriteSupply clauses . supplyOf admitting) (List.genericTake demanded units), Activations.claims own)
             single units = case units of
-              first : rest | all ((== supplyTypes first) . supplyTypes) rest && all (\u -> supplyTags u == supplyTags first && supplyAdmits u == supplyAdmits first) rest && hidesNothing first -> Just (Natural.length units, (supplyTags first, supplyAdmits first), supplyTypes first)
+              first : rest | all ((== servesOf first) . servesOf) rest && all (\u -> supplyTags u == supplyTags first && supplyAdmits u == supplyAdmits first) rest -> Just (Natural.length units, (supplyTags first, supplyAdmits first), servesOf first)
               _ -> Nothing
-            -- A colour a confined X names that the units are but may not be
-            -- spent as (CR 609.4b, Celestial Dawn) is one `supplyTypes` cannot
-            -- cover, so such a group takes the enumeration instead.
-            hidesNothing supply = Set.isSubsetOf (Set.intersection (supplyMade supply) relevant) (supplyTypes supply)
             -- The candidates an activation takes one of, each told by its
             -- signature.
             candidatesOf own = case own of
@@ -3880,16 +3889,16 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                             )
                     Monad.guard (n > 0)
                     pure (amount, own, colours, n)
-                  served manaType = List.find (Set.member manaType . fst) . Map.toList
-                  -- Every way one type may take blocks out of what is left, as how
+                  served need = List.find (Set.member need . fst) . Map.toList
+                  -- Every way one need may take blocks out of what is left, as how
                   -- many of each class: none, the smallest block meeting the whole
                   -- need alone, or blocks short of it that stay short once their
                   -- smallest is dropped.
-                  covers manaType need available =
+                  covers wanted need available =
                     let offering = do
                           (i, (amount, _, colours, n)) <- zip [0 :: Int ..] available
                           Monad.guard (n > 0)
-                          Monad.guard (Maybe.isJust (served manaType colours))
+                          Monad.guard (Maybe.isJust (served wanted colours))
                           pure (i, amount)
                         whole =
                           take
@@ -3934,10 +3943,10 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                           _ <- [1 .. n]
                           pure (i, Nothing)
                       ]
-                    (manaType, need) : rest -> do
-                      chosen <- covers manaType need available
+                    (wanted, need) : rest -> do
+                      chosen <- covers wanted need available
                       more <- assign rest (takeOut chosen available)
-                      pure (fmap (\i -> (i, Just manaType)) chosen <> more)
+                      pure (fmap (\i -> (i, Just wanted)) chosen <> more)
                   blockOf blocks (i, colour) = case Maybe.listToMaybe (drop i blocks) of
                     Nothing -> ([], [])
                     Just (_, own, colours, _) -> case (\z -> served z colours) =<< colour of
@@ -3965,9 +3974,8 @@ sourceOptions clauses admitting contends board demanded needs supplies =
       -- tell apart, which is exact rather than a prune:
       --
       --   * a yield's units past `demanded` serve nothing, so they are dropped;
-      --   * two alternatives alike in what each unit could serve -- the types
-      --     some demand names, as spent and as made (a confined X's, CR
-      --     609.4b), whether it could pay generic mana, the tags and the
+      --   * two alternatives alike in what each unit could serve -- the needs
+      --     (`servesOf`), whether it could pay generic mana, the tags and the
       --     payments admitting it -- are one, claiming either's candidates;
       --   * and one whose every unit serves strictly less than another's, on
       --     the same claims, is never the better choice: Food Chain's red where
@@ -3982,7 +3990,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
               (units, own) <- entries
               Monad.guard (not (null units))
               pure (fmap (rewriteSupply clauses . supplyOf admitting) (List.genericTake demanded units), Activations.claims own)
-            normal supply = (Set.intersection (supplyTypes supply) relevant, Set.intersection (supplyMade supply) relevant, not (Set.null (supplyTypes supply)) && supplyGeneric supply, supplyTags supply, supplyAdmits supply)
+            normal supply = (servesOf supply, not (Set.null (supplyTypes supply)) && supplyGeneric supply, supplyTags supply, supplyAdmits supply)
             widened = zipWith (\x y -> x {Claim.Type.pool = Set.union (Claim.Type.pool x) (Claim.Type.pool y)})
             merged = Map.elems (Map.fromListWith (\(units, a) (_, b) -> (units, widened a b)) (fmap (\(units, own) -> (fmap normal units, (units, own))) raw))
             uniform units = case units of
@@ -3992,7 +4000,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
               betterClaims == worseClaims
                 && length better == length worse
                 && case (uniform better, uniform worse) of
-                  (Just (typesB, madeB, anyB, tagsB, admitsB), Just (typesW, madeW, anyW, tagsW, admitsW)) -> anyB == anyW && tagsB == tagsW && admitsB == admitsW && Set.isProperSubsetOf typesW typesB && Set.isSubsetOf madeW madeB
+                  (Just (needsB, anyB, tagsB, admitsB), Just (needsW, anyW, tagsW, admitsW)) -> anyB == anyW && tagsB == tagsW && admitsB == admitsW && Set.isProperSubsetOf needsW needsB
                   _ -> False
          in fmap (\alternative -> (alternative, Claim.repeats (snd alternative))) (filter (\alternative -> not (any (\z -> dominates z alternative) merged)) merged)
       collapsed (admits, generic) units =
@@ -4447,7 +4455,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
               demand <- demands
               Monad.guard (demand /= anyTypeDemand)
               manaType <- Set.toList (demandTypes demand)
-              pure (manaType, 1 :: Natural.Type.Natural)
+              pure ((manaType, demandActual demand), 1 :: Natural.Type.Natural)
           )
       mostOf ways = List.foldl' (Map.unionWith max) Map.empty (fmap needsOf ways)
       typedNeeds = Map.unionsWith (+) (mostOf costResolutions : fmap (\(times, ways) -> fmap (* times) (mostOf ways)) eatingResolutions)
