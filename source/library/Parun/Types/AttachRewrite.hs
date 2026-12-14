@@ -4,6 +4,7 @@ module Parun.Types.AttachRewrite where
 
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.ChosenQuality as ChosenQuality
+import qualified Parun.Types.Keyword as Keyword
 
 -- | What an "as this becomes attached to a creature" ability does as the
 -- permanent becomes attached (CR 701.3a).
@@ -12,5 +13,5 @@ data AttachRewrite ability effect
     -- attached to is a copy of the last one chosen (Dinosaur Headdress).
     AsCopy (AsCopy.AsCopy ability effect)
   | -- | CR 607.2d: choose this quality, replacing the last choice (Sanctuary Blade).
-    ChooseQuality ChosenQuality.ChosenQuality
+    ChooseQuality (ChosenQuality.ChosenQuality Keyword.Keyword)
   deriving (Eq, Ord, Show)

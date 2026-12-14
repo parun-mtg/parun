@@ -93,7 +93,7 @@ loyaltyAmountOf component = case component of
   CostComponent.OpponentGainsLife _ -> Nothing
   CostComponent.AddMana _ -> Nothing
   CostComponent.GainControl _ -> Nothing
-  CostComponent.ChooseSubtype _ -> Nothing
+  CostComponent.ChooseQuality _ -> Nothing
   CostComponent.Waterbend _ -> Nothing
   CostComponent.WaterbendInstead _ -> Nothing
   CostComponent.TapInsteadOfMana _ -> Nothing

@@ -1435,7 +1435,7 @@ hasChosenCardTypeTag = Text.pack "HasChosenCardType"
 -- such ability of a permanent that made the choice as it entered (CR 614.1c's
 -- EntryRewrite.ChooseQuality): the same live choice, whoever made it, so a
 -- mana ability's AddMana count reads it (Three Tree City's scenario).
-chosenValueCounts :: (CardSpec.Framing -> Bool) -> (ChosenQuality.ChosenQuality -> Bool) -> Text.Text -> CardSpec.Surveyed -> (Int, Int)
+chosenValueCounts :: (CardSpec.Framing -> Bool) -> (ChosenQuality.ChosenQuality Keyword.Keyword -> Bool) -> Text.Text -> CardSpec.Surveyed -> (Int, Int)
 chosenValueCounts admitted answers tag card
   | CardSpec.surveyedAtoms tag card == 0 = (0, 0)
   | otherwise =
@@ -1464,7 +1464,7 @@ chosenValueCounts admitted answers tag card
 
 -- Whether this replacement is CR 614.1c's "as this enters, choose" whose
 -- choice answers the atom.
-enteringChoice :: (ChosenQuality.ChosenQuality -> Bool) -> ReplacementEffect.ReplacementEffect card ability effect -> Bool
+enteringChoice :: (ChosenQuality.ChosenQuality Keyword.Keyword -> Bool) -> ReplacementEffect.ReplacementEffect card ability effect -> Bool
 enteringChoice answers replacement = case replacement of
   ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.ChooseQuality _ quality)) -> answers quality
   _ -> False
@@ -1480,7 +1480,7 @@ castBeholds face =
 -- whose `q` answers the atom:
 -- modalFilters over what follows it -- the rest of the choosing clause, shorn
 -- of the gate asked before it, and every later clause -- with no target slot.
-afterChoice :: (ChosenQuality.ChosenQuality -> Bool) -> Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [(CardSpec.Framing, Filter.Type.Filter Keyword.Keyword)]
+afterChoice :: (ChosenQuality.ChosenQuality Keyword.Keyword -> Bool) -> Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [(CardSpec.Framing, Filter.Type.Filter Keyword.Keyword)]
 afterChoice answers modal =
   let chosen effect = case effect of
         Effect.ChooseQuality q -> answers (ChooseQuality.quality q)
@@ -1498,7 +1498,7 @@ afterChoice answers modal =
 
 -- Whether a choice of this quality answers HasChosenColor: the field
 -- Parun.Engine.Event.Choice.chooseQuality writes.
-writesColors :: ChosenQuality.ChosenQuality -> Bool
+writesColors :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
 writesColors quality = case quality of
   ChosenQuality.Colors _ _ -> True
   ChosenQuality.Subtype {} -> False
@@ -1510,7 +1510,7 @@ writesColors quality = case quality of
   ChosenQuality.ExiledCard _ _ -> False
 
 -- Whether a choice of this quality answers HasChosenSubtype, writesColors' twin.
-writesSubtype :: ChosenQuality.ChosenQuality -> Bool
+writesSubtype :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
 writesSubtype quality = case quality of
   ChosenQuality.Colors _ _ -> False
   ChosenQuality.Subtype {} -> True
@@ -1522,7 +1522,7 @@ writesSubtype quality = case quality of
   ChosenQuality.ExiledCard _ _ -> False
 
 -- Whether a choice of this quality answers HasChosenCardType, writesColors' twin.
-writesCardType :: ChosenQuality.ChosenQuality -> Bool
+writesCardType :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
 writesCardType quality = case quality of
   ChosenQuality.Colors _ _ -> False
   ChosenQuality.Subtype {} -> False

@@ -5,6 +5,7 @@ module Parun.Codec.AttachRewrite where
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.AsCopy as AsCopy
 import qualified Parun.Codec.ChosenQuality as ChosenQuality
+import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.AttachRewrite as AttachRewrite
@@ -20,7 +21,7 @@ codec abilityCodec effectCodec =
   Arm.tagged
     tagOf
     [ Arm.payload "AsCopy" (AsCopy.codec abilityCodec effectCodec) AttachRewrite.AsCopy (\x -> case x of AttachRewrite.AsCopy y -> Just y; _ -> Nothing),
-      Arm.payload "ChooseQuality" ChosenQuality.codec AttachRewrite.ChooseQuality (\x -> case x of AttachRewrite.ChooseQuality y -> Just y; _ -> Nothing)
+      Arm.payload "ChooseQuality" (ChosenQuality.codec Keyword.codec) AttachRewrite.ChooseQuality (\x -> case x of AttachRewrite.ChooseQuality y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: AttachRewrite.AttachRewrite ability effect -> String

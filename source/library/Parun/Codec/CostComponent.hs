@@ -2,10 +2,13 @@
 
 module Parun.Codec.CostComponent where
 
+import qualified Control.Monad as Monad
+import qualified Data.Text as Text
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.Behold as Behold
 import qualified Parun.Codec.BlightCost as BlightCost
 import qualified Parun.Codec.CardsFromHand as CardsFromHand
+import qualified Parun.Codec.ChosenQuality as ChosenQuality
 import qualified Parun.Codec.ComputedLife as ComputedLife
 import qualified Parun.Codec.CostAmount as CostAmount
 import qualified Parun.Codec.CountersFromPermanents as CountersFromPermanents
@@ -25,12 +28,12 @@ import qualified Parun.Codec.MoveThisFrom as MoveThisFrom
 import qualified Parun.Codec.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Codec.ReturnPermanents as ReturnPermanents
 import qualified Parun.Codec.Sacrifice as Sacrifice
-import qualified Parun.Codec.SubtypeFamily as SubtypeFamily
 import qualified Parun.Codec.TapForTotalPower as TapForTotalPower
 import qualified Parun.Codec.TapPermanents as TapPermanents
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.Types.ChosenQuality as ChosenQuality.Type
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.Filter as Filter.Type
@@ -108,7 +111,7 @@ codec keywordCodec =
       Arm.payload "RevealTopOfLibrary" Common.natural CostComponent.RevealTopOfLibrary (\x -> case x of CostComponent.RevealTopOfLibrary y -> Just y; _ -> Nothing),
       Arm.nullary "RevealSecretChoice" CostComponent.RevealSecretChoice,
       Arm.payload "ChooseOpponent" Gift.codec CostComponent.ChooseOpponent (\x -> case x of CostComponent.ChooseOpponent y -> Just y; _ -> Nothing),
-      Arm.payload "ChooseSubtype" SubtypeFamily.codec CostComponent.ChooseSubtype (\x -> case x of CostComponent.ChooseSubtype y -> Just y; _ -> Nothing),
+      Arm.payload "ChooseQuality" (chosenQuality keywordCodec) CostComponent.ChooseQuality (\x -> case x of CostComponent.ChooseQuality y -> Just y; _ -> Nothing),
       Arm.payload "Waterbend" CostAmount.codec CostComponent.Waterbend (\x -> case x of CostComponent.Waterbend y -> Just y; _ -> Nothing),
       Arm.payload "WaterbendInstead" Common.natural CostComponent.WaterbendInstead (\x -> case x of CostComponent.WaterbendInstead y -> Just y; _ -> Nothing),
       Arm.payload "TapInsteadOfMana" (Filter.codec keywordCodec) CostComponent.TapInsteadOfMana (\x -> case x of CostComponent.TapInsteadOfMana y -> Just y; _ -> Nothing),
@@ -164,9 +167,27 @@ tagOf x = case x of
   CostComponent.RevealTopOfLibrary {} -> "RevealTopOfLibrary"
   CostComponent.RevealSecretChoice {} -> "RevealSecretChoice"
   CostComponent.ChooseOpponent {} -> "ChooseOpponent"
-  CostComponent.ChooseSubtype {} -> "ChooseSubtype"
+  CostComponent.ChooseQuality {} -> "ChooseQuality"
   CostComponent.Waterbend {} -> "Waterbend"
   CostComponent.WaterbendInstead {} -> "WaterbendInstead"
   CostComponent.TapInsteadOfMana {} -> "TapInsteadOfMana"
   CostComponent.VariableAtLeast {} -> "VariableAtLeast"
   CostComponent.PayManaCostOf {} -> "PayManaCostOf"
+
+-- | CostComponent.ChooseQuality's payload: a ChosenQuality, refusing
+-- `unprintedAsCost`.
+chosenQuality :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (ChosenQuality.Type.ChosenQuality keyword)
+chosenQuality keywordCodec =
+  (ChosenQuality.codec keywordCodec)
+    { Codec.decode = Codec.decode (ChosenQuality.codec keywordCodec) Monad.>=> unprintedAsCost
+    }
+
+-- | Unprinted: a cost choosing an exiled card, or a subtype from a list.
+-- Parun.Engine.Children has no subtype of a cost to rewrite, and
+-- Parun.Engine.Cost reads no exiled pile.
+unprintedAsCost :: ChosenQuality.Type.ChosenQuality keyword -> Either Text.Text (ChosenQuality.Type.ChosenQuality keyword)
+unprintedAsCost quality = case quality of
+  ChosenQuality.Type.ExiledCard {} -> Left (Text.pack "ChooseQuality: an exiled card as a cost is unprinted and not supported")
+  ChosenQuality.Type.Subtype _ _ _ (_ : _) _ -> Left (Text.pack "ChooseQuality: a subtype choice listing types as a cost is unprinted and not supported")
+  ChosenQuality.Type.Subtype _ _ _ _ (Just _) -> Left (Text.pack "ChooseQuality: a subtype choice listing types as a cost is unprinted and not supported")
+  _ -> Right quality

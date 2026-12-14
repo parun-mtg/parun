@@ -6,6 +6,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Behold as Behold
 import qualified Parun.Types.BlightCost as BlightCost
 import qualified Parun.Types.CardsFromHand as CardsFromHand
+import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.ComputedLife as ComputedLife
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CountersFromPermanents as CountersFromPermanents
@@ -26,7 +27,6 @@ import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Sacrifice as Sacrifice
-import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TapPermanents as TapPermanents
 
@@ -284,11 +284,10 @@ data CostComponent keyword
     -- Unpayable only where the payer has no opponent left (CR 102.2, CR 104.2a),
     -- which is what keeps it a cost rather than a no-op.
     ChooseOpponent Gift.Gift
-  | -- | CR 601.2h / Caller of the Hunt: the paying player chooses a subtype of
-    -- this family, recorded on the object the cost is on in Object.chosenSubtype
-    -- so that CR 400.7d carries it to the permanent the spell becomes. A cast
-    -- cost's alone, Behold.chosenType's reason.
-    ChooseSubtype SubtypeFamily.SubtypeFamily
+  | -- | CR 601.2h / Caller of the Hunt, Liquid Fire: the paying player chooses this quality, recorded on the object the cost is on as Parun.Engine.Event.chooseQuality writes it; CR 400.7d carries a subtype to the permanent the spell becomes. A cast cost's alone, Behold.chosenType's reason.
+    --
+    -- Unprinted: an exiled card, or a subtype choice listing types, which Parun.Codec.CostComponent refuses; a permanent spell choosing anything but a subtype, which Parun.CardSpec's "no permanent card chooses a quality other than a subtype as a cost" keeps out.
+    ChooseQuality (ChosenQuality.ChosenQuality keyword)
   | -- | CR 701.67a as a cost / Geyser Leaper: this much of the cost's generic
     -- mana is a waterbend cost, so the payer may tap an untapped artifact or
     -- creature they control rather than pay each of it.

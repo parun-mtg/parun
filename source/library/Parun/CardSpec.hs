@@ -3890,7 +3890,7 @@ costComponentFilters component = case component of
   -- Herald of Leshrac's "a land you don't control".
   CostComponent.GainControl f -> [f]
   CostComponent.ChooseOpponent _ -> []
-  CostComponent.ChooseSubtype _ -> []
+  CostComponent.ChooseQuality _ -> []
   CostComponent.Waterbend _ -> []
   CostComponent.WaterbendInstead _ -> []
   -- Heirloom Epic's "an untapped creature you control".
@@ -5868,7 +5868,7 @@ searchFramed = fmap ((,) SearchFramed)
 -- against an object (CR 400.11c), which CR 702.85a's offer restriction is too.
 -- The Filters a choice of a quality states: an exiled card's, listed beside
 -- the pile as ObjectRef.EachCardInExiledPile's are.
-chosenQualityFilters :: ChosenQuality.ChosenQuality -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
+chosenQualityFilters :: ChosenQuality.ChosenQuality Keyword.Keyword -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 chosenQualityFilters quality = case quality of
   ChosenQuality.Colors _ _ -> []
   ChosenQuality.Subtype {} -> []
@@ -7672,6 +7672,25 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = filter (anyFace offending . Printing.card) ps
     Spec.assertBool s (any (\a -> TriggeredAbility.checked a == InterveningCheck.OnTriggerOnly) (triggers face) && not (offending face)) "Quakebringer's checked condition is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a check with no condition"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
+  -- CR 400.7d carries a cost's chosen subtype to the permanent a spell becomes
+  -- (Parun.Engine.Event.Core's changeZoneWithCause) and no other quality.
+  -- Unprinted: a permanent spell choosing another quality as a cost (Caller of
+  -- the Hunt chooses a type; Liquid Fire, a sorcery, a number). The doctored
+  -- Caller proves the lint is not vacuous.
+  Spec.it s "no permanent card chooses a quality other than a subtype as a cost" $ do
+    ps <- S.allPrintings s corpus
+    caller <- S.printingOf s registry "Caller of the Hunt"
+    let face = S.combinedFace caller
+        uncarried component = case component of
+          CostComponent.ChooseQuality ChosenQuality.Subtype {} -> False
+          CostComponent.ChooseQuality _ -> True
+          _ -> False
+        offending f = Card.isPermanent f && any (any uncarried . Cost.Type.components) (spellCostsOf f)
+        doctored = face {Face.additionalCosts = [CostComponent.ChooseQuality (ChosenQuality.Number 0 (Just 5) CardSelection.ByChoice)]}
+        offenders = filter (anyFace offending . Printing.card) ps
+    Spec.assertBool s (not (null (Face.additionalCosts face)) && not (offending face)) "Caller of the Hunt's creature type is accepted"
+    Spec.assertBool s (offending doctored) "a number is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 122.1: a player's counter kind is put on a player alone, so a counter
   -- trigger naming one on the Left watches a player-admitting holder's
