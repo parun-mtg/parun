@@ -10,6 +10,7 @@ import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.ObjectRef as ObjectRef
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
 import qualified Parun.Codec.Quantity as Quantity
+import qualified Parun.Codec.RedirectDestination as RedirectDestination
 import qualified Parun.Codec.Uses as Uses
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -35,7 +36,7 @@ codec = Fields.object $ do
   from <- Fields.defaulted "from" Nothing (Common.maybe ObjectRef.codec) RedirectDamage.from
   whatRecipient <- Fields.defaulted "whatRecipient" Nothing (Common.maybe (Filter.codec Keyword.codec)) RedirectDamage.whatRecipient
   whoRecipient <- Fields.defaulted "whoRecipient" Nothing (Common.maybe PlayerRelation.codec) RedirectDamage.whoRecipient
-  to <- Fields.required "to" ObjectRef.codec RedirectDamage.to
+  to <- Fields.required "to" (RedirectDestination.codec ObjectRef.codec) RedirectDamage.to
   chosenSource <- Fields.defaulted "chosenSource" Nothing (Common.maybe (Filter.codec Keyword.codec)) RedirectDamage.chosenSource
   uses <- Fields.defaulted "uses" Uses.Type.Unlimited Uses.codec RedirectDamage.uses
   whatSource <- Fields.defaulted "whatSource" (Filter.And []) (Filter.codec Keyword.codec) RedirectDamage.whatSource

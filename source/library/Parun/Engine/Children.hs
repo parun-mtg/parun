@@ -1311,7 +1311,7 @@ effectChildren c effect = case effect of
           <*> traverse (onObjectRef c) from
           <*> traverse (onFilter c) whatRecipient
           <*> pure whoRecipient
-          <*> onObjectRef c to
+          <*> traverse (onObjectRef c) to
           <*> traverse (onFilter c) chosenSource
           <*> pure uses
           <*> onFilter c whatSource
@@ -2773,8 +2773,8 @@ damageRewriteChildren c rewrite = case rewrite of
   DamageRewrite.PreventHalf _ -> pure rewrite
   DamageRewrite.PreventUpTo span_ most -> DamageRewrite.PreventUpTo span_ <$> replacementQuantity c most
   DamageRewrite.Scale scaling -> DamageRewrite.Scale <$> scalingChildren c scaling
-  DamageRewrite.Redirect recipient -> DamageRewrite.Redirect <$> replacementRecipient c recipient
-  DamageRewrite.RedirectNext amount recipient -> DamageRewrite.RedirectNext amount <$> replacementRecipient c recipient
+  DamageRewrite.Redirect destination -> DamageRewrite.Redirect <$> traverse (replacementRecipient c) destination
+  DamageRewrite.RedirectNext amount destination -> DamageRewrite.RedirectNext amount <$> traverse (replacementRecipient c) destination
   DamageRewrite.RedirectMatching filter_ -> DamageRewrite.RedirectMatching <$> replacementFilter c filter_
   DamageRewrite.RunEffects effects -> DamageRewrite.RunEffects <$> traverse (replacementEffect c) effects
   DamageRewrite.TurnFaceUp -> pure rewrite

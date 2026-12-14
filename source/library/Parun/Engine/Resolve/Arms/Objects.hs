@@ -173,6 +173,7 @@ import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RecipientRef as RecipientRef
 import qualified Parun.Types.RedirectDamage as RedirectDamage
+import qualified Parun.Types.RedirectDestination as RedirectDestination
 import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
@@ -1592,8 +1593,12 @@ redirectDamage resolving source controller legal (RedirectDamage.MkRedirectDamag
           Just n | n > 0 -> Just (DamageRewrite.RedirectNext (Integer.toNaturalSaturating n) dest)
           _ -> Nothing
   -- EXACTLY ONE destination (CR 614.9). None means CR 608.2b's target is
-  -- already gone, so no row is installed.
-  case fmap rewriteTo (recipientsOf destRef) of
+  -- already gone, so no row is installed. The damage source's controller is
+  -- read at the event instead, there being no source yet to read it off.
+  let destinations = case destRef of
+        RedirectDestination.Fixed ref -> fmap RedirectDestination.Fixed (recipientsOf ref)
+        RedirectDestination.SourceController -> [RedirectDestination.SourceController]
+  case fmap rewriteTo destinations of
     [Just rewrite] ->
       -- No recipient to redirect FROM is CR 608.2b's gone target, so there is
       -- nothing to install and CR 609.7a's choice -- a choice existing only to

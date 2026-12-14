@@ -1738,6 +1738,8 @@ library
     Parun.Codec.RecipientSpec
     Parun.Codec.RedirectDamage
     Parun.Codec.RedirectDamageSpec
+    Parun.Codec.RedirectDestination
+    Parun.Codec.RedirectDestinationSpec
     Parun.Codec.Reference
     Parun.Codec.ReferenceSpec
     Parun.Codec.Regenerability
@@ -3646,6 +3648,7 @@ library
     Parun.Types.Recipient
     Parun.Types.RecipientRef
     Parun.Types.RedirectDamage
+    Parun.Types.RedirectDestination
     Parun.Types.Reference
     Parun.Types.Regenerability
     Parun.Types.Reinforce

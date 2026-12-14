@@ -11,6 +11,7 @@ import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.Recipient as Recipient
+import qualified Parun.Codec.RedirectDestination as RedirectDestination
 import qualified Parun.Codec.Rounding as Rounding
 import qualified Parun.Codec.Scaling as Scaling
 import qualified Parun.JsonCodec.Arm as Arm
@@ -21,6 +22,7 @@ import qualified Parun.Types.CeilingSpan as CeilingSpan.Type
 import qualified Parun.Types.DamageRewrite as DamageRewrite
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient.Type
+import qualified Parun.Types.RedirectDestination as RedirectDestination.Type
 
 -- | The wire format is unchanged by the conversion to a bundle.
 --
@@ -42,7 +44,7 @@ codec effectCodec =
       Arm.payload "PreventUpTo" preventUpTo (uncurry DamageRewrite.PreventUpTo) (\x -> case x of DamageRewrite.PreventUpTo span_ y -> Just (span_, y); _ -> Nothing),
       Arm.payload "PreventHalf" Rounding.codec DamageRewrite.PreventHalf (\x -> case x of DamageRewrite.PreventHalf y -> Just y; _ -> Nothing),
       Arm.payload "Scale" Scaling.codec DamageRewrite.Scale (\x -> case x of DamageRewrite.Scale y -> Just y; _ -> Nothing),
-      Arm.payload "Redirect" Recipient.codec DamageRewrite.Redirect (\x -> case x of DamageRewrite.Redirect y -> Just y; _ -> Nothing),
+      Arm.payload "Redirect" (RedirectDestination.codec Recipient.codec) DamageRewrite.Redirect (\x -> case x of DamageRewrite.Redirect y -> Just y; _ -> Nothing),
       Arm.payload "RedirectNext" redirectNext (uncurry DamageRewrite.RedirectNext) (\x -> case x of DamageRewrite.RedirectNext n y -> Just (n, y); _ -> Nothing),
       Arm.payload "RedirectMatching" (Filter.codec Keyword.codec) DamageRewrite.RedirectMatching (\x -> case x of DamageRewrite.RedirectMatching y -> Just y; _ -> Nothing),
       Arm.payload "RunEffects" (Common.seq effectCodec) DamageRewrite.RunEffects (\x -> case x of DamageRewrite.RunEffects y -> Just y; _ -> Nothing),
@@ -54,10 +56,10 @@ codec effectCodec =
 -- | The counted redirection's two halves keyed by name rather than positional,
 -- the convention every payload follows (#1464): the remaining amount and the
 -- destination it moves damage to.
-redirectNext :: Codec.Codec (Natural.Natural, Recipient.Type.Recipient)
+redirectNext :: Codec.Codec (Natural.Natural, RedirectDestination.Type.RedirectDestination Recipient.Type.Recipient)
 redirectNext = Fields.object $ do
   remaining <- Fields.required "remaining" Common.natural fst
-  to <- Fields.required "to" Recipient.codec snd
+  to <- Fields.required "to" (RedirectDestination.codec Recipient.codec) snd
   pure (remaining, to)
 
 -- | The ceiling and what it spans, the span absent for the usual one recipient.

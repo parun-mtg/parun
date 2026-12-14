@@ -17,6 +17,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RedirectDamage as RedirectDamage
+import qualified Parun.Types.RedirectDestination as RedirectDestination
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Uses as Uses
 
@@ -36,13 +37,13 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
             RedirectDamage.from = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "you"))),
             RedirectDamage.whatRecipient = Nothing,
             RedirectDamage.whoRecipient = Nothing,
-            RedirectDamage.to = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "attacker")),
+            RedirectDamage.to = RedirectDestination.Fixed (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "attacker"))),
             RedirectDamage.chosenSource = Nothing,
             RedirectDamage.uses = Uses.Unlimited,
             RedirectDamage.whatSource = Filter.And []
           }
       )
-      " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"kind\":\"Combat\",\"from\":{\"type\":\"InSlot\",\"value\":\"you\"},\"to\":{\"type\":\"InSlot\",\"value\":\"attacker\"}} "
+      " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"kind\":\"Combat\",\"from\":{\"type\":\"InSlot\",\"value\":\"you\"},\"to\":{\"type\":\"Fixed\",\"value\":{\"type\":\"InSlot\",\"value\":\"attacker\"}}} "
   -- A redirect naming no kind, which is the elided case.
   Spec.it s "MkRedirectDamage, kind elided" $
     Common.assertCodec
@@ -55,13 +56,13 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
             RedirectDamage.from = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "you"))),
             RedirectDamage.whatRecipient = Nothing,
             RedirectDamage.whoRecipient = Nothing,
-            RedirectDamage.to = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "attacker")),
+            RedirectDamage.to = RedirectDestination.Fixed (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "attacker"))),
             RedirectDamage.chosenSource = Nothing,
             RedirectDamage.uses = Uses.Unlimited,
             RedirectDamage.whatSource = Filter.And []
           }
       )
-      " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"from\":{\"type\":\"InSlot\",\"value\":\"you\"},\"to\":{\"type\":\"InSlot\",\"value\":\"attacker\"}} "
+      " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"from\":{\"type\":\"InSlot\",\"value\":\"you\"},\"to\":{\"type\":\"Fixed\",\"value\":{\"type\":\"InSlot\",\"value\":\"attacker\"}}} "
   -- Oracle's Attendants: the key is WRITTEN and its Filter is the trivial one,
   -- since the card names no property the chosen source must have. Elided and
   -- present-but-trivial are different redirections -- every source, against the
@@ -77,13 +78,13 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
             RedirectDamage.from = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))),
             RedirectDamage.whatRecipient = Nothing,
             RedirectDamage.whoRecipient = Nothing,
-            RedirectDamage.to = ObjectRef.EachMatching Filter.IsSource,
+            RedirectDamage.to = RedirectDestination.Fixed (ObjectRef.EachMatching Filter.IsSource),
             RedirectDamage.chosenSource = Just (Filter.And []),
             RedirectDamage.uses = Uses.Unlimited,
             RedirectDamage.whatSource = Filter.And []
           }
       )
-      " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"from\":{\"type\":\"InSlot\",\"value\":\"target\"},\"to\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}},\"chosenSource\":{\"type\":\"And\",\"value\":[]}} "
+      " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"from\":{\"type\":\"InSlot\",\"value\":\"target\"},\"to\":{\"type\":\"Fixed\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}}},\"chosenSource\":{\"type\":\"And\",\"value\":[]}} "
   -- Harm's Way: CR 615.7's amount and a DESCRIBED recipient side, so `from` is
   -- elided and the description's two halves are written.
   Spec.it s "MkRedirectDamage, counted and described" $
@@ -97,13 +98,13 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
             RedirectDamage.from = Nothing,
             RedirectDamage.whatRecipient = Just (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)),
             RedirectDamage.whoRecipient = Just PlayerRelation.You,
-            RedirectDamage.to = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")),
+            RedirectDamage.to = RedirectDestination.Fixed (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))),
             RedirectDamage.chosenSource = Just (Filter.And []),
             RedirectDamage.uses = Uses.Unlimited,
             RedirectDamage.whatSource = Filter.And []
           }
       )
-      " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"amount\":{\"type\":\"Literal\",\"value\":2},\"whatRecipient\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}},\"whoRecipient\":\"You\",\"to\":{\"type\":\"InSlot\",\"value\":\"target\"},\"chosenSource\":{\"type\":\"And\",\"value\":[]}} "
+      " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"amount\":{\"type\":\"Literal\",\"value\":2},\"whatRecipient\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}},\"whoRecipient\":\"You\",\"to\":{\"type\":\"Fixed\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}},\"chosenSource\":{\"type\":\"And\",\"value\":[]}} "
   -- Jade Monolith's "the next time" and Kjeldoran Royal Guard's "by unblocked
   -- creatures": CR 614.3's use count and CR 609.7b's described source, both
   -- written only when not the default.
@@ -118,11 +119,11 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
             RedirectDamage.from = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))),
             RedirectDamage.whatRecipient = Nothing,
             RedirectDamage.whoRecipient = Nothing,
-            RedirectDamage.to = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "you")),
+            RedirectDamage.to = RedirectDestination.Fixed (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "you"))),
             RedirectDamage.chosenSource = Nothing,
             RedirectDamage.uses = Uses.Once,
             RedirectDamage.whatSource = Filter.HasBlockStatus BlockStatus.Unblocked
           }
       )
-      " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"from\":{\"type\":\"InSlot\",\"value\":\"target\"},\"to\":{\"type\":\"InSlot\",\"value\":\"you\"},\"uses\":\"Once\",\"whatSource\":{\"type\":\"HasBlockStatus\",\"value\":\"Unblocked\"}} "
+      " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"from\":{\"type\":\"InSlot\",\"value\":\"target\"},\"to\":{\"type\":\"Fixed\",\"value\":{\"type\":\"InSlot\",\"value\":\"you\"}},\"uses\":\"Once\",\"whatSource\":{\"type\":\"HasBlockStatus\",\"value\":\"Unblocked\"}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s RedirectDamage.codec

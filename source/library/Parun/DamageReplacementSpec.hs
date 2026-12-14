@@ -42,6 +42,7 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.RedirectDestination as RedirectDestination
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
@@ -568,7 +569,7 @@ selflessSquireSpec s registry = Spec.describe s "Selfless Squire (CR 615.13)" $ 
 -- things Resolve bakes, read back off the store: a case that asserted only on
 -- where the damage landed could not tell a redirect aimed at the right creature
 -- from one that always aims at the first attacker.
-redirectRows :: GameState.GameState -> [(Maybe DamageKind.DamageKind, Maybe Recipient.Recipient, Recipient.Recipient)]
+redirectRows :: GameState.GameState -> [(Maybe DamageKind.DamageKind, Maybe Recipient.Recipient, RedirectDestination.RedirectDestination Recipient.Recipient)]
 redirectRows gs = do
   active <- StoredEffects.replacements (GameState.stored gs)
   case ActiveReplacement.effect active of
@@ -578,7 +579,7 @@ redirectRows gs = do
 -- Every floating COUNTED redirection row, as (remaining, source side, destination,
 -- watched source): redirectRows' twin for DamageRewrite.RedirectNext, read back
 -- off the store so a case can tell a spent row from one never installed.
-countedRedirectRows :: GameState.GameState -> [(Natural.Natural, Maybe Recipient.Recipient, Recipient.Recipient, Maybe ObjectId.ObjectId)]
+countedRedirectRows :: GameState.GameState -> [(Natural.Natural, Maybe Recipient.Recipient, RedirectDestination.RedirectDestination Recipient.Recipient, Maybe ObjectId.ObjectId)]
 countedRedirectRows gs = do
   active <- StoredEffects.replacements (GameState.stored gs)
   case ActiveReplacement.effect active of
@@ -638,7 +639,7 @@ captainsManeuverSpec s registry = Spec.describe s "Captain's Maneuver (CR 614.9,
     let after = strike attacker (Recipient.ToPlayer S.alice) 5 redirected
     Spec.assertEqWith s "bob, the other target, takes the 2 that moved" (S.lifeOf S.bob after) (Just 18)
     Spec.assertEqWith s "alice takes the remaining 3" (S.lifeOf S.alice after) (Just 17)
-    Spec.assertEqWith s "setup: one counted row of 2, from alice to bob" (countedRedirectRows redirected) [(2, Just (Recipient.ToPlayer S.alice), Recipient.ToPlayer S.bob, Nothing)]
+    Spec.assertEqWith s "setup: one counted row of 2, from alice to bob" (countedRedirectRows redirected) [(2, Just (Recipient.ToPlayer S.alice), RedirectDestination.Fixed (Recipient.ToPlayer S.bob), Nothing)]
 
 -- Captain's Maneuver at X=2, `from` at alice and `to` at bob, each filtered
 -- out of its offered set rather than built.
@@ -699,7 +700,7 @@ harmsWaySpec s registry = Spec.describe s "Harm's Way (CR 614.9, CR 615.7, CR 60
     Spec.assertEqWith s "the row is spent and gone" (countedRedirectRows after) []
     -- The proxies, after the behaviour: one described row, naming no recipient
     -- by id, aimed at bob and watching omega.
-    Spec.assertEqWith s "setup: one counted row of 2 over a described recipient side" (countedRedirectRows redirected) [(2, Nothing, Recipient.ToPlayer S.bob, Just omega)]
+    Spec.assertEqWith s "setup: one counted row of 2 over a described recipient side" (countedRedirectRows redirected) [(2, Nothing, RedirectDestination.Fixed (Recipient.ToPlayer S.bob), Just omega)]
   Spec.it s "CR 611.2c a permanent alice controls is covered by the same countdown" $ do
     (mine, _, omega, _, redirected) <- board
     let first = strike omega (Recipient.ToCreature mine) 1 redirected

@@ -32,8 +32,11 @@
                             "value": "target"
                           },
                           "to": {
-                            "type": "InSlot",
-                            "value": "you"
+                            "type": "Fixed",
+                            "value": {
+                              "type": "InSlot",
+                              "value": "you"
+                            }
                           },
                           "uses": "Once"
                         }

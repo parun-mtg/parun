@@ -32,8 +32,11 @@
                             "value": "from"
                           },
                           "to": {
-                            "type": "InSlot",
-                            "value": "to"
+                            "type": "Fixed",
+                            "value": {
+                              "type": "InSlot",
+                              "value": "to"
+                            }
                           }
                         }
                       }

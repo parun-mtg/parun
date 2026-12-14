@@ -10,6 +10,7 @@ import qualified Parun.Codec.ReadinessSpec
 import qualified Parun.Codec.RecipientRefSpec
 import qualified Parun.Codec.RecipientSpec
 import qualified Parun.Codec.RedirectDamageSpec
+import qualified Parun.Codec.RedirectDestinationSpec
 import qualified Parun.Codec.ReferenceSpec
 import qualified Parun.Codec.RegenerabilitySpec
 import qualified Parun.Codec.ReinforceSpec
@@ -155,6 +156,7 @@ spec s = do
   Parun.Codec.RecipientSpec.spec s
   Parun.Codec.RecipientRefSpec.spec s
   Parun.Codec.RedirectDamageSpec.spec s
+  Parun.Codec.RedirectDestinationSpec.spec s
   Parun.Codec.ReferenceSpec.spec s
   Parun.Codec.RegenerabilitySpec.spec s
   Parun.Codec.ReinforceSpec.spec s

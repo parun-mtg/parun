@@ -91,9 +91,12 @@
                             "type": "UntilEndOfTurn"
                           },
                           "to": {
-                            "type": "EachMatching",
+                            "type": "Fixed",
                             "value": {
-                              "type": "IsHostOfSource"
+                              "type": "EachMatching",
+                              "value": {
+                                "type": "IsHostOfSource"
+                              }
                             }
                           },
                           "whatRecipient": {
