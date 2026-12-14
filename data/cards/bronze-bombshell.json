@@ -22,48 +22,50 @@
           "condition": {
             "type": "StateIs",
             "value": {
-              "type": "Compares",
-              "value": {
-                "comparison": "AtLeast",
-                "measured": {
-                  "type": "Count",
-                  "value": {
-                    "aggregation": {
-                      "type": "Members"
-                    },
-                    "filter": {
-                      "type": "And",
-                      "value": [
-                        {
-                          "type": "IsSource"
-                        },
-                        {
-                          "type": "Not",
-                          "value": {
-                            "type": "HeldBy",
+              "condition": {
+                "type": "Compares",
+                "value": {
+                  "comparison": "AtLeast",
+                  "measured": {
+                    "type": "Count",
+                    "value": {
+                      "aggregation": {
+                        "type": "Members"
+                      },
+                      "filter": {
+                        "type": "And",
+                        "value": [
+                          {
+                            "type": "IsSource"
+                          },
+                          {
+                            "type": "Not",
                             "value": {
-                              "holder": "Owner",
-                              "relation": "You"
+                              "type": "HeldBy",
+                              "value": {
+                                "holder": "Owner",
+                                "relation": "You"
+                              }
                             }
                           }
+                        ]
+                      },
+                      "scope": {
+                        "type": "InZone",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "AnyPlayer"
+                          },
+                          "zone": "Battlefield"
                         }
-                      ]
-                    },
-                    "scope": {
-                      "type": "InZone",
-                      "value": {
-                        "player": {
-                          "type": "Relative",
-                          "value": "AnyPlayer"
-                        },
-                        "zone": "Battlefield"
                       }
                     }
+                  },
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 1
                   }
-                },
-                "threshold": {
-                  "type": "Literal",
-                  "value": 1
                 }
               }
             }

@@ -238,6 +238,7 @@ import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.SpellWasCopied as SpellWasCopied
 import qualified Parun.Types.StackObjectKind as StackObjectKind
+import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.StickerKind as StickerKind
@@ -1966,7 +1967,8 @@ everyTriggerCondition =
     TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching Filter.Type.IsSource)),
     TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching Filter.Type.IsSource)) {LeavesTrigger.batching = Batching.OneOrMore},
     TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Beginning BeginningStep.Upkeep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
-    TriggerCondition.StateIs (Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Literal 0) Comparison.Exactly (Quantity.Type.Literal 0))),
+    TriggerCondition.StateIs (StateTrigger.ofSelf (Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Literal 0) Comparison.Exactly (Quantity.Type.Literal 0)))),
+    TriggerCondition.StateIs (StateTrigger.MkStateTrigger (ActingPermanent.Matching (Filter.Type.HasCardType CardType.Creature)) (Condition.Type.All [])),
     TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) 0 TriggerFrequency.EveryTime Batching.EachOccurrence),
     TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.fromList [DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer), DamageRecipient.Permanent CardType.Battle (Filter.Type.And [])]) 0 TriggerFrequency.EveryTime Batching.EachOccurrence),
     TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) Set.empty 0 TriggerFrequency.EveryTime Batching.EachOccurrence),

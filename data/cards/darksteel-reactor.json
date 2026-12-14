@@ -69,19 +69,21 @@
           "condition": {
             "type": "StateIs",
             "value": {
-              "type": "Compares",
-              "value": {
-                "comparison": "AtLeast",
-                "measured": {
-                  "type": "ObjectCounters",
-                  "value": {
-                    "type": "Named",
-                    "value": "charge"
+              "condition": {
+                "type": "Compares",
+                "value": {
+                  "comparison": "AtLeast",
+                  "measured": {
+                    "type": "ObjectCounters",
+                    "value": {
+                      "type": "Named",
+                      "value": "charge"
+                    }
+                  },
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 20
                   }
-                },
-                "threshold": {
-                  "type": "Literal",
-                  "value": 20
                 }
               }
             }

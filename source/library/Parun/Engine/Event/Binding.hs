@@ -126,6 +126,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.SpellWasCopied as SpellWasCopied
+import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StickerPut as StickerPut
 import qualified Parun.Types.TapState as TapState
@@ -2111,6 +2112,14 @@ eventBindingSlots cond = case cond of
   -- resolution that made it comes from CR 603.7c's captured environment instead,
   -- which Parun.Engine.Resolve stamps into the entry as it is armed.
   TriggerCondition.Reflexive -> Set.empty
+
+-- CR 603.8: the slots a state trigger binds as it triggers, which has no event
+-- for eventBindingSlots to read: a bystander subject's object under `became`,
+-- Bomb Squad's "it" and "that creature" (Event.Trigger.stateTriggersOn).
+stateBindingSlots :: TriggerCondition.TriggerCondition -> Set.Set SlotName.SlotName
+stateBindingSlots cond = case cond of
+  TriggerCondition.StateIs (StateTrigger.MkStateTrigger (ActingPermanent.Matching _) _) -> Set.singleton Binding.became
+  _ -> Set.empty
 
 -- The slots eventBindings stamps for SOME of a condition's events and not for
 -- all of them -- what the classification above deliberately leaves out, since a

@@ -559,6 +559,7 @@ import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendScope as SpendScope
 import qualified Parun.Types.SpentOn as SpentOn
 import qualified Parun.Types.Splice as Splice
+import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StatedFlip as StatedFlip
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StaticRead as StaticRead
@@ -1841,7 +1842,7 @@ armedReads card mode =
         let condition = TriggeredAbility.condition delayed
             modal = TriggeredAbility.modal delayed
             declared = Modal.allTargetSlots modal
-            own = Set.unions [Event.eventBindingSlots condition, Event.eventBindingSlotsSometimes condition, Map.keysSet declared, foldMap selfBoundSlots declared, Resolve.definedSlots (Foldable.toList (Modal.allEffects modal))]
+            own = Set.unions [Event.eventBindingSlots condition, Event.eventBindingSlotsSometimes condition, Event.stateBindingSlots condition, Map.keysSet declared, foldMap selfBoundSlots declared, Resolve.definedSlots (Foldable.toList (Modal.allEffects modal))]
             effectReads = foldMap (Map.keysSet . Resolve.modeSlots) (Modal.sharedMode modal Seq.<| Modal.modes modal)
         pure (Set.union (Set.fromList (triggerConditionSlots condition)) (Set.difference (Set.union effectReads (foldMap (BoundSlots.boundSlots . snd) (triggeredAbilityFilters delayed))) own))
     )
@@ -4545,7 +4546,8 @@ triggerConditionFilters triggerCondition =
         -- Void's "another card", Dutiful Knowledge Seeker's "cards".
         TriggerCondition.LeavesZone t -> actingFilters (LeavesZoneTrigger.card t)
         TriggerCondition.PutIntoZone t -> actingFilters (PutIntoZoneTrigger.card t)
-        TriggerCondition.StateIs condition -> frame Unframed (conditionFilters condition)
+        -- A bystander subject's Filter is card text: Bomb Squad's "a creature".
+        TriggerCondition.StateIs (StateTrigger.MkStateTrigger subject condition) -> actingFilters subject <> frame Unframed (conditionFilters condition)
         TriggerCondition.StepBegins {} -> []
         -- A bystander's damage conditions carry one over the watched permanent, swept
         -- for PermanentActs' reason: Noble Purpose's "a creature you control", Death

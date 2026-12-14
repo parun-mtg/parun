@@ -14,7 +14,6 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.CoinFlipTrigger as CoinFlipTrigger
-import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.CounteringTrigger as CounteringTrigger
@@ -48,6 +47,7 @@ import qualified Parun.Types.RollTrigger as RollTrigger
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.SpellCast as SpellCast
+import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
 import qualified Parun.Types.TransformTrigger as TransformTrigger
@@ -69,7 +69,7 @@ data TriggerCondition
     StepBegins StepBegins.StepBegins
   | -- | CR 603.8: a state trigger, armed again only once the ability has left
     -- the stack.
-    StateIs Condition.Condition
+    StateIs StateTrigger.StateTrigger
   | -- | CR 603.2 / 120.1: a permanent or spell dealt damage (Spirit Link,
     -- Questing Beast, Phage the Untouchable, Teysa, Envoy of Ghosts).
     DealsDamage DamageTrigger.DamageTrigger

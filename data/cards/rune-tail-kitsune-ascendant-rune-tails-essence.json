@@ -29,19 +29,21 @@
           "condition": {
             "type": "StateIs",
             "value": {
-              "type": "Compares",
-              "value": {
-                "comparison": "AtLeast",
-                "measured": {
-                  "type": "LifeTotal",
-                  "value": {
-                    "type": "Relative",
-                    "value": "You"
+              "condition": {
+                "type": "Compares",
+                "value": {
+                  "comparison": "AtLeast",
+                  "measured": {
+                    "type": "LifeTotal",
+                    "value": {
+                      "type": "Relative",
+                      "value": "You"
+                    }
+                  },
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 30
                   }
-                },
-                "threshold": {
-                  "type": "Literal",
-                  "value": 30
                 }
               }
             }

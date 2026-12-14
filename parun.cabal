@@ -1966,6 +1966,7 @@ library
     Parun.Codec.StateBasedActionSpec
     Parun.Codec.StatedFlip
     Parun.Codec.StatedFlipSpec
+    Parun.Codec.StateTrigger
     Parun.Codec.StaticAbility
     Parun.Codec.StaticAbilitySpec
     Parun.Codec.Status
@@ -3787,6 +3788,7 @@ library
     Parun.Types.StateBasedAction
     Parun.Types.StatedFlip
     Parun.Types.StateDigest
+    Parun.Types.StateTrigger
     Parun.Types.StaticAbility
     Parun.Types.StaticRead
     Parun.Types.Status

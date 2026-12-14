@@ -33,9 +33,9 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 -- together with what Event.eventBindings read off the event itself (CR 603.6a's
 -- entrant, under Binding.became). A delayed entry gets both, its captured
 -- environment under the firing event's slots; an object's trigger has only the
--- second. Empty for a state trigger
--- (CR 603.8), which has no event to read; the SOURCE binding is stamped later
--- either way, by Engine.placeOne at placement.
+-- second. A state trigger (CR 603.8) has no event to read, and binds only the
+-- object a bystander subject watched, under `became`; the SOURCE binding is
+-- stamped later either way, by Engine.placeOne at placement.
 data PendingTrigger = MkPendingTrigger
   { source :: TriggerSource.TriggerSource,
     controller :: PlayerId.PlayerId,

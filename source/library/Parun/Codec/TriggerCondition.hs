@@ -14,7 +14,6 @@ import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.CausedBy as CausedBy
 import qualified Parun.Codec.ClassLevel as ClassLevel
 import qualified Parun.Codec.CoinFlipTrigger as CoinFlipTrigger
-import qualified Parun.Codec.Condition as Condition
 import qualified Parun.Codec.ControlTrigger as ControlTrigger
 import qualified Parun.Codec.CounterTrigger as CounterTrigger
 import qualified Parun.Codec.CounteringTrigger as CounteringTrigger
@@ -48,6 +47,7 @@ import qualified Parun.Codec.RollTrigger as RollTrigger
 import qualified Parun.Codec.RoomIndex as RoomIndex
 import qualified Parun.Codec.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Codec.SpellCast as SpellCast
+import qualified Parun.Codec.StateTrigger as StateTrigger
 import qualified Parun.Codec.StepBegins as StepBegins
 import qualified Parun.Codec.TappedForManaTrigger as TappedForManaTrigger
 import qualified Parun.Codec.TransformTrigger as TransformTrigger
@@ -72,7 +72,7 @@ codec =
         tagOf
         [ Arm.payload "Enters" EntersTrigger.codec TriggerCondition.Enters (\x -> case x of TriggerCondition.Enters y -> Just y; _ -> Nothing),
           Arm.payload "StepBegins" StepBegins.codec TriggerCondition.StepBegins (\x -> case x of TriggerCondition.StepBegins y -> Just y; _ -> Nothing),
-          Arm.payload "StateIs" Condition.codec TriggerCondition.StateIs (\x -> case x of TriggerCondition.StateIs y -> Just y; _ -> Nothing),
+          Arm.payload "StateIs" StateTrigger.codec TriggerCondition.StateIs (\x -> case x of TriggerCondition.StateIs y -> Just y; _ -> Nothing),
           Arm.payload "DealsDamage" DamageTrigger.codec TriggerCondition.DealsDamage (\x -> case x of TriggerCondition.DealsDamage y -> Just y; _ -> Nothing),
           Arm.payload "IsDealtDamage" PermanentIsDealtDamage.codec TriggerCondition.IsDealtDamage (\x -> case x of TriggerCondition.IsDealtDamage y -> Just y; _ -> Nothing),
           Arm.payload "PlayerIsDealtDamage" PlayerIsDealtDamage.codec TriggerCondition.PlayerIsDealtDamage (\x -> case x of TriggerCondition.PlayerIsDealtDamage y -> Just y; _ -> Nothing),
