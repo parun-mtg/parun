@@ -1,0 +1,42 @@
+{
+  "description": "CR 603.7 / 608.2h / 509.3d: Zombie Boa activated twice, choosing red then green, destroys its red and green blockers and not its white one",
+  "note": "Each delayed trigger reads the colour chosen as it was created: read off the Boa's latest choice, both would ask for green, and Goblin Piker would survive.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Zombie Boa", "label": "boa", "ready": true }
+        ],
+        "manaPool": "BBBB"
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Goblin Piker", "label": "piker" },
+          { "card": "Grizzly Bears", "label": "bears" },
+          { "card": "Glory Seeker", "label": "seeker" }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$boa", "ability": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseColor", "with": "Red" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$boa", "ability": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseColor", "with": "Green" } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$boa"] } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "bob", "do": { "Block": { "$piker": ["$boa"], "$bears": ["$boa"], "$seeker": ["$boa"] } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "do": { "OrderTriggers": ["$boa", "$boa"] } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "check": { "View": { "of": "Stack", "is": ["trigger of $boa", "trigger of $boa"] } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "check": { "Count": { "card": "Goblin Piker", "count": 1, "player": "bob", "zone": "Graveyard" } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "check": { "Count": { "card": "Grizzly Bears", "count": 1, "player": "bob", "zone": "Graveyard" } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "check": { "Count": { "card": "Glory Seeker", "count": 1, "player": "bob", "zone": "Battlefield" } } }
+  ]
+}
