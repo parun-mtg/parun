@@ -66,6 +66,22 @@
           {
             "card": "Llanowar Elves",
             "label": "elves"
+          },
+          {
+            "card": "Loxodon Hierarch",
+            "label": "hierarch"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
           }
         ],
         "library": [
@@ -99,7 +115,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 105.2, 613.4c: Heroic Defiance pumps a white creature while green is the most common colour among all permanents, the Aura's own white counting, and stops once white ties green and once white leads",
+  "description": "CR 105.2, 613.4c: Heroic Defiance pumps a white creature while green is the most common colour among all permanents, the Aura's own white counting and a green-white permanent counting toward both colours, and stops once white ties green and once white leads; four colourless lands count toward no colour",
   "timeline": [
     {
       "check": {
