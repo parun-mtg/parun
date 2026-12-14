@@ -60,9 +60,11 @@
                           "production": {
                             "type": "ManaCostOf",
                             "value": {
-                              "type": "HasAttached",
-                              "value": {
-                                "type": "IsSource"
+                              "among": {
+                                "type": "HasAttached",
+                                "value": {
+                                  "type": "IsSource"
+                                }
                               }
                             }
                           }

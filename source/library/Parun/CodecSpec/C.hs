@@ -139,6 +139,7 @@ import qualified Parun.Codec.CostReductionSpec
 import qualified Parun.Codec.CostScaleSpec
 import qualified Parun.Codec.CostSpec
 import qualified Parun.Codec.CostSubjectSpec
+import qualified Parun.Codec.CostSymbolsSpec
 import qualified Parun.Codec.CostedSpecialActionSpec
 import qualified Parun.Codec.CouldProduceSpec
 import qualified Parun.Codec.CountIsSpec
@@ -305,6 +306,7 @@ spec s = do
   Parun.Codec.CostOfferSpec.spec s
   Parun.Codec.CostReductionSpec.spec s
   Parun.Codec.CostScaleSpec.spec s
+  Parun.Codec.CostSymbolsSpec.spec s
   Parun.Codec.CostPortionSpec.spec s
   Parun.Codec.CostSpec.spec s
   Parun.Codec.CostSubjectSpec.spec s

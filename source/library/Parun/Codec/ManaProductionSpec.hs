@@ -11,9 +11,11 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorAmong as ColorAmong
 import qualified Parun.Types.ColorSpread as ColorSpread
+import qualified Parun.Types.CostSymbols as CostSymbols
 import qualified Parun.Types.CouldProduce as CouldProduce
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ManaAmong as ManaAmong
+import qualified Parun.Types.ManaCostOf as ManaCostOf
 import qualified Parun.Types.ManaCount as ManaCount
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaProduction as ManaProduction
@@ -87,8 +89,8 @@ spec s = Spec.describe s "Parun.Codec.ManaProduction" $ do
     Common.assertCodec
       s
       ManaProduction.codec
-      (ManaProduction.ManaCostOf (Filter.HasCardType CardType.Land))
-      " {\"type\":\"ManaCostOf\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
+      (ManaProduction.ManaCostOf (ManaCostOf.MkManaCostOf (Filter.HasCardType CardType.Land) CostSymbols.ColoredSymbols))
+      " {\"type\":\"ManaCostOf\",\"value\":{\"among\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"symbols\":\"ColoredSymbols\"}} "
   Spec.it s "ProducedByTapped" $
     Common.assertCodec
       s

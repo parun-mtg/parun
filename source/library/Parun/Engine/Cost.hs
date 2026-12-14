@@ -8886,16 +8886,16 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- Bruvac the Grandiloquent sees a cost's mill exactly as it sees a
   -- resolution's.
   --
-  -- Binds NO slot: CR 701.17c's look-back is for a later clause of the same
-  -- resolution, and a cost has none -- see Parun.Types.CostComponent's arm.
+  -- Binds Binding.milledCard off what ARRIVED, DiscardThis's posture: Charmed
+  -- Pendant's "the milled card" (CR 701.17c).
   --
   -- CR 406.2: an exile instead is no mill, so it goes around that funnel as ONE
   -- move of the top `n`, millFrom's batch. Binds no slot: no card in
   -- `data/cards/` that prints it reads back what it exiled.
   CostComponent.MoveTopOfLibrary move
     | MoveTopOfLibrary.destination move == Zone.Graveyard -> do
-        Monad.void (Event.millFrom (ManaAbilityPerformer.settle perform) pid (MoveTopOfLibrary.count move))
-        pure bindsNothing
+        arrived <- Event.millFrom (ManaAbilityPerformer.settle perform) pid (MoveTopOfLibrary.count move)
+        State.gets (\after -> bindFindable Binding.milledCard after arrived)
     | otherwise -> do
         gs <- State.get
         let cards = List.genericTake (MoveTopOfLibrary.count move) (Game.cardsIn Zone.Library pid gs)

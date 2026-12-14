@@ -184,6 +184,7 @@ import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveToZone as MoveToZone
+import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.MovedKinds as MovedKinds
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
@@ -507,6 +508,10 @@ activatedAbilityOffendsGiven armed ability =
         if graveyardsExiledAsCost (ActivatedAbility.cost ability)
           then Set.singleton Binding.graveyardedCard
           else Set.empty
+      milled =
+        if millsAsCost (ActivatedAbility.cost ability)
+          then Set.singleton Binding.milledCard
+          else Set.empty
       removed =
         if CardSpec.removesCountersAsCost (ActivatedAbility.cost ability)
           then Set.singleton Binding.removedCounters
@@ -522,7 +527,7 @@ activatedAbilityOffendsGiven armed ability =
           else Set.empty
       -- CR 115.10a: the player the activation announced (Lodestone Bauble).
       chosen = foldMap (Set.singleton . PlayerSlot.slot) (ActivatedAbility.chosenPlayer ability)
-   in CardSpec.modalSlotsOffend armed (Set.unions [Set.fromList [Binding.triggerSource, Binding.you, Binding.thisAbility], announcedX, defining, granter, chosen, sacrificed, tapped, tappedForTotal, exiled, exiledPermanents, totalled, discarded, graveyarded, removed, CardSpec.payGateBound (ActivatedAbility.modal ability)]) (ActivatedAbility.modal ability)
+   in CardSpec.modalSlotsOffend armed (Set.unions [Set.fromList [Binding.triggerSource, Binding.you, Binding.thisAbility], announcedX, defining, granter, chosen, sacrificed, tapped, tappedForTotal, exiled, exiledPermanents, totalled, discarded, graveyarded, milled, removed, CardSpec.payGateBound (ActivatedAbility.modal ability)]) (ActivatedAbility.modal ability)
 
 -- Does this cost tap permanents to reach a THRESHOLD? Parun.CardSpec's
 -- turnedAsCost's shape, and the same reason one rule over: CR 601.2h's payment binds
@@ -551,6 +556,18 @@ graveyardsExiledAsCost =
         CostComponent.PutExiledIntoGraveyard _ -> True
         _ -> False
    in any isGraveyarding . Cost.Type.components
+
+-- Does this cost mill? graveyardsExiledAsCost's shape: CR 601.2h's payment binds
+-- Binding.milledCard (Cost.payComponent's MoveTopOfLibrary arm, folded on by
+-- Activate), so Charmed Pendant's "the milled card" is an ordinary slot read.
+-- Not offered on the CAST side: no printing carries this component as an
+-- additional cost to cast.
+millsAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
+millsAsCost =
+  let isMill component = case component of
+        CostComponent.MoveTopOfLibrary move -> MoveTopOfLibrary.destination move == Zone.Graveyard
+        _ -> False
+   in any isMill . Cost.Type.components
 
 -- Does this cost EXILE permanents the payer CHOOSES? sacrificesAsCost's shape:
 -- CR 601.2h's payment binds Binding.exiledPermanent (Cost.payComponent's
@@ -2370,6 +2387,17 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "Longtusk Cub, Prodigal Sorcerer, Cinder Elemental and Brothers of Fire are all accepted"
       (fmap (any activatedAbilityOffends . Face.activatedAbilities . S.combinedFace) [longtuskCub, sorcerer, cinderElemental, brothers])
       [False, False, False, False]
+  -- CR 701.17c: Binding.milledCard answers a read through a production's filter
+  -- (Resolve.productionSlots' ManaCostOf arm) only where the cost mills.
+  Spec.it s "CR 701.17c the lint itself catches the milled card read where the cost mills nothing" $ do
+    pendant <- S.printingOf s registry "Charmed Pendant"
+    let abilities = Face.activatedAbilities (S.combinedFace pendant)
+        isMill component = case component of
+          CostComponent.MoveTopOfLibrary _ -> True
+          _ -> False
+        unmilled ability = ability {ActivatedAbility.cost = (ActivatedAbility.cost ability) {Cost.Type.components = filter (not . isMill) (Cost.Type.components (ActivatedAbility.cost ability))}}
+    Spec.assertEqWith s "Charmed Pendant is accepted" (fmap activatedAbilityOffends abilities) [False]
+    Spec.assertEqWith s "and rejected with the mill dropped from its cost" (fmap (activatedAbilityOffends . unmilled) abilities) [True]
   -- The PER-MODE half of all three read lints (#570), which no sweep above can
   -- reach: a one-mode ability cannot have a mode read another mode's slot at
   -- all, and all three multi-mode abilities in the pool have each mode reading

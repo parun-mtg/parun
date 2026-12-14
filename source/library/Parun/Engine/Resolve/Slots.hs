@@ -211,6 +211,7 @@ import qualified Parun.Types.LifeLossR as LifeLossR
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.ManaAddition as ManaAddition
+import qualified Parun.Types.ManaCostOf as ManaCostOf
 import qualified Parun.Types.ManaCount as ManaCount
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaR as ManaR
@@ -1167,7 +1168,7 @@ productionPlayerRefs production = case production of
 -- The slots a production reads: the tapped permanent's types, the objects a
 -- "could produce" filter names (Squandered Resources' sacrificed land, CR
 -- 106.7), and those a colour-among filter names (Omnath, Locus of All's
--- looked-at card).
+-- looked-at card) or a mana-cost filter does (Charmed Pendant's milled card).
 productionSlots :: ManaProduction.ManaProduction -> Map.Map SlotName.SlotName SlotArity.SlotArity
 productionSlots production = case production of
   ManaProduction.OfType _ -> Map.empty
@@ -1183,7 +1184,7 @@ productionSlots production = case production of
   ManaProduction.Circled -> Map.empty
   ManaProduction.DraftNoted _ -> Map.empty
   ManaProduction.ColorAmong among -> filterSlotsOf (ColorAmong.among among)
-  ManaProduction.ManaCostOf _ -> Map.empty
+  ManaProduction.ManaCostOf manaCostOf -> filterSlotsOf (ManaCostOf.among manaCostOf)
 
 -- The slots a MonarchTarget reads: only the targeted arm names one.
 monarchTargetSlots :: MonarchTarget.MonarchTarget -> Map.Map SlotName.SlotName SlotArity.SlotArity

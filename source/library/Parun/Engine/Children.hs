@@ -343,6 +343,7 @@ import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
 import qualified Parun.Types.MadnessCost as MadnessCost
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
+import qualified Parun.Types.ManaCostOf as ManaCostOf
 import qualified Parun.Types.ManaCount as ManaCount
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaProduction as ManaProduction
@@ -4136,7 +4137,7 @@ manaProductionChildren c production = case production of
   ManaProduction.Circled -> pure production
   ManaProduction.DraftNoted _ -> pure production
   ManaProduction.ColorAmong (ColorAmong.MkColorAmong among spread) -> fmap ManaProduction.ColorAmong (ColorAmong.MkColorAmong <$> manaCriterion c among <*> pure spread)
-  ManaProduction.ManaCostOf among -> fmap ManaProduction.ManaCostOf (manaCriterion c among)
+  ManaProduction.ManaCostOf (ManaCostOf.MkManaCostOf among symbols) -> fmap ManaProduction.ManaCostOf (ManaCostOf.MkManaCostOf <$> manaCriterion c among <*> pure symbols)
 
 -- | A spending restriction's children (CR 106.6). Whether it prohibits and
 -- whether it pays generic mana or costs containing a symbol are left as they

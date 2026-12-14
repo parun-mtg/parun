@@ -809,6 +809,15 @@ discardedCard = SlotName.MkSlotName (Text.pack "thatDiscardedCard")
 graveyardedCard :: SlotName.SlotName
 graveyardedCard = SlotName.MkSlotName (Text.pack "thatGraveyardedCard")
 
+-- CR 701.17c: the reserved slot under which the cards a MoveTopOfLibrary COST
+-- payment milled are bound, as the objects they became in the graveyard --
+-- Charmed Pendant's "the milled card". discardedCard's route and posture.
+--
+-- Not a target, so the same CR 608.2b posture and the same "no card's
+-- targetSlots may name it" sweep as sacrificedPermanent above.
+milledCard :: SlotName.SlotName
+milledCard = SlotName.MkSlotName (Text.pack "thatMilledCard")
+
 -- CR 601.2f: the reserved slot under which the permanents a COST payment TAPPED
 -- are bound -- "the tapped creature" in Unerring Sling's "deals damage equal to
 -- the tapped creature's power". Stamped by Parun.Engine.Activate off the payment

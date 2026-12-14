@@ -84,6 +84,7 @@ import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostSymbols as CostSymbols
 import qualified Parun.Types.CouldProduce as CouldProduce
 import qualified Parun.Types.CounterSpread as CounterSpread
 import qualified Parun.Types.CountersFromPermanents as CountersFromPermanents
@@ -113,6 +114,7 @@ import qualified Parun.Types.ManaAddedCause as ManaAddedCause
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaAmong as ManaAmong
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaCostOf as ManaCostOf
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaOption as ManaOption
 import qualified Parun.Types.ManaProduction as ManaProduction
@@ -350,6 +352,8 @@ noActivations = Activations.MkActivations {Activations.times = 0, Activations.cl
 -- Elemental Resonance's "mana equal to enchanted permanent's mana cost" reads
 -- the PROJECTED cost (CR 707.2), each symbol rewritten by symbolAdds: settled
 -- where no symbol is hybrid, else CR 106.8's half asked per hybrid symbol.
+-- Charmed Pendant's "for each colored mana symbol" reads the colored symbols
+-- only (coloredAdds), a color asked per hybrid one.
 produced :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> ManaProduction.ManaProduction -> Produced
 produced bound acquisition oid gs = producedVisiting bound Set.empty acquisition oid gs gs
 
@@ -410,10 +414,22 @@ producedVisiting bound visited acquisition oid gs poolBoard production =
               colorsOf other = maybe Set.empty (\view -> if Filter.matches context view matching then Filter.colors view else Set.empty) (Projection.fullView gs other)
               colors = fmap ManaType.Colored (Set.toList (foldMap colorsOf (Map.keys (GameState.objects gs))))
            in maybe (Settles colors) (\x -> amongSpread x colors) spread
-        ManaProduction.ManaCostOf matching ->
-          let context = Projection.sourceContext gs (Projection.controllerOf oid gs) oid
-              costOf other = foldMap (\view -> if Filter.matches context view matching then foldMap ManaCost.unwrap (Filter.manaCost view) else []) (Projection.fullView gs other)
-              symbols = fmap (\symbol -> (symbol, symbolAdds symbol)) (concatMap costOf (Set.toList (GameState.battlefield gs)))
+        -- An object a slot names is read off CR 608.2h's last known information
+        -- once gone, Charmed Pendant's milled card exiled in response.
+        ManaProduction.ManaCostOf (ManaCostOf.MkManaCostOf matching reading) ->
+          let context = Projection.framedBySlots gs bound (Projection.sourceContext gs (Projection.controllerOf oid gs) oid)
+              named =
+                Set.fromList
+                  ( do
+                      Recipient.ToObject other <- foldMap Set.toList bound
+                      pure other
+                  )
+              viewOf other = if Set.member other named then Projection.viewWithLastKnownAnywhere gs other else Projection.fullView gs other
+              costOf other = foldMap (\view -> if Filter.matches context view matching then foldMap ManaCost.unwrap (Filter.manaCost view) else []) (viewOf other)
+              adds symbol = case reading of
+                CostSymbols.EverySymbol -> Just (symbolAdds symbol)
+                CostSymbols.ColoredSymbols -> coloredAdds symbol
+              symbols = concatMap (Maybe.mapMaybe (\symbol -> fmap ((,) symbol) (adds symbol)) . costOf) (Set.toList (Set.union named (Map.keysSet (GameState.objects gs))))
            in if all (null . NonEmpty.tail . snd) symbols then Settles (concatMap (snd . NonEmpty.head . snd) symbols) else PerSymbol symbols
 
 -- CR 105.1 / 106.1b: the colours among some mana's types, colourless having none.
@@ -2924,6 +2940,14 @@ symbolAdds symbol =
    in case hybridHalvesOf symbol of
         Just (first : others) -> fmap (\half -> (half, plain half)) (first :| others)
         _ -> (symbol, plain symbol) :| []
+
+-- CR 107.4a / 107.4e / 107.4f: one mana of a colored symbol's color, a color
+-- chosen per hybrid symbol (Charmed Pendant's ruling, 2005-11-01); Nothing for a
+-- symbol with no color.
+coloredAdds :: ManaSymbol.ManaSymbol -> Maybe (NonEmpty.NonEmpty (ManaSymbol.ManaSymbol, [ManaType.ManaType]))
+coloredAdds symbol =
+  let one color = (ManaSymbol.OfType (ManaType.Colored color), [ManaType.Colored color])
+   in fmap (fmap one) (NonEmpty.nonEmpty (ManaSymbolText.symbolColors symbol))
 
 -- CR 601.2b: a cost paid as a spell is cast has its Phyrexian and its hybrid
 -- symbols announced -- "the player announces whether they intend to pay 2 life or
