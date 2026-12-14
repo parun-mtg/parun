@@ -5657,9 +5657,9 @@ designates designator keyword = case designator of
   KeywordDesignator.OfFamily family -> familyOf keyword == Just family
   KeywordDesignator.OfKeyword whole -> paymentKey whole == paymentKey keyword
   -- The family, less the sticker kicker the Kicker family holds but CR 702.33e
-  -- does not link (CR 702.33h, Wicker Picker's ruling); Parun.StickerSpec's
-  -- Faerie Squadron case proves it. Which instances are the object's own is
-  -- timesPaid's question, since a keyword cannot say.
+  -- does not link (CR 702.33h, Wicker Picker's ruling); the scenario
+  -- data/scenarios/sticker/cr-702-33e-* (Faerie Squadron) proves it. Which
+  -- instances are the object's own is timesPaid's question, since a keyword cannot say.
   KeywordDesignator.Printed family -> case keyword of
     Keyword.StickerKicker _ -> False
     _ -> familyOf keyword == Just family
