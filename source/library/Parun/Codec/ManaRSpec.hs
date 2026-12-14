@@ -9,7 +9,9 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaInstead as ManaInstead
+import qualified Parun.Types.ManaProducer as ManaProducer
 import qualified Parun.Types.ManaR as ManaR
 import qualified Parun.Types.ManaScale as ManaScale
 import qualified Parun.Types.ManaType as ManaType
@@ -21,27 +23,34 @@ spec s = Spec.describe s "Parun.Codec.ManaR" $ do
     Common.assertCodec
       s
       ManaR.codec
-      (ManaR.MkManaR (Filter.HasCardType CardType.Land) (Just (ManaInstead.OfType ManaType.Colorless)) ManaScale.Keeps Nothing)
+      (ManaR.MkManaR (Filter.HasCardType CardType.Land) (Just (ManaInstead.OfType ManaType.Colorless)) ManaScale.Keeps Nothing ManaProducer.TappedForMana ManaFilter.Any)
       " {\"matching\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"produces\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colorless\"}}} "
   -- CR 106.12b's "and/or amount": Contamination.
   Spec.it s "MkManaR with an amount" $
     Common.assertCodec
       s
       ManaR.codec
-      (ManaR.MkManaR (Filter.HasCardType CardType.Land) (Just (ManaInstead.OfType (ManaType.Colored Color.Black))) (ManaScale.Exactly 1) Nothing)
+      (ManaR.MkManaR (Filter.HasCardType CardType.Land) (Just (ManaInstead.OfType (ManaType.Colored Color.Black))) (ManaScale.Exactly 1) Nothing ManaProducer.TappedForMana ManaFilter.Any)
       " {\"amount\":{\"type\":\"Exactly\",\"value\":1},\"matching\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"produces\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Black\"}}} "
   -- CR 106.12b's "tapped for mana of a specific ... amount": Damping Sphere.
   Spec.it s "MkManaR with a least amount" $
     Common.assertCodec
       s
       ManaR.codec
-      (ManaR.MkManaR (Filter.HasCardType CardType.Land) (Just (ManaInstead.OfType ManaType.Colorless)) (ManaScale.Exactly 1) (Just 2))
+      (ManaR.MkManaR (Filter.HasCardType CardType.Land) (Just (ManaInstead.OfType ManaType.Colorless)) (ManaScale.Exactly 1) (Just 2) ManaProducer.TappedForMana ManaFilter.Any)
       " {\"amount\":{\"type\":\"Exactly\",\"value\":1},\"atLeast\":2,\"matching\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"produces\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colorless\"}}} "
   -- CR 106.12b: Mana Reflection.
   Spec.it s "MkManaR keeping the type" $
     Common.assertCodec
       s
       ManaR.codec
-      (ManaR.MkManaR (Filter.HasCardType CardType.Land) Nothing (ManaScale.Times 2) Nothing)
+      (ManaR.MkManaR (Filter.HasCardType CardType.Land) Nothing (ManaScale.Times 2) Nothing ManaProducer.TappedForMana ManaFilter.Any)
       " {\"amount\":{\"type\":\"Times\",\"value\":2},\"matching\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
+  -- CR 614.1a: False Dawn.
+  Spec.it s "MkManaR over spells and abilities, retyping colored mana" $
+    Common.assertCodec
+      s
+      ManaR.codec
+      (ManaR.MkManaR (Filter.And []) (Just (ManaInstead.OfType (ManaType.Colored Color.White))) ManaScale.Keeps Nothing ManaProducer.YourSpellOrAbility (ManaFilter.NotOfType ManaType.Colorless))
+      " {\"matching\":{\"type\":\"And\",\"value\":[]},\"produces\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"White\"}},\"producer\":\"YourSpellOrAbility\",\"which\":{\"type\":\"NotOfType\",\"value\":{\"type\":\"Colorless\"}}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s ManaR.codec

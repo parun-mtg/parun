@@ -1313,6 +1313,8 @@ library
     Parun.Codec.ManaFilterSpec
     Parun.Codec.ManaInstead
     Parun.Codec.ManaInsteadSpec
+    Parun.Codec.ManaProducer
+    Parun.Codec.ManaProducerSpec
     Parun.Codec.ManaProduction
     Parun.Codec.ManaProductionSpec
     Parun.Codec.ManaR
@@ -3402,6 +3404,7 @@ library
     Parun.Types.ManaInstead
     Parun.Types.ManaNarrowing
     Parun.Types.ManaOption
+    Parun.Types.ManaProducer
     Parun.Types.ManaProduction
     Parun.Types.ManaR
     Parun.Types.ManaRestriction

@@ -17,6 +17,7 @@ import qualified Parun.Codec.ManaCostSpec
 import qualified Parun.Codec.ManaCountSpec
 import qualified Parun.Codec.ManaFilterSpec
 import qualified Parun.Codec.ManaInsteadSpec
+import qualified Parun.Codec.ManaProducerSpec
 import qualified Parun.Codec.ManaProductionSpec
 import qualified Parun.Codec.ManaRSpec
 import qualified Parun.Codec.ManaRestrictionSpec
@@ -115,6 +116,7 @@ spec s = do
   Parun.Codec.ObjectCountSpec.spec s
   Parun.Codec.ManaInsteadSpec.spec s
   Parun.Codec.ManaScaleSpec.spec s
+  Parun.Codec.ManaProducerSpec.spec s
   Parun.Codec.ManaRSpec.spec s
   Parun.Codec.MoveCardsFromGraveyardSpec.spec s
   Parun.Codec.MoveCardsFromHandSpec.spec s
