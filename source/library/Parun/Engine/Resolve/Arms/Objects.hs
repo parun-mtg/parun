@@ -972,11 +972,19 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                     StackObjectKind.Spell -> Binding.setTriggerSource copyId
                     StackObjectKind.ActivatedAbility -> Binding.setThisAbility copyId
                     StackObjectKind.TriggeredAbility -> Binding.setThisAbility copyId
+                  -- CR 607.5: the acquisition `obj` reads its choices by, a stored
+                  -- copy row's where one covers it (Game.acquisitionOf); an archived
+                  -- original's own, as it left the stack.
+                  acquired = maybe (Object.acquisition obj) (const (Game.acquisitionOf original gs)) (Game.lookupObject original gs)
                   -- The copy minted as `copyId` at `ts`, its target slots `aimed` over
                   -- the copied decisions.
                   copyObject copyId ts aimed =
-                    -- CR 707.10: a copy of a spell is no card.
-                    (Game.setSource copySource obj)
+                    -- CR 707.10: a copy of a spell is no card. Its choices are
+                    -- the ones `obj` made under the acquisition it reads them
+                    -- by, re-keyed for the copy's Own below. data/scenarios/copy's
+                    -- Twincast copy of a spell that became a copy of Liquid Fire
+                    -- is the proof.
+                    (Game.setSource copySource (Game.rekeyChoices acquired Acquisition.Own obj))
                       { -- CR 707.10 puts the copy ONTO THE STACK, so the zone is the
                         -- opcode's own rather than the copied object's -- which the
                         -- guard above has already established was the stack.
