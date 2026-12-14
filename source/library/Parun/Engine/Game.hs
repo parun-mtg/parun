@@ -3550,6 +3550,19 @@ wasInRangeOf :: PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState ->
 wasInRangeOf you candidate gs =
   inRangeSeated (List.elem candidate (stillPlaying gs) || Set.member candidate (GameState.departedThisTurn gs)) you candidate gs
 
+-- CR 801.2d: is this object within @you@'s range of influence -- controlled by
+-- a player within range, or a battle protected by one -- with the seat check
+-- (inRangeOf, wasInRangeOf) and the controllers supplied. Projection.View's
+-- objectInRangeGiven and objectWasInRangeGiven read it, as does
+-- SourceContext.seenPermanents. Nothing is asked under an unlimited range, so
+-- `ctrl` is never forced there.
+objectInRangeBy :: (PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool) -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+objectInRangeBy seated ctrl you oid gs =
+  let reaches = maybe False (\pid -> seated you pid gs)
+   in case RangeOfInfluence.rangeOf (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))) you of
+        Nothing -> True
+        Just _ -> reaches (ctrl oid) || reaches (Object.protector =<< lookupObject oid gs)
+
 -- inRangeOf's seat count, with whether the candidate still counts as seated
 -- answered by the caller.
 inRangeSeated :: Bool -> PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool

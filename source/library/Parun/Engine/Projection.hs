@@ -1842,9 +1842,9 @@ framedBySlots gs recipients context =
           -- CR 120.1: by id, as withCharacteristicsOf fills the source's, so a
           -- departed target still answers.
           Filter.slotDealtDamage = fmap (fmap (\oid -> (oid, Count.dealtDamageTo oid gs, Count.dealtDamageEarlier oid gs)) . Set.toList . objectsOf) recipients,
-          -- CR 614.12: less a batch still entering (Scratch.enteringBeside),
-          -- Resolve.Slots.battlefieldMatching's reading.
-          Filter.battlefieldViews = fmap (viewsOf gs) (Seq.fromList (Set.toList (Set.difference (GameState.battlefield gs) (Scratch.enteringBeside (GameState.scratch gs))))),
+          -- CR 801.11 / 614.12: what the reader sees, as
+          -- Resolve.Slots.battlefieldMatching cuts its sweep.
+          Filter.battlefieldViews = fmap (viewsOf gs) (Seq.fromList (SourceContext.seenPermanents (\oid -> View.controllerOf oid gs) context gs)),
           -- CR 404.1: every graveyard's cards, the group's own filter naming whose.
           Filter.graveyardViews = fmap (viewsOf gs) (Foldable.fold (GameState.graveyard gs)),
           -- CR 601.2i: every spell any player cast this turn, as it became cast

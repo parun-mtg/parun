@@ -3077,7 +3077,7 @@ objectInRangeGiven grants you oid gs = objectInRangeUnder (\o -> controllerOfGiv
 -- objectInRangeGiven with the controllers supplied: layer 2's running table
 -- inside the fold, the finished fold outside it.
 objectInRangeUnder :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-objectInRangeUnder = objectInRangeBy Game.inRangeOf
+objectInRangeUnder = Game.objectInRangeBy Game.inRangeOf
 
 -- CR 801.2c: objectInRangeGiven with the seats fixed as this turn began
 -- (Game.wasInRangeOf), so an object whose controller left the game this turn
@@ -3085,15 +3085,7 @@ objectInRangeUnder = objectInRangeBy Game.inRangeOf
 -- 800.4a's fourth clause and CR 800.4c's exile, which is where
 -- Parun.Engine.Replacement.reaches asks it.
 objectWasInRangeGiven :: [ControlGrant] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-objectWasInRangeGiven grants you oid gs = objectInRangeBy Game.wasInRangeOf (\o -> controllerOfGiven grants o gs) you oid gs
-
--- The two readings above, differing only in which seat check a player gets.
-objectInRangeBy :: (PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool) -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-objectInRangeBy seated ctrl you oid gs =
-  let reaches = maybe False (\pid -> seated you pid gs)
-   in case RangeOfInfluence.rangeOf (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))) you of
-        Nothing -> True
-        Just _ -> reaches (ctrl oid) || reaches (Object.protector =<< Game.lookupObject oid gs)
+objectWasInRangeGiven grants you oid gs = Game.objectInRangeBy Game.wasInRangeOf (\o -> controllerOfGiven grants o gs) you oid gs
 
 -- CR 801.10: is @oid@ within the range of influence of @source@'s controller?
 -- Parun.Engine.Projection.affectsWith's cut on a static ability's dynamic set.
