@@ -389,9 +389,13 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
             -- admits, read off the running board in the granter's frame, so
             -- layer 5 has written them (Empty-Shrine Kannushi). CR 607.2a /
             -- 406.1: the card types of the exiled cards the group admits, the
-            -- granter's pile among them (Mirror Golem).
+            -- granter's pile among them (Mirror Golem). CR 702.16a / 613.1f:
+            -- the receiver's own colours, as layer 5 left them, for "each of
+            -- its colors" (Earnest Fellowship).
             admitted group = Seq.filter (\v -> Filter.matches context v group)
             shared trait anchor = case (trait, anchor) of
+              (Trait.Color, Anchor.Evaluated) ->
+                Just (fmap Filter.Type.HasColor (Set.toList (PC.colors receiver)))
               (Trait.Color, Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate group) ->
                 Just (fmap Filter.Type.HasColor (Set.toList (foldMap Filter.colors (admitted group (Filter.battlefieldViews context)))))
               (Trait.CardType among, Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.ExiledCards SelfInclusion.IncludesCandidate group) ->
