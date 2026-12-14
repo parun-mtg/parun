@@ -133,18 +133,20 @@
           "condition": {
             "type": "StateIs",
             "value": {
-              "type": "Compares",
-              "value": {
-                "comparison": "AtLeast",
-                "measured": {
-                  "type": "ObjectCounters",
-                  "value": {
-                    "type": "Time"
+              "condition": {
+                "type": "Compares",
+                "value": {
+                  "comparison": "AtLeast",
+                  "measured": {
+                    "type": "ObjectCounters",
+                    "value": {
+                      "type": "Time"
+                    }
+                  },
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 1000
                   }
-                },
-                "threshold": {
-                  "type": "Literal",
-                  "value": 1000
                 }
               }
             }

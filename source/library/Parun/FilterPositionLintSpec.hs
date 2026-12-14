@@ -274,6 +274,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.SpellCast as SpellCast
+import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -2643,14 +2644,14 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let never = Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Literal 0) Comparison.Exactly (Quantity.Type.Literal 1))
         fine = TriggerCondition.AnyOf [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.RoomFullyUnlocked PlayerRelation.You]
     Spec.assertBool s (not (anyOfOffends fine)) "the control: two event triggers side by side are fine"
-    Spec.assertBool s (anyOfOffends (TriggerCondition.AnyOf [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.StateIs never])) "a CR 603.8 state trigger inside an AnyOf is rejected"
+    Spec.assertBool s (anyOfOffends (TriggerCondition.AnyOf [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.StateIs (StateTrigger.ofSelf never)])) "a CR 603.8 state trigger inside an AnyOf is rejected"
     Spec.assertBool s (anyOfOffends (TriggerCondition.AnyOf [fine])) "and so is a nested AnyOf"
     -- The recursion is what the nesting check buys: a state trigger one level
     -- down is caught too.
-    Spec.assertBool s (anyOfOffends (TriggerCondition.AnyOf [TriggerCondition.AnyOf [TriggerCondition.StateIs never]])) "including a state trigger buried one level down"
+    Spec.assertBool s (anyOfOffends (TriggerCondition.AnyOf [TriggerCondition.AnyOf [TriggerCondition.StateIs (StateTrigger.ofSelf never)]])) "including a state trigger buried one level down"
     -- NOT an offence outside an AnyOf: a bare state trigger is how every CR 603.8
     -- card in the pool is written, and this lint must not reject those.
-    Spec.assertBool s (not (anyOfOffends (TriggerCondition.StateIs never))) "a bare state trigger is left alone"
+    Spec.assertBool s (not (anyOfOffends (TriggerCondition.StateIs (StateTrigger.ofSelf never)))) "a bare state trigger is left alone"
     -- CR 603.2c: a batch Enters beside a per-occurrence one.
     let entersOne = TriggerCondition.Enters EntersTrigger.defaultValue {EntersTrigger.batching = Batching.OneOrMore}
     Spec.assertBool s (anyOfOffends (TriggerCondition.AnyOf [entersOne, TriggerCondition.Enters EntersTrigger.defaultValue])) "a batch disjunct beside a per-occurrence one is rejected"
@@ -4492,7 +4493,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             -- And the same three as cardFilters actually reaches them, one opcode
             -- or trigger condition deep, so the tagging survives the quoting
             -- position rather than only the leaf.
-            ("CR 603.8's state trigger", holds (CardSpec.triggerConditionFilters (TriggerCondition.StateIs counting))),
+            ("CR 603.8's state trigger", holds (CardSpec.triggerConditionFilters (TriggerCondition.StateIs (StateTrigger.ofSelf counting)))),
             ("a stored duration's clause", holds (CardSpec.effectFilters (Effect.GainControl (GainControl.MkGainControl (Duration.ForAsLongAs counting WhileLimit.Unlimited) anywhere Nothing (PlayerRef.Relative PlayerRelation.You))))),
             ("a depth under an opcode", holds (CardSpec.effectFilters (Effect.Tap (Tap.plain topDepth))))
           ]

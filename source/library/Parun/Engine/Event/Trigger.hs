@@ -172,6 +172,7 @@ import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.SpellWasCopied as SpellWasCopied
+import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.StickerPut as StickerPut
@@ -3453,107 +3454,121 @@ stateTriggersOn given gs =
       -- the exact answer: it reproduces the single-ability behavior at N = 1, and
       -- lets one of a twin pair re-arm while the other's instance still sits
       -- there (TriggerSpec, "one instance leaving re-arms ITS ability").
-      instancesOnStack srcId ab =
-        let isInstance sid = case fmap Object.source (Game.lookupObject sid gs) of
+      --
+      -- And per watched object, for a subject other than the bearer: an
+      -- instance holds back only the object it bound
+      -- (docs/decisions/a-state-trigger-watching-several-objects-triggers-per-object.md).
+      instancesOnStack srcId ab watched =
+        let isInstance sid = case Game.lookupObject sid gs of
               -- The SOURCE and the ABILITY, rather than the whole record: CR
               -- 603.7a's creation moment also rides on that arm, and an instance
               -- of this ability is an instance of it however it got here.
-              Just (Source.OfTrigger triggered) -> TriggeredAbilitySource.source triggered == srcId && TriggeredAbilitySource.ability triggered == ab
+              Just obj
+                | Source.OfTrigger triggered <- Object.source obj ->
+                    TriggeredAbilitySource.source triggered == srcId
+                      && TriggeredAbilitySource.ability triggered == ab
+                      && all (\x -> Map.lookup Binding.became (Object.bindings obj) == Just (Binding.toObject x)) watched
               _ -> False
          in length (filter isInstance (Game.allStacks gs))
       forOne oid ctrl abilities =
-        let live ab = liveCondition (TriggeredAbility.condition ab)
+        let context = Projection.sourceContext gs (Just ctrl) oid
+            -- Which objects meet the state: Nothing for the bearer, Just each
+            -- watched permanent the Filter admits, the condition judged against
+            -- it with the ability's source as its context.
+            meeting (StateTrigger.MkStateTrigger subject cond) = case subject of
+              ActingPermanent.Self -> Nothing <$ Monad.guard (Condition.holds (Projection.fullView gs) context gs oid cond)
+              ActingPermanent.Matching f ->
+                fmap Just (filter (\x -> maybe False (\view -> Filter.matches context view f) (Projection.fullView gs x) && Condition.holds (Projection.fullView gs) context gs x cond) (Set.toList (GameState.battlefield gs)))
             liveCondition condition = case condition of
-              TriggerCondition.StateIs cond ->
-                Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Just ctrl) oid) gs oid cond
-              TriggerCondition.Enters _ -> False
+              TriggerCondition.StateIs state -> meeting state
+              TriggerCondition.Enters _ -> []
               -- CR 309.4c is an EVENT trigger too: the marker MOVING into the room
               -- is what fires it, not the marker sitting there.
-              TriggerCondition.RoomEntered _ -> False
+              TriggerCondition.RoomEntered _ -> []
               -- CR 603.2 again: a player's act is something that HAPPENS, with
               -- its own log entry, not a state that could be true standing still.
-              TriggerCondition.PlayerActs _ -> False
+              TriggerCondition.PlayerActs _ -> []
               -- CR 104.3: losing the game happens; it is not a CR 603.8 state.
-              TriggerCondition.PlayerLosesGame _ -> False
+              TriggerCondition.PlayerLosesGame _ -> []
               -- CR 603.2 event triggers: a land play, a manifest dread, a card
               -- becoming plotted, an explore and a connive are things that HAPPEN,
               -- each with its own log entry, and none of them is a CR 603.8 state
               -- that could be true standing still.
-              TriggerCondition.PlayerPlaysLand _ -> False
-              TriggerCondition.PlayerManifestsDread _ -> False
-              TriggerCondition.PlayerFacesDilemma _ -> False
-              TriggerCondition.PlayerCommitsCrime _ -> False
-              TriggerCondition.PlayerExpends _ -> False
-              TriggerCondition.SelfBecomesPlotted -> False
+              TriggerCondition.PlayerPlaysLand _ -> []
+              TriggerCondition.PlayerManifestsDread _ -> []
+              TriggerCondition.PlayerFacesDilemma _ -> []
+              TriggerCondition.PlayerCommitsCrime _ -> []
+              TriggerCondition.PlayerExpends _ -> []
+              TriggerCondition.SelfBecomesPlotted -> []
               -- CR 603.2 again: a permanent's act HAPPENS, with its own log entry,
               -- and leaves no state behind that says it did -- CR 702.100b's and CR
               -- 702.149c's counters are counters like any other, and CR 701.43b
               -- makes "already exerted" no bar to exerting again.
-              TriggerCondition.PermanentActs _ -> False
-              TriggerCondition.PlacesSticker _ -> False
+              TriggerCondition.PermanentActs _ -> []
+              TriggerCondition.PlacesSticker _ -> []
               -- CR 603.2 once more: a die roll is something that HAPPENS, with its own log
               -- entry, never a CR 603.8 state that could be true standing still.
-              TriggerCondition.PlayerRollsResult _ -> False
-              TriggerCondition.Visit -> False
-              TriggerCondition.ChaosEnsues -> False
-              TriggerCondition.DaytimeChanges -> False
-              TriggerCondition.GameBegins -> False
-              TriggerCondition.PlayerRollsPlanarDie _ -> False
-              TriggerCondition.TurnedUpOffDeck _ -> False
-              TriggerCondition.SelfPlaneswalkedAwayFrom -> False
-              TriggerCondition.FlipsCoin _ -> False
+              TriggerCondition.PlayerRollsResult _ -> []
+              TriggerCondition.Visit -> []
+              TriggerCondition.ChaosEnsues -> []
+              TriggerCondition.DaytimeChanges -> []
+              TriggerCondition.GameBegins -> []
+              TriggerCondition.PlayerRollsPlanarDie _ -> []
+              TriggerCondition.TurnedUpOffDeck _ -> []
+              TriggerCondition.SelfPlaneswalkedAwayFrom -> []
+              TriggerCondition.FlipsCoin _ -> []
               -- CR 603.2 once more: becoming attached is something that HAPPENS,
               -- with its own log entry. Standing attached is a state, but no
               -- condition here asks about it.
               -- And becoming unattached likewise. Standing UNattached is a state
               -- CR 704.5m acts on, but it is a state-based action rather than a
               -- CR 603.8 trigger, and no condition here asks about it.
-              TriggerCondition.AttachmentChanges _ -> False
-              TriggerCondition.StepBegins {} -> False
-              TriggerCondition.DealsDamage _ -> False
-              TriggerCondition.IsDealtDamage _ -> False
-              TriggerCondition.PlayerIsDealtDamage _ -> False
-              TriggerCondition.PermanentsDealDamageToPlayer _ -> False
-              TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> False
-              TriggerCondition.CreaturesDealtCombatDamageToInitiative -> False
-              TriggerCondition.PlayerTookInitiative -> False
-              TriggerCondition.Attacks _ -> False
-              TriggerCondition.Blocks _ -> False
+              TriggerCondition.AttachmentChanges _ -> []
+              TriggerCondition.StepBegins {} -> []
+              TriggerCondition.DealsDamage _ -> []
+              TriggerCondition.IsDealtDamage _ -> []
+              TriggerCondition.PlayerIsDealtDamage _ -> []
+              TriggerCondition.PermanentsDealDamageToPlayer _ -> []
+              TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> []
+              TriggerCondition.CreaturesDealtCombatDamageToInitiative -> []
+              TriggerCondition.PlayerTookInitiative -> []
+              TriggerCondition.Attacks _ -> []
+              TriggerCondition.Blocks _ -> []
               -- CR 603.6c's departure is an EVENT: a card lying in a graveyard says
               -- nothing about when it got there, nor which permanent an Aura there
               -- used to enchant.
-              TriggerCondition.Leaves _ -> False
-              TriggerCondition.SelfRevealedForMiracle -> False
-              TriggerCondition.RevealedThisWay _ -> False
-              TriggerCondition.Discards _ -> False
-              TriggerCondition.PlayerDrawsNthCard {} -> False
-              TriggerCondition.LeavesZone _ -> False
-              TriggerCondition.PutIntoZone _ -> False
-              TriggerCondition.Countered _ -> False
-              TriggerCondition.DamageToPlayerPrevented _ -> False
-              TriggerCondition.SelfPreventsDamage _ -> False
-              TriggerCondition.LifeChanges _ -> False
+              TriggerCondition.Leaves _ -> []
+              TriggerCondition.SelfRevealedForMiracle -> []
+              TriggerCondition.RevealedThisWay _ -> []
+              TriggerCondition.Discards _ -> []
+              TriggerCondition.PlayerDrawsNthCard {} -> []
+              TriggerCondition.LeavesZone _ -> []
+              TriggerCondition.PutIntoZone _ -> []
+              TriggerCondition.Countered _ -> []
+              TriggerCondition.DamageToPlayerPrevented _ -> []
+              TriggerCondition.SelfPreventsDamage _ -> []
+              TriggerCondition.LifeChanges _ -> []
               -- CR 715.2d's watcher is an EVENT trigger too, and the event is
               -- another ability triggering or finishing its resolution: nothing
               -- about it is a state a settle could re-read.
-              TriggerCondition.AbilityWatch _ -> False
+              TriggerCondition.AbilityWatch _ -> []
               -- CR 603.2 event trigger, not a CR 603.8 state: this fires on a
               -- player BECOMING the monarch, and a settle re-reading "is the
               -- monarch" would fire it again every time until the crown moved.
-              TriggerCondition.PlayerBecomesMonarch _ -> False
+              TriggerCondition.PlayerBecomesMonarch _ -> []
               -- CR 603.2 event trigger too, and not a state: it fires on control
               -- CHANGING, and a settle re-reading "somebody else controls it" would
               -- fire it again on every pass thereafter.
-              TriggerCondition.ControlChanges _ -> False
+              TriggerCondition.ControlChanges _ -> []
               -- CR 603.12 sends a reflexive through rule 603.7, and CR 603.8's
               -- state triggers are a different family: nothing about "when you
               -- do" is a state that could be standing true.
-              TriggerCondition.Reflexive -> False
+              TriggerCondition.Reflexive -> []
               -- CR 709.5h is an EVENT trigger: it fires on the permanent BEING
               -- GIVEN the designation, which CR 709.5c leaves it holding
               -- thereafter, so a state read would fire it again every time the
               -- board settles.
-              TriggerCondition.SelfHalfUnlocked _ -> False
+              TriggerCondition.SelfHalfUnlocked _ -> []
               -- A turned-face-up trigger (CR 603.2) is an EVENT trigger for the same
               -- reason: it fires on the
               -- permanent BEING turned face up, and CR 708.8 leaves it face up
@@ -3562,68 +3577,68 @@ stateTriggersOn given gs =
               -- watcher's form more plainly still: a board on which some
               -- permanent is face up says nothing about which of them was ever
               -- TURNED over, so there is no state here to read at all.
-              TriggerCondition.TurnedFaceUp _ -> False
+              TriggerCondition.TurnedFaceUp _ -> []
               -- CR 701.27a is an EVENT trigger for that reason exactly: CR
               -- 712.15 leaves the permanent on its new face thereafter, so a
               -- state read would fire it again on every settle. The bystander's
               -- form likewise: a board showing a permanent on its back face says
               -- nothing about when it turned over.
-              TriggerCondition.Transforms _ -> False
-              TriggerCondition.FaceDownPermanentLeavesRevealed -> False
+              TriggerCondition.Transforms _ -> []
+              TriggerCondition.FaceDownPermanentLeavesRevealed -> []
               -- CR 702.112b's designation is exactly that shape once more: the
               -- permanent keeps it, so a state read would fire every settle.
-              TriggerCondition.PermanentBecomesDesignated {} -> False
+              TriggerCondition.PermanentBecomesDesignated {} -> []
               -- CR 702.134c is an EVENT trigger and leaves no state behind: what it fires
               -- on is a resolution, and the counter that resolution put is a
               -- counter like any other, so the board afterwards says nothing about
               -- which creature mentored which.
-              TriggerCondition.AttachedCreatureMentors -> False
+              TriggerCondition.AttachedCreatureMentors -> []
               -- CR 701.26a's tap is an EVENT too. A tapped enchanted permanent is
               -- a state the board can read, which is exactly why this must be
               -- False: CR 603.2e says a "becomes" condition does not retrigger
               -- while the state persists, and a state trigger would do nothing but.
               -- CR 701.26b's untap is an EVENT for the identical reason.
-              TriggerCondition.BecomesTapState _ -> False
+              TriggerCondition.BecomesTapState _ -> []
               -- CR 106.12a is an EVENT too, and more plainly than the arm
               -- above: a mana ability having resolved is nothing a later
               -- board read can recover.
-              TriggerCondition.TappedForMana _ -> False
+              TriggerCondition.TappedForMana _ -> []
               -- CR 605.1b's mana-added event: the same answer, for the same reason.
-              TriggerCondition.AbilityAddsMana {} -> False
+              TriggerCondition.AbilityAddsMana {} -> []
               -- CR 605.3b's resolution likewise: the counters it puts are
               -- counters like any other, so the board afterwards cannot say a
               -- mana ability was what resolved.
-              TriggerCondition.SelfManaAbilityResolves -> False
+              TriggerCondition.SelfManaAbilityResolves -> []
               -- CR 702.110b the same: it fires on a resolution, and a creature
               -- missing from the battlefield afterwards could have left for any
               -- reason, so the board says nothing about who exploited it.
-              TriggerCondition.Exploits {} -> False
+              TriggerCondition.Exploits {} -> []
               -- CR 702.122e likewise fires on a resolution, and the board
               -- afterwards -- an animated Vehicle -- is CR 702.122a's effect
               -- rather than a record of the crewing.
               -- Rule 702.122b fires on that same resolution, and a tapped
               -- creature is CR 702.122a's cost rather than a record of which
               -- Vehicle it paid for.
-              TriggerCondition.Crews _ -> False
+              TriggerCondition.Crews _ -> []
               -- CR 701.21a is a game ACTION, so this is an event trigger too: it
               -- fires on the moment the permanent is sacrificed, and the board
               -- afterwards holds no state a read could recover.
-              TriggerCondition.PermanentSacrificed {} -> False
+              TriggerCondition.PermanentSacrificed {} -> []
               -- CR 715.2b is an EVENT trigger too: it fires on the moment counters
               -- are PUT ON, not on the count standing at or above N -- which is
               -- exactly the difference CR 603.8 draws, and the reason a Saga does
               -- not re-run its final chapter for as long as it sits there.
-              TriggerCondition.CountersChange _ -> False
-              TriggerCondition.SelfBecomesClassLevel _ -> False
-              TriggerCondition.SpellCast {} -> False
-              TriggerCondition.AbilityActivated _ -> False
-              TriggerCondition.PutOntoStack _ -> False
-              TriggerCondition.BecomesTargeted {} -> False
+              TriggerCondition.CountersChange _ -> []
+              TriggerCondition.SelfBecomesClassLevel _ -> []
+              TriggerCondition.SpellCast {} -> []
+              TriggerCondition.AbilityActivated _ -> []
+              TriggerCondition.PutOntoStack _ -> []
+              TriggerCondition.BecomesTargeted {} -> []
               -- CR 709.5i is an EVENT trigger, for CR 709.5h's reason one arm up:
               -- it fires on the LAST designation arriving, and CR 709.5c leaves
               -- the permanent holding both thereafter, so a state read would fire
               -- it again on every settle.
-              TriggerCondition.RoomFullyUnlocked _ -> False
+              TriggerCondition.RoomFullyUnlocked _ -> []
               -- `any`, which is matchesTrigger's AnyOf arm read into this scan:
               -- an ability with a CR 603.8 clause is a state trigger, whatever
               -- else it also has. Never True today -- Parun.CardSpec's lint
@@ -3631,24 +3646,24 @@ stateTriggersOn given gs =
               -- cannot be gathered by this scan and by the event scan at once --
               -- so what this arm really says is that the classification stays
               -- coherent if that lint is ever relaxed.
-              TriggerCondition.AnyOf conditions -> any liveCondition conditions
+              TriggerCondition.AnyOf conditions -> Set.toList (Set.fromList (concatMap liveCondition conditions))
               TriggerCondition.CausedBy narrowed -> liveCondition (CausedBy.condition narrowed)
-            lives = filter live abilities
+            lives = concatMap (\ab -> fmap ((,) ab) (liveCondition (TriggeredAbility.condition ab))) abilities
             -- Each live copy against the copies of itself that came earlier in
             -- the list, which gives it a 1-based ordinal among its equals: the
             -- j-th copy is armed exactly when fewer than j instances of it are
             -- already on the stack. That is the N-minus-K subtraction
             -- instancesOnStack describes, written without ever needing an Ord on
             -- a triggered ability.
-            armed (before, ab) = 1 + length (filter (ab ==) before) > instancesOnStack oid ab
+            armed (before, live) = 1 + length (filter (live ==) before) > uncurry (instancesOnStack oid) live
             -- CR 400.7d, the event scan's stamp above on this road too. A
             -- fence: no state trigger in data/cards/ reads the record, nor
             -- what its bearer devoured (devouredRecord).
-            pend ab = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) ctrl ab (maybe Map.empty (Binding.triggeredCostRecord . Object.bindings) (Game.lookupObject oid gs)) Nothing Nothing (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) (copiesIn abilities ab) (Projection.delayedSnapshotOf oid gs) Nothing
+            pend (ab, watched) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) ctrl ab (maybe id Binding.setBecame watched (maybe Map.empty (Binding.triggeredCostRecord . Object.bindings) (Game.lookupObject oid gs))) Nothing Nothing (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) (copiesIn abilities ab) (Projection.delayedSnapshotOf oid gs) Nothing
             -- CR 603.2d: a state trigger triggers additional times like any other,
             -- on a permanent; CR 603.8 holds each back while any is on the stack.
             instances ab = if Set.member oid (GameState.battlefield gs) then 1 + PlayerEffect.additionalTriggers ctrl oid ab gs else 1
-         in concatMap ((\ab -> List.genericReplicate (instances ab) (pend ab)) . snd) (filter armed (zip (List.inits lives) lives))
+         in concatMap ((\live -> List.genericReplicate (instances (fst live)) (pend live)) . snd) (filter armed (zip (List.inits lives) lives))
    in -- A stack id whose object can't be found: fail CLOSED, not open. This runs
       -- inside the settleForPriority fixpoint, so a lost suppression loops forever
       -- -- a hang, not a wrong answer -- while failing closed costs at most one

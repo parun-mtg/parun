@@ -156,18 +156,20 @@
           "condition": {
             "type": "StateIs",
             "value": {
-              "type": "Compares",
-              "value": {
-                "comparison": "AtMost",
-                "measured": {
-                  "type": "ObjectCounters",
-                  "value": {
-                    "type": "Loyalty"
+              "condition": {
+                "type": "Compares",
+                "value": {
+                  "comparison": "AtMost",
+                  "measured": {
+                    "type": "ObjectCounters",
+                    "value": {
+                      "type": "Loyalty"
+                    }
+                  },
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 2
                   }
-                },
-                "threshold": {
-                  "type": "Literal",
-                  "value": 2
                 }
               }
             }

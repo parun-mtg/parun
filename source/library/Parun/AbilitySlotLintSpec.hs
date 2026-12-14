@@ -385,6 +385,7 @@ triggeredAbilityOffendsGiven armed inherited ability =
           Set.fromList [Binding.triggerSource, Binding.you, Binding.thisAbility],
           Event.eventBindingSlots (TriggeredAbility.condition ability),
           Event.eventBindingSlotsSometimes (TriggeredAbility.condition ability),
+          Event.stateBindingSlots (TriggeredAbility.condition ability),
           CardSpec.payGateBound (TriggeredAbility.modal ability),
           Set.fromList (fmap BindAmount.slot (TriggeredAbility.fixed ability))
         ]

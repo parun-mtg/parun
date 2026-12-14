@@ -141,19 +141,21 @@
           "condition": {
             "type": "StateIs",
             "value": {
-              "type": "Compares",
-              "value": {
-                "comparison": "AtLeast",
-                "measured": {
-                  "type": "ObjectCounters",
-                  "value": {
-                    "type": "Named",
-                    "value": "plague"
+              "condition": {
+                "type": "Compares",
+                "value": {
+                  "comparison": "AtLeast",
+                  "measured": {
+                    "type": "ObjectCounters",
+                    "value": {
+                      "type": "Named",
+                      "value": "plague"
+                    }
+                  },
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 3
                   }
-                },
-                "threshold": {
-                  "type": "Literal",
-                  "value": 3
                 }
               }
             }
