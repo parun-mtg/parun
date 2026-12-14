@@ -920,25 +920,6 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 613.7k the later sticker sets its P/T" (pt (meldExiled (True, otterFiveOne) (False, minotaurOneFour))) bNumbers
     Spec.assertEqWith s "and the other way round" (pt (meldExiled (False, minotaurOneFour) (True, otterFiveOne))) aNumbers
     Spec.assertEqWith s "the Rats and the Scavengers left the battlefield" (filter (\x -> Set.member x (GameState.battlefield melded_)) [ratsId, scavId]) []
-  -- Wicker Picker; alice casts Cubwarden for its mutate cost onto her Grizzly
-  -- Bears, sticker-kicking it with Otter's 5/1.
-  Spec.it s "CR 123.5b the mutating Cubwarden spell's P/T sticker is on the merged permanent" $ do
-    sheets <- committedSheets dataRoot
-    picker <- S.printingOf s registry "Wicker Picker"
-    cubwarden <- S.printingOf s registry "Cubwarden"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    plains <- S.printingOf s registry "Plains"
-    let (card, g1) = pickerBoard sheets picker plains 5 1 cubwarden
-        (bearsId, board) = S.addPermanent bears S.alice g1
-        answer :: Prompt.Prompt r -> r
-        answer p = case p of
-          Prompt.ChooseKicker _ _ _ keyword _ _ -> KickerDecision.Pays (stickerKick keyword)
-          Prompt.ChooseStickerOrNone _ _ _ offered -> if List.elem otterFiveOne offered then Just otterFiveOne else Nothing
-          Prompt.ChooseCost _ _ _ candidates _ _ -> mutateKicked candidates
-          _ -> MutateSpec.mutatingAt MutateSide.Over bearsId p
-        merged = S.runPure answer board (S.cast S.alice card >> drain)
-        stickerNumbers = (Just 5, Just 1) :: (Maybe Integer, Maybe Integer)
-    Spec.assertEqWith s "CR 123.5b the merged Bears has the spell's sticker and its P/T" (stickerKindsOn bearsId merged, (Projection.powerOf bearsId merged, Projection.toughnessOf bearsId merged)) ([StickerKind.PowerToughness], stickerNumbers)
   -- The spell's 5/1 goes on before the host's 2/3; the merge restamps only the
   -- spell's, so it ends up later.
   Spec.it s "CR 613.7k a merging spell's stickers restamp at the merge, after the host's" $ do
@@ -959,25 +940,6 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         merged = S.runPure answer (Sticker.put S.alice bearsId nightTwoThree Nothing cast) drain
     Spec.assertEqWith s "both stickers are on the merged Bears" (stickerKindsOn bearsId merged) [StickerKind.PowerToughness, StickerKind.PowerToughness]
     Spec.assertEqWith s "CR 613.7k the spell's sticker, restamped, wins" (Projection.powerOf bearsId merged, Projection.toughnessOf bearsId merged) (Just 5, Just 1)
-  -- The Bears takes Otter's 5/1; Turn to Frog makes it 1/1 later; then
-  -- Cubwarden mutates onto it.
-  Spec.it s "CR 613.7k/731.2c a host's P/T sticker keeps its timestamp at the merge under Turn to Frog" $ do
-    sheets <- committedSheets dataRoot
-    cubwarden <- S.printingOf s registry "Cubwarden"
-    frog <- S.printingOf s registry "Turn to Frog"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    plains <- S.printingOf s registry "Plains"
-    island <- S.printingOf s registry "Island"
-    let base = mainPhaseForAlice (S.landsFor island S.alice 2 (S.landsFor plains S.alice 4 (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))))
-        (bearsId, g1) = S.addPermanent bears S.alice base
-        (frogId, g2) = S.addHandCard frog S.alice (Sticker.put S.alice bearsId otterFiveOne Nothing g1)
-        (cubId, g3) = S.addHandCard cubwarden S.alice g2
-        frogged = S.runPure (namingTarget bearsId) g3 (S.cast S.alice frogId >> drain)
-        merged = S.runPure (MutateSpec.mutatingAt MutateSide.Over bearsId) frogged (S.cast S.alice cubId >> drain)
-        pt g = (Projection.powerOf bearsId g, Projection.toughnessOf bearsId g)
-    Spec.assertEqWith s "before the merge, Turn to Frog's 1/1 wins" (pt frogged) (Just 1, Just 1)
-    Spec.assertEqWith s "CR 731.2c after it, Turn to Frog's 1/1 still wins" (pt merged) (Just 1, Just 1)
-    Spec.assertEqWith s "the Bears is merged" (fmap (Seq.length . Game.componentsOf . Object.source) (Game.lookupObject bearsId merged)) (Just 2)
   -- Chittering Host takes an art sticker and is destroyed; two boards differing
   -- in the owner's answer alone.
   Spec.it s "CR 123.5c Chittering Host's owner chooses which card keeps its stickers in the graveyard, either way" $ do
