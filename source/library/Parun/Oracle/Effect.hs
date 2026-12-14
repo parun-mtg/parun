@@ -1101,7 +1101,12 @@ joined context predicates = case predicates of
           Monad.guard (all (Maybe.isNothing . Predicate.mana) predicates)
           (middle', q') <- (fmap Predicate.verb middle, Predicate.verb q) : sharedVerbElided (Predicate.verb p) (fmap Predicate.verb middle) (Predicate.verb q)
           last' <- [", then ", ", and "]
-          pure (Prose.sentence (Text.intercalate (Text.pack ", ") (opening : middle') <> Text.pack last' <> q') <> trailing q, allMentions p <> foldMap Predicate.mentions rest)
+          -- Free: every step after the first opened by ", then" (Urza's Guilt's
+          -- "Each player draws two cards, then discards three cards, then loses 4
+          -- life."), the series' commas otherwise.
+          separator <- [Text.pack ", ", Text.pack ", then "]
+          Monad.guard (separator == Text.pack ", " || (last' == ", then " && not imperatives))
+          pure (Prose.sentence (Text.intercalate separator (opening : middle') <> Text.pack last' <> q') <> trailing q, allMentions p <> foldMap Predicate.mentions rest)
         -- Free: a verb every step shares, said once (Mascot Exhibition's "Create
         -- a 2/1 ... token, a 3/2 ... token, and a 4/4 ... token.").
         sharedVerbElided vp vms vq =
