@@ -74,7 +74,6 @@ import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Expiry as Expiry
-import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
@@ -85,7 +84,6 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.LoggedEvent as LoggedEvent
-import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.Meld as Meld
@@ -344,13 +342,6 @@ castPin pin x ref gs0 =
       ((_, after), offers) = State.runState (Engine.runGame (placingRef x Nothing ref) board (S.cast S.alice card >> drain)) (MkOffers [] [] 0)
    in (List.find (\oid -> Set.notMember oid (GameState.battlefield board)) (Set.toList (GameState.battlefield after)), after, offers)
 
--- Answers ChooseWord with `letter` where it is offered, the first offered
--- otherwise, and attacks with everything.
-lettering :: Text.Text -> Prompt.Prompt r -> r
-lettering letter p = case p of
-  Prompt.ChooseWord _ _ _ offered -> if List.elem letter offered then letter else NonEmpty.head offered
-  _ -> S.aggressiveAnswer p
-
 -- Settle and resolve until the stack is empty.
 drain :: Game.Type.Game ()
 drain = do
@@ -367,10 +358,9 @@ pyrodancerEnters pyrodancer onto gs0 =
    in (pyro, after, offers)
 
 -- What name placements asked, oldest first: each position prompt's chooser and
--- positions, and each ChooseCardFromAmong's size.
+-- positions.
 data Asked
   = Positioned PlayerId.PlayerId [Natural.Type.Natural]
-  | LookedAt Int
   deriving (Eq, Show)
 
 -- How a placement is answered: the permanent, the sticker, the position, and
@@ -398,9 +388,7 @@ naming how p = case p of
   Prompt.ChooseNamePosition _ chooser _ offered -> do
     State.modify' (Positioned chooser (NonEmpty.toList offered) :)
     pure (namingPosition how)
-  Prompt.ChooseCardFromAmong _ _ _ candidates -> do
-    State.modify' (LookedAt (length candidates) :)
-    pure (NonEmpty.head candidates)
+  Prompt.ChooseCardFromAmong _ _ _ candidates -> pure (NonEmpty.head candidates)
   Prompt.ChooseTargets _ _ _ offers -> pure (S.preferring (namingPrefers how) offers)
   _ -> pure (S.identityAnswer p)
 
@@ -1057,207 +1045,6 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         (_, after, asked) = entersNaming baaallerina (placingAt (Just bearsId) otter 1) (S.giveControl bearsId S.bob g1)
     Spec.assertEqWith s "CR 123.6b bob, who controls the Bears, chooses among three positions" asked [Positioned S.bob [0, 1, 2]]
     Spec.assertEqWith s "and they are Grizzly Otter Bears" (nameTexts bearsId after) [Text.pack "Grizzly Otter Bears"]
-  -- Review Focus 3's other half. CR 708.2's face-down state written straight
-  -- on, FaceDownSpec's posture; bob turns it up with Break Open.
-  Spec.it s "CR 708.2/123.6b a face-down permanent is named Night, and face up Night Ainok Tracker" $ do
-    sheets <- committedSheets dataRoot
-    baaallerina <- S.printingOf s registry "Baaallerina"
-    tracker <- S.printingOf s registry "Ainok Tracker"
-    breakOpen <- S.printingOf s registry "Break Open"
-    mountain <- S.printingOf s registry "Mountain"
-    let (trackerId, g1) = S.addPermanent tracker S.alice (S.landsFor mountain S.bob 2 (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)))
-        hidden = g1 {GameState.objects = Map.adjust (\o -> o {Object.facing = Facing.faceDown FaceDownReason.TurnedFaceDown}) trackerId (GameState.objects g1)}
-        (_, named, asked) = entersNaming baaallerina (placingAt (Just trackerId) night 0) hidden
-        (breakId, g2) = S.addHandCard breakOpen S.bob named
-        revealed =
-          S.runPure
-            (namingTarget trackerId)
-            ( g2
-                { GameState.turn =
-                    (GameState.turn g2)
-                      { TurnRegisters.priority = Just S.bob
-                      }
-                }
-            )
-            (S.cast S.bob breakId >> Stack.resolveTop)
-    Spec.assertEqWith s "CR 123.6b the face-down Tracker is named Night" (nameTexts trackerId named) [Text.pack "Night"]
-    Spec.assertEqWith s "CR 123.6c face up it is Night Ainok Tracker" (nameTexts trackerId revealed) [Text.pack "Night Ainok Tracker"]
-    Spec.assertEqWith s "CR 123.6b a nameless object has one position, so nobody was asked" asked []
-  Spec.it s "CR 123.6 Baaallerina's ability targets only a creature with a name sticker" $ do
-    sheets <- committedSheets dataRoot
-    baaallerina <- S.printingOf s registry "Baaallerina"
-    piker <- S.printingOf s registry "Goblin Piker"
-    island <- S.printingOf s registry "Island"
-    let (marked, g1) = S.addPermanent piker S.alice (S.landsFor island S.alice 3 (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)))
-        (plainPiker, g2) = S.addPermanent piker S.alice g1
-        (baaId, g3, _) = entersNaming baaallerina (placingAt (Just marked) night 0) g2
-        board = mainPhaseForAlice g3
-        recording :: Prompt.Prompt r -> State.State [ObjectId.ObjectId] r
-        recording p = case p of
-          Prompt.ChooseTargets _ _ _ sets -> do
-            State.put (concatMap (Maybe.mapMaybe Recipient.objectOf . Set.toList . snd) (Map.elems sets))
-            pure (namingTarget plainPiker p)
-          _ -> pure (S.identityAnswer p)
-        ((_, after), offered) = case Activatable.abilitiesFor baaId board of
-          [ability] -> State.runState (Engine.runGame recording board (Activate.activateAbility S.alice baaId ability >> Stack.resolveTop)) []
-          _ -> (((), board), [])
-    Spec.assertEqWith s "CR 115.1 only the Piker with a name sticker is a target, so nobody was asked" offered []
-    Spec.assertEqWith s "it gains flying, the other Piker does not" (Projection.hasKeyword Keyword.Flying marked after, Projection.hasKeyword Keyword.Flying plainPiker after) (True, False)
-  Spec.it s "CR 123.6 whole card: Sword-Swallowing Seraph names a Piker and puts a +1/+1 counter on it" $ do
-    sheets <- committedSheets dataRoot
-    seraph <- S.printingOf s registry "Sword-Swallowing Seraph"
-    piker <- S.printingOf s registry "Goblin Piker"
-    plains <- S.printingOf s registry "Plains"
-    let (pikerId, g1) = S.addPermanent piker S.alice (S.landsFor plains S.alice 2 (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)))
-        (seraphId, g2, _) = entersNaming seraph (placingAt (Just pikerId) night 0) g1
-        board = mainPhaseForAlice g2
-        after = case Activatable.abilitiesFor seraphId board of
-          [ability] -> S.runPure (namingTarget pikerId) board (Activate.activateAbility S.alice seraphId ability >> Stack.resolveTop)
-          _ -> board
-    Spec.assertEqWith s "CR 123.6 the Piker with a name sticker has a +1/+1 counter" (S.counterOf CounterKind.PlusOnePlusOne pikerId after) 1
-    Spec.assertEqWith s "it is Night Goblin Piker" (nameTexts pikerId g2) [Text.pack "Night Goblin Piker"]
-  -- Review Focus 5: case. Three Islands to look at.
-  Spec.it s "CR 123.6e Otter has two unique vowels, its O capital: Wizards of the _____ looks at two cards" $ do
-    sheets <- committedSheets dataRoot
-    wizards <- S.printingOf s registry "Wizards of the _____"
-    island <- S.printingOf s registry "Island"
-    let (_, l1) = S.addLibraryCard island S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-        (_, l2) = S.addLibraryCard island S.alice l1
-        (_, l3) = S.addLibraryCard island S.alice l2
-        (wizardsId, after, asked) = entersNaming wizards (placingAt Nothing otter 3) l3
-    Spec.assertEqWith s "CR 123.6e it looked at two cards, after three positions past three words" asked [Positioned S.alice [0, 1, 2, 3], LookedAt 2]
-    Spec.assertEqWith s "CR 123.6a it is Wizards of the Otter _____" (nameTexts wizardsId after) [Text.pack "Wizards of the Otter _____"]
-  -- Review Focus 5: Y, and the binding read by a "when you do" ability's
-  -- target count (CR 603.12). Pikers are 2/1, so -1/-1 kills.
-  Spec.it s "CR 123.6e Slimy has two unique vowels, Y one of them: Wolf in _____ Clothing kills two of bob's Pikers" $ do
-    sheets <- committedSheets dataRoot
-    wolf <- S.printingOf s registry "Wolf in _____ Clothing"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (p1, g1) = S.addPermanent piker S.bob (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-        (p2, g2) = S.addPermanent piker S.bob g1
-        (p3, g3) = S.addPermanent piker S.bob g2
-        bobs r = case Recipient.objectOf r of
-          Just oid -> List.elem oid [p1, p2, p3]
-          Nothing -> False
-        (_, after, _) = entersNaming wolf ((placingAt Nothing slimy 0) {namingPrefers = bobs}) g3
-    Spec.assertEqWith s "CR 123.6e two of bob's Pikers died" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 2
-  -- Review Focus 4. Two boards differing in the position alone.
-  Spec.it s "CR 123.6a Wolf in _____ Clothing offers four positions, and the word goes before a following blank" $ do
-    sheets <- committedSheets dataRoot
-    wolf <- S.printingOf s registry "Wolf in _____ Clothing"
-    let base = withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)
-        (twoId, afterTwo, asked) = entersNaming wolf (placingAt Nothing otter 2) base
-        (threeId, afterThree, _) = entersNaming wolf (placingAt Nothing otter 3) base
-    Spec.assertEqWith s "CR 123.6a after two words it is Wolf in Otter _____ Clothing; after three, Wolf in _____ Clothing Otter" (nameTexts twoId afterTwo, nameTexts threeId afterThree) ([Text.pack "Wolf in Otter _____ Clothing"], [Text.pack "Wolf in _____ Clothing Otter"])
-    Spec.assertEqWith s "CR 123.6a the blank is not a word: four positions" asked [Positioned S.alice [0, 1, 2, 3]]
-  Spec.it s "CR 123.6a _____-o-saurus is one word: two positions, and Otter puts two counters on it" $ do
-    sheets <- committedSheets dataRoot
-    saurus <- S.printingOf s registry "_____-o-saurus"
-    let (saurusId, after, asked) = entersNaming saurus (placingAt Nothing otter 1) (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-    Spec.assertEqWith s "CR 123.6e two +1/+1 counters for Otter" (S.counterOf CounterKind.PlusOnePlusOne saurusId after) 2
-    Spec.assertEqWith s "CR 123.6a it is _____-o-saurus Otter" (nameTexts saurusId after) [Text.pack "_____-o-saurus Otter"]
-    Spec.assertEqWith s "CR 123.6a one word, two positions" asked [Positioned S.alice [0, 1]]
-  Spec.it s "CR 123.6 Trespasser gets +1/+0 for its one name sticker" $ do
-    sheets <- committedSheets dataRoot
-    trespasser <- S.printingOf s registry "_____ _____ _____ Trespasser"
-    island <- S.printingOf s registry "Island"
-    let (tId, g1, asked) = entersNaming trespasser (placingAt Nothing otter 1) (S.landsFor island S.alice 4 (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)))
-        board = mainPhaseForAlice g1
-        after = case Activatable.abilitiesFor tId board of
-          [ability] -> S.runPure S.identityAnswer board (Activate.activateAbility S.alice tId ability >> Stack.resolveTop)
-          _ -> board
-    Spec.assertEqWith s "CR 123.6 one name sticker: power 3" (Projection.powerOf tId after) (Just 3)
-    Spec.assertEqWith s "CR 123.6a three blanks and one word: two positions" asked [Positioned S.alice [0, 1]]
-  -- Two boards differing in the sticker alone. The Bears carry no sticker, so
-  -- a count read off the enchanted creature would kill them on both.
-  Spec.it s "CR 123.6d Fight the _____ Fight: Illusion, eight letters, saves the Bears from bob's Piker; Burrito, seven, does not" $ do
-    sheets <- committedSheets dataRoot
-    aura <- S.printingOf s registry "Fight the _____ Fight"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    piker <- S.printingOf s registry "Goblin Piker"
-    forest <- S.printingOf s registry "Forest"
-    let (bearsId, g1) = S.addPermanent bears S.alice (S.landsFor forest S.alice 2 (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)))
-        (pikerId, g2) = S.addPermanent piker S.bob g1
-        (auraCard, board) = S.addHandCard aura S.alice (mainPhaseForAlice g2)
-        fought ref =
-          let how = (placingAt Nothing ref 0) {namingPrefers = \r -> List.elem (Recipient.objectOf r) [Just bearsId, Just pikerId]}
-           in fst (State.runState (Engine.runGame (naming how) board (S.cast S.alice auraCard >> drain)) [])
-        illusion = fought (nameSticker 1 2)
-        burrito = fought (nameSticker 1 1)
-    Spec.assertEqWith s "CR 701.14 bob's Piker died both times" (length (Game.zoneMembers Zone.Graveyard S.bob (snd illusion)), length (Game.zoneMembers Zone.Graveyard S.bob (snd burrito))) (1, 1)
-    Spec.assertEqWith s "CR 123.6d Illusion: the Bears are 2/4 and live" (Projection.toughnessOf bearsId (snd illusion)) (Just 4)
-    Spec.assertEqWith s "CR 123.6d Burrito: the 2/2 Bears died" (Set.member bearsId (GameState.battlefield (snd burrito))) False
-  -- Slimy and Storm share a first letter; both hold an m, which a
-  -- "contains" reading would count.
-  Spec.it s "CR 123.6d _____ _____ Rocketship attacks: S grows it for Slimy and Storm, M for neither, O for Otter alone" $ do
-    sheets <- committedSheets dataRoot
-    rocket <- S.printingOf s registry "_____ _____ Rocketship"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    let attacked letter refs =
-          let (rid, g1) = S.addPermanent rocket S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-              g2 = List.foldl' (\g ref -> Sticker.put S.alice rid ref (Just 0) g) g1 refs
-              board = mainPhaseForAlice (snd (S.addPermanent bears S.alice g2))
-              crewed = case Projection.abilitiesOf rid board of
-                [crew] -> S.runPure (lettering letter) board (Activate.activateAbility S.alice rid crew >> Stack.resolveTop)
-                _ -> board
-              combat = crewed {GameState.turn = (GameState.turn crewed) {TurnRegisters.phase = Phase.Combat CombatStep.DeclareAttackers, TurnRegisters.combat = Combat.emptyCombat {Combat.Type.defenders = [S.bob]}}}
-              after = S.runPure (lettering letter) combat (Combat.declareAttackers S.manaPerformer S.alice >> drain)
-           in (Projection.powerOf rid after, Projection.toughnessOf rid after)
-    Spec.assertEqWith s "CR 123.6d S: two stickers begin with it, 4/5" (attacked (Text.pack "S") [slimy, nameSticker 2 2]) (Just 4, Just 5)
-    Spec.assertEqWith s "CR 123.6d M: neither begins with it, 2/3" (attacked (Text.pack "M") [slimy, nameSticker 2 2]) (Just 2, Just 3)
-    Spec.assertEqWith s "CR 123.6d O: Otter alone, 3/4" (attacked (Text.pack "O") [slimy, otter]) (Just 3, Just 4)
-  -- Wee Champion sees each of the two placements.
-  Spec.it s "CR 123.3 _____ _____ Rocketship enters and takes two name stickers, each one a placement" $ do
-    sheets <- committedSheets dataRoot
-    rocket <- S.printingOf s registry "_____ _____ Rocketship"
-    champion <- S.printingOf s registry "Wee Champion"
-    let (championId, g1) = S.addPermanent champion S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-        (rid, after, asked) = entersNaming rocket (placingAt Nothing slimy 0) g1
-    Spec.assertEqWith s "CR 123.6 two name stickers" (length (stickerKindsOn rid after)) 2
-    Spec.assertEqWith s "CR 123.6b a position asked per placement" (length asked) 2
-    Spec.assertEqWith s "CR 123.3 Wee Champion got +1/+1 twice" (Projection.powerOf championId after) (Just 2)
-  -- Two boards: Balls of Fire's own sticker triggers it; a sticker on the
-  -- Bears does not, though Balls of Fire carries an Otter of its own.
-  Spec.it s "CR 123.6d Otter's capital O counts: _____ Balls of Fire deals bob 1, and only for its own sticker" $ do
-    sheets <- committedSheets dataRoot
-    balls <- S.printingOf s registry "_____ Balls of Fire"
-    baaallerina <- S.printingOf s registry "Baaallerina"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    let base = withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)
-        atBob how = how {namingPrefers = (== Recipient.ToPlayer S.bob)}
-        (_, own, _) = entersNaming balls (atBob (placingAt Nothing otter 0)) base
-        (ballsId, g1) = S.addPermanent balls S.alice base
-        (bearsId, g2) = S.addPermanent bears S.alice (Sticker.put S.alice ballsId otter (Just 0) g1)
-        (_, other, _) = entersNaming baaallerina (atBob (placingAt (Just bearsId) night 0)) g2
-    Spec.assertEqWith s "CR 123.6d bob takes 1 for Otter's O" (S.lifeOf S.bob own) (Just 19)
-    Spec.assertEqWith s "CR 123.3 a sticker on another permanent does not trigger it" (S.lifeOf S.bob other) (Just 20)
-  -- The card's ruling of 2022-10-07: gone as the trigger resolves, it counts
-  -- the o's its name stickers had when it left.
-  Spec.it s "CR 608.2h _____ Balls of Fire destroyed in response still deals bob 1 for Otter" $ do
-    sheets <- committedSheets dataRoot
-    balls <- S.printingOf s registry "_____ Balls of Fire"
-    let (ballsId, entered) = S.entersWithTrigger balls S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-        how = (placingAt Nothing otter 0) {namingPrefers = (== Recipient.ToPlayer S.bob)}
-        respond = do
-          Engine.settleForPriority
-          Stack.resolveTop
-          Engine.settleForPriority
-          Event.destroy Settle.none Regenerability.Regenerable [ballsId]
-          drain
-        ((_, after), _) = State.runState (Engine.runGame (naming how) entered respond) []
-    Spec.assertEqWith s "CR 701.8 Balls of Fire is in alice's graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
-    Spec.assertEqWith s "CR 608.2h bob takes 1 for the O Otter had" (S.lifeOf S.bob after) (Just 19)
-  -- Trespasser, four tokens and one word, is the blank's negative.
-  Spec.it s "CR 123.6a Angelic Harold pumps Grizzly Otter Bears, three words, and not Trespasser, whose blanks are not words" $ do
-    sheets <- committedSheets dataRoot
-    harold <- S.printingOf s registry "Angelic Harold"
-    bears <- S.printingOf s registry "Grizzly Bears"
-    trespasser <- S.printingOf s registry "_____ _____ _____ Trespasser"
-    let (bearsId, g1) = S.addPermanent bears S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-        (tId, g2) = S.addPermanent trespasser S.alice g1
-        (_, after, _) = entersNaming harold (placingAt (Just bearsId) otter 1) g2
-    Spec.assertEqWith s "CR 123.6a Grizzly Otter Bears is a 3/3" (Projection.powerOf bearsId after) (Just 3)
-    Spec.assertEqWith s "CR 123.6a Trespasser, one word, is still a 2/1" (Projection.powerOf tId after) (Just 2)
   -- Opalescence makes each Room a creature with power its mana value, a locked
   -- door adding neither name nor cost (CR 709.4b, 709.5). Fully unlocked,
   -- Spiked Corridor // Torture Pit has two two-word names, four words under It
@@ -1275,56 +1062,6 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         board = g4 {GameState.objects = Map.adjust (open [RoomHalf.LeftHalf, RoomHalf.RightHalf]) fullId (Map.adjust (open [RoomHalf.LeftHalf]) halfId (GameState.objects g4))}
     Spec.assertEqWith s "CR 709.5 one door open: Spiked Corridor, two words, stays a 4/4" (Projection.powerOf halfId board) (Just 4)
     Spec.assertEqWith s "CR 123.6a both doors open: four words, an 8/8 pumped to 9/9" (Projection.powerOf fullId board) (Just 9)
-  -- CR 613.7f gives the turned-up Tracker a new timestamp and CR 613.7k gives
-  -- its sticker one right after it, now later than the Aura: the word shows.
-  Spec.it s "CR 613.7k a turned-up permanent's name sticker restamps after an earlier Witness Protection" $ do
-    sheets <- committedSheets dataRoot
-    baaallerina <- S.printingOf s registry "Baaallerina"
-    tracker <- S.printingOf s registry "Ainok Tracker"
-    protection <- S.printingOf s registry "Witness Protection"
-    breakOpen <- S.printingOf s registry "Break Open"
-    mountain <- S.printingOf s registry "Mountain"
-    let (trackerId, g1) = S.addPermanent tracker S.alice (S.landsFor mountain S.bob 2 (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)))
-        hidden = g1 {GameState.objects = Map.adjust (\o -> o {Object.facing = Facing.faceDown FaceDownReason.TurnedFaceDown}) trackerId (GameState.objects g1)}
-        (_, named, _) = entersNaming baaallerina (placingAt (Just trackerId) night 0) hidden
-        (auraId, g2) = S.addPermanent protection S.alice named
-        enchanted = S.attach auraId trackerId g2
-        (breakId, g3) = S.addHandCard breakOpen S.bob enchanted
-        revealed =
-          S.runPure
-            (namingTarget trackerId)
-            ( g3
-                { GameState.turn =
-                    (GameState.turn g3)
-                      { TurnRegisters.priority = Just S.bob
-                      }
-                }
-            )
-            (S.cast S.bob breakId >> Stack.resolveTop)
-    Spec.assertEqWith s "CR 613.7k face up, the restamped sticker follows the Aura: Night Legitimate Businessperson" (nameTexts trackerId revealed) [Text.pack "Night Legitimate Businessperson"]
-    Spec.assertEqWith s "CR 613.7 face down, the later Aura hides the word" (nameTexts trackerId enchanted) [Text.pack "Legitimate Businessperson"]
-  Spec.it s "CR 123.6e Otter has two unique vowels: _____ Bird Gets the Worm gains alice 2 life" $ do
-    sheets <- committedSheets dataRoot
-    bird <- S.printingOf s registry "_____ Bird Gets the Worm"
-    let (_, after, _) = entersNaming bird (placingAt Nothing otter 0) (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-    Spec.assertEqWith s "CR 123.6e alice gains 2" (S.lifeOf S.alice after) (Just 22)
-  Spec.it s "CR 123.6e Slimy has two unique vowels: _____ Goblin adds two red mana" $ do
-    sheets <- committedSheets dataRoot
-    goblin <- S.printingOf s registry "_____ Goblin"
-    let (_, after, _) = entersNaming goblin (placingAt Nothing slimy 0) (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-    Spec.assertEqWith s "CR 123.6e alice's pool holds two mana" (maybe 0 (length . Mana.unwrap) (Map.lookup S.alice (GameState.manaPool after))) 2
-  -- Brushwagg has one u, so one of bob's two Pikers is tapped.
-  Spec.it s "CR 123.6d Brushwagg's one u: Make a _____ Splash taps one of bob's two Pikers" $ do
-    sheets <- committedSheets dataRoot
-    splash <- S.printingOf s registry "Make a _____ Splash"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (p1, g1) = S.addPermanent piker S.bob (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-        (p2, g2) = S.addPermanent piker S.bob g1
-        bobs r = case Recipient.objectOf r of
-          Just oid -> List.elem oid [p1, p2]
-          Nothing -> False
-        (_, after, _) = entersNaming splash ((placingAt Nothing (nameSticker 0 1) 0) {namingPrefers = bobs}) g2
-    Spec.assertEqWith s "CR 123.6d one Piker is tapped" (S.tappedCount S.bob after) 1
   -- CR 123.6d: case is no part of a letter, and Knight in _____ Armor's ruling
   -- skips spaces and punctuation, a blank's underscores among them; a digit or
   -- a symbol is no letter to start with.
