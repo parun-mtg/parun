@@ -2717,7 +2717,7 @@ onePiled source earlier byName who available = do
 selectionLegal :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Natural.Type.Natural -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Bool
 selectionLegal kind reader perspective seed source x slots sets chosen gs =
   let admitted = selectionAdmitted kind reader perspective seed source x slots sets gs
-   in admitted chosen && demandsObeyed kind reader perspective source x slots sets admitted chosen gs
+   in admitted chosen && demandsObeyed kind perspective source slots sets admitted chosen gs
 
 -- selectionLegal less CR 601.2c's requirements: every rule and every
 -- prohibition an announcement answers to.
@@ -2764,6 +2764,12 @@ selectionAdmitted kind reader perspective seed source x slots sets gs chosen =
 -- player's own slots count: a slot another seat chooses (CR 115.1) is not
 -- "that player" choosing. data/scenarios/target's
 -- standard-bearer-counts-only-the-targets-the-bound-player-chooses proves it.
+-- Nor is a slot filled at random
+-- (docs/decisions/a-target-chosen-at-random-is-drawn-past-a-targeting-requirement.md).
+--
+-- Each slot's count is the one announced, which `chosen` holds: CR 601.2c
+-- fixes it before the targets are chosen, so an announcement of no targets
+-- obeys every requirement.
 --
 -- The aimer's controller is `perspective`, CR 113.8's activator, whoever
 -- controls the source. The CR states it and no scenario observes it: none
@@ -2777,13 +2783,13 @@ selectionAdmitted kind reader perspective seed source x slots sets gs chosen =
 -- the rest are classed by which requirements they meet. A triggered ability
 -- is not bound (Standard Bearer's ruling) by the rows' `kind`, and a changed
 -- or copied target is not because neither road asks selectionLegal.
-demandsObeyed :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Type.Natural -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Bool) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Bool
-demandsObeyed kind reader perspective source x slots sets admitted chosen gs =
+demandsObeyed :: StackObjectKind.StackObjectKind -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Bool) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Bool
+demandsObeyed kind perspective source slots sets admitted chosen gs =
   let rowsInForce = TargetRestriction.rows gs
       b = Snapshot.whole gs
       aimerView = (Projection.viewOfObjectGiven (Snapshot.projected b) (Snapshot.grants b) source gs) {Filter.controller = perspective}
       required = TargetRestriction.demands (Snapshot.projected b) (Snapshot.grants b) rowsInForce kind aimerView gs
-      own = Map.keysSet (Map.filter (Maybe.isNothing . TargetSlot.chooser) slots)
+      own = Map.keysSet (Map.filter (\slot -> Maybe.isNothing (TargetSlot.chooser slot) && TargetSlot.selection slot /= CardSelection.AtRandom) slots)
       met recipients = length (filter (\demand -> any demand (Maybe.mapMaybe Recipient.objectOf (Set.toList recipients))) required)
       score selection = met (Set.unions (Map.elems (Map.restrictKeys selection own)))
       held = score chosen
@@ -2794,7 +2800,7 @@ demandsObeyed kind reader perspective source x slots sets admitted chosen gs =
         ( if any (\name -> Set.member name joint && Set.member recipient (Map.findWithDefault Set.empty name ownSets)) (Set.toList own) then Just recipient else Nothing,
           fmap (\demand -> maybe False demand (Recipient.objectOf recipient)) required
         )
-      ranges = Map.restrictKeys (aimingRanges reader perspective source (Just x) slots sets gs) own
+      ranges = Map.fromSet (\name -> let n = Natural.length (Map.findWithDefault Set.empty name chosen) in (n, n)) own
       others = Map.withoutKeys chosen own
       better = filter (\selection -> score selection > held && admitted selection) (fmap (\aiming -> Map.union aiming others) (aimingsBy id signature ranges ownSets))
    in null rowsInForce
