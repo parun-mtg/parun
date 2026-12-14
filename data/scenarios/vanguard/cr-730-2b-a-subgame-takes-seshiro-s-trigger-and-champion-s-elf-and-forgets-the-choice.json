@@ -1,0 +1,549 @@
+{
+  "description": "CR 730.2b, 730.5b, 400.7: a Shahrazad subgame follows CR 103, so Seshiro the Anointed Avatar chooses Goblin in it and Elvish Champion Avatar gives bob an Elf there; the Seshiro that comes back to the main game is a new object, remembering neither the subgame's Goblin nor the main game's Wizard",
+  "game": [
+    {
+      "deck": [
+        "Shahrazad",
+        "2 Plains",
+        "27 Grizzly Bears",
+        "Vanguard",
+        "Seshiro the Anointed Avatar"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "30 Grizzly Bears",
+        "Vanguard",
+        "Elvish Champion Avatar"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Shahrazad",
+            "Plains",
+            "Plains#2",
+            "Grizzly Bears",
+            "Grizzly Bears#2",
+            "Grizzly Bears#3",
+            "Grizzly Bears#4",
+            "Grizzly Bears#5",
+            "Grizzly Bears#6",
+            "Grizzly Bears#7",
+            "Grizzly Bears#8",
+            "Grizzly Bears#9",
+            "Grizzly Bears#10",
+            "Grizzly Bears#11",
+            "Grizzly Bears#12",
+            "Grizzly Bears#13",
+            "Grizzly Bears#14",
+            "Grizzly Bears#15",
+            "Grizzly Bears#16",
+            "Grizzly Bears#17",
+            "Grizzly Bears#18",
+            "Grizzly Bears#19",
+            "Grizzly Bears#20",
+            "Grizzly Bears#21",
+            "Grizzly Bears#22",
+            "Grizzly Bears#23",
+            "Grizzly Bears#24",
+            "Grizzly Bears#25",
+            "Grizzly Bears#26",
+            "Grizzly Bears#27"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Grizzly Bears#28",
+            "Grizzly Bears#29",
+            "Grizzly Bears#30",
+            "Grizzly Bears#31",
+            "Grizzly Bears#32",
+            "Grizzly Bears#33",
+            "Grizzly Bears#34",
+            "Grizzly Bears#35",
+            "Grizzly Bears#36",
+            "Grizzly Bears#37",
+            "Grizzly Bears#38",
+            "Grizzly Bears#39",
+            "Grizzly Bears#40",
+            "Grizzly Bears#41",
+            "Grizzly Bears#42",
+            "Grizzly Bears#43",
+            "Grizzly Bears#44",
+            "Grizzly Bears#45",
+            "Grizzly Bears#46",
+            "Grizzly Bears#47",
+            "Grizzly Bears#48",
+            "Grizzly Bears#49",
+            "Grizzly Bears#50",
+            "Grizzly Bears#51",
+            "Grizzly Bears#52",
+            "Grizzly Bears#53",
+            "Grizzly Bears#54",
+            "Grizzly Bears#55",
+            "Grizzly Bears#56",
+            "Grizzly Bears#57"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCreatureType",
+          "with": "Wizard"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": {
+        "PlayLand": "Plains"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Attack": []
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 2
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDiscard",
+          "with": [
+            "Grizzly Bears#57"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "Cleanup",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "Grizzly Bears#45",
+          "subtypes": [
+            "Bear",
+            "Wizard"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "do": {
+        "PlayLand": "Plains"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "Plains",
+            "Plains#2"
+          ],
+          "object": "Shahrazad"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "RandomFirstPlayer",
+          "with": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "depth": 1,
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Grizzly Bears",
+            "Grizzly Bears#2",
+            "Grizzly Bears#3",
+            "Grizzly Bears#4",
+            "Grizzly Bears#5",
+            "Grizzly Bears#6",
+            "Grizzly Bears#7",
+            "Grizzly Bears#8",
+            "Grizzly Bears#9",
+            "Grizzly Bears#10",
+            "Grizzly Bears#11",
+            "Grizzly Bears#12",
+            "Grizzly Bears#13",
+            "Grizzly Bears#14",
+            "Grizzly Bears#15",
+            "Grizzly Bears#16",
+            "Grizzly Bears#17",
+            "Grizzly Bears#18",
+            "Grizzly Bears#19",
+            "Grizzly Bears#20",
+            "Grizzly Bears#21",
+            "Grizzly Bears#22"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "depth": 1,
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Grizzly Bears#23",
+            "Grizzly Bears#24",
+            "Grizzly Bears#25",
+            "Grizzly Bears#26",
+            "Grizzly Bears#27",
+            "Grizzly Bears#28",
+            "Grizzly Bears#29",
+            "Grizzly Bears#30",
+            "Grizzly Bears#31",
+            "Grizzly Bears#32",
+            "Grizzly Bears#33",
+            "Grizzly Bears#34",
+            "Grizzly Bears#35",
+            "Grizzly Bears#36",
+            "Grizzly Bears#37",
+            "Grizzly Bears#38",
+            "Grizzly Bears#39",
+            "Grizzly Bears#40",
+            "Grizzly Bears#41",
+            "Grizzly Bears#42",
+            "Grizzly Bears#43",
+            "Grizzly Bears#44"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "depth": 1,
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "depth": 1,
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "depth": 1,
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCreatureType",
+          "with": "Goblin"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "depth": 1,
+      "do": "Pass",
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "Grizzly Bears",
+          "subtypes": [
+            "Bear",
+            "Goblin"
+          ]
+        }
+      },
+      "depth": 1,
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "Grizzly Bears#31",
+          "subtypes": [
+            "Bear",
+            "Goblin"
+          ]
+        }
+      },
+      "depth": 1,
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "Grizzly Bears#16",
+          "subtypes": [
+            "Bear"
+          ]
+        }
+      },
+      "depth": 1,
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "Grizzly Bears#38",
+          "subtypes": [
+            "Bear"
+          ]
+        }
+      },
+      "depth": 1,
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Elf Token",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "depth": 1,
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 19,
+          "player": "alice"
+        }
+      },
+      "depth": 1,
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 15,
+          "player": "bob"
+        }
+      },
+      "depth": 1,
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "depth": 1,
+      "do": "Concede",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Grizzly Bears",
+            "Grizzly Bears#2",
+            "Grizzly Bears#3",
+            "Grizzly Bears#4",
+            "Grizzly Bears#5",
+            "Grizzly Bears#6",
+            "Grizzly Bears#7",
+            "Grizzly Bears#8",
+            "Grizzly Bears#9",
+            "Grizzly Bears#10",
+            "Grizzly Bears#11",
+            "Grizzly Bears#12",
+            "Grizzly Bears#13",
+            "Grizzly Bears#14",
+            "Grizzly Bears#15",
+            "Grizzly Bears#44",
+            "Grizzly Bears#45",
+            "Grizzly Bears#46",
+            "Grizzly Bears#47",
+            "Grizzly Bears#48",
+            "Grizzly Bears#49",
+            "Grizzly Bears#50"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Grizzly Bears#16",
+            "Grizzly Bears#17",
+            "Grizzly Bears#18",
+            "Grizzly Bears#19",
+            "Grizzly Bears#20",
+            "Grizzly Bears#21",
+            "Grizzly Bears#22",
+            "Grizzly Bears#23",
+            "Grizzly Bears#24",
+            "Grizzly Bears#25",
+            "Grizzly Bears#26",
+            "Grizzly Bears#27",
+            "Grizzly Bears#28",
+            "Grizzly Bears#29",
+            "Grizzly Bears#30",
+            "Grizzly Bears#51",
+            "Grizzly Bears#52",
+            "Grizzly Bears#53",
+            "Grizzly Bears#54",
+            "Grizzly Bears#55",
+            "Grizzly Bears#56",
+            "Grizzly Bears#57"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "Grizzly Bears#31",
+          "subtypes": [
+            "Bear"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "Grizzly Bears",
+          "subtypes": [
+            "Bear"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Seshiro the Anointed Avatar"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Command"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    }
+  ]
+}

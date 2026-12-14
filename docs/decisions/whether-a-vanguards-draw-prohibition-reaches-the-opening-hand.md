@@ -18,7 +18,6 @@
   cards all game. The hand modifier does not decide it: it sets maximum hand
   size too (CR 313.6, 902.5b), and Maralen's is +0.
 - **Site**: `Parun.Engine.Event.Core.drawCardSpentReturning`'s
-  `DrawKind.OpeningHand`; `Parun.VanguardSpec`'s "a vanguard's
-  at-the-beginning-of-the-game life payment sets how many cards Maralen looks
-  at".
+  `DrawKind.OpeningHand`;
+  `data/scenarios/vanguard/maralen-of-the-mornsong-avatar-looks-at-as-many-cards-as-the-life-paid--control.json`.
 - **Issue**: none.

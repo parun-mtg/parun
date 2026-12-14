@@ -7699,9 +7699,9 @@ replacementsAffecting gs =
       -- Parun.Engine.Event's `inCommand` make: the command zone also holds a
       -- commander and a dungeon card, whose printed abilities CR 113.6's default
       -- leaves functioning on the battlefield. Reading rule 113.6p's list is
-      -- reading the rulebook, not an effect's identity. Parun.VanguardSpec's "CR
-      -- 902.7 a vanguard's replacement effect functions from the command zone" is
-      -- what proves the admitting half, and Parun.CommanderSpec's Anafenza board
+      -- reading the rulebook, not an effect's identity.
+      -- data/scenarios/vanguard/cr-902-7-a-vanguard-s-replacement-effect-doubles-its-owner-s-creature-damage.json
+      -- proves the admitting half, and Parun.CommanderSpec's Anafenza board
       -- the excluding one: her row states no zone, so a commander in the zone
       -- replaces nothing.
       --
