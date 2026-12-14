@@ -4,6 +4,7 @@ module Parun.Codec.ChosenQuality where
 
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
+import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.CardSelection as CardSelection
 import qualified Parun.Codec.CardType as CardType
 import qualified Parun.Codec.ChoiceDistinct as ChoiceDistinct
@@ -11,7 +12,6 @@ import qualified Parun.Codec.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Codec.ColorlessOption as ColorlessOption
 import qualified Parun.Codec.ExiledPile as ExiledPile
 import qualified Parun.Codec.Filter as Filter
-import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.Codec.SubtypeFamily as SubtypeFamily
 import qualified Parun.JsonCodec.Arm as Arm
@@ -25,8 +25,8 @@ import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.ColorlessOption as ColorlessOption
 
-codec :: Codec.Codec ChosenQuality.ChosenQuality
-codec =
+codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (ChosenQuality.ChosenQuality keyword)
+codec keywordCodec =
   let -- ChooseBetween's object, with colorless offered beside the colours where
       -- the card says so.
       colors =
@@ -67,7 +67,7 @@ codec =
         Fields.object $
           (,)
             <$> Fields.required "pile" ExiledPile.codec fst
-            <*> Fields.required "filter" (Filter.codec Keyword.codec) snd
+            <*> Fields.required "filter" (Filter.codec keywordCodec) snd
    in Arm.tagged
         tagOf
         [ Arm.payload "Colors" colors (uncurry ChosenQuality.Colors) (\x -> case x of ChosenQuality.Colors range colorless -> Just (range, colorless); _ -> Nothing),
@@ -80,7 +80,7 @@ codec =
           Arm.payload "ExiledCard" exiledCard (uncurry ChosenQuality.ExiledCard) (\x -> case x of ChosenQuality.ExiledCard pile cards -> Just (pile, cards); _ -> Nothing)
         ]
 
-tagOf :: ChosenQuality.ChosenQuality -> String
+tagOf :: ChosenQuality.ChosenQuality keyword -> String
 tagOf x = case x of
   ChosenQuality.Colors {} -> "Colors"
   ChosenQuality.Subtype {} -> "Subtype"

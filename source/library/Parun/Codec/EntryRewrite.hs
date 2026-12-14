@@ -26,6 +26,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ChosenQuality as ChosenQuality.Type
 import qualified Parun.Types.EntryRewrite as EntryRewrite
+import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.PlayerRelation as PlayerRelation.Type
 import qualified Parun.Types.TapState as TapState
 
@@ -83,11 +84,11 @@ codec abilityCodec effectCodec =
     ]
 
 -- | ChooseQuality's payload, @chooser@ defaulting to the controller.
-chooseQuality :: Codec.Codec (PlayerRelation.Type.PlayerRelation, ChosenQuality.Type.ChosenQuality)
+chooseQuality :: Codec.Codec (PlayerRelation.Type.PlayerRelation, ChosenQuality.Type.ChosenQuality Keyword.Type.Keyword)
 chooseQuality =
   Fields.object $ do
     chooser <- Fields.defaulted "chooser" PlayerRelation.Type.You PlayerRelation.codec fst
-    quality <- Fields.required "quality" ChosenQuality.codec snd
+    quality <- Fields.required "quality" (ChosenQuality.codec Keyword.codec) snd
     pure (chooser, quality)
 
 tagOf :: EntryRewrite.EntryRewrite ability effect -> String

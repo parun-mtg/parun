@@ -43,6 +43,7 @@ import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.ObjectId as ObjectId
@@ -85,7 +86,7 @@ choosePlayerAs candidate relation oid = do
 -- to the object's controller (Callous Oppressor's opponent), the controller
 -- picking which one as choosePlayerAs does, and written under its acquisition
 -- now (Game.acquisitionOf).
-chooseQualityAs :: ReplacementCandidate.ReplacementCandidate -> PlayerRelation.PlayerRelation -> ChosenQuality.ChosenQuality -> ObjectId.ObjectId -> Game.Type.Game ()
+chooseQualityAs :: ReplacementCandidate.ReplacementCandidate -> PlayerRelation.PlayerRelation -> ChosenQuality.ChosenQuality Keyword.Type.Keyword -> ObjectId.ObjectId -> Game.Type.Game ()
 chooseQualityAs candidate relation quality oid = do
   gs <- State.get
   -- Unreachable, and defensive: the object is on the battlefield (an entering
@@ -168,7 +169,7 @@ chooseEntryOptionAs candidate options oid = do
 -- (CR 607.5, Game.linkedPile) that the Filter matches, and is marked on its
 -- link, the pile's other cards unmarked (Game.markChosenExile). Proved by
 -- data/scenarios/koh-the-face-stealer-has-the-triggered-ability-of-the-last-chosen-card.json.
-chooseQuality :: ChosenQuality.ChosenQuality -> PlayerId.PlayerId -> Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game [AnnouncedChoice.AnnouncedChoice]
+chooseQuality :: ChosenQuality.ChosenQuality Keyword.Type.Keyword -> PlayerId.PlayerId -> Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game [AnnouncedChoice.AnnouncedChoice]
 chooseQuality quality chooser reader acquisition oid = case quality of
   ChosenQuality.Colors range offered -> do
     let least = ChooseBetween.least range
@@ -326,7 +327,7 @@ chooseNumberEach table least most acquisition oid = do
 -- whole of them is then written in that order, for Filter.HasChosenSubtype's
 -- ChoiceReading.AnyChoice ("a type chosen this way", Harsh Mercy). `table`
 -- is chooseWordEach's.
-chooseSubtypeEach :: [PlayerId.PlayerId] -> ChosenQuality.ChosenQuality -> Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game ()
+chooseSubtypeEach :: [PlayerId.PlayerId] -> ChosenQuality.ChosenQuality Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game ()
 chooseSubtypeEach table quality reader acquisition oid = do
   gs <- State.get
   let seated = filter (\x -> elem x table) (Game.apnapOrder gs)
@@ -344,7 +345,7 @@ announce chooser oid choices = Foldable.for_ choices $ \choice ->
 
 -- CR 607.2d: the field chooseQuality writes `quality` to, put back on `oid` as
 -- `before` held it (Game.restoreChoice).
-restoreQuality :: ChosenQuality.ChosenQuality -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState -> GameState.GameState
+restoreQuality :: ChosenQuality.ChosenQuality Keyword.Type.Keyword -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState -> GameState.GameState
 restoreQuality quality acquisition oid before = case quality of
   ChosenQuality.Colors _ _ -> Game.restoreChoice Chosen.Colors acquisition oid before . Game.restoreChoice Chosen.Colorless acquisition oid before
   ChosenQuality.Subtype {} -> Game.restoreChoice Chosen.Subtype acquisition oid before

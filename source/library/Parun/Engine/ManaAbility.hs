@@ -322,7 +322,7 @@ costMovesLibraryCard component = case component of
   CostComponent.OpponentGainsLife _ -> False
   CostComponent.AddMana _ -> False
   CostComponent.GainControl _ -> False
-  CostComponent.ChooseSubtype _ -> False
+  CostComponent.ChooseQuality _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False

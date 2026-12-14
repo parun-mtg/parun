@@ -123,11 +123,8 @@ import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CausedAct as CausedAct
-import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
-import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenCounters as ChosenCounters
-import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Claim as Claim.Type
 import qualified Parun.Types.ClaimAxis as ClaimAxis
 import qualified Parun.Types.Clause as Clause
@@ -2574,7 +2571,7 @@ componentDemandGrowsWith slot component =
         CostComponent.OpponentGainsLife _ -> False
         CostComponent.AddMana _ -> False
         CostComponent.GainControl _ -> False
-        CostComponent.ChooseSubtype _ -> False
+        CostComponent.ChooseQuality _ -> False
         -- False even when announced: the licence itself demands nothing, and the
         -- mana the announcement grows is the cost's own mana part, which
         -- `manaHasVariable` answers for.
@@ -2938,7 +2935,7 @@ causedActOf component = case component of
   CostComponent.OpponentGainsLife _ -> Nothing
   CostComponent.AddMana _ -> Nothing
   CostComponent.GainControl _ -> Nothing
-  CostComponent.ChooseSubtype _ -> Nothing
+  CostComponent.ChooseQuality _ -> Nothing
   CostComponent.Waterbend _ -> Nothing
   CostComponent.WaterbendInstead _ -> Nothing
   CostComponent.TapInsteadOfMana _ -> Nothing
@@ -3042,7 +3039,7 @@ componentStatesHiddenQuality component = case component of
   CostComponent.OpponentGainsLife _ -> False
   CostComponent.AddMana _ -> False
   CostComponent.GainControl _ -> False
-  CostComponent.ChooseSubtype _ -> False
+  CostComponent.ChooseQuality _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
@@ -4239,7 +4236,7 @@ claimOfGiven board slots pid oid component gs =
         CostComponent.GainControl criterion ->
           claim ClaimAxis.Controlling (Set.fromList (criterionPoolGiven board slots pid oid criterion gs)) 1
         -- CR 205.3's choice spends nothing either.
-        CostComponent.ChooseSubtype _ -> Nothing
+        CostComponent.ChooseQuality _ -> Nothing
         -- No claim: rule 701.67a's taps are a component of their own once the
         -- payer takes the offer (`manaSubstitutions`), and that one claims them.
         CostComponent.Waterbend _ -> Nothing
@@ -4841,8 +4838,8 @@ uncountedCeiling pid oid claims gs component =
         CostComponent.OpponentGainsLife _ -> Nothing
         CostComponent.AddMana _ -> Nothing
         CostComponent.GainControl _ -> Nothing
-        -- 1: `claimOf` states no claim, and Caller of the Hunt prints the cost once.
-        CostComponent.ChooseSubtype _ -> Just 1
+        -- 1: `claimOf` states no claim, and each card printing it prints the cost once.
+        CostComponent.ChooseQuality _ -> Just 1
         -- 1, and counted by none of the four totals: rule 701.67a's licence spends
         -- nothing, so `objectCeiling` has no pool to divide. Unreachable -- a
         -- waterbend cost carries the mana it licenses, so `repeatsOf` answers 1
@@ -5058,7 +5055,7 @@ drawsOnCards component = case component of
   CostComponent.OpponentGainsLife _ -> False
   CostComponent.AddMana _ -> False
   CostComponent.GainControl _ -> False
-  CostComponent.ChooseSubtype _ -> False
+  CostComponent.ChooseQuality _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
@@ -5354,7 +5351,7 @@ targetComputed component = case component of
   CostComponent.OpponentGainsLife _ -> False
   CostComponent.AddMana _ -> False
   CostComponent.GainControl _ -> False
-  CostComponent.ChooseSubtype _ -> False
+  CostComponent.ChooseQuality _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
@@ -5421,7 +5418,7 @@ announcedRecord component = case component of
   CostComponent.OpponentGainsLife _ -> Nothing
   CostComponent.AddMana _ -> Nothing
   CostComponent.GainControl _ -> Nothing
-  CostComponent.ChooseSubtype _ -> Nothing
+  CostComponent.ChooseQuality _ -> Nothing
   CostComponent.Waterbend _ -> Just Binding.waterbendCost
   CostComponent.WaterbendInstead _ -> Nothing
   CostComponent.TapInsteadOfMana _ -> Nothing
@@ -5479,7 +5476,7 @@ lifeOwedByComponent pid gs component = case component of
   CostComponent.OpponentGainsLife _ -> 0
   CostComponent.AddMana _ -> 0
   CostComponent.GainControl _ -> 0
-  CostComponent.ChooseSubtype _ -> 0
+  CostComponent.ChooseQuality _ -> 0
   CostComponent.Waterbend _ -> 0
   CostComponent.WaterbendInstead _ -> 0
   CostComponent.TapInsteadOfMana _ -> 0
@@ -5543,7 +5540,7 @@ energyOwedByComponent component = case component of
   CostComponent.OpponentGainsLife _ -> 0
   CostComponent.AddMana _ -> 0
   CostComponent.GainControl _ -> 0
-  CostComponent.ChooseSubtype _ -> 0
+  CostComponent.ChooseQuality _ -> 0
   CostComponent.Waterbend _ -> 0
   CostComponent.WaterbendInstead _ -> 0
   CostComponent.TapInsteadOfMana _ -> 0
@@ -5624,7 +5621,7 @@ countersOwedByComponent component = case component of
   CostComponent.OpponentGainsLife _ -> []
   CostComponent.AddMana _ -> []
   CostComponent.GainControl _ -> []
-  CostComponent.ChooseSubtype _ -> []
+  CostComponent.ChooseQuality _ -> []
   CostComponent.Waterbend _ -> []
   CostComponent.WaterbendInstead _ -> []
   CostComponent.TapInsteadOfMana _ -> []
@@ -6017,9 +6014,10 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- arm's own offer. Nothing about `oid`: the choice is about the table, not
   -- about the object the cost is on.
   CostComponent.ChooseOpponent _ -> not (null (Players.offer pid gs PlayerRelation.Opponent))
-  -- Always payable: the family's closed list (CR 205.3m, 205.3j, 305.6) is
-  -- never empty, and naming a type spends nothing.
-  CostComponent.ChooseSubtype _ -> True
+  -- Always payable: every printed choice offers an option (a family's closed
+  -- list, CR 205.3m, 205.3j, 305.6, is never empty; a number's range holds its
+  -- least), and choosing spends nothing.
+  CostComponent.ChooseQuality _ -> True
   -- Always payable once announced: rule 701.67a's licence spends nothing of
   -- its own, and the mana it scopes is the cost's own mana part, which the mana
   -- half gates.
@@ -6307,7 +6305,7 @@ criteriaOf component = case component of
   CostComponent.OpponentGainsLife _ -> []
   CostComponent.AddMana _ -> []
   CostComponent.GainControl criterion -> [criterion]
-  CostComponent.ChooseSubtype _ -> []
+  CostComponent.ChooseQuality _ -> []
   -- The criterion the licence leads to is MINTED by `waterbendSubstitute` from
   -- rule 701.67a's own words rather than printed, `manaSubstitutesFor`'s posture:
   -- no word of a card's is in it, so CR 612.2 has nothing to swap.
@@ -7506,7 +7504,7 @@ paidInSecondPass slots pid oid gs component = case component of
   CostComponent.OpponentGainsLife _ -> False
   CostComponent.AddMana _ -> False
   CostComponent.GainControl _ -> False
-  CostComponent.ChooseSubtype _ -> False
+  CostComponent.ChooseQuality _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
@@ -7642,7 +7640,7 @@ sourceOnly component = case component of
   CostComponent.OpponentGainsLife _ -> Nothing
   CostComponent.AddMana _ -> Nothing
   CostComponent.GainControl _ -> Nothing
-  CostComponent.ChooseSubtype _ -> Nothing
+  CostComponent.ChooseQuality _ -> Nothing
   CostComponent.Waterbend _ -> Nothing
   CostComponent.WaterbendInstead _ -> Nothing
   CostComponent.TapInsteadOfMana _ -> Nothing
@@ -7747,7 +7745,7 @@ orderSensitive component = case component of
   -- sacrifice of one they control, can spend.
   CostComponent.GainControl _ -> True
   -- False, ChooseOpponent's answer and for its reason.
-  CostComponent.ChooseSubtype _ -> False
+  CostComponent.ChooseQuality _ -> False
   -- False: rule 701.67a's licence spends nothing another part of the same cost
   -- could have spent, ChooseOpponent's answer above.
   CostComponent.Waterbend _ -> False
@@ -9633,15 +9631,15 @@ payPayable perform moment paidFor slots pid oid component = case component of
       Just subject -> do
         State.modify' (storeControl oid pid Expiry.Type.Never [subject])
         pure bindsNothing
-  -- CR 601.2h: the payer names a type of the family, every one legal, through
-  -- Event.chooseQuality as a resolution's choice is made, written to `oid`
-  -- under its acquisition. Event.changeZoneWithCause carries it to the
-  -- permanent under CR 400.7d. The scenarios under data/scenarios/cost named
-  -- for Caller of the Hunt are the proof. ALWAYS PAID, naming a type spending
-  -- nothing that could run out.
-  CostComponent.ChooseSubtype family -> do
+  -- CR 601.2h: the payer chooses the quality through Event.chooseQuality as a
+  -- resolution's choice is made, written to `oid` under its acquisition.
+  -- Event.changeZoneWithCause carries a subtype to the permanent under CR 400.7d. The
+  -- scenarios under data/scenarios/cost named for Caller of the Hunt and Liquid
+  -- Fire are the proof. ALWAYS PAID, a choice spending nothing that could run
+  -- out.
+  CostComponent.ChooseQuality quality -> do
     gs <- State.get
-    Event.announce pid oid =<< Event.chooseQuality (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat family [] Nothing) pid Nothing (Game.acquisitionOf oid gs) oid
+    Event.announce pid oid =<< Event.chooseQuality quality pid Nothing (Game.acquisitionOf oid gs) oid
     pure bindsNothing
   -- NOTHING TO PAY. Rule 701.67a's waterbend cost is the mana this component
   -- scopes, and that mana is in the cost's own mana part, paid by `payMana`

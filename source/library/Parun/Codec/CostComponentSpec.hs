@@ -6,6 +6,7 @@ import qualified Data.Either as Either
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
+import qualified Parun.Codec.ChosenQuality as ChosenQuality.Codec
 import qualified Parun.Codec.CostComponent as CostComponent
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
@@ -17,7 +18,10 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardsFromHand as CardsFromHand
+import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChosenCounters as ChosenCounters
+import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ComputedLife as ComputedLife
@@ -488,13 +492,28 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       codec
       (CostComponent.ChooseOpponent Gift.Card)
       " {\"type\":\"ChooseOpponent\",\"value\":{\"type\":\"Card\"}} "
-  -- CR 601.2h: the family the type is chosen from -- Caller of the Hunt's.
-  Spec.it s "ChooseSubtype" $
+  -- CR 601.2h: the quality chosen -- Caller of the Hunt's creature type and
+  -- Liquid Fire's number.
+  Spec.it s "ChooseQuality" $ do
     Common.assertCodec
       s
       codec
-      (CostComponent.ChooseSubtype SubtypeFamily.CreatureType)
-      " {\"type\":\"ChooseSubtype\",\"value\":\"CreatureType\"} "
+      (CostComponent.ChooseQuality (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType [] Nothing))
+      " {\"type\":\"ChooseQuality\",\"value\":{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\"}}} "
+    Common.assertCodec
+      s
+      codec
+      (CostComponent.ChooseQuality (ChosenQuality.Number 0 (Just 5) CardSelection.ByChoice))
+      " {\"type\":\"ChooseQuality\",\"value\":{\"type\":\"Number\",\"value\":{\"least\":0,\"most\":5}}} "
+  -- Unprinted: a cost choosing a subtype from a list, or an exiled card, so
+  -- refused.
+  Spec.it s "ChooseQuality rejects a listed subtype and an exiled card" $ do
+    let refused inner = do
+          Spec.assertBool s (Either.isRight (Codec.decode (ChosenQuality.Codec.codec Keyword.codec) =<< Common.parse (Text.pack inner))) ("a quality elsewhere: " <> inner)
+          Spec.assertBool s (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack ("{\"type\":\"ChooseQuality\",\"value\":" <> inner <> "}")))) ("refused as a cost: " <> inner)
+    refused "{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\",\"except\":[\"Wall\"]}}"
+    refused "{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\",\"among\":[\"Elf\"]}}"
+    refused "{\"type\":\"ExiledCard\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"pile\":{\"type\":\"OwnAbilities\"}}}"
   -- CR 701.67a as a cost: a bare amount, which is how much of the cost's generic
   -- mana rule 701.67b lets taps pay for.
   Spec.it s "Waterbend" $

@@ -13,16 +13,18 @@ import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ColorlessOption as ColorlessOption
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
-import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 
 -- | What a choice of a quality has its chooser pick, written to the object it
 -- is made for: as it enters (CR 614.1c, EntryRewrite.ChooseQuality), as it
--- becomes attached (CR 607.2d, AttachRewrite.ChooseQuality) or as it resolves
--- (CR 608.2d, Effect.ChooseQuality). A chosen card is written to its link to
--- that object instead.
-data ChosenQuality
+-- becomes attached (CR 607.2d, AttachRewrite.ChooseQuality), as it resolves
+-- (CR 608.2d, Effect.ChooseQuality) or as its cost is paid (CR 601.2h,
+-- CostComponent.ChooseQuality). A chosen card is written to its link to that
+-- object instead.
+--
+-- PARAMETRIC in the keyword for the Filter it carries, Parun.Types.CostComponent's reason.
+data ChosenQuality keyword
   = -- | CR 105.4 / 105.2c: between least and most different colours, the chooser picking how many, or colorless where offered, written to Object.chosenColors and Object.chosenColorless (Painter's Servant, Scuttlemutt, Angelic Intervention).
     Colors ChooseBetween.ChooseBetween ColorlessOption.ColorlessOption
   | -- | CR 205.3: one subtype of the family other than the first list's, of the second's where the card lists them, other than the earlier choices' where Distinct, written to Object.chosenSubtype at the ordinal, replacing it and every later one (Convincing Mirage, Illusionary Terrain, Vision Charm, Imagecrafter).
@@ -40,5 +42,5 @@ data ChosenQuality
   | -- | CR 123.6d: one letter of the alphabet, written to Object.chosenNumber as its 1-based position for NameStickerTest.BeginningWithChosenLetter to read (_____ _____ Rocketship).
     Letter
   | -- | CR 607.2d: one card of the pile the Filter matches, replacing the last, written to its ExileLink.chosen (Koh, the Face Stealer).
-    ExiledCard ExiledPile.ExiledPile (Filter.Filter Keyword.Keyword)
+    ExiledCard ExiledPile.ExiledPile (Filter.Filter keyword)
   deriving (Eq, Ord, Show)

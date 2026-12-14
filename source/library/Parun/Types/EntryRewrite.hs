@@ -59,7 +59,7 @@ data EntryRewrite ability effect
     -- above's options, picked by a coin rather than by the controller.
     ChoiceByCoinFlip EntryFlip.EntryFlip
   | -- | CR 614.1c / Painter's Servant, Callous Oppressor: a player in this relation to the controller, picked by the controller, chooses this quality as this enters.
-    ChooseQuality PlayerRelation.PlayerRelation ChosenQuality.ChosenQuality
+    ChooseQuality PlayerRelation.PlayerRelation (ChosenQuality.ChosenQuality Keyword.Keyword)
   | -- | CR 614.1c / Stuffy Doll, Booby Trap: choose a player in this relation to
     -- the controller as this enters, written to Object.chosenPlayers.
     ChoosePlayer PlayerRelation.PlayerRelation

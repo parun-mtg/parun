@@ -5,6 +5,7 @@ module Parun.Codec.ChooseQuality where
 
 import qualified Data.Text as Text
 import qualified Parun.Codec.ChosenQuality as ChosenQuality
+import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.QualityChooser as QualityChooser
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -34,7 +35,7 @@ codec =
           | ChooseQuality.secret choice -> Right choice
         (QualityChooser.Type.EachPlayer _, _) -> Left (Text.pack "ChooseQuality: each player chooses only a word or one subtype in the open, or a number in secret")
    in Fields.objectWith printed $ do
-        quality <- Fields.required "quality" ChosenQuality.codec ChooseQuality.quality
+        quality <- Fields.required "quality" (ChosenQuality.codec Keyword.codec) ChooseQuality.quality
         linked <- Fields.defaulted "linked" False Common.boolean ChooseQuality.linked
         secret <- Fields.defaulted "secret" False Common.boolean ChooseQuality.secret
         chooser <- Fields.defaulted "chooser" (QualityChooser.Type.Player (PlayerRef.Relative PlayerRelation.You)) QualityChooser.codec ChooseQuality.chooser

@@ -3523,6 +3523,10 @@ acquireChoices copiedSpell acquisition mOriginal subject =
           -- scenario "CR 707.2 a spell that becomes a copy of Celestial Reunion
           -- acquires the chosen type" is the proof.
           Object.chosenSubtype = maybe Map.empty (\o -> maybe Map.empty (Map.singleton acquisition) (Map.lookup (Object.acquisition o) (Object.chosenSubtype o))) mOriginal,
+          -- The number a cost chose (CostComponent.ChooseQuality), likewise.
+          -- The scenario "CR 707.2 a spell that becomes a copy of Liquid Fire
+          -- acquires the chosen number" is the proof.
+          Object.chosenNumber = maybe Map.empty (\o -> maybe Map.empty (Map.singleton acquisition) (Map.lookup (Object.acquisition o) (Object.chosenNumber o))) mOriginal,
           Object.boughtBack = any Object.boughtBack mOriginal,
           Object.unannounced = Maybe.isNothing mOriginal,
           Object.castUsing = mOriginal >>= Object.castUsing

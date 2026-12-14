@@ -2323,7 +2323,9 @@ costComponentChildren c component = case component of
   CostComponent.RevealTopOfLibrary _ -> pure component
   CostComponent.RevealSecretChoice -> pure component
   CostComponent.ChooseOpponent _ -> pure component
-  CostComponent.ChooseSubtype _ -> pure component
+  -- Unprinted: a listed subtype, which a cost has no visitor for.
+  -- Parun.Codec.CostComponent refuses it.
+  CostComponent.ChooseQuality quality -> CostComponent.ChooseQuality <$> chosenQualityChildren pure (costFilter c) quality
   CostComponent.Waterbend amount -> CostComponent.Waterbend <$> costAmountChildren c amount
   CostComponent.WaterbendInstead _ -> pure component
   CostComponent.TapInsteadOfMana criterion -> CostComponent.TapInsteadOfMana <$> costFilter c criterion
@@ -2740,7 +2742,7 @@ qualityChooserChildren onSeat chooser = case chooser of
 -- | The subtypes a choice of a quality lists or excludes (CR 205.3) and the Filter a
 -- choice of an exiled card states: its children, as a colour, a card type, a
 -- number and a CR 614.12c anchor word hold none.
-chosenQualityChildren :: (Applicative f) => (Subtype.Subtype -> f Subtype.Subtype) -> (Filter.Filter Keyword.Keyword -> f (Filter.Filter Keyword.Keyword)) -> ChosenQuality.ChosenQuality -> f ChosenQuality.ChosenQuality
+chosenQualityChildren :: (Applicative f) => (Subtype.Subtype -> f Subtype.Subtype) -> (Filter.Filter keyword -> f (Filter.Filter keyword)) -> ChosenQuality.ChosenQuality keyword -> f (ChosenQuality.ChosenQuality keyword)
 chosenQualityChildren onListed onCards quality = case quality of
   ChosenQuality.Colors _ _ -> pure quality
   ChosenQuality.Subtype ordinal distinct family except among -> ChosenQuality.Subtype ordinal distinct family <$> traverse onListed except <*> traverse (traverse onListed) among

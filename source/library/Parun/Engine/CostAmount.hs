@@ -112,7 +112,7 @@ traverseAmount f component = case component of
   CostComponent.OpponentGainsLife _ -> pure component
   CostComponent.AddMana _ -> pure component
   CostComponent.GainControl _ -> pure component
-  CostComponent.ChooseSubtype _ -> pure component
+  CostComponent.ChooseQuality _ -> pure component
   CostComponent.WaterbendInstead _ -> pure component
   CostComponent.TapInsteadOfMana _ -> pure component
   CostComponent.VariableAtLeast _ -> pure component

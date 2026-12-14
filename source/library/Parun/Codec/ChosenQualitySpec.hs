@@ -7,6 +7,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ChosenQuality as ChosenQuality
+import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -27,114 +28,114 @@ spec s = Spec.describe s "Parun.Codec.ChosenQuality" $ do
   Spec.it s "Colors (Tablet of the Guilds)" $
     Common.assertCodec
       s
-      ChosenQuality.codec
+      (ChosenQuality.codec Keyword.codec)
       (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 2 2) ColorlessOption.ColorsOnly)
       " {\"type\":\"Colors\",\"value\":{\"least\":2,\"most\":2}} "
   Spec.it s "Colors as a range (Scuttlemutt)" $
     Common.assertCodec
       s
-      ChosenQuality.codec
+      (ChosenQuality.codec Keyword.codec)
       (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 5) ColorlessOption.ColorsOnly)
       " {\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":5}} "
   Spec.it s "Colors offering colorless (Angelic Intervention)" $
     Common.assertCodec
       s
-      ChosenQuality.codec
+      (ChosenQuality.codec Keyword.codec)
       (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.OrColorless)
       " {\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":1,\"colorless\":\"OrColorless\"}} "
   Spec.it s "Number (Shapeshifter)" $
     Common.assertCodec
       s
-      ChosenQuality.codec
+      (ChosenQuality.codec Keyword.codec)
       (ChosenQuality.Number 0 (Just 7) CardSelection.ByChoice)
       " {\"type\":\"Number\",\"value\":{\"least\":0,\"most\":7}} "
   Spec.it s "Number with no maximum (Fluros of Myra's Marvels)" $
     Common.assertCodec
       s
-      ChosenQuality.codec
+      (ChosenQuality.codec Keyword.codec)
       (ChosenQuality.Number 1 Nothing CardSelection.ByChoice)
       " {\"type\":\"Number\",\"value\":{\"least\":1}} "
   Spec.it s "Number at random (Haktos the Unscarred)" $
     Common.assertCodec
       s
-      ChosenQuality.codec
+      (ChosenQuality.codec Keyword.codec)
       (ChosenQuality.Number 2 (Just 4) CardSelection.AtRandom)
       " {\"type\":\"Number\",\"value\":{\"least\":2,\"most\":4,\"selection\":\"AtRandom\"}} "
   Spec.it s "refuses a random Number with no most" $
     Spec.assertBool
       s
-      (Either.isLeft (Common.parse (Text.pack " {\"type\":\"Number\",\"value\":{\"least\":2,\"selection\":\"AtRandom\"}} ") >>= Codec.decode ChosenQuality.codec))
+      (Either.isLeft (Common.parse (Text.pack " {\"type\":\"Number\",\"value\":{\"least\":2,\"selection\":\"AtRandom\"}} ") >>= Codec.decode (ChosenQuality.codec Keyword.codec)))
       "expected a decode failure"
   Spec.it s "Subtype (Deification)" $
     Common.assertCodec
       s
-      ChosenQuality.codec
+      (ChosenQuality.codec Keyword.codec)
       (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.PlaneswalkerType [] Nothing)
       " {\"type\":\"Subtype\",\"value\":{\"family\":\"PlaneswalkerType\"}} "
   Spec.it s "Subtype among a printed list (Eclipsed Realms)" $
     Common.assertCodec
       s
-      ChosenQuality.codec
+      (ChosenQuality.codec Keyword.codec)
       (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType [] (Just (Subtype.Elf :| [Subtype.Goblin])))
       " {\"type\":\"Subtype\",\"value\":{\"among\":[\"Elf\",\"Goblin\"],\"family\":\"CreatureType\"}} "
   Spec.it s "Subtype other than the listed ones (Imagecrafter)" $
     Common.assertCodec
       s
-      ChosenQuality.codec
+      (ChosenQuality.codec Keyword.codec)
       (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType [Subtype.Wall] Nothing)
       " {\"type\":\"Subtype\",\"value\":{\"except\":[\"Wall\"],\"family\":\"CreatureType\"}} "
   Spec.it s "Subtype second and distinct (Illusionary Terrain)" $
     Common.assertCodec
       s
-      ChosenQuality.codec
+      (ChosenQuality.codec Keyword.codec)
       (ChosenQuality.Subtype ChoiceOrdinal.Second ChoiceDistinct.Distinct SubtypeFamily.BasicLandType [] Nothing)
       " {\"type\":\"Subtype\",\"value\":{\"distinct\":\"Distinct\",\"family\":\"BasicLandType\",\"ordinal\":\"Second\"}} "
   Spec.it s "CardType (Umori, the Collector)" $
     Common.assertCodec
       s
-      ChosenQuality.codec
+      (ChosenQuality.codec Keyword.codec)
       (ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] Nothing)
       " {\"type\":\"CardType\"} "
   Spec.it s "CardType other than the listed ones (Arachne, Psionic Weaver)" $
     Common.assertCodec
       s
-      ChosenQuality.codec
+      (ChosenQuality.codec Keyword.codec)
       (ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [CardType.Creature] Nothing)
       " {\"type\":\"CardType\",\"value\":{\"except\":[\"Creature\"]}} "
   Spec.it s "CardType among a printed list (Season of Gathering)" $
     Common.assertCodec
       s
-      ChosenQuality.codec
+      (ChosenQuality.codec Keyword.codec)
       (ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] (Just (CardType.Artifact :| [CardType.Enchantment])))
       " {\"type\":\"CardType\",\"value\":{\"among\":[\"Artifact\",\"Enchantment\"]}} "
   Spec.it s "CardType third and distinct among a printed list (Rite of Ruin)" $
     Common.assertCodec
       s
-      ChosenQuality.codec
+      (ChosenQuality.codec Keyword.codec)
       (ChosenQuality.CardType ChoiceOrdinal.Third ChoiceDistinct.Distinct [] (Just (CardType.Artifact :| [CardType.Creature, CardType.Land])))
       " {\"type\":\"CardType\",\"value\":{\"among\":[\"Artifact\",\"Creature\",\"Land\"],\"distinct\":\"Distinct\",\"ordinal\":\"Third\"}} "
   Spec.it s "Parity (Gollum, Riddle Master)" $
     Common.assertCodec
       s
-      ChosenQuality.codec
+      (ChosenQuality.codec Keyword.codec)
       ChosenQuality.Parity
       " {\"type\":\"Parity\"} "
   Spec.it s "Word (Citadel Siege)" $
     Common.assertCodec
       s
-      ChosenQuality.codec
+      (ChosenQuality.codec Keyword.codec)
       (ChosenQuality.Word (Text.pack "Khans" :| [Text.pack "Dragons"]))
       " {\"type\":\"Word\",\"value\":[\"Khans\",\"Dragons\"]} "
   Spec.it s "Letter (_____ _____ Rocketship)" $
     Common.assertCodec
       s
-      ChosenQuality.codec
+      (ChosenQuality.codec Keyword.codec)
       ChosenQuality.Letter
       " {\"type\":\"Letter\"} "
   Spec.it s "ExiledCard (Koh, the Face Stealer)" $
     Common.assertCodec
       s
-      ChosenQuality.codec
+      (ChosenQuality.codec Keyword.codec)
       (ChosenQuality.ExiledCard ExiledPile.OwnAbilities (Filter.HasCardType CardType.Creature))
       " {\"type\":\"ExiledCard\",\"value\":{\"pile\":{\"type\":\"OwnAbilities\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s ChosenQuality.codec
+  Spec.it s "has a schema" $ Common.assertHasSchema s (ChosenQuality.codec Keyword.codec)
