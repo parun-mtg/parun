@@ -2753,8 +2753,8 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.TagWasSpent (ProductionTag.CardType CardType.Artifact)))) "player"
       Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.TagWasSpent (ProductionTag.CardType CardType.Artifact)))) "and a permanent nothing paid for"
 
-  -- CR 702.33d / 702.33h. The gameplay-level proof is Parun.StickerSpec's Hallar,
-  -- the Firefletcher case; these pin the atom over each kicker kind.
+  -- CR 702.33d / 702.33h. The gameplay-level proof is the scenario
+  -- data/scenarios/sticker/cr-702-33h-603-2-hallar-*; these pin the atom over each kicker kind.
   Spec.describe s "Paid" $ do
     let one = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []
         paid keyword n = blackCreature {Filter.paidCosts = Map.singleton keyword (Map.singleton (KeywordInstance.Own 1) n)}

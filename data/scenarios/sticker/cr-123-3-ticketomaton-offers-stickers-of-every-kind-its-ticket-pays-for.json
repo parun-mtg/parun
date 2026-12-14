@@ -1,0 +1,402 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "stickerSheets": [
+          "Night Brushwagg Ringmaster",
+          "Slimy Burrito Illusion",
+          "Contortionist Otter Storm",
+          "Ancestral Hot Dog Minotaur"
+        ],
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "f1"
+          },
+          {
+            "card": "Forest",
+            "label": "f2"
+          },
+          {
+            "card": "Forest",
+            "label": "f3"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Ticketomaton",
+            "label": "robot"
+          }
+        ],
+        "counters": [
+          {
+            "key": "Ticket",
+            "value": 1
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain",
+    "turn": 1
+  },
+  "description": "CR 123.3: Ticketomaton's ticket and alice's own make two, so it offers every name and art sticker and each ability or P/T sticker costing at most two, across all four kinds",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$robot",
+          "mana": [
+            "$f1",
+            "$f2",
+            "$f3"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseSticker",
+            "offer": {
+              "source": "Ticketomaton",
+              "options": [
+                {
+                  "owner": "alice",
+                  "sheet": 0,
+                  "kind": "Name",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 0,
+                  "kind": "Name",
+                  "index": 1
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 0,
+                  "kind": "Name",
+                  "index": 2
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 0,
+                  "kind": "Ability",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 0,
+                  "kind": "PowerToughness",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 0,
+                  "kind": "Art",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 0,
+                  "kind": "Art",
+                  "index": 1
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 0,
+                  "kind": "Art",
+                  "index": 2
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 1,
+                  "kind": "Name",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 1,
+                  "kind": "Name",
+                  "index": 1
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 1,
+                  "kind": "Name",
+                  "index": 2
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 1,
+                  "kind": "Ability",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 1,
+                  "kind": "PowerToughness",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 1,
+                  "kind": "Art",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 1,
+                  "kind": "Art",
+                  "index": 1
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 1,
+                  "kind": "Art",
+                  "index": 2
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 2,
+                  "kind": "Name",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 2,
+                  "kind": "Name",
+                  "index": 1
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 2,
+                  "kind": "Name",
+                  "index": 2
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 2,
+                  "kind": "Ability",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 2,
+                  "kind": "PowerToughness",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 2,
+                  "kind": "Art",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 2,
+                  "kind": "Art",
+                  "index": 1
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 2,
+                  "kind": "Art",
+                  "index": 2
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 3,
+                  "kind": "Name",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 3,
+                  "kind": "Name",
+                  "index": 1
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 3,
+                  "kind": "Name",
+                  "index": 2
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 3,
+                  "kind": "Ability",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 3,
+                  "kind": "PowerToughness",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 3,
+                  "kind": "Art",
+                  "index": 0
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 3,
+                  "kind": "Art",
+                  "index": 1
+                },
+                {
+                  "owner": "alice",
+                  "sheet": 3,
+                  "kind": "Art",
+                  "index": 2
+                }
+              ]
+            }
+          }
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseSticker",
+          "with": {
+            "owner": "alice",
+            "sheet": 0,
+            "kind": "Ability",
+            "index": 0
+          }
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PlayerCounters": {
+          "player": "alice",
+          "kind": "Ticket",
+          "count": 0
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "object": "Ticketomaton",
+          "keyword": {
+            "type": "Menace"
+          },
+          "count": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ],
+  "note": "The four sheets hold ability stickers costing three and four tickets, which are not offered (CR 123.3c)."
+}

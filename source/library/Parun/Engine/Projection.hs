@@ -694,8 +694,10 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- each object `stickered` matches, read off the stickers and never off
         -- that object's projection, so a layer-6 loss there does not reach
         -- them. Each goes through the GainKeyword or GainAbility arm, the
-        -- receiver its source (CR 113.7). Parun.StickerSpec's Shadowspear
-        -- cases prove it, for Pin Collection and Clandestine Chameleon.
+        -- receiver its source (CR 113.7). The scenarios
+        -- data/scenarios/sticker/cr-123-7a-shadowspear-* and
+        -- cr-123-7a-clandestine-chameleon-* prove it, for Pin Collection and
+        -- Clandestine Chameleon.
         Modification.GainAbilitiesOfStickers stickered ->
           let holding sid obj rest =
                 if not (Seq.null (Object.stickers obj)) && maybe False (\view -> Filter.matches context view stickered) (viewOf sid)
