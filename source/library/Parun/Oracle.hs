@@ -232,12 +232,26 @@ described face =
       (statics, combat, joint) = Continuous.evasive context attached (Face.enchant face) (Face.staticAbilities face) (Face.combatRestrictions face)
       each k word = fmap (\x -> MkDescribed k (show x) (word x))
       grouped k xs = fmap (MkDescribed k (show xs))
+      -- Free: five conditional landwalks, one per basic land type, printed as
+      -- the domain word's one sentence (CR 702.14a, Magnigoth Treefolk).
+      domainWalk basic s = do
+        t <- Continuous.static context attached (Face.enchant face) s
+        let lower = Text.toLower t
+        Monad.guard (Text.isInfixOf (Text.pack " control a") lower && Text.isInfixOf (Text.pack (basic <> ",")) lower && Text.isSuffixOf (Text.pack (basic <> "walk.")) lower)
+        pure t
+      domainWalks = do
+        basic <- ["plains", "island", "swamp", "mountain", "forest"]
+        s <- take 1 (filter (not . null . domainWalk basic) statics)
+        pure (basic, s)
+      domain = Monad.guard (length domainWalks == 5) *> fmap snd domainWalks
+      domainSentence = Text.pack "Domain \8212 For each basic land type among lands you control, " <> Target.self context <> Text.pack " has landwalk of that type."
    in grouped Keyword (Face.keywords face) (Keyword.abilities self (Face.keywords face))
         <> each Enchant (Continuous.enchant context) (Face.enchant face)
         <> each DefiningPowerToughness (Continuous.defining context (Face.power face) (Face.toughness face)) (Maybe.maybeToList (Face.characteristicPT face))
         <> each DefiningColors (colorDefining self) (Maybe.maybeToList (Face.characteristicColors face))
         <> grouped Static (filter (\y -> notElem y statics) (Face.staticAbilities face), filter (\y -> notElem y combat) (Face.combatRestrictions face)) joint
-        <> each Static (Continuous.static context attached (Face.enchant face)) statics
+        <> each Static (Continuous.static context attached (Face.enchant face)) (filter (\y -> notElem y domain) statics)
+        <> grouped Static domain (Monad.guard (not (null domain)) *> [[domainSentence]])
         <> each Static selfCost (Face.costReductions face)
         <> each Replacement (Replacement.replacement context) (Face.replacementEffects face)
         <> grouped CombatRestriction combat (Continuous.combatRestrictions context attached (Face.enchant face) combat)
