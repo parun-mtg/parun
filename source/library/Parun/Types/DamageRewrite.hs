@@ -50,12 +50,13 @@ import qualified Parun.Types.Scaling as Scaling
 -- Redirect is CR 614.9's redirection effect (Turn the Tables): the event's
 -- RECIPIENT is replaced and nothing else is. A rule-614 replacement, not a rule
 -- 615 prevention -- it never says "prevent" (CR 615.1a) -- so `prevents` refuses
--- it and CR 615.13's trigger never sees it. Its destination is engine-baked and
--- never authored, exactly as DamagePattern.whichRecipient is: card data cannot
--- name an ObjectId, so Resolve's RedirectDamage arm is the one producer, and
--- Parun.CardSpec's engineOnlyOffends is what keeps the corpus off it. A
+-- it and CR 615.13's trigger never sees it. A RedirectDestination.Fixed
+-- destination is engine-baked and never authored, exactly as
+-- DamagePattern.whichRecipient is: card data cannot name an ObjectId, so
+-- Resolve's RedirectDamage arm is the one producer, and Parun.EffectLintSpec's
+-- engineOnlyOffends is what keeps the corpus off it. A
 -- RedirectDestination.SourceController names no id and is settled at the damage
--- event (Aegis of Honor).
+-- event (Aegis of Honor), so a card may print it (Harsh Judgment).
 --
 -- RunEffects is CR 614.1a's "instead" with an ACTION rather than an amount or a
 -- destination -- Kill-Suit Cultist's "destroy that creature instead". The damage
@@ -163,7 +164,7 @@ data DamageRewrite effect
     -- CR 615.7's shape borrowed onto a rule-614 rewrite (that rule governs only
     -- preventions; the redirect's countdown rests on Harm's Way's rulings). A
     -- redirect, not a prevention (CR 615.1a), so `prevents` refuses it as it
-    -- does Redirect. Engine-baked for Redirect's reason.
+    -- does Redirect. Engine-baked for PreventNext's reason.
     RedirectNext Natural.Natural (RedirectDestination.RedirectDestination Recipient.Recipient)
   | -- | CR 614.9's redirection with a PRINTED destination: the damage is dealt
     -- instead to the one permanent on the battlefield this Filter describes.
@@ -190,8 +191,10 @@ data DamageRewrite effect
     -- player -- Blood of the Martyr, Sivvi's Valor and Vassal's Duty, Scryfall
     -- `o:/dealt to you instead/`, 2026-08-28 -- are all one-shot RESOLUTIONS, so
     -- their destination is baked by Effect.RedirectDamage into the Redirect
-    -- above. A card that printed a static one on a permanent would refute this,
-    -- and would want a player half here the way DamagePattern has one.
+    -- above. A static one naming the damage source's controller (Harsh
+    -- Judgment) is Redirect's SourceController; a card that printed a static
+    -- one to any other player would want a player half here the way
+    -- DamagePattern has one.
     RedirectMatching (Filter.Filter Keyword.Keyword)
   | -- | CR 614.1a / Kill-Suit Cultist: the damage does not happen and these
     -- effects run instead, in printed order.

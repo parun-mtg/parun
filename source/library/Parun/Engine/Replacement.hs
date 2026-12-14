@@ -4399,6 +4399,8 @@ redirectDestination gs candidate de destination = do
 
 -- | CR 108.4a: the damage source's controller as the damage is dealt, or its
 -- owner if it has none (no scenario reaches a source with no controller).
+-- Controller over owner is proved by
+-- data/scenarios/aegis-of-honor-deals-a-stolen-spell-s-damage-to-its-controller-not-its-owner.json.
 sourceController :: GameState.GameState -> DamageEvent.DamageEvent -> Maybe PlayerId.PlayerId
 sourceController gs de = case DamageEvent.dealtByController de of
   Just controller -> Just controller
