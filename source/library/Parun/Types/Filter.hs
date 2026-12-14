@@ -82,7 +82,7 @@ data Filter keyword
     -- Unprinted: a pair the Context carries no anchored values for (Owner,
     -- Controller or Sector at Bound, anything but CreatureType at a Bound
     -- narrowed to the candidate's controller, anything at one narrowed to its
-    -- owner, anything but CreatureType or Name at Evaluated,
+    -- owner, anything but CreatureType, Name or Color at Evaluated,
     -- Controller at Source, Owner or Sector at AnyObject, EachMember at any
     -- AnyObject pool but BoundAt, MostCommon at any but Permanents,
     -- anything but Controller at Host), which answers False and

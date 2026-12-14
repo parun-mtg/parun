@@ -1361,7 +1361,7 @@ matchesPrinted viewOf gs event candidate =
         --
         -- Read through last known information (CR 608.2h, CR 701.50b): a
         -- Rigger that left before its "it assembles" resolved still assembles,
-        -- as the Rigger it last was -- matchesDamageSource's fallback.
+        -- as the Rigger it last was -- damageSourceView's fallback.
         (ReplacementEffect.PerformerR row, ProposedEvent.WouldPerform instruction (Just oid) _ _) ->
           PerformerR.instruction row == instruction
             && Filter.matches (candidateContext gs candidate) (Maybe.fromMaybe (viewOf oid) (Projection.viewWithLastKnownAnywhere gs oid)) (PerformerR.performer row)
@@ -1900,15 +1900,17 @@ matchesController gs candidate rel oid = relationHolds gs candidate rel (Project
 -- card it left behind. Proved by Parun.DamageSpec's "a stolen Fire-Eater sacrificed at a
 -- Nemesis naming its owner still deals its damage".
 matchesDamageSource :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> Filter.Context -> Filter.Type.Filter Keyword.Type.Keyword -> DamageEvent.DamageEvent -> Bool
-matchesDamageSource viewOf gs context filter_ de =
+matchesDamageSource viewOf gs context filter_ de = Filter.matches context (damageSourceView viewOf gs de) filter_
+
+-- CR 113.7a: the damage's source as it deals the damage -- as it last existed
+-- if it has departed, zone included, so a dead permanent's record answers a
+-- battlefield filter (CR 109.2) and a cycled creature card, in the graveyard
+-- or exiled from it since, does not.
+damageSourceView :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> DamageEvent.DamageEvent -> Filter.View
+damageSourceView viewOf gs de =
   let oid = DamageEvent.source de
       view = Maybe.fromMaybe (viewOf oid) (Projection.viewWithLastKnownAnywhere gs oid)
-      -- CR 113.7a: a departed source deals damage as it last existed, zone
-      -- included, so a dead permanent's record answers a battlefield filter
-      -- (CR 109.2) and a cycled creature card, in the graveyard or exiled from
-      -- it since, does not.
-      located = Count.lastZoned gs oid view
-   in Filter.matches context located filter_
+   in Count.lastZoned gs oid view
 
 -- CR 615.1 / 614.1a: does this damage event have the qualities the pattern
 -- names? Six of them: a pattern naming no KIND admits combat and noncombat
@@ -1972,7 +1974,7 @@ matchesPrintedRecipient :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameS
 matchesPrintedRecipient viewOf gs context de pat = case (DamagePattern.whatRecipient pat, DamagePattern.whoRecipient pat) of
   (Nothing, Nothing) -> True
   (what, who) ->
-    maybe False (matchesDamageRecipient viewOf context de) what
+    maybe False (matchesDamageRecipient viewOf gs context de) what
       || maybe False (matchesRecipientPlayer gs context de) who
 
 -- CR 120.3a / 109.5: is this damage addressed to a PLAYER the pattern's printed
@@ -2003,9 +2005,10 @@ matchesRecipientPlayer gs context de rel = case Recipient.playerOf (DamageEvent.
 -- clause names -- Stormwild Capridor's "if noncombat damage would be dealt to
 -- this creature"?
 --
--- Read in the candidate's own Context, matchesDamageSource's exactly: the two
--- filters of one pattern must agree on what IsSource and CR 109.5's "you" mean,
--- and for a permanent's static ability both are answered off the permanent.
+-- Read in the candidate's own Context, matchesDamageSource's but for Evaluated:
+-- the two filters of one pattern must agree on what IsSource and CR 109.5's
+-- "you" mean, and for a permanent's static ability both are answered off the
+-- permanent.
 --
 -- False for a PLAYER recipient (CR 120.3a), which is the only answer a Filter can
 -- give about something that is not an object. Nothing is lost by it: a pattern
@@ -2013,10 +2016,17 @@ matchesRecipientPlayer gs context de rel = case Recipient.playerOf (DamageEvent.
 -- filter, so this is reached only where a card really did describe an object, and
 -- a pattern whose sentence ALSO names a player says so in `whoRecipient`, which
 -- matchesPrintedRecipient asks beside this one.
-matchesDamageRecipient :: (ObjectId.ObjectId -> Filter.View) -> Filter.Context -> DamageEvent.DamageEvent -> Filter.Type.Filter Keyword.Type.Keyword -> Bool
-matchesDamageRecipient viewOf context de filter_ = case Recipient.objectOf (DamageEvent.target de) of
+--
+-- The damage's SOURCE is the Evaluated object here (CR 120.1), so the
+-- recipient can be related to it: Well-Laid Plans' "by another creature if
+-- they share a color" is Not IsEvaluated and Shares Color Evaluated. The
+-- scenarios named for Well-Laid Plans prove it.
+matchesDamageRecipient :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> Filter.Context -> DamageEvent.DamageEvent -> Filter.Type.Filter Keyword.Type.Keyword -> Bool
+matchesDamageRecipient viewOf gs context de filter_ = case Recipient.objectOf (DamageEvent.target de) of
   Nothing -> False
-  Just oid -> Filter.matches context (viewOf oid) filter_
+  Just oid ->
+    let against = context {Filter.evaluated = Just (DamageEvent.source de), Filter.evaluatedView = Just (damageSourceView viewOf gs de)}
+     in Filter.matches against (viewOf oid) filter_
 
 -- CR 614.1: does this ZONE CHANGE's object satisfy the pattern's relation?
 --
