@@ -4296,14 +4296,15 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           NextDamageOutcome.PreventedAllBut _ -> True
           NextDamageOutcome.PreventedHalf _ -> True
           NextDamageOutcome.AlsoToSourceController -> False
+          NextDamageOutcome.Multiplied _ -> False
         offends effect = case effect of
           Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance _ _ _ _ _ _ _ _ riders outcome) -> not (null riders) && not (prevents outcome)
           _ -> False
         reachesRiderless effect = case effect of
           Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance _ _ _ _ _ _ _ _ _ outcome) -> not (prevents outcome)
           _ -> False
-    -- Guards against a vacuous sweep: Eye for an Eye is the card that lets the
-    -- instance happen.
+    -- Guards against a vacuous sweep: Eye for an Eye and Impulsive Maneuvers let
+    -- the instance happen.
     Spec.assertBool s (any (any (any reachesRiderless . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a next instance it does not prevent"
     Spec.assertEqWith s "and none of them carries a rider" (fmap (S.nameOf . Printing.card . fst) (filter (any (any offends . CardSpec.surveyedResolutionEffects) . snd) pool)) []
   Spec.it s "the lint itself catches a rider on a rewrite that prevents nothing" $ do

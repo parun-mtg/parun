@@ -203,6 +203,7 @@ exist and on an entry the index misses.
 - [Whether a crew power offset raises a toughness crewer](whether-a-crew-power-offset-raises-a-toughness-crewer.md)
 - [Whether a station power multiplier raises a toughness stationer](whether-a-station-power-multiplier-raises-a-toughness-stationer.md)
 - [Whether a described one-hit shield covers two sources at once](whether-a-described-one-hit-shield-covers-two-sources-at-once.md)
+- [Whether a one-use doubling covers every event of its instance](whether-a-one-use-doubling-covers-every-event-of-its-instance.md)
 - [Whether a reversed craft activation fires Market Gnome](whether-a-reversed-craft-activation-fires-market-gnome.md)
 - [Whose planeswalker an opponent "attacked" this turn](whose-planeswalker-an-opponent-attacked-this-turn.md)
 - [Whether Dominion Saboteur's copied counters are a CR 707.9e exception](whether-dominion-saboteurs-copied-counters-are-a-cr-707-9e-exception.md)

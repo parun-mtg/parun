@@ -2623,8 +2623,13 @@ apply settle batch applied batchPrevented candidate event =
           -- that is the rule rather than economy: a replaced damage event keeps
           -- its source, its recipient and every deal-time rider it was proposed
           -- with.
+          --
+          -- A one-use row (Impulsive Maneuvers' "the next time") is spent as the
+          -- batch ends, not here, so it meets the rest of its source's instance,
+          -- PreventAll's reading:
+          -- docs/decisions/whether-a-one-use-doubling-covers-every-event-of-its-instance.md.
           DamageRewrite.Scale scaling -> do
-            Replacement.consume (ReplacementCandidate.identity candidate)
+            Replacement.holdUse (ReplacementCandidate.identity candidate)
             gs <- State.get
             pure (Damage.dealing de {DamageEvent.amount = Replacement.scale gs candidate scaling (DamageEvent.amount de)})
           -- CR 614.9: a redirection effect replaces the damage's RECIPIENT with

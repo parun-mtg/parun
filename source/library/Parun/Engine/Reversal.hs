@@ -203,7 +203,7 @@ withoutAnnouncement before entry between closed =
         enteringPending <- mapOf (Scratch.enteringPending . GameState.scratch)
         enteringSince <- one (Scratch.enteringSince . GameState.scratch)
         deferredLots <- one (Scratch.deferredLots . GameState.scratch)
-        spentEntries <- setOf (Scratch.spentEntries . GameState.scratch)
+        heldUses <- setOf (Scratch.heldUses . GameState.scratch)
         refusedEntries <- one (Scratch.refusedEntries . GameState.scratch)
         enteringCounters <- mapOfMapsOfMaps (Scratch.enteringCounters . GameState.scratch)
         copyExceptionCounters <- mapOfMaps (Scratch.copyExceptionCounters . GameState.scratch)
@@ -397,7 +397,7 @@ withoutAnnouncement before entry between closed =
                     Scratch.enteringPending = enteringPending,
                     Scratch.enteringSince = enteringSince,
                     Scratch.deferredLots = deferredLots,
-                    Scratch.spentEntries = spentEntries,
+                    Scratch.heldUses = heldUses,
                     Scratch.refusedEntries = refusedEntries,
                     Scratch.enteringCounters = enteringCounters,
                     Scratch.copyExceptionCounters = copyExceptionCounters,

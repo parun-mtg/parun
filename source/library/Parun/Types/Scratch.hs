@@ -97,11 +97,11 @@ data Scratch = MkScratch
     -- lots each creation of the action has minted and not yet entered, in
     -- creation order. Nothing outside one, and at every priority window.
     deferredLots :: !(Maybe (Seq.Seq DeferredLot.DeferredLot)),
-    -- | CR 614.3: the one-use floating entry replacements applied in the
-    -- Event.arrivingTogether scope under way, held standing until it ends,
-    -- since what enters at once enters in one event
-    -- (Parun.Engine.Replacement.consume). Empty outside one.
-    spentEntries :: !(Set.Set FloatingCandidate.FloatingCandidate),
+    -- | CR 614.3: the one-use floating replacements applied in the
+    -- Event.arrivingTogether scope or damage batch under way, held standing
+    -- until it ends, since what it does at once is one event
+    -- (Parun.Engine.Replacement.holdUse). Empty outside one.
+    heldUses :: !(Set.Set FloatingCandidate.FloatingCandidate),
     -- | CR 614.1a: while a land play is moving its card, the pre-move ids whose
     -- entry an EntryRewrite.SacrificeToEnter turned into the graveyard -- the
     -- land was still played (CR 305.1). Nothing when no play is listening,

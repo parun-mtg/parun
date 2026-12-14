@@ -258,8 +258,8 @@ simultaneously body = do
 -- and the cards put into a graveyard, while `body` runs are put there "at the
 -- same time", and their owners arrange them as it ends (arrangeArrivals).
 -- `simultaneously` opens one. The OUTERMOST scope wins, `simultaneously`'s
--- posture. The one-use entry rows its entries applied are spent as it ends
--- (Replacement.spendEntries).
+-- posture. The one-use rows held in it are spent as it ends
+-- (Replacement.spendHeld).
 arrivingTogether :: Game.Type.Game a -> Game.Type.Game a
 arrivingTogether body = do
   open <- State.gets (Maybe.isJust . Scratch.arrivals . GameState.scratch)
@@ -270,7 +270,7 @@ arrivingTogether body = do
       result <- body
       arrangeArrivals
       State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteredFrom = Map.empty}})
-      State.modify' Replacement.spendEntries
+      State.modify' Replacement.spendHeld
       pure result
 
 -- CR 401.4: "if an effect puts two or more cards in a specific position in a
