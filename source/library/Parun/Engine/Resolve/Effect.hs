@@ -1129,6 +1129,11 @@ settleWith runSubgame =
 -- CR 614.5: the rows spent on the replaced event (PendingReplacementEffect.spent)
 -- are published as Scratch.spentReplacements and restored after, so Blood
 -- Scrivener's two draws are not offered to Blood Scrivener.
+--
+-- CR 118.3 / 118.12: a row's "If you can't" (PendingReplacementEffect.ifCant)
+-- runs in place of the effects where they cannot be carried out in full, asked
+-- once the amount is published: Nefarious Lich exiles nothing and loses. The
+-- scenarios under data/scenarios/nefarious-lich prove it.
 runDamageRewriteEffect :: Game.Type.Game Result.Result -> PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()
 runDamageRewriteEffect runSubgame pending = do
   gs <- State.get
@@ -1149,7 +1154,12 @@ runDamageRewriteEffect runSubgame pending = do
       ambient a g = g {GameState.scratch = (GameState.scratch g) {Scratch.ambientAmounts = a}}
       wasSpent = Scratch.spentReplacements (GameState.scratch gs)
       spentOn s g = g {GameState.scratch = (GameState.scratch g) {Scratch.spentReplacements = s}}
-      run = Monad.void (Event.payingOnResolution False (runCarrying runSubgame src (PendingReplacementEffect.controller pending) Map.empty targets (PendingReplacementEffect.effects pending)))
+      controller = PendingReplacementEffect.controller pending
+      attempted = PendingReplacementEffect.effects pending
+      fallback = PendingReplacementEffect.ifCant pending
+      run = do
+        cant <- State.gets (\now -> not (null fallback) && Common.clauseIsImpossible Feasibility.AsCost src src controller targets now (Mint.mandatory attempted))
+        Monad.void (Event.payingOnResolution False (runCarrying runSubgame src controller Map.empty targets (if cant then fallback else attempted)))
   -- CR 607.5: the effects read the source's links as the abilities it had as
   -- they began, so Olag, Ludevic's Hubris's counters, put after it becomes a
   -- copy, still count the cards exiled with it. data/scenarios/

@@ -54,24 +54,26 @@
               },
               "rewrite": {
                 "type": "RunEffects",
-                "value": [
-                  {
-                    "type": "PutCounters",
-                    "value": {
-                      "kind": {
-                        "type": "MinusOneMinusOne"
-                      },
-                      "quantity": {
-                        "type": "InSlot",
-                        "value": "thatMuch"
-                      },
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "thatSparedPermanent"
+                "value": {
+                  "effects": [
+                    {
+                      "type": "PutCounters",
+                      "value": {
+                        "kind": {
+                          "type": "MinusOneMinusOne"
+                        },
+                        "quantity": {
+                          "type": "InSlot",
+                          "value": "thatMuch"
+                        },
+                        "ref": {
+                          "type": "InSlot",
+                          "value": "thatSparedPermanent"
+                        }
                       }
                     }
-                  }
-                ]
+                  ]
+                }
               }
             }
           }

@@ -209,6 +209,7 @@ queueInstead origin applied candidate oid effects =
                   StoredEffects.pendingReplacementEffects (GameState.stored g)
                     |> PendingReplacementEffect.MkPendingReplacementEffect
                       { PendingReplacementEffect.effects = effects,
+                        PendingReplacementEffect.ifCant = Seq.empty,
                         PendingReplacementEffect.targets =
                           Map.insert Binding.sparedPermanent (Set.singleton (Recipient.ToObject oid))
                             . Map.insert Binding.triggerSource (Set.singleton (Recipient.ToObject (ReplacementCandidate.source candidate)))

@@ -202,7 +202,13 @@ data DamageRewrite effect
     -- QUEUED rather than run where the rewrite applies, for the reason
     -- Parun.Types.PendingReplacementEffect gives: the module that applies a
     -- replacement is below the one that can run a card's effects.
-    RunEffects (Seq.Seq effect)
+    --
+    -- The second sequence is the "If you can't" after them, Nefarious Lich's
+    -- loss of the game, run INSTEAD of the first where it cannot be carried
+    -- out in full (CR 118.3, 118.12;
+    -- docs/decisions/whether-a-replacements-if-you-cant-instruction-is-carried-out-in-part.md).
+    -- Empty for a rewrite printing no such sentence.
+    RunEffects (Seq.Seq effect) (Seq.Seq effect)
   | -- | CR 614.1a / Illusionary Mask: the row's own face-down permanent is turned
     -- face up first, and the damage then happens to or from it all the same.
     -- Minted from Parun.Types.FaceDownState's `turnsUpBefore`, never printed.

@@ -2132,7 +2132,7 @@ damageRewriteRecipients rewrite = case rewrite of
   DamageRewrite.Scale _ -> []
   -- The nested effects name objects through SLOTS rather than baked ids, and
   -- Parun.Engine.Resolve.Slots' replacementRowSlots is what reports those.
-  DamageRewrite.RunEffects _ -> []
+  DamageRewrite.RunEffects _ _ -> []
   -- The row's own permanent is its source, which is no baked id of the rewrite's.
   DamageRewrite.TurnFaceUp -> []
   DamageRewrite.AlsoToSourceController -> []
@@ -3650,10 +3650,10 @@ offersForbiddenDraw resolving source controller legal gs effect = case effect of
 -- still unbound. The one exception is a copy of an earlier clause's slot
 -- naming nothing (Effect.CopyStackObject's arm): "copy the spell" names one
 -- object, and with none there is nothing to choose. Drawing from an empty
--- library is not impossible either (CR 121.3), nor is searching (CR 701.23b's fail to find). Four arms ask more than "nothing at
+-- library is not impossible either (CR 121.3), nor is searching (CR 701.23b's fail to find). Five arms ask more than "nothing at
 -- all happens": Effect.Mill, because rule 701.17b states the whole comparison
 -- itself, Effect.Draw under a limit, because rule 121.2b does, and a counted
--- discard or sacrifice, where an instruction to give up N
+-- discard, sacrifice or choice from a graveyard, where an instruction to give up N
 -- things is not an option for a player holding fewer (The Mimeoplasm's
 -- 2011-09-22 ruling, "You can't choose to exile just one creature card").
 --
@@ -3710,7 +3710,11 @@ effectIsImpossible asked resolving source controller legal gs effect =
           let scoped = Target.zoneScopePlayers (Plane.rangePerspective source controller gs) (Just controller) legal scope gs
               eachScopedEmpty = not (null scoped) && all (\pid -> null (Slots.graveyardCardsOf context gs pid filter_)) scoped
            in mustPick count && case chooser of
-                Chooser.TheController -> null (graveyardCards context legal source controller gs scope filter_)
+                -- Short of the count, not merely empty: The Mimeoplasm's ruling,
+                -- and CR 118.3 for Nefarious Lich's "exile that many cards from
+                -- your graveyard instead. If you can't", which the scenarios
+                -- under data/scenarios/nefarious-lich prove.
+                Chooser.TheController -> fewerThan count (graveyardCards context legal source controller gs scope filter_)
                 Chooser.EachInScope -> eachScopedEmpty
                 Chooser.TheControllerInEach -> eachScopedEmpty
                 Chooser.BoundInSlot _ -> False
@@ -3742,6 +3746,10 @@ effectIsImpossible asked resolving source controller legal gs effect =
       -- An exact count of at least one; "up to" is satisfied by the empty answer.
       mustPick count = case count of
         HowMany.Exactly quantity -> positive quantity
+        HowMany.UpTo _ -> False
+      -- An exact count the pool cannot fill.
+      fewerThan count pool = case count of
+        HowMany.Exactly quantity -> maybe False (> List.genericLength pool) (Quantity.evaluateFor viewOf context gs resolving source quantity)
         HowMany.UpTo _ -> False
       -- fromAmongMembers' three reads, pure, with a fourth answer: a slot nothing
       -- has bound yet is Nothing, the naming-nobody case a sibling will define.

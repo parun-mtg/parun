@@ -302,7 +302,7 @@ applyInertly candidate rewrite event = do
     DamageRewrite.Redirect _ -> pure ()
     DamageRewrite.RedirectNext _ _ -> pure ()
     DamageRewrite.RedirectMatching _ -> pure ()
-    DamageRewrite.RunEffects _ -> pure ()
+    DamageRewrite.RunEffects _ _ -> pure ()
     DamageRewrite.TurnFaceUp -> pure ()
     DamageRewrite.AlsoToSourceController -> pure ()
     DamageRewrite.HealSourceFirst -> pure ()

@@ -49,21 +49,23 @@
               },
               "rewrite": {
                 "type": "RunEffects",
-                "value": [
-                  {
-                    "type": "Mill",
-                    "value": {
-                      "player": {
-                        "type": "InSlot",
-                        "value": "thatPlayer"
-                      },
-                      "quantity": {
-                        "type": "InSlot",
-                        "value": "thatMuch"
+                "value": {
+                  "effects": [
+                    {
+                      "type": "Mill",
+                      "value": {
+                        "player": {
+                          "type": "InSlot",
+                          "value": "thatPlayer"
+                        },
+                        "quantity": {
+                          "type": "InSlot",
+                          "value": "thatMuch"
+                        }
                       }
                     }
-                  }
-                ]
+                  ]
+                }
               }
             }
           }

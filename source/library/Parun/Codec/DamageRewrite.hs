@@ -3,6 +3,7 @@
 
 module Parun.Codec.DamageRewrite where
 
+import qualified Data.Sequence as Seq
 import qualified Data.Typeable as Typeable
 import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.CeilingSpan as CeilingSpan
@@ -47,7 +48,7 @@ codec effectCodec =
       Arm.payload "Redirect" (RedirectDestination.codec Recipient.codec) DamageRewrite.Redirect (\x -> case x of DamageRewrite.Redirect y -> Just y; _ -> Nothing),
       Arm.payload "RedirectNext" redirectNext (uncurry DamageRewrite.RedirectNext) (\x -> case x of DamageRewrite.RedirectNext n y -> Just (n, y); _ -> Nothing),
       Arm.payload "RedirectMatching" (Filter.codec Keyword.codec) DamageRewrite.RedirectMatching (\x -> case x of DamageRewrite.RedirectMatching y -> Just y; _ -> Nothing),
-      Arm.payload "RunEffects" (Common.seq effectCodec) DamageRewrite.RunEffects (\x -> case x of DamageRewrite.RunEffects y -> Just y; _ -> Nothing),
+      Arm.payload "RunEffects" (runEffects effectCodec) (uncurry DamageRewrite.RunEffects) (\x -> case x of DamageRewrite.RunEffects y z -> Just (y, z); _ -> Nothing),
       Arm.nullary "TurnFaceUp" DamageRewrite.TurnFaceUp,
       Arm.nullary "AlsoToSourceController" DamageRewrite.AlsoToSourceController,
       Arm.nullary "HealSourceFirst" DamageRewrite.HealSourceFirst
@@ -61,6 +62,14 @@ redirectNext = Fields.object $ do
   remaining <- Fields.required "remaining" Common.natural fst
   to <- Fields.required "to" (RedirectDestination.codec Recipient.codec) snd
   pure (remaining, to)
+
+-- | The effects run instead and the "If you can't" run in their place, the
+-- latter absent for a rewrite printing none.
+runEffects :: (Typeable.Typeable effect, Eq effect) => Codec.Codec effect -> Codec.Codec (Seq.Seq effect, Seq.Seq effect)
+runEffects effectCodec = Fields.object $ do
+  effects <- Fields.required "effects" (Common.seq effectCodec) fst
+  ifCant <- Fields.defaulted "ifCant" Seq.empty (Common.seq effectCodec) snd
+  pure (effects, ifCant)
 
 -- | The ceiling and what it spans, the span absent for the usual one recipient.
 preventUpTo :: Codec.Codec (CeilingSpan.Type.CeilingSpan, Quantity.Type.Quantity)

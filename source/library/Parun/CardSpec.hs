@@ -2001,7 +2001,7 @@ replacementRewriteEffects replacement = case replacement of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy asCopy)) -> Foldable.toList (AsCopy.whenYouDo asCopy)
   ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder rewrites)) -> foldMap (replacementRewriteEffects . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
   ReplacementEffect.EntryR {} -> []
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.RunEffects effects) _ _) -> Foldable.toList effects
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.RunEffects effects ifCant) _ _) -> Foldable.toList (effects <> ifCant)
   ReplacementEffect.DamageR {} -> []
   ReplacementEffect.CounterR {} -> []
   -- CR 603.11's linked trigger runs these each time the redirect applies.
@@ -5238,7 +5238,7 @@ damageRewriteFilters rewrite = case rewrite of
   -- CR 614.1a's instead-effects hold no Filter of their own; the ones inside
   -- them are reached as ordinary effect filters, through cardResolutionEffects
   -- -- EntryRewrite.RunEffects' answer, and for its reason.
-  DamageRewrite.RunEffects _ -> []
+  DamageRewrite.RunEffects _ _ -> []
   DamageRewrite.TurnFaceUp -> []
   DamageRewrite.AlsoToSourceController -> []
   DamageRewrite.HealSourceFirst -> []

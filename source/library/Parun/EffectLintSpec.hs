@@ -916,7 +916,7 @@ engineMintedDamage rewrite = case rewrite of
   DamageRewrite.RedirectMatching _ -> False
   -- CR 614.1a's "instead [do something]" is a card's own sentence: the effects
   -- are card data and the rewrite names no id (Kill-Suit Cultist).
-  DamageRewrite.RunEffects _ -> False
+  DamageRewrite.RunEffects _ _ -> False
   -- Minted from Illusionary Mask's face-down status
   -- (Parun.Types.FaceDownState's `turnsUpBefore`), which is where a card writes
   -- it instead.
@@ -1176,7 +1176,7 @@ preventsDamage rewrite = case rewrite of
   DamageRewrite.RedirectNext _ _ -> False
   DamageRewrite.RedirectMatching _ -> False
   -- Kill-Suit Cultist says "destroy that creature instead" and never "prevent".
-  DamageRewrite.RunEffects _ -> False
+  DamageRewrite.RunEffects _ _ -> False
   -- Illusionary Mask's damage is dealt, to or from the face-up permanent.
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False

@@ -2206,7 +2206,7 @@ entryRewriteEffects rewrite = case rewrite of
 -- discipline: no wildcard.
 damageRewriteEffects :: DamageRewrite.DamageRewrite (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 damageRewriteEffects rewrite = case rewrite of
-  DamageRewrite.RunEffects effects -> Foldable.toList effects
+  DamageRewrite.RunEffects effects ifCant -> Foldable.toList (effects <> ifCant)
   DamageRewrite.PreventAll -> []
   DamageRewrite.PreventRemovingShieldCounter -> []
   DamageRewrite.PreventRemovingCounters _ -> []
@@ -2254,7 +2254,7 @@ damageRewriteReads rewrite = case rewrite of
   DamageRewrite.Scale (Scaling.Exactly quantity) -> ([], [quantity])
   -- The nested effects are replacementRowEffects' answer above, not a read of
   -- the rewrite's own.
-  DamageRewrite.RunEffects _ -> ([], [])
+  DamageRewrite.RunEffects _ _ -> ([], [])
   DamageRewrite.TurnFaceUp -> ([], [])
   DamageRewrite.AlsoToSourceController -> ([], [])
   DamageRewrite.HealSourceFirst -> ([], [])
