@@ -1,0 +1,43 @@
+{
+  "description": "CR 601.2c Standard Bearer refuses a pair without it while a pair the joint check admits holds it",
+  "note": "Incriminate's two creatures must share a controller. bob's two bears are refused, since carol's Bearer and her giant make a pair; bob's bears, created first, are what a search taking the first creature without the Bearer would pair with it, and that pair fails the joint check. carol sacrifices the giant.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Swamp", "label": "s1", "ready": true },
+          { "card": "Swamp", "label": "s2", "ready": true }
+        ],
+        "hand": [{ "card": "Incriminate", "label": "incriminate" }],
+        "library": [{ "card": "Swamp" }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Grizzly Bears", "label": "b1" },
+          { "card": "Grizzly Bears", "label": "b2" }
+        ],
+        "library": [{ "card": "Swamp" }]
+      },
+      {
+        "name": "carol",
+        "battlefield": [
+          { "card": "Standard Bearer", "label": "bearer" },
+          { "card": "Hill Giant", "label": "giant" }
+        ],
+        "library": [{ "card": "Swamp" }]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": { "Cast": { "object": "$incriminate", "targetsBySlot": { "first": ["$b1"], "second": ["$b2"] }, "mana": ["$s1", "$s2"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$incriminate", "targetsBySlot": { "first": ["$giant"], "second": ["$bearer"] }, "mana": ["$s1", "$s2"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "carol", "do": { "Answer": { "prompt": "ChoosePermanent", "with": "$giant" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "carol", "zone": "Graveyard", "card": "Hill Giant", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "carol", "zone": "Battlefield", "card": "Standard Bearer", "count": 1 } } }
+  ]
+}

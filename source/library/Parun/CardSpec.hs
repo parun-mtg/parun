@@ -580,6 +580,7 @@ import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
 import qualified Parun.Types.TappedPermanent as TappedPermanent
 import qualified Parun.Types.TargetRestriction as TargetRestriction
 import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.TargetStance as TargetStance
 import qualified Parun.Types.TargetedSubject as TargetedSubject
 import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.TokenPattern as TokenPattern
@@ -7495,6 +7496,24 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = everyFlip (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
     Spec.assertBool s (not (offends face)) "the real Edgar, King of Figaro is accepted"
     Spec.assertBool s (offends doctored) "its statement reaching every flip is rejected"
+  -- Unprinted: a resolved CR 601.2c targeting requirement, which
+  -- Parun.Engine.PlayerEffect.forbidsTargeting would read as a prohibition.
+  -- Scryfall o:"must choose at least one", 2026-12-14, finds Coalition Flag,
+  -- Coalition Honor Guard and Standard Bearer, each a printed static; a spell
+  -- making a player choose one would refute it.
+  Spec.it s "no card writes a resolved targeting requirement" $ do
+    let demanding effect = case effect of
+          PlayerEffect.RestrictTargeting restriction -> TargetRestriction.stance restriction == TargetStance.OneMustBeChosen
+          _ -> False
+        offends = cardWritesPlayerEffect demanding
+    Spec.assertEqWith s "no card writes a resolved targeting requirement" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted offends . snd) pool)) []
+    veil <- S.printingOf s registry "Autumn's Veil"
+    let face = S.combinedFace veil
+        restrictions = do
+          Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ (PlayerEffect.RestrictTargeting restriction)) <- cardAuthoredEffects face
+          pure restriction
+    Spec.assertBool s (not (null restrictions) && not (offends face)) "the real Autumn's Veil is accepted"
+    Spec.assertBool s (all (\restriction -> demanding (PlayerEffect.RestrictTargeting restriction {TargetRestriction.stance = TargetStance.OneMustBeChosen})) restrictions) "its prohibition doctored to a requirement is rejected"
   Spec.it s "the lint itself catches a hand action naming a slot nothing binds" $ do
     leyline <- S.printingOf s registry "Leyline of the Void"
     let face = S.combinedFace leyline

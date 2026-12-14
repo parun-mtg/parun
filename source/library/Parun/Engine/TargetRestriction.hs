@@ -3,14 +3,16 @@
 -- CR 115 / 101.2 / 613.11: the continuous effects that FORBID targeting an
 -- object with one kind of spell or ability, other than shroud, hexproof and
 -- protection, which are keywords the object has (CR 702.18a, 702.11b, 702.16b)
--- and are read off its projection by Parun.Engine.Target.targetable. One of the
--- modules on the axis CR 613.11 reaches past the layer system, alongside
--- Parun.Engine.KeywordCostRestriction and its siblings.
+-- and are read off its projection by Parun.Engine.Target.targetable; and CR
+-- 601.2c's converse, the effects that REQUIRE one such object be chosen. One
+-- of the modules on the axis CR 613.11 reaches past the layer system,
+-- alongside Parun.Engine.KeywordCostRestriction and its siblings.
 --
 -- The reader of a PRINTED Parun.Types.TargetRestriction; a resolved one riding a
 -- player effect (Autumn's Veil) is Parun.Engine.PlayerEffect.forbidsTargeting's.
 -- Its caller asks whether one object is stopped for one kind of spell or
--- ability, and never learns which card stopped it.
+-- ability, or which requirements bind one, and never learns which card states
+-- either.
 module Parun.Engine.TargetRestriction where
 
 import qualified Data.Map.Strict as Strict
@@ -27,22 +29,24 @@ import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristic
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.TargetRestriction as TargetRestriction
+import qualified Parun.Types.TargetStance as TargetStance
 
--- One prohibition in force: the permanent whose ability states it, the kind of
--- spell or ability it stops, and its affected set and aimers after CR 612.1's
--- word swap.
+-- One prohibition or requirement in force: the permanent whose ability states
+-- it, the kind of spell or ability it binds, its affected set and aimers after
+-- CR 612.1's word swap, and which of the two it is.
 data Row = MkRow
   { source :: ObjectId.ObjectId,
     kind :: StackObjectKind.StackObjectKind,
     affected :: Affected.Affected,
-    aimers :: Filter.Type.Filter Keyword.Keyword
+    aimers :: Filter.Type.Filter Keyword.Keyword,
+    stance :: TargetStance.TargetStance
   }
 
--- Every prohibition in force right now, gathered off the battlefield with
--- Parun.Engine.KeywordCostRestriction.prohibited's gates: CR 613.1f's ability loss and
--- the CR 305.7 land-type rewrite asked of the SOURCE, CR 612.1's word swap
--- applied to its affected set, and a stored grant's rows (CR 613.1f) taken as
--- given. Empty on almost every board, which is what makes it cheap to ask per
+-- Every prohibition and requirement in force right now, gathered off the
+-- battlefield with Parun.Engine.KeywordCostRestriction.prohibited's gates: CR
+-- 613.1f's ability loss and the CR 305.7 land-type rewrite asked of the
+-- SOURCE, CR 612.1's word swap applied to its affected set, and a stored
+-- grant's rows (CR 613.1f) taken as given. Empty on almost every board, which is what makes it cheap to ask per
 -- candidate: Parun.Engine.Target.Pools holds it as a thunk.
 rows :: GameState.GameState -> [Row]
 rows gs =
@@ -56,7 +60,8 @@ rows gs =
               { source = src,
                 kind = TargetRestriction.kind restriction,
                 affected = if null changes then printed else Projection.rewriteAffected changes printed,
-                aimers = if null changes then printedAimers else Filter.rewrite changes printedAimers
+                aimers = if null changes then printedAimers else Filter.rewrite changes printedAimers,
+                stance = TargetRestriction.stance restriction
               }
       fromGrant src = fmap (row src []) (RuleAbilities.targetRestrictions (grantedRules src))
       fromPermanent src = case RuleAbilities.targetRestrictions (Projection.ruleAbilitiesOf src gs) of
@@ -76,9 +81,27 @@ rows gs =
 stops :: Strict.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [Row] -> StackObjectKind.StackObjectKind -> Filter.View -> ObjectId.ObjectId -> GameState.GameState -> Bool
 stops pcs grants rowsInForce aimer aimerView candidate gs =
   any
+    (\r -> Projection.affectsOn pcs grants (source r) candidate (affected r) gs)
+    (binding TargetStance.CantBeChosen rowsInForce aimer aimerView gs)
+
+-- CR 601.2c: the requirements a spell or ability of this kind, whose
+-- projection is `aimerView`, must obey, each as the test of whether a chosen
+-- object meets it. Matched as `stops` matches, so its aimers are the
+-- requiring permanent's to read (Standard Bearer's "an opponent").
+demands :: Strict.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [Row] -> StackObjectKind.StackObjectKind -> Filter.View -> GameState.GameState -> [ObjectId.ObjectId -> Bool]
+demands pcs grants rowsInForce aimer aimerView gs =
+  fmap
+    (\r candidate -> Projection.affectsOn pcs grants (source r) candidate (affected r) gs)
+    (binding TargetStance.OneMustBeChosen rowsInForce aimer aimerView gs)
+
+-- The rows of one stance that bind a spell or ability of this kind, whose
+-- projection is `aimerView`.
+binding :: TargetStance.TargetStance -> [Row] -> StackObjectKind.StackObjectKind -> Filter.View -> GameState.GameState -> [Row]
+binding wanted rowsInForce aimer aimerView gs =
+  filter
     ( \r ->
-        kind r == aimer
-          && Projection.affectsOn pcs grants (source r) candidate (affected r) gs
+        stance r == wanted
+          && kind r == aimer
           && Filter.matches (Projection.sourceContext gs (Projection.controllerOf (source r) gs) (source r)) aimerView (aimers r)
     )
     rowsInForce

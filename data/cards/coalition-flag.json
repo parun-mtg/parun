@@ -1,0 +1,126 @@
+{
+  "faces": [
+    {
+      "enchant": [
+        {
+          "filter": {
+            "type": "HeldBy",
+            "value": {
+              "holder": "Controller",
+              "relation": "You"
+            }
+          },
+          "pool": {
+            "type": "Creatures"
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Coalition Flag",
+      "oracleText": "Enchant creature you control\nEnchanted creature is a Flagbearer.\nWhile an opponent is choosing targets as part of casting a spell they control or activating an ability they control, that player must choose at least one Flagbearer on the battlefield if able.",
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                {
+                  "type": "HasAttached",
+                  "value": {
+                    "type": "IsSource"
+                  }
+                }
+              ]
+            }
+          },
+          "modifications": [
+            {
+              "type": "CreatureSubtype",
+              "value": {
+                "mode": "Replace",
+                "subtype": "Flagbearer"
+              }
+            }
+          ]
+        }
+      ],
+      "targetRestrictions": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "HasSubtype",
+                  "value": "Flagbearer"
+                },
+                {
+                  "type": "IsInZone",
+                  "value": "Battlefield"
+                }
+              ]
+            }
+          },
+          "aimers": {
+            "type": "HeldBy",
+            "value": {
+              "holder": "Controller",
+              "relation": "Opponent"
+            }
+          },
+          "kind": "Spell",
+          "stance": "OneMustBeChosen"
+        },
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "HasSubtype",
+                  "value": "Flagbearer"
+                },
+                {
+                  "type": "IsInZone",
+                  "value": "Battlefield"
+                }
+              ]
+            }
+          },
+          "aimers": {
+            "type": "HeldBy",
+            "value": {
+              "holder": "Controller",
+              "relation": "Opponent"
+            }
+          },
+          "kind": "ActivatedAbility",
+          "stance": "OneMustBeChosen"
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Aura"
+        ],
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}

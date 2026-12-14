@@ -1,0 +1,35 @@
+{
+  "description": "CR 601.2c Standard Bearer does not bind an opponent's triggered ability",
+  "note": "bob's Standard Bearer leaves the enters trigger of alice's Man-o'-War free to return bob's giant: the requirement names casting and activating only (CR 603.3d places a trigger).",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Island", "label": "i1", "ready": true },
+          { "card": "Island", "label": "i2", "ready": true },
+          { "card": "Island", "label": "i3", "ready": true }
+        ],
+        "hand": [{ "card": "Man-o'-War", "label": "mw" }],
+        "library": [{ "card": "Swamp" }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Standard Bearer", "label": "bearer" },
+          { "card": "Hill Giant", "label": "giant" }
+        ],
+        "library": [{ "card": "Swamp" }]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$mw", "mana": ["$i1", "$i2", "$i3"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "ChooseTargets": { "target": ["$giant"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Hand", "card": "Hill Giant", "count": 1 } } }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "description": "CR 601.2c Coalition Honor Guard makes an opponent's spell and activated ability target a Flagbearer if able",
+  "note": "bob's Honor Guard binds alice, bob's opponent: her Shock may aim at neither carol, carol's bear nor bob's giant while the Guard is a legal target, and is cast at the Guard with the same Mountain. Prodigal Sorcerer's ability is refused at carol and aims at the Guard. Shatter can target no Flagbearer, so it destroys bob's Mind Stone unhindered.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Mountain", "label": "m1", "ready": true },
+          { "card": "Mountain", "label": "m2", "ready": true },
+          { "card": "Mountain", "label": "m3", "ready": true },
+          { "card": "Prodigal Sorcerer", "label": "sorcerer", "ready": true }
+        ],
+        "hand": [{ "card": "Shock", "label": "shock" }, { "card": "Shatter", "label": "shatter" }],
+        "library": [{ "card": "Swamp" }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Coalition Honor Guard", "label": "guard" },
+          { "card": "Hill Giant", "label": "giant" },
+          { "card": "Mind Stone", "label": "stone" }
+        ],
+        "library": [{ "card": "Swamp" }]
+      },
+      {
+        "name": "carol",
+        "battlefield": [{ "card": "Grizzly Bears", "label": "bear" }],
+        "library": [{ "card": "Swamp" }]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": { "Cast": { "object": "$shock", "targets": ["$carol"], "mana": ["$m1", null] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": { "Cast": { "object": "$shock", "targets": ["$bear"], "mana": ["$m1", null] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": { "Cast": { "object": "$shock", "targets": ["$giant"], "mana": ["$m1", null] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$shock", "targets": ["$guard"], "mana": ["$m1", null] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": { "Activate": { "object": "$sorcerer", "targets": ["$carol"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$sorcerer", "targets": ["$guard"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Damage": { "object": "$guard", "damage": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Damage": { "object": "$guard", "damage": 3 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$shatter", "mana": ["$m2", "$m3"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Mind Stone", "count": 1 } } }
+  ]
+}

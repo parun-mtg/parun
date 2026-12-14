@@ -1,0 +1,29 @@
+{
+  "description": "CR 601.2c Standard Bearer does not bind its own controller",
+  "note": "alice's own Standard Bearer is no opponent's, so her Shock is cast at bob though the Bearer is a legal target.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Standard Bearer", "label": "bearer" },
+          { "card": "Mountain", "label": "m1", "ready": true }
+        ],
+        "hand": [{ "card": "Shock", "label": "shock" }],
+        "library": [{ "card": "Swamp" }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [{ "card": "Hill Giant", "label": "giant" }],
+        "library": [{ "card": "Swamp" }]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$shock", "targets": ["$bob"], "mana": ["$m1"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "bob", "life": 18 } } }
+  ]
+}

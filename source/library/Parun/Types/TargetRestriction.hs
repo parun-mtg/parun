@@ -5,9 +5,12 @@ module Parun.Types.TargetRestriction where
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.StackObjectKind as StackObjectKind
+import qualified Parun.Types.TargetStance as TargetStance
 
 -- | CR 115 / CR 101.2: one TARGETING PROHIBITION that is not a keyword --
--- "creatures can't be the targets of spells" (Dense Foliage).
+-- "creatures can't be the targets of spells" (Dense Foliage) -- or, by its
+-- `stance`, CR 601.2c's converse requirement that one of them be chosen
+-- (Standard Bearer).
 --
 -- Parun.Types.KeywordCostRestriction's shape and filing, one game action over: CR
 -- 613.11 puts a continuous effect that affects game rules outside the layer
@@ -40,6 +43,13 @@ data TargetRestriction affected = MkTargetRestriction
     -- the filter's source, Parun.Types.AttachRestriction's `attachers` framing.
     -- Unlike CR 702.11d's hexproof from a quality it names no controller, so
     -- the Strider's own controller's blue spell is stopped too.
-    aimers :: Filter.Filter Keyword.Keyword
+    aimers :: Filter.Filter Keyword.Keyword,
+    -- | Whether the affected objects can't be chosen, or one of them must be
+    -- (Parun.Engine.Target.demandsObeyed).
+    --
+    -- Unprinted: a resolved requirement (Parun.Types.PlayerEffect.RestrictTargeting
+    -- demanding one). Parun.CardSpec's "no card writes a resolved targeting
+    -- requirement" keeps it out of card data.
+    stance :: TargetStance.TargetStance
   }
   deriving (Eq, Ord, Show)

@@ -85,6 +85,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapForMana as TapForMana
 import qualified Parun.Types.TargetRestriction as TargetRestriction
+import qualified Parun.Types.TargetStance as TargetStance
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Zone as Zone
@@ -402,7 +403,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     Common.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.RestrictTargeting (TargetRestriction.MkTargetRestriction (Filter.HasCardType CardType.Creature) StackObjectKind.Spell (Filter.HasColor Color.Black)))
+      (PlayerEffect.RestrictTargeting (TargetRestriction.MkTargetRestriction (Filter.HasCardType CardType.Creature) StackObjectKind.Spell (Filter.HasColor Color.Black) TargetStance.CantBeChosen))
       " {\"type\":\"RestrictTargeting\",\"value\":{\"affected\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"aimers\":{\"type\":\"HasColor\",\"value\":\"Black\"},\"kind\":\"Spell\"}} "
   -- CR 702.11e / Detection Tower: the tag around the payload
   -- Parun.Codec.HexproofExemptionSpec covers.

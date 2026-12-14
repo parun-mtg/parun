@@ -12,7 +12,9 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.StackObjectKind as StackObjectKind
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TargetRestriction as TargetRestriction
+import qualified Parun.Types.TargetStance as TargetStance
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TargetRestriction" $ do
@@ -24,7 +26,8 @@ spec s = Spec.describe s "Parun.Codec.TargetRestriction" $ do
       ( TargetRestriction.MkTargetRestriction
           { TargetRestriction.affected = Affected.Matching (Filter.HasCardType CardType.Creature),
             TargetRestriction.kind = StackObjectKind.Spell,
-            TargetRestriction.aimers = Filter.And []
+            TargetRestriction.aimers = Filter.And [],
+            TargetRestriction.stance = TargetStance.CantBeChosen
           }
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"kind\":\"Spell\"} "
@@ -37,8 +40,23 @@ spec s = Spec.describe s "Parun.Codec.TargetRestriction" $ do
       ( TargetRestriction.MkTargetRestriction
           { TargetRestriction.affected = Affected.Matching Filter.IsSource,
             TargetRestriction.kind = StackObjectKind.Spell,
-            TargetRestriction.aimers = Filter.Or [Filter.HasColor Color.Blue, Filter.HasColor Color.Black]
+            TargetRestriction.aimers = Filter.Or [Filter.HasColor Color.Blue, Filter.HasColor Color.Black],
+            TargetRestriction.stance = TargetStance.CantBeChosen
           }
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"aimers\":{\"type\":\"Or\",\"value\":[{\"type\":\"HasColor\",\"value\":\"Blue\"},{\"type\":\"HasColor\",\"value\":\"Black\"}]},\"kind\":\"Spell\"} "
+  -- Standard Bearer's "that player must choose at least one Flagbearer on the
+  -- battlefield if able", for spells.
+  Spec.it s "stance" $
+    Common.assertCodec
+      s
+      (TargetRestriction.codec Affected.codec)
+      ( TargetRestriction.MkTargetRestriction
+          { TargetRestriction.affected = Affected.Matching (Filter.HasSubtype Subtype.Flagbearer),
+            TargetRestriction.kind = StackObjectKind.Spell,
+            TargetRestriction.aimers = Filter.And [],
+            TargetRestriction.stance = TargetStance.OneMustBeChosen
+          }
+      )
+      " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Flagbearer\"}},\"kind\":\"Spell\",\"stance\":\"OneMustBeChosen\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s (TargetRestriction.codec Affected.codec)

@@ -907,7 +907,8 @@ data Pools = MkPools
     exilePool :: Set.Set Recipient.Recipient,
     antePool :: Set.Set Recipient.Recipient,
     -- Not a pool of recipients: the CR 101.2 targeting prohibitions in force,
-    -- which legalRecipientsGiven asks of every object candidate. Lazy, so a
+    -- which legalRecipientsGiven asks of every object candidate, beside the
+    -- CR 601.2c requirements it passes over. Lazy, so a
     -- slot that asks none gathers nothing.
     targetRestrictionRows :: [TargetRestriction.Row],
     -- Not a pool of recipients either: the CR 602.5 activation prohibitions in
@@ -2673,16 +2674,18 @@ onePiled source earlier byName who available = do
 -- and each recipient still one its own slot admits. A slot may be absent when
 -- zero is a number it allows -- that is zero targets chosen, and CR 115.6's last
 -- clause is what makes it a legal announcement rather than a missing one.
+-- Those checks are selectionAdmitted's; on top of them, the rule's
+-- requirements are obeyed as far as any admitted answer could (demandsObeyed).
 --
 -- Measured against the BOARD-NARROWED range, the one chooseTargets offered: a
 -- caster who could not find three legal targets has not announced an illegal
 -- number, they were never offered it.
 --
--- THE JOINT CHECK is the third conjunct, and it is what makes CR 601.2c's one
--- announcement a whole answer rather than an order: a slot that names another
--- slot was OFFERED the union over that slot's candidates (legalSetsGiven), so
--- membership in `sets` alone would let a caster take a card from one player's
--- graveyard while targeting another -- or name one creature in both of Fall of
+-- THE JOINT CHECK is selectionAdmitted's third conjunct, and it is what makes
+-- CR 601.2c's one announcement a whole answer rather than an order: a slot
+-- that names another slot was OFFERED the union over that slot's candidates
+-- (legalSetsGiven), so membership in `sets` alone would let a caster take a
+-- card from one player's graveyard while targeting another -- or name one creature in both of Fall of
 -- the Hammer's slots, which the card's "another" forbids, against CR 601.2c's
 -- default. Re-deriving the dependent slots against `chosen` under `seed` --
 -- exactly the derivation CR 608.2b will make at resolution, which reads the
@@ -2713,6 +2716,13 @@ onePiled source earlier byName who available = do
 -- filter naming a seed entry must stay out of this check.
 selectionLegal :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Natural.Type.Natural -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Bool
 selectionLegal kind reader perspective seed source x slots sets chosen gs =
+  let admitted = selectionAdmitted kind reader perspective seed source x slots sets gs
+   in admitted chosen && demandsObeyed kind reader perspective source x slots sets admitted chosen gs
+
+-- selectionLegal less CR 601.2c's requirements: every rule and every
+-- prohibition an announcement answers to.
+selectionAdmitted :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Natural.Type.Natural -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Bool
+selectionAdmitted kind reader perspective seed source x slots sets gs chosen =
   let counting = countingBy reader perspective seed source gs
       caps = slotCapacities counting (Just x) slots sets gs
       slotLegal slot targetSlot =
@@ -2747,6 +2757,50 @@ selectionLegal kind reader perspective seed source x slots sets chosen gs =
         && jointlyCoherentGiven kind reader (wholePools gs) perspective False seed source slots chosen gs
         -- CR 802.2a: one defending player, whom the targets chose.
         && all ((<= 1) . Set.size) (targetsChoseDefending source slots chosen gs)
+
+-- CR 601.2c's requirements: does `chosen` obey as many of the effects saying
+-- an object must be chosen (Parun.Engine.TargetRestriction.demands, Standard
+-- Bearer's) as any announcement `admitted` accepts? Only the announcing
+-- player's own slots count: a slot another seat chooses (CR 115.1) is not
+-- "that player" choosing. data/scenarios/target's
+-- standard-bearer-counts-only-the-targets-the-bound-player-chooses proves it.
+--
+-- The aimer's controller is `perspective`, CR 113.8's activator, whoever
+-- controls the source. The CR states it and no scenario observes it: none
+-- activates another player's permanent's ability under a requirement.
+--
+-- A SEARCH, taken only where `chosen` meets fewer requirements than the offer
+-- could: the announcing player's slots are walked (aimingsBy), each aiming
+-- merged with the other seats' answers and asked of `admitted`. A member of a
+-- jointly judged slot is its own class, since the joint check tells it apart
+-- (standard-bearer-holds-out-for-a-pair-the-joint-check-admits proves it);
+-- the rest are classed by which requirements they meet. A triggered ability
+-- is not bound (Standard Bearer's ruling) by the rows' `kind`, and a changed
+-- or copied target is not because neither road asks selectionLegal.
+demandsObeyed :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Type.Natural -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Bool) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Bool
+demandsObeyed kind reader perspective source x slots sets admitted chosen gs =
+  let rowsInForce = TargetRestriction.rows gs
+      b = Snapshot.whole gs
+      aimerView = (Projection.viewOfObjectGiven (Snapshot.projected b) (Snapshot.grants b) source gs) {Filter.controller = perspective}
+      required = TargetRestriction.demands (Snapshot.projected b) (Snapshot.grants b) rowsInForce kind aimerView gs
+      own = Map.keysSet (Map.filter (Maybe.isNothing . TargetSlot.chooser) slots)
+      met recipients = length (filter (\demand -> any demand (Maybe.mapMaybe Recipient.objectOf (Set.toList recipients))) required)
+      score selection = met (Set.unions (Map.elems (Map.restrictKeys selection own)))
+      held = score chosen
+      ownSets = Map.restrictKeys sets own
+      declared = Map.keysSet slots
+      joint = Map.keysSet (Map.filter (jointlyJudged declared) slots)
+      signature recipient =
+        ( if any (\name -> Set.member name joint && Set.member recipient (Map.findWithDefault Set.empty name ownSets)) (Set.toList own) then Just recipient else Nothing,
+          fmap (\demand -> maybe False demand (Recipient.objectOf recipient)) required
+        )
+      ranges = Map.restrictKeys (aimingRanges reader perspective source (Just x) slots sets gs) own
+      others = Map.withoutKeys chosen own
+      better = filter (\selection -> score selection > held && admitted selection) (fmap (\aiming -> Map.union aiming others) (aimingsBy id signature ranges ownSets))
+   in null rowsInForce
+        || null required
+        || held >= met (Set.unions (Map.elems ownSets))
+        || null better
 
 -- CR 601.2c's JOINT CHECK on its own: every jointly judged slot re-derived
 -- against what the whole announcement chose, under `seed`. Two callers, and

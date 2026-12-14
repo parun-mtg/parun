@@ -1,0 +1,33 @@
+{
+  "description": "CR 601.2c / 115.1 Standard Bearer counts only the targets its controller's opponent chooses, not those another seat chooses",
+  "note": "alice activates Cuombajj Witches at bob's giant and bob, choosing its second target, names his own Bearer: alice chose no Flagbearer though she could, so the activation is reversed and the Witches stay untapped. Aimed at the Bearer, it stands while bob names alice.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [{ "card": "Cuombajj Witches", "label": "witches", "ready": true }],
+        "library": [{ "card": "Swamp" }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Standard Bearer", "label": "bearer" },
+          { "card": "Hill Giant", "label": "giant" }
+        ],
+        "library": [{ "card": "Swamp" }]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": { "Activate": { "object": "$witches", "ability": 0, "targetsBySlot": { "target": ["$giant"] } } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "Answer": { "prompt": "ChooseTargets", "with": [["opponentsTarget", [["Creature", "$bearer"]]]] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Tapped": { "object": "$witches", "tapped": false } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$witches", "ability": 0, "targetsBySlot": { "target": ["$bearer"] } } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "Answer": { "prompt": "ChooseTargets", "with": [["opponentsTarget", [["Player", "alice"]]]] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Standard Bearer", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "alice", "life": 19 } } }
+  ]
+}
