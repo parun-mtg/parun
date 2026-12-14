@@ -1799,8 +1799,11 @@ pooledAtom atom = case atom of
 -- A fifth admits the battlefield pool's atoms alone (permanentPoolAtoms): a
 -- static ability's or a restriction's affected set (Konda's Banner), which
 -- Parun.Engine.Projection.affectedContext frames through
--- Parun.Engine.SourceContext.framedWith. Every other source-framed position
--- answers them too, and stays refused until a card wants one.
+-- Parun.Engine.SourceContext.framedWith; and the cast pool's alone
+-- (castPoolAtoms) in a static player effect (Mana Maze), which
+-- Parun.Engine.PlayerEffect.contextFor frames through it. Every other
+-- source-framed position answers them too, and stays refused until a card
+-- wants one.
 --
 -- A sixth admits one pooled atom alone: a static ability's granted bare
 -- protection quality, Color at AnyObject's Permanents including the candidate
@@ -1819,6 +1822,7 @@ framedNameCounts card =
         sum (fmap (framedNameAtoms . atomJson) (discardCostCriteria (CardSpec.surveyedFace card) <> choiceCriteria (CardSpec.surveyedFace card) <> triggeredManaCounts (CardSpec.surveyedFace card)))
           + sum (fmap (pooledAtoms . atomJson) (castTriggerCriteria (CardSpec.surveyedFace card) <> offerRestrictionCriteria (CardSpec.surveyedFace card)))
           + sum (fmap (\(_, f) -> permanentPoolAtoms (atomJson f)) (filter ((== CardSpec.AffectedSetFramed) . fst) (CardSpec.surveyedFilters card)))
+          + sum (fmap (\(_, f) -> castPoolAtoms (atomJson f)) (filter ((== CardSpec.PlayerEffectFramed) . fst) (CardSpec.surveyedFilters card)))
           + sum (fmap (pooledAtoms . atomJson) (grantedShared (CardSpec.surveyedFace card)))
    in (total True + inside, total False - inside)
 
@@ -1848,6 +1852,12 @@ grantedShared card = do
 -- in an encoding: the ones Parun.Engine.SourceContext.framedWith answers too.
 permanentPoolAtoms :: Value.Value -> Int
 permanentPoolAtoms = decodedAtoms "Shares" (\atom -> pooledAtom atom && case atom of Filter.Type.Shares _ (Anchor.AnyObject _ AnchorPool.Permanents _ _) -> True; _ -> False)
+
+-- The pooled atoms at AnyObject's SpellsCastThisTurn alone, whatever the
+-- quantifier, in an encoding: Parun.Engine.SourceContext.framedWith answers
+-- them too.
+castPoolAtoms :: Value.Value -> Int
+castPoolAtoms = decodedAtoms "Shares" (\atom -> pooledAtom atom && case atom of Filter.Type.Shares _ (Anchor.AnyObject _ AnchorPool.SpellsCastThisTurn _ _) -> True; _ -> False)
 
 -- The Count filters of this face's printed triggered abilities' AddMana counts,
 -- each among cardFilters' Unframed positions.
@@ -3012,9 +3022,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- -- so this rejects in the safe direction only. See framedNameOffends
   -- for the two offences and Framing for why CR 303.4a's enchant slot is not one
   -- of the safe positions.
-  Spec.it s "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if, a repeat's condition, a stored player effect, a discard cost, a cast trigger's spell, a cast offer's restriction, an affected set or a static protection grant" $ do
+  Spec.it s "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if, a repeat's condition, a stored player effect, a discard cost, a cast trigger's spell, a cast offer's restriction, an affected set, a static player effect or a static protection grant" $ do
     let offenders = fmap fst (filter (any framedNameOffends . snd) pool)
-    Spec.assertEqWith s "the atom sits only in a target slot's, a search's, a hand sweep's, a resolution's amount's, an effect object's, a clause if's, a repeat condition's, a stored player effect's, a discard cost's, a cast trigger spell's, a cast offer restriction's, an affected set's or a static protection grant's filter" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "the atom sits only in a target slot's, a search's, a hand sweep's, a resolution's amount's, an effect object's, a clause if's, a repeat condition's, a stored player effect's, a discard cost's, a cast trigger spell's, a cast offer restriction's, an affected set's, a static player effect's or a static protection grant's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous, the way the sibling sweeps would be alone: the pool authors the
     -- atom, and the cards that do are ACCEPTED here rather than skipped -- one in
     -- each admitted position, so no member of the set is unwitnessed.
@@ -3119,6 +3129,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Reflector Mage", 1), -- its stored cast prohibition's filter, against its bounced target
         ("Call to the Kindred", 1), -- its put's filter, CreatureType at AnyPermanent of the host
         ("Twinning Glass", 1), -- its cast offer's restriction, Name at AnySpellCastThisTurn
+        ("Mana Maze", 1), -- its static cast prohibition's filter, Color at LatestSpellCastThisTurn
         ("Empty-Shrine Kannushi", 1), -- its static protection grant's quality, Color at AnyPermanent
         ("Sasaya, Orochi Ascendant", 1) -- its flipped face's triggered AddMana count, against the tapped land
       ]
@@ -4233,6 +4244,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a planted Shares CreatureType EachBound is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.CreatureType (Anchor.AnyObject GroupQuantifier.EachMember (AnchorPool.BoundAt slot) SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (0, 1)
     Spec.assertEqWith s "a planted Shares Color MostCommonPermanent is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.MostCommon AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (0, 1)
     Spec.assertEqWith s "a planted Shares Color MostCommonExiledCard is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.MostCommon AnchorPool.ExiledCards SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (1, 1)
+    Spec.assertEqWith s "a planted Shares Color LatestSpellCastThisTurn is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.LatestMember AnchorPool.SpellsCastThisTurn SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (0, 1)
+    Spec.assertEqWith s "a planted Shares Color LatestPermanent is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.LatestMember AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (1, 1)
     Spec.assertEqWith s "a planted Shares Color Bound is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.Bound Nothing slot))))) (0, 1)
     Spec.assertEqWith s "a planted IsAttachedTo AnyPermanent is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.IsAttachedTo (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (1, 1)
     Spec.assertEqWith s "a planted IsAttachedTo Bound is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.IsAttachedTo (Anchor.Bound Nothing slot))))) (0, 1)

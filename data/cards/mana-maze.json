@@ -1,0 +1,53 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Mana Maze",
+      "oracleText": "Players can't cast spells that share a color with the spell most recently cast this turn.",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "CantCastMatching",
+            "value": {
+              "matching": {
+                "type": "Shares",
+                "value": {
+                  "anchor": {
+                    "type": "LatestSpellCastThisTurn",
+                    "value": {
+                      "type": "And",
+                      "value": []
+                    }
+                  },
+                  "trait": {
+                    "type": "Color"
+                  }
+                }
+              }
+            }
+          },
+          "scope": {
+            "type": "AnyPlayer"
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}
