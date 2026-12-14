@@ -78,7 +78,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 401.4, 115.1: Temporal Spring puts target permanent on top of its owner's library",
+  "description": "CR 400.3, 115.1: Temporal Spring puts target permanent on top of its owner's library",
   "note": "Bob's Hill Giant goes on top of bob's library, and he draws it in his draw step.",
   "timeline": [
     {

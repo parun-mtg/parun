@@ -73,7 +73,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 120.3a, 121.1: Last Caress makes target player lose 1 life; alice gains 1 and draws a card",
+  "description": "CR 119.3, 121.1: Last Caress makes target player lose 1 life; alice gains 1 and draws a card",
   "note": "Bob, the target, goes to 19 and alice to 21 with an Island drawn.",
   "timeline": [
     {
