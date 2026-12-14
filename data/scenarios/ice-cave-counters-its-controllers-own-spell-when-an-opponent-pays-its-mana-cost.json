@@ -1,0 +1,37 @@
+{
+  "description": "Ice Cave: alice casts Goblin Piker under her own Ice Cave, bob pays its mana cost {1}{R}, and the Piker is countered",
+  "note": "Only bob is offered: alice keeps two untapped Mountains, enough to pay, but the caster is not \"any other player\", so an offer to her would be an unscheduled prompt and fail the scenario.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Ice Cave", "label": "cave" },
+          { "card": "Mountain", "label": "a-mountain-1" },
+          { "card": "Mountain", "label": "a-mountain-2" },
+          { "card": "Mountain", "label": "a-mountain-3" },
+          { "card": "Mountain", "label": "a-mountain-4" }
+        ],
+        "hand": [{ "card": "Goblin Piker", "label": "piker" }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Mountain", "label": "b-mountain" },
+          { "card": "Swamp", "label": "b-swamp" }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$piker", "mana": ["$a-mountain-1", "$a-mountain-2", null] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "ChooseToPay": { "decision": "Pays", "mana": ["$b-mountain", "$b-swamp"] } }, "source": "Ice Cave" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Goblin Piker", "count": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Goblin Piker", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Tapped": { "object": "$b-mountain", "tapped": true } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Tapped": { "object": "$b-swamp", "tapped": true } } }
+  ]
+}
