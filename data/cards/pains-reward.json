@@ -31,6 +31,10 @@
                   {
                     "type": "Bid",
                     "value": {
+                      "bidders": {
+                        "type": "Relative",
+                        "value": "AnyPlayer"
+                      },
                       "highBid": "bid",
                       "highBidder": "bidder",
                       "opening": {
