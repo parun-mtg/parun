@@ -2666,7 +2666,8 @@ sharesAnchored trait anchor =
         -- pile (Cemetery Illuminator's "a card exiled with this creature"). Vacuously
         -- False where nothing fills the pool's views. ExcludesCandidate drops the
         -- candidate's own view, "another permanent you control" of a battlefield
-        -- candidate; the scenarios named for Yenna, Redtooth Regent prove it.
+        -- candidate; the scenarios named for Yenna, Redtooth Regent prove it, and
+        -- the one named for Hint of Insanity proves it of a bound hand.
         -- EachMember asks it of every admitted member instead, and is likewise
         -- False over an empty group (Cryptic Gateway's "each creature tapped this
         -- way", whose cost binds two); the scenarios named for it prove it.
