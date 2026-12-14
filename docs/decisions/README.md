@@ -235,3 +235,4 @@ exist and on an entry the index misses.
 - [When a defending player no attacker resolves is chosen](when-a-defending-player-no-attacker-resolves-is-chosen.md)
 - [Whether a choose-then-put offers a card that cannot enter](whether-a-choose-then-put-offers-a-card-that-cannot-enter.md)
 - [Whether Butcher Orgg attacking nothing may divide its damage](whether-butcher-orgg-attacking-nothing-may-divide-its-damage.md)
+- [Whether Cultural Exchange's unequal groups exchange](whether-cultural-exchanges-unequal-groups-exchange.md)

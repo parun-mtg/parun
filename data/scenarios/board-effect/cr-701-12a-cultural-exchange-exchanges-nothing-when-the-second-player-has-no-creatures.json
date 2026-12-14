@@ -1,0 +1,38 @@
+{
+  "description": "CR 701.12a Cultural Exchange exchanges nothing when the second target player controls no creatures",
+  "note": "Alice chooses all three of bob's creatures; carol controls none, so her side is empty and nothing changes hands (docs/decisions/whether-cultural-exchanges-unequal-groups-exchange.md).",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "UUUUUU",
+        "library": [{ "card": "Island" }, { "card": "Island" }],
+        "hand": [{ "card": "Cultural Exchange", "label": "exchange" }]
+      },
+      {
+        "name": "bob",
+        "library": [{ "card": "Island" }, { "card": "Island" }],
+        "battlefield": [
+          { "card": "Air Elemental", "label": "b-air" },
+          { "card": "Hill Giant", "label": "b-giant" },
+          { "card": "Serra Angel", "label": "b-angel" }
+        ]
+      },
+      {
+        "name": "carol",
+        "library": [{ "card": "Island" }, { "card": "Island" }]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$exchange", "targetsBySlot": { "first": ["$bob"], "second": ["$carol"] } } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseAnyNumberOfPermanents", "with": ["$b-air", "$b-giant", "$b-angel"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Zone", "player": "alice", "zone": "Graveyard", "is": ["Cultural Exchange"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$b-air", "is": "bob" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$b-giant", "is": "bob" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$b-angel", "is": "bob" } } }
+  ]
+}

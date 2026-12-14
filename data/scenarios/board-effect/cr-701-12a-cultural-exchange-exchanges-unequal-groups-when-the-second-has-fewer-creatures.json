@@ -1,6 +1,6 @@
 {
-  "description": "CR 701.12a Cultural Exchange exchanges nothing when its caster chooses more of the first target player's creatures than the second controls",
-  "note": "Alice chooses all three of bob's creatures; carol controls two, so the same number cannot be chosen and the exchange can't be completed. Bob's three and carol's two all stay put.",
+  "description": "CR 701.12a Cultural Exchange exchanges unequal groups when its caster chooses more of the first target player's creatures than the second controls",
+  "note": "Alice chooses all three of bob's creatures; carol controls two, so both are chosen (CR 609.3) and the exchange can still be completed. Carol gains bob's three and bob gains carol's two (docs/decisions/whether-cultural-exchanges-unequal-groups-exchange.md).",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -35,10 +35,10 @@
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseAnyNumberOfPermanents", "with": ["$b-air", "$b-giant", "$b-angel"] } } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Zone", "player": "alice", "zone": "Graveyard", "is": ["Cultural Exchange"] } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$c-wurm", "is": "carol" } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$c-scaled", "is": "carol" } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$b-air", "is": "bob" } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$b-giant", "is": "bob" } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$b-angel", "is": "bob" } } }
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$c-wurm", "is": "bob" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$c-scaled", "is": "bob" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$b-air", "is": "carol" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$b-giant", "is": "carol" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$b-angel", "is": "carol" } } }
   ]
 }
