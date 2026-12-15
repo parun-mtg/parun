@@ -2992,8 +2992,10 @@ copyOnStackOf source = case source of
 -- several players is unreachable, no replacement multiplying a player. Rule
 -- 707.10d's order is never asked: there is only ever one copy here. The
 -- scenario "CR 707.10e Frontline Heroism's copy targets the doubled token its
--- controller chooses" proves the choice. Each map comes paired with whether
--- `copier` chose it (BecameTarget.chosen): only that choice is one.
+-- controller chooses" proves the choice. Each map comes paired with whether a
+-- player chose it (BecameTarget.chosen): that choice, or a ref naming a loop
+-- member a player picked (Scratch.choosingLoops), Beamsplitter Mage's "the
+-- chosen creature". Ivy's "targets Ivy" names its target.
 --
 -- TWO SEATS: the ref is the effect's text, read from `controller`, and rule
 -- 707.10e's "legal target" is the copy's, judged from `copier`, its controller.
@@ -3011,8 +3013,11 @@ copyStatedTargets controller copier resolving source legal unminted newRef = do
   let (copy, board) = unminted gs
       picks = Slots.copyRetargets copier copy board (objectRefRecipients legal resolving controller source gs newRef)
   chosen <- Game.chooseAmong (\decider who -> Prompt.ChooseCardFromAmong decider who resolving) copier (Maybe.mapMaybe (Recipient.objectOf . fst) picks)
+  let picked = case newRef of
+        ObjectRef.InSlot slot -> Set.member slot (Scratch.choosingLoops (GameState.scratch gs))
+        _ -> False
   pure $ case picks of
-    [(_, slots)] -> [(slots, False)]
+    [(_, slots)] -> [(slots, picked)]
     _ ->
       take
         1
@@ -3255,17 +3260,20 @@ chooseNewTargetsFor unannounced source chooser controller copyId = do
 -- named spell or ability still on the stack, the re-aim is asked of the
 -- player the arm passes -- the resolving controller (Redirect's and
 -- Deflection's "you"), or Psychic Battle's revealer -- and judged from the
--- object's own controller, which is the re-aim's second argument.
-retargetEach :: (PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectRef.ObjectRef -> Game.Type.Game ()
-retargetEach reaim legal resolving controller source ref = do
+-- object's own controller, which is the re-aim's second argument. `picked`
+-- is retargetOne's.
+retargetEach :: (PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()) -> Bool -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectRef.ObjectRef -> Game.Type.Game ()
+retargetEach reaim picked legal resolving controller source ref = do
   gs <- State.get
-  Monad.forM_ (Slots.objectRefObjects legal resolving controller source gs ref) (retargetOne reaim source)
+  Monad.forM_ (Slots.objectRefObjects legal resolving controller source gs ref) (retargetOne reaim picked source)
 
 -- One spell or ability still on the stack re-aimed by `source`'s effect, the
 -- re-aim given the object's controller: retargetEach's step, and
--- Transcantation's "its controller may choose new targets for it".
-retargetOne :: (PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()) -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game ()
-retargetOne reaim source oid = do
+-- Transcantation's "its controller may choose new targets for it". `picked`
+-- is whether a player picks the new targets (BecameTarget.chosen), not a draw
+-- at random or the effect naming them.
+retargetOne :: (PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()) -> Bool -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game ()
+retargetOne reaim picked source oid = do
   g <- State.get
   Monad.forM_ (List.find ((== Zone.Stack) . Object.zone) (Game.lookupObject oid g)) $ \obj ->
     Monad.forM_ (copyOnStackOf (Object.source obj)) $ \(_, kind) -> do
@@ -3278,10 +3286,12 @@ retargetOne reaim source oid = do
       -- kept, which CR 115.7d leaves "unchanged" rather than chooses
       -- (docs/decisions/which-targets-trigger-psychic-battle.md).
       -- Parun.TargetSpec's Redirect group proves it. Stamped with `source`, the
-      -- change's own (BecameTarget.changedBy).
+      -- change's own (BecameTarget.changedBy). Chosen only where `picked`:
+      -- data/scenarios/psychic-battle's Grip of Chaos and Spellskite cases
+      -- prove it.
       after <- State.get
       let changed = Map.differenceWith (\new old -> let fresh = Set.difference new old in if Set.null fresh then Nothing else Just fresh) (Slots.targetsOnStack oid after) before
-      Monad.unless (Map.null changed) (Event.becameTarget after oid kind aimer (Just source) True changed)
+      Monad.unless (Map.null changed) (Event.becameTarget after oid kind aimer (Just source) picked changed)
 
 -- CR 115.7a: "each target can be changed only to another legal target", a
 -- target that can't be "is unchanged, even if the original target is itself

@@ -138,6 +138,11 @@ data Scratch = MkScratch
     -- picked them, which a later pick's prompt carries
     -- (Parun.Engine.Resolve.Arms.Zones.forEach).
     loopPicks :: !(Maybe (Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId))),
+    -- | CR 608.2d: the names of the enclosing Parun.Types.ForEach loops whose
+    -- members a player chose, while their bodies run, so a target the body
+    -- states by that name is a player's choice (BecameTarget.chosen).
+    -- Empty at every priority window.
+    choosingLoops :: !(Set.Set SlotName.SlotName),
     -- | CR 706.2 / 705.1: what the die whose modification step is open, or the
     -- coin just flipped, came up, while Parun.Engine.Resolve.Effect offers to
     -- throw it again; Nothing otherwise.

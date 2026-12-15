@@ -62,8 +62,8 @@ data BecameTarget = MkBecameTarget
     -- Psychic Battle's "changing targets this way" reads.
     changedBy :: Maybe ObjectId.ObjectId,
     -- | Whether a player chose it (CR 601.2c, 707.10c, 115.7); False for a
-    -- copy's target its effect fixed (CR 707.10, 707.10d, 707.10e). What
-    -- Psychic Battle's "a player chooses" reads.
+    -- target its effect fixed or drew at random (CR 707.10, 707.10d, 707.10e,
+    -- 115.7a). What Psychic Battle's "a player chooses" reads.
     chosen :: Bool
   }
   deriving (Eq, Ord, Show)
