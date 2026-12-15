@@ -906,10 +906,12 @@ slotPlayers context gs name = case Map.lookup name (Filter.slotPlayers context) 
 -- 608.2i), in the order cast, so one since countered or still on the stack
 -- counts alike: Filter.Context.castViews (Twinning Glass, Mana Maze).
 --
--- Its colors are those it had as announcement began (CR 601.2a), per Mana
+-- Its colors are those the announcement fixed (CR 601.2b, 719.3b), per Mana
 -- Maze's ruling (2004-10-04): a cost that sacrificed Painter's Servant leaves
 -- it its chosen color
--- (data/scenarios/mana-maze-reads-a-spells-colors-as-announced.json).
+-- (data/scenarios/mana-maze-reads-a-spells-colors-as-announced.json), and a
+-- prototyped spell has its prototype's
+-- (data/scenarios/mana-maze-reads-a-prototyped-spells-colours-from-its-prototype-cost.json).
 --
 -- CR 801.11: only casts by a player within range of the SOURCE's controller,
 -- not the context's perspective, which a cast ban frames as the caster

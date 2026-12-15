@@ -32,9 +32,10 @@ data SpellWasCast = MkSpellWasCast
   { player :: PlayerId.PlayerId,
     spell :: ObjectId.ObjectId,
     characteristics :: ProjectedCharacteristics.ProjectedCharacteristics,
-    -- | CR 601.2a: its colors as announcement began, before CR 601.2g-h's mana
-    -- abilities and costs could change them -- Mana Maze's "the spell most
-    -- recently cast this turn" (ruling 2004-10-04; Count.castViewsThisTurn).
+    -- | CR 601.2b: its colors once the announcement fixed them (CR 719.3b's
+    -- prototype), before CR 601.2g-h's mana abilities and costs could change
+    -- them -- Mana Maze's "the spell most recently cast this turn" (ruling
+    -- 2004-10-04; Count.castViewsThisTurn).
     announcedColors :: Set.Set Color.Color,
     -- | CR 601.2a's "moves that card ... from where it is to the stack": where
     -- it was. Recorded on the event for the reason the characteristics above are
