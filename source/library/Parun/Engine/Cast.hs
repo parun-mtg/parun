@@ -4431,9 +4431,6 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       -- card data by Parun.EffectLintSpec's "no play permission outside exile
       -- carries keywords, a budget or an unwaived increase".
       exilePermission = if castFrom == Just Zone.Exile then ownHeld else Nothing
-  -- CR 601.2a: the spell's colors as announcement begins, ahead of every mana
-  -- ability and cost below (SpellWasCast.announcedColors).
-  announcedColors <- State.gets (PC.colors . Projection.project sid)
   -- CR 601.2f: the cost change the card's own permission makes once CR
   -- 601.2c's targets are announced, stamped on the spell for every pricing
   -- below and taken off again at the stamp under castGrantsOf for a cast made
@@ -4858,6 +4855,11 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               -- permission gives the spell, where the cast is made under it.
               State.modify' (stampCastGrants (castGrantsOf (if not ownPermission && Maybe.isNothing permissionUsed then held else []) castFor sid (spent castFor) gsChosen) sid)
               Monad.unless (not ownPermission && Maybe.isNothing permissionUsed) (State.modify' (stampCastCostChanges [] sid))
+              -- CR 601.2b / 719.3b: the spell's colors once the announcement
+              -- above has fixed its characteristics (the prototype stamp), ahead
+              -- of CR 601.2g's mana abilities and CR 601.2h's costs
+              -- (SpellWasCast.announcedColors).
+              announcedColors <- State.gets (PC.colors . Projection.project sid)
               -- CR 601.2b: a count the cost announces beside X -- March of
               -- Wretched Sorrow's "exile any number of black cards" -- is named
               -- here, ahead of X, and bound on the spell under its own slot, so
