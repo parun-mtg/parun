@@ -451,7 +451,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
   -- CR 508.1b: the attacker's slot, a bare string.
   Spec.it s "AttackedBy" $
     Common.assertCodec s ObjectRef.codec (ObjectRef.AttackedBy (SlotName.MkSlotName (Text.pack "self"))) " {\"type\":\"AttackedBy\",\"value\":\"self\"} "
-  -- CR 303.4b: the attached object's slot, a bare string.
+  -- CR 303.4b: a record of the attached object's slot and an optional filter.
   Spec.it s "HostOfBound" $
     Common.assertCodec s ObjectRef.codec (ObjectRef.HostOfBound (HostOfBound.MkHostOfBound (SlotName.MkSlotName (Text.pack "self")) Nothing)) " {\"type\":\"HostOfBound\",\"value\":{\"slot\":\"self\"}} "
   -- CR 120.1: the damage source's Filter, bare under the tag.
