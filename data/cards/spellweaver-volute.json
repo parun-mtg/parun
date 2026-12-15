@@ -88,7 +88,9 @@
                           },
                           "ref": {
                             "type": "HostOfBound",
-                            "value": "self"
+                            "value": {
+                              "slot": "self"
+                            }
                           },
                           "slot": "cast"
                         }

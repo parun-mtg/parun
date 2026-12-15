@@ -31,6 +31,7 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.HiddenZone as HiddenZone
+import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.ManaAddition as ManaAddition
@@ -346,7 +347,7 @@ dealDamage context d
         -- The creature an Equipment was attached to (CR 301.5c), which the
         -- clause names after the condition it holds only if there is one
         -- (Unforge).
-        [DamagePart.MkDamagePart (ObjectRef.HostOfBound s) q] -> do
+        [DamagePart.MkDamagePart (ObjectRef.HostOfBound (HostOfBound.MkHostOfBound s Nothing)) q] -> do
           announced <- Target.target context s
           Just noun <- [Text.stripPrefix (Text.pack "target ") (Target.wording announced)]
           Monad.guard (noun == Text.pack "Equipment")

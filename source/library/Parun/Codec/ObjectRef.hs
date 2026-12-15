@@ -14,6 +14,7 @@ import qualified Parun.Codec.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Codec.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.FromAnywhere as FromAnywhere
+import qualified Parun.Codec.HostOfBound as HostOfBound
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.Codec.PlayersWho as PlayersWho
@@ -41,7 +42,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 --
 -- 'EachCardInGraveyard', 'EachCardInHiddenZone', 'EachCardInExiledPile', 'TopOfLibrary', 'TopOfLibraryUntil', 'ChosenCardInGraveyard',
 -- 'ChosenCardInHand', 'ChosenCardFromAmong', 'EachCardFromAmong', 'RandomCard', 'RandomCardInGraveyard',
--- 'FromAnywhere', 'ChosenPermanents' and 'Players' each carry a payload record of their own (#1464), so no arm here writes a
+-- 'FromAnywhere', 'ChosenPermanents', 'HostOfBound' and 'Players' each carry a payload record of their own (#1464), so no arm here writes a
 -- positional array.
 codec :: Codec.Codec ObjectRef.ObjectRef
 codec =
@@ -81,7 +82,7 @@ codec =
           Arm.payload "ChosenPermanents" ChosenPermanents.codec ObjectRef.ChosenPermanents (\x -> case x of ObjectRef.ChosenPermanents y -> Just y; _ -> Nothing),
           Arm.payload "AttachedToBound" AttachedToBound.codec ObjectRef.AttachedToBound (\x -> case x of ObjectRef.AttachedToBound y -> Just y; _ -> Nothing),
           Arm.payload "AttackedBy" SlotName.codec ObjectRef.AttackedBy (\x -> case x of ObjectRef.AttackedBy y -> Just y; _ -> Nothing),
-          Arm.payload "HostOfBound" SlotName.codec ObjectRef.HostOfBound (\x -> case x of ObjectRef.HostOfBound y -> Just y; _ -> Nothing),
+          Arm.payload "HostOfBound" HostOfBound.codec ObjectRef.HostOfBound (\x -> case x of ObjectRef.HostOfBound y -> Just y; _ -> Nothing),
           Arm.payload "LastDamagerController" filterCodec ObjectRef.LastDamagerController (\x -> case x of ObjectRef.LastDamagerController y -> Just y; _ -> Nothing),
           Arm.payload "DamageSourcesThisTurn" DamageSources.codec ObjectRef.DamageSourcesThisTurn (\x -> case x of ObjectRef.DamageSourcesThisTurn y -> Just y; _ -> Nothing),
           Arm.payload "FromAnywhere" FromAnywhere.codec ObjectRef.FromAnywhere (\x -> case x of ObjectRef.FromAnywhere y -> Just y; _ -> Nothing),

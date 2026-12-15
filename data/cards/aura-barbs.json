@@ -84,7 +84,9 @@
                                 },
                                 "ref": {
                                   "type": "HostOfBound",
-                                  "value": "aura"
+                                  "value": {
+                                    "slot": "aura"
+                                  }
                                 }
                               }
                             ]

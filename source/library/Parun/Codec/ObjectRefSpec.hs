@@ -34,6 +34,7 @@ import qualified Parun.Types.FromAnywhere as FromAnywhere
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Measure as Measure
@@ -452,7 +453,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
     Common.assertCodec s ObjectRef.codec (ObjectRef.AttackedBy (SlotName.MkSlotName (Text.pack "self"))) " {\"type\":\"AttackedBy\",\"value\":\"self\"} "
   -- CR 303.4b: the attached object's slot, a bare string.
   Spec.it s "HostOfBound" $
-    Common.assertCodec s ObjectRef.codec (ObjectRef.HostOfBound (SlotName.MkSlotName (Text.pack "self"))) " {\"type\":\"HostOfBound\",\"value\":\"self\"} "
+    Common.assertCodec s ObjectRef.codec (ObjectRef.HostOfBound (HostOfBound.MkHostOfBound (SlotName.MkSlotName (Text.pack "self")) Nothing)) " {\"type\":\"HostOfBound\",\"value\":{\"slot\":\"self\"}} "
   -- CR 120.1: the damage source's Filter, bare under the tag.
   Spec.it s "LastDamagerController" $
     Common.assertCodec s ObjectRef.codec (ObjectRef.LastDamagerController (Filter.Not Filter.IsSource)) " {\"type\":\"LastDamagerController\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"IsSource\"}}} "

@@ -16,6 +16,7 @@ import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FromAnywhere as FromAnywhere
+import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayersWho as PlayersWho
@@ -155,8 +156,8 @@ data ObjectRef
   | -- | CR 508.1b / 608.2h: the player, planeswalker or battle the creature a slot
     -- holds is attacking, or was attacking as it left (Scorch Spitter).
     AttackedBy SlotName.SlotName
-  | -- | CR 303.4b / 301.5a / 608.2h: the object the one a slot holds is attached to, or was as that one left, by that id (Spellweaver Volute, Oathkeeper, Takeno's Daisho, Unforge).
-    HostOfBound SlotName.SlotName
+  | -- | CR 303.4b / 301.5a / 608.2h: the object the one a slot holds is attached to, or was as that one left, by that id, when the payload's filter admits it.
+    HostOfBound HostOfBound.HostOfBound
   | -- | CR 120.1 / 608.2h: who controlled the latest source the Filter admits to damage you this turn, as it dealt it.
     LastDamagerController (Filter.Filter Keyword.Keyword)
   | -- | CR 120.1 / 608.2h: each source of this turn's damage the payload admits,

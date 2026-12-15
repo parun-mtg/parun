@@ -53,6 +53,7 @@ import qualified Parun.Codec.HexproofExemptionSpec
 import qualified Parun.Codec.HiddenZoneSpec
 import qualified Parun.Codec.HolderSpec
 import qualified Parun.Codec.HopSpec
+import qualified Parun.Codec.HostOfBoundSpec
 import qualified Parun.Codec.HybridSpec
 import qualified Parun.Codec.IfTakenSpec
 import qualified Parun.Codec.IgnoredAbilitySpec
@@ -180,6 +181,7 @@ spec s = do
   Parun.Codec.HiddenZoneSpec.spec s
   Parun.Codec.HolderSpec.spec s
   Parun.Codec.HopSpec.spec s
+  Parun.Codec.HostOfBoundSpec.spec s
   Parun.Codec.HybridSpec.spec s
   Parun.Codec.IfTakenSpec.spec s
   Parun.Codec.IgnoredAbilitySpec.spec s

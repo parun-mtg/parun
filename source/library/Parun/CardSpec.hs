@@ -352,6 +352,7 @@ import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.HexproofExemption as HexproofExemption
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Impending as Impending
 import qualified Parun.Types.InZone as InZone
@@ -4131,7 +4132,7 @@ objectRefFilters ref = case ref of
   -- Rhuk's "all Equipment attached to that creature".
   ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound _ f _) -> unframed [f]
   ObjectRef.AttackedBy _ -> []
-  ObjectRef.HostOfBound _ -> []
+  ObjectRef.HostOfBound (HostOfBound.MkHostOfBound _ f) -> unframed (Foldable.toList f)
   -- Suffocation's "red instant or sorcery spell", matched against the damage
   -- source as it dealt the damage.
   ObjectRef.LastDamagerController f -> unframed [f]
