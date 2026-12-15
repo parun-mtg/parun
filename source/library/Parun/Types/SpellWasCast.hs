@@ -5,6 +5,7 @@ module Parun.Types.SpellWasCast where
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Keyword as Keyword
@@ -31,6 +32,10 @@ data SpellWasCast = MkSpellWasCast
   { player :: PlayerId.PlayerId,
     spell :: ObjectId.ObjectId,
     characteristics :: ProjectedCharacteristics.ProjectedCharacteristics,
+    -- | CR 601.2a: its colors as announcement began, before CR 601.2g-h's mana
+    -- abilities and costs could change them -- Mana Maze's "the spell most
+    -- recently cast this turn" (ruling 2004-10-04; Count.castViewsThisTurn).
+    announcedColors :: Set.Set Color.Color,
     -- | CR 601.2a's "moves that card ... from where it is to the stack": where
     -- it was. Recorded on the event for the reason the characteristics above are
     -- -- CR 400.7 makes the stack incarnation a new object with no memory of it,
