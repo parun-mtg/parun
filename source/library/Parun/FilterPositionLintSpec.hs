@@ -3092,6 +3092,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Seasinger", 1), -- its ability's target slot, Controller at AnyPermanent
         ("Key to the Side-Door", 1), -- its ability's discard cost, at AnyPermanent
         ("Jaded Response", 1), -- its counter clause's "if"'s Count filter, Color at AnyPermanent
+        ("Winnow", 1), -- its destroy clause's "if"'s Count filter, Name against its target
         ("Barrin's Unmaking", 1), -- its bounce clause's "if"'s Count filter, Color at MostCommonPermanent
         ("Radagast the Brown", 1), -- its from-among choice's filter, negated, CreatureType at AnyPermanent
         ("Mitotic Manipulation", 1), -- its from-among choice's filter, Name at AnyPermanent
