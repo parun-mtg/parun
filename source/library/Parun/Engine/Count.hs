@@ -902,8 +902,17 @@ slotPlayers context gs name = case Map.lookup name (Filter.slotPlayers context) 
 -- | CR 601.2i: every spell any player cast this turn, as it became cast (CR
 -- 608.2i), in the order cast, so one since countered or still on the stack
 -- counts alike: Filter.Context.castViews (Twinning Glass, Mana Maze).
+--
+-- Its colors are those it had as announcement began (CR 601.2a), per Mana
+-- Maze's ruling (2004-10-04): a cost that sacrificed Painter's Servant leaves
+-- it its chosen color
+-- (data/scenarios/mana-maze-reads-a-spells-colors-as-announced.json).
 castViewsThisTurn :: ViewOf -> Filter.Context -> GameState.GameState -> Seq.Seq Filter.View
-castViewsThisTurn viewOf context gs = Seq.fromList (Maybe.mapMaybe (snapshotView viewOf context gs (EventShape.SpellCast CastWindow.ThisTurn) . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
+castViewsThisTurn viewOf context gs =
+  let castView event = case event of
+        GameEvent.SpellCast cast -> (\view -> view {Filter.colors = SpellWasCast.announcedColors cast}) <$> snapshotView viewOf context gs (EventShape.SpellCast CastWindow.ThisTurn) event
+        _ -> Nothing
+   in Seq.fromList (Maybe.mapMaybe (castView . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 
 -- CR 608.2i: the view of a past event, built from the snapshot the event
 -- recorded rather than from any object that may no longer exist.
@@ -1022,7 +1031,7 @@ snapshotView viewOf context gs shape event = case event of
   -- which it can -- CR 601.2i's trigger is checked while the spell is still
   -- there. The CHARACTERISTICS, that is: Game.ownerWithLastKnown reads the live object
   -- for the one field a snapshot cannot carry, wherever there still is one.
-  GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell snapshot from _ paid lapsed _ _) ->
+  GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell snapshot _ from _ paid lapsed _ _) ->
     let -- CR 113.6 / 604.2: on the stack. A regression fence: nothing in
         -- data/cards/ asks a cast whether it had an activated ability.
         --

@@ -10,6 +10,7 @@ import qualified Parun.Codec.SpellWasCast as SpellWasCast
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
@@ -37,6 +38,7 @@ spec s = Spec.describe s "Parun.Codec.SpellWasCast" $ do
           { SpellWasCast.player = PlayerId.MkPlayerId 0,
             SpellWasCast.spell = ObjectId.MkObjectId 7,
             SpellWasCast.characteristics = ProjectedCharacteristicsSpec.testCharacteristics,
+            SpellWasCast.announcedColors = Set.fromList [Color.Red, Color.Green],
             SpellWasCast.zone = Just Zone.Hand,
             SpellWasCast.castUsing = Just Keyword.JumpStart,
             SpellWasCast.paidCosts = Map.singleton (Keyword.Offspring (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) (Map.singleton (KeywordInstance.Own 1) 1),
@@ -57,7 +59,7 @@ spec s = Spec.describe s "Parun.Codec.SpellWasCast" $ do
       )
       ( "{\"player\":0,\"spell\":7,\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
-          <> ",\"zone\":\"Hand\",\"castUsing\":{\"type\":\"JumpStart\"},\"paidCosts\":[{\"key\":{\"type\":\"Offspring\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}},\"value\":[{\"key\":{\"type\":\"Own\",\"value\":1},\"value\":1}]}],\"lapsedGrants\":[{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":3},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":5}}}],\"exiledWith\":{\"source\":3},\"targets\":[{\"object\":4,\"characteristics\":"
+          <> ",\"announcedColors\":[\"Red\",\"Green\"],\"zone\":\"Hand\",\"castUsing\":{\"type\":\"JumpStart\"},\"paidCosts\":[{\"key\":{\"type\":\"Offspring\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}},\"value\":[{\"key\":{\"type\":\"Own\",\"value\":1},\"value\":1}]}],\"lapsedGrants\":[{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":3},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":5}}}],\"exiledWith\":{\"source\":3},\"targets\":[{\"object\":4,\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"controller\":1,\"owner\":1,\"zone\":\"Battlefield\"}]}"
       )

@@ -4431,6 +4431,9 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       -- card data by Parun.EffectLintSpec's "no play permission outside exile
       -- carries keywords, a budget or an unwaived increase".
       exilePermission = if castFrom == Just Zone.Exile then ownHeld else Nothing
+  -- CR 601.2a: the spell's colors as announcement begins, ahead of every mana
+  -- ability and cost below (SpellWasCast.announcedColors).
+  announcedColors <- State.gets (PC.colors . Projection.project sid)
   -- CR 601.2f: the cost change the card's own permission makes once CR
   -- 601.2c's targets are announced, stamped on the spell for every pricing
   -- below and taken off again at the stamp under castGrantsOf for a cast made
@@ -5422,7 +5425,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- that sacrificed one still leaves it recorded as it
                               -- was (ActivationRestriction.logActivation's posture).
                               let aimedAt = Maybe.mapMaybe (\target -> Projection.objectSnapshot target pricedGs) (Set.toList (Set.fromList (concatMap (Maybe.mapMaybe Recipient.objectOf . Set.toList) (Map.elems chosen))))
-                              State.modify' (\g -> let pc = Projection.project sid g in Event.recordEvent (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast pid sid pc castFrom (Object.castUsing =<< Game.lookupObject sid g) (maybe Map.empty Object.paidCosts (Game.lookupObject sid g)) (Projection.lapsedGrantsOf (Projection.fullView g) pc sid g) (exileLinkLeaving oid before) aimedAt)) g)
+                              State.modify' (\g -> let pc = Projection.project sid g in Event.recordEvent (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast pid sid pc announcedColors castFrom (Object.castUsing =<< Game.lookupObject sid g) (maybe Map.empty Object.paidCosts (Game.lookupObject sid g)) (Projection.lapsedGrantsOf (Projection.fullView g) pc sid g) (exileLinkLeaving oid before) aimedAt)) g)
                               -- CR 611.2a: the durations this cast ends (Soul
                               -- Sculptor's), off the spell as it became cast.
                               State.modify' (Expiry.sweep (Expiry.Cast oid sid))
