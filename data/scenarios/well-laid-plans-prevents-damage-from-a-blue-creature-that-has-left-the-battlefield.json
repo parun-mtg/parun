@@ -1,0 +1,12 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Scaldkin", "label": "sk"}, {"card": "Well-Laid Plans"}], "manaPool": "RRR", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Wind Drake", "label": "drake"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 113.7a Well-Laid Plans prevents the damage of a blue creature that sacrificed itself to deal it to a blue creature, from the source's last-known colours",
+  "note": "Scaldkin and Wind Drake share blue; Scaldkin is in the graveyard when the damage is dealt, so only its last-known view says blue. The Wind Drake takes none and lives.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$sk", "ability": 0, "targets": ["$drake"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Graveyard", "card": "Scaldkin", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Battlefield", "card": "Wind Drake", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Damage": {"object": "$drake", "damage": 0}}}
+  ]
+}

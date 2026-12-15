@@ -4203,6 +4203,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Earnest Fellowship's quality printed as a keyword is an offence" (evaluatedCounts (CardSpec.survey (printedFellowship fellowship))) (0, 1)
     -- The atom buried in an admitted grant's group is an offence: the bake
     -- matches the group with no evaluated object.
+    Spec.assertBool s (evaluatedOffends (CardSpec.survey (groupedFellowship fellowship (Filter.Type.Shares Trait.Color Anchor.Evaluated)))) "the quality buried in a granted group is an offence"
     Spec.assertEqWith s "an atom in a granted group is an offence" (evaluatedCounts (CardSpec.survey (groupedFellowship fellowship (Filter.Type.IsAttachedTo Anchor.Evaluated)))) (0, 1)
     -- The rejected side: the same atom planted in a target slot.
     piker <- S.printingOf s registry "Goblin Piker"
