@@ -1,6 +1,6 @@
 {
   "description": "CR 707.10c / 603.2: a copy put onto the stack with the targets its controller settled on triggers Psychic Battle, even unchanged",
-  "note": "Every library tops with an Island, so each trigger ties. Bob's Twincast copies his Bolt at alice and bob keeps the copy's target: deciding the copy's targets (CR 707.10c) is choosing them, so a third trigger joins the copy. docs/decisions/whether-a-copys-kept-targets-trigger-psychic-battle.md.",
+  "note": "Every library tops with an Island, so each trigger ties. Bob's Twincast copies his Bolt at alice and bob keeps the copy's target: deciding the copy's targets (CR 707.10c) is choosing them, so a third trigger joins the copy. docs/decisions/which-targets-trigger-psychic-battle.md.",
   "board": {
     "active": "bob",
     "step": "PrecombatMain",

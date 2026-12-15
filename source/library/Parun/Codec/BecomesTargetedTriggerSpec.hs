@@ -50,8 +50,9 @@ spec s = Spec.describe s "Parun.Codec.BecomesTargetedTrigger" $ do
             BecomesTargetedTrigger.frequency = TriggerFrequency.FirstTimeEachTurn,
             BecomesTargetedTrigger.sourceKeyword = Just KeywordFamily.Backup,
             BecomesTargetedTrigger.sourceFilter = Just (Filter.HasSubtype Subtype.Aura),
-            BecomesTargetedTrigger.exceptChangedBy = Just (Filter.HasSubtype Subtype.Aura)
+            BecomesTargetedTrigger.exceptChangedBy = Just (Filter.HasSubtype Subtype.Aura),
+            BecomesTargetedTrigger.chosenOnly = True
           }
       )
-      " {\"subject\":{\"type\":\"PlayerOrPermanent\",\"value\":{\"player\":\"You\",\"permanent\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}]}}}},\"relation\":\"Opponent\",\"kinds\":[\"ActivatedAbility\",\"TriggeredAbility\"],\"batching\":\"OneOrMore\",\"zones\":[\"Battlefield\",\"Stack\"],\"frequency\":\"FirstTimeEachTurn\",\"sourceKeyword\":\"Backup\",\"sourceFilter\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"},\"exceptChangedBy\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"}} "
+      " {\"subject\":{\"type\":\"PlayerOrPermanent\",\"value\":{\"player\":\"You\",\"permanent\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}]}}}},\"relation\":\"Opponent\",\"kinds\":[\"ActivatedAbility\",\"TriggeredAbility\"],\"batching\":\"OneOrMore\",\"zones\":[\"Battlefield\",\"Stack\"],\"frequency\":\"FirstTimeEachTurn\",\"sourceKeyword\":\"Backup\",\"sourceFilter\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"},\"exceptChangedBy\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"},\"chosenOnly\":true} "
   Spec.it s "has a schema" $ Common.assertHasSchema s BecomesTargetedTrigger.codec

@@ -2992,7 +2992,8 @@ copyOnStackOf source = case source of
 -- several players is unreachable, no replacement multiplying a player. Rule
 -- 707.10d's order is never asked: there is only ever one copy here. The
 -- scenario "CR 707.10e Frontline Heroism's copy targets the doubled token its
--- controller chooses" proves the choice.
+-- controller chooses" proves the choice. Each map comes paired with whether
+-- `copier` chose it (BecameTarget.chosen): only that choice is one.
 --
 -- TWO SEATS: the ref is the effect's text, read from `controller`, and rule
 -- 707.10e's "legal target" is the copy's, judged from `copier`, its controller.
@@ -3004,18 +3005,18 @@ copyOnStackOf source = case source of
 -- target the chosen creature, the copy isn't created" holds. The scenario
 -- "CR 707.10e Beamsplitter Mage makes no copy that can't target its choice"
 -- proves it.
-copyStatedTargets :: PlayerId.PlayerId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> (GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)) -> ObjectRef.ObjectRef -> Game.Type.Game [Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)]
+copyStatedTargets :: PlayerId.PlayerId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> (GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)) -> ObjectRef.ObjectRef -> Game.Type.Game [(Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Bool)]
 copyStatedTargets controller copier resolving source legal unminted newRef = do
   gs <- State.get
   let (copy, board) = unminted gs
       picks = Slots.copyRetargets copier copy board (objectRefRecipients legal resolving controller source gs newRef)
   chosen <- Game.chooseAmong (\decider who -> Prompt.ChooseCardFromAmong decider who resolving) copier (Maybe.mapMaybe (Recipient.objectOf . fst) picks)
   pure $ case picks of
-    [(_, slots)] -> [slots]
+    [(_, slots)] -> [(slots, False)]
     _ ->
       take
         1
-        (fmap snd (filter (\(new, _) -> Recipient.objectOf new == chosen) picks))
+        (fmap (\(_, slots) -> (slots, True)) (filter (\(new, _) -> Recipient.objectOf new == chosen) picks))
 
 -- The objects an Effect.CopyStackObject names: objectRefObjects' live answer,
 -- plus CR 608.2h's last known information for the ABILITY'S OWN SOURCE where the
@@ -3258,21 +3259,29 @@ chooseNewTargetsFor unannounced source chooser controller copyId = do
 retargetEach :: (PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectRef.ObjectRef -> Game.Type.Game ()
 retargetEach reaim legal resolving controller source ref = do
   gs <- State.get
-  Monad.forM_ (Slots.objectRefObjects legal resolving controller source gs ref) $ \oid -> do
-    g <- State.get
-    Monad.forM_ (List.find ((== Zone.Stack) . Object.zone) (Game.lookupObject oid g)) $ \obj ->
-      Monad.forM_ (copyOnStackOf (Object.source obj)) $ \(_, kind) -> do
-        let aimer = Maybe.fromMaybe (Projection.defaultControllerOf obj) (Projection.controllerOf oid g)
-            before = Slots.targetsOnStack oid g
-        reaim aimer oid
-        -- A recipient CR 115.7 newly chose becomes a target of the object (CR
-        -- 601.2c's event), so CR 702.21a's ward fires on it. Only what CHANGED,
-        -- per slot: unlike the copy arm, the object already held the targets it
-        -- kept. Parun.TargetSpec's Redirect group proves it. Stamped with
-        -- `source`, the change's own (BecameTarget.changedBy).
-        after <- State.get
-        let changed = Map.differenceWith (\new old -> let fresh = Set.difference new old in if Set.null fresh then Nothing else Just fresh) (Slots.targetsOnStack oid after) before
-        Monad.unless (Map.null changed) (Event.becameTarget after oid kind aimer (Just source) changed)
+  Monad.forM_ (Slots.objectRefObjects legal resolving controller source gs ref) (retargetOne reaim source)
+
+-- One spell or ability still on the stack re-aimed by `source`'s effect, the
+-- re-aim given the object's controller: retargetEach's step, and
+-- Transcantation's "its controller may choose new targets for it".
+retargetOne :: (PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()) -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game ()
+retargetOne reaim source oid = do
+  g <- State.get
+  Monad.forM_ (List.find ((== Zone.Stack) . Object.zone) (Game.lookupObject oid g)) $ \obj ->
+    Monad.forM_ (copyOnStackOf (Object.source obj)) $ \(_, kind) -> do
+      let aimer = Maybe.fromMaybe (Projection.defaultControllerOf obj) (Projection.controllerOf oid g)
+          before = Slots.targetsOnStack oid g
+      reaim aimer oid
+      -- A recipient CR 115.7 newly chose becomes a target of the object (CR
+      -- 601.2c's event), so CR 702.21a's ward fires on it. Only what CHANGED,
+      -- per slot: unlike the copy arm, the object already held the targets it
+      -- kept, which CR 115.7d leaves "unchanged" rather than chooses
+      -- (docs/decisions/which-targets-trigger-psychic-battle.md).
+      -- Parun.TargetSpec's Redirect group proves it. Stamped with `source`, the
+      -- change's own (BecameTarget.changedBy).
+      after <- State.get
+      let changed = Map.differenceWith (\new old -> let fresh = Set.difference new old in if Set.null fresh then Nothing else Just fresh) (Slots.targetsOnStack oid after) before
+      Monad.unless (Map.null changed) (Event.becameTarget after oid kind aimer (Just source) True changed)
 
 -- CR 115.7a: "each target can be changed only to another legal target", a
 -- target that can't be "is unchanged, even if the original target is itself
