@@ -101,7 +101,7 @@ framedWith viewOf choices source gs context =
       -- pool (Skybreen); a top CR 401.5 holds back is none, per the
       -- docs/decisions/whether-a-librarys-held-back-top-card-is-its-top-card.md.
       Filter.libraryTopViews = Seq.fromList (Maybe.mapMaybe (\pid -> Game.shownTop pid gs >>= viewOf) (Map.keys (GameState.players gs))),
-      -- CR 601.2i: every spell cast this turn, for a group anchor over that
+      -- CR 601.2i / 801.11: every spell cast this turn in range, for a group anchor over that
       -- pool (Mana Maze); framedBySlots reads it too.
       Filter.castViews = Count.castViewsThisTurn viewOf context gs,
       -- CR 109.2: the permanents the reader sees (seenPermanents), for a

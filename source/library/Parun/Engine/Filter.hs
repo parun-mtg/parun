@@ -2186,7 +2186,7 @@ data Context = MkContext
     -- Anchor.AnyObject's LibraryTops; filled and left empty exactly as
     -- exiledViews is.
     libraryTopViews :: Seq.Seq View,
-    -- CR 601.2i: the view of every spell cast this turn as it became cast, for
+    -- CR 601.2i / 801.11: the view of every spell cast this turn within the reader's range, as it became cast, for
     -- Shares at Anchor.AnyObject's SpellsCastThisTurn; filled and left empty
     -- exactly as battlefieldViews is.
     castViews :: Seq.Seq View,
