@@ -3416,8 +3416,11 @@ objectRefObjects legal resolving controller source gs ref = case ref of
   -- nothing but a copy, which Common.castableCopy makes from its last known
   -- information (CR 707.12). The scenario
   -- spellweaver-volute-copies-its-card-by-last-known-information-after-both-have-moved
-  -- proves it. The Filter reads a departed host by its last known information
-  -- (matchingFromAmong); the captured-by-the-consulate scenarios prove it.
+  -- proves it. The Filter reads the host as it is now (matchingFromAmong), not
+  -- as the Aura last saw it:
+  -- docs/decisions/the-creature-captured-by-the-consulate-redirects-to-after-it-leaves.md.
+  -- A departed host is a new object (CR 400.7) with no last known information
+  -- here, so it matches nothing and the target stays unchanged (CR 115.7a).
   ObjectRef.HostOfBound (HostOfBound.MkHostOfBound slot filter_) ->
     let hosts = ListUtils.nubOrd (Maybe.mapMaybe (\x -> Game.hostAsLastExisted x gs) (objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)))
      in maybe hosts (\f -> matchingFromAmong legal resolving controller source gs f hosts) filter_

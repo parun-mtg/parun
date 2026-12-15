@@ -107,6 +107,7 @@ exist and on an entry the index misses.
 - [Whether a commander redirected from the hand was put there](whether-a-commander-redirected-from-the-hand-was-put-there.md)
 - [Whether Shared Fate offers an opponent whose library is empty](whether-shared-fate-offers-an-opponent-whose-library-is-empty.md)
 - [One creature per opponent for Nihiloor](one-creature-per-opponent-for-nihiloor.md)
+- [The creature Captured by the Consulate redirects to after it leaves](the-creature-captured-by-the-consulate-redirects-to-after-it-leaves.md)
 - [Whether an attach to the host it is already on can be chosen](whether-an-attach-to-the-host-it-is-already-on-can-be-chosen.md)
 - [What a mandatory blight puts its counters on when no creature can take them](what-a-mandatory-blight-puts-its-counters-on-when-no-creature-can-take-them.md)
 - [Whose mana value Runadi's X reads](whose-mana-value-runadis-x-reads.md)
