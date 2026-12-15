@@ -1846,7 +1846,7 @@ framedBySlots gs recipients context =
           Filter.battlefieldViews = fmap (viewsOf gs) (Seq.fromList (SourceContext.seenPermanents (\oid -> View.controllerOf oid gs) context gs)),
           -- CR 404.1: every graveyard's cards, the group's own filter naming whose.
           Filter.graveyardViews = fmap (viewsOf gs) (Foldable.fold (GameState.graveyard gs)),
-          -- CR 601.2i: every spell cast this turn, SourceContext.framedWith's
+          -- CR 601.2i: every spell cast this turn in range, SourceContext.framedWith's
           -- reading, for a context no source frames.
           Filter.castViews = Count.castViewsThisTurn lastKnown context gs,
           -- CR 508.5's second case, for a source with no attack of its own: an

@@ -11,6 +11,7 @@
 -- lets a count read the projection without the module cycle or the recursion.
 module Parun.Engine.Count where
 
+import qualified Control.Applicative as Applicative
 import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
@@ -911,10 +912,20 @@ slotPlayers context gs name = case Map.lookup name (Filter.slotPlayers context) 
 -- (data/scenarios/mana-maze-reads-a-spells-colors-as-announced.json), and a
 -- prototyped spell has its prototype's
 -- (data/scenarios/mana-maze-reads-a-prototyped-spells-colours-from-its-prototype-cost.json).
+--
+-- CR 801.11: only casts by a player within range of the SOURCE's controller,
+-- not the context's perspective, which a cast ban frames as the caster
+-- (PlayerEffect.castBanContext); a caster who left this turn is judged by
+-- their seat (Game.wasInRangeOf), and CR 801.18 lifts the cut for a planar
+-- source. data/scenarios/cr-801-11-mana-maze-sees-only-spells-cast-within-range-of-influence*.
 castViewsThisTurn :: ViewOf -> Filter.Context -> GameState.GameState -> Seq.Seq Filter.View
 castViewsThisTurn viewOf context gs =
-  let castView event = case event of
-        GameEvent.SpellCast cast -> (\view -> view {Filter.colors = SpellWasCast.announcedColors cast}) <$> snapshotView viewOf context gs (EventShape.SpellCast CastWindow.ThisTurn) event
+  let reader = maybe (Filter.perspective context) (\source -> (viewOf source >>= Filter.controller) Applicative.<|> Filter.perspective context) (Filter.source context)
+      reach = reader >>= \you -> maybe (Just you) (\source -> Plane.rangePerspective source you gs) (Filter.source context)
+      castView event = case event of
+        GameEvent.SpellCast cast
+          | all (\you -> Game.wasInRangeOf you (SpellWasCast.player cast) gs) reach ->
+              (\view -> view {Filter.colors = SpellWasCast.announcedColors cast}) <$> snapshotView viewOf context gs (EventShape.SpellCast CastWindow.ThisTurn) event
         _ -> Nothing
    in Seq.fromList (Maybe.mapMaybe (castView . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 

@@ -716,7 +716,8 @@ firstPlacementOn which holder gs =
 -- the filter off `atEvent`'s view of the targeting object, its last known
 -- information once gone (CR 115.1b's "an Aura spell"). An exempting filter
 -- reads the change's source the same way (Psychic Battle's "permanents named
--- Psychic Battle").
+-- Psychic Battle"), and `chosenOnly` drops a target no player chose (its "a
+-- player chooses").
 targetingAdmitted :: Filter.Context -> GameState.GameState -> GameState.GameState -> PlayerId.PlayerId -> BecomesTargetedTrigger.BecomesTargetedTrigger -> BecameTarget.BecameTarget -> Bool
 targetingAdmitted context atEvent gs you c t =
   Set.member (BecameTarget.kind t) (BecomesTargetedTrigger.kinds c)
@@ -724,6 +725,7 @@ targetingAdmitted context atEvent gs you c t =
     && all (\family -> BecameTarget.keyword t == Just family) (BecomesTargetedTrigger.sourceKeyword c)
     && all (\f -> maybe False (\view -> Filter.matches context view f) (Projection.viewWithLastKnownAnywhere atEvent (BecameTarget.source t))) (BecomesTargetedTrigger.sourceFilter c)
     && all (\f -> not (any (maybe False (\view -> Filter.matches context view f) . Projection.viewWithLastKnownAnywhere atEvent) (BecameTarget.changedBy t))) (BecomesTargetedTrigger.exceptChangedBy c)
+    && (BecameTarget.chosen t || not (BecomesTargetedTrigger.chosenOnly c))
 
 -- CR 601.2c: the first event this turn that made this recipient a target of a
 -- spell or ability the condition admits; Nothing for none.

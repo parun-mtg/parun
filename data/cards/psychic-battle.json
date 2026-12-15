@@ -29,6 +29,7 @@
             "type": "BecomesTargeted",
             "value": {
               "batching": "OneOrMore",
+              "chosenOnly": true,
               "exceptChangedBy": {
                 "type": "HasName",
                 "value": "Psychic Battle"

@@ -1432,7 +1432,7 @@ representativeEvents cond =
       noTable e = (Map.empty, e)
       one e = noTable e :| []
       becameTargetEvents c =
-        let targeting recipient = noTable (GameEvent.BecameTarget (BecameTarget.MkBecameTarget recipient arrived (Maybe.fromMaybe StackObjectKind.Spell (Set.lookupMin (BecomesTargetedTrigger.kinds c))) S.bob (BecomesTargetedTrigger.sourceKeyword c) Nothing))
+        let targeting recipient = noTable (GameEvent.BecameTarget (BecameTarget.MkBecameTarget recipient arrived (Maybe.fromMaybe StackObjectKind.Spell (Set.lookupMin (BecomesTargetedTrigger.kinds c))) S.bob (BecomesTargetedTrigger.sourceKeyword c) Nothing True))
          in targeting (Recipient.ToObject departed) :| (Monad.guard (Maybe.isJust (TargetedSubject.playerOf (BecomesTargetedTrigger.subject c))) *> [targeting (Recipient.ToPlayer S.alice)])
       -- The batch's CR 400.7e table, with the sacrificed permanent's graveyard
       -- arrival in it -- Event.Trigger.eventTriggersGiven's `becameInGraveyard` for a sacrifice
@@ -1719,10 +1719,10 @@ representativeEvents cond =
         -- representative as Ability. The controller is bob, an opponent of the
         -- targeted alice.
         TriggerCondition.BecomesTargeted c -> case BecomesTargetedTrigger.subject c of
-          TargetedSubject.Permanent ActingPermanent.Self -> one (GameEvent.BecameTarget (BecameTarget.MkBecameTarget (Recipient.ToObject departed) arrived StackObjectKind.ActivatedAbility S.alice (BecomesTargetedTrigger.sourceKeyword c) Nothing))
-          TargetedSubject.PlayerOrPermanent _ ActingPermanent.Self -> one (GameEvent.BecameTarget (BecameTarget.MkBecameTarget (Recipient.ToObject departed) arrived StackObjectKind.ActivatedAbility S.alice (BecomesTargetedTrigger.sourceKeyword c) Nothing))
-          TargetedSubject.NamedBySource _ -> one (GameEvent.BecameTarget (BecameTarget.MkBecameTarget (Recipient.ToPlayer S.alice) arrived (Maybe.fromMaybe StackObjectKind.Spell (Set.lookupMin (BecomesTargetedTrigger.kinds c))) S.bob (BecomesTargetedTrigger.sourceKeyword c) Nothing))
-          TargetedSubject.Player _ -> one (GameEvent.BecameTarget (BecameTarget.MkBecameTarget (Recipient.ToPlayer S.alice) arrived (Maybe.fromMaybe StackObjectKind.Spell (Set.lookupMin (BecomesTargetedTrigger.kinds c))) S.bob (BecomesTargetedTrigger.sourceKeyword c) Nothing))
+          TargetedSubject.Permanent ActingPermanent.Self -> one (GameEvent.BecameTarget (BecameTarget.MkBecameTarget (Recipient.ToObject departed) arrived StackObjectKind.ActivatedAbility S.alice (BecomesTargetedTrigger.sourceKeyword c) Nothing True))
+          TargetedSubject.PlayerOrPermanent _ ActingPermanent.Self -> one (GameEvent.BecameTarget (BecameTarget.MkBecameTarget (Recipient.ToObject departed) arrived StackObjectKind.ActivatedAbility S.alice (BecomesTargetedTrigger.sourceKeyword c) Nothing True))
+          TargetedSubject.NamedBySource _ -> one (GameEvent.BecameTarget (BecameTarget.MkBecameTarget (Recipient.ToPlayer S.alice) arrived (Maybe.fromMaybe StackObjectKind.Spell (Set.lookupMin (BecomesTargetedTrigger.kinds c))) S.bob (BecomesTargetedTrigger.sourceKeyword c) Nothing True))
+          TargetedSubject.Player _ -> one (GameEvent.BecameTarget (BecameTarget.MkBecameTarget (Recipient.ToPlayer S.alice) arrived (Maybe.fromMaybe StackObjectKind.Spell (Set.lookupMin (BecomesTargetedTrigger.kinds c))) S.bob (BecomesTargetedTrigger.sourceKeyword c) Nothing True))
           TargetedSubject.Permanent (ActingPermanent.Matching _) -> becameTargetEvents c
           TargetedSubject.PlayerOrPermanent _ (ActingPermanent.Matching _) -> becameTargetEvents c
         -- CR 709.5h's own event, on the BEARER and naming the same door the
@@ -2184,23 +2184,23 @@ everyTriggerCondition =
     -- A Player subject, for the Self pair's reason just above and one axis more: it
     -- narrows on a relation AND on a kind. Amulet of Safekeeping's pair first,
     -- then Dormant Gomazoa's.
-    TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger (TargetedSubject.Player PlayerRelation.You) PlayerRelation.Opponent (BecomesTargetedTrigger.kinds BecomesTargetedTrigger.defaultValue) Batching.EachOccurrence (BecomesTargetedTrigger.zones BecomesTargetedTrigger.defaultValue) TriggerFrequency.EveryTime Nothing Nothing Nothing),
-    TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger (TargetedSubject.Player PlayerRelation.You) PlayerRelation.AnyPlayer (Set.singleton StackObjectKind.Spell) Batching.EachOccurrence (BecomesTargetedTrigger.zones BecomesTargetedTrigger.defaultValue) TriggerFrequency.EveryTime Nothing Nothing Nothing),
+    TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger (TargetedSubject.Player PlayerRelation.You) PlayerRelation.Opponent (BecomesTargetedTrigger.kinds BecomesTargetedTrigger.defaultValue) Batching.EachOccurrence (BecomesTargetedTrigger.zones BecomesTargetedTrigger.defaultValue) TriggerFrequency.EveryTime Nothing Nothing Nothing False),
+    TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger (TargetedSubject.Player PlayerRelation.You) PlayerRelation.AnyPlayer (Set.singleton StackObjectKind.Spell) Batching.EachOccurrence (BecomesTargetedTrigger.zones BecomesTargetedTrigger.defaultValue) TriggerFrequency.EveryTime Nothing Nothing Nothing False),
     -- Professor Hojo's own: a Filter beside the pair above's relation and kind.
-    TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger (TargetedSubject.Permanent (ActingPermanent.Matching Filter.Type.IsSource)) PlayerRelation.AnyPlayer (Set.singleton StackObjectKind.ActivatedAbility) Batching.OneOrMore (BecomesTargetedTrigger.zones BecomesTargetedTrigger.defaultValue) TriggerFrequency.EveryTime Nothing Nothing Nothing),
+    TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger (TargetedSubject.Permanent (ActingPermanent.Matching Filter.Type.IsSource)) PlayerRelation.AnyPlayer (Set.singleton StackObjectKind.ActivatedAbility) Batching.OneOrMore (BecomesTargetedTrigger.zones BecomesTargetedTrigger.defaultValue) TriggerFrequency.EveryTime Nothing Nothing Nothing False),
     -- Venerated Rotpriest's per-creature twin, and Diffusion Sliver's: both
     -- relations, for the Self BecomesTargeted pair's reason.
-    TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger (TargetedSubject.Permanent (ActingPermanent.Matching Filter.Type.IsSource)) PlayerRelation.AnyPlayer (Set.singleton StackObjectKind.Spell) Batching.EachOccurrence (BecomesTargetedTrigger.zones BecomesTargetedTrigger.defaultValue) TriggerFrequency.EveryTime Nothing Nothing Nothing),
-    TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger (TargetedSubject.Permanent (ActingPermanent.Matching Filter.Type.IsSource)) PlayerRelation.Opponent (BecomesTargetedTrigger.kinds BecomesTargetedTrigger.defaultValue) Batching.EachOccurrence (BecomesTargetedTrigger.zones BecomesTargetedTrigger.defaultValue) TriggerFrequency.EveryTime Nothing Nothing Nothing),
+    TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger (TargetedSubject.Permanent (ActingPermanent.Matching Filter.Type.IsSource)) PlayerRelation.AnyPlayer (Set.singleton StackObjectKind.Spell) Batching.EachOccurrence (BecomesTargetedTrigger.zones BecomesTargetedTrigger.defaultValue) TriggerFrequency.EveryTime Nothing Nothing Nothing False),
+    TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger (TargetedSubject.Permanent (ActingPermanent.Matching Filter.Type.IsSource)) PlayerRelation.Opponent (BecomesTargetedTrigger.kinds BecomesTargetedTrigger.defaultValue) Batching.EachOccurrence (BecomesTargetedTrigger.zones BecomesTargetedTrigger.defaultValue) TriggerFrequency.EveryTime Nothing Nothing Nothing False),
     -- Surrak, Elusive Hunter's: the stack beside the battlefield.
-    TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger (TargetedSubject.Permanent (ActingPermanent.Matching Filter.Type.IsSource)) PlayerRelation.Opponent (BecomesTargetedTrigger.kinds BecomesTargetedTrigger.defaultValue) Batching.EachOccurrence (Set.fromList [Zone.Battlefield, Zone.Stack]) TriggerFrequency.EveryTime Nothing Nothing Nothing),
+    TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger (TargetedSubject.Permanent (ActingPermanent.Matching Filter.Type.IsSource)) PlayerRelation.Opponent (BecomesTargetedTrigger.kinds BecomesTargetedTrigger.defaultValue) Batching.EachOccurrence (Set.fromList [Zone.Battlefield, Zone.Stack]) TriggerFrequency.EveryTime Nothing Nothing Nothing False),
     -- Leyline of Combustion's and Unsettled Mariner's, "you" included: their
     -- representative events name alice as well, the path only these admit.
-    TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger (TargetedSubject.PlayerOrPermanent PlayerRelation.You (ActingPermanent.Matching Filter.Type.IsSource)) PlayerRelation.Opponent (BecomesTargetedTrigger.kinds BecomesTargetedTrigger.defaultValue) Batching.OneOrMore (BecomesTargetedTrigger.zones BecomesTargetedTrigger.defaultValue) TriggerFrequency.EveryTime Nothing Nothing Nothing),
-    TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger (TargetedSubject.PlayerOrPermanent PlayerRelation.You (ActingPermanent.Matching Filter.Type.IsSource)) PlayerRelation.Opponent (BecomesTargetedTrigger.kinds BecomesTargetedTrigger.defaultValue) Batching.EachOccurrence (BecomesTargetedTrigger.zones BecomesTargetedTrigger.defaultValue) TriggerFrequency.EveryTime Nothing Nothing Nothing),
+    TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger (TargetedSubject.PlayerOrPermanent PlayerRelation.You (ActingPermanent.Matching Filter.Type.IsSource)) PlayerRelation.Opponent (BecomesTargetedTrigger.kinds BecomesTargetedTrigger.defaultValue) Batching.OneOrMore (BecomesTargetedTrigger.zones BecomesTargetedTrigger.defaultValue) TriggerFrequency.EveryTime Nothing Nothing Nothing False),
+    TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger (TargetedSubject.PlayerOrPermanent PlayerRelation.You (ActingPermanent.Matching Filter.Type.IsSource)) PlayerRelation.Opponent (BecomesTargetedTrigger.kinds BecomesTargetedTrigger.defaultValue) Batching.EachOccurrence (BecomesTargetedTrigger.zones BecomesTargetedTrigger.defaultValue) TriggerFrequency.EveryTime Nothing Nothing Nothing False),
     -- Loki, God of Mischief's any player beside any permanent, an ability of
     -- either kind.
-    TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger (TargetedSubject.PlayerOrPermanent PlayerRelation.AnyPlayer (ActingPermanent.Matching Filter.Type.IsSource)) PlayerRelation.AnyPlayer (Set.fromList [StackObjectKind.ActivatedAbility, StackObjectKind.TriggeredAbility]) Batching.EachOccurrence (BecomesTargetedTrigger.zones BecomesTargetedTrigger.defaultValue) TriggerFrequency.EveryTime Nothing Nothing Nothing),
+    TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger (TargetedSubject.PlayerOrPermanent PlayerRelation.AnyPlayer (ActingPermanent.Matching Filter.Type.IsSource)) PlayerRelation.AnyPlayer (Set.fromList [StackObjectKind.ActivatedAbility, StackObjectKind.TriggeredAbility]) Batching.EachOccurrence (BecomesTargetedTrigger.zones BecomesTargetedTrigger.defaultValue) TriggerFrequency.EveryTime Nothing Nothing Nothing False),
     -- Mirror-Shield Hoplite's: a creature you control, aimed at by a backup ability.
     TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.matching Filter.Type.IsSource) {BecomesTargetedTrigger.sourceKeyword = Just KeywordFamily.Backup},
     -- Imprison This Insolent Wretch's "the chosen player ... becomes the
@@ -2211,6 +2211,8 @@ everyTriggerCondition =
     TriggerCondition.BecomesTargeted BecomesTargetedTrigger.defaultValue {BecomesTargetedTrigger.sourceFilter = Just (Filter.Type.And [])},
     -- Psychic Battle's: a change whose source a Filter admits exempted.
     TriggerCondition.BecomesTargeted BecomesTargetedTrigger.defaultValue {BecomesTargetedTrigger.exceptChangedBy = Just (Filter.Type.And [])},
+    -- Psychic Battle's: only a target a player chose.
+    TriggerCondition.BecomesTargeted BecomesTargetedTrigger.defaultValue {BecomesTargetedTrigger.chosenOnly = True},
     TriggerCondition.SelfHalfUnlocked (CardName.MkCardName (Text.pack "Steaming Sauna")),
     TriggerCondition.RoomFullyUnlocked PlayerRelation.You,
     -- Balemurk Leech's own pair, and not an arbitrary one: a Matching Enters binds

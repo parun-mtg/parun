@@ -789,13 +789,12 @@ becomeCopy resolving source controller legal chosen (BecomeCopy.MkBecomeCopy ori
   -- on the stack, asked of that spell's controller (CR 405.4), once it is the
   -- copy. Transcantation's ruling makes the prompt the spell's only road back
   -- to a target; one left without any doesn't resolve (CR 608.2b,
-  -- Resolve.targetsAllIllegal).
+  -- Resolve.targetsAllIllegal). Through the re-aim's funnel, so a target
+  -- chosen this way becomes one (CR 601.2c's event) for ward and Psychic
+  -- Battle; data/scenarios/psychic-battle's Transcantation case proves it.
   Monad.forM_ (if newTargets then fmap snd (copiedOriginal before) else Nothing) $ \mOriginalOf ->
-    Monad.forM_ (filter (Maybe.isJust . onStackIn before) (Slots.objectRefObjects legal resolving controller source before subjectRef)) $ \spell -> do
-      g <- State.get
-      Monad.forM_ (Game.lookupObject spell g) $ \obj ->
-        let spellController = Maybe.fromMaybe (Projection.defaultControllerOf obj) (Projection.controllerOf spell g)
-         in Common.chooseNewTargetsFor (Maybe.isNothing mOriginalOf) source spellController spellController spell
+    Monad.forM_ (filter (Maybe.isJust . onStackIn before) (Slots.objectRefObjects legal resolving controller source before subjectRef)) $
+      Common.retargetOne (\spellController -> Common.chooseNewTargetsFor (Maybe.isNothing mOriginalOf) source spellController spellController) source
 
 -- CR 113.6g: the object's own "can't be copied". A spell's is read off its
 -- projection as Event.counterOne reads "can't be countered", so a copy effect's
@@ -838,7 +837,7 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
         let most = Natural.length placed
         at <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor copier gs) copier original 0 NumberFloor.Least (Just most))
         let (ahead, behind) = List.genericSplitAt (min most at) placed
-        pure (ahead <> [(Map.empty, True)] <> behind)
+        pure (ahead <> [((Map.empty, True), True)] <> behind)
    in do
         gs <- State.get
         -- CR 707.10: `quantity` copies of each named object, each put onto the stack.
@@ -1071,15 +1070,18 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
               -- map per candidate, in the order its controller chose, and CR
               -- 707.10e's single map for the target the effect states. The list's
               -- LENGTH is how both of the latter two say "a copy isn't created".
+              -- Each map is paired with whether a player chose its targets
+              -- (BecameTarget.chosen): rule 707.10c's controller does, and rule
+              -- 707.10e's only between targets a replacement multiplied.
               planned <- each
                 (Monad.void (filter (\_ -> not (cantBeCopied original obj kind gs)) [1 .. copies]))
                 $ \() -> case targets of
-                  CopyTargets.Copied -> pure [Map.empty]
-                  CopyTargets.ChosenByController -> pure [Map.empty]
-                  CopyTargets.ForEach candidates -> Common.copyForEachTargets controller copier resolving source legal original candidates
+                  CopyTargets.Copied -> pure [(Map.empty, False)]
+                  CopyTargets.ChosenByController -> pure [(Map.empty, True)]
+                  CopyTargets.ForEach candidates -> fmap (fmap (\retarget -> (retarget, False))) (Common.copyForEachTargets controller copier resolving source legal original candidates)
                   CopyTargets.Stated newRef -> Common.copyStatedTargets controller copier resolving source legal unminted newRef
               arranged <- additionalCopies copier original kind planned
-              Monad.forM arranged $ \(retarget, additional) -> do
+              Monad.forM arranged $ \((retarget, chose), additional) -> do
                 -- CR 707.10d / 707.10e with CR 115.7f: a target the effect re-aims
                 -- takes the replaced target's part of the division, reaimDivisions'
                 -- reading. An answer handing out other parts keeps the targets
@@ -1113,8 +1115,16 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                 -- The KIND is the copied object's, which copyOnStackOf classified: CR
                 -- 707.10's "a copy of a spell is itself a spell" and "a copy of an
                 -- ability is itself an ability".
+                --
+                -- CHOSEN only where a player decided them (`chose`), an additional
+                -- copy's offer included: Psychic Battle's "a player chooses" does
+                -- not see CR 707.10d's or 707.10e's fixed targets, nor a copy
+                -- whose effect offers no new targets, which ward still does
+                -- (docs/decisions/which-targets-trigger-psychic-battle.md).
+                -- data/scenarios/psychic-battle's Precursor Golem and Frontline
+                -- Heroism cases prove it.
                 gsCopied <- State.get
-                Event.becameTarget gsCopied copyId kind copier Nothing (Slots.targetsOnStack copyId gsCopied)
+                Event.becameTarget gsCopied copyId kind copier Nothing (chose || additional) (Slots.targetsOnStack copyId gsCopied)
                 -- CR 707.10: a copy of a SPELL put onto the stack, which is not a
                 -- cast, is the event magecraft's "or copy" watches (SpellCast.copies).
                 -- An ABILITY's copy put onto the stack is Grip of Chaos's arrival
