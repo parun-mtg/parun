@@ -47,7 +47,9 @@
                           },
                           "ref": {
                             "type": "HostOfBound",
-                            "value": "target"
+                            "value": {
+                              "slot": "target"
+                            }
                           }
                         }
                       ]

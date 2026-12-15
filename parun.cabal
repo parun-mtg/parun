@@ -1148,6 +1148,8 @@ library
     Parun.Codec.HolderSpec
     Parun.Codec.Hop
     Parun.Codec.HopSpec
+    Parun.Codec.HostOfBound
+    Parun.Codec.HostOfBoundSpec
     Parun.Codec.HowMany
     Parun.Codec.Hybrid
     Parun.Codec.HybridPhyrexian
@@ -3308,6 +3310,7 @@ library
     Parun.Types.HistoryRead
     Parun.Types.Holder
     Parun.Types.Hop
+    Parun.Types.HostOfBound
     Parun.Types.HowMany
     Parun.Types.Hybrid
     Parun.Types.HybridPayment

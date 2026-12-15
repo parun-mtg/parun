@@ -148,7 +148,9 @@
                         "value": {
                           "ref": {
                             "type": "HostOfBound",
-                            "value": "self"
+                            "value": {
+                              "slot": "self"
+                            }
                           },
                           "zone": "Exile"
                         }

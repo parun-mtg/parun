@@ -1374,11 +1374,14 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
           (Common.loopActions (Foldable.toList body))
   -- A member a player picked (One, AnyNumber) is their choice for the body's
   -- whole run, so a copy the body aims at it has its target chosen
-  -- (Common.copyStatedTargets); an Every loop under the same name unmarks it.
-  -- data/scenarios/psychic-battle's Beamsplitter Mage case proves it.
+  -- (Common.copyStatedTargets). data/scenarios/psychic-battle's Beamsplitter
+  -- Mage case proves it.
+  --
+  -- Unprinted: an Every loop nested under a picked loop's own name, which
+  -- would need to unmark it for its body.
   loopsBefore <- State.gets (Scratch.choosingLoops . GameState.scratch)
   let setChoosing loops = State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.choosingLoops = loops}})
-  setChoosing ((if membership == LoopMembers.Every then Set.delete else Set.insert) slot loopsBefore)
+  Monad.unless (membership == LoopMembers.Every) (setChoosing (Set.insert slot loopsBefore))
   (made, _) <- (if individually then memberMajor else actionMajor) (Map.empty, Map.empty)
   setChoosing loopsBefore
   let accumulated = List.foldl' (\acc member -> Map.unionWith Common.joinAcross acc (fmap (ofMember member) (Map.findWithDefault Map.empty member made))) Map.empty members

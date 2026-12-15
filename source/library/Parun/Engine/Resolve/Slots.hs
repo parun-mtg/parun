@@ -197,6 +197,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.HiddenZone as HiddenZone
+import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.InitiativeTarget as InitiativeTarget
@@ -707,8 +708,9 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound slot filter_ _) -> joinTwo (Map.singleton slot SlotArity.Many) (filterSlotsOf filter_)
   -- The attacker is read out of the slot.
   ObjectRef.AttackedBy slot -> Map.singleton slot SlotArity.Many
-  -- The attached object is read out of the slot.
-  ObjectRef.HostOfBound slot -> Map.singleton slot SlotArity.Many
+  -- The attached object is read out of the slot, and the Filter over its host
+  -- may name slots of its own.
+  ObjectRef.HostOfBound (HostOfBound.MkHostOfBound slot filter_) -> joinTwo (Map.singleton slot SlotArity.Many) (foldMap filterSlotsOf filter_)
   -- The Filter over the damage source may name slots of its own.
   ObjectRef.LastDamagerController filter_ -> filterSlotsOf filter_
   -- The Filters over the source and over a permanent dealt the damage, the
@@ -3414,8 +3416,11 @@ objectRefObjects legal resolving controller source gs ref = case ref of
   -- nothing but a copy, which Common.castableCopy makes from its last known
   -- information (CR 707.12). The scenario
   -- spellweaver-volute-copies-its-card-by-last-known-information-after-both-have-moved
-  -- proves it.
-  ObjectRef.HostOfBound slot -> ListUtils.nubOrd (Maybe.mapMaybe (\x -> Game.hostAsLastExisted x gs) (objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)))
+  -- proves it. The Filter reads a departed host by its last known information
+  -- (matchingFromAmong); the captured-by-the-consulate scenarios prove it.
+  ObjectRef.HostOfBound (HostOfBound.MkHostOfBound slot filter_) ->
+    let hosts = ListUtils.nubOrd (Maybe.mapMaybe (\x -> Game.hostAsLastExisted x gs) (objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)))
+     in maybe hosts (\f -> matchingFromAmong legal resolving controller source gs f hosts) filter_
   -- Names a player and so no object; objectRefRecipients names them.
   ObjectRef.LastDamagerController _ -> []
   -- CR 120.1 / 608.2h: the sources of this turn's damage the payload admits, the

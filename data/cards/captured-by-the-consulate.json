@@ -108,7 +108,13 @@
                             "type": "Permanents",
                             "value": {
                               "type": "HostOfBound",
-                              "value": "self"
+                              "value": {
+                                "filter": {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                "slot": "self"
+                              }
                             }
                           }
                         }
