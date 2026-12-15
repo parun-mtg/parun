@@ -65,7 +65,10 @@ data BecomesTargetedTrigger = MkBecomesTargetedTrigger
     -- the change's source (Psychic Battle's "changing targets this way doesn't
     -- trigger abilities of permanents named Psychic Battle"); Nothing exempts
     -- none.
-    exceptChangedBy :: Maybe (Filter.Filter Keyword.Keyword)
+    exceptChangedBy :: Maybe (Filter.Filter Keyword.Keyword),
+    -- | True admits only a target a player chose (BecameTarget.chosen):
+    -- Psychic Battle's "whenever a player chooses one or more targets".
+    chosenOnly :: Bool
   }
   deriving (Eq, Ord, Show)
 
@@ -83,7 +86,8 @@ defaultValue =
       frequency = TriggerFrequency.EveryTime,
       sourceKeyword = Nothing,
       sourceFilter = Nothing,
-      exceptChangedBy = Nothing
+      exceptChangedBy = Nothing,
+      chosenOnly = False
     }
 
 -- | "Whenever a [permanent] becomes the target of a spell or ability": a

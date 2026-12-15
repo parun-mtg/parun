@@ -60,6 +60,10 @@ data BecameTarget = MkBecameTarget
     -- | CR 115.7: the source of the effect that changed `source`'s targets to
     -- this one; Nothing for an announcement and a copy's (CR 707.10c). What
     -- Psychic Battle's "changing targets this way" reads.
-    changedBy :: Maybe ObjectId.ObjectId
+    changedBy :: Maybe ObjectId.ObjectId,
+    -- | Whether a player chose it (CR 601.2c, 707.10c, 115.7); False for a
+    -- copy's target its effect fixed (CR 707.10, 707.10d, 707.10e). What
+    -- Psychic Battle's "a player chooses" reads.
+    chosen :: Bool
   }
   deriving (Eq, Ord, Show)

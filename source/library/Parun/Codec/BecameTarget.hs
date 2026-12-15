@@ -23,6 +23,7 @@ codec = Fields.object $ do
   controller <- Fields.required "controller" PlayerId.codec BecameTarget.controller
   keyword <- Fields.defaulted "keyword" Nothing (Common.maybe KeywordFamily.codec) BecameTarget.keyword
   changedBy <- Fields.defaulted "changedBy" Nothing (Common.maybe ObjectId.codec) BecameTarget.changedBy
+  chosen <- Fields.defaulted "chosen" True Common.boolean BecameTarget.chosen
   pure
     BecameTarget.MkBecameTarget
       { BecameTarget.targeted = targeted,
@@ -30,5 +31,6 @@ codec = Fields.object $ do
         BecameTarget.kind = kind,
         BecameTarget.controller = controller,
         BecameTarget.keyword = keyword,
-        BecameTarget.changedBy = changedBy
+        BecameTarget.changedBy = changedBy,
+        BecameTarget.chosen = chosen
       }

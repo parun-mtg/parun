@@ -133,9 +133,10 @@ doomedAmong live gs = filter (\oid -> Maybe.isJust (Game.lookupObject oid live) 
 -- proved by its scenario's Twisted Fealty naming one creature in both slots.
 --
 -- `changer` is the source of a CR 115.7 change that made them targets, Nothing
--- for an announcement or a copy (BecameTarget.changedBy).
-becameTarget :: GameState.GameState -> ObjectId.ObjectId -> StackObjectKind.StackObjectKind -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()
-becameTarget announced source kind controller changer chosen =
+-- for an announcement or a copy (BecameTarget.changedBy); `byPlayer` says
+-- whether a player chose them (BecameTarget.chosen).
+becameTarget :: GameState.GameState -> ObjectId.ObjectId -> StackObjectKind.StackObjectKind -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Bool -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()
+becameTarget announced source kind controller changer byPlayer chosen =
   let sample = Trigger.battlefieldCandidates announced
    in Record.simultaneously . Foldable.for_ (ListUtils.nubOrdOn (\r -> (Recipient.playerOf r, Recipient.objectOf r)) (concatMap Set.toAscList (Map.elems chosen))) $ \targeted ->
         State.modify' $
@@ -148,7 +149,8 @@ becameTarget announced source kind controller changer chosen =
                     BecameTarget.kind = kind,
                     BecameTarget.controller = controller,
                     BecameTarget.keyword = keywordOf source announced,
-                    BecameTarget.changedBy = changer
+                    BecameTarget.changedBy = changer,
+                    BecameTarget.chosen = byPlayer
                   }
             )
             . Record.fileBoardAfter announced

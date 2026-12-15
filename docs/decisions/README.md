@@ -50,7 +50,7 @@ exist and on an entry the index misses.
 - [Whether Chorus of the Conclave's counters need Chorus as the creature enters](whether-chorus-of-the-conclaves-counters-need-chorus-as-the-creature-enters.md)
 - [Whether two "an additional time" grants stack](whether-two-an-additional-time-grants-stack.md)
 - [A state trigger watching several objects triggers per object](a-state-trigger-watching-several-objects-triggers-per-object.md)
-- [Whether a copy's kept targets trigger Psychic Battle](whether-a-copys-kept-targets-trigger-psychic-battle.md)
+- [Which targets trigger Psychic Battle](which-targets-trigger-psychic-battle.md)
 - [Whether a Chain Veil grant adds to a twice-each-turn loyalty grant](whether-a-chain-veil-grant-adds-to-a-twice-each-turn-loyalty-grant.md)
 - [Thick-Skinned Goblin and an echo whose permanent is gone](thick-skinned-goblin-and-an-echo-whose-permanent-is-gone.md)
 - [Which objects a cast trigger's "those creatures" names](which-objects-a-cast-triggers-those-creatures-names.md)
