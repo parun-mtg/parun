@@ -447,7 +447,21 @@ static context attached enchants a =
                   -- Pikemaster).
                   let openings =
                         [Text.pack "As long as " <> words' <> Text.pack ", "] <> (Monad.guard (words' == Text.pack "it's your turn") *> [Text.pack "During your turn, "])
-                  fmap (\opening -> word <> opening <> opened <> Text.pack ".") openings <> fmap (\closed -> word <> Prose.sentence (closed <> Text.pack " as long as " <> after)) (full : alsos <> additionals)
+                  -- Free: one conditional grant among several joined into a
+                  -- sentence on commas, none repeating the subject: "This creature
+                  -- gets +0/+2 as long as you control a Plains, has flying as long
+                  -- as you control an Island, and has trample as long as you
+                  -- control a Forest" (Tek).
+                  let joined = do
+                        Monad.guard (sourceSubject && Text.null word)
+                        rest <- Maybe.maybeToList (Text.stripPrefix (Target.self context <> Text.pack " ") full)
+                        piece <- [rest, Text.pack "and " <> rest]
+                        let clause = word <> piece <> Text.pack " as long as " <> after
+                        [clause, clause <> Text.pack "."]
+                      leading = do
+                        Monad.guard (sourceSubject && Text.null word)
+                        [full <> Text.pack " as long as " <> after]
+                  fmap (\opening -> word <> opening <> opened <> Text.pack ".") openings <> fmap (\closed -> word <> Prose.sentence (closed <> Text.pack " as long as " <> after)) (full : alsos <> additionals) <> leading <> joined
         else []
 
 -- | A face's static abilities and combat restrictions, an unconditional
