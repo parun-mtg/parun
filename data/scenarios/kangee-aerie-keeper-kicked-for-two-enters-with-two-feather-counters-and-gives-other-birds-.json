@@ -1,0 +1,143 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Storm Crow",
+            "label": "crow"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Kangee, Aerie Keeper",
+            "label": "k"
+          }
+        ],
+        "manaPool": "WUCCCCCC",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Kangee, Aerie Keeper kicked for two enters with two feather counters and gives other Birds plus two",
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseKicker",
+          "with": 1
+        }
+      },
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$k",
+          "x": 2
+        }
+      },
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob"
+    },
+    {
+      "do": "Pass",
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob"
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 2,
+          "kind": {
+            "type": "Named",
+            "value": "feather"
+          },
+          "object": "Kangee, Aerie Keeper"
+        }
+      },
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Kangee, Aerie Keeper",
+          "power": 2,
+          "toughness": 2
+        }
+      },
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$crow",
+          "power": 3,
+          "toughness": 4
+        }
+      },
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    }
+  ]
+}
