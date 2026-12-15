@@ -1,0 +1,335 @@
+1 Absorb
+1 Addle
+1 Aether Rift
+1 Aggressive Urge
+1 Agonizing Demise
+1 Alabaster Leech
+1 Alloy Golem
+1 Ancient Kavu
+1 Ancient Spring
+1 Andradite Leech
+1 Angel of Mercy
+1 Angelic Shield
+1 Annihilate
+1 Archaeological Dig
+1 Ardent Soldier
+1 Armadillo Cloak
+1 Armored Guardian
+1 Artifact Mutation
+1 Assault // Battery
+1 Atalya, Samite Master
+1 Aura Mutation
+1 Aura Shards
+1 Backlash
+1 Barrin's Spite
+1 Barrin's Unmaking
+1 Benalish Emissary
+1 Benalish Heralds
+1 Benalish Lancer
+1 Benalish Trapper
+1 Bend or Break
+1 Bind
+1 Blazing Specter
+1 Blind Seer
+1 Blinding Light
+1 Bloodstone Cameo
+1 Blurred Mongoose
+1 Bog Initiate
+1 Breaking Wave
+1 Breath of Darigaaz
+1 Callous Giant
+1 Canopy Surge
+1 Capashen Unicorn
+1 Captain Sisay
+1 Cauldron Dance
+1 Chaotic Strike
+1 Charging Troll
+1 Chromatic Sphere
+1 Cinder Shade
+1 Coalition Victory
+1 Coastal Tower
+1 Collapsing Borders
+1 Collective Restraint
+1 Cremate
+1 Crimson Acolyte
+1 Crosis's Attendant
+1 Crosis, the Purger
+1 Crown of Flames
+1 Crusading Knight
+1 Crypt Angel
+1 Crystal Spray
+1 Cursed Flesh
+1 Darigaaz's Attendant
+1 Darigaaz, the Igniter
+1 Death or Glory
+1 Defiling Tears
+1 Desperate Research
+1 Devouring Strossus
+1 Dismantling Blow
+1 Disrupt
+1 Distorting Wake
+1 Divine Presence
+1 Do or Die
+1 Drake-Skull Cameo
+1 Dream Thrush
+1 Dredge
+1 Dromar's Attendant
+1 Dromar, the Banisher
+1 Dueling Grounds
+1 Duskwalker
+1 Elfhame Palace
+1 Elfhame Sanctuary
+1 Elvish Champion
+1 Empress Galina
+1 Essence Leak
+1 Exclude
+1 Exotic Curse
+1 Explosive Growth
+1 Fact or Fiction
+1 Faerie Squadron
+1 Fertile Ground
+1 Fight or Flight
+1 Firebrand Ranger
+1 Fires of Yavimaya
+1 Firescreamer
+1 Forest
+1 Frenzied Tilling
+1 Galina's Knight
+1 Geothermal Crevice
+1 Ghitu Fire
+1 Glimmering Angel
+1 Global Ruin
+1 Goblin Spy
+1 Goham Djinn
+1 Halam Djinn
+1 Hanna, Ship's Navigator
+1 Harrow
+1 Harsh Judgment
+1 Hate Weaver
+1 Heroes' Reunion
+1 Holy Day
+1 Hooded Kavu
+1 Horned Cheetah
+1 Hunting Kavu
+1 Hypnotic Cloud
+1 Irrigation Ditch
+1 Island
+1 Jade Leech
+1 Juntu Stakes
+1 Kangee, Aerie Keeper
+1 Kavu Aggressor
+1 Kavu Chameleon
+1 Kavu Climber
+1 Kavu Lair
+1 Kavu Monarch
+1 Kavu Runner
+1 Kavu Scout
+1 Kavu Titan
+1 Keldon Necropolis
+1 Liberate
+1 Lightning Dart
+1 Llanowar Cavalry
+1 Llanowar Elite
+1 Llanowar Knight
+1 Llanowar Vanguard
+1 Loafing Giant
+1 Lobotomy
+1 Lotus Guardian
+1 Mages' Contest
+1 Mana Maze
+1 Maniacal Rage
+1 Manipulate Fate
+1 Marauding Knight
+1 Metathran Aerostat
+1 Metathran Transport
+1 Metathran Zombie
+1 Meteor Storm
+1 Might Weaver
+1 Molimo, Maro-Sorcerer
+1 Mountain
+1 Mourning
+1 Nightscape Apprentice
+1 Nightscape Master
+1 Noble Panther
+1 Nomadic Elf
+1 Obliterate
+1 Obsidian Acolyte
+1 Opt
+1 Ordered Migration
+1 Orim's Touch
+1 Overabundance
+1 Overload
+1 Pain // Suffering
+1 Phantasmal Terrain
+1 Phyrexian Altar
+1 Phyrexian Battleflies
+1 Phyrexian Delver
+1 Phyrexian Infiltrator
+1 Phyrexian Lens
+1 Phyrexian Reaper
+1 Phyrexian Slayer
+1 Pincer Spider
+1 Plague Spitter
+1 Plague Spores
+1 Plains
+1 Planar Portal
+1 Pledge of Loyalty
+1 Pouncing Kavu
+1 Power Armor
+1 Prison Barricade
+1 Probe
+1 Prohibit
+1 Protective Sphere
+1 Psychic Battle
+1 Pulse of Llanowar
+1 Pure Reflection
+1 Pyre Zombie
+1 Quirion Elves
+1 Quirion Sentinel
+1 Quirion Trailblazer
+1 Rage Weaver
+1 Raging Kavu
+1 Rainbow Crow
+1 Rampant Elephant
+1 Ravenous Rats
+1 Razorfoot Griffin
+1 Reckless Assault
+1 Reckless Spite
+1 Recoil
+1 Recover
+1 Repulse
+1 Restock
+1 Restrain
+1 Reviving Dose
+1 Reviving Vapors
+1 Rewards of Diversity
+1 Reya Dawnbringer
+1 Riptide Crab
+1 Rith's Attendant
+1 Rith, the Awakener
+1 Rogue Kavu
+1 Rooting Kavu
+1 Rout
+1 Ruby Leech
+1 Ruham Djinn
+1 Sabertooth Nishoba
+1 Salt Marsh
+1 Samite Archer
+1 Samite Ministration
+1 Sapphire Leech
+1 Saproling Infestation
+1 Saproling Symbiosis
+1 Savage Offensive
+1 Scarred Puma
+1 Scavenged Weaponry
+1 Scorching Lava
+1 Scouting Trek
+1 Searing Rays
+1 Seashell Cameo
+1 Seer's Vision
+1 Serpentine Kavu
+1 Shackles
+1 Shimmering Wings
+1 Shivan Emissary
+1 Shivan Harvest
+1 Shivan Oasis
+1 Shivan Zombie
+1 Shoreline Raider
+1 Simoon
+1 Skittish Kavu
+1 Skizzik
+1 Sky Weaver
+1 Sleeper's Robe
+1 Slimy Kavu
+1 Slinking Serpent
+1 Smoldering Tar
+1 Soul Burn
+1 Sparring Golem
+1 Spinal Embrace
+1 Spirit Weaver
+1 Spirit of Resistance
+1 Spite // Malice
+1 Spreading Plague
+1 Stalking Assassin
+1 Stand // Deliver
+1 Stand or Fall
+1 Sterling Grove
+1 Stormscape Apprentice
+1 Stormscape Master
+1 Strength of Unity
+1 Stun
+1 Sulam Djinn
+1 Sulfur Vent
+1 Sunscape Apprentice
+1 Sunscape Master
+1 Swamp
+1 Sway of Illusion
+1 Tainted Well
+1 Tangle
+1 Tectonic Instability
+1 Teferi's Care
+1 Teferi's Moat
+1 Teferi's Response
+1 Tek
+1 Temporal Distortion
+1 Thicket Elemental
+1 Thornscape Apprentice
+1 Thornscape Master
+1 Thunderscape Apprentice
+1 Thunderscape Master
+1 Tidal Visionary
+1 Tigereye Cameo
+1 Tinder Farm
+1 Tolarian Emissary
+1 Tower Drake
+1 Tranquility
+1 Traveler's Cloak
+1 Treefolk Healer
+1 Trench Wurm
+1 Treva's Attendant
+1 Treva, the Renewer
+1 Tribal Flames
+1 Troll-Horn Cameo
+1 Tsabo Tavoc
+1 Tsabo's Assassin
+1 Tsabo's Decree
+1 Tsabo's Web
+1 Turf Wound
+1 Twilight's Call
+1 Undermine
+1 Urborg Drake
+1 Urborg Emissary
+1 Urborg Phantom
+1 Urborg Shambler
+1 Urborg Skeleton
+1 Urborg Volcano
+1 Urza's Filter
+1 Urza's Rage
+1 Utopia Tree
+1 Verdeloth the Ancient
+1 Verduran Emissary
+1 Viashino Grappler
+1 Vicious Kavu
+1 Vigorous Charge
+1 Vile Consumption
+1 Vodalian Hypnotist
+1 Vodalian Merchant
+1 Vodalian Serpent
+1 Vodalian Zombie
+1 Void
+1 Voracious Cobra
+1 Wallop
+1 Wandering Stream
+1 Wash Out
+1 Wax // Wane
+1 Wayfaring Giant
+1 Well-Laid Plans
+1 Whip Silk
+1 Wings of Hope
+1 Winnow
+1 Worldly Counsel
+1 Yavimaya Barbarian
+1 Yavimaya Kavu
+1 Yawgmoth's Agenda
+1 Zanam Djinn
+1 Zap
