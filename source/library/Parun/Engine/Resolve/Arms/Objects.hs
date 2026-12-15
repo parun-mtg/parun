@@ -794,7 +794,7 @@ becomeCopy resolving source controller legal chosen (BecomeCopy.MkBecomeCopy ori
   -- Battle; data/scenarios/psychic-battle's Transcantation case proves it.
   Monad.forM_ (if newTargets then fmap snd (copiedOriginal before) else Nothing) $ \mOriginalOf ->
     Monad.forM_ (filter (Maybe.isJust . onStackIn before) (Slots.objectRefObjects legal resolving controller source before subjectRef)) $
-      Common.retargetOne (\spellController -> Common.chooseNewTargetsFor (Maybe.isNothing mOriginalOf) source spellController spellController) source
+      Common.retargetOne (\spellController -> Common.chooseNewTargetsFor (Maybe.isNothing mOriginalOf) source spellController spellController) True source
 
 -- CR 113.6g: the object's own "can't be copied". A spell's is read off its
 -- projection as Event.counterOne reads "can't be countered", so a copy effect's
@@ -1072,7 +1072,8 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
               -- LENGTH is how both of the latter two say "a copy isn't created".
               -- Each map is paired with whether a player chose its targets
               -- (BecameTarget.chosen): rule 707.10c's controller does, and rule
-              -- 707.10e's only between targets a replacement multiplied.
+              -- 707.10e's between targets a replacement multiplied or where the
+              -- effect's own choice named the target (Common.copyStatedTargets).
               planned <- each
                 (Monad.void (filter (\_ -> not (cantBeCopied original obj kind gs)) [1 .. copies]))
                 $ \() -> case targets of
@@ -1145,18 +1146,30 @@ chooseNewTargets :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId 
 chooseNewTargets resolving source controller legal (ChooseNewTargets.MkChooseNewTargets ref chooser) = do
   gs <- State.get
   Monad.forM_ (Slots.playerRefPlayers legal resolving source controller gs chooser) $ \who ->
-    Common.retargetEach (Common.chooseNewTargetsFor False source who) legal resolving controller source ref
+    Common.retargetEach (Common.chooseNewTargetsFor False source who) True legal resolving controller source ref
 
 -- CR 115.7a / 115.7b, the same walk with the stricter re-aim. `onto` is read
 -- once, against the resolving effect's own bindings, as the players or the
 -- objects it names.
+--
+-- A player picks the new target unless it is drawn at random (Grip of
+-- Chaos) or `onto` names it (Spellskite's "to Spellskite", Captured by the
+-- Consulate's "to enchanted creature", Ricochet's "to the player with the
+-- lowest result"), rather than describing a kind to pick from, a Filter
+-- sweep (Meddle's "another creature"), however many it admits: one legal
+-- option is still picked, as a lone legal target is chosen when casting
+-- (docs/decisions/which-targets-trigger-psychic-battle.md).
 changeTargets :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChangeTargets.ChangeTargets -> Game.Type.Game ()
 changeTargets resolving source controller legal (ChangeTargets.MkChangeTargets ref count onto selection) = do
   gs <- State.get
   let named = flip fmap onto $ \recipients -> case recipients of
         RecipientRef.Players who -> any (\x -> elem x (Slots.playerRefPlayers legal resolving source controller gs who)) . Recipient.playerOf
         RecipientRef.Permanents objects -> any (\x -> elem x (Slots.objectRefObjects legal resolving controller source gs objects)) . Recipient.objectOf
-  Common.retargetEach (Common.changeTargetsFor count named selection source controller) legal resolving controller source ref
+      describes recipients = case recipients of
+        RecipientRef.Permanents (ObjectRef.EachMatching _) -> True
+        _ -> False
+      picked = selection == CardSelection.ByChoice && all describes onto
+  Common.retargetEach (Common.changeTargetsFor count named selection source controller) picked legal resolving controller source ref
 
 -- CR 107.3a: each named object still on the stack takes its new X; one that
 -- left keeps no X to change. A stated quantity is read once, as the

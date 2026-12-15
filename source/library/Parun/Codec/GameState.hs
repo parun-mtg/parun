@@ -233,6 +233,7 @@ codec resolve = Fields.object $ do
   announcedTops <- Fields.defaulted "announcedTops" Nothing (Common.maybe (Common.naturalMap PlayerId.codec ObjectId.codec)) (Scratch.announcedTops . GameState.scratch)
   actionTops <- Fields.defaulted "actionTops" Nothing (Common.maybe (Common.naturalMap PlayerId.codec ObjectId.codec)) (Scratch.actionTops . GameState.scratch)
   loopPicks <- Fields.defaulted "loopPicks" Nothing (Common.maybe (Common.seq (Common.tuple PlayerId.codec (Common.set ObjectId.codec)))) (Scratch.loopPicks . GameState.scratch)
+  choosingLoops <- Fields.defaulted "choosingLoops" Set.empty (Common.set SlotName.codec) (Scratch.choosingLoops . GameState.scratch)
   repeatPicks <- Fields.defaulted "repeatPicks" Nothing (Common.maybe RepeatPicks.codec) (Bookkeeping.repeatPicks . GameState.bookkeeping)
   revealedTops <- Fields.defaulted "revealedTops" Map.empty (Common.naturalMap PlayerId.codec ObjectId.codec) GameState.revealedTops
   departedThisTurn <- Fields.defaulted "departedThisTurn" Set.empty (Common.set PlayerId.codec) GameState.departedThisTurn
@@ -323,6 +324,7 @@ codec resolve = Fields.object $ do
               Scratch.announcedTops = announcedTops,
               Scratch.actionTops = actionTops,
               Scratch.loopPicks = loopPicks,
+              Scratch.choosingLoops = choosingLoops,
               Scratch.throwing = throwing,
               Scratch.rethrowRequested = rethrowRequested,
               Scratch.rerolling = rerolling,

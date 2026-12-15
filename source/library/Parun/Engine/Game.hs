@@ -624,6 +624,7 @@ blankScratch =
       Scratch.announcedTops = Nothing,
       Scratch.actionTops = Nothing,
       Scratch.loopPicks = Nothing,
+      Scratch.choosingLoops = Set.empty,
       Scratch.throwing = Nothing,
       Scratch.rethrowRequested = False,
       Scratch.rerolling = Set.empty,

@@ -257,6 +257,7 @@ withoutAnnouncement before entry between closed =
         announcedTops <- one (Scratch.announcedTops . GameState.scratch)
         actionTops <- one (Scratch.actionTops . GameState.scratch)
         loopPicks <- one (Scratch.loopPicks . GameState.scratch)
+        choosingLoops <- one (Scratch.choosingLoops . GameState.scratch)
         repeatPicks <- one (Bookkeeping.repeatPicks . GameState.bookkeeping)
         revealedTops <- mapOf GameState.revealedTops
         departedThisTurn <- setOf GameState.departedThisTurn
@@ -405,6 +406,7 @@ withoutAnnouncement before entry between closed =
                     Scratch.announcedTops = announcedTops,
                     Scratch.actionTops = actionTops,
                     Scratch.loopPicks = loopPicks,
+                    Scratch.choosingLoops = choosingLoops,
                     Scratch.throwing = throwing,
                     Scratch.rethrowRequested = rethrowRequested,
                     Scratch.rerolling = rerolling,
