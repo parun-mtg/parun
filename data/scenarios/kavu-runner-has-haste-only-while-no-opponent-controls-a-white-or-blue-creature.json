@@ -7,16 +7,6 @@
           {
             "card": "Kavu Runner",
             "label": "kr"
-          },
-          {
-            "card": "Mountain",
-            "label": "m1",
-            "ready": true
-          },
-          {
-            "card": "Mountain",
-            "label": "m2",
-            "ready": true
           }
         ],
         "hand": [
@@ -43,6 +33,7 @@
             "card": "Island"
           }
         ],
+        "manaPool": "RR",
         "name": "alice"
       },
       {
@@ -94,9 +85,6 @@
     {
       "do": {
         "Cast": {
-          "mana": [
-            "$m1"
-          ],
           "object": "$shock1",
           "targets": [
             "$lions"
@@ -136,9 +124,6 @@
     {
       "do": {
         "Cast": {
-          "mana": [
-            "$m2"
-          ],
           "object": "$shock2",
           "targets": [
             "$merfolk"
