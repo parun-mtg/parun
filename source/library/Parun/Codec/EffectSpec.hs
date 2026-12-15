@@ -57,6 +57,7 @@ import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
+import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
@@ -3015,14 +3016,21 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
           /= toJson (Effect.Untap (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       )
       "Heal and Untap of the same slot encode differently"
-  -- CR 115.7d: Redirect's "you may choose new targets for target spell".
-  Spec.it s "ChooseNewTargets" $
+  -- CR 115.7d: Redirect's "you may choose new targets for target spell", and
+  -- a chooser a reference names.
+  Spec.it s "ChooseNewTargets round-trips with and without a chooser" $ do
     Common.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.ChooseNewTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))))
-      " {\"type\":\"ChooseNewTargets\",\"value\":{\"type\":\"InSlot\",\"value\":\"spell\"}} "
+      (Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) (PlayerRef.Relative PlayerRelation.You)))
+      " {\"type\":\"ChooseNewTargets\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"spell\"}}} "
+    Common.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "winner")))))
+      " {\"type\":\"ChooseNewTargets\",\"value\":{\"chooser\":{\"type\":\"InSlot\",\"value\":\"winner\"},\"objects\":{\"type\":\"InSlot\",\"value\":\"spell\"}}} "
   -- CR 115.7a / 115.7b: Deflection's "change the target of target spell",
   -- Mizzium Meddler's "change a target ... to this creature", and Ricochet's
   -- "to the player with the lowest result".

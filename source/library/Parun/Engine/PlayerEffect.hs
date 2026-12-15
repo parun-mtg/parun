@@ -245,7 +245,7 @@ leaders :: Maybe ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> Maybe PlayerId.
 leaders source reach perspective gs leading =
   let grants = Projection.controlGrants gs
       chosen = Maybe.fromMaybe Map.empty (source >>= \oid -> Game.currentChoice Chosen.NumberBy oid gs)
-      compare' compared = Players.superlative (\oid -> Projection.controllerOfGiven grants oid gs) chosen compared gs leading
+      compare' compared = Players.superlative (\oid -> Projection.controllerOfGiven grants oid gs) (\oid -> Just (Projection.viewOfObject oid gs)) chosen compared gs leading
    in fmap compare' (Players.relatedAmong (Players.table reach gs) perspective gs (Superlative.among leading))
 
 -- The same scope as a SET rather than as a membership test -- CR 400.1's
@@ -3013,6 +3013,7 @@ zoneOwners pid ref gs =
           Players.slotObjects = const Nothing,
           Players.controllerOf = \x -> Projection.controllerOf x gs,
           Players.ownerOf = fmap Object.owner . (\x -> Game.lookupObject x gs),
+          Players.viewOf = \x -> Just (Projection.viewOfObject x gs),
           Players.acquisitionOf = \x -> Game.acquisitionOf x gs,
           Players.roster = Game.stillPlaying gs,
           Players.reaches = const True,

@@ -29,6 +29,7 @@ codec = Fields.object $ do
   frequency <- Fields.defaulted "frequency" (BecomesTargetedTrigger.frequency BecomesTargetedTrigger.defaultValue) TriggerFrequency.codec BecomesTargetedTrigger.frequency
   sourceKeyword <- Fields.defaulted "sourceKeyword" Nothing (Common.maybe KeywordFamily.codec) BecomesTargetedTrigger.sourceKeyword
   sourceFilter <- Fields.defaulted "sourceFilter" Nothing (Common.maybe (Filter.codec Keyword.codec)) BecomesTargetedTrigger.sourceFilter
+  exceptChangedBy <- Fields.defaulted "exceptChangedBy" Nothing (Common.maybe (Filter.codec Keyword.codec)) BecomesTargetedTrigger.exceptChangedBy
   pure
     BecomesTargetedTrigger.MkBecomesTargetedTrigger
       { BecomesTargetedTrigger.subject = subject,
@@ -38,5 +39,6 @@ codec = Fields.object $ do
         BecomesTargetedTrigger.zones = zones,
         BecomesTargetedTrigger.frequency = frequency,
         BecomesTargetedTrigger.sourceKeyword = sourceKeyword,
-        BecomesTargetedTrigger.sourceFilter = sourceFilter
+        BecomesTargetedTrigger.sourceFilter = sourceFilter,
+        BecomesTargetedTrigger.exceptChangedBy = exceptChangedBy
       }

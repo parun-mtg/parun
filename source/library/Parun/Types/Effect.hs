@@ -26,6 +26,7 @@ import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
+import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
@@ -1003,9 +1004,9 @@ data Effect card ability
   | -- | CR 701.69a: remove all marked damage from the permanents the ObjectRef
     -- names.
     Heal ObjectRef.ObjectRef
-  | -- | CR 115.7d: the resolving controller may choose new targets for each
-    -- spell or ability on the stack the ObjectRef names (Redirect).
-    ChooseNewTargets ObjectRef.ObjectRef
+  | -- | CR 115.7d: a player may choose new targets for each spell or ability
+    -- on the stack the payload names (Redirect, Psychic Battle).
+    ChooseNewTargets ChooseNewTargets.ChooseNewTargets
   | -- | CR 115.7a / 115.7b: the resolving controller changes the targets of
     -- each spell or ability on the stack the payload names (Deflection, Mizzium
     -- Meddler).

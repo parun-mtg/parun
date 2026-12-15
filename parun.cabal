@@ -492,6 +492,7 @@ library
     Parun.Codec.ChooseGroupSpec
     Parun.Codec.ChooseInstead
     Parun.Codec.ChooseInsteadSpec
+    Parun.Codec.ChooseNewTargets
     Parun.Codec.ChooseNumber
     Parun.Codec.ChooseNumberSpec
     Parun.Codec.ChoosePawprints
@@ -2931,6 +2932,7 @@ library
     Parun.Types.ChooseDamageSource
     Parun.Types.ChooseGroup
     Parun.Types.ChooseInstead
+    Parun.Types.ChooseNewTargets
     Parun.Types.ChooseNumber
     Parun.Types.ChoosePawprints
     Parun.Types.ChoosePermanents

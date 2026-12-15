@@ -833,9 +833,6 @@ counted context n comparison k = case Count.scope n of
               Monad.guard (k == 0 && elem comparison [Comparison.Exactly, Comparison.AtMost])
               one <- Filter.describe Filter.Singular Target.permanent p
               [Text.pack "you don't control " <> Prose.article one <> Text.pack " " <> one]
-        let noOpponent = do
-              Monad.guard (k == 0 && elem comparison [Comparison.Exactly, Comparison.AtMost])
-              Filter.describe Filter.Singular Target.permanent p
         case controllers of
           -- Free for none: "you don't control a Glimmer creature" (Glimmer
           -- Seeker).
@@ -847,8 +844,12 @@ counted context n comparison k = case Count.scope n of
             (Monad.guard ((comparison == Comparison.AtLeast) && (k == 1)) *> [Text.pack "an opponent controls " <> some])
               <> [Text.pack "your opponents control " <> some]
               -- Free for none: "no opponent controls a white or blue creature"
-              -- (Skittish Kavu).
-              <> ((\one -> Text.pack "no opponent controls " <> Prose.article one <> Text.pack " " <> one) <$> noOpponent)
+              -- (Kavu Runner).
+              <> ( do
+                     Monad.guard (k == 0 && elem comparison [Comparison.Exactly, Comparison.AtMost])
+                     one <- Filter.describe Filter.Singular Target.permanent p
+                     [Text.pack "no opponent controls " <> Prose.article one <> Text.pack " " <> one]
+                 )
           [Filter.Type.HeldByBound Holder.Controller s] | Just word <- Map.lookup s (Target.bound context) -> [word <> Text.pack " controls " <> some]
           -- Free: "there are no Zombies on the battlefield" (Sarcomancy) or
           -- "no creatures are on the battlefield" (Pestilence, Sixth Edition),

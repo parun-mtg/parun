@@ -22,11 +22,13 @@ codec = Fields.object $ do
   kind <- Fields.required "kind" StackObjectKind.codec BecameTarget.kind
   controller <- Fields.required "controller" PlayerId.codec BecameTarget.controller
   keyword <- Fields.defaulted "keyword" Nothing (Common.maybe KeywordFamily.codec) BecameTarget.keyword
+  changedBy <- Fields.defaulted "changedBy" Nothing (Common.maybe ObjectId.codec) BecameTarget.changedBy
   pure
     BecameTarget.MkBecameTarget
       { BecameTarget.targeted = targeted,
         BecameTarget.source = source,
         BecameTarget.kind = kind,
         BecameTarget.controller = controller,
-        BecameTarget.keyword = keyword
+        BecameTarget.keyword = keyword,
+        BecameTarget.changedBy = changedBy
       }

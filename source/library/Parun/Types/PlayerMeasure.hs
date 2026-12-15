@@ -2,6 +2,7 @@
 
 module Parun.Types.PlayerMeasure where
 
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 
 -- | A number every player has, for Parun.Types.Superlative to compare across
@@ -17,4 +18,6 @@ data PlayerMeasure
     CardsInHand
   | -- | CR 608.2d: the number the player last chose for the source (Object.chosenNumberBy), a player who chose none not compared (Menacing Ogre).
     ChosenNumber
+  | -- | CR 401.2: the Measure of the top card of the player's library, a player with an empty library not compared (Psychic Battle).
+    TopCardOfLibrary Measure.Measure
   deriving (Eq, Ord, Show)

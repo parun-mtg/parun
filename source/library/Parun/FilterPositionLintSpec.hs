@@ -831,14 +831,16 @@ yoursCounts card =
 -- weight (Parun.Engine.Target.weighing reads it under no perspective), one
 -- reading the permanents a player controls or the number they chose for the
 -- source (no Context carries either) or the cards in their hand (a Quantity
--- reads those, as Ensnaring Bridge's does), or
--- the traversal and the codec disagreeing about how many the card holds.
+-- reads those, as Ensnaring Bridge's does), one reading the top card of a
+-- library (no Context carries it), or the traversal and the codec disagreeing
+-- about how many the card holds.
 yoursOffends :: CardSpec.Surveyed -> Bool
 yoursOffends card =
   let (framed, elsewhere) = yoursCounts card
       encoded = CardSpec.surveyedEncoding card
       unread = fmap (Codec.encode Operand.Codec.codec . Operand.Yours) [PlayerMeasure.PermanentsControlled, PlayerMeasure.CardsInHand, PlayerMeasure.ChosenNumber]
-   in elsewhere /= 0 || any (\x -> occurrences x encoded /= 0) unread || sum (fmap (jsonAtoms yoursTag) (slotWeights encoded)) /= 0 || framed + elsewhere /= jsonAtoms yoursTag encoded
+      topCard = sum (fmap (filterAtoms (Text.pack "TopCardOfLibrary") . snd) (CardSpec.surveyedFilters card))
+   in elsewhere /= 0 || any (\x -> occurrences x encoded /= 0) unread || topCard /= 0 || sum (fmap (jsonAtoms yoursTag) (slotWeights encoded)) /= 0 || framed + elsewhere /= jsonAtoms yoursTag encoded
 
 -- Every encoded target slot's total weight (Parun.Types.TotalCap.weight).
 slotWeights :: Value.Value -> [Value.Value]
@@ -2872,6 +2874,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "each author's atoms are framed where the resolution overlays the chosen names"
       hasChosenNameCounts
       [ ("Ancient Vendetta", 1), -- its own search
+        ("Desperate Research", 1), -- its move of the revealed cards with the name
         ("Dementia Sliver", 1), -- its granted ability's condition
         ("Tunnel Vision", 5), -- its reveal, its two counts and its two moves
         ("Brain Pry", 1), -- its discard's ObjectRef
@@ -3056,6 +3059,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Quash", 1), -- its search's filter, against its countered target
         ("Minamo's Meddling", 1), -- its hand sweep's filter, Spliced against its countered target
         ("Infernal Tutor", 1), -- its search's filter, against its revealed card
+        ("Lobotomy", 1), -- its search's filter, against its chosen card
         ("Extirpate", 1), -- its search's filter, against its graveyard target
         ("Dichotomancy", 1), -- its search's filter, against its loop's member
         ("Mimeofacture", 1), -- its search's filter, against its target
@@ -3131,6 +3135,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Twinning Glass", 1), -- its cast offer's restriction, Name at AnySpellCastThisTurn
         ("Mana Maze", 1), -- its static cast prohibition's filter, Color at LatestSpellCastThisTurn
         ("Empty-Shrine Kannushi", 1), -- its static protection grant's quality, Color at AnyPermanent
+        ("Pledge of Loyalty", 1), -- its static protection grant's quality, Color at AnyPermanent
         ("Sasaya, Orochi Ascendant", 1) -- its flipped face's triggered AddMana count, against the tapped land
       ]
     -- The triggered ability admits it alone: the same AddMana as an activated
@@ -3338,6 +3343,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Kitsune, Dragon's Daughter", 2), -- both target slots, Run Away Together's shape
         ("Trial of Agony", 1), -- its second target slot, Sorrow's Path's shape
         ("Incriminate", 1), -- its second target slot, Trial of Agony's shape
+        ("Barrin's Spite", 1), -- its second target slot, Incriminate's shape
         ("Fear, Fire, Foes!", 1), -- its damage's object, relative to the target's controller
         ("Legions to Ashes", 1), -- its exile's object, relative to the target's controller
         ("The Fall of Kroog", 1), -- its land target slot, Cloak and Dagger, Entwined's shape
@@ -3969,6 +3975,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "each author's atoms are framed"
       hostOfSourceCounts
       [ ("Clout of the Dominus", 2), -- Edge of the Divinity's wording
+        ("Essence Leak", 1), -- its one CR 604.2 clause
         ("Helm of the Ghastlord", 2), -- Edge of the Divinity's wording
         ("Ray of Frost", 3), -- a CR 604.2 clause, a CR 603.4 clause and an Effect.Tap's ObjectRef
         ("Scourge of the Nobilis", 2), -- two CR 604.2 clauses, one per colour of its host
@@ -4197,6 +4204,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Earnest Fellowship's quality printed as a keyword is an offence" (evaluatedCounts (CardSpec.survey (printedFellowship fellowship))) (0, 1)
     -- The atom buried in an admitted grant's group is an offence: the bake
     -- matches the group with no evaluated object.
+    Spec.assertBool s (evaluatedOffends (CardSpec.survey (groupedFellowship fellowship (Filter.Type.Shares Trait.Color Anchor.Evaluated)))) "the quality buried in a granted group is an offence"
     Spec.assertEqWith s "an atom in a granted group is an offence" (evaluatedCounts (CardSpec.survey (groupedFellowship fellowship (Filter.Type.IsAttachedTo Anchor.Evaluated)))) (0, 1)
     -- The rejected side: the same atom planted in a target slot.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -6418,6 +6426,13 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just chosen))) Seq.empty
             }
     Spec.assertEqWith s "and so is one comparing against the number you chose" (yoursOffends (CardSpec.survey chosenTargeted)) True
+    let topCard = Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.AtLeast (Operand.Yours (PlayerMeasure.TopCardOfLibrary Measure.ManaValue)))
+        topCardTargeted =
+          (S.combinedFace hope)
+            { Face.spell =
+                Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just topCard))) Seq.empty
+            }
+    Spec.assertEqWith s "and so is one comparing against the top card of your library" (yoursOffends (CardSpec.survey topCardTargeted)) True
     let lifeTotal = Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.AtLeast (Operand.Yours PlayerMeasure.LifeTotal))
         weight = Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) lifeTotal Aggregation.Members)
         weighed =

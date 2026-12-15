@@ -1,0 +1,119 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Psychic Battle",
+      "oracleText": "Whenever a player chooses one or more targets, each player reveals the top card of their library. The player who reveals the card with the greatest mana value may change the target or targets. If two or more cards are tied for greatest, the target or targets remain unchanged. Changing targets this way doesn't trigger abilities of permanents named Psychic Battle.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "BecomesTargeted",
+            "value": {
+              "batching": "OneOrMore",
+              "exceptChangedBy": {
+                "type": "HasName",
+                "value": "Psychic Battle"
+              },
+              "subject": {
+                "type": "PlayerOrPermanent",
+                "value": {
+                  "permanent": {
+                    "type": "Matching",
+                    "value": {
+                      "type": "And",
+                      "value": []
+                    }
+                  },
+                  "player": "AnyPlayer"
+                }
+              },
+              "zones": [
+                "Library",
+                "Hand",
+                "Graveyard",
+                "Battlefield",
+                "Stack",
+                "Exile",
+                "Command",
+                "Ante"
+              ]
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Reveal",
+                        "value": {
+                          "ref": {
+                            "type": "TopOfLibrary",
+                            "value": {
+                              "count": {
+                                "type": "Literal",
+                                "value": 1
+                              },
+                              "player": {
+                                "type": "Relative",
+                                "value": "AnyPlayer"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "ChooseNewTargets",
+                        "value": {
+                          "chooser": {
+                            "type": "Superlative",
+                            "value": {
+                              "comparison": "GreaterThan",
+                              "measure": {
+                                "type": "TopCardOfLibrary",
+                                "value": "ManaValue"
+                              }
+                            }
+                          },
+                          "objects": {
+                            "type": "InSlot",
+                            "value": "thatTargetingObject"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}
