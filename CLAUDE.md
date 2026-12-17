@@ -73,7 +73,9 @@ to agents as written. What it doesn't say:
   hotspot from the profile reveals the next.
 
 - CI's `build` job uploads each run's per-case timings as the
-  `test-results-<sha>-<attempt>` artifact: list a run's with `gh api
+  `test-results-<sha>-<attempt>` artifact, and the nightly and release
+  builds' test steps upload `test-results-<OS>-<arch>-<sha>-<attempt>`, one
+  per platform: list a run's with `gh api
   repos/parun-mtg/parun/actions/runs/<id>/artifacts`, and `jq '.cases |
   sort_by(-.nanoseconds) | .[:20]' test-results.json` lists the 20 slowest.
 

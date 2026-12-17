@@ -81,8 +81,16 @@ jobs:
       - run: cabal build all
       # The WebQuestion corpus cases, about 6s on CI's Linux, overrun 30s here;
       # CI's 30s stays the time budget, this one only catches hangs.
-      - if: inputs.test
-        run: cabal run parun -- test --timeout=2m
+      - id: test
+        if: inputs.test
+        run: cabal run parun -- test --timeout=2m --json=test-results.json
+      # A failing run's report is the one most worth reading.
+      - if: always() && steps.test.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: test-results.json
+          if-no-files-found: warn
       - run: mkdir artifact
       - run: cp "$(cabal list-bin -v0 parun)" artifact
         shell: bash
@@ -135,8 +143,16 @@ jobs:
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-int_native-${{ env.GHC }}-
       - run: cabal configure --enable-optimization --flags=pedantic --jobs --semaphore
       - run: cabal build all
-      - if: inputs.test
-        run: cabal run parun -- test --timeout=30s
+      - id: test
+        if: inputs.test
+        run: cabal run parun -- test --timeout=30s --json=test-results.json
+      # A failing run's report is the one most worth reading.
+      - if: always() && steps.test.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: test-results.json
+          if-no-files-found: warn
       - run: mkdir artifact
       - run: cp "$(cabal list-bin -v0 parun)" artifact
       - run: "! grep --quiet __gmp artifact/parun.exe"
@@ -183,8 +199,16 @@ jobs:
       # parallelizes as much.
       - run: $STATIC cabal configure --enable-executable-static --enable-optimization --flags=pedantic --ghc-options=-j
       - run: $STATIC cabal build all
-      - if: inputs.test
-        run: $STATIC cabal run parun -- test --timeout=30s
+      - id: test
+        if: inputs.test
+        run: $STATIC cabal run parun -- test --timeout=30s --json=test-results.json
+      # A failing run's report is the one most worth reading.
+      - if: always() && steps.test.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: test-results.json
+          if-no-files-found: warn
       - run: mkdir artifact
       - run: cp "$($STATIC cabal list-bin -v0 parun)" artifact
       # ldd exits nonzero on a binary that loads no shared library.
