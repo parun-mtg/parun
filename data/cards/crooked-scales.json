@@ -1,0 +1,168 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              }
+            ],
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 4
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Repeat",
+                        "value": {
+                          "again": {
+                            "type": "AskPlayer",
+                            "value": {
+                              "type": "Relative",
+                              "value": "You"
+                            }
+                          },
+                          "body": [
+                            {
+                              "type": "FlipCoin",
+                              "value": {
+                                "misses": "lost",
+                                "slot": "won"
+                              }
+                            },
+                            {
+                              "type": "ForEachNumber",
+                              "value": {
+                                "body": [
+                                  {
+                                    "type": "Destroy",
+                                    "value": {
+                                      "ref": {
+                                        "type": "InSlot",
+                                        "value": "opponent"
+                                      },
+                                      "regenerability": "Regenerable"
+                                    }
+                                  }
+                                ],
+                                "slot": "flip",
+                                "upTo": {
+                                  "type": "InSlot",
+                                  "value": "won"
+                                }
+                              }
+                            }
+                          ],
+                          "gate": {
+                            "type": "Compares",
+                            "value": {
+                              "comparison": "AtLeast",
+                              "measured": {
+                                "type": "InSlot",
+                                "value": "lost"
+                              },
+                              "threshold": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          },
+                          "payGate": {
+                            "branch": "IfPaid",
+                            "cost": {
+                              "mana": [
+                                {
+                                  "type": "Generic",
+                                  "value": 3
+                                }
+                              ]
+                            },
+                            "payer": {
+                              "type": "Relative",
+                              "value": "You"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "ForEachNumber",
+                        "value": {
+                          "body": [
+                            {
+                              "type": "Destroy",
+                              "value": {
+                                "ref": {
+                                  "type": "InSlot",
+                                  "value": "mine"
+                                },
+                                "regenerability": "Regenerable"
+                              }
+                            }
+                          ],
+                          "slot": "flip",
+                          "upTo": {
+                            "type": "InSlot",
+                            "value": "lost"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "mine": {
+                    "filter": {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    },
+                    "pool": {
+                      "type": "Creatures"
+                    }
+                  },
+                  "opponent": {
+                    "filter": {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "Opponent"
+                      }
+                    },
+                    "pool": {
+                      "type": "Creatures"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 4
+        }
+      ],
+      "name": "Crooked Scales",
+      "oracleText": "{4}, {T}: Flip a coin. If you win the flip, destroy target creature an opponent controls. If you lose the flip, destroy target creature you control unless you pay {3} and repeat this process.",
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

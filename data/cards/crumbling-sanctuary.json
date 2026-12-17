@@ -1,0 +1,59 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 5
+        }
+      ],
+      "name": "Crumbling Sanctuary",
+      "oracleText": "If damage would be dealt to a player, that player exiles that many cards from the top of their library instead.",
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "DamageR",
+            "value": {
+              "matching": {
+                "whoRecipient": {
+                  "type": "AnyPlayer"
+                }
+              },
+              "rewrite": {
+                "type": "RunEffects",
+                "value": {
+                  "effects": [
+                    {
+                      "type": "MoveToZone",
+                      "value": {
+                        "ref": {
+                          "type": "TopOfLibrary",
+                          "value": {
+                            "count": {
+                              "type": "InSlot",
+                              "value": "thatMuch"
+                            },
+                            "player": {
+                              "type": "InSlot",
+                              "value": "thatPlayer"
+                            }
+                          }
+                        },
+                        "zone": "Exile"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}
