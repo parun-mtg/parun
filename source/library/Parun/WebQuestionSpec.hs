@@ -6,8 +6,10 @@
 -- page, and the reply its taps build, from requests the engine makes.
 module Parun.WebQuestionSpec where
 
+import qualified Control.Concurrent.MVar as MVar
 import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
+import qualified Control.Monad.IO.Class as MonadIO
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.ByteString as ByteString
 import qualified Data.Containers.ListUtils as ListUtils
@@ -59,6 +61,7 @@ import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Scenario.Load as Load
+import qualified Parun.Scenario.Prompt as Scenario.Prompt
 import qualified Parun.Scenario.PromptOffer as PromptOffer
 import qualified Parun.Slug as Slug
 import qualified Parun.Spec as Spec
@@ -132,6 +135,7 @@ import qualified Parun.Types.PlayerView as PlayerView.Type
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.PromptKind as PromptKind
 import qualified Parun.Types.Question as Question
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
@@ -1846,17 +1850,20 @@ asking kind offer = (requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAc
 
 -- | Every kind of question the scenario corpus answers has a form of its own,
 -- none falling back to a reply typed as JSON or labelling an option in JSON,
--- but Concede, which the hotseat answers itself: each kind's shortest
--- scenario, as a rule the cheapest to replay, replayed to the stops about its
--- first answer to the kind (a stop counts entries, not prompts, so a few
--- either side).
+-- but Concede, which the hotseat answers itself: one case per kind
+-- (PromptKind), replaying the kind's shortest scenario, as a rule the
+-- cheapest, to the stops about its first answer to the kind (a stop counts
+-- entries, not prompts, so a few either side); a kind no scenario answers
+-- passes. One more case holds every kind the scenarios answer to the list, so
+-- none escapes its case. The corpus scan runs once per process, shared by
+-- every case here.
 --
--- The first case never enumerates the card pool (CR 108.1's reference, which
--- CR 612.7's names and a random card read): a scenario that would gives way
--- to its kind's next shortest, and a kind all of whose scenarios would is
--- left to the second case, which replays it over the pool of the cards it
--- names ('namedPool'), so neither case's budget pays the whole pool's parse.
-corpusSpec :: (Stack.HasCallStack, Monad n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
+-- The per-kind cases never enumerate the card pool (CR 108.1's reference,
+-- which CR 612.7's names and a random card read): a scenario that would gives
+-- way to its kind's next shortest, and a kind all of whose scenarios would is
+-- left to the last case, which replays it over the pool of the cards it names
+-- ('namedPool'), so no case's budget pays the whole pool's parse.
+corpusSpec :: (Stack.HasCallStack, MonadIO.MonadIO n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
 corpusSpec dataRoot s registry = Spec.describe s "WebQuestion" $ do
   let root = Load.rootIn dataRoot
       pooled = InvalidCorpus.MkInvalidCorpus root ["this case enumerates no pool"]
@@ -1868,14 +1875,20 @@ corpusSpec dataRoot s registry = Spec.describe s "WebQuestion" $ do
         path : rest -> do
           stops <- stopsAbout unpooled kind path
           if enumerates stops then firstOf kind rest else pure (Just (path, stops))
-  Spec.it s "every kind of question the scenarios answer has a form" $ do
-    byLength <- scenariosByKind root
-    results <- Monad.forM (Map.toList byLength) $ \(kind, paths) -> fmap ((,) kind) (firstOf kind paths)
-    let unanswered = fmap fst (filter (Maybe.isNothing . snd) results)
-    Spec.assertBool s (all (\kind -> elem kind poolOnlyKinds) unanswered) ("only poolOnlyKinds lack a scenario that enumerates no pool: " <> show unanswered)
-    Spec.assertEqWith s "typed" (ListUtils.nubOrd (concatMap (uncurry formless) (Maybe.mapMaybe snd results))) []
+  scan <- MonadIO.liftIO (once (scenariosByKind root))
+  Spec.describe s "every kind of question the scenarios answer has a form" . Monad.forM_ [minBound .. maxBound] $ \promptKind -> do
+    let kind = Scenario.Prompt.nameOf promptKind
+    Spec.it s (Text.unpack kind) $ do
+      byLength <- scan
+      found <- firstOf kind (Map.findWithDefault [] kind byLength)
+      case found of
+        Nothing -> Spec.assertBool s (Map.notMember kind byLength || elem kind poolOnlyKinds) "only poolOnlyKinds lack a scenario that enumerates no pool"
+        Just (path, stops) -> Spec.assertEqWith s "typed" (ListUtils.nubOrd (formless path stops)) []
+  Spec.it s "every kind of question the scenarios answer is a PromptKind" $ do
+    byLength <- scan
+    Spec.assertEqWith s "unlisted" (Map.keys (foldr (Map.delete . Scenario.Prompt.nameOf) byLength [minBound .. maxBound :: PromptKind.PromptKind])) []
   Spec.it s "every kind of question only a pool-reading scenario answers has a form" $ do
-    byLength <- scenariosByKind root
+    byLength <- scan
     found <- Monad.forM poolOnlyKinds $ \kind -> case Map.findWithDefault [] kind byLength of
       [] -> pure [(kind, "", Text.pack "no scenario answers it")]
       path : _ -> do
@@ -1909,6 +1922,15 @@ namedPool cardRoot registry path = do
   loaded <- traverse (\file -> (,) file . Registry.parseCard <$> ByteString.readFile file) files
   let small = Registry.registryOver cardRoot loaded
   pure registry {Registry.cards = Registry.cards small, Registry.characteristics = Registry.characteristics small}
+
+-- | The action, running the given one on its first run and answering every
+-- run after with that run's result.
+once :: IO a -> IO (IO a)
+once action = do
+  cell <- MVar.newMVar Nothing
+  pure . MVar.modifyMVar cell $ \cached -> case cached of
+    Just a -> pure (cached, a)
+    Nothing -> (\a -> (Just a, a)) <$> action
 
 -- | The scenarios answering each kind of question, shortest first.
 scenariosByKind :: FilePath -> IO (Map.Map Text.Text [FilePath])

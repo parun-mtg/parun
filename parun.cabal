@@ -3651,6 +3651,7 @@ library
     Parun.Types.Prohibition
     Parun.Types.ProjectedCharacteristics
     Parun.Types.Prompt
+    Parun.Types.PromptKind
     Parun.Types.ProposedEvent
     Parun.Types.Protection
     Parun.Types.Prototype
