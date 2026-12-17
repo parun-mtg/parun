@@ -1,0 +1,184 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "hand": [
+          {
+            "card": "Land Grant",
+            "label": "l"
+          }
+        ],
+        "library": [
+          {
+            "card": "Mountain",
+            "label": "mo"
+          },
+          {
+            "card": "Forest",
+            "label": "fo"
+          },
+          {
+            "card": "Island",
+            "label": "x0"
+          },
+          {
+            "card": "Island",
+            "label": "x1"
+          },
+          {
+            "card": "Island",
+            "label": "x2"
+          },
+          {
+            "card": "Island",
+            "label": "x3"
+          },
+          {
+            "card": "Island",
+            "label": "x4"
+          },
+          {
+            "card": "Island",
+            "label": "x5"
+          },
+          {
+            "card": "Island",
+            "label": "x6"
+          },
+          {
+            "card": "Island",
+            "label": "x7"
+          },
+          {
+            "card": "Island",
+            "label": "x8"
+          },
+          {
+            "card": "Island",
+            "label": "x9"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.9: with no land cards in hand, Land Grant may be cast by revealing the hand, and searches for a Forest",
+  "note": "The only hand card is Land Grant and nothing is tapped; the Forest comes from deep in the library, past a Mountain.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$l"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "$fo"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "$mo",
+            "$x0",
+            "$x1",
+            "$x2",
+            "$x3",
+            "$x4",
+            "$x5",
+            "$x6",
+            "$x7",
+            "$x8",
+            "$x9"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Forest",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Mountain",
+          "count": 0,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

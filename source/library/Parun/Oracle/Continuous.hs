@@ -639,8 +639,23 @@ playerRule context a =
 -- without "all": "Creatures can't block." (Bedlam).
 ruled :: Target.Context -> Maybe Text.Text -> [TargetSlot.TargetSlot] -> Affected.Affected -> [Target.Reference]
 ruled context attached enchants a = do
+  let bare subject = maybe subject (\rest -> subject {Target.wording = rest}) (Text.stripPrefix (Text.pack "all ") (Target.wording subject))
+      -- Free: creatures of either of two colors, each named by its own
+      -- color: "White creatures and blue creatures can't block." (Magistrate's
+      -- Veto), beside the "and/or" the filter's own description reads.
+      split = case a of
+        Affected.Matching (Filter.Type.And [t@(Filter.Type.HasCardType _), Filter.Type.Or colors@(_ : _ : _)])
+          | all isColor colors -> do
+              parts <- traverse (\c -> affected context attached enchants (Affected.Matching (Filter.Type.And [t, c]))) colors
+              case parts of
+                first : _ -> [bare first {Target.wording = Prose.listing "and" (fmap (Target.wording . bare) parts), Target.mentions = concatMap Target.mentions parts}]
+                [] -> []
+        _ -> []
+      isColor c = case c of
+        Filter.Type.HasColor _ -> True
+        _ -> False
   subject <- affected context attached enchants a
-  [maybe subject (\rest -> subject {Target.wording = rest}) (Text.stripPrefix (Text.pack "all ") (Target.wording subject))]
+  bare subject : split
 
 -- | The objects a static ability affects, as its sentence's subject. The
 -- object its source is attached to is named by the given word: "enchanted"
