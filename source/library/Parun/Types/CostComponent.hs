@@ -19,6 +19,7 @@ import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.ExilePermanents as ExilePermanents
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Gift as Gift
+import qualified Parun.Types.LifeGainCost as LifeGainCost
 import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
@@ -264,9 +265,9 @@ data CostComponent keyword
     -- secretly made for the object the cost is on; unpayable by anyone else,
     -- or where no secret choice was made.
     RevealSecretChoice
-  | -- | CR 119.3 as a cost / Wall of Shards: an opponent the payer chooses gains
-    -- this much life; CR 119.7 makes it unpayable toward one who can't.
-    OpponentGainsLife Natural.Natural
+  | -- | CR 119.3 as a cost / Wall of Shards, Reverent Silence: players other
+    -- than the payer gain life; CR 119.7 makes it unpayable toward one who can't.
+    PlayersGainLife LifeGainCost.LifeGainCost
   | -- | CR 106.3 as a cost / Braid of Fire: the paying player adds one mana of
     -- this type, which CR 605.5a leaves off the mana-ability road.
     AddMana ManaType.ManaType

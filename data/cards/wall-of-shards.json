@@ -13,8 +13,12 @@
           "value": {
             "components": [
               {
-                "type": "OpponentGainsLife",
-                "value": 1
+                "type": "PlayersGainLife",
+                "value": {
+                  "amount": 1,
+                  "gainers": "Opponent",
+                  "quantifier": "AnyMember"
+                }
               }
             ],
             "mana": []

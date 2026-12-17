@@ -43,9 +43,11 @@ import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.ExilePermanents as ExilePermanents
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Gift as Gift
+import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.LifeGainCost as LifeGainCost
 import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
@@ -316,12 +318,25 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       CostComponent.FlipCoin
       " {\"type\":\"FlipCoin\"} "
   -- Wall of Shards' "An opponent gains 1 life".
-  Spec.it s "OpponentGainsLife" $
+  Spec.it s "PlayersGainLife" $
     Common.assertCodec
       s
       codec
-      (CostComponent.OpponentGainsLife 1)
-      " {\"type\":\"OpponentGainsLife\",\"value\":1} "
+      (CostComponent.PlayersGainLife (LifeGainCost.MkLifeGainCost 1 PlayerRelation.Opponent GroupQuantifier.AnyMember))
+      " {\"type\":\"PlayersGainLife\",\"value\":{\"amount\":1,\"gainers\":\"Opponent\",\"quantifier\":\"AnyMember\"}} "
+  -- Reverent Silence's "have each other player gain 6 life".
+  Spec.it s "PlayersGainLife for each other player" $
+    Common.assertCodec
+      s
+      codec
+      (CostComponent.PlayersGainLife (LifeGainCost.MkLifeGainCost 6 PlayerRelation.AnotherPlayer GroupQuantifier.EachMember))
+      " {\"type\":\"PlayersGainLife\",\"value\":{\"amount\":6,\"gainers\":\"AnotherPlayer\",\"quantifier\":\"EachMember\"}} "
+  -- Unprinted: each opponent gaining life as a cost, so refused.
+  Spec.it s "PlayersGainLife rejects each opponent" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"type\":\"PlayersGainLife\",\"value\":{\"amount\":1,\"gainers\":\"Opponent\",\"quantifier\":\"EachMember\"}}")))
+      "expected a decode failure"
   -- Braid of Fire's "Add {R}".
   Spec.it s "AddMana" $
     Common.assertCodec
