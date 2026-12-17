@@ -105,7 +105,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 115.2 / 702.11: Rebel Informer can't be the target of a white spell, and {3} puts a nontoken Rebel on the bottom of its owner's library",
+  "description": "CR 702.11d (the same restriction without the keyword): Rebel Informer can't be the target of a white spell, and {3} puts a nontoken Rebel on the bottom of its owner's library",
   "note": "The only difference between bob's refused Gods Willing (white) and his Shock on alice's Informer is the spell's colour; alice's ability tucks bob's other Rebel Informer.",
   "timeline": [
     {

@@ -84,7 +84,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 113.3d: Noxious Field gives the enchanted land an ability dealing 1 damage to each creature and each player, its own controller included",
+  "description": "CR 613.1f: Noxious Field gives the enchanted land an ability dealing 1 damage to each creature and each player, its own controller included",
   "note": "Alice taps the enchanted Mountain; both players go to 19 and both Grizzly Bears take 1.",
   "timeline": [
     {
