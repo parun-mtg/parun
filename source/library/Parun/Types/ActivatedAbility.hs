@@ -167,7 +167,7 @@ data ActivatedAbility card ability = MkActivatedAbility
     -- stack -- Gogo, Master of Mimicry's "This ability can't be copied".
     copyability :: Copyability.Copyability,
     -- | CR 115.10a / 602.2b: the player the activator chooses as the ability is
-    -- announced, before its targets, bound under the slot for them to read --
+    -- announced, before its X and targets, bound under the slot for them to read --
     -- Lodestone Bauble's "from a player's graveyard", not a target, so hexproof
     -- does not refuse it. Nothing for every other ability.
     chosenPlayer :: Maybe PlayerSlot.PlayerSlot

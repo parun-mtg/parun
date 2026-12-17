@@ -2679,11 +2679,16 @@ variableFloor cost =
 
 -- | CR 107.3c: the X an activated ability's own text defines
 -- (ActivatedAbility.definedX), read off its source as it reads, ceilingOf's
--- way; Nothing for an X its activator announces. `chosen` is the card CR
--- 601.2b's choice named (definingCandidates), read as Binding.definingCard.
-definedX :: Maybe ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility card ability -> GameState.GameState -> Maybe Natural.Type.Natural
-definedX chosen pid oid ability gs =
-  let named = maybe Map.empty (Map.singleton Binding.definingCard . Set.singleton . Recipient.ToObject) chosen
+-- way; Nothing for an X its activator announces. `player` is the player the
+-- ability chose before X (ActivatedAbility.chosenPlayer, Bargaining Table's
+-- ruling), read under its slot; `chosen` is the card CR 601.2b's choice named
+-- (definingCandidates), read as Binding.definingCard.
+definedX :: Maybe (SlotName.SlotName, PlayerId.PlayerId) -> Maybe ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility card ability -> GameState.GameState -> Maybe Natural.Type.Natural
+definedX player chosen pid oid ability gs =
+  let named =
+        Map.union
+          (maybe Map.empty (Map.singleton Binding.definingCard . Set.singleton . Recipient.ToObject) chosen)
+          (maybe Map.empty (\(slot, who) -> Map.singleton slot (Set.singleton (Recipient.ToPlayer who))) player)
    in fmap (xValueIn (Projection.framedBySlots gs named (xContext (ActivatedAbility.name ability) pid oid gs)) oid gs . DefinedX.quantity) (ActivatedAbility.definedX ability)
 
 -- | CR 601.2b / 607.3: the cards the choice defining this ability's X is among

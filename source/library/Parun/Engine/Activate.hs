@@ -337,7 +337,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
         _ -> pure Nothing
       let -- CR 107.3c: the X the ability's own text defines, which its activator
           -- does not get to choose -- read here and once, the ceiling's timing.
-          defined = Cost.definedX mDefining pid srcId ability gs
+          defined = Cost.definedX (sequence =<< announcedPlayer) mDefining pid srcId ability gs
           -- CR 107.3c: no card to define X leaves it undefined, and an answer
           -- outside the offer is rejected. A fence: Activatable's gate and the
           -- offer keep both out of reach, so no test observes it.

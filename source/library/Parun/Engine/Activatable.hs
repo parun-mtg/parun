@@ -73,6 +73,7 @@ import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RowSource as RowSource
@@ -658,13 +659,21 @@ candidateSlotsGiven reader pools pid srcId seed modal fillable gs =
 -- | CR 101.1 / 107.3c: the least X this ability's activator may announce --
 -- its cost's printed floor (Cost.variableFloor) -- or, for an X its own text
 -- defines (Cost.definedX), that X, which is then the only one. Where a choice
--- defines it (Cost.definingCandidates), the least any candidate gives: CR
--- 601.2b makes the choice as X is announced, so the gate asks whether SOME
--- card is payable.
+-- defines it (Cost.definingCandidates), or a player chosen before X
+-- (ActivatedAbility.chosenPlayer) is read by it, the least any candidate
+-- gives: CR 601.2b makes the choice as X is announced, so the gate asks
+-- whether SOME choice is payable.
 leastX :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility card ability -> GameState.GameState -> Natural.Type.Natural
-leastX pid srcId ability gs = case Cost.definingCandidates pid srcId ability gs of
-  Just candidates@(_ : _) -> minimum (Maybe.mapMaybe (\chosen -> Cost.definedX (Just chosen) pid srcId ability gs) candidates)
-  _ -> Maybe.fromMaybe (Cost.variableFloor (ActivatedAbility.cost ability)) (Cost.definedX Nothing pid srcId ability gs)
+leastX pid srcId ability gs =
+  let players = case ActivatedAbility.chosenPlayer ability of
+        Nothing -> [Nothing]
+        Just each -> fmap (Just . (,) (PlayerSlot.slot each)) (Players.offer pid gs (PlayerSlot.players each))
+      cards = case Cost.definingCandidates pid srcId ability gs of
+        Just candidates@(_ : _) -> fmap Just candidates
+        _ -> [Nothing]
+   in case Maybe.catMaybes (Cost.definedX <$> players <*> cards <*> pure pid <*> pure srcId <*> pure ability <*> pure gs) of
+        [] -> Cost.variableFloor (ActivatedAbility.cost ability)
+        xs -> minimum xs
 
 -- CR 601.2b via 602.2b: the greatest X this player could actually pay for, which
 -- is what Prompt.ChooseX carries. The climb itself is Cost.greatestPayableX,
