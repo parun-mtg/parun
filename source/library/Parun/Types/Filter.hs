@@ -84,7 +84,8 @@ data Filter keyword
     -- narrowed to the candidate's controller, anything at one narrowed to its
     -- owner, anything but CreatureType, Name or Color at Evaluated,
     -- Controller at Source, Owner or Sector at AnyObject, EachMember at any
-    -- AnyObject pool but BoundAt, MostCommon at any but Permanents,
+    -- AnyObject pool but BoundAt, MostCommon or CommonToEach at any but
+    -- Permanents,
     -- LatestMember at any but SpellsCastThisTurn,
     -- anything but Controller at Host), which answers False and
     -- Parun.FilterPositionLintSpec keeps out of card data.
