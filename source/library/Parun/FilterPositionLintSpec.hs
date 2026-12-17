@@ -4025,6 +4025,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Animate Dead", 1), -- the ObjectRef of its return
         ("Parasitic Implant", 1), -- the ObjectRef of its sacrifice
         ("Lingering Death", 1), -- Parasitic Implant's sacrifice, in its own end-step trigger
+        ("Insubordination", 1), -- Lingering Death's end-step trigger, read in its intervening count
         ("Reality Acid", 1), -- Parasitic Implant's sacrifice, in its own leaves trigger, read off its last-known host
         ("Animate Spell", 2), -- Reality Acid's shape, an offered cast and an owner's sacrifice
         ("Bewitching Leechcraft", 1), -- a CR 603.4 tap
@@ -4129,6 +4130,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Keldon Mantle", 3), -- Strands of Undeath's regenerate, Armor of Faith's pump, and the pump's keyword sibling
         ("Crown of Flames", 1), -- Armor of Faith's pump, with +1/+0
         ("Prismatic Ward", 1), -- a CR 614.1 replacement row's own Filter, as Pariah's
+        ("Inviolability", 1), -- a CR 614.1 replacement row's own Filter, as Prismatic Ward's
         ("Unstable Mutation", 1), -- a trigger putting a counter on it
         ("Takklemaggot", 1), -- Unstable Mutation's wording
         ("Enchanted River's Grasp", 2), -- its entering tap and counter removal
