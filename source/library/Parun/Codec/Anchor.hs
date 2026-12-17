@@ -46,6 +46,7 @@ groupTag quantifier inclusion pool =
         GroupQuantifier.AnyMember -> "Any"
         GroupQuantifier.EachMember -> "Each"
         GroupQuantifier.MostCommon -> "MostCommon"
+        GroupQuantifier.CommonToEach -> "CommonToEach"
         GroupQuantifier.LatestMember -> "Latest"
       included = case inclusion of
         SelfInclusion.IncludesCandidate -> ""

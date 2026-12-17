@@ -136,6 +136,12 @@ spec s = Spec.describe s "Parun.Codec.Anchor" $ do
       codec
       (Anchor.AnyObject GroupQuantifier.MostCommon AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And []))
       " {\"type\":\"MostCommonPermanent\",\"value\":{\"type\":\"And\",\"value\":[]}} "
+  Spec.it s "CommonToEachPermanent" $
+    Common.assertCodec
+      s
+      codec
+      (Anchor.AnyObject GroupQuantifier.CommonToEach AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And []))
+      " {\"type\":\"CommonToEachPermanent\",\"value\":{\"type\":\"And\",\"value\":[]}} "
   Spec.it s "LatestSpellCastThisTurn" $
     Common.assertCodec
       s

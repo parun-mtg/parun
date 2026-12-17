@@ -3149,6 +3149,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Volo, Guide to Monsters", 2), -- its cast trigger's spell filter, negated, at AnyPermanent and AnyGraveyardCard
         ("Konda's Banner", 2), -- its two static abilities' affected sets, at AnyPermanent
         ("Heroic Defiance", 1), -- its static ability's affected set, at MostCommonPermanent
+        ("Common Cause", 1), -- its static ability's affected set, Color at CommonToEachPermanent
         ("Frostpyre Arcanist", 1), -- its search's filter, at AnyGraveyardCard
         ("Pyromancer Ascension", 1), -- its cast trigger's spell filter, at AnyGraveyardCard held by the caster
         ("Dragonlord Kolaghan", 1), -- its cast trigger's spell filter, at AnyGraveyardCard held by the caster
@@ -4285,6 +4286,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a planted Shares CreatureType EachBound is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.CreatureType (Anchor.AnyObject GroupQuantifier.EachMember (AnchorPool.BoundAt slot) SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (0, 1)
     Spec.assertEqWith s "a planted Shares Color MostCommonPermanent is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.MostCommon AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (0, 1)
     Spec.assertEqWith s "a planted Shares Color MostCommonExiledCard is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.MostCommon AnchorPool.ExiledCards SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (1, 1)
+    Spec.assertEqWith s "a planted Shares Color CommonToEachPermanent is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.CommonToEach AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (0, 1)
+    Spec.assertEqWith s "a planted Shares Color CommonToEachExiledCard is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.CommonToEach AnchorPool.ExiledCards SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (1, 1)
     Spec.assertEqWith s "a planted Shares Color LatestSpellCastThisTurn is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.LatestMember AnchorPool.SpellsCastThisTurn SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (0, 1)
     Spec.assertEqWith s "a planted Shares Color LatestPermanent is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.LatestMember AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (1, 1)
     Spec.assertEqWith s "a planted Shares Color Bound is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.Bound Nothing slot))))) (0, 1)

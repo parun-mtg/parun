@@ -2693,12 +2693,16 @@ sharesAnchored trait anchor =
         -- way", whose cost binds two); the scenarios named for it prove it.
         -- MostCommon asks whether the candidate holds a value as many admitted
         -- members hold as hold any value; the scenarios named for Heroic Defiance
-        -- and Barrin's Unmaking prove it. LatestMember asks it of the last admitted
-        -- member in pool order, False over an empty group (Mana Maze's "the spell
-        -- most recently cast this turn"); the scenarios named for Mana Maze prove it.
+        -- and Barrin's Unmaking prove it. CommonToEach asks whether the candidate
+        -- holds a value every admitted member holds, False over an empty group;
+        -- the scenario named for Common Cause proves it. LatestMember asks it of
+        -- the last admitted member in pool order, False over an empty group (Mana
+        -- Maze's "the spell most recently cast this turn"); the scenarios named
+        -- for Mana Maze prove it.
         --
-        -- Unprinted: EachMember at any pool but BoundAt, MostCommon at any but
-        -- Permanents, and LatestMember at any but SpellsCastThisTurn, answered Nothing.
+        -- Unprinted: EachMember at any pool but BoundAt, MostCommon or
+        -- CommonToEach at any but Permanents, and LatestMember at any but
+        -- SpellsCastThisTurn, answered Nothing.
         Anchor.AnyObject quantifier pool inclusion group ->
           let pooled context = case pool of
                 AnchorPool.Permanents -> battlefieldViews context
@@ -2716,6 +2720,13 @@ sharesAnchored trait anchor =
                 (GroupQuantifier.EachMember, _) -> Nothing
                 (GroupQuantifier.MostCommon, AnchorPool.Permanents) -> Just (\admits view -> meets (traitOf view) . mostCommon . Map.unionsWith (+) . fmap (Map.fromSet (const (1 :: Int)) . traitOf) . Foldable.toList . Seq.filter admits)
                 (GroupQuantifier.MostCommon, _) -> Nothing
+                (GroupQuantifier.CommonToEach, AnchorPool.Permanents) ->
+                  Just
+                    ( \admits view members -> case Foldable.toList (Seq.filter admits members) of
+                        [] -> False
+                        first : rest -> meets (traitOf view) (List.foldl' (\common member -> Set.intersection common (traitOf member)) (traitOf first) rest)
+                    )
+                (GroupQuantifier.CommonToEach, _) -> Nothing
                 (GroupQuantifier.LatestMember, AnchorPool.SpellsCastThisTurn) ->
                   Just
                     ( \admits view members -> case Seq.viewr (Seq.filter admits members) of
