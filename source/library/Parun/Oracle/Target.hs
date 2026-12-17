@@ -598,7 +598,13 @@ object context determiner ref = case ref of
               let replaced = Text.Extra.replace (' ' :| "or ") (Text.pack " and ") text
               Monad.guard (replaced /= text)
               [replaced]
-        fmap (\t -> MkReference (Text.pack "all " <> t) [] Filter.Plural []) (text : jointly)
+        -- Free: "from all graveyards" for "from graveyards" (Saprazzan Bailiff).
+        let everywhere t = do
+              let replaced = Text.Extra.replace (' ' :| "from graveyards") (Text.pack " from all graveyards") t
+              Monad.guard (replaced /= t)
+              [replaced]
+            wordings = text : jointly
+        fmap (\t -> MkReference (Text.pack "all " <> t) [] Filter.Plural []) (wordings <> concatMap everywhere wordings)
   ObjectRef.ChosenPermanents c
     | ChosenPermanents.chooser c == PlayerRef.Relative PlayerRelation.You && ChosenPermanents.zone c == Zone.Battlefield && Set.null (ChosenPermanents.ownZones c) && Maybe.isNothing (ChosenPermanents.total c) && ChosenPermanents.selection c == CardSelection.ByChoice && Set.null (ChosenPermanents.differentIn c) -> do
         p <- Filter.phrase (ChosenPermanents.filter c) (keyword context)
