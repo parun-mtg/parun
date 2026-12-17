@@ -3091,6 +3091,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Detention Sphere", 1), -- its exile's object
         ("Isle of Vesuva", 1), -- its chaos destroy's object
         ("Legions to Ashes", 1), -- its exile's object
+        ("Dual Nature", 1), -- its leave trigger's exile object, against its departed creature
         ("Declaration in Stone", 1), -- its exile's object, against its target
         ("Bile Blight", 1), -- its pump's object, against its target
         ("Echoing Calm", 1), -- its destroy's object, against its target
