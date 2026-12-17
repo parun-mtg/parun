@@ -16,6 +16,7 @@ import qualified Parun.Types.AttackCost as AttackCost
 import qualified Parun.Types.AttackCostScope as AttackCostScope
 import qualified Parun.Types.Audience as Audience
 import qualified Parun.Types.BearersTrigger as BearersTrigger
+import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.CantSearchLibraries as CantSearchLibraries
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -577,6 +578,13 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       PlayerEffect.codec
       (PlayerEffect.CostToAttack (AttackCost.MkAttackCost (Affected.Matching (Filter.HasCardType CardType.Creature)) (PerCreature.Fixed (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) AttackCostScope.ControllerAndPlaneswalkers Nothing))
       " {\"type\":\"CostToAttack\",\"value\":{\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"perAttacker\":{\"type\":\"Fixed\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}},\"scope\":\"ControllerAndPlaneswalkers\"}} "
+  -- CR 509.1d / War Cadence.
+  Spec.it s "CostToBlock" $
+    Common.assertCodec
+      s
+      PlayerEffect.codec
+      (PlayerEffect.CostToBlock (BlockCost.MkBlockCost (Affected.Matching (Filter.HasCardType CardType.Creature)) (PerCreature.Fixed (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) Nothing Nothing))
+      " {\"type\":\"CostToBlock\",\"value\":{\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"perBlocker\":{\"type\":\"Fixed\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}}}} "
   -- CR 601.3a / Damping Engine's cast half.
   Spec.it s "CantCastMatching" $
     Common.assertCodec

@@ -72,6 +72,7 @@ import qualified Parun.Types.AlternativeKeywordCost as AlternativeKeywordCost
 import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.AttackCost as AttackCost
 import qualified Parun.Types.BearersTrigger as BearersTrigger
+import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CantSearchLibraries as CantSearchLibraries
 import qualified Parun.Types.CastFromZone as CastFromZone
@@ -815,6 +816,7 @@ prohibitsCasting pid oid variable gs =
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures -> False
         PlayerEffect.CostToAttack _ -> False
+        PlayerEffect.CostToBlock _ -> False
         -- CR 601.3a's other quality shape: a Filter over the spell's own
         -- characteristics rather than over its name, read off the proposal's
         -- projection so Damping Engine's "artifact, creature, or enchantment
@@ -1021,6 +1023,7 @@ prohibitsPlayingLand effects pid oid gs =
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures -> False
         PlayerEffect.CostToAttack _ -> False
+        PlayerEffect.CostToBlock _ -> False
         -- CR 305.1 once more: Damping Engine's own cast half stops no land play,
         -- however its Filter reads -- which is exactly why its one printed
         -- sentence declares two abilities.
@@ -1094,6 +1097,7 @@ searchPortion pid gs =
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.CantAttackWithCreatures -> Nothing
         PlayerEffect.CostToAttack _ -> Nothing
+        PlayerEffect.CostToBlock _ -> Nothing
         PlayerEffect.CantCastMatching {} -> Nothing
         PlayerEffect.PutTappedAsYouCascade _ -> Nothing
         PlayerEffect.CastOnlyAtSorcerySpeed -> Nothing
@@ -1194,6 +1198,7 @@ prohibitsSearching pid owner causeController gs =
         PlayerEffect.BearersTrigger _ -> False
         PlayerEffect.CantAttackWithCreatures -> False
         PlayerEffect.CostToAttack _ -> False
+        PlayerEffect.CostToBlock _ -> False
         PlayerEffect.CantCastMatching {} -> False
         PlayerEffect.PutTappedAsYouCascade _ -> False
         PlayerEffect.CastOnlyAtSorcerySpeed -> False
@@ -1332,6 +1337,7 @@ prohibitsCounters pid kind gs =
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures -> False
         PlayerEffect.CostToAttack _ -> False
+        PlayerEffect.CostToBlock _ -> False
         PlayerEffect.CantCastMatching {} -> False
         PlayerEffect.PutTappedAsYouCascade _ -> False
         PlayerEffect.CastOnlyAtSorcerySpeed -> False
@@ -1394,6 +1400,7 @@ exemptsFrom action oid gs =
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures -> False
         PlayerEffect.CostToAttack _ -> False
+        PlayerEffect.CostToBlock _ -> False
         PlayerEffect.CantCastSpells -> False
         PlayerEffect.CantActivateAbilities {} -> False
         PlayerEffect.CantCastMoreThan {} -> False
@@ -1521,6 +1528,7 @@ schemesCantBeSetInMotion gs =
         PlayerEffect.StateBasedActionDoesntApply _ _ -> False
         PlayerEffect.CantAttackWithCreatures -> False
         PlayerEffect.CostToAttack _ -> False
+        PlayerEffect.CostToBlock _ -> False
         PlayerEffect.CantCastSpells -> False
         PlayerEffect.CantActivateAbilities {} -> False
         PlayerEffect.CantCastMoreThan {} -> False
@@ -1611,6 +1619,7 @@ moveTriggerings move pid subjects (bearer, atBearer) effects board =
         PlayerEffect.StateBasedActionDoesntApply _ _ -> Nothing
         PlayerEffect.CantAttackWithCreatures -> Nothing
         PlayerEffect.CostToAttack _ -> Nothing
+        PlayerEffect.CostToBlock _ -> Nothing
         PlayerEffect.CantCastSpells -> Nothing
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
@@ -1727,6 +1736,7 @@ bearerTriggerings pid bearer ability gs =
         PlayerEffect.StateBasedActionDoesntApply _ _ -> Nothing
         PlayerEffect.CantAttackWithCreatures -> Nothing
         PlayerEffect.CostToAttack _ -> Nothing
+        PlayerEffect.CostToBlock _ -> Nothing
         PlayerEffect.CantCastSpells -> Nothing
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
@@ -1801,6 +1811,7 @@ prohibitsAttackingWithCreatures pid gs =
   let prohibits effect = case effect of
         PlayerEffect.CantAttackWithCreatures -> True
         PlayerEffect.CostToAttack _ -> False
+        PlayerEffect.CostToBlock _ -> False
         PlayerEffect.StateBasedActionDoesntApply _ _ -> False
         PlayerEffect.CantSetSchemesInMotion -> False
         PlayerEffect.PhasesReversed -> False
@@ -1866,14 +1877,16 @@ prohibitsAttackingWithCreatures pid gs =
         PlayerEffect.Shows _ -> False
    in any (prohibits . snd) (applying pid gs)
 
--- CR 508.1h / 611.2c: the costs to attack installed over `pid` (Forbidding
--- Spirit), each with its row's source. Parun.Engine.AttackCost.costsOn is the
--- reader, judging each cost's scope against `pid` as the protected player.
-attackCostsOver :: PlayerId.PlayerId -> GameState.GameState -> [(RowSource.RowSource, AttackCost.AttackCost)]
-attackCostsOver pid gs =
+-- CR 508.1h / 509.1d / 611.2a: the costs to attack (Forbidding Spirit) and to
+-- block (War Cadence) installed over `pid`, each with its row's source.
+-- Parun.Engine.AttackCost.costsOn reads the Lefts, judging each scope against
+-- `pid` as the protected player; Parun.Engine.BlockCost.costsOn the Rights.
+combatCostsOver :: PlayerId.PlayerId -> GameState.GameState -> [(RowSource.RowSource, Either AttackCost.AttackCost BlockCost.BlockCost)]
+combatCostsOver pid gs =
   let costOf (source, effect) = case effect of
         PlayerEffect.CantAttackWithCreatures -> Nothing
-        PlayerEffect.CostToAttack cost -> Just (source, cost)
+        PlayerEffect.CostToAttack cost -> Just (source, Left cost)
+        PlayerEffect.CostToBlock cost -> Just (source, Right cost)
         PlayerEffect.StateBasedActionDoesntApply _ _ -> Nothing
         PlayerEffect.CantSetSchemesInMotion -> Nothing
         PlayerEffect.PhasesReversed -> Nothing
@@ -2858,6 +2871,7 @@ landPlayFlashGrant effect = case effect of
   PlayerEffect.ExilesFoundWhileSearching -> Nothing
   PlayerEffect.CantAttackWithCreatures -> Nothing
   PlayerEffect.CostToAttack _ -> Nothing
+  PlayerEffect.CostToBlock _ -> Nothing
   PlayerEffect.CantCastMatching {} -> Nothing
   PlayerEffect.PutTappedAsYouCascade _ -> Nothing
   PlayerEffect.CastOnlyAtSorcerySpeed -> Nothing
@@ -3184,6 +3198,7 @@ castFromGrantOf effect = case effect of
   PlayerEffect.ExilesFoundWhileSearching -> Nothing
   PlayerEffect.CantAttackWithCreatures -> Nothing
   PlayerEffect.CostToAttack _ -> Nothing
+  PlayerEffect.CostToBlock _ -> Nothing
   -- A PROHIBITION, and CR 601.3 asks the two halves separately:
   -- prohibitsCasting above is where Damping Engine and Silence are read.
   PlayerEffect.CantCastMatching {} -> Nothing
@@ -3651,6 +3666,7 @@ ratherThanManaCost pid oid gs =
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures -> Nothing
         PlayerEffect.CostToAttack _ -> Nothing
+        PlayerEffect.CostToBlock _ -> Nothing
         -- The PROHIBITIONS, read at their own gate (prohibitsCasting above): CR
         -- 101.2 makes a "can't" beat any cost this offers, and folding them here
         -- would let a permission outvote one.
@@ -3744,6 +3760,7 @@ playLandPiles effects pid gs =
         PlayerEffect.ExilesFoundWhileSearching -> []
         PlayerEffect.CantAttackWithCreatures -> []
         PlayerEffect.CostToAttack _ -> []
+        PlayerEffect.CostToBlock _ -> []
         -- The PROHIBITIONS, which prohibitsPlayingLand above is what reads: CR
         -- 101.2 makes a "can't" beat this permission, and the two are folded at
         -- separate gates so that neither can outvote the other by accident.
@@ -3875,6 +3892,7 @@ protectedFromTargeting rows pastHexproof caster source sourceView pid gs =
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures -> False
         PlayerEffect.CostToAttack _ -> False
+        PlayerEffect.CostToBlock _ -> False
         PlayerEffect.CantCastMatching {} -> False
         PlayerEffect.PutTappedAsYouCascade _ -> False
         PlayerEffect.CastOnlyAtSorcerySpeed -> False
@@ -3997,6 +4015,7 @@ protectedFromGiven rows aimer view gs =
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures -> False
         PlayerEffect.CostToAttack _ -> False
+        PlayerEffect.CostToBlock _ -> False
         PlayerEffect.CantCastMatching {} -> False
         PlayerEffect.PutTappedAsYouCascade _ -> False
         PlayerEffect.CastOnlyAtSorcerySpeed -> False
@@ -4103,6 +4122,7 @@ protectionCarriers gs =
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures -> Nothing
         PlayerEffect.CostToAttack _ -> Nothing
+        PlayerEffect.CostToBlock _ -> Nothing
         PlayerEffect.CantCastMatching {} -> Nothing
         PlayerEffect.PutTappedAsYouCascade _ -> Nothing
         PlayerEffect.CastOnlyAtSorcerySpeed -> Nothing
@@ -4204,6 +4224,7 @@ landPlaysAllowed effects pid gs =
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures -> Nothing
         PlayerEffect.CostToAttack _ -> Nothing
+        PlayerEffect.CostToBlock _ -> Nothing
         PlayerEffect.CantCastMatching {} -> Nothing
         PlayerEffect.PutTappedAsYouCascade _ -> Nothing
         PlayerEffect.CastOnlyAtSorcerySpeed -> Nothing
@@ -4304,6 +4325,7 @@ votesAllowed pid gs =
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures -> Nothing
         PlayerEffect.CostToAttack _ -> Nothing
+        PlayerEffect.CostToBlock _ -> Nothing
         PlayerEffect.CantCastMatching {} -> Nothing
         PlayerEffect.PutTappedAsYouCascade {} -> Nothing
         PlayerEffect.CastOnlyAtSorcerySpeed -> Nothing
@@ -4381,6 +4403,7 @@ offeredExtras pid gs =
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures -> False
         PlayerEffect.CostToAttack _ -> False
+        PlayerEffect.CostToBlock _ -> False
         PlayerEffect.CantCastMatching {} -> False
         PlayerEffect.PutTappedAsYouCascade {} -> False
         PlayerEffect.CastOnlyAtSorcerySpeed -> False
@@ -4459,6 +4482,7 @@ cascadeActions pid gs =
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures -> Nothing
         PlayerEffect.CostToAttack _ -> Nothing
+        PlayerEffect.CostToBlock _ -> Nothing
         PlayerEffect.CantCastMatching {} -> Nothing
         PlayerEffect.PutTappedAsYouCascade criterion -> Just criterion
         PlayerEffect.CastOnlyAtSorcerySpeed -> Nothing
@@ -4536,6 +4560,7 @@ drawReveals pid nth gs =
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures -> Nothing
         PlayerEffect.CostToAttack _ -> Nothing
+        PlayerEffect.CostToBlock _ -> Nothing
         PlayerEffect.CantCastMatching {} -> Nothing
         PlayerEffect.PutTappedAsYouCascade _ -> Nothing
         PlayerEffect.CastOnlyAtSorcerySpeed -> Nothing
@@ -4614,6 +4639,7 @@ shownGrantsGiven printed pid gs =
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures -> Nothing
         PlayerEffect.CostToAttack _ -> Nothing
+        PlayerEffect.CostToBlock _ -> Nothing
         PlayerEffect.CantCastMatching {} -> Nothing
         PlayerEffect.PutTappedAsYouCascade {} -> Nothing
         PlayerEffect.CastOnlyAtSorcerySpeed -> Nothing
@@ -4735,6 +4761,7 @@ maximumHandSize pid gs =
         PlayerEffect.ExilesFoundWhileSearching -> current
         PlayerEffect.CantAttackWithCreatures -> current
         PlayerEffect.CostToAttack _ -> current
+        PlayerEffect.CostToBlock _ -> current
         PlayerEffect.CantCastMatching {} -> current
         PlayerEffect.PutTappedAsYouCascade _ -> current
         PlayerEffect.CastOnlyAtSorcerySpeed -> current
@@ -4854,6 +4881,7 @@ unspentManaRows pid gs =
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures -> Nothing
         PlayerEffect.CostToAttack _ -> Nothing
+        PlayerEffect.CostToBlock _ -> Nothing
         PlayerEffect.CantCastMatching {} -> Nothing
         PlayerEffect.PutTappedAsYouCascade _ -> Nothing
         PlayerEffect.CastOnlyAtSorcerySpeed -> Nothing
@@ -4941,6 +4969,7 @@ losesLifeForUnspentMana pid gs =
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures -> False
         PlayerEffect.CostToAttack _ -> False
+        PlayerEffect.CostToBlock _ -> False
         PlayerEffect.CantCastMatching {} -> False
         PlayerEffect.PutTappedAsYouCascade _ -> False
         PlayerEffect.CastOnlyAtSorcerySpeed -> False
@@ -5039,6 +5068,7 @@ forbids reaches pid gs =
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures -> False
         PlayerEffect.CostToAttack _ -> False
+        PlayerEffect.CostToBlock _ -> False
         PlayerEffect.CantCastMatching {} -> False
         PlayerEffect.PutTappedAsYouCascade _ -> False
         PlayerEffect.CastOnlyAtSorcerySpeed -> False
@@ -5255,6 +5285,7 @@ precludes outcome pid gs =
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures -> False
         PlayerEffect.CostToAttack _ -> False
+        PlayerEffect.CostToBlock _ -> False
         PlayerEffect.CantCastMatching {} -> False
         PlayerEffect.PutTappedAsYouCascade _ -> False
         PlayerEffect.CastOnlyAtSorcerySpeed -> False
@@ -5342,6 +5373,7 @@ spendManaAsThoughRows pid gs =
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures -> Nothing
         PlayerEffect.CostToAttack _ -> Nothing
+        PlayerEffect.CostToBlock _ -> Nothing
         PlayerEffect.CantCastMatching {} -> Nothing
         PlayerEffect.PutTappedAsYouCascade _ -> Nothing
         PlayerEffect.CastOnlyAtSorcerySpeed -> Nothing
@@ -5534,6 +5566,7 @@ cantBeCountered pid counterer oid gs =
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures -> False
         PlayerEffect.CostToAttack _ -> False
+        PlayerEffect.CostToBlock _ -> False
         PlayerEffect.CantCastMatching {} -> False
         PlayerEffect.PutTappedAsYouCascade _ -> False
         PlayerEffect.CastOnlyAtSorcerySpeed -> False
@@ -5606,6 +5639,7 @@ targetingRestrictions =
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures -> Nothing
         PlayerEffect.CostToAttack _ -> Nothing
+        PlayerEffect.CostToBlock _ -> Nothing
         PlayerEffect.CantCastMatching {} -> Nothing
         PlayerEffect.PutTappedAsYouCascade _ -> Nothing
         PlayerEffect.CastOnlyAtSorcerySpeed -> Nothing
@@ -5698,6 +5732,7 @@ hexproofExemptions =
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures -> Nothing
         PlayerEffect.CostToAttack _ -> Nothing
+        PlayerEffect.CostToBlock _ -> Nothing
         PlayerEffect.CantCastMatching {} -> Nothing
         PlayerEffect.PutTappedAsYouCascade _ -> Nothing
         PlayerEffect.CastOnlyAtSorcerySpeed -> Nothing
@@ -5804,6 +5839,7 @@ unpreventable gs =
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures -> Nothing
         PlayerEffect.CostToAttack _ -> Nothing
+        PlayerEffect.CostToBlock _ -> Nothing
         PlayerEffect.CantCastMatching {} -> Nothing
         PlayerEffect.PutTappedAsYouCascade _ -> Nothing
         PlayerEffect.CastOnlyAtSorcerySpeed -> Nothing
@@ -5898,6 +5934,7 @@ unredirectable gs =
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures -> Nothing
         PlayerEffect.CostToAttack _ -> Nothing
+        PlayerEffect.CostToBlock _ -> Nothing
         PlayerEffect.CantCastMatching {} -> Nothing
         PlayerEffect.PutTappedAsYouCascade _ -> Nothing
         PlayerEffect.CastOnlyAtSorcerySpeed -> Nothing
@@ -5976,6 +6013,7 @@ damageAsThough gs =
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures -> Nothing
         PlayerEffect.CostToAttack _ -> Nothing
+        PlayerEffect.CostToBlock _ -> Nothing
         PlayerEffect.CantCastMatching {} -> Nothing
         PlayerEffect.PutTappedAsYouCascade _ -> Nothing
         PlayerEffect.CastOnlyAtSorcerySpeed -> Nothing
@@ -6101,6 +6139,7 @@ statedFlips pid gs =
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures -> Nothing
         PlayerEffect.CostToAttack _ -> Nothing
+        PlayerEffect.CostToBlock _ -> Nothing
         PlayerEffect.CantCastMatching {} -> Nothing
         PlayerEffect.PutTappedAsYouCascade _ -> Nothing
         PlayerEffect.CastOnlyAtSorcerySpeed -> Nothing
@@ -6191,6 +6230,7 @@ rollModifiers pid gs =
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures -> Nothing
         PlayerEffect.CostToAttack _ -> Nothing
+        PlayerEffect.CostToBlock _ -> Nothing
         PlayerEffect.CantCastMatching {} -> Nothing
         PlayerEffect.PutTappedAsYouCascade _ -> Nothing
         PlayerEffect.CastOnlyAtSorcerySpeed -> Nothing
@@ -6357,6 +6397,7 @@ overPlayerRefs f effect = case effect of
   PlayerEffect.ExilesFoundWhileSearching -> pure effect
   PlayerEffect.CantAttackWithCreatures -> pure effect
   PlayerEffect.CostToAttack _ -> pure effect
+  PlayerEffect.CostToBlock _ -> pure effect
   PlayerEffect.CantCastMatching {} -> pure effect
   PlayerEffect.PutTappedAsYouCascade _ -> pure effect
   PlayerEffect.CastOnlyAtSorcerySpeed -> pure effect
@@ -6382,8 +6423,8 @@ overPlayerRefs f effect = case effect of
 
 -- CR 608.2h / 611.2d: the quantities a resolving spell or ability determines
 -- once, as it stores this effect: a cost change's `perEach`, Mutated Cultist's
--- "for each counter removed this way"; a counted share of a cost to attack, War
--- Tax's {X}. The reader is Parun.Engine.Resolve.Slots'
+-- "for each counter removed this way"; a counted share of a cost to attack or
+-- block, War Tax's and War Cadence's {X}. The reader is Parun.Engine.Resolve.Slots'
 -- report, the writer the bake in Parun.Engine.Resolve.Arms.Objects.affectPlayers.
 -- A per-target count is not among them: it is read against the later cast's
 -- targets (CR 601.2c). Every other arm holds none.
@@ -6393,6 +6434,7 @@ overResolutionQuantities f effect = case effect of
     fmap (\each -> PlayerEffect.ModifyCost modifier {CostModifier.perEach = each}) (traverse f (CostModifier.perEach modifier))
   PlayerEffect.PlayAdditionalLands (LandAllowance.Additional extra) -> PlayerEffect.PlayAdditionalLands . LandAllowance.Additional <$> f extra
   PlayerEffect.CostToAttack cost | PerCreature.Counted share <- AttackCost.perAttacker cost -> fmap (\q -> PlayerEffect.CostToAttack cost {AttackCost.perAttacker = PerCreature.Counted q}) (f share)
+  PlayerEffect.CostToBlock cost | PerCreature.Counted share <- BlockCost.perBlocker cost -> fmap (\q -> PlayerEffect.CostToBlock cost {BlockCost.perBlocker = PerCreature.Counted q}) (f share)
   _ -> pure effect
 
 -- overResolutionQuantities read.
@@ -6468,6 +6510,7 @@ overDamagePatterns f effect = case effect of
   PlayerEffect.ExilesFoundWhileSearching -> pure effect
   PlayerEffect.CantAttackWithCreatures -> pure effect
   PlayerEffect.CostToAttack _ -> pure effect
+  PlayerEffect.CostToBlock _ -> pure effect
   PlayerEffect.CantCastMatching {} -> pure effect
   PlayerEffect.PutTappedAsYouCascade _ -> pure effect
   PlayerEffect.CastOnlyAtSorcerySpeed -> pure effect

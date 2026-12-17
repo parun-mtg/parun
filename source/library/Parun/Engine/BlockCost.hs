@@ -14,8 +14,9 @@
 --
 -- The only reader of Parun.Types.BlockCost. Parun.Engine.Combat asks for COSTS and
 -- never learns which card wrote one -- each cost is tagged with the PERMANENT it
--- is printed on (costsOn below), which is an id and not an identity: Combat pays
--- what the tag names and never reads its text.
+-- is printed on, or the object whose resolution installed it (costsOn below),
+-- which is an id and not an identity: Combat pays what the tag names and never
+-- reads its text.
 module Parun.Engine.BlockCost where
 
 import qualified Data.Map.Strict as Map
@@ -23,6 +24,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Filter as Filter
+import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -36,6 +38,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PerCreature as PerCreature
+import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 
 -- CR 509.1d read for ONE creature chosen to block `blocked`: what must its
@@ -100,10 +103,10 @@ costsOn blocker blocked gs =
       -- An unanswerable count contributes no symbols rather than blocking the
       -- block -- the honest reading, since a Quantity that cannot say how many has
       -- not said "many".
-      shareOf source bc = case BlockCost.perBlocker bc of
+      shareOf you source bc = case BlockCost.perBlocker bc of
         PerCreature.Fixed cost -> [cost]
         PerCreature.Counted quantity ->
-          let context = Projection.sourceContext gs (Projection.controllerOf source gs) source
+          let context = Projection.sourceContext gs you source
               generic n = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic (Integer.toNaturalSaturating n)])) []
            in Maybe.maybeToList (fmap generic (Quantity.evaluate (Projection.fullView gs) context gs source quantity))
       -- CR 509.1b: "can't block [these] creatures unless", so the cost is owed
@@ -113,23 +116,39 @@ costsOn blocker blocked gs =
         Nothing -> True
         Just wanted -> any (\attacker -> Filter.matches blockerContext (Projection.viewOfObject attacker gs) wanted) (Set.toList blocked)
       -- CR 611.3a: an "as long as" is asked live, once per cost, with CR
-      -- 109.5's "you" the source's controller.
-      inForce source bc = case BlockCost.while bc of
+      -- 109.5's "you" the cost's own.
+      inForce you source bc = case BlockCost.while bc of
         Nothing -> True
         Just condition ->
           Condition.holds
             (Projection.fullView gs)
-            (Projection.sourceContext gs (Projection.controllerOf source gs) source)
+            (Projection.sourceContext gs you source)
             gs
             source
             condition
-      fromCost source bc =
-        if inForce source bc
+      fromCost source = fromCostAs (Projection.controllerOf source gs) source
+      -- `you` is CR 109.5's "you" of the cost's own words: a printed cost's is
+      -- its permanent's controller.
+      fromCostAs you source bc =
+        if inForce you source bc
           && taxes bc
-          && Projection.affectsUnder grants source blocker (BlockCost.subject bc) view gs
-          then fmap ((,) source) (shareOf source bc)
+          && Projection.affectsFramed (\context -> context {Filter.perspective = you}) grants (Projection.fullViewGiven Map.empty grants gs) source blocker (BlockCost.subject bc) view gs
+          then fmap ((,) source) (shareOf you source bc)
           else []
+      -- CR 611.2a: a cost a resolution installed (War Cadence's "this
+      -- turn"), read over the one player it charges, the blocker's controller
+      -- (CR 509.1d). Its "you" is the row's controller and its tag the object
+      -- that resolved, AttackCost.costsOn's reading of a stored row.
+      fromRows =
+        foldMap
+          ( \pid ->
+              concatMap
+                (\(row, bc) -> foldMap (\source -> fromCostAs (RowSource.controller row) source bc) (RowSource.object row))
+                (Maybe.mapMaybe (traverse (either (const Nothing) Just)) (PlayerEffect.combatCostsOver pid gs))
+          )
+          (Projection.controllerOf blocker gs)
    in concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
+        <> fromRows
 
 -- CR 509.1d: every printed cost in force on every creature this declaration
 -- chooses as a blocker, determined together. Charged once per CREATURE and not

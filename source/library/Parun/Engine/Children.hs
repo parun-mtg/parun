@@ -2410,6 +2410,8 @@ data PlayerEffectChildren f = MkPlayerEffectChildren
     playerCreatureSubtype :: Subtype.Subtype -> f Subtype.Subtype,
     -- | A cost to attack an effect installs (CR 508.1h), whole.
     playerAttackCost :: AttackCost.AttackCost -> f AttackCost.AttackCost,
+    -- | A cost to block an effect installs (CR 509.1d), whole.
+    playerBlockCost :: BlockCost.BlockCost -> f BlockCost.BlockCost,
     -- | The events the engine looks back over to apply the effect.
     playerLooksBack :: HistoryRead.HistoryRead -> f ()
   }
@@ -2434,6 +2436,7 @@ playerEffectLeaves =
       playerKeyword = pure,
       playerCreatureSubtype = pure,
       playerAttackCost = pure,
+      playerBlockCost = pure,
       playerLooksBack = const (pure ())
     }
 
@@ -2504,6 +2507,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.ExilesFoundWhileSearching -> pure effect
   PlayerEffect.CantAttackWithCreatures -> pure effect
   PlayerEffect.CostToAttack cost -> PlayerEffect.CostToAttack <$> playerAttackCost c cost
+  PlayerEffect.CostToBlock cost -> PlayerEffect.CostToBlock <$> playerBlockCost c cost
   PlayerEffect.CantCastMatching filter_ amount -> PlayerEffect.CantCastMatching <$> playerFilter c filter_ <*> traverse (playerQuantity c) amount
   PlayerEffect.CastOnlyAtSorcerySpeed -> pure effect
   PlayerEffect.MayForetellDuringAnyTurn -> pure effect
