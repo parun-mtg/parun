@@ -10,9 +10,9 @@ git history.
 
 ## The shape
 
-A set is one **tracking issue**, a sub-issue of its ladder, whose sub-issues
-are the set's units. Each unit is one issue a fresh cloud session can finish
-from its body alone, and one PR closing it. GitHub is the only progress record:
+A set is one **tracking issue**, linked from its ladder's tick list, whose
+sub-issues are the set's units. Each unit is one issue a fresh cloud session
+can finish from its body alone, and one PR closing it. GitHub is the only progress record:
 open and closed sub-issues, their blocked-by links and the tracker's census
 snapshot. No unit edits a file another unit of the set also edits for
 bookkeeping: the set's doc, `docs/sets/<set>.md`, is written once, by the
@@ -74,9 +74,16 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
 
 ## The procedure
 
-1. **Tracker.** Open `SETNAME (SET)` with a dated plain-language summary,
-   make it a sub-issue of the set's ladder, file the census issue under it
-   ("Templates") and label the census issue.
+1. **Tracker.** Resume an open tracker for the set if one exists, found by
+   `gh api -X GET search/issues -f q='repo:parun-mtg/parun is:issue is:open
+   in:title "(SET)"'` or by the link on the ladder's tick list, never by the
+   ladder's sub-issues. Otherwise open `SETNAME (SET)` with a dated
+   plain-language summary opening `Part of #LADDER.`, and link it from the
+   set's line on the ladder by a REST `PATCH` of the ladder's body: `- [ ]
+   SETNAME (SET) #T`. Never attach it as a sub-issue of the ladder: a parent
+   holds at most 100 sub-issues, which #6476 reached; the 422 that attach
+   answers is not a question for the owner. File the census issue under the
+   tracker ("Templates") and label it.
 2. **Census unit.** Diff AllPrintings' `.data[SET].cards[].name` against
    every pool card's whole name, its faces joined by ` // ` (`jq -r
    '[.faces[].name] | join(" // ")' data/cards/*.json`), never against face
@@ -137,7 +144,8 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
    directory it does not name), regenerates
    `data/legalities.json` with `parun ingest` (no other unit commits it),
    and writes `docs/sets/<set>.md`; once it merges, the orchestrator ticks
-   the set on its ladder. The doc is the tracker's census snapshot, then
+   the set on its ladder, keeping the link: ``- [x] SETNAME (SET):
+   `docs/sets/<set>.md` #T``. The doc is the tracker's census snapshot, then
    `## How it went`: a frozen record (the no-tallies rule for trackers does
    not apply) built from the tracker and its sub-issues' merged PRs, where a
    figure nobody recorded is "not recorded", never an estimate:

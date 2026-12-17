@@ -14,7 +14,9 @@ Arguments: $ARGUMENTS
   for an MTGJSON `expansion` or `core` set, #8355 for any other.
 - A leading `supplemental` takes the first unticked set on #8355's list, in
   the order listed. With neither, take the first unticked set on #6476's.
-- If an open tracker for that set already exists under its ladder, resume it
-  from its sub-issues and run record instead of opening another.
+- If an open tracker for that set already exists, resume it from its
+  sub-issues and run record instead of opening another. Find it per
+  `docs/agents/orchestrating.md`, "The procedure", step 1: by search or the
+  ladder's tick-list link, never by the ladder's sub-issues.
 - Any other text overrides the docs for this run only; record it on the
   tracker.
