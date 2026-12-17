@@ -33,9 +33,11 @@ import qualified Parun.Types.CountersOnPayer as CountersOnPayer
 import qualified Parun.Types.CountersOnThis as CountersOnThis
 import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
+import qualified Parun.Types.LifeGainCost as LifeGainCost
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -215,7 +217,8 @@ component self named c =
           placed <- counted (word <> Text.pack " ") (toInteger n)
           onto <- some 1 permanent =<< Filter.phrase f named
           [Text.pack "Put " <> placed <> Text.pack " on " <> onto]
-        CostComponent.OpponentGainsLife n -> [Text.pack ("An opponent gains " <> show n <> " life")]
+        CostComponent.PlayersGainLife (LifeGainCost.MkLifeGainCost n _ GroupQuantifier.EachMember) -> [Text.pack ("Each other player gains " <> show n <> " life")]
+        CostComponent.PlayersGainLife (LifeGainCost.MkLifeGainCost n _ _) -> [Text.pack ("An opponent gains " <> show n <> " life")]
         CostComponent.AddMana t -> [Text.pack "Add " <> braced (manaType t)]
         CostComponent.GainControl f -> fmap (Text.pack "Gain control of " <>) (some 1 permanent =<< Filter.phrase f named)
         CostComponent.PutCountersOnPayer (CountersOnPayer.MkCountersOnPayer kind n) ->

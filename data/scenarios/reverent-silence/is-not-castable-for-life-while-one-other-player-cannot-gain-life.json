@@ -1,0 +1,56 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "f"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Reverent Silence",
+            "label": "rs"
+          }
+        ],
+        "life": 20,
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "hand": [],
+        "life": 13,
+        "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Archfiend of Despair",
+            "label": "ad"
+          }
+        ],
+        "hand": [],
+        "life": 17,
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain",
+    "turn": 1
+  },
+  "description": "Carol's Archfiend of Despair stops bob gaining life, though carol still can: \"each other player gain 6 life\" involves bob gaining life, so CR 119.7 makes the alternative cost unpayable and the cast is refused.",
+  "timeline": [
+    {
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "cost": [],
+          "object": "$rs"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

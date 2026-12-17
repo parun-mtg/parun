@@ -1245,6 +1245,7 @@ library
     Parun.Codec.LifeExchangeSpec
     Parun.Codec.LifeGainCause
     Parun.Codec.LifeGainCauseSpec
+    Parun.Codec.LifeGainCost
     Parun.Codec.LifeGainR
     Parun.Codec.LifeGainRewrite
     Parun.Codec.LifeGainRewriteSpec
@@ -3368,6 +3369,7 @@ library
     Parun.Types.LifeDirection
     Parun.Types.LifeExchange
     Parun.Types.LifeGainCause
+    Parun.Types.LifeGainCost
     Parun.Types.LifeGainR
     Parun.Types.LifeGainRewrite
     Parun.Types.LifeIs

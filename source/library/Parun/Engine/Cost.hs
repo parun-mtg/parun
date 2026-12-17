@@ -174,12 +174,14 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.LifeGainCost as LifeGainCost
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.Mana as Mana.Type
@@ -2595,7 +2597,7 @@ componentDemandGrowsWith slot component =
         CostComponent.Forage _ -> False
         CostComponent.FlipCoin -> False
         CostComponent.ChooseOpponent _ -> False
-        CostComponent.OpponentGainsLife _ -> False
+        CostComponent.PlayersGainLife _ -> False
         CostComponent.AddMana _ -> False
         CostComponent.GainControl _ -> False
         CostComponent.ChooseQuality _ -> False
@@ -2971,7 +2973,7 @@ causedActOf component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
-  CostComponent.OpponentGainsLife _ -> Nothing
+  CostComponent.PlayersGainLife _ -> Nothing
   CostComponent.AddMana _ -> Nothing
   CostComponent.GainControl _ -> Nothing
   CostComponent.ChooseQuality _ -> Nothing
@@ -3075,7 +3077,7 @@ componentStatesHiddenQuality component = case component of
   CostComponent.Forage _ -> False
   CostComponent.FlipCoin -> False
   CostComponent.ChooseOpponent _ -> False
-  CostComponent.OpponentGainsLife _ -> False
+  CostComponent.PlayersGainLife _ -> False
   CostComponent.AddMana _ -> False
   CostComponent.GainControl _ -> False
   CostComponent.ChooseQuality _ -> False
@@ -3720,11 +3722,20 @@ plainCounterPool :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Reci
 plainCounterPool board slots oid chosen pid gs =
   filter (\candidate -> not (CounterRestriction.prohibited candidate (ChosenCounters.kind chosen) gs)) (criterionPoolGiven board slots pid oid (ChosenCounters.whichPermanent chosen) gs)
 
--- The opponents an OpponentGainsLife component may have gain life: CR 801.5a's
--- offer (Players.offer) less those an effect says can't gain life, CR 119.7's
--- "a cost that involves having that player gain life can't be paid".
-lifeGainers :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
-lifeGainers pid gs = filter (\opponent -> not (PlayerEffect.prohibitsGainingLife opponent gs)) (Players.offer pid gs PlayerRelation.Opponent)
+-- The players a PlayersGainLife component has gain life, or Nothing where it
+-- can't be paid: CR 801.5a's offer (Players.offer) in the cost's relation, and
+-- CR 119.7's "a cost that involves having that player gain life can't be
+-- paid". One the payer chooses (AnyMember) may be any that can gain life;
+-- each of them (EachMember) must all be able to, so one who can't makes the
+-- whole cost unpayable.
+lifeGainers :: PlayerId.PlayerId -> LifeGainCost.LifeGainCost -> GameState.GameState -> Maybe [PlayerId.PlayerId]
+lifeGainers pid cost gs =
+  let offered = Players.offer pid gs (LifeGainCost.gainers cost)
+      able = filter (\player -> not (PlayerEffect.prohibitsGainingLife player gs)) offered
+      payable = case LifeGainCost.quantifier cost of
+        GroupQuantifier.EachMember -> length able == length offered
+        _ -> True
+   in if payable && not (null able) then Just able else Nothing
 
 -- The permanents this player may unattach to pay an Unattach component on
 -- `oid`: `criterionPool` narrowed to the ones attached to something, since CR
@@ -4267,7 +4278,7 @@ claimOfGiven board slots pid oid component gs =
         CostComponent.FlipCoin -> Nothing
         -- CR 702.174a's choice spends nothing, FlipCoin's answer just above.
         CostComponent.ChooseOpponent _ -> Nothing
-        CostComponent.OpponentGainsLife _ -> Nothing
+        CostComponent.PlayersGainLife _ -> Nothing
         CostComponent.AddMana _ -> Nothing
         -- Its own axis: CR 613.1b moves nothing, but one permanent pays one
         -- gain (Herald of Leshrac's ruling), so a cost repeated per age
@@ -4874,7 +4885,7 @@ uncountedCeiling pid oid claims gs component =
         -- 702.174a's cost is offered once per gift ability
         -- (Parun.Engine.Keyword.optionalCost).
         CostComponent.ChooseOpponent _ -> Just 1
-        CostComponent.OpponentGainsLife _ -> Nothing
+        CostComponent.PlayersGainLife _ -> Nothing
         CostComponent.AddMana _ -> Nothing
         CostComponent.GainControl _ -> Nothing
         -- 1: `claimOf` states no claim, and each card printing it prints the cost once.
@@ -5091,7 +5102,7 @@ drawsOnCards component = case component of
   CostComponent.RevealTopOfLibrary _ -> True
   CostComponent.RevealSecretChoice -> False
   CostComponent.ChooseOpponent _ -> False
-  CostComponent.OpponentGainsLife _ -> False
+  CostComponent.PlayersGainLife _ -> False
   CostComponent.AddMana _ -> False
   CostComponent.GainControl _ -> False
   CostComponent.ChooseQuality _ -> False
@@ -5387,7 +5398,7 @@ targetComputed component = case component of
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.RevealSecretChoice -> False
   CostComponent.ChooseOpponent _ -> False
-  CostComponent.OpponentGainsLife _ -> False
+  CostComponent.PlayersGainLife _ -> False
   CostComponent.AddMana _ -> False
   CostComponent.GainControl _ -> False
   CostComponent.ChooseQuality _ -> False
@@ -5454,7 +5465,7 @@ announcedRecord component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
-  CostComponent.OpponentGainsLife _ -> Nothing
+  CostComponent.PlayersGainLife _ -> Nothing
   CostComponent.AddMana _ -> Nothing
   CostComponent.GainControl _ -> Nothing
   CostComponent.ChooseQuality _ -> Nothing
@@ -5512,7 +5523,7 @@ lifeOwedByComponent pid gs component = case component of
   CostComponent.Forage _ -> 0
   CostComponent.FlipCoin -> 0
   CostComponent.ChooseOpponent _ -> 0
-  CostComponent.OpponentGainsLife _ -> 0
+  CostComponent.PlayersGainLife _ -> 0
   CostComponent.AddMana _ -> 0
   CostComponent.GainControl _ -> 0
   CostComponent.ChooseQuality _ -> 0
@@ -5576,7 +5587,7 @@ energyOwedByComponent component = case component of
   CostComponent.Forage _ -> 0
   CostComponent.FlipCoin -> 0
   CostComponent.ChooseOpponent _ -> 0
-  CostComponent.OpponentGainsLife _ -> 0
+  CostComponent.PlayersGainLife _ -> 0
   CostComponent.AddMana _ -> 0
   CostComponent.GainControl _ -> 0
   CostComponent.ChooseQuality _ -> 0
@@ -5657,7 +5668,7 @@ countersOwedByComponent component = case component of
   CostComponent.Forage _ -> []
   CostComponent.FlipCoin -> []
   CostComponent.ChooseOpponent _ -> []
-  CostComponent.OpponentGainsLife _ -> []
+  CostComponent.PlayersGainLife _ -> []
   CostComponent.AddMana _ -> []
   CostComponent.GainControl _ -> []
   CostComponent.ChooseQuality _ -> []
@@ -6028,9 +6039,8 @@ canPayComponentGiven board slots pid oid component gs = case component of
     Nothing -> Blight.canBlight pid gs
     Just chosen -> not (null (plainCounterPool board slots oid chosen pid gs))
   -- CR 119.7: a cost that has a player gain life can't be paid toward one who
-  -- can't gain life, so this is payable only while some opponent can
-  -- (`lifeGainers`).
-  CostComponent.OpponentGainsLife _ -> not (null (lifeGainers pid gs))
+  -- can't gain life (`lifeGainers`).
+  CostComponent.PlayersGainLife cost -> Maybe.isJust (lifeGainers pid cost gs)
   -- Nothing to run short of: the payment adds mana rather than spending it.
   CostComponent.AddMana _ -> True
   -- CR 118.3: payable only while the criterion admits a permanent; a cost
@@ -6341,7 +6351,7 @@ criteriaOf component = case component of
   CostComponent.Forage foods -> [foods]
   CostComponent.FlipCoin -> []
   CostComponent.ChooseOpponent _ -> []
-  CostComponent.OpponentGainsLife _ -> []
+  CostComponent.PlayersGainLife _ -> []
   CostComponent.AddMana _ -> []
   CostComponent.GainControl criterion -> [criterion]
   CostComponent.ChooseQuality _ -> []
@@ -7540,7 +7550,7 @@ paidInSecondPass slots pid oid gs component = case component of
   -- CR 702.174a's choice moves no object and involves no random element, so
   -- neither half of rule 601.2h's first criterion reaches it.
   CostComponent.ChooseOpponent _ -> False
-  CostComponent.OpponentGainsLife _ -> False
+  CostComponent.PlayersGainLife _ -> False
   CostComponent.AddMana _ -> False
   CostComponent.GainControl _ -> False
   CostComponent.ChooseQuality _ -> False
@@ -7676,7 +7686,7 @@ sourceOnly component = case component of
   CostComponent.Forage _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
-  CostComponent.OpponentGainsLife _ -> Nothing
+  CostComponent.PlayersGainLife _ -> Nothing
   CostComponent.AddMana _ -> Nothing
   CostComponent.GainControl _ -> Nothing
   CostComponent.ChooseQuality _ -> Nothing
@@ -7776,7 +7786,7 @@ orderSensitive component = case component of
   -- False: rule 702.174a's choice spends nothing another part of the same cost
   -- could have spent, FlipCoin's answer just above.
   CostComponent.ChooseOpponent _ -> False
-  CostComponent.OpponentGainsLife _ -> False
+  CostComponent.PlayersGainLife _ -> False
   -- False: mana is no object, so what it adds is spent by no other part
   -- whichever order CR 601.2h pays them in -- the per-player scalars' answer.
   CostComponent.AddMana _ -> False
@@ -9633,21 +9643,26 @@ payPayable perform moment paidFor slots pid oid component = case component of
       Just opponent -> do
         State.modify' $ \g -> Game.recordChoice Chosen.Players (Game.acquisitionOf oid g) (Just . Map.insert promise opponent . Maybe.fromMaybe Map.empty) oid g
         pure bindsNothing
-  -- CR 119.3: the payer chooses among `lifeGainers` and that opponent gains
-  -- the life, through Event.resolveLifeGain, CR 614.1's funnel for the gain
-  -- class, so a gain a replacement resizes is still the payment (CR 118.12's
-  -- "does" asks what the payer did). One opponent per component, so a cost
-  -- `repeated` for each age counter asks again each time (Wall of Shards'
-  -- ruling). Unpaid only where every opponent stopped being able to gain life
-  -- since the gate.
-  CostComponent.OpponentGainsLife n -> do
+  -- CR 119.3: the payer chooses one of `lifeGainers` (AnyMember), or each of
+  -- them (EachMember), and each gains the life through Event.resolveLifeGain,
+  -- CR 614.1's funnel for the gain class, so a gain a replacement resizes is
+  -- still the payment (CR 118.12's "does" asks what the payer did). One chosen
+  -- player per component, so a cost `repeated` for each age counter asks again
+  -- each time (Wall of Shards' ruling). Unpaid only where the cost stopped
+  -- being payable since the gate. data/scenarios/reverent-silence is the
+  -- proof of EachMember.
+  CostComponent.PlayersGainLife cost -> do
     gs <- State.get
-    chosen <- Players.chooseOne pid oid Nothing (lifeGainers pid gs)
+    chosen <- case (lifeGainers pid cost gs, LifeGainCost.quantifier cost) of
+      (Nothing, _) -> pure Nothing
+      (Just able, GroupQuantifier.EachMember) -> pure (Just able)
+      (Just able, _) -> fmap (fmap pure) (Players.chooseOne pid oid Nothing able)
     case chosen of
       Nothing -> pure Payment.Unpaid
-      Just opponent -> do
-        settled <- Event.resolveLifeGain (ManaAbilityPerformer.settle perform) opponent n
-        Event.gainLifeTotal opponent settled
+      Just players -> do
+        Foldable.for_ players $ \player -> do
+          settled <- Event.resolveLifeGain (ManaAbilityPerformer.settle perform) player (LifeGainCost.amount cost)
+          Event.gainLifeTotal player settled
         pure bindsNothing
   -- CR 106.3 / 106.4: one mana of the type into the payer's pool, its source
   -- the object the cost is on. CR 605.5a: paid while a triggered ability
