@@ -9,226 +9,235 @@ import qualified Data.Text as Text
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
 import qualified Parun.Types.CounterKindFor as CounterKindFor
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.PromptKind as PromptKind
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TapState as TapState
 
--- The prompt's constructor name, for failure messages. Total for
+-- The prompt's name, for failure messages. Total for
 -- Parun.Engine.Driver.deciderOf's reason.
 kindOf :: Prompt.Prompt r -> Text.Text
-kindOf prompt = Text.pack $ case prompt of
-  Prompt.ChooseAction {} -> "ChooseAction"
-  Prompt.Concede {} -> "Concede"
-  Prompt.ChooseTurnMarker {} -> "ChooseTurnMarker"
-  Prompt.Shuffle {} -> "Shuffle"
-  Prompt.RandomFirstPlayer {} -> "RandomFirstPlayer"
-  Prompt.RandomObject {} -> "RandomObject"
-  Prompt.RandomStickerSheet {} -> "RandomStickerSheet"
-  Prompt.RandomPlayer {} -> "RandomPlayer"
-  Prompt.RandomTarget {} -> "RandomTarget"
-  Prompt.RandomClause {} -> "RandomClause"
-  Prompt.RandomCard {} -> "RandomCard"
-  Prompt.ChooseConjuredCard {} -> "ChooseConjuredCard"
-  Prompt.RollDie {} -> "RollDie"
-  Prompt.RandomNumber {} -> "RandomNumber"
-  Prompt.LookUpCard {} -> "LookUpCard"
-  Prompt.ReferenceCards {} -> "ReferenceCards"
-  Prompt.ReferenceNames {} -> "ReferenceNames"
-  Prompt.ChooseDieResult {} -> "ChooseDieResult"
-  Prompt.FlipCoin {} -> "FlipCoin"
-  Prompt.CallCoin {} -> "CallCoin"
-  Prompt.ChooseCoinResult {} -> "ChooseCoinResult"
-  Prompt.ChooseDiscard {} -> "ChooseDiscard"
-  Prompt.ChooseScry {} -> "ChooseScry"
-  Prompt.ChooseSurveil {} -> "ChooseSurveil"
-  Prompt.ChooseFateseal {} -> "ChooseFateseal"
-  Prompt.ChooseExplore {} -> "ChooseExplore"
-  Prompt.Rethrow {} -> "Rethrow"
-  Prompt.RerollDice {} -> "RerollDice"
-  Prompt.AdjustDieRoll {} -> "AdjustDieRoll"
-  Prompt.ChooseRollModifier {} -> "ChooseRollModifier"
-  Prompt.ChooseDefender {} -> "ChooseDefender"
-  Prompt.ChooseManaSource {} -> "ChooseManaSource"
-  Prompt.ChooseExtraManaSource {} -> "ChooseExtraManaSource"
-  Prompt.ReverseManaAbilities {} -> "ReverseManaAbilities"
-  Prompt.PayLifeForMana {} -> "PayLifeForMana"
-  Prompt.ChooseManaYield {} -> "ChooseManaYield"
-  Prompt.ChooseManaToSpend {} -> "ChooseManaToSpend"
-  Prompt.ChooseManaSpentOnX {} -> "ChooseManaSpentOnX"
-  Prompt.ChooseProliferate {} -> "ChooseProliferate"
-  Prompt.ChooseRedistribution {} -> "ChooseRedistribution"
-  Prompt.ChooseRingBearer {} -> "ChooseRingBearer"
-  Prompt.ChooseBolster {} -> "ChooseBolster"
-  Prompt.ChooseAmass {} -> "ChooseAmass"
-  Prompt.ChooseBlight {} -> "ChooseBlight"
-  Prompt.ChooseBehold {} -> "ChooseBehold"
-  Prompt.ChooseCounterRemoval {} -> "ChooseCounterRemoval"
-  Prompt.ChooseCounterRemovalAmong {} -> "ChooseCounterRemovalAmong"
-  Prompt.ChooseCounterRemovalAtLeast {} -> "ChooseCounterRemovalAtLeast"
-  Prompt.ChooseCounterRemovalUpTo {} -> "ChooseCounterRemovalUpTo"
-  Prompt.ChooseDistribution {} -> "ChooseDistribution"
-  Prompt.ChooseDivision {} -> "ChooseDivision"
-  Prompt.ChooseMixedCounterRemoval {} -> "ChooseMixedCounterRemoval"
-  Prompt.ChoosePlayerCounterRemoval {} -> "ChoosePlayerCounterRemoval"
-  Prompt.ChooseVote {} -> "ChooseVote"
+kindOf = nameOf . promptKindOf
+
+-- | The name a scenario file answers the kind by: its constructor's.
+nameOf :: PromptKind.PromptKind -> Text.Text
+nameOf = Text.pack . show
+
+-- | The kind of the prompt.
+promptKindOf :: Prompt.Prompt r -> PromptKind.PromptKind
+promptKindOf prompt = case prompt of
+  Prompt.ChooseAction {} -> PromptKind.ChooseAction
+  Prompt.Concede {} -> PromptKind.Concede
+  Prompt.ChooseTurnMarker {} -> PromptKind.ChooseTurnMarker
+  Prompt.Shuffle {} -> PromptKind.Shuffle
+  Prompt.RandomFirstPlayer {} -> PromptKind.RandomFirstPlayer
+  Prompt.RandomObject {} -> PromptKind.RandomObject
+  Prompt.RandomStickerSheet {} -> PromptKind.RandomStickerSheet
+  Prompt.RandomPlayer {} -> PromptKind.RandomPlayer
+  Prompt.RandomTarget {} -> PromptKind.RandomTarget
+  Prompt.RandomClause {} -> PromptKind.RandomClause
+  Prompt.RandomCard {} -> PromptKind.RandomCard
+  Prompt.ChooseConjuredCard {} -> PromptKind.ChooseConjuredCard
+  Prompt.RollDie {} -> PromptKind.RollDie
+  Prompt.RandomNumber {} -> PromptKind.RandomNumber
+  Prompt.LookUpCard {} -> PromptKind.LookUpCard
+  Prompt.ReferenceCards {} -> PromptKind.ReferenceCards
+  Prompt.ReferenceNames {} -> PromptKind.ReferenceNames
+  Prompt.ChooseDieResult {} -> PromptKind.ChooseDieResult
+  Prompt.FlipCoin {} -> PromptKind.FlipCoin
+  Prompt.CallCoin {} -> PromptKind.CallCoin
+  Prompt.ChooseCoinResult {} -> PromptKind.ChooseCoinResult
+  Prompt.ChooseDiscard {} -> PromptKind.ChooseDiscard
+  Prompt.ChooseScry {} -> PromptKind.ChooseScry
+  Prompt.ChooseSurveil {} -> PromptKind.ChooseSurveil
+  Prompt.ChooseFateseal {} -> PromptKind.ChooseFateseal
+  Prompt.ChooseExplore {} -> PromptKind.ChooseExplore
+  Prompt.Rethrow {} -> PromptKind.Rethrow
+  Prompt.RerollDice {} -> PromptKind.RerollDice
+  Prompt.AdjustDieRoll {} -> PromptKind.AdjustDieRoll
+  Prompt.ChooseRollModifier {} -> PromptKind.ChooseRollModifier
+  Prompt.ChooseDefender {} -> PromptKind.ChooseDefender
+  Prompt.ChooseManaSource {} -> PromptKind.ChooseManaSource
+  Prompt.ChooseExtraManaSource {} -> PromptKind.ChooseExtraManaSource
+  Prompt.ReverseManaAbilities {} -> PromptKind.ReverseManaAbilities
+  Prompt.PayLifeForMana {} -> PromptKind.PayLifeForMana
+  Prompt.ChooseManaYield {} -> PromptKind.ChooseManaYield
+  Prompt.ChooseManaToSpend {} -> PromptKind.ChooseManaToSpend
+  Prompt.ChooseManaSpentOnX {} -> PromptKind.ChooseManaSpentOnX
+  Prompt.ChooseProliferate {} -> PromptKind.ChooseProliferate
+  Prompt.ChooseRedistribution {} -> PromptKind.ChooseRedistribution
+  Prompt.ChooseRingBearer {} -> PromptKind.ChooseRingBearer
+  Prompt.ChooseBolster {} -> PromptKind.ChooseBolster
+  Prompt.ChooseAmass {} -> PromptKind.ChooseAmass
+  Prompt.ChooseBlight {} -> PromptKind.ChooseBlight
+  Prompt.ChooseBehold {} -> PromptKind.ChooseBehold
+  Prompt.ChooseCounterRemoval {} -> PromptKind.ChooseCounterRemoval
+  Prompt.ChooseCounterRemovalAmong {} -> PromptKind.ChooseCounterRemovalAmong
+  Prompt.ChooseCounterRemovalAtLeast {} -> PromptKind.ChooseCounterRemovalAtLeast
+  Prompt.ChooseCounterRemovalUpTo {} -> PromptKind.ChooseCounterRemovalUpTo
+  Prompt.ChooseDistribution {} -> PromptKind.ChooseDistribution
+  Prompt.ChooseDivision {} -> PromptKind.ChooseDivision
+  Prompt.ChooseMixedCounterRemoval {} -> PromptKind.ChooseMixedCounterRemoval
+  Prompt.ChoosePlayerCounterRemoval {} -> PromptKind.ChoosePlayerCounterRemoval
+  Prompt.ChooseVote {} -> PromptKind.ChooseVote
   -- The names scenario files answer these by, one per choice: an object's
   -- and a player's another counter share one, the kind telling them apart.
   Prompt.ChooseCounterKind _ _ for _ -> case for of
-    CounterKindFor.MovedBetween _ _ -> "ChooseMovedCounter"
-    CounterKindFor.EnteringWith _ -> "ChooseEntryCounter"
-    CounterKindFor.AnotherOn _ -> "ChooseAnotherCounter"
-    CounterKindFor.AnotherOnPlayer _ -> "ChooseAnotherCounter"
-    CounterKindFor.PlacedOn _ -> "ChoosePlacedCounter"
-  Prompt.ChooseMovedCounters {} -> "ChooseMovedCounters"
-  Prompt.ChooseStoredRerolls {} -> "ChooseStoredRerolls"
-  Prompt.ChooseMovedCountersAtLeastOne {} -> "ChooseMovedCountersAtLeastOne"
-  Prompt.ChooseDistributedMovedCounters {} -> "ChooseDistributedMovedCounters"
-  Prompt.ChooseMovedCounterOrNone {} -> "ChooseMovedCounterOrNone"
-  Prompt.ChoosePaidEnergy {} -> "ChoosePaidEnergy"
-  Prompt.ChooseNumber {} -> "ChooseNumber"
-  Prompt.ChooseReadAheadChapter {} -> "ChooseReadAheadChapter"
-  Prompt.ChooseDamageSource {} -> "ChooseDamageSource"
-  Prompt.ChooseDelayedTriggerEvent {} -> "ChooseDelayedTriggerEvent"
-  Prompt.ChooseCardInGraveyard {} -> "ChooseCardInGraveyard"
-  Prompt.ChooseCardInHand {} -> "ChooseCardInHand"
-  Prompt.ChooseCardFromAmong {} -> "ChooseCardFromAmong"
+    CounterKindFor.MovedBetween _ _ -> PromptKind.ChooseMovedCounter
+    CounterKindFor.EnteringWith _ -> PromptKind.ChooseEntryCounter
+    CounterKindFor.AnotherOn _ -> PromptKind.ChooseAnotherCounter
+    CounterKindFor.AnotherOnPlayer _ -> PromptKind.ChooseAnotherCounter
+    CounterKindFor.PlacedOn _ -> PromptKind.ChoosePlacedCounter
+  Prompt.ChooseMovedCounters {} -> PromptKind.ChooseMovedCounters
+  Prompt.ChooseStoredRerolls {} -> PromptKind.ChooseStoredRerolls
+  Prompt.ChooseMovedCountersAtLeastOne {} -> PromptKind.ChooseMovedCountersAtLeastOne
+  Prompt.ChooseDistributedMovedCounters {} -> PromptKind.ChooseDistributedMovedCounters
+  Prompt.ChooseMovedCounterOrNone {} -> PromptKind.ChooseMovedCounterOrNone
+  Prompt.ChoosePaidEnergy {} -> PromptKind.ChoosePaidEnergy
+  Prompt.ChooseNumber {} -> PromptKind.ChooseNumber
+  Prompt.ChooseReadAheadChapter {} -> PromptKind.ChooseReadAheadChapter
+  Prompt.ChooseDamageSource {} -> PromptKind.ChooseDamageSource
+  Prompt.ChooseDelayedTriggerEvent {} -> PromptKind.ChooseDelayedTriggerEvent
+  Prompt.ChooseCardInGraveyard {} -> PromptKind.ChooseCardInGraveyard
+  Prompt.ChooseCardInHand {} -> PromptKind.ChooseCardInHand
+  Prompt.ChooseCardFromAmong {} -> PromptKind.ChooseCardFromAmong
   -- The names scenario files answer these by, one per AnyNumberOf.
   Prompt.ChooseAnyNumber _ _ _ purpose _ _ _ -> case purpose of
-    AnyNumberOf.Permanents -> "ChooseAnyNumberOfPermanents"
-    AnyNumberOf.CardsFromAmong -> "ChooseCardsFromAmong"
-    AnyNumberOf.CardsInHand -> "ChooseCardsInHand"
-    AnyNumberOf.CardsInGraveyards -> "ChooseCardsInGraveyards"
-    AnyNumberOf.ToSacrifice -> "ChooseAnyNumberToSacrifice"
-    AnyNumberOf.ToReveal -> "ChooseAnyNumberToReveal"
-    AnyNumberOf.ToExile -> "ChooseAnyNumberToExile"
-    AnyNumberOf.ToDiscard -> "ChooseAnyNumberToDiscard"
-    AnyNumberOf.ToCrank -> "ChooseAnyNumberToCrank"
-    AnyNumberOf.IntoPile -> "ChooseAnyNumberIntoPile"
-    AnyNumberOf.ToUntap -> "ChooseAnyNumberToUntap"
-  Prompt.ChooseDungeon {} -> "ChooseDungeon"
-  Prompt.ChooseSticker {} -> "ChooseSticker"
-  Prompt.ChooseStickerOrNone {} -> "ChooseStickerOrNone"
-  Prompt.ChooseNamePosition {} -> "ChooseNamePosition"
-  Prompt.ChooseCompanion {} -> "ChooseCompanion"
-  Prompt.ChooseFromOutsideTheGame {} -> "ChooseFromOutsideTheGame"
-  Prompt.ChooseRoom {} -> "ChooseRoom"
-  Prompt.ChooseHalf {} -> "ChooseHalf"
-  Prompt.ChooseLegend {} -> "ChooseLegend"
-  Prompt.DeclareAttackers {} -> "DeclareAttackers"
-  Prompt.ChooseAttackTarget {} -> "ChooseAttackTarget"
-  Prompt.DeclareBands {} -> "DeclareBands"
-  Prompt.ChooseExert {} -> "ChooseExert"
-  Prompt.DeclareBlockers {} -> "DeclareBlockers"
-  Prompt.DividePiles {} -> "DividePiles"
-  Prompt.AssignCombatDamage {} -> "AssignCombatDamage"
-  Prompt.ChooseTargets {} -> "ChooseTargets"
-  Prompt.AnnounceTargets {} -> "AnnounceTargets"
-  Prompt.ChooseWordSwap {} -> "ChooseWordSwap"
+    AnyNumberOf.Permanents -> PromptKind.ChooseAnyNumberOfPermanents
+    AnyNumberOf.CardsFromAmong -> PromptKind.ChooseCardsFromAmong
+    AnyNumberOf.CardsInHand -> PromptKind.ChooseCardsInHand
+    AnyNumberOf.CardsInGraveyards -> PromptKind.ChooseCardsInGraveyards
+    AnyNumberOf.ToSacrifice -> PromptKind.ChooseAnyNumberToSacrifice
+    AnyNumberOf.ToReveal -> PromptKind.ChooseAnyNumberToReveal
+    AnyNumberOf.ToExile -> PromptKind.ChooseAnyNumberToExile
+    AnyNumberOf.ToDiscard -> PromptKind.ChooseAnyNumberToDiscard
+    AnyNumberOf.ToCrank -> PromptKind.ChooseAnyNumberToCrank
+    AnyNumberOf.IntoPile -> PromptKind.ChooseAnyNumberIntoPile
+    AnyNumberOf.ToUntap -> PromptKind.ChooseAnyNumberToUntap
+  Prompt.ChooseDungeon {} -> PromptKind.ChooseDungeon
+  Prompt.ChooseSticker {} -> PromptKind.ChooseSticker
+  Prompt.ChooseStickerOrNone {} -> PromptKind.ChooseStickerOrNone
+  Prompt.ChooseNamePosition {} -> PromptKind.ChooseNamePosition
+  Prompt.ChooseCompanion {} -> PromptKind.ChooseCompanion
+  Prompt.ChooseFromOutsideTheGame {} -> PromptKind.ChooseFromOutsideTheGame
+  Prompt.ChooseRoom {} -> PromptKind.ChooseRoom
+  Prompt.ChooseHalf {} -> PromptKind.ChooseHalf
+  Prompt.ChooseLegend {} -> PromptKind.ChooseLegend
+  Prompt.DeclareAttackers {} -> PromptKind.DeclareAttackers
+  Prompt.ChooseAttackTarget {} -> PromptKind.ChooseAttackTarget
+  Prompt.DeclareBands {} -> PromptKind.DeclareBands
+  Prompt.ChooseExert {} -> PromptKind.ChooseExert
+  Prompt.DeclareBlockers {} -> PromptKind.DeclareBlockers
+  Prompt.DividePiles {} -> PromptKind.DividePiles
+  Prompt.AssignCombatDamage {} -> PromptKind.AssignCombatDamage
+  Prompt.ChooseTargets {} -> PromptKind.ChooseTargets
+  Prompt.AnnounceTargets {} -> PromptKind.AnnounceTargets
+  Prompt.ChooseWordSwap {} -> PromptKind.ChooseWordSwap
   Prompt.ChooseSubtype _ _ _ family _ -> case family of
-    SubtypeFamily.BasicLandType -> "ChooseBasicLandType"
-    SubtypeFamily.LandType -> "ChooseLandType"
-    SubtypeFamily.NonbasicLandType -> "ChooseNonbasicLandType"
-    SubtypeFamily.CreatureType -> "ChooseCreatureType"
-    SubtypeFamily.PlaneswalkerType -> "ChoosePlaneswalkerType"
-  Prompt.ChooseParity {} -> "ChooseParity"
-  Prompt.ChooseWord {} -> "ChooseWord"
-  Prompt.ChooseSearchZones {} -> "ChooseSearchZones"
-  Prompt.Search {} -> "Search"
-  Prompt.CastWhileSearching {} -> "CastWhileSearching"
-  Prompt.ChooseX {} -> "ChooseX"
-  Prompt.ChooseMutateSide {} -> "ChooseMutateSide"
-  Prompt.ChooseForage {} -> "ChooseForage"
-  Prompt.ChooseLearn {} -> "ChooseLearn"
-  Prompt.ChooseTimeTravel {} -> "ChooseTimeTravel"
-  Prompt.ChooseClash {} -> "ChooseClash"
-  Prompt.ChooseEntwine {} -> "ChooseEntwine"
-  Prompt.ChooseBuyback {} -> "ChooseBuyback"
-  Prompt.ChooseSplice {} -> "ChooseSplice"
-  Prompt.ChooseAssistant {} -> "ChooseAssistant"
-  Prompt.ChooseAssistAmount {} -> "ChooseAssistAmount"
-  Prompt.ChooseKicker {} -> "ChooseKicker"
-  Prompt.ReturnCommander {} -> "ReturnCommander"
-  Prompt.ChooseCommandZoneOfferFirst {} -> "ChooseCommandZoneOfferFirst"
-  Prompt.ChooseLibraryEnd {} -> "ChooseLibraryEnd"
-  Prompt.ArrangeLibraryArrivals {} -> "ArrangeLibraryArrivals"
-  Prompt.ArrangeLibraryCards {} -> "ArrangeLibraryCards"
-  Prompt.ArrangeGraveyardCards {} -> "ArrangeGraveyardCards"
-  Prompt.ChooseModes {} -> "ChooseModes"
-  Prompt.ChooseCopyTarget {} -> "ChooseCopyTarget"
-  Prompt.ChooseEntryOption {} -> "ChooseEntryOption"
-  Prompt.ChooseRiot {} -> "ChooseRiot"
-  Prompt.ChooseUnleash {} -> "ChooseUnleash"
-  Prompt.ChooseTribute {} -> "ChooseTribute"
-  Prompt.ChooseDredge {} -> "ChooseDredge"
-  Prompt.ChooseLandOrNonland {} -> "ChooseLandOrNonland"
-  Prompt.ChooseRedirect {} -> "ChooseRedirect"
-  Prompt.ChooseCombatDamageOption {} -> "ChooseCombatDamageOption"
-  Prompt.ChooseSubstitute {} -> "ChooseSubstitute"
-  Prompt.ChoosePayLifeOnEntry {} -> "ChoosePayLifeOnEntry"
-  Prompt.ChoosePutExiledOnEntry {} -> "ChoosePutExiledOnEntry"
-  Prompt.ChooseRevealOnEntry {} -> "ChooseRevealOnEntry"
-  Prompt.ChooseEnlist {} -> "ChooseEnlist"
-  Prompt.ChooseEncode {} -> "ChooseEncode"
-  Prompt.ChooseRerolledDie {} -> "ChooseRerolledDie"
-  Prompt.ChooseColor {} -> "ChooseColor"
-  Prompt.ChooseDesignation {} -> "ChooseDesignation"
-  Prompt.ChooseManaType {} -> "ChooseManaType"
-  Prompt.ChooseCardType {} -> "ChooseCardType"
-  Prompt.ChooseCardName {} -> "ChooseCardName"
-  Prompt.ChooseGuess {} -> "ChooseGuess"
-  Prompt.ChooseOpponent {} -> "ChooseOpponent"
-  Prompt.ChooseProtector {} -> "ChooseProtector"
-  Prompt.ChoosePlayer {} -> "ChoosePlayer"
-  Prompt.ChooseActivePlayer {} -> "ChooseActivePlayer"
-  Prompt.OrderTriggers {} -> "OrderTriggers"
-  Prompt.OrderDamage {} -> "OrderDamage"
-  Prompt.AllocateDamage {} -> "AllocateDamage"
-  Prompt.ChooseReplacement {} -> "ChooseReplacement"
-  Prompt.ChooseSacrifices {} -> "ChooseSacrifices"
-  Prompt.ChooseExilesFromGraveyard {} -> "ChooseExilesFromGraveyard"
-  Prompt.ChooseMaterials {} -> "ChooseMaterials"
-  Prompt.ChooseExilesTotalling {} -> "ChooseExilesTotalling"
-  Prompt.ChoosePermanent {} -> "ChoosePermanent"
-  Prompt.ChooseTapsForTotalPower {} -> "ChooseTapsForTotalPower"
+    SubtypeFamily.BasicLandType -> PromptKind.ChooseBasicLandType
+    SubtypeFamily.LandType -> PromptKind.ChooseLandType
+    SubtypeFamily.NonbasicLandType -> PromptKind.ChooseNonbasicLandType
+    SubtypeFamily.CreatureType -> PromptKind.ChooseCreatureType
+    SubtypeFamily.PlaneswalkerType -> PromptKind.ChoosePlaneswalkerType
+  Prompt.ChooseParity {} -> PromptKind.ChooseParity
+  Prompt.ChooseWord {} -> PromptKind.ChooseWord
+  Prompt.ChooseSearchZones {} -> PromptKind.ChooseSearchZones
+  Prompt.Search {} -> PromptKind.Search
+  Prompt.CastWhileSearching {} -> PromptKind.CastWhileSearching
+  Prompt.ChooseX {} -> PromptKind.ChooseX
+  Prompt.ChooseMutateSide {} -> PromptKind.ChooseMutateSide
+  Prompt.ChooseForage {} -> PromptKind.ChooseForage
+  Prompt.ChooseLearn {} -> PromptKind.ChooseLearn
+  Prompt.ChooseTimeTravel {} -> PromptKind.ChooseTimeTravel
+  Prompt.ChooseClash {} -> PromptKind.ChooseClash
+  Prompt.ChooseEntwine {} -> PromptKind.ChooseEntwine
+  Prompt.ChooseBuyback {} -> PromptKind.ChooseBuyback
+  Prompt.ChooseSplice {} -> PromptKind.ChooseSplice
+  Prompt.ChooseAssistant {} -> PromptKind.ChooseAssistant
+  Prompt.ChooseAssistAmount {} -> PromptKind.ChooseAssistAmount
+  Prompt.ChooseKicker {} -> PromptKind.ChooseKicker
+  Prompt.ReturnCommander {} -> PromptKind.ReturnCommander
+  Prompt.ChooseCommandZoneOfferFirst {} -> PromptKind.ChooseCommandZoneOfferFirst
+  Prompt.ChooseLibraryEnd {} -> PromptKind.ChooseLibraryEnd
+  Prompt.ArrangeLibraryArrivals {} -> PromptKind.ArrangeLibraryArrivals
+  Prompt.ArrangeLibraryCards {} -> PromptKind.ArrangeLibraryCards
+  Prompt.ArrangeGraveyardCards {} -> PromptKind.ArrangeGraveyardCards
+  Prompt.ChooseModes {} -> PromptKind.ChooseModes
+  Prompt.ChooseCopyTarget {} -> PromptKind.ChooseCopyTarget
+  Prompt.ChooseEntryOption {} -> PromptKind.ChooseEntryOption
+  Prompt.ChooseRiot {} -> PromptKind.ChooseRiot
+  Prompt.ChooseUnleash {} -> PromptKind.ChooseUnleash
+  Prompt.ChooseTribute {} -> PromptKind.ChooseTribute
+  Prompt.ChooseDredge {} -> PromptKind.ChooseDredge
+  Prompt.ChooseLandOrNonland {} -> PromptKind.ChooseLandOrNonland
+  Prompt.ChooseRedirect {} -> PromptKind.ChooseRedirect
+  Prompt.ChooseCombatDamageOption {} -> PromptKind.ChooseCombatDamageOption
+  Prompt.ChooseSubstitute {} -> PromptKind.ChooseSubstitute
+  Prompt.ChoosePayLifeOnEntry {} -> PromptKind.ChoosePayLifeOnEntry
+  Prompt.ChoosePutExiledOnEntry {} -> PromptKind.ChoosePutExiledOnEntry
+  Prompt.ChooseRevealOnEntry {} -> PromptKind.ChooseRevealOnEntry
+  Prompt.ChooseEnlist {} -> PromptKind.ChooseEnlist
+  Prompt.ChooseEncode {} -> PromptKind.ChooseEncode
+  Prompt.ChooseRerolledDie {} -> PromptKind.ChooseRerolledDie
+  Prompt.ChooseColor {} -> PromptKind.ChooseColor
+  Prompt.ChooseDesignation {} -> PromptKind.ChooseDesignation
+  Prompt.ChooseManaType {} -> PromptKind.ChooseManaType
+  Prompt.ChooseCardType {} -> PromptKind.ChooseCardType
+  Prompt.ChooseCardName {} -> PromptKind.ChooseCardName
+  Prompt.ChooseGuess {} -> PromptKind.ChooseGuess
+  Prompt.ChooseOpponent {} -> PromptKind.ChooseOpponent
+  Prompt.ChooseProtector {} -> PromptKind.ChooseProtector
+  Prompt.ChoosePlayer {} -> PromptKind.ChoosePlayer
+  Prompt.ChooseActivePlayer {} -> PromptKind.ChooseActivePlayer
+  Prompt.OrderTriggers {} -> PromptKind.OrderTriggers
+  Prompt.OrderDamage {} -> PromptKind.OrderDamage
+  Prompt.AllocateDamage {} -> PromptKind.AllocateDamage
+  Prompt.ChooseReplacement {} -> PromptKind.ChooseReplacement
+  Prompt.ChooseSacrifices {} -> PromptKind.ChooseSacrifices
+  Prompt.ChooseExilesFromGraveyard {} -> PromptKind.ChooseExilesFromGraveyard
+  Prompt.ChooseMaterials {} -> PromptKind.ChooseMaterials
+  Prompt.ChooseExilesTotalling {} -> PromptKind.ChooseExilesTotalling
+  Prompt.ChoosePermanent {} -> PromptKind.ChoosePermanent
+  Prompt.ChooseTapsForTotalPower {} -> PromptKind.ChooseTapsForTotalPower
   -- The names scenario files answer these by, one per TapState.
   Prompt.ChooseTaps _ _ _ becoming _ _ -> case becoming of
-    TapState.Tapped -> "ChooseTaps"
-    TapState.Untapped -> "ChooseUntaps"
-  Prompt.ChooseReturns {} -> "ChooseReturns"
-  Prompt.ChooseExiles {} -> "ChooseExiles"
-  Prompt.ChooseAttachment {} -> "ChooseAttachment"
-  Prompt.ChooseTurnUpAttachment {} -> "ChooseTurnUpAttachment"
-  Prompt.ChooseCost {} -> "ChooseCost"
-  Prompt.ChoosePlayPermission {} -> "ChoosePlayPermission"
-  Prompt.ChooseHeldPermission {} -> "ChooseHeldPermission"
-  Prompt.OrderCostComponents {} -> "OrderCostComponents"
-  Prompt.OrderCombatTolls {} -> "OrderCombatTolls"
-  Prompt.OrderComponentCards {} -> "OrderComponentCards"
-  Prompt.ChooseStickerKeeper {} -> "ChooseStickerKeeper"
-  Prompt.ChooseTokenKind {} -> "ChooseTokenKind"
-  Prompt.OrderForEach {} -> "OrderForEach"
-  Prompt.ChooseLoopMembers {} -> "ChooseLoopMembers"
-  Prompt.ChoosePile {} -> "ChoosePile"
-  Prompt.ChooseRepeat {} -> "ChooseRepeat"
-  Prompt.ChoosePreventionRider {} -> "ChoosePreventionRider"
-  Prompt.ChoosePrevention {} -> "ChoosePrevention"
-  Prompt.OrderTimestamps {} -> "OrderTimestamps"
-  Prompt.OrderManaActivations {} -> "OrderManaActivations"
-  Prompt.OrderEntries {} -> "OrderEntries"
-  Prompt.KeepHand {} -> "KeepHand"
-  Prompt.DeclareMulligan {} -> "DeclareMulligan"
-  Prompt.Bottom {} -> "Bottom"
-  Prompt.MulliganAction {} -> "MulliganAction"
-  Prompt.OpeningHandAction {} -> "OpeningHandAction"
-  Prompt.ChooseOptional {} -> "ChooseOptional"
-  Prompt.ChooseClause {} -> "ChooseClause"
-  Prompt.OfferedCast {} -> "OfferedCast"
-  Prompt.OfferedTokenCopy {} -> "OfferedTokenCopy"
-  Prompt.ChooseOfferedCastSpell {} -> "ChooseOfferedCastSpell"
-  Prompt.OfferedMiracleReveal {} -> "OfferedMiracleReveal"
-  Prompt.OfferedExtra {} -> "OfferedExtra"
-  Prompt.ChooseToPay {} -> "ChooseToPay"
-  Prompt.AnnouncePhyrexianPayment {} -> "AnnouncePhyrexianPayment"
-  Prompt.AnnounceHybridPayment {} -> "AnnounceHybridPayment"
-  Prompt.AnnounceHybridHalf {} -> "AnnounceHybridHalf"
-  Prompt.ChooseHybridHalf {} -> "ChooseHybridHalf"
-  Prompt.ChooseReducedCost {} -> "ChooseReducedCost"
+    TapState.Tapped -> PromptKind.ChooseTaps
+    TapState.Untapped -> PromptKind.ChooseUntaps
+  Prompt.ChooseReturns {} -> PromptKind.ChooseReturns
+  Prompt.ChooseExiles {} -> PromptKind.ChooseExiles
+  Prompt.ChooseAttachment {} -> PromptKind.ChooseAttachment
+  Prompt.ChooseTurnUpAttachment {} -> PromptKind.ChooseTurnUpAttachment
+  Prompt.ChooseCost {} -> PromptKind.ChooseCost
+  Prompt.ChoosePlayPermission {} -> PromptKind.ChoosePlayPermission
+  Prompt.ChooseHeldPermission {} -> PromptKind.ChooseHeldPermission
+  Prompt.OrderCostComponents {} -> PromptKind.OrderCostComponents
+  Prompt.OrderCombatTolls {} -> PromptKind.OrderCombatTolls
+  Prompt.OrderComponentCards {} -> PromptKind.OrderComponentCards
+  Prompt.ChooseStickerKeeper {} -> PromptKind.ChooseStickerKeeper
+  Prompt.ChooseTokenKind {} -> PromptKind.ChooseTokenKind
+  Prompt.OrderForEach {} -> PromptKind.OrderForEach
+  Prompt.ChooseLoopMembers {} -> PromptKind.ChooseLoopMembers
+  Prompt.ChoosePile {} -> PromptKind.ChoosePile
+  Prompt.ChooseRepeat {} -> PromptKind.ChooseRepeat
+  Prompt.ChoosePreventionRider {} -> PromptKind.ChoosePreventionRider
+  Prompt.ChoosePrevention {} -> PromptKind.ChoosePrevention
+  Prompt.OrderTimestamps {} -> PromptKind.OrderTimestamps
+  Prompt.OrderManaActivations {} -> PromptKind.OrderManaActivations
+  Prompt.OrderEntries {} -> PromptKind.OrderEntries
+  Prompt.KeepHand {} -> PromptKind.KeepHand
+  Prompt.DeclareMulligan {} -> PromptKind.DeclareMulligan
+  Prompt.Bottom {} -> PromptKind.Bottom
+  Prompt.MulliganAction {} -> PromptKind.MulliganAction
+  Prompt.OpeningHandAction {} -> PromptKind.OpeningHandAction
+  Prompt.ChooseOptional {} -> PromptKind.ChooseOptional
+  Prompt.ChooseClause {} -> PromptKind.ChooseClause
+  Prompt.OfferedCast {} -> PromptKind.OfferedCast
+  Prompt.OfferedTokenCopy {} -> PromptKind.OfferedTokenCopy
+  Prompt.ChooseOfferedCastSpell {} -> PromptKind.ChooseOfferedCastSpell
+  Prompt.OfferedMiracleReveal {} -> PromptKind.OfferedMiracleReveal
+  Prompt.OfferedExtra {} -> PromptKind.OfferedExtra
+  Prompt.ChooseToPay {} -> PromptKind.ChooseToPay
+  Prompt.AnnouncePhyrexianPayment {} -> PromptKind.AnnouncePhyrexianPayment
+  Prompt.AnnounceHybridPayment {} -> PromptKind.AnnounceHybridPayment
+  Prompt.AnnounceHybridHalf {} -> PromptKind.AnnounceHybridHalf
+  Prompt.ChooseHybridHalf {} -> PromptKind.ChooseHybridHalf
+  Prompt.ChooseReducedCost {} -> PromptKind.ChooseReducedCost

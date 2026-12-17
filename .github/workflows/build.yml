@@ -79,11 +79,9 @@ jobs:
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-int_native-${{ hashFiles('flake.lock') }}-
       - run: cabal configure --enable-optimization --flags=pedantic --jobs --semaphore
       - run: cabal build all
-      # The WebQuestion corpus cases, about 6s on CI's Linux, overrun 30s here;
-      # CI's 30s stays the time budget, this one only catches hangs.
       - id: test
         if: inputs.test
-        run: cabal run parun -- test --timeout=2m --json=test-results.json
+        run: cabal run parun -- test --timeout=30s --json=test-results.json
       # A failing run's report is the one most worth reading.
       - if: always() && steps.test.outcome != 'skipped'
         uses: actions/upload-artifact@v7
