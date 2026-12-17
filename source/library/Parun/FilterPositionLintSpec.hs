@@ -441,7 +441,7 @@ jsonAtoms :: Text.Text -> Value.Value -> Int
 jsonAtoms = occurrences . Value.String . String.MkString
 
 -- The PlayerRef.Together atoms a face's encoding carries less those that are an
--- Effect.GainLife's own player.
+-- Effect.GainLife's own player or a pay gate's payer.
 strayTogethers :: CardSpec.Surveyed -> Int
 strayTogethers face =
   let count = jsonAtoms (Text.pack "Together")
@@ -451,6 +451,26 @@ strayTogethers face =
               Effect.GainLife gain <- CardSpec.surveyedAuthoredEffects face
               pure (count (Codec.encode PlayerRef.Codec.codec (PlayerQuantity.player gain)))
           )
+        - CardSpec.surveyedWalk (Text.pack "Together") (sum . fmap count . payGatePayers) face
+
+-- The "payer" of every "payGate" an encoding carries, at any depth: a clause's
+-- and a CR 608.2f loop's alike.
+payGatePayers :: Value.Value -> [Value.Value]
+payGatePayers value = case value of
+  Value.Array a -> concatMap payGatePayers (Array.unwrap a)
+  Value.Object o ->
+    let pairs = Object.unwrap o
+        named k p = String.unwrap (Pair.name p) == Text.pack k
+        payers = do
+          gate <- fmap Pair.value (filter (named "payGate") pairs)
+          case gate of
+            Value.Object inner -> fmap Pair.value (filter (named "payer") (Object.unwrap inner))
+            _ -> []
+     in payers <> concatMap (payGatePayers . Pair.value) pairs
+  Value.String _ -> []
+  Value.Null _ -> []
+  Value.Boolean _ -> []
+  Value.Number _ -> []
 
 -- Every "loses all abilities" a face's encoding carries that takes only the
 -- mana abilities.
@@ -5526,10 +5546,13 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a planted reference is seen" (atoms planted) 1
   -- Unprinted: a PlayerRef.Together anywhere but an Effect.GainLife's player,
   -- whose arm alone sums a player it names twice into one event (CR 119.3,
-  -- Angel of Destiny's ruling); every other reader would act once per naming.
-  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain" $ do
+  -- Angel of Destiny's ruling), or a pay gate's payer, whose readers
+  -- (Resolve.Common.apnapDecidersOf) offer the cost once per seat (CR 118.12;
+  -- Rhystic Lightning's "that permanent's controller or that player"); every
+  -- other reader would act once per naming.
+  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain or a payer" $ do
     let offenders = fmap fst (filter (any ((/= 0) . strayTogethers) . snd) pool)
-    Spec.assertEqWith s "every Together is a life gain's" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "every Together is a life gain's or a payer" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the same counter over a hand-built face finds one under a
     -- draw and passes one under a gain.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -5537,6 +5560,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         planted effect = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters (EntersTrigger.matching (Filter.Type.HasCardType CardType.Creature))) effect]}
     Spec.assertEqWith s "a planted draw is seen" (strayTogethers (CardSpec.survey (planted (Effect.Draw (Draw.MkDraw together (Quantity.Type.Literal 1) Nothing Nothing))))) 1
     Spec.assertEqWith s "a planted gain is not" (strayTogethers (CardSpec.survey (planted (Effect.GainLife (PlayerQuantity.MkPlayerQuantity together (Quantity.Type.Literal 1)))))) 0
+    lightning <- S.printingOf s registry "Rhystic Lightning"
+    let struck = CardSpec.survey (S.combinedFace lightning)
+    Spec.assertEqWith s "Rhystic Lightning's two payers are passed" (CardSpec.surveyedAtoms (Text.pack "Together") struck, strayTogethers struck) (2, 0)
   -- Unprinted: a "loses all abilities" that takes only the mana abilities
   -- (Modification.LoseAllAbilities).
   Spec.it s "CR 613.1f no card loses only its mana abilities" $ do

@@ -214,7 +214,8 @@ data PlayerRef
     Superlative Superlative.Superlative
   | -- | CR 119.3: every player each reference names, a player named twice named
     -- twice -- Angel of Destiny's "you and that player each gain". Only an
-    -- Effect.GainLife's player, Parun.FilterPositionLintSpec's Together sweep.
+    -- Effect.GainLife's player or a PayGate's payer, Parun.FilterPositionLintSpec's
+    -- Together sweep.
     Together (NonEmpty.NonEmpty PlayerRef)
   | -- | CR 102.1 / 802.2: the players holding a role the turn hands out --
     -- Stand or Fall's "for each defending player". PlayerScope's InRole, for a

@@ -718,8 +718,9 @@ decidersOf :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectI
 decidersOf legal resolving source controller gs ref =
   Maybe.fromMaybe [] (Players.named (Slots.resolutionReads legal resolving source controller gs) {Players.reaches = const True} gs ref)
 
--- decidersOf in CR 101.4's APNAP order, apnapPlayersOf's ordering. CR 801.5c: a
--- named decider outside the range is still the one asked.
+-- decidersOf in CR 101.4's APNAP order, apnapPlayersOf's ordering, a seat named
+-- twice (PlayerRef.Together) listed once. CR 801.5c: a named decider outside
+-- the range is still the one asked.
 -- The scenario
 -- range-of-influence/cr-801-10-a-payer-outside-the-controller-s-range-is-still-offered-the-payment
 -- (Cut the Tethers) proves it: the owner outside the range pays.
