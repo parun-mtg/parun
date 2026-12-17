@@ -92,7 +92,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 305.1 / 601.2a / 614.1c: a creature an opponent cast and a land creature an opponent played as a land both enter tapped",
+  "description": "CR 305.1 / 601.2a / 614.1d: a creature an opponent cast and a land creature an opponent played as a land both enter tapped",
   "note": "Alice controls Uphill Battle; bob casts Grizzly Bears and plays Dryad Arbor, and both enter tapped.",
   "timeline": [
     {

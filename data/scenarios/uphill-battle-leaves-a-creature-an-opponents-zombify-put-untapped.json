@@ -94,7 +94,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 614.1c: a creature an opponent's effect put onto the battlefield was not played, so it enters untapped",
+  "description": "CR 614.1d: a creature an opponent's effect put onto the battlefield was not played, so it enters untapped",
   "note": "Alice controls Uphill Battle; bob's Zombify returns Grizzly Bears, untapped.",
   "timeline": [
     {

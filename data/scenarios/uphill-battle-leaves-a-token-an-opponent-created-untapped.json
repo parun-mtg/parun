@@ -88,7 +88,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 111.1 / 614.1c: a token an opponent created was not played, so it enters untapped",
+  "description": "CR 111.1 / 614.1d: a token an opponent created was not played, so it enters untapped",
   "note": "Alice controls Uphill Battle; bob's Raise the Alarm makes two Soldiers, both untapped.",
   "timeline": [
     {

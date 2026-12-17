@@ -877,7 +877,7 @@ data Object = MkObject
     -- | CR 116.2a / 305.1: who played this permanent as a land. Stamped as the
     -- land play's move materializes it (Parun.Engine.Event.Core's
     -- changeZoneAttaching under CarryOver.Played, and
-    -- Parun.Engine.Event.Create.playFromOutside), so a CR 614.1c entry
+    -- Parun.Engine.Event.Create.playFromOutside), so a CR 614.1d entry
     -- replacement sees it. Nothing for every other object; per-incarnation
     -- and NOT a copiable value (CR 707.2). Read by Holder.PlayedBy.
     landPlayedBy :: Maybe PlayerId.PlayerId,

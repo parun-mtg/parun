@@ -5075,7 +5075,9 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
               -- rather than on the destination alone. The counterspell scenario
               -- "Desertion takes an evoked Mulldrifter and keeps it" proves it.
               resolvedOnto = carrying == CarryOver.Carried && dest == Zone.Battlefield
-              (carriedFrom, carriedBy) = if resolvedOnto then (Object.castFrom obj, under) else (Nothing, Nothing)
+              -- CR 707.10: a copy of a spell was not cast, so its `castFrom` is
+              -- Nothing and no caster is stamped either (Holder.PlayedBy).
+              (carriedFrom, carriedBy) = if resolvedOnto then (Object.castFrom obj, under <* Object.castFrom obj) else (Nothing, Nothing)
               arriving = case (Object.source obj, dest) of
                 (Source.OfSpellCopy printingId, Zone.Battlefield) -> becomesToken printingId
                 (Source.OfCardCopy printingId, Zone.Battlefield) | fromZone == Zone.Stack -> becomesToken printingId
