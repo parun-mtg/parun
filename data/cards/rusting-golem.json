@@ -1,0 +1,49 @@
+{
+  "faces": [
+    {
+      "characteristicPT": {
+        "power": {
+          "type": "ObjectCounters",
+          "value": {
+            "type": "Fade"
+          }
+        },
+        "toughness": {
+          "type": "ObjectCounters",
+          "value": {
+            "type": "Fade"
+          }
+        }
+      },
+      "keywords": [
+        {
+          "type": "Fading",
+          "value": 5
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 4
+        }
+      ],
+      "name": "Rusting Golem",
+      "oracleText": "Fading 5 (This creature enters with five fade counters on it. At the beginning of your upkeep, remove a fade counter from it. If you can't, sacrifice it.)\nRusting Golem's power and toughness are each equal to the number of fade counters on it.",
+      "power": {
+        "type": "Star"
+      },
+      "toughness": {
+        "type": "Star"
+      },
+      "typeLine": {
+        "subtypes": [
+          "Golem"
+        ],
+        "types": [
+          "Artifact",
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

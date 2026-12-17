@@ -451,6 +451,11 @@ object context determiner ref = case ref of
               -- Any other target that may be a player or an object named
               -- again is not spelled out here.
               _ -> []
+        -- The host named again: "it", or "that creature" after "enchanted
+        -- creature" (Parallax Dementia).
+        ObjectRef.EachMatching Filter.Type.IsHostOfSource -> do
+          h <- host context
+          MkReference (Text.pack "it") [] Filter.Singular [] : fmap (\noun -> MkReference (Text.pack "that " <> noun) [] Filter.Singular []) (Maybe.maybeToList (Text.stripPrefix (Text.pack "enchanted ") h))
         -- A plural slot named again: "those creatures" (Colossal Heroics).
         ObjectRef.InSlot s
           | determiner == All,
