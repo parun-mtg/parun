@@ -890,10 +890,16 @@ objectsOf e = case e of
 -- more.
 returnOf :: Target.Context -> Effect.Effect card Continuous.Ability -> Maybe [ObjectRef.ObjectRef]
 returnOf context e =
-  let targeted ref = case ref of
+  let hosted = case e of
+        Effect.MoveToZone m | ObjectRef.AllOf refs <- MoveToZone.ref m -> elem (ObjectRef.EachMatching Filter.Type.IsHostOfSource) refs
+        _ -> False
+      targeted ref = case ref of
         ObjectRef.InSlot s -> case Map.lookup s (Target.slots context) of
           Just slot -> elem (TargetSlot.pool slot) [Pool.Creatures, Pool.Permanents]
-          Nothing -> False
+          Nothing -> s == Target.selfSlot && hosted
+        -- Free: the Aura's host and the Aura itself (Disappear's "return enchanted
+        -- creature and this Aura to their owners' hands").
+        ObjectRef.EachMatching Filter.Type.IsHostOfSource -> True
         _ -> False
    in case e of
         Effect.MoveToZone m
@@ -1274,8 +1280,11 @@ joined context predicates = case predicates of
                 Monad.guard (e == e')
                 pure (vp, vq, e)
             )
+        -- Free: mana added after a stated "you" clause, as one sentence (Carnival
+        -- of Souls's "you lose 1 life and add {B}").
+        manaAfterYou = Monad.guard ((fmap Target.wording (Predicate.subject p) == Just (Text.pack "you")) && not (Predicate.implied p) && null (Predicate.after p) && Maybe.isNothing (Predicate.mana p) && Maybe.isJust (Predicate.mana q) && null (Predicate.after q)) *> [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
      in if not (null (Predicate.after p)) || Maybe.isJust (Predicate.mana p) || Maybe.isJust (Predicate.mana q)
-          then apart
+          then apart <> manaAfterYou
           -- Free for "you": repeated (Ancient Craving) or not (Ambition's Cost).
           -- Free: "and" (Ancient Craving) or ", then" (Owl Familiar).
           else
