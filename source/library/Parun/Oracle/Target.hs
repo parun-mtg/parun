@@ -553,12 +553,13 @@ object context determiner ref = case ref of
               [MkReference (Text.pack "all " <> rest <> Text.pack " except for lands and tokens") [] Filter.Plural []]
             _ -> []
           -- "all permanents other than this artifact" (Worldslayer) for "all
-          -- other permanents".
+          -- other permanents"; "all creatures except for Mageta" (Mageta the
+          -- Lion) is the same filter.
           otherThan = case f of
             Filter.Type.And fs | elem (Filter.Type.Not Filter.Type.IsSource) fs -> do
               q <- Filter.phrase (Filter.Type.And (filter (/= Filter.Type.Not Filter.Type.IsSource) fs)) (keyword context)
               rest <- Filter.describe Filter.Plural permanent q
-              [MkReference (Text.pack "all " <> rest <> Text.pack " other than ~") [] Filter.Plural []]
+              [MkReference (Text.pack "all " <> rest <> Text.pack " other than ~") [] Filter.Plural [], MkReference (Text.pack "all " <> rest <> Text.pack " except for ~") [] Filter.Plural []]
             Filter.Type.Not Filter.Type.IsSource -> [MkReference (Text.pack "all permanents other than ~") [] Filter.Plural []]
             _ -> []
       excepting <> [MkReference (Text.pack "all " <> text) [] Filter.Plural []] <> otherThan

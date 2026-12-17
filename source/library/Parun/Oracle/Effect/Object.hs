@@ -417,7 +417,15 @@ destroyed context d
       regenerate <- case Destroy.regenerability d of
         Regenerability.Regenerable -> [[]]
         Regenerability.CantBeRegenerated
-          | many -> [[Text.pack "They can't be regenerated."]]
+          | many ->
+              [Text.pack "They can't be regenerated."]
+                : ( do
+                      [ref] <- [refs]
+                      rest <- foldMap pure (Text.stripPrefix (Text.pack "all ") (Target.wording ref))
+                      let (noun, excepted) = Text.breakOn (Text.pack " except for ") rest
+                      Monad.guard (not (Text.null excepted))
+                      [[Text.pack "Those " <> noun <> Text.pack " can't be regenerated."]]
+                  )
           | otherwise -> fmap (\it -> [Prose.sentence (it <> Text.pack " can't be regenerated")]) again
       let both = case fmap Target.wording refs of
             [a, b]
