@@ -99,7 +99,7 @@ import qualified Parun.Types.SlotName as SlotName
 -- side is a description rather than a baked set of recipients.
 --
 -- `whichSource` is the ONE object a row watches -- a prevention shield's or CR
--- 614.9's redirection (Oracle's Attendants) -- baked as an id, and two
+-- 614.9's redirection (Oracle's Attendants, Mirror Strike) -- baked as an id, and two
 -- unlike questions land in it: CR 609.7a's player-CHOSEN source (Healing Grace's
 -- "by a source of your choice", answered when the effect is created) and CR
 -- 601.2c's TARGETED one (Dovin, Hand of Control's "prevent all damage ... dealt

@@ -3,6 +3,7 @@
 
 module Parun.Codec.RedirectDamage where
 
+import qualified Parun.Codec.DamageDirection as DamageDirection
 import qualified Parun.Codec.DamageKind as DamageKind
 import qualified Parun.Codec.Duration as Duration
 import qualified Parun.Codec.Filter as Filter
@@ -15,6 +16,7 @@ import qualified Parun.Codec.Uses as Uses
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.RedirectDamage as RedirectDamage
 import qualified Parun.Types.Uses as Uses.Type
@@ -27,7 +29,8 @@ import qualified Parun.Types.Uses as Uses.Type
 -- CR 609.7a's chosen source is 'Fields.defaulted', as Parun.Codec.PreventAllDamage
 -- writes the same field: a redirection naming no source (Turn the Tables) writes
 -- exactly the keys it wrote before this field existed. So are CR 614.3's use
--- count and CR 609.7b's described source, for the same reason.
+-- count, CR 609.7b's described source and the DealtTo direction, for the same
+-- reason.
 codec :: Codec.Codec RedirectDamage.RedirectDamage
 codec = Fields.object $ do
   duration <- Fields.required "duration" Duration.codec RedirectDamage.duration
@@ -40,6 +43,7 @@ codec = Fields.object $ do
   chosenSource <- Fields.defaulted "chosenSource" Nothing (Common.maybe (Filter.codec Keyword.codec)) RedirectDamage.chosenSource
   uses <- Fields.defaulted "uses" Uses.Type.Unlimited Uses.codec RedirectDamage.uses
   whatSource <- Fields.defaulted "whatSource" (Filter.And []) (Filter.codec Keyword.codec) RedirectDamage.whatSource
+  direction <- Fields.defaulted "direction" DamageDirection.DealtTo DamageDirection.codec RedirectDamage.direction
   pure
     RedirectDamage.MkRedirectDamage
       { RedirectDamage.duration = duration,
@@ -51,5 +55,6 @@ codec = Fields.object $ do
         RedirectDamage.to = to,
         RedirectDamage.chosenSource = chosenSource,
         RedirectDamage.uses = uses,
-        RedirectDamage.whatSource = whatSource
+        RedirectDamage.whatSource = whatSource,
+        RedirectDamage.direction = direction
       }

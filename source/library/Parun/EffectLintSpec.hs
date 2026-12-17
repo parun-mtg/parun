@@ -1277,9 +1277,13 @@ shieldNamingNothingOffends effect = case effect of
       DamageDirection.DealtBy -> True
       DamageDirection.DealtTo -> Maybe.isNothing whatRecipient && Maybe.isNothing whoRecipient && Maybe.isNothing chosenSource
   -- CR 614.9's redirection covers a side the same two ways -- Carom names it,
-  -- Harm's Way describes it -- and one saying neither installs nothing.
-  Effect.RedirectDamage (RedirectDamage.MkRedirectDamage _ _ _ from whatRecipient whoRecipient _ _ _ _) ->
-    Maybe.isNothing from && Maybe.isNothing whatRecipient && Maybe.isNothing whoRecipient
+  -- Harm's Way describes it -- and one saying neither installs nothing. Beside
+  -- DealtBy `from` is the SOURCE (Mirror Strike) and the description only
+  -- narrows its rows, the unbounded shield's reading.
+  Effect.RedirectDamage (RedirectDamage.MkRedirectDamage _ _ _ from whatRecipient whoRecipient _ _ _ _ direction) ->
+    Maybe.isNothing from && case direction of
+      DamageDirection.DealtBy -> True
+      DamageDirection.DealtTo -> Maybe.isNothing whatRecipient && Maybe.isNothing whoRecipient
   -- CR 615.8's shield names its covered side or describes it beside DealtTo, as
   -- the counted shield does; beside DealtBy the ref is the SOURCE and the
   -- description only narrows its rows, so only the ref installs anything. No
@@ -1305,6 +1309,7 @@ isPreventionShield effect = case effect of
 isByDirectionShield :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 isByDirectionShield effect = case effect of
   Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ _ _ _ direction _ _ _ _) -> direction == DamageDirection.DealtBy
+  Effect.RedirectDamage redirect -> RedirectDamage.direction redirect == DamageDirection.DealtBy
   _ -> False
 
 -- Every PlayerRef a CLAUSE of this face holds: CR 118.12a's payer and CR 603.5's
@@ -1940,7 +1945,7 @@ effectObjectRefs effect =
         Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage _ _ ref _ _ _ _ _) -> read_ (Maybe.maybeToList ref)
         Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ ref _ _ _ _ _ _ _) -> read_ (Maybe.maybeToList ref)
         Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance _ _ ref _ _ _ _ _ _ _) -> read_ (Maybe.maybeToList ref)
-        Effect.RedirectDamage (RedirectDamage.MkRedirectDamage _ _ _ srcRef _ _ destRef _ _ _) -> read_ (Maybe.maybeToList srcRef <> Foldable.toList destRef)
+        Effect.RedirectDamage (RedirectDamage.MkRedirectDamage _ _ _ srcRef _ _ destRef _ _ _ _) -> read_ (Maybe.maybeToList srcRef <> Foldable.toList destRef)
         -- A READ and not an ask: CR 708.2's turning-over takes no choice of its own, and
         -- this arm never reaches the Game monad, so a ChosenPermanents ref written
         -- here would name nothing. inertChoosers is what says so at load time.
@@ -4465,6 +4470,15 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     muzzle <- S.printingOf s registry "Synthetic Selective Muzzle"
     Spec.assertBool s (any isByDirectionShield (shieldsOf muzzle)) "setup: the Muzzle prints a by-direction shield describing its recipients"
     Spec.assertBool s (not (any shieldNamingNothingOffends (shieldsOf muzzle))) "and naming a source beside that description is accepted"
+    -- The same cell on CR 614.9's redirection: Mirror Strike keeps its "to you"
+    -- once its source is stripped, and still installs nothing.
+    mirrorStrike <- S.printingOf s registry "Mirror Strike"
+    let unsource effect = case effect of
+          Effect.RedirectDamage redirect -> Effect.RedirectDamage redirect {RedirectDamage.from = Nothing}
+          other -> other
+    Spec.assertBool s (any isByDirectionShield (shieldsOf mirrorStrike)) "setup: Mirror Strike prints a by-direction redirection"
+    Spec.assertBool s (not (any shieldNamingNothingOffends (shieldsOf mirrorStrike))) "and naming its source beside \"to you\" is accepted"
+    Spec.assertBool s (any (shieldNamingNothingOffends . unsource) (shieldsOf mirrorStrike)) "while the same redirection describing you but naming no source is rejected"
   -- The same shape one axis over, and the thing that makes
   -- Parun.Engine.PlayerEffect.unpreventable's board fold EXACT rather than
   -- approximate. See unpreventableScopeOffends.

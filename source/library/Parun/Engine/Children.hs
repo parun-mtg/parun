@@ -1308,7 +1308,7 @@ effectChildren c effect = case effect of
           <*> traverse (onEffect c) riders
           <*> pure outcome
       )
-  Effect.RedirectDamage (RedirectDamage.MkRedirectDamage duration kind amount from whatRecipient whoRecipient to chosenSource uses whatSource) ->
+  Effect.RedirectDamage (RedirectDamage.MkRedirectDamage duration kind amount from whatRecipient whoRecipient to chosenSource uses whatSource direction) ->
     fmap
       Effect.RedirectDamage
       ( RedirectDamage.MkRedirectDamage
@@ -1322,6 +1322,7 @@ effectChildren c effect = case effect of
           <*> traverse (onFilter c) chosenSource
           <*> pure uses
           <*> onFilter c whatSource
+          <*> pure direction
       )
   Effect.Counter (Counter.MkCounter ref named sources instead) ->
     fmap Effect.Counter (Counter.MkCounter <$> onObjectRef c ref <*> traverse (onSlot c) named <*> traverse (onSlot c) sources <*> traverse (counterDestinationChildren c) instead)
