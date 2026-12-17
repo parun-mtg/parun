@@ -3061,6 +3061,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       framedNameCounts
       [ ("Harness the Storm", 1), -- its trigger's target slot
         ("Bifurcate", 1), -- its search's filter
+        ("Pack Hunt", 1), -- Bifurcate's search filter, for up to three cards
         ("March of Burgeoning Life", 1), -- its search's filter
         ("Hour of Glory", 1), -- its hand sweep's filter
         ("Hint of Insanity", 1), -- its hand sweep's filter, against the rest of its revealed hand
@@ -4085,6 +4086,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Crystallization", 1), -- De-evolve's exile, in a becomes-targeted trigger
         ("Caught in the Brights", 1), -- a Vehicle-attacks trigger's exile of its host
         ("Yoke of the Damned", 1), -- a dies trigger's destroy of its host
+        ("Parallax Dementia", 1), -- Reality Acid's leaves trigger, destroying its last-known host
         ("Waterknot", 1), -- Claustrophobia's wording
         ("Sleep Paralysis", 1), -- Claustrophobia's wording
         ("Capture Sphere", 1), -- Claustrophobia's wording
