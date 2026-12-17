@@ -1,0 +1,26 @@
+{
+  "description": "CR 608.2c Stronghold Gambit puts every revealed creature card tied for the lowest mana value onto the battlefield, each under its owner's control",
+  "note": "alice chooses Grizzly Bears (2) over Hill Giant, bob Runeclaw Bear (2) over Craw Wurm, and carol Hill Giant (4) over Lightning Bolt. Both bears are tied for the lowest mana value among the revealed creature cards, so each enters under its owner's control (the card's rulings); carol's Hill Giant, a creature card but not the lowest, stays in her hand.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "manaPool": "RR", "hand": [{"card": "Stronghold Gambit", "label": "gambit"}, {"card": "Hill Giant"}, {"card": "Grizzly Bears"}], "library": [{"card": "Island"}]},
+    {"name": "bob", "hand": [{"card": "Craw Wurm"}, {"card": "Runeclaw Bear"}], "library": [{"card": "Island"}]},
+    {"name": "carol", "hand": [{"card": "Lightning Bolt"}, {"card": "Hill Giant", "label": "giant"}], "library": [{"card": "Island"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$gambit"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseCardInHand", "with": "Grizzly Bears"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Answer": {"prompt": "ChooseCardInHand", "with": "Runeclaw Bear"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "carol", "do": {"Answer": {"prompt": "ChooseCardInHand", "with": "$giant"}}}
+  ],
+  "final": [
+    {"View": {"of": "Zone", "player": "alice", "zone": "Battlefield", "is": ["Grizzly Bears"]}},
+    {"View": {"of": "Zone", "player": "bob", "zone": "Battlefield", "is": ["Runeclaw Bear"]}},
+    {"View": {"of": "Controller", "object": "Grizzly Bears", "is": "alice"}},
+    {"View": {"of": "Controller", "object": "Runeclaw Bear", "is": "bob"}},
+    {"View": {"of": "Zone", "player": "alice", "zone": "Hand", "is": ["Hill Giant"]}},
+    {"View": {"of": "Zone", "player": "bob", "zone": "Hand", "is": ["Craw Wurm"]}},
+    {"View": {"of": "Zone", "player": "carol", "zone": "Hand", "is": ["Lightning Bolt", "$giant"]}},
+    {"View": {"of": "Zone", "player": "carol", "zone": "Battlefield", "is": []}}
+  ]
+}

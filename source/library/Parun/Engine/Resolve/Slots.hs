@@ -3950,11 +3950,16 @@ effectViewOf resolving source legal gs =
 -- have left before its CR 615.5 rider runs, and
 -- data/scenarios/damage-replacement/cr-608-2h-a-creature-source-that-has-left-is-still-a-creature-source-so-its-cont.json
 -- proves it.
+--
+-- Through Filter.amongCandidates, so an Operand.OfEachOtherCandidate compares
+-- each member against the other members the rest of the Filter admits (CR
+-- 608.2c): Stronghold Gambit's "each creature card revealed this way with the
+-- lowest mana value", proved by data/scenarios/stronghold-gambit/.
 matchingFromAmong :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
 matchingFromAmong legal resolving controller source gs filter_ members =
   let context = effectContext gs resolving controller source legal (slotBindings resolving gs)
       viewOf = effectViewOf resolving source legal gs
-   in filter (maybe False (\view -> Filter.matches context view filter_) . viewOf) members
+   in fmap fst (Filter.amongCandidates context snd filter_ (Maybe.mapMaybe (\oid -> fmap ((,) oid) (viewOf oid)) members))
 
 -- Every slot ONE target slot reads: its pool's, its filter's, and its CR 202.3
 -- computed bound's. Its own name is not among them -- this is what the slot
