@@ -1,0 +1,17 @@
+{
+  "description": "CR 115.1, 701.24: Haunted Crossroads puts target creature card from your graveyard on top of your library",
+  "note": "Two creature cards in alice's graveyard keep the target a real choice; a Mountain, bob's Goblin Piker and carol's Serra Angel are no legal target, so a target naming any is refused.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Haunted Crossroads", "label": "hc"}, {"card": "Swamp", "label": "s0"}], "graveyard": [{"card": "Grizzly Bears", "label": "bears"}, {"card": "Hill Giant", "label": "giant"}, {"card": "Mountain", "label": "mountain"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "graveyard": [{"card": "Goblin Piker", "label": "piker"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "carol", "graveyard": [{"card": "Serra Angel", "label": "angel"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Activate": {"object": "$hc", "ability": 0, "targets": ["$piker"], "mana": ["$s0"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Activate": {"object": "$hc", "ability": 0, "targets": ["$angel"], "mana": ["$s0"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Activate": {"object": "$hc", "ability": 0, "targets": ["$mountain"], "mana": ["$s0"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$hc", "ability": 0, "targets": ["$bears"], "mana": ["$s0"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "carol", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Zone", "player": "alice", "zone": "Library", "is": ["Grizzly Bears", "Island", "Island#2", "Island#3", "Island#4"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"card": "Hill Giant", "count": 1, "player": "alice", "zone": "Graveyard"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"card": "Goblin Piker", "count": 1, "player": "bob", "zone": "Graveyard"}}}
+  ]
+}
