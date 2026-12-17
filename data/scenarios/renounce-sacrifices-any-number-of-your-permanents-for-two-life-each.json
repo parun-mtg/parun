@@ -94,7 +94,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.21, 119.1: Renounce has its controller sacrifice any number of permanents they control and gain 2 life for each permanent sacrificed this way",
+  "description": "CR 701.21, 119.3: Renounce has its controller sacrifice any number of permanents they control and gain 2 life for each permanent sacrificed this way",
   "note": "Alice sacrifices three of her four permanents and keeps the fourth; Bob's Grizzly Bears is not hers to sacrifice.",
   "timeline": [
     {
