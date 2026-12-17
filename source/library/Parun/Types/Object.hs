@@ -874,6 +874,13 @@ data Object = MkObject
     -- that same carry. Nothing for every other object, a spell's caster being
     -- its enteredUnder. Read by Parun.Engine.Filter's Holder.Caster.
     castBy :: Maybe PlayerId.PlayerId,
+    -- | CR 116.2a / 305.1: who played this permanent as a land. Stamped as the
+    -- land play's move materializes it (Parun.Engine.Event.Core's
+    -- changeZoneAttaching under CarryOver.Played, and
+    -- Parun.Engine.Event.Create.playFromOutside), so a CR 614.1c entry
+    -- replacement sees it. Nothing for every other object; per-incarnation
+    -- and NOT a copiable value (CR 707.2). Read by Holder.PlayedBy.
+    landPlayedBy :: Maybe PlayerId.PlayerId,
     -- | CR 601.2b: the keyword ability that offered the cost this SPELL was cast
     -- for -- Parun.Types.CandidateCost's tag, stamped by Parun.Engine.Cast onto the
     -- stack incarnation. Nothing for a printed or effect-granted cost. Read by
@@ -1175,6 +1182,8 @@ new o s z t =
       -- Nothing writes it back: no permanent reads it.
       castFrom = Nothing,
       castBy = Nothing,
+      -- The land play's move writes it back (Parun.Engine.Event.Core's mkObj).
+      landPlayedBy = Nothing,
       -- CR 400.7d's exception is written back by
       -- Parun.Engine.Event.Core.changeZoneAttaching's mkObj.
       castUsing = Nothing,

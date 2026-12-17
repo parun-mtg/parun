@@ -10,6 +10,9 @@ data Holder
     Owner
   | -- | CR 400.7d / 601.2a: who cast the spell this permanent was.
     Caster
+  | -- | CR 305.1 / 601.2a: who played it, as a land or by casting it (the
+    -- glossary's "Play", 2).
+    PlayedBy
   | -- | CR 310.9e: the player who protects it, a battle.
     Protector
   | -- | CR 406.3 / 607.2a: the player the instruction that exiled it instructed

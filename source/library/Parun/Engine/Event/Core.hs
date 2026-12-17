@@ -5249,6 +5249,9 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                     -- caster is the filter's to answer (Holder.Caster).
                     Object.castFrom = carriedFrom,
                     Object.castBy = carriedBy,
+                    -- CR 305.1: who played it as a land, `under` (CR 110.2), the
+                    -- one door passing CarryOver.Played being the land play's.
+                    Object.landPlayedBy = if carrying == CarryOver.Played && dest == Zone.Battlefield then under else Nothing,
                     -- CR 400.7d a sixth time, and CR 702.174b is the ability that
                     -- references it: the opponent the caster chose to pay each
                     -- instance of rule 702.174a's gift cost, which "the chosen

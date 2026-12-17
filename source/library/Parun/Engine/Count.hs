@@ -2055,6 +2055,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- SpellCast arm supplies it off the event, as it does the owner.
       Filter.castFrom = Nothing,
       Filter.castBy = Nothing,
+      Filter.landPlayedBy = Nothing,
       Filter.protector = Nothing,
       Filter.exiledBy = Nothing,
       -- CR 115.1: a snapshot is of an object that has left the stack or never

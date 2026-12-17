@@ -214,6 +214,7 @@ namedUncut given gs ref =
         Holder.Controller -> controllerOf given
         Holder.Owner -> ownerOf given
         Holder.Caster -> (\x -> Game.casterOf x gs)
+        Holder.PlayedBy -> \x -> Foldable.asum [Object.landPlayedBy =<< Game.lookupObject x gs, Game.casterOf x gs]
         -- CR 310.9e, or CR 608.2h's record of a departed battle.
         Holder.Protector -> \oid -> Monad.join (Game.liveOrLastKnown Object.protector LastKnown.protector oid gs)
         -- CR 406.3 / 607.2a: off the card in exile; a departed one was exiled by nobody.

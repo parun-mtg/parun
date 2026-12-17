@@ -167,6 +167,7 @@ codec = Fields.object $ do
   manaSpentOnX <- Fields.defaulted "manaSpentOnX" (Object.manaSpentOnX defaults) (Common.maybe Mana.codec) Object.manaSpentOnX
   castFrom <- Fields.defaulted "castFrom" (Object.castFrom defaults) (Common.maybe CastOrigin.codec) Object.castFrom
   castBy <- Fields.defaulted "castBy" (Object.castBy defaults) (Common.maybe PlayerId.codec) Object.castBy
+  landPlayedBy <- Fields.defaulted "landPlayedBy" (Object.landPlayedBy defaults) (Common.maybe PlayerId.codec) Object.landPlayedBy
   castUsing <- Fields.defaulted "castUsing" (Object.castUsing defaults) (Common.maybe Keyword.codec) Object.castUsing
   enteredUsing <- Fields.defaulted "enteredUsing" (Object.enteredUsing defaults) (Common.maybe Keyword.codec) Object.enteredUsing
   castGrants <- Fields.defaulted "castGrants" (Object.castGrants defaults) (Common.list Keyword.codec) Object.castGrants
@@ -250,6 +251,7 @@ codec = Fields.object $ do
         Object.manaSpentOnX = manaSpentOnX,
         Object.castFrom = castFrom,
         Object.castBy = castBy,
+        Object.landPlayedBy = landPlayedBy,
         Object.castUsing = castUsing,
         Object.enteredUsing = enteredUsing,
         Object.castGrants = castGrants,
