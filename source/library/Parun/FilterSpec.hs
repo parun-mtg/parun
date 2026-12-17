@@ -2199,11 +2199,11 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertBool s (Filter.matches self dealt (Filter.Type.DealtDamageThisTurn Nothing Nothing False 2)) "two sources"
       Spec.assertBool s (not (Filter.matches self dealt (Filter.Type.DealtDamageThisTurn Nothing Nothing False 3))) "not three"
 
-  -- CR 110.2: the controller's own view, off the Context's playerViews.
+  -- CR 110.2: the controller, matched by the Context's holderMatches.
   Spec.describe s "HeldByMatching" $ do
     Spec.it s "matches the holder's player view" $ do
       let lost = Filter.Type.HeldByMatching Holder.Controller Filter.Type.LostLifeThisTurn
-          withViews v = self {Filter.playerViews = Map.singleton (PlayerId.MkPlayerId 0) v}
+          withViews v = self {Filter.holderMatches = \c pid f -> pid == PlayerId.MkPlayerId 0 && Filter.matches c v f}
           mine = blackCreature {Filter.controller = Just (PlayerId.MkPlayerId 0)}
       Spec.assertBool s (Filter.matches (withViews aPlayer {Filter.lostLifeThisTurn = True}) mine lost) "a controller who lost life"
       Spec.assertBool s (not (Filter.matches (withViews aPlayer) mine lost)) "one who did not"

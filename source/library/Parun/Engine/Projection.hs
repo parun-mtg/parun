@@ -5199,8 +5199,9 @@ filterReads f = case f of
   Filter.Type.HeldByBound holder _ -> holderReads holder
   Filter.Type.HeldByPlayer holder _ -> holderReads holder
   Filter.Type.HeldByRecipient holder -> holderReads holder
-  -- The holder only: the player's own view arrives on the Context.
-  Filter.Type.HeldByMatching holder _ -> holderReads holder
+  -- The holder, and whatever the nest's board atoms (Controls) read of each
+  -- permanent: Count.playerMatches bakes them at match time.
+  Filter.Type.HeldByMatching holder g -> holderReads holder <> filterReads g
   Filter.Type.IsSource -> Set.empty
   Filter.Type.BecameSource -> Set.empty
   Filter.Type.PaidWithManaFromSource -> Set.empty
@@ -5609,7 +5610,10 @@ filterReadsPeers f = case f of
   Filter.Type.HeldByBound _ _ -> False
   Filter.Type.HeldByPlayer _ _ -> False
   Filter.Type.HeldByRecipient _ -> False
-  Filter.Type.HeldByMatching _ _ -> False
+  -- Over-declared: the nest is baked per holder AT MATCH TIME
+  -- (Count.playerMatches), so a Controls in it counts other permanents'
+  -- projections (Sheltering Prayers' lands).
+  Filter.Type.HeldByMatching _ _ -> True
   Filter.Type.IsSource -> False
   Filter.Type.BecameSource -> False
   Filter.Type.PaidWithManaFromSource -> False

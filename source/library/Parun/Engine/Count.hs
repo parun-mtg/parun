@@ -483,7 +483,8 @@ departedAs gs oid =
 --
 -- Here rather than in Parun.Engine.Filter, which holds no game state, and here
 -- rather than in Parun.Engine.Projection, which sits above this module: the two
--- callers are the Scope.OverPlayers fold above and
+-- callers are the Scope.OverPlayers fold above (and, through playerMatches,
+-- Parun.Engine.SourceContext's Filter.holderMatches) and
 -- Parun.Engine.Target.admittedGiven's Recipient.ToPlayer arm, so this is the
 -- lowest module both can see. Every other field stays as Filter.playerView
 -- leaves it, and each says there why.
@@ -508,7 +509,8 @@ playerView gs pid =
 
 -- CR 109.1: does a player Filter match this player? The Scope.OverPlayers
 -- fold's match, one candidate at a time, for a reference that narrows players
--- rather than counting them (ObjectRef.Players, Disorder).
+-- rather than counting them (ObjectRef.Players, Disorder), and for
+-- Filter.HeldByMatching's holder (Sheltering Prayers).
 playerMatches :: ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId.PlayerId -> Bool
 playerMatches viewOf context gs predicate pid =
   Filter.matches context (playerView gs pid) (bakePerspective viewOf context gs pid predicate)

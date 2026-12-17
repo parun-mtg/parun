@@ -2312,7 +2312,7 @@ spentManaAnchorAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.
 
 -- How many Filter.HeldByMatching atoms this card asks where `sourceFramed`
 -- admits them, and how many elsewhere: the positions
--- Parun.Engine.SourceContext.framedWith fills Filter.Context's playerViews in.
+-- Parun.Engine.SourceContext.framedWith fills Filter.Context's holderMatches in.
 heldByMatchingCounts :: CardSpec.Surveyed -> (Int, Int)
 heldByMatchingCounts card =
   let atoms framing =
@@ -3903,13 +3903,13 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.IsAttackingPlayer (ControllerRelation.LeftOf Nothing))))) "an attacked player to your left is an offence"
     Spec.assertBool s (not (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.HeldBy Holder.Controller (ControllerRelation.LeftOf Nothing)))))) "and HeldBy's is not"
     Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.IsPlayer (ControllerRelation.LeftOf Nothing))))) "but IsPlayer's is"
-  -- A holder's player view is answerable only where Filter.Context.playerViews
+  -- A holder's player view is answerable only where Filter.Context.holderMatches
   -- is filled, which Parun.Engine.SourceContext.framedWith fills: the
   -- positions `sourceFramed` admits. See heldByMatchingOffends.
   Spec.it s "CR 110.2 no card asks HeldByMatching outside a source-framed position" $ do
     let offenders = fmap fst (filter (any heldByMatchingOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only where the views are supplied" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atoms are framed" heldByMatchingCounts [("Admiral Beckett Brass", 1)]
+    assertAuthors s registry pool "each author's atoms are framed" heldByMatchingCounts [("Admiral Beckett Brass", 1), ("Sheltering Prayers", 1)]
     -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, beside the same atom in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"

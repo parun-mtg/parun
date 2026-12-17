@@ -119,8 +119,10 @@ framedWith viewOf choices source gs context =
       -- ability's own resolution, and its "gaeas-liege" one inside the layer
       -- fold.
       Filter.defendingPlayers = Maybe.maybeToList (Defender.defendingPlayerOf (const viewOf) source gs),
-      -- Each player's view, for Filter.HeldByMatching.
-      Filter.playerViews = Map.fromSet (Count.playerView gs) (Map.keysSet (GameState.players gs))
+      -- CR 110.2: each player's view, its board atoms baked for that player,
+      -- for Filter.HeldByMatching (Sheltering Prayers' "as long as that player
+      -- controls three or fewer lands").
+      Filter.holderMatches = \matchContext pid f -> Count.playerMatches viewOf matchContext gs f pid
     }
 
 -- | CR 109.2 / 801.11: the permanents a reader sees -- every one but a batch
