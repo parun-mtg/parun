@@ -2095,11 +2095,12 @@ data Context = MkContext
     -- operand, which asks the perspective player's counters or life total.
     -- Filled by contextIn; empty in contextFor, where the operand reads nothing.
     playerRecords :: Map.Map PlayerId.PlayerId Player.Player,
-    -- Each player's view (Parun.Engine.Count.playerView), for
-    -- HeldByMatching's nested player Filter. Filled by
-    -- Parun.Engine.SourceContext.framedWith; empty in contextFor and contextIn,
-    -- where the atom admits nothing.
-    playerViews :: Map.Map PlayerId.PlayerId View,
+    -- CR 110.2: does this player match HeldByMatching's nested player Filter,
+    -- in the given Context? Parun.Engine.Count.playerMatches, so the nest's
+    -- board atoms (Controls) are baked for that player. Filled by
+    -- Parun.Engine.SourceContext.framedWith; admits no one in contextFor and
+    -- contextIn.
+    holderMatches :: Context -> PlayerId.PlayerId -> Filter.Filter Keyword.Type.Keyword -> Bool,
     -- CR 205.3: the subtypes the SOURCE chose as it entered (CR 614.1c), for the
     -- one atom that asks whether a candidate wears it (HasChosenSubtype). Filled
     -- where sourceChosenColors above is, and read the same way (Obelisk of Urd,
@@ -2272,7 +2273,7 @@ data Context = MkContext
 -- here owes both halves of the same pair: which way its unfilled read answers,
 -- and what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, playerViews = Map.empty, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
 
 -- contextFor over a game: its teams (CR 102.4), its active players (CR 102.1,
 -- 805.4a), its draft notes (CR 905.2b), what was exiled before it (CR
@@ -3114,11 +3115,9 @@ matches context view predicate = case predicate of
   Filter.HeldByRecipient holder -> case (heldBy holder view, recipient context) of
     (Just c, Just r) -> c == r
     _ -> False
-  -- The holder's own view, off the Context, matched in the same Context; False
-  -- where the candidate has no holder or the Context holds no view of it. A
-  -- player-shaped atom Parun.Engine.Count.bakePerspective bakes (Controls, say)
-  -- answers False in the nest, as it does wherever nothing bakes it.
-  Filter.HeldByMatching holder f -> maybe False (\holderView -> matches context holderView f) (heldBy holder view >>= (\x -> Map.lookup x (playerViews context)))
+  -- The holder, matched in the same Context by its holderMatches; False where
+  -- the candidate has no holder.
+  Filter.HeldByMatching holder f -> maybe False (\pid -> holderMatches context context pid f) (heldBy holder view)
   Filter.IsSource -> case (identity view, source context) of
     (Just oid, Just src) -> oid == src
     _ -> False
