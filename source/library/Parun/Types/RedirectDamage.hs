@@ -2,6 +2,7 @@
 
 module Parun.Types.RedirectDamage where
 
+import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Filter as Filter
@@ -30,7 +31,9 @@ data RedirectDamage = MkRedirectDamage
     amount :: Maybe Quantity.Quantity,
     -- | The recipients the redirection covers, NAMED -- Carom's "target creature".
     -- Nothing where the card describes them instead, through the two fields
-    -- below; Parun.Types.PreventNextDamage's split.
+    -- below; Parun.Types.PreventNextDamage's split. Beside a DealtBy
+    -- @direction@ it names the SOURCE instead, and the two fields below are the
+    -- far end of the event.
     from :: Maybe ObjectRef.ObjectRef,
     -- | The covered recipients DESCRIBED -- Harm's Way's "permanents you control"
     -- -- read live at each damage event (CR 611.2c), as DamagePattern's
@@ -64,6 +67,12 @@ data RedirectDamage = MkRedirectDamage
     -- the same name: Kjeldoran Royal Guard's "by unblocked creatures", rechecked
     -- at each damage event and asking nobody to choose. `And []` for a
     -- redirection that describes no source.
-    whatSource :: Filter.Filter Keyword.Keyword
+    whatSource :: Filter.Filter Keyword.Keyword,
+    -- | Which side of the damage event @from@ names (CR 120.1): the covered
+    -- recipients (Carom), or the SOURCE (Mirror Strike's "by target unblocked
+    -- creature"), whose id is baked into DamagePattern.whichSource beside the
+    -- recipient description, as Parun.Types.PreventAllDamage's field of the same
+    -- name. @chosenSource@ is not read beside DealtBy.
+    direction :: DamageDirection.DamageDirection
   }
   deriving (Eq, Ord, Show)

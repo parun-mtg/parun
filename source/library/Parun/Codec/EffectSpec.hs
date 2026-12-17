@@ -1379,7 +1379,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               RedirectDamage.to = RedirectDestination.Fixed (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))),
               RedirectDamage.chosenSource = Nothing,
               RedirectDamage.uses = Uses.Unlimited,
-              RedirectDamage.whatSource = Filter.And []
+              RedirectDamage.whatSource = Filter.And [],
+              RedirectDamage.direction = DamageDirection.DealtTo
             }
       )
       " {\"type\":\"RedirectDamage\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"kind\":\"Combat\",\"from\":{\"type\":\"InSlot\",\"value\":\"you\"},\"to\":{\"type\":\"Fixed\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}}}} "

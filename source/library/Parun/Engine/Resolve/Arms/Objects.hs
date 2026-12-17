@@ -1592,12 +1592,13 @@ nextDamageInstance resolving source controller legal chosen (NextDamageInstance.
           _ -> install (fmap (\recipient -> (recipient, sourceChoice)) rows)
 
 redirectDamage :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RedirectDamage.RedirectDamage -> Game.Type.Game ()
-redirectDamage resolving source controller legal (RedirectDamage.MkRedirectDamage duration kind amount srcRef whatRecipient whoRecipient destRef sourceFilter uses whatSource) = do
+redirectDamage resolving source controller legal (RedirectDamage.MkRedirectDamage duration kind amount srcRef whatRecipient whoRecipient destRef sourceFilter uses whatSource direction) = do
   -- CR 614.9: install a floating redirection effect. BOTH sides are baked here,
-  -- both being known only at resolution: the source side into
-  -- DamagePattern.whichRecipient, the destination into the rewrite. Both
-  -- through Damage.damageRecipient (CR 120.1a). The rule's own guard is re-asked
-  -- at redirect time, in Event.apply, the destination being able to leave.
+  -- both being known only at resolution: `from` into
+  -- DamagePattern.whichRecipient (whichSource beside DealtBy), the destination
+  -- into the rewrite, a recipient through Damage.damageRecipient (CR 120.1a).
+  -- The rule's own guard is re-asked at redirect time, in Event.apply, the
+  -- destination being able to leave.
   --
   -- ONE ROW PER NAMED RECIPIENT, and ONE ROW ALTOGETHER for a card that
   -- DESCRIBES its recipients instead -- PreventNextDamage's split, for its
@@ -1608,7 +1609,8 @@ redirectDamage resolving source controller legal (RedirectDamage.MkRedirectDamag
   -- description alone.
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
-      recipientsOf ref = Maybe.mapMaybe (Damage.damageRecipient gs) (Common.objectRefRecipients legal resolving controller source gs ref)
+      namedOf = Common.objectRefRecipients legal resolving controller source gs
+      recipientsOf = Maybe.mapMaybe (Damage.damageRecipient gs) . namedOf
       -- Through effectContext rather than Filter.contextFor, for
       -- PreventAllDamage's reason: CR 609.7a's candidates are narrowed against
       -- this resolution's own slot bindings and CR 109.5's "you".
@@ -1636,8 +1638,16 @@ redirectDamage resolving source controller legal (RedirectDamage.MkRedirectDamag
   let destinations = case destRef of
         RedirectDestination.Fixed ref -> fmap RedirectDestination.Fixed (recipientsOf ref)
         RedirectDestination.SourceController -> [RedirectDestination.SourceController]
-  case fmap rewriteTo destinations of
-    [Just rewrite] ->
+      install rewrite = State.modify' . flip (List.foldl' (Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind rewrite uses Nothing whatSource describedRecipient))
+  case (direction, fmap rewriteTo destinations) of
+    -- Mirror Strike's "by target unblocked creature": `from` names CR 120.1's
+    -- SOURCE, so each row bakes that id beside the recipient description,
+    -- PreventAllDamage's DealtBy branch exactly -- the trivial predicate beside
+    -- the id, CR 609.7a's choice not asked. A gone target names nothing, so
+    -- nothing is installed (CR 608.2b).
+    (DamageDirection.DealtBy, [Just rewrite]) ->
+      install rewrite (fmap (\oid -> (Nothing, Just (Filter.Type.And [], oid))) (foldMap (Maybe.mapMaybe Recipient.objectOf . namedOf) srcRef))
+    (DamageDirection.DealtTo, [Just rewrite]) ->
       -- No recipient to redirect FROM is CR 608.2b's gone target, so there is
       -- nothing to install and CR 609.7a's choice -- a choice existing only to
       -- be baked into a row -- is not raised either. The prevention opcodes'
@@ -1654,7 +1664,7 @@ redirectDamage resolving source controller legal (RedirectDamage.MkRedirectDamag
           -- than printed rather than weaker, which a row watching every source
           -- would be.
           (Just _, Nothing) -> pure ()
-          _ -> State.modify' $ \g0 -> List.foldl' (Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind rewrite uses Nothing whatSource describedRecipient) g0 (fmap (\recipient -> (recipient, sourceChoice)) rows)
+          _ -> install rewrite (fmap (\recipient -> (recipient, sourceChoice)) rows)
     _ -> pure ()
 
 skipPhase :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SkipPhase.SkipPhase -> Game.Type.Game ()
