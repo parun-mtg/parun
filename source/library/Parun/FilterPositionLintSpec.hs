@@ -1822,9 +1822,9 @@ pooledAtom atom = case atom of
 -- A fifth admits the battlefield pool's atoms alone (permanentPoolAtoms): a
 -- static ability's or a restriction's affected set (Konda's Banner), which
 -- Parun.Engine.Projection.affectedContext frames through
--- Parun.Engine.SourceContext.framedWith; and the cast pool's alone
--- (castPoolAtoms) in a static player effect (Mana Maze), which
--- Parun.Engine.PlayerEffect.contextFor frames through it. Every other
+-- Parun.Engine.SourceContext.framedWith; and the cast pool's or the
+-- battlefield pool's alone in a static player effect (Mana Maze, Cornered
+-- Market), which Parun.Engine.PlayerEffect.contextFor frames through it. Every other
 -- source-framed position answers them too, and stays refused until a card
 -- wants one.
 --
@@ -1845,7 +1845,7 @@ framedNameCounts card =
         sum (fmap (framedNameAtoms . atomJson) (discardCostCriteria (CardSpec.surveyedFace card) <> choiceCriteria (CardSpec.surveyedFace card) <> triggeredManaCounts (CardSpec.surveyedFace card)))
           + sum (fmap (pooledAtoms . atomJson) (castTriggerCriteria (CardSpec.surveyedFace card) <> offerRestrictionCriteria (CardSpec.surveyedFace card)))
           + sum (fmap (\(_, f) -> permanentPoolAtoms (atomJson f)) (filter ((== CardSpec.AffectedSetFramed) . fst) (CardSpec.surveyedFilters card)))
-          + sum (fmap (\(_, f) -> castPoolAtoms (atomJson f)) (filter ((== CardSpec.PlayerEffectFramed) . fst) (CardSpec.surveyedFilters card)))
+          + sum (fmap (\(_, f) -> castPoolAtoms (atomJson f) + permanentPoolAtoms (atomJson f)) (filter ((== CardSpec.PlayerEffectFramed) . fst) (CardSpec.surveyedFilters card)))
           + sum (fmap (pooledAtoms . atomJson) (grantedShared (CardSpec.surveyedFace card)))
    in (total True + inside, total False - inside)
 
@@ -3041,8 +3041,10 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- an activated ability's discard cost criterion (framedNameCounts; Key to
   -- the Side-Door's scenario), and, for the pooled atoms alone, the spell
   -- filter of a cast trigger with no ordinal (castTriggerCriteria; Volo, Guide
-  -- to Monsters's scenarios), and, for the battlefield pool's atoms alone, a
-  -- static ability's affected set (Konda's Banner's scenario). That set
+  -- to Monsters's scenarios), for the battlefield pool's atoms alone, a
+  -- static ability's affected set (Konda's Banner's scenario), and, for the
+  -- cast or battlefield pool's atoms alone, a static player effect's filter
+  -- (Mana Maze's and Cornered Market's scenarios). That set
   -- is narrower than the set that would answer -- framedNameCounts says why
   -- -- so this rejects in the safe direction only. See framedNameOffends
   -- for the two offences and Framing for why CR 303.4a's enchant slot is not one
@@ -3161,6 +3163,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Call to the Kindred", 1), -- its put's filter, CreatureType at AnyPermanent of the host
         ("Twinning Glass", 1), -- its cast offer's restriction, Name at AnySpellCastThisTurn
         ("Mana Maze", 1), -- its static cast prohibition's filter, Color at LatestSpellCastThisTurn
+        ("Cornered Market", 2), -- its static cast and land play prohibitions' filters, Name at AnyPermanent
         ("Empty-Shrine Kannushi", 1), -- its static protection grant's quality, Color at AnyPermanent
         ("Pledge of Loyalty", 1), -- its static protection grant's quality, Color at AnyPermanent
         ("Sasaya, Orochi Ascendant", 1) -- its flipped face's triggered AddMana count, against the tapped land

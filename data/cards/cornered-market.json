@@ -1,0 +1,92 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Cornered Market",
+      "oracleText": "Players can't cast spells with the same name as a nontoken permanent.\nPlayers can't play nonbasic lands with the same name as a nontoken permanent.",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "CantCastMatching",
+            "value": {
+              "matching": {
+                "type": "Shares",
+                "value": {
+                  "anchor": {
+                    "type": "AnyPermanent",
+                    "value": {
+                      "type": "Not",
+                      "value": {
+                        "type": "IsToken"
+                      }
+                    }
+                  },
+                  "trait": {
+                    "type": "Name"
+                  }
+                }
+              }
+            }
+          },
+          "scope": {
+            "type": "AnyPlayer"
+          }
+        },
+        {
+          "effect": {
+            "type": "CantPlayLands",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "Not",
+                  "value": {
+                    "type": "HasSupertype",
+                    "value": "Basic"
+                  }
+                },
+                {
+                  "type": "Shares",
+                  "value": {
+                    "anchor": {
+                      "type": "AnyPermanent",
+                      "value": {
+                        "type": "Not",
+                        "value": {
+                          "type": "IsToken"
+                        }
+                      }
+                    },
+                    "trait": {
+                      "type": "Name"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "scope": {
+            "type": "AnyPlayer"
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}

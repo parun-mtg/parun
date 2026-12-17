@@ -1,0 +1,83 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "f1"
+          },
+          {
+            "card": "Forest",
+            "label": "f2"
+          },
+          {
+            "card": "Cornered Market",
+            "label": "market"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          },
+          {
+            "card": "Llanowar Elves",
+            "label": "elves"
+          },
+          {
+            "card": "Urza's Mine",
+            "label": "mine"
+          },
+          {
+            "card": "Forest",
+            "label": "forest"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "theirbears"
+          },
+          {
+            "card": "Urza's Mine",
+            "label": "theirmine"
+          },
+          {
+            "card": "Llanowar Elves",
+            "label": "elftoken",
+            "token": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.3, 305.1, 201.2a Cornered Market bars a spell and a nonbasic land sharing a nontoken permanent's name, not a basic land or a token's name",
+  "note": "bob's Grizzly Bears and Urza's Mine are nontoken and his Llanowar Elves a token; alice's Forest is basic. Without the Market every card is offered (cornered-market-off-offers-every-card).",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "PlayLand $forest",
+            "Cast $elves",
+            "ActivateManaAbility $f1",
+            "ActivateManaAbility $f2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
