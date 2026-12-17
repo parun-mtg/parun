@@ -101,7 +101,7 @@
     ],
     "step": "PostcombatMain"
   },
-  "description": "CR 513.1a, 603.2: Citadel of Pain deals each player at the beginning of their end step 1 damage for each untapped land they control",
+  "description": "CR 603.2, 513.1: Citadel of Pain deals each player at the beginning of their end step 1 damage for each untapped land they control",
   "note": "At alice's end step she controls two untapped Mountains and a tapped one and takes 2, bob's four Islands untouched; at bob's end step all four of his Islands are untapped and he takes 4.",
   "timeline": [
     {

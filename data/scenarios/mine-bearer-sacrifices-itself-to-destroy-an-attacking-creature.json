@@ -82,7 +82,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 602.2, 506.4: Mine Bearer taps and sacrifices itself to destroy target attacking creature",
+  "description": "CR 602.2, 508.1k: Mine Bearer taps and sacrifices itself to destroy target attacking creature",
   "note": "Bob attacks with Grizzly Bears and keeps Hill Giant home; alice's Mine Bearer destroys the Bears, so she takes no damage and the Giant survives.",
   "timeline": [
     {
