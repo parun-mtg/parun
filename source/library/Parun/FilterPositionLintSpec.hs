@@ -4038,6 +4038,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Gaea's Embrace", 1), -- Regeneration's wording
         ("Serpent Skin", 1), -- Regeneration's wording
         ("Blessing of Leeches", 1), -- Regeneration's wording
+        ("Jolrael's Favor", 1), -- Regeneration's wording, for {1}{G}
         ("Genju of the Cedars", 4), -- an activated animation of its host, one atom per modification
         ("Genju of the Falls", 5), -- an activated animation of its host, one atom per modification
         ("Genju of the Fens", 5), -- an activated animation of its host, one atom per modification
