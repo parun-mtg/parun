@@ -147,7 +147,7 @@ playFromOutside settle pid oid shown = do
       let owner = Object.owner obj
           start = Bookkeeping.nextTimestamp (GameState.bookkeeping gs)
           spend = Outside.spendOutside owner card
-          kept o = o {Object.face = shown, Object.identity = Foldable.asum [Object.identity obj, Object.identity o], Object.duplicate = Foldable.asum [Object.duplicate obj, Object.duplicate o]}
+          kept o = o {Object.landPlayedBy = Just pid, Object.face = shown, Object.identity = Foldable.asum [Object.identity obj, Object.identity o], Object.duplicate = Foldable.asum [Object.duplicate obj, Object.duplicate o]}
       land <- State.state (Mint.mintCard owner (Just pid) printingId Zone.Battlefield LibraryPosition.defaultValue TapState.Untapped)
       State.modify' (\g -> g {GameState.objects = Map.adjust kept land (GameState.objects g)})
       refusal <- Core.runEntry settle (Just Zone.Battlefield) Nothing Set.empty land

@@ -266,6 +266,10 @@ data View = MkView
     -- candidate permanent was -- what Holder.Caster reads, off
     -- Parun.Engine.Game.casterOf. Nothing wherever `castFrom` above is.
     castBy :: Maybe PlayerId.PlayerId,
+    -- CR 305.1: who played the candidate permanent as a land -- what
+    -- Holder.PlayedBy reads beside `castBy` above, off Object.landPlayedBy.
+    -- Nothing for everything else.
+    landPlayedBy :: Maybe PlayerId.PlayerId,
     -- CR 310.9e: the candidate's protector, what Holder.Protector reads, off
     -- Object.protector (or LastKnown.protector). Nothing for anything not a
     -- battle as it entered (CR 310.9a), and for a player or a printed face.
@@ -1201,6 +1205,7 @@ nobodyView =
       -- CR 601.2a casts an OBJECT; a player was never cast either.
       castFrom = Nothing,
       castBy = Nothing,
+      landPlayedBy = Nothing,
       protector = Nothing,
       exiledBy = Nothing,
       -- CR 115.1: a player is never on the stack, so targets nothing.
@@ -2584,13 +2589,15 @@ parityOf n = if even n then Parity.Even else Parity.Odd
 
 -- The player a holder atom reads off the candidate: its controller (CR 110.2),
 -- Nothing for a player view and for a card in a hidden zone (CR 108.4), its
--- owner (CR 108.3), Nothing off an object, its caster, or its protector (CR
+-- owner (CR 108.3), Nothing off an object, its caster, who played it, or its protector (CR
 -- 310.9e), Nothing off anything that entered as no battle.
 heldBy :: Holder.Holder -> View -> Maybe PlayerId.PlayerId
 heldBy holder view = case holder of
   Holder.Controller -> controller view
   Holder.Owner -> owner view
   Holder.Caster -> castBy view
+  -- CR 305.1 / 601.2a: a permanent is played one way or the other, never both.
+  Holder.PlayedBy -> Foldable.asum [landPlayedBy view, castBy view]
   Holder.Protector -> protector view
   Holder.Exiler -> exiledBy view
 
@@ -2641,6 +2648,7 @@ sharesAnchored trait anchor =
           Trait.ManaValue -> Nothing
         Anchor.Bound (Just Holder.Owner) _ -> Nothing
         Anchor.Bound (Just Holder.Caster) _ -> Nothing
+        Anchor.Bound (Just Holder.PlayedBy) _ -> Nothing
         Anchor.Bound (Just Holder.Protector) _ -> Nothing
         Anchor.Bound (Just Holder.Exiler) _ -> Nothing
         Anchor.Bound Nothing slot -> case trait of

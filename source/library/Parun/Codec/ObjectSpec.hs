@@ -230,6 +230,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
           Object.manaSpentOnX = Nothing,
           Object.castFrom = Just (CastOrigin.FromZone Zone.Graveyard),
           Object.castBy = Just (PlayerId.MkPlayerId 2),
+          Object.landPlayedBy = Just (PlayerId.MkPlayerId 3),
           Object.castUsing = Just Keyword.JumpStart,
           Object.enteredUsing = Just Keyword.Persist,
           Object.castGrants = [Keyword.Retrace, Keyword.Convoke],
@@ -288,7 +289,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
           <> ",\"manaSpent\":[{\"manaType\":{\"type\":\"Colored\",\"value\":\"Green\"}"
           <> ",\"tags\":[],\"retention\":\"Ordinary\",\"restriction\":null,\"rider\":null,\"sourceChoices\":null}]"
           <> ",\"announcedX\":20,\"castFrom\":{\"type\":\"FromZone\",\"value\":\"Graveyard\"}"
-          <> ",\"castBy\":2"
+          <> ",\"castBy\":2,\"landPlayedBy\":3"
           <> ",\"castUsing\":{\"type\":\"JumpStart\"}"
           <> ",\"enteredUsing\":{\"type\":\"Persist\"}"
           <> ",\"castGrants\":[{\"type\":\"Retrace\"},{\"type\":\"Convoke\"}]"

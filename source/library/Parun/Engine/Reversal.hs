@@ -630,6 +630,7 @@ objectWith before entry between closed =
         manaSpentOnX <- field Object.manaSpentOnX
         castFrom <- field Object.castFrom
         castBy <- field Object.castBy
+        landPlayedBy <- field Object.landPlayedBy
         castUsing <- field Object.castUsing
         enteredUsing <- field Object.enteredUsing
         castGrants <- field Object.castGrants
@@ -711,6 +712,7 @@ objectWith before entry between closed =
               Object.manaSpentOnX = manaSpentOnX,
               Object.castFrom = castFrom,
               Object.castBy = castBy,
+              Object.landPlayedBy = landPlayedBy,
               Object.castUsing = castUsing,
               Object.enteredUsing = enteredUsing,
               Object.castGrants = castGrants,

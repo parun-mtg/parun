@@ -128,6 +128,7 @@ blackCreature =
       -- one -- and here the field is the Nothing every uncast object carries.
       Filter.castFrom = Nothing,
       Filter.castBy = Nothing,
+      Filter.landPlayedBy = Nothing,
       Filter.protector = Nothing,
       Filter.exiledBy = Nothing,
       -- CR 115.1: a permanent targets nothing; the Targets cases below build a
@@ -254,6 +255,7 @@ devoidBigCreature =
       Filter.zone = Nothing,
       Filter.castFrom = Nothing,
       Filter.castBy = Nothing,
+      Filter.landPlayedBy = Nothing,
       Filter.protector = Nothing,
       Filter.exiledBy = Nothing,
       Filter.targets = Set.empty,

@@ -184,6 +184,7 @@ viewOfCardLapsed lapsed face =
           -- False against it -- `zone` above's reason.
           Filter.castFrom = Nothing,
           Filter.castBy = Nothing,
+          Filter.landPlayedBy = Nothing,
           Filter.protector = Nothing,
           Filter.exiledBy = Nothing,
           -- CR 115.1: a printed face is on no stack and targets nothing.
@@ -571,6 +572,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- CR 400.7d off the OBJECT beside it: the caster is a second stamp, which
       -- a controller CR 616.1 rewrote on entry does not move (Gather Specimens).
       Filter.castBy = Game.casterOf oid gs,
+      Filter.landPlayedBy = Object.landPlayedBy =<< Game.lookupObject oid gs,
       -- CR 310.9e off the OBJECT: a stored designation, not a characteristic,
       -- which CR 310.9g keeps through a copy effect or the loss of the type.
       Filter.protector = Object.protector =<< Game.lookupObject oid gs,

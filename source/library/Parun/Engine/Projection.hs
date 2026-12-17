@@ -5055,13 +5055,15 @@ everyAspect = Set.fromList [minBound .. maxBound]
 
 -- The candidate's controller, or nothing for its owner: only CR 407.3's ante
 -- cards change an owner, by a one-shot write, so no Modification writes
--- Object.owner. Nothing for its caster either, a CR 400.7d stamp, nor its
+-- Object.owner. Nothing for its caster either, a CR 400.7d stamp, nor who
+-- played it, a CR 305.1 one, nor its
 -- protector, a CR 310.9a designation no Modification writes.
 holderReads :: Holder.Holder -> Set.Set Aspect
 holderReads holder = case holder of
   Holder.Controller -> Set.singleton Controller
   Holder.Owner -> Set.empty
   Holder.Caster -> Set.empty
+  Holder.PlayedBy -> Set.empty
   Holder.Protector -> Set.empty
   Holder.Exiler -> Set.empty
 
