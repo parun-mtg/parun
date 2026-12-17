@@ -8,8 +8,12 @@
             "cost": {
               "components": [
                 {
-                  "type": "OpponentGainsLife",
-                  "value": 5
+                  "type": "PlayersGainLife",
+                  "value": {
+                    "amount": 5,
+                    "gainers": "Opponent",
+                    "quantifier": "AnyMember"
+                  }
                 }
               ],
               "mana": []
