@@ -1,0 +1,18 @@
+{
+  "description": "CR 601.2f, 118.7: High Seas makes red creature spells and green creature spells cost {1} more for every player, and a blue creature spell or a red noncreature spell costs its printed amount",
+  "note": "Alice has only two untapped lands left for Goblin Piker until her third Mountain untaps; a lone Island casts Merfolk of the Pearl Trident and a lone Mountain Lightning Bolt. Bob's two Forests cannot cast Grizzly Bears until he plays a third.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "High Seas"}, {"card": "Mountain", "label": "m1"}, {"card": "Mountain", "label": "m2"}, {"card": "Mountain", "label": "m3", "tapped": true}, {"card": "Mountain", "label": "m4"}, {"card": "Island", "label": "i1"}], "hand": [{"card": "Goblin Piker", "label": "piker"}, {"card": "Merfolk of the Pearl Trident", "label": "merfolk"}, {"card": "Lightning Bolt", "label": "bolt"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Forest", "label": "f1"}, {"card": "Forest", "label": "f2"}], "hand": [{"card": "Forest", "label": "f3"}, {"card": "Grizzly Bears", "label": "bears"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "carol", "battlefield": [{"card": "Memnite", "label": "memnite"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$merfolk", "mana": ["$i1", null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$bolt", "mana": ["$m1", null], "targets": ["$memnite"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Cast": {"object": "$piker", "mana": ["$m2", "$m4"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Stack", "is": ["Lightning Bolt", "Merfolk of the Pearl Trident"]}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "bob", "refuse": {"Cast": {"object": "$bears", "mana": ["$f1", "$f2"]}}},
+    {"turn": 4, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$piker", "mana": ["$m1", "$m2", "$m3", null]}}},
+    {"turn": 4, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Stack", "is": ["Goblin Piker"]}}},
+    {"turn": 4, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": []}},
+    {"turn": 5, "step": "PrecombatMain", "player": "bob", "do": {"PlayLand": "$f3"}},
+    {"turn": 5, "step": "PrecombatMain", "player": "bob", "do": {"Cast": {"object": "$bears", "mana": ["$f1", "$f2", "Forest#3"]}}},
+    {"turn": 5, "step": "PrecombatMain", "player": "bob", "check": {"View": {"of": "Stack", "is": ["Grizzly Bears"]}}}
+  ]
+}

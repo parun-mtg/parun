@@ -1,0 +1,14 @@
+{
+  "description": "CR 603.1, 701.20a: Game Preserve puts nothing onto the battlefield when any revealed card is not a creature card",
+  "note": "Carol reveals a Mountain, so alice's Grizzly Bears and bob's Hill Giant stay on top of their libraries.",
+  "board": {"active": "alice", "step": "Untap", "seats": [{"name": "alice", "battlefield": [{"card": "Game Preserve"}], "library": [{"card": "Grizzly Bears"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "library": [{"card": "Hill Giant"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "carol", "library": [{"card": "Mountain"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "Upkeep", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "Upkeep", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Battlefield", "card": "Grizzly Bears", "count": 0}}},
+    {"turn": 1, "step": "Upkeep", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Library", "card": "Grizzly Bears", "count": 1}}},
+    {"turn": 1, "step": "Upkeep", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Battlefield", "card": "Hill Giant", "count": 0}}},
+    {"turn": 1, "step": "Upkeep", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Library", "card": "Hill Giant", "count": 1}}},
+    {"turn": 1, "step": "Upkeep", "player": "alice", "check": {"Count": {"player": "carol", "zone": "Library", "card": "Mountain", "count": 1}}},
+    {"turn": 1, "step": "Upkeep", "player": "alice", "check": {"Count": {"player": "carol", "zone": "Battlefield", "card": "Mountain", "count": 0}}}
+  ]
+}
