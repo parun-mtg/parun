@@ -4887,6 +4887,12 @@ playerEffectFilters playerEffect = case playerEffect of
     affectedFilters (AttackCost.subject cost)
       <> fmap snd (perCreatureFilters (AttackCost.perAttacker cost))
       <> foldMap (fmap snd . conditionFilters) (AttackCost.while cost)
+  -- CR 509.1d: the same Filters of a cost to block, its attacker filter too.
+  PlayerEffect.CostToBlock cost ->
+    affectedFilters (BlockCost.subject cost)
+      <> fmap snd (perCreatureFilters (BlockCost.perBlocker cost))
+      <> Maybe.maybeToList (BlockCost.attackers cost)
+      <> foldMap (fmap snd . conditionFilters) (BlockCost.while cost)
   -- CR 601.3a's Filter half, which is exactly a quality of the spell (Damping
   -- Engine's "artifact, creature, or enchantment spells"), and its amount's
   -- (Lavinia, Azorius Renegade's "lands that player controls").

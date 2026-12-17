@@ -1116,6 +1116,7 @@ playerEffectNames asking =
           -- A creature type names no object and reads no history.
           Children.playerCreatureSubtype = const (Const.Const mempty),
           Children.playerAttackCost = Const.Const . attackCostNames asking,
+          Children.playerBlockCost = Const.Const . blockCostNames asking,
           Children.playerLooksBack = Const.Const . history asking
         }
 

@@ -182,7 +182,7 @@ costsOn attacker target gs =
       fromRows pid =
         concatMap
           (\(row, ac) -> foldMap (\source -> fromCostOver (Just pid) (RowSource.controller row) source ac) (RowSource.object row))
-          (filter (readOver pid . AttackCost.scope . snd) (PlayerEffect.attackCostsOver pid gs))
+          (filter (readOver pid . AttackCost.scope . snd) (Maybe.mapMaybe (traverse (either Just (const Nothing))) (PlayerEffect.combatCostsOver pid gs)))
       readOver pid scope = (scope == AttackCostScope.EveryAttack) == (payer == Just pid)
    in concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
         <> concatMap fromRows (Map.keys (GameState.players gs))

@@ -7,6 +7,7 @@ import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.AlternativeKeywordCost as AlternativeKeywordCost
 import qualified Parun.Types.AttackCost as AttackCost
 import qualified Parun.Types.BearersTrigger as BearersTrigger
+import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.CantSearchLibraries as CantSearchLibraries
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastsCounted as CastsCounted
@@ -244,6 +245,9 @@ data PlayerEffect
     -- this to attack; under EveryAttack, this player's attacking creatures do
     -- (Parun.Engine.AttackCost.costsOn).
     CostToAttack AttackCost.AttackCost
+  | -- | CR 509.1b / 509.1d / 611.2a / War Cadence: this player's creatures cost
+    -- this to block (Parun.Engine.BlockCost.costsOn).
+    CostToBlock BlockCost.BlockCost
   | -- | CR 601.3a / Damping Engine: this player can't cast a spell matching the
     -- Filter, read against the proposal's projection; the Quantity, read with
     -- this player as CR 109.5's "you", is what its EnclosingAmount compares

@@ -33,6 +33,10 @@ import qualified Parun.Types.PerCreature as PerCreature
 -- over the CHOSEN CREATURES. What a blocker is assigned to block can still decide
 -- whether its cost is owed at all (Hipparion), which is `attackers` below.
 --
+-- A resolution installs one for a duration through Parun.Types.PlayerEffect's
+-- CostToBlock (War Cadence), over the player whose creatures it taxes; its "you"
+-- is then the row's controller.
+--
 -- Gathered LIVE from the battlefield on every read and never captured, the posture
 -- every carrier on this axis takes -- so an Oppressive Rays leaving the
 -- battlefield lifts its cost with nothing to unwind. CR 509.1d's "locked in" is

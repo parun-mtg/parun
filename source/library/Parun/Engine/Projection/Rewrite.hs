@@ -207,7 +207,8 @@ rewritePlayerEffect pairs =
           Children.playerDamage = Identity.Identity . rewriteDamagePattern pairs,
           Children.playerKeyword = Identity.Identity . Filter.rewriteKeyword pairs,
           Children.playerCreatureSubtype = Identity.Identity . subtypeAfterIn Subtype.isCreatureType pairs,
-          Children.playerAttackCost = Identity.Identity . rewriteAttackCost pairs
+          Children.playerAttackCost = Identity.Identity . rewriteAttackCost pairs,
+          Children.playerBlockCost = Identity.Identity . rewriteBlockCost pairs
         }
 
 -- CR 612.1 through a mana payload: Parun.Engine.Children's traversal at
