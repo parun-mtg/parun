@@ -1,0 +1,29 @@
+{
+  "description": "CR 101.4a, 701.20a, 608.2c Stronghold Gambit puts only the revealed creature card with the lowest mana value onto the battlefield",
+  "note": "In turn order alice chooses Hill Giant (4) over Raging Goblin, bob Grizzly Bears (2) over an Island, and carol Lightning Bolt (1) over Craw Wurm; no player has seen an earlier choice when making theirs (CR 101.4a). The three cards are then revealed. Bolt's lower mana value does not count, being no creature card, so bob's Bears enter under bob's control; Hill Giant and Bolt stay in their owners' hands (the card's rulings).",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "manaPool": "RR", "hand": [{"card": "Stronghold Gambit", "label": "gambit"}, {"card": "Raging Goblin"}, {"card": "Hill Giant"}], "library": [{"card": "Island"}]},
+    {"name": "bob", "hand": [{"card": "Island"}, {"card": "Grizzly Bears"}], "library": [{"card": "Island"}]},
+    {"name": "carol", "hand": [{"card": "Craw Wurm"}, {"card": "Lightning Bolt"}], "library": [{"card": "Island"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$gambit"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseCardInHand", "with": "Hill Giant"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "check": {"View": {"of": "Witnessed", "player": "bob", "is": []}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Answer": {"prompt": "ChooseCardInHand", "with": "Grizzly Bears"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "carol", "check": {"View": {"of": "Witnessed", "player": "carol", "is": []}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "carol", "do": {"Answer": {"prompt": "ChooseCardInHand", "with": "Lightning Bolt"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Witnessed", "player": "carol", "is": ["Hill Giant", "Grizzly Bears", "Lightning Bolt"]}}}
+  ],
+  "final": [
+    {"View": {"of": "Zone", "player": "bob", "zone": "Battlefield", "is": ["Grizzly Bears"]}},
+    {"View": {"of": "Controller", "object": "Grizzly Bears", "is": "bob"}},
+    {"View": {"of": "Zone", "player": "bob", "zone": "Hand", "is": ["Island#2"]}},
+    {"View": {"of": "Zone", "player": "alice", "zone": "Hand", "is": ["Raging Goblin", "Hill Giant"]}},
+    {"View": {"of": "Zone", "player": "carol", "zone": "Hand", "is": ["Craw Wurm", "Lightning Bolt"]}},
+    {"View": {"of": "Zone", "player": "alice", "zone": "Battlefield", "is": []}},
+    {"View": {"of": "Zone", "player": "carol", "zone": "Battlefield", "is": []}},
+    {"Count": {"player": "alice", "zone": "Graveyard", "card": "Stronghold Gambit", "count": 1}}
+  ]
+}

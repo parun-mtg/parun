@@ -2160,8 +2160,9 @@ data Context = MkContext
     -- (Parun.Engine.Resolve.Slots.battlefieldMatching), a target slot's
     -- (Parun.Engine.Target.admittedListGiven), a hand's
     -- (Parun.Engine.Resolve.Slots.handCardsOf), the graveyards' its
-    -- controller chooses from (Parun.Engine.Resolve.Common.graveyardCards) and
-    -- a leaves-the-battlefield trigger's (Parun.Engine.Event.Match.leaves);
+    -- controller chooses from (Parun.Engine.Resolve.Common.graveyardCards), a
+    -- bound group's (Parun.Engine.Resolve.Slots.matchingFromAmong) and a
+    -- leaves-the-battlefield trigger's (Parun.Engine.Event.Match.leaves);
     -- and beside it by Parun.Engine.Projection.affectsFramed, for a static
     -- ability's Matching set; Nothing everywhere else,
     -- so the operand is vacuously False there, and Parun.FilterPositionLintSpec

@@ -1138,8 +1138,9 @@ otherCandidateTag = Text.pack "OfEachOtherCandidate"
 -- many anywhere else. Filter.amongCandidates is the one filler of
 -- Filter.Context.candidateMeasures, called for an edict's pool, a battlefield
 -- choice's, a target slot's (Parun.Engine.Target.admittedListGiven), a choice
--- out of a hand, and one out of graveyards the controller makes
--- (Parun.Engine.Resolve.Common.graveyardCards), and a leaves-the-battlefield
+-- out of a hand, one out of graveyards the controller makes
+-- (Parun.Engine.Resolve.Common.graveyardCards), a group's matches
+-- (Parun.Engine.Resolve.Slots.matchingFromAmong), and a leaves-the-battlefield
 -- trigger's (Parun.Engine.Event.Match.leaves), and beside it
 -- Parun.Engine.Projection.affectsFramed for a static ability's Matching set
 -- -- so the operand anywhere else,
@@ -1147,7 +1148,7 @@ otherCandidateTag = Text.pack "OfEachOtherCandidate"
 -- filter included, is a silent False. Counted off the encoding for
 -- amountedSlotAtoms' reason: the position is the enclosing PlayerSacrifices,
 -- ChoosePermanents, ChosenPermanents, ChosenCardInHand, ChosenCardInGraveyard,
--- Leaves trigger, target slot or static ability, which no Framing names.
+-- EachCardFromAmong, Leaves trigger, target slot or static ability, which no Framing names.
 otherCandidateCounts :: CardSpec.Surveyed -> (Int, Int)
 otherCandidateCounts card
   | CardSpec.surveyedAtoms otherCandidateTag card == 0 = (0, 0)
@@ -1171,7 +1172,7 @@ otherCandidateCounts card
                   -- A graveyard choice's chooser, only the controller's gathering one pool.
                   byController = filter (any (any (\t -> case t of Value.String x -> String.unwrap x == Text.pack "TheController"; _ -> False) . field "type") . field "chooser")
                   positioned
-                    | typed "PlayerSacrifices" || typed "ChosenCardInHand" = Just (concatMap (field "filter") (keyed "value"))
+                    | typed "PlayerSacrifices" || typed "ChosenCardInHand" || typed "EachCardFromAmong" = Just (concatMap (field "filter") (keyed "value"))
                     | typed "ChosenCardInGraveyard" = Just (concatMap (field "filter") (byController (keyed "value")))
                     | typed "ChosenPermanents" = Just (concatMap (field "filter") (onBattlefield (keyed "value")))
                     | typed "ChoosePermanents" = Just (concatMap (field "filter") (onBattlefield (concatMap (field "permanents") (keyed "value"))))
@@ -3754,11 +3755,11 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Lavinia's cast ban is accepted" (enclosingAmountCounts (CardSpec.survey (S.combinedFace lavinia))) (1, 0)
     Spec.assertEqWith s "a cast ban naming no amount is an offence" (enclosingAmountCounts (CardSpec.survey banning)) (0, 1)
   -- CR 608.2d's other-candidates operand is answerable only where a choice,
-  -- a leaves trigger or a static ability's set gathers a pool. See
-  -- otherCandidateCounts.
-  Spec.it s "CR 608.2d no card compares against other candidates outside a choice's, a leaves trigger's or a static ability's pool" $ do
+  -- a bound group's matches, a leaves trigger or a static ability's set
+  -- gathers a pool. See otherCandidateCounts.
+  Spec.it s "CR 608.2d no card compares against other candidates outside a choice's, a group's, a leaves trigger's or a static ability's pool" $ do
     let offenders = fmap fst (filter (any ((/= 0) . snd . otherCandidateCounts) . snd) pool)
-    Spec.assertEqWith s "the operand sits only in a choice's, a target slot's, a leaves trigger's or a static ability's filter" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "the operand sits only in a choice's, a target slot's, a group's, a leaves trigger's or a static ability's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: these author it, and are accepted -- each with how many.
     -- Juxtapose writes two, one per ChoosePermanents.
     let authors :: [(String, Int)]
@@ -3791,6 +3792,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("Riveteers Charm", 1),
             ("Shadowgrange Archfiend", 1),
             ("Soul Shatter", 1),
+            ("Stronghold Gambit", 1), -- an EachCardFromAmong
             ("Tariff", 1),
             ("Topple", 1), -- a target slot
             ("Triumph of Gerrard", 3), -- a target slot per chapter
