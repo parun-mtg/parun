@@ -94,7 +94,7 @@
     ],
     "step": "BeginningOfCombat"
   },
-  "description": "CR 702.36b: under Vernal Equinox any player may cast creature and enchantment spells as though they had flash, and no other sorcery",
+  "description": "CR 702.8a: under Vernal Equinox any player may cast creature and enchantment spells as though they had flash, and no other sorcery",
   "note": "Bob, an opponent of its controller, in alice's beginning of combat holds a creature, an enchantment and a sorcery with the mana for each.",
   "timeline": [
     {
