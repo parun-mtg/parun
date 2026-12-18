@@ -184,6 +184,18 @@ doorSpec s registry =
       Spec.assertBool s (Cost.canPayComponent Map.empty S.alice onField offField gs1) "a controlled permanent pays"
       Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice inHand offField gs1)) "a card in hand does not"
       Spec.assertBool s (not (Cost.canPayComponent Map.empty S.bob onField offField gs1)) "another player's permanent does not"
+    -- CR 121.3: a draw is payable from an empty library, and not by a player an
+    -- effect says can't draw. Read here because jointlyPayable weighs the same
+    -- limit over the whole cost first on every road a board reaches
+    -- (data/scenarios/psychic-vortex), so only payComponent's pay-time gate is
+    -- left to read this answer alone.
+    Spec.it s "CR 121.3 DrawCard is payable from an empty library but not under a draw prohibition" $ do
+      vortex <- S.printingOf s registry "Psychic Vortex"
+      maralen <- S.printingOf s registry "Maralen of the Mornsong"
+      let (oid, gs) = S.addPermanent vortex S.alice (Setup.emptyGame S.bothPlayers)
+          (_, forbidden) = S.addPermanent maralen S.bob gs
+      Spec.assertBool s (Cost.canPayComponent Map.empty S.alice oid CostComponent.DrawCard gs) "an empty library pays"
+      Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice oid CostComponent.DrawCard forbidden)) "a player who can't draw does not"
     -- CR 701.68b: "if a player is given the choice to blight but is unable to
     -- put N -1/-1 counters on a creature they control (usually because they
     -- control no creatures), they can't choose to blight."

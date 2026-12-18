@@ -1078,6 +1078,11 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let minotaur = activated (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.FlipCoin]) (draw (PlayerRef.Relative PlayerRelation.You) 1)
     Spec.assertEq s (Just (Text.pack "Flip a coin: Draw a card.")) (Oracle.render (withFace (\f -> f {Face.activatedAbilities = [minotaur]})))
 
+  -- CR 121.1: drawing a card as a cost (Psychic Vortex's cumulative upkeep).
+  Spec.it s "render prints a draw as a cost" $ do
+    let drawing = activated (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.DrawCard]) (draw (PlayerRef.Relative PlayerRelation.You) 1)
+    Spec.assertEq s (Just (Text.pack "Draw a card: Draw a card.")) (Oracle.render (withFace (\f -> f {Face.activatedAbilities = [drawing]})))
+
   -- CR 107.7: a loyalty ability's cost is its loyalty symbol, the minus a
   -- minus sign; the printed loyalty (CR 306.5a) is no rules text.
   Spec.it s "render prints a loyalty symbol and not the printed loyalty" $ do

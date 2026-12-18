@@ -232,6 +232,7 @@ component self named c =
         CostComponent.ReturnThis -> [Text.pack "Return " <> self <> Text.pack " to its owner's hand"]
         CostComponent.RevealThis -> [Text.pack "Reveal " <> self <> Text.pack " from your hand"]
         CostComponent.FlipCoin -> [Text.pack "Flip a coin"]
+        CostComponent.DrawCard -> [Text.pack "Draw a card"]
         CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Itself) -> [Text.pack "Pay " <> self <> Text.pack "'s mana cost"]
         CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Host) -> fmap (\noun -> Text.pack "Pay enchanted " <> Text.pack noun <> Text.pack "'s mana cost") ["creature", "artifact", "enchantment", "land", "permanent"]
         CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom zone destination) -> case (zone, destination) of

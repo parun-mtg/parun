@@ -3935,6 +3935,7 @@ costComponentFilters component = case component of
   -- to narrow -- MoveThisFrom's answer above and for its reason.
   CostComponent.MoveTopOfLibrary _ -> []
   CostComponent.RevealTopOfLibrary _ -> []
+  CostComponent.DrawCard -> []
   CostComponent.RevealSecretChoice -> []
   -- CR 119.3 has players gain life rather than naming an object, so this
   -- component carries no Filter either.
