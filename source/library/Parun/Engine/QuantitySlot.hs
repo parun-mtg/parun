@@ -16,6 +16,7 @@ module Parun.Engine.QuantitySlot where
 import qualified Data.Functor.Const as Const
 import qualified Data.Functor.Identity as Identity
 import qualified Data.Set as Set
+import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.Count as Count.Type
@@ -57,20 +58,26 @@ slots =
 -- given is a PARTIAL rename (Modal.ownSlot), so a name the mode does not declare
 -- comes back unchanged.
 --
--- The Scope says whose zone, which players or which bound slot, and a nested
--- quantity may hide a reference of its own. Proved by Parun.TargetSpec's "CR
--- 700.2d a repeated mode's computed bound measures its own occurrence's
--- sibling slot".
+-- The Scope says whose zone, which players or which bound slot, a nested
+-- quantity may hide a reference of its own, and a nested Count's filter names
+-- slots of its own (countFilterSlots). Proved by
+-- data/scenarios/cr-700-2d-a-repeated-mode-s-computed-bound-measures-its-own-occurrence-s-sibling-slot.json,
+-- the Count arm by Parun.AbilitySlotLintSpec's "the lint itself catches a
+-- chained sibling count".
 renameSlots :: (SlotName.SlotName -> SlotName.SlotName) -> Quantity.Quantity -> Quantity.Quantity
 renameSlots rename =
-  let go =
-        Identity.runIdentity
-          . Children.quantityChildren
-            (Children.descendingQuantities (Identity.Identity . go))
-              { Children.slot = \_arity -> Identity.Identity . rename,
-                Children.player = Identity.Identity . renamePlayerRef rename,
-                Children.scope = Identity.Identity . renameScope rename . mapScope (renamePlayerRef rename)
-              }
+  let go quantity =
+        case Identity.runIdentity
+          ( Children.quantityChildren
+              (Children.descendingQuantities (Identity.Identity . go))
+                { Children.slot = \_arity -> Identity.Identity . rename,
+                  Children.player = Identity.Identity . renamePlayerRef rename,
+                  Children.scope = Identity.Identity . renameScope rename . mapScope (renamePlayerRef rename)
+                }
+              quantity
+          ) of
+          Quantity.Count c -> Quantity.Count c {Count.Type.filter = BoundSlots.renameBound rename (Count.Type.filter c)}
+          renamed -> renamed
    in go
 
 -- Every read of a slot this quantity makes that `slots` above does not report: a
@@ -99,11 +106,11 @@ nestedRefs =
 -- rounding, a negation, an aggregation's per-member number) and through
 -- AgainstSlot's redirected payload.
 --
--- ONE enumeration for two readers that must not disagree about where a Count
--- sits: Resolve.Slots.quantitySlots reads each Count's FILTER, which is card text
--- naming slots like any other (a Filter.IsBound under a fold is a read of the
--- resolving object's bindings), and Parun.CardSpec's Count sweeps ask the same
--- Counts about their scopes and counter kinds.
+-- ONE enumeration for the readers that must not disagree about where a Count
+-- sits: Resolve.Slots.quantitySlots and countFilterSlots read each Count's
+-- FILTER, which is card text naming slots like any other (a Filter.IsBound under
+-- a fold is a read of the resolving object's bindings), and Parun.CardSpec's
+-- Count sweeps ask the same Counts about their scopes and counter kinds.
 nestedCounts :: Quantity.Quantity -> [Count.Type.Count Quantity.Quantity]
 nestedCounts quantity =
   let own = case quantity of
@@ -130,14 +137,21 @@ scopeRefs scope = case scope of
   Scope.AsTurnBegan (InZone.MkInZone _ ref) -> Set.singleton (Left ref)
   Scope.Anywhere -> Set.empty
 
--- Every slot NAME renameSlots above would rewrite, as a set: `slots`' amount half
--- plus the target slots the nested references name. The READING partner of that
--- rename, and the one function a caller wants when the question is "which of this
--- announcement's own slots does this bound depend on" --
--- Parun.Engine.Target.jointlyJudged and legalSetsGiven both ask it, and
--- Parun.Engine.Resolve.Slots.targetSlotSlots asks the same question with arities.
+-- Every slot NAME renameSlots above would rewrite, as a set: `slots`' amount half,
+-- the target slots the nested references name, and what each nested Count's
+-- filter names. The READING partner of that rename, and the one function a
+-- caller wants when the question is "which of this announcement's own slots does
+-- this bound depend on" -- Parun.Engine.Target.jointlyJudged, legalSetsGiven and
+-- siblingCountOffered all ask it, and Parun.Engine.Resolve.Slots.quantitySlots
+-- asks the same question with arities.
 allSlots :: Quantity.Quantity -> Set.Set SlotName.SlotName
-allSlots quantity = Set.union (slots quantity) (refSlots quantity)
+allSlots quantity = Set.unions [slots quantity, refSlots quantity, countFilterSlots quantity]
+
+-- What each nested Count's filter names: Reap's "black permanents target
+-- opponent controls", a Filter.HeldByBound. renameSlots' Count arm is its
+-- rewriting partner.
+countFilterSlots :: Quantity.Quantity -> Set.Set SlotName.SlotName
+countFilterSlots = foldMap (BoundSlots.boundSlots . Count.Type.filter) . nestedCounts
 
 -- allSlots' second half on its own: the slots nestedRefs finds, with each
 -- PlayerRef turned into the slots it names. renamePlayerRef's reading partner

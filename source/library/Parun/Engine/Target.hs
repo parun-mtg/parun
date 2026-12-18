@@ -1806,11 +1806,6 @@ legalSetsGiven kind reader pools perspective unannounced seed source slots gs =
       -- exactly either way.
       rebound slot =
         let siblings = boundSiblings declared slot
-            sizesOf sibling =
-              let candidates = Map.findWithDefault Set.empty sibling independent
-               in fmap (\sizes -> (sibling, candidates, sizes)) (Map.lookup sibling slots >>= finiteRange counting announcedX (Natural.length candidates) . TargetSlot.count)
-            options (sibling, candidates, sizes) = fmap (\subset -> (sibling, Binding.toRecipients subset)) (concatMap (\x -> subsetsOfSize x candidates) sizes)
-            assignments ranges = fmap (\assigned -> Map.union (Map.fromList assigned) widened) (traverse options ranges)
             -- Where the slot's pool and filter read none of those siblings, its
             -- answer turns on the binding only through the bound's VALUE, so one
             -- answer per distinct value is the whole union: the subsets are many on
@@ -1823,8 +1818,8 @@ legalSetsGiven kind reader pools perspective unannounced seed source slots gs =
               if readsOtherwise
                 then bindingsList
                 else Map.elems (Map.fromListWith (\_ firstSeen -> firstSeen) (fmap (\bindings -> (boundValue bindings, bindings)) bindingsList))
-         in case traverse sizesOf (Set.toList siblings) of
-              Just ranges -> Set.unions (fmap (\x -> answer x slot) (representatives (assignments ranges)))
+         in case siblingAssignments counting announcedX slots independent siblings of
+              Just assignments -> Set.unions (fmap (\x -> answer x slot) (representatives (fmap (\assigned -> Map.union (Map.fromList assigned) widened) assignments)))
               Nothing
                 | Just values <- membersBoundValues counting announcedX boundValue widened declared slots independent slot ->
                     Set.unions (fmap (\k -> answer widened slot {TargetSlot.amount = Just (Quantity.Type.Literal k)}) values)
@@ -1832,6 +1827,18 @@ legalSetsGiven kind reader pools perspective unannounced seed source slots gs =
       dependent = fmap rebound (Map.filter (secondPass declared) slots)
    in -- Map.union is left-biased, so the second pass wins wherever it answered.
       Map.union dependent independent
+
+-- Every way ONE announcement could bind these siblings (CR 601.2c): each
+-- sibling's candidates in `sets`, every subset at every size finiteRange allows
+-- it. Nothing where any sibling's sizes are not finite there. legalSetsGiven's
+-- `rebound` and siblingCountOffered both enumerate through here.
+siblingAssignments :: (Quantity.Type.Quantity -> Natural.Type.Natural) -> Maybe Natural.Type.Natural -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Maybe [[(SlotName.SlotName, Binding.Type.Binding)]]
+siblingAssignments counting announced slots sets siblings =
+  let optionsOf sibling = do
+        let candidates = Map.findWithDefault Set.empty sibling sets
+        sizes <- Map.lookup sibling slots >>= finiteRange counting announced (Natural.length candidates) . TargetSlot.count
+        pure (fmap (\subset -> (sibling, Binding.toRecipients subset)) (concatMap (\size -> subsetsOfSize size candidates) sizes))
+   in fmap sequence (traverse optionsOf (Set.toList siblings))
 
 -- The sizes one announcement could name a slot of this count at, among this
 -- many candidates, given CR 601.2b's X where it has been announced -- Nothing
@@ -1961,18 +1968,12 @@ boundNamesSibling declared = not . Set.null . boundSiblings declared
 -- WHICH of the announcement's slots this slot's bound reads. QuantitySlot.allSlots
 -- is the reading half of the rename CR 700.2d applies to the same field
 -- (Parun.Engine.Modal.instanceScope), so a bound this reports is a bound that
--- follows its mode's occurrence.
+-- follows its mode's occurrence. The count's reads stay out: the joint check
+-- judges which recipients, never how many, and siblingCountOffered and
+-- selectionAdmitted judge a count reading a sibling.
 boundSiblings :: Set.Set SlotName.SlotName -> TargetSlot.TargetSlot -> Set.Set SlotName.SlotName
 boundSiblings declared slot =
-  Set.intersection declared (foldMap QuantitySlot.allSlots (Maybe.maybeToList (TargetSlot.amount slot) <> Maybe.maybeToList (SlotCount.quantity (TargetSlot.count slot)) <> Maybe.maybeToList (TargetSlot.divided slot)))
-
--- Every slot a quantity reads: QuantitySlot.allSlots, plus what a nested
--- Count's filter names (Reap's "black permanents target opponent controls", a
--- Filter.HeldByBound), which that rename partner does not walk. A count's read
--- stays out of boundSiblings: the joint check judges which recipients, never
--- how many, and selectionAdmitted judges the count (siblingCountOffered).
-quantityReads :: Quantity.Type.Quantity -> Set.Set SlotName.SlotName
-quantityReads quantity = Set.union (QuantitySlot.allSlots quantity) (foldMap (BoundSlots.boundSlots . Count.Type.filter) (QuantitySlot.nestedCounts quantity))
+  Set.intersection declared (foldMap QuantitySlot.allSlots (Maybe.maybeToList (TargetSlot.amount slot) <> Maybe.maybeToList (TargetSlot.divided slot)))
 
 -- CR 601.2c: a slot's count as offered before the siblings it reads are
 -- chosen (Reap's "up to X ... where X is the number of black permanents target
@@ -1983,19 +1984,21 @@ quantityReads quantity = Set.union (QuantitySlot.allSlots quantity) (foldMap (Bo
 -- judges the count the chosen siblings give, so an announced number no
 -- sibling choice backs is reversed (CR 601.2e). Proved by
 -- data/scenarios/reap-counts-the-black-permanents-its-target-opponent-controls.json.
+--
+-- Unprinted: a sibling-counted slot whose count another slot's count reads, in a
+-- chain or a loop. Each sibling is enumerated at its count under the seed alone,
+-- so the reader is offered too little. Parun.AbilitySlotLintSpec's "no card
+-- writes a chained sibling count" keeps it out of card data; the printed card
+-- that writes one deletes that lint and enumerates the chain.
 siblingCountOffered :: (Map.Map SlotName.SlotName Binding.Type.Binding -> Quantity.Type.Quantity -> Natural.Type.Natural) -> Natural.Type.Natural -> Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> TargetSlot.TargetSlot -> TargetSlot.TargetSlot
 siblingCountOffered countingUnder x seed slots sets slot =
   let count = TargetSlot.count slot
-      siblings = Set.intersection (Map.keysSet slots) (foldMap quantityReads (SlotCount.quantity count))
-      optionsOf sibling = do
-        let candidates = Map.findWithDefault Set.empty sibling sets
-        sizes <- Map.lookup sibling slots >>= finiteRange (countingUnder seed) (Just x) (Natural.length candidates) . TargetSlot.count
-        pure (fmap (\subset -> (sibling, Binding.toRecipients subset)) (concatMap (\size -> subsetsOfSize size candidates) sizes))
+      siblings = Set.intersection (Map.keysSet slots) (foldMap QuantitySlot.allSlots (SlotCount.quantity count))
       hull ranges = TargetCount.MkTargetCount (minimum (fmap TargetCount.least ranges)) (fmap maximum (traverse TargetCount.most ranges))
       under assigned = SlotCount.at (countingUnder (Map.union (Map.fromList assigned) seed)) x count
       -- No sibling announcement at all leaves the slot unfillable however it is
       -- counted, so the seed's count stands.
-      offered = case fmap sequence (traverse optionsOf (Set.toList siblings)) of
+      offered = case siblingAssignments (countingUnder seed) (Just x) slots sets siblings of
         Just assignments
           | (visited, []) <- List.genericSplitAt subsetBudget assignments ->
               maybe (SlotCount.at (countingUnder seed) x count) hull (NonEmpty.nonEmpty (fmap under visited))
