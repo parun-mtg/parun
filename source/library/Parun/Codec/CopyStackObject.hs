@@ -23,7 +23,8 @@ import qualified Parun.Types.CopyTargets as CopyTargets
 -- own "the player under whose control it was put on the stack", and @exceptions@
 -- for Parun.Codec.BecomeCopy's: CR 707.9's "except ..." clause is absent from most
 -- printings. @slot@ is elided for CreateCopy's reason: most copies are never
--- named again.
+-- named again, and @carrier@ because every copy but Ertai's Meddling's is
+-- cardless.
 codec :: (Typeable.Typeable ability, Eq ability) => Codec.Codec ability -> Codec.Codec (CopyStackObject.CopyStackObject ability)
 codec abilityCodec = Fields.object $ do
   ref <- Fields.required "ref" ObjectRef.codec CopyStackObject.ref
@@ -32,6 +33,7 @@ codec abilityCodec = Fields.object $ do
   copier <- Fields.defaulted "copier" CopyStackObject.defaultCopier PlayerRef.codec CopyStackObject.copier
   exceptions <- Fields.defaulted "exceptions" [] (Common.list (CopyException.codec abilityCodec)) CopyStackObject.exceptions
   slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) CopyStackObject.slot
+  carrier <- Fields.defaulted "carrier" Nothing (Common.maybe ObjectRef.codec) CopyStackObject.carrier
   pure
     CopyStackObject.MkCopyStackObject
       { CopyStackObject.ref = ref,
@@ -39,5 +41,6 @@ codec abilityCodec = Fields.object $ do
         CopyStackObject.quantity = quantity,
         CopyStackObject.copier = copier,
         CopyStackObject.exceptions = exceptions,
-        CopyStackObject.slot = slot
+        CopyStackObject.slot = slot,
+        CopyStackObject.carrier = carrier
       }

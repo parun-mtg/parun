@@ -1397,7 +1397,7 @@ effects context n =
         -- "Copy [spell], and you may choose new targets for the copy" (CR 707.10c).
         "CopySpellAndMayChooseNewTargets" -> do
           ref <- Node.argument n >>= spellRef context
-          pure [Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = ref, CopyStackObject.targets = CopyTargets.ChosenByController, CopyStackObject.quantity = CopyStackObject.defaultQuantity, CopyStackObject.copier = CopyStackObject.defaultCopier, CopyStackObject.exceptions = [], CopyStackObject.slot = Nothing}]
+          pure [Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = ref, CopyStackObject.targets = CopyTargets.ChosenByController, CopyStackObject.quantity = CopyStackObject.defaultQuantity, CopyStackObject.copier = CopyStackObject.defaultCopier, CopyStackObject.exceptions = [], CopyStackObject.slot = Nothing, CopyStackObject.carrier = Nothing}]
         "AddMana" -> do
           produced <- Node.child n >>= productions context
           pure (fmap (Effect.AddMana . addition) produced)

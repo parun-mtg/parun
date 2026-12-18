@@ -8459,7 +8459,8 @@ copiesOf quantity exceptions =
                 CopyStackObject.quantity = quantity,
                 CopyStackObject.copier = CopyStackObject.defaultCopier,
                 CopyStackObject.exceptions = exceptions,
-                CopyStackObject.slot = Nothing
+                CopyStackObject.slot = Nothing,
+                CopyStackObject.carrier = Nothing
               }
         )
     )
@@ -8562,7 +8563,8 @@ demonstrate =
               CopyStackObject.quantity = CopyStackObject.defaultQuantity,
               CopyStackObject.copier = copier,
               CopyStackObject.exceptions = [],
-              CopyStackObject.slot = Nothing
+              CopyStackObject.slot = Nothing,
+              CopyStackObject.carrier = Nothing
             }
       yours =
         Mint.youMay
@@ -9061,7 +9063,8 @@ epicCopy =
               -- archived snapshot instead (Keyword.withoutEpic), the exception
               -- being epic's own sentence rather than CR 707.10's.
               CopyStackObject.exceptions = [],
-              CopyStackObject.slot = Nothing
+              CopyStackObject.slot = Nothing,
+              CopyStackObject.carrier = Nothing
             }
    in Mint.trigger Mint.yourUpkeep (Seq.singleton effect)
 
