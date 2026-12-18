@@ -126,7 +126,7 @@ seatEnteringAura batch oid = do
 -- under. Only `chooser`'s: the rule constrains "that player"'s choices by the
 -- costs of that player's effects, so another player's unpayable member narrows
 -- nothing here. A regression fence, not a proof: no effect in data/cards/ moves
--- two players' SacrificeToEnter cards in one batch (Second Sunrise would).
+-- two players' PayToEnter cards in one batch (Second Sunrise would).
 pendingSacrifices :: PlayerId.PlayerId -> GameState.GameState -> [(Natural.Type.Natural, [ObjectId.ObjectId])]
 pendingSacrifices chooser gs = do
   (member, controller) <- Map.toAscList (Scratch.enteringPending (GameState.scratch gs))

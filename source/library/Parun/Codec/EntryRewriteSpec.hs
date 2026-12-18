@@ -41,6 +41,8 @@ import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.OrTapped as OrTapped
+import qualified Parun.Types.PayToEnter as PayToEnter
+import qualified Parun.Types.PayToEnterBy as PayToEnterBy
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
@@ -48,7 +50,6 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeCause as SacrificeCause
-import qualified Parun.Types.SacrificeToEnter as SacrificeToEnter
 import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -358,12 +359,12 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
       (EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber (Filter.And [Filter.HasSubtype Subtype.Forest, Filter.Not Filter.IsTapped]) Nothing (Quantity.Literal 1) SacrificeCause.Ordinary))
       " {\"type\":\"SacrificeAnyNumber\",\"value\":{\"each\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"And\",\"value\":[{\"type\":\"HasSubtype\",\"value\":\"Forest\"},{\"type\":\"Not\",\"value\":{\"type\":\"IsTapped\"}}]},\"kind\":null}} "
   -- CR 614.1a / 614.12: Heart of Yavimaya's "sacrifice a Forest instead".
-  Spec.it s "SacrificeToEnter (Heart of Yavimaya)" $
+  Spec.it s "PayToEnter (Heart of Yavimaya)" $
     Common.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (EntryRewrite.SacrificeToEnter (SacrificeToEnter.MkSacrificeToEnter 1 (Filter.HasSubtype Subtype.Forest)))
-      " {\"type\":\"SacrificeToEnter\",\"value\":{\"count\":1,\"filter\":{\"type\":\"HasSubtype\",\"value\":\"Forest\"}}} "
+      (EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter 1 (Filter.HasSubtype Subtype.Forest) PayToEnterBy.Sacrificing))
+      " {\"type\":\"PayToEnter\",\"value\":{\"by\":\"Sacrificing\",\"count\":1,\"filter\":{\"type\":\"HasSubtype\",\"value\":\"Forest\"}}} "
   -- CR 614.1c / 614.14: an as-enters exile, carrying the criterion the exiled
   -- card must match -- Living Lore's "an instant or sorcery card".
   Spec.it s "ExileFromGraveyard (Living Lore)" $

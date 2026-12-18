@@ -448,6 +448,7 @@ import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PaidResource as PaidResource
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PayGate as PayGate
+import qualified Parun.Types.PayToEnter as PayToEnter
 import qualified Parun.Types.PayerGrouping as PayerGrouping
 import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.PerTarget as PerTarget
@@ -536,7 +537,6 @@ import qualified Parun.Types.RulePermission as RulePermission
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
-import qualified Parun.Types.SacrificeToEnter as SacrificeToEnter
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scope as Scope
@@ -5116,7 +5116,7 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   -- Keyword carrying a Filter (see #2728), and the multiplier beside them, which
   -- is a Quantity and so reaches Filters the way withCountersFilters' do.
   EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber f kind each _) -> unframed [f] <> concatMap counterKindFilters (Maybe.maybeToList kind) <> quantityFilters each
-  EntryRewrite.SacrificeToEnter (SacrificeToEnter.MkSacrificeToEnter _ f) -> unframed [f]
+  EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter _ f _) -> unframed [f]
   EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber f _ _) -> unframed [f]
   -- CR 614.1c's as-enters effects hold no Filter of their own; the ones inside
   -- them are reached as ordinary effect filters, through cardResolutionEffects.

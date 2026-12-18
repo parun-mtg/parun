@@ -174,7 +174,7 @@ meld settle controller victims resultCard tapState = do
           -- simultaneously-entering sibling to exclude. createTokens' order exactly:
           -- the object is materialized first, because CR 614.12 asks for the
           -- characteristics it would have on the battlefield. The answer is dropped:
-          -- only EntryRewrite.SacrificeToEnter and an ExileFromGraveyard carrying
+          -- only EntryRewrite.PayToEnter and an ExileFromGraveyard carrying
           -- `orGraveyard` refuse an entry, and a melded permanent's rows are its meld
           -- result's, none of which prints either.
           Monad.void (Core.runEntry settle Nothing Nothing Set.empty newId)

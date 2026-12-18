@@ -159,6 +159,8 @@ import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OrTapped as OrTapped
+import qualified Parun.Types.PayToEnter as PayToEnter
+import qualified Parun.Types.PayToEnterBy as PayToEnterBy
 import qualified Parun.Types.PerformerR as PerformerR
 import qualified Parun.Types.PermanentCandidate as PermanentCandidate
 import qualified Parun.Types.PhasePattern as PhasePattern
@@ -192,7 +194,6 @@ import qualified Parun.Types.ReplacementProvenance as ReplacementProvenance
 import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
-import qualified Parun.Types.SacrificeToEnter as SacrificeToEnter
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Scratch as Scratch
@@ -1571,7 +1572,7 @@ admitsEntry gs oid rewrite = case rewrite of
   EntryRewrite.SacrificeAnyNumber {} -> True
   -- CR 614.1a states no condition: too few candidates is the card's "if you
   -- don't" branch, settled in Parun.Engine.Event's arm rather than here.
-  EntryRewrite.SacrificeToEnter {} -> True
+  EntryRewrite.PayToEnter {} -> True
   -- CR 702.38a / 614.1c state no condition of their own, the arm above's
   -- answer: an empty hand is nothing to reveal rather than a row that does not
   -- apply.
@@ -1735,10 +1736,12 @@ admitsEntry gs oid rewrite = case rewrite of
 -- subject and no other axis of the pattern can reach.
 -- CR 614.12b: the FIXED sacrifice an entry rewrite demands, if it demands one
 -- -- how many, and matching what. Every other rewrite is optional, "any number"
--- or spends nothing, so no earlier choice can leave it owing what it cannot pay.
+-- or spends nothing, so no earlier choice can leave it owing what it cannot pay;
+-- Mox Diamond's discard is optional.
 entryCostOf :: EntryRewrite.EntryRewrite ability effect -> Maybe (Natural.Type.Natural, Filter.Type.Filter Keyword.Type.Keyword)
 entryCostOf rewrite = case rewrite of
-  EntryRewrite.SacrificeToEnter s -> Just (SacrificeToEnter.count s, SacrificeToEnter.filter s)
+  EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter count filter_ PayToEnterBy.Sacrificing) -> Just (count, filter_)
+  EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter _ _ PayToEnterBy.MayDiscarding) -> Nothing
   EntryRewrite.AsCopy _ -> Nothing
   EntryRewrite.ChoiceOf _ -> Nothing
   EntryRewrite.ChoiceByCoinFlip _ -> Nothing
@@ -2436,7 +2439,7 @@ bucketOfEffect re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.SacrificeAnyNumber {})) -> ReplacementBucket.Other
   -- CR 616.1e: whether the permanent enters at all is neither whose it is, what
   -- it copies nor which face is up.
-  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.SacrificeToEnter {})) -> ReplacementBucket.Other
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.PayToEnter {})) -> ReplacementBucket.Other
   -- CR 616.1e for the arm above's reason: what the permanent enters WITH is
   -- neither whose it is, what it copies nor which face is up.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RevealAnyNumber _)) -> ReplacementBucket.Other
@@ -2632,7 +2635,7 @@ readsApplier re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.SacrificeAnyNumber {})) -> False
   -- CR 614.1a: NO, for the arm above's reason -- the sacrificing player is the
   -- ENTERING object's controller and the criterion rides the effect.
-  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.SacrificeToEnter {})) -> False
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.PayToEnter {})) -> False
   -- CR 614.1c / 702.38a: NO despite showing a card, for the arm above's reason.
   -- The hand looked at is the ENTERING object's controller's, read live off the
   -- board at CR 614.12a's moment, and the criterion and multiplier ride the
@@ -3400,7 +3403,9 @@ entryAccess gs seat oid =
         EntryRewrite.EntersWith with -> countsFrom (EntersWith.counters with)
         EntryRewrite.UnderControlOf _ -> mempty
         EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber criterion _ _ _) -> sacrificing criterion
-        EntryRewrite.SacrificeToEnter sacrifice -> sacrificing (SacrificeToEnter.filter sacrifice)
+        EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter _ criterion PayToEnterBy.Sacrificing) -> sacrificing criterion
+        -- Only the row's controller's own hand, so no other seat spends from it.
+        EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter _ _ PayToEnterBy.MayDiscarding) -> (spending [InHands] [InGraveyards]) {shared = Set.empty}
         EntryRewrite.ExileFromGraveyard _ -> spending [InGraveyards] [InExile]
         EntryRewrite.EntersAttachedTo _ -> reading [OnBattlefield]
         EntryRewrite.Riot -> mempty
@@ -3592,7 +3597,7 @@ recordsAChoice effect = case effect of
     EntryRewrite.EntersWith _ -> False
     EntryRewrite.UnderControlOf _ -> False
     EntryRewrite.SacrificeAnyNumber {} -> False
-    EntryRewrite.SacrificeToEnter {} -> False
+    EntryRewrite.PayToEnter {} -> False
     EntryRewrite.ExileFromGraveyard _ -> False
     EntryRewrite.EntersAttachedTo _ -> False
     EntryRewrite.Riot -> False
