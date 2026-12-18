@@ -16,4 +16,7 @@ data PermissionPool
     -- permission's controller controlled exiled, whatever its source (Evelyn,
     -- the Covetous).
     ExiledByYou
+  | -- | CR 404.1: only the top card of a graveyard, read as the cast is
+    -- proposed (Bösium Strip).
+    TopCard
   deriving (Eq, Ord, Show)
