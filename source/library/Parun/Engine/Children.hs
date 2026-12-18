@@ -2505,7 +2505,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.BearersTrigger (BearersTrigger.MkBearersTrigger bearers abilities triggering) ->
     fmap PlayerEffect.BearersTrigger (BearersTrigger.MkBearersTrigger <$> playerFilter c bearers <*> traverse (playerDesignator c) abilities <*> pure triggering)
   PlayerEffect.ControlledWhileSearching -> pure effect
-  PlayerEffect.YouChoose _ -> pure effect
+  PlayerEffect.YouChoose _ _ -> pure effect
   PlayerEffect.BlocksFromPiles -> pure effect
   PlayerEffect.ExilesFoundWhileSearching -> pure effect
   PlayerEffect.CantAttackWithCreatures -> pure effect

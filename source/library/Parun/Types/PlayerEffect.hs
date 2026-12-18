@@ -43,6 +43,7 @@ import qualified Parun.Types.StateBasedAction as StateBasedAction
 import qualified Parun.Types.StatedFlip as StatedFlip
 import qualified Parun.Types.TapForMana as TapForMana
 import qualified Parun.Types.TargetRestriction as TargetRestriction
+import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.TurnScope as TurnScope
 
 -- | CR 611.1's third clause: a continuous effect affecting players or the rules
@@ -225,10 +226,11 @@ data PlayerEffect
   | -- | CR 724.2 / Opposition Agent: while this player searches their library,
     -- CR 109.5's "you" of the row controls them.
     ControlledWhileSearching
-  | -- | CR 508.1a / 509.1a / 613.11 / Master Warcraft, Odric, Master Tactician:
-    -- CR 109.5's "you" of the row chooses which of this player's creatures
-    -- attack, or which block and how; announcements and payments stay theirs.
-    YouChoose CombatDeclaration.CombatDeclaration
+  | -- | CR 508.1a / 509.1a / 613.11 / Master Warcraft, Invasion Plans: CR
+    -- 109.5's "you" of the row (Nothing), or the role's holder (CR 506.2's
+    -- attacking player), chooses which of this player's creatures attack, or
+    -- which block and how; announcements and payments stay theirs.
+    YouChoose (Maybe TurnRole.TurnRole) CombatDeclaration.CombatDeclaration
   | -- | CR 509.1 / 700.3 / Camouflage: instead of declaring blockers, this player
     -- divides creatures they control into piles, one per creature attacking
     -- them, assigned to those attackers at random.

@@ -1,0 +1,33 @@
+{
+  "description": "CR 506.2 / 509.1a Invasion Plans: its controller, attacking, declares the defending player's blocks",
+  "note": "Three seats. Alice controls Invasion Plans and attacks bob with Grizzly Bears; carol, not attacked, is a bystander. The DeclareBlockers prompt is keyed by its decider, so the entry is taken only if alice declares bob's block.",
+  "board": {
+    "active": "alice",
+    "step": "DeclareAttackers",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Invasion Plans"},
+          {"card": "Grizzly Bears", "label": "bears", "ready": true}
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {"card": "Craw Wurm", "label": "wurm", "ready": true}
+        ]
+      },
+      {
+        "name": "carol"
+      }
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$bears"]}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "source": "$bears", "do": {"ChooseAttackTarget": "$bob"}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "refuse": {"Block": {}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "do": {"Block": {"$wurm": ["$bears"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "check": {"Blockers": {"attacker": "$bears", "blockers": ["$wurm"]}}}
+  ]
+}

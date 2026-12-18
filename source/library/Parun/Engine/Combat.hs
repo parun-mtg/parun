@@ -44,7 +44,6 @@ import qualified Parun.Engine.Summoning as Summoning
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
-import qualified Parun.Types.ActivePlayerEffect as ActivePlayerEffect
 import qualified Parun.Types.AttackChoice as AttackChoice
 import qualified Parun.Types.AttackOption as AttackOption
 import qualified Parun.Types.AttackTarget as AttackTarget
@@ -85,6 +84,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.RuleWaiver as RuleWaiver
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TapCause as TapCause
@@ -3565,26 +3565,46 @@ tollPayable payer charges gs = case charges of
   [] -> True
   (source, first) : rest -> Cost.canPayToll payer source (List.foldl' Cost.plus first (fmap snd rest)) gs
 
--- CR 508.1a / 509.1a: who makes `pid`'s declaration -- the controller of the
--- row handing it over (PlayerEffect.declarationRow), else `pid`.
+-- CR 508.1a / 509.1a: who makes `pid`'s declaration -- the player the row
+-- handing it over names (PlayerEffect.declarationRow), else `pid`.
 --
--- A row whose controller has left the game is CR 800.4g's object requiring a
--- departed player to choose, and that rule's reassigner is the object's
--- controller, the same departed player. So CR 800.4h hands THAT choice -- who
--- makes the declaration -- to the next player in turn order, who names any
--- player still in the game. Nobody left to ask leaves `pid` choosing.
+-- A row naming its controller, CR 109.5's "you", whose controller has left the
+-- game is CR 800.4g's object requiring a departed player to choose, and that
+-- rule's reassigner is the object's controller, the same departed player. So CR
+-- 800.4h hands THAT choice -- who makes the declaration -- to the next player in
+-- turn order, who names any player still in the game. Nobody left to ask
+-- leaves `pid` choosing.
+--
+-- A row naming a role names its holder, Invasion Plans' attacking player (CR
+-- 506.2). Where shared team turns make several (CR 805.10a), CR 805.10c has the
+-- row's controller, or CR 800.4h's next player, choose one.
+--
+-- Unprinted: a row naming the defending player. Parun.CardSpec's "CR 509.1a no
+-- card hands a combat declaration to the defending player" keeps it out of
+-- card data.
 declarationChooser :: CombatDeclaration.CombatDeclaration -> PlayerId.PlayerId -> Game.Type.Game PlayerId.PlayerId
 declarationChooser declaration pid = do
   gs <- State.get
-  case PlayerEffect.declarationRow (PlayerEffect.Type.YouChoose declaration) pid gs of
-    Nothing -> pure pid
-    Just row ->
-      let you = ActivePlayerEffect.controller row
-       in if List.elem you (Game.stillPlaying gs)
-            then pure you
-            else case Game.ruleChooser gs you of
-              Nothing -> pure pid
-              Just next -> Maybe.fromMaybe pid <$> Players.chooseOne next (ActivePlayerEffect.source row) Nothing (Players.offer next gs PlayerRelation.AnyPlayer)
+  case PlayerEffect.declarationRow (Maybe.isJust . PlayerEffect.handedBy declaration) pid gs of
+    Just (source, effect)
+      | Just oid <- RowSource.object source,
+        Just you <- RowSource.controller source,
+        Just chooser <- PlayerEffect.handedBy declaration effect ->
+          let living = Game.stillPlaying gs
+           in case chooser of
+                Nothing ->
+                  if List.elem you living
+                    then pure you
+                    else case Game.ruleChooser gs you of
+                      Nothing -> pure pid
+                      Just next -> Maybe.fromMaybe pid <$> Players.chooseOne next oid Nothing (Players.offer next gs PlayerRelation.AnyPlayer)
+                Just role -> case filter (\x -> List.elem x living) (Turn.roleHolders role gs) of
+                  [] -> pure pid
+                  [one] -> pure one
+                  several -> case if List.elem you living then Just you else Game.ruleChooser gs you of
+                    Nothing -> pure pid
+                    Just asker -> Maybe.fromMaybe pid <$> Players.chooseOne asker oid Nothing several
+    _ -> pure pid
 
 -- The player a declaration was handed to, when it is not the declarer's own.
 handedTo :: PlayerId.PlayerId -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId
@@ -4049,7 +4069,7 @@ declareBlockers perform = do
 pileBlocksFor :: [PlayerId.PlayerId] -> Game.Type.Game (Map.Map PlayerId.PlayerId PlayerId.PlayerId)
 pileBlocksFor declarers = do
   start <- State.get
-  let piled = filter (\pid -> Maybe.isJust (PlayerEffect.declarationRow PlayerEffect.Type.BlocksFromPiles pid start)) declarers
+  let piled = filter (\pid -> Maybe.isJust (PlayerEffect.declarationRow (== PlayerEffect.Type.BlocksFromPiles) pid start)) declarers
   divided <- Monad.forM (concatMap (\x -> sideOf x start) piled) $ \p -> do
     let attacking = attackersOn p start
     chooser <- pileChooser p
@@ -4068,10 +4088,9 @@ pileBlocksFor declarers = do
 pileChooser :: PlayerId.PlayerId -> Game.Type.Game PlayerId.PlayerId
 pileChooser p = do
   gs <- State.get
-  let handing = PlayerEffect.declarationRow (PlayerEffect.Type.YouChoose CombatDeclaration.Blockers) p gs
-      piling = PlayerEffect.declarationRow PlayerEffect.Type.BlocksFromPiles p gs
-  case (handing, piling) of
-    (Just hand, Just pile) | ActivePlayerEffect.timestamp hand > ActivePlayerEffect.timestamp pile -> declarationChooser CombatDeclaration.Blockers p
+  let handing = Maybe.isJust . PlayerEffect.handedBy CombatDeclaration.Blockers
+  case PlayerEffect.declarationRow (\effect -> handing effect || effect == PlayerEffect.Type.BlocksFromPiles) p gs of
+    Just (_, effect) | handing effect -> declarationChooser CombatDeclaration.Blockers p
     _ -> pure p
 
 -- CR 700.3 / Camouflage: `chooser` divides the creatures `p` controls into one

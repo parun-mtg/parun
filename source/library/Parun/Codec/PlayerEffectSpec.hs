@@ -88,6 +88,7 @@ import qualified Parun.Types.TapForMana as TapForMana
 import qualified Parun.Types.TargetRestriction as TargetRestriction
 import qualified Parun.Types.TargetStance as TargetStance
 import qualified Parun.Types.TriggeringMove as TriggeringMove
+import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Zone as Zone
 
@@ -548,8 +549,15 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     Common.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.YouChoose CombatDeclaration.Blockers)
-      " {\"type\":\"YouChoose\",\"value\":\"Blockers\"} "
+      (PlayerEffect.YouChoose Nothing CombatDeclaration.Blockers)
+      " {\"type\":\"YouChoose\",\"value\":{\"declaration\":\"Blockers\"}} "
+  -- CR 506.2 / 509.1a / Invasion Plans.
+  Spec.it s "YouChoose with a chooser" $
+    Common.assertCodec
+      s
+      PlayerEffect.codec
+      (PlayerEffect.YouChoose (Just TurnRole.Active) CombatDeclaration.Blockers)
+      " {\"type\":\"YouChoose\",\"value\":{\"chooser\":\"Active\",\"declaration\":\"Blockers\"}} "
   -- CR 509.1 / 700.3 / Camouflage.
   Spec.it s "BlocksFromPiles" $
     Common.assertCodec

@@ -1,0 +1,41 @@
+{
+  "description": "CR 805.10c Invasion Plans under shared team turns: of the attacking team's players, its controller chooses the one who declares the blocks",
+  "note": "Alice and bob share the attacking turn; carol controls Invasion Plans. Alice's Hill Giant attacks carol. Carol names bob, not the active player alice, and the DeclareBlockers prompt is keyed by its decider, so its entry is taken only if bob declares carol's block.",
+  "board": {
+    "active": "alice",
+    "sharedTeamTurns": true,
+    "step": "DeclareAttackers",
+    "seats": [
+      {
+        "name": "alice",
+        "team": 1,
+        "battlefield": [
+          {"card": "Hill Giant", "label": "giant", "ready": true}
+        ]
+      },
+      {
+        "name": "bob",
+        "team": 1
+      },
+      {
+        "name": "carol",
+        "team": 2,
+        "battlefield": [
+          {"card": "Invasion Plans"},
+          {"card": "Grizzly Bears", "label": "cbears", "ready": true}
+        ]
+      },
+      {
+        "name": "dave",
+        "team": 2
+      }
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$giant"]}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "source": "$giant", "do": {"ChooseAttackTarget": "$carol"}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "carol", "do": {"Answer": {"prompt": "ChooseOpponent", "with": "bob"}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "do": {"Block": {"$cbears": ["$giant"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "check": {"Blockers": {"attacker": "$giant", "blockers": ["$cbears"]}}}
+  ]
+}
