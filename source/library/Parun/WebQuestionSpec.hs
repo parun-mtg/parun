@@ -33,6 +33,7 @@ import qualified Parun.Codec.Reply as Codec.Reply
 import qualified Parun.CrewSpec as CrewSpec
 import qualified Parun.Engine.Action as Engine.Action
 import qualified Parun.Engine.Activate as Activate
+import qualified Parun.Engine.Combat as Engine.Combat
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Destruction as Event
@@ -995,6 +996,27 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Maybe.isJust attackAll) "offered for a lone attacker too"
     Spec.assertBool s (Maybe.isNothing (Html.labelled (Text.pack "button") (Text.pack "Attack with all") (Question.Web.view Wording.unnamed alone Question.Web.blank {Question.Web.selected = Set.singleton (0, 0)}))) "but not once every attacker is picked"
     Spec.assertBool s (Maybe.isJust (Html.labelled (Text.pack "button") (Text.pack "Attack with all") (Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = Set.singleton (0, 0)}))) "and still while one is left"
+
+  Spec.it s "CR 508.1d the attack declaration asked again after a rewind names the creature it left home" $ do
+    berserkers <- S.printingOf s registry "Berserkers of Blood Ridge"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (gs, _, _) = S.combatBoardOf [berserkers, piker] []
+        -- No attack the first time; the second ask is kept and answered with every candidate.
+        answer :: Asked.Asked GameState.GameState r -> State.State [Request.Request] r
+        answer asked = case Asked.prompt asked of
+          Prompt.DeclareAttackers _ _ candidates -> do
+            seen <- State.get
+            State.put (seen <> Maybe.maybeToList (Protocol.requestFor asked))
+            pure (if null seen then [] else candidates)
+          prompt -> pure (S.identityAnswer prompt)
+        requests = snd (State.runState (Engine.runGameAsked answer gs (Engine.Combat.declareAttackers S.manaPerformer S.alice)) [])
+        said request = Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)
+        reason = Text.pack "Your last combat declaration was reversed: it broke a restriction or requirement. Your Berserkers of Blood Ridge 4/4 must attack if able."
+    case fmap said requests of
+      [first, again] -> do
+        Spec.assertBool s (not (Text.isInfixOf (Text.pack "was reversed") first)) "the first ask gives no reason"
+        Spec.assertBool s (Text.isInfixOf reason again) ("the second names the Berserkers: " <> Text.unpack again)
+      _ -> Spec.assertFailure s "the declaration should be asked twice"
 
   Spec.it s "a tile a tap picks is read by a long press, which leaves it unpicked" $ do
     bears <- S.printingOf s registry "Grizzly Bears"

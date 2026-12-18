@@ -107,7 +107,7 @@ viewJsonWith afterStack =
     <> afterStack
     <> ",\"witnessed\":[],\"witnessedLastTurn\":[],\"result\":"
     <> wonJson
-    <> ",\"undone\":\"UnpaidCost\"}"
+    <> ",\"undone\":{\"type\":\"UnpaidCost\"}}"
 
 wonJson :: String
 wonJson = "{\"type\":\"Won\",\"value\":1}"

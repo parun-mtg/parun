@@ -142,6 +142,7 @@ import qualified Parun.Types.Transformed as Transformed
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
+import qualified Parun.Types.Undoing as Undoing
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
 import qualified Parun.Types.Voted as Voted
 import qualified Parun.Types.Zone as Zone
@@ -923,6 +924,20 @@ listing names = case reverse names of
   [] -> Text.empty
   [only] -> only
   final : rest -> Text.intercalate (Text.pack ", ") (reverse rest) <> Text.pack " and " <> final
+
+-- | Why the viewer's last action was reversed (CR 734.1), naming the creatures
+-- a requirement of their own says attack that a declaration left home.
+undoing :: Naming.Naming -> PlayerView.PlayerView -> Undoing.Undoing -> Text.Text
+undoing naming view why = case why of
+  Undoing.IllegalProposal -> Text.pack "Your last spell or ability was reversed: a choice announced for it made it illegal."
+  Undoing.UnpaidCost -> Text.pack "Your last action was reversed: its cost was not paid."
+  Undoing.IllegalDeclaration home ->
+    let lowered t = maybe t (Text.pack "your " <>) (Text.stripPrefix (Text.pack "Your ") t)
+        required = case fmap (choosable naming view) (Set.toList home) of
+          [] -> Text.empty
+          first : rest -> Text.pack " " <> listing (first : fmap lowered rest) <> Text.pack " must attack if able."
+     in Text.pack "Your last combat declaration was reversed: it broke a restriction or requirement." <> required
+  Undoing.RepeatedLoop -> Text.pack "Your last action was reversed: it repeated a choice the loop had already made."
 
 -- | What gaining a designation does to a permanent, as a predicate.
 designation :: Designation.Designation -> Text.Text
