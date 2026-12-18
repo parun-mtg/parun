@@ -3358,8 +3358,9 @@ materialsMatch slots pid oid criteria objects gs =
 -- top and Game.insertIntoZone appends, the opposite end from a library. No
 -- prompt, and that is CR 404.2 rather than an elision: a graveyard's order is not
 -- the player's to change, so "the top three black cards" names exactly three.
--- Unmatched cards between them are skipped (Spinning Darkness's ruling,
--- 2008-04-01); the scenarios under data/scenarios/cost named for it are the proof.
+-- Unmatched cards between them are skipped, which is the Oracle text: "the top
+-- three black cards" are the three topmost black ones. The scenarios under
+-- data/scenarios/cost named for Spinning Darkness are the proof.
 topExileCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ExileTopFromGraveyard.ExileTopFromGraveyard Keyword.Type.Keyword -> GameState.GameState -> Maybe [ObjectId.ObjectId]
 topExileCandidates slots pid oid (ExileTopFromGraveyard.MkExileTopFromGraveyard n criterion) gs =
   let top = List.genericTake n (reverse (exileCandidates slots pid oid yourGraveyard criterion gs))
@@ -5219,12 +5220,21 @@ canPaySomeCompletionGiven slots subject spending costClauses sources board pid o
         -- the cards a discard then spends (CR 605.1b), so a hand too short for
         -- one is no bar while Mana.mayDrawMidPayment holds; CR 734.1 reverses
         -- the payment if it stays short. Only a discard stating no quality, a
-        -- shared name being one: the drawn card is face down (CR 121.8). Asked
-        -- only once the components fail.
+        -- shared name being one: the drawn card is face down (CR 121.8).
+        --
+        -- Likewise a cost reading a graveyard while Mana.mayFillGraveyardMidPayment
+        -- holds: Ashnod's Altar may sacrifice the card Spinning Darkness then
+        -- exiles, and more cards in a graveyard never make one of these harder to
+        -- pay. data/scenarios/cost named for Spinning Darkness and Ashnod's Altar
+        -- are the proof. Both asked only once the components fail.
         cost =
-          if not (null symbols) && any discardsAnyCards (Cost.components permitted) && not (componentsPayableGiven board slots pid oid (Cost.components permitted) gs) && Mana.mayDrawMidPayment gs
-            then permitted {Cost.components = filter (not . discardsAnyCards) (Cost.components permitted)}
+          if paysMana && any fed (Cost.components permitted) && not (componentsPayableGiven board slots pid oid (Cost.components permitted) gs)
+            then permitted {Cost.components = filter (not . fed) (Cost.components permitted)}
             else permitted
+        -- CR 601.2g asks of the TOTAL cost, so Thalia, Guardian of Thraben's
+        -- {1} opens the window over an alternative cost printing no mana.
+        paysMana = any (\(completed, _) -> not (all (null . ManaCost.unwrap) (total_ (ManaCost.MkManaCost completed)))) (Mana.completions symbols)
+        fed component = (discardsAnyCards component && Mana.mayDrawMidPayment gs) || (costReadsGraveyard component && Mana.mayFillGraveyardMidPayment sources pid gs)
         discardsAnyCards component = case component of
           CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) criterion _ sharing) -> not (Filter.statesAQuality criterion) && Maybe.isNothing sharing
           _ -> False
@@ -5254,6 +5264,68 @@ canPaySomeCompletionGiven slots subject spending costClauses sources board pid o
             )
             (total_ (ManaCost.MkManaCost completed))
      in any payable (Mana.completions symbols)
+
+-- CR 601.2g's other half: does this component draw on a graveyard's cards, so
+-- more of them there never make it harder to pay? Craft's materials and a
+-- forage draw on one beside the battlefield. canPaySomeCompletionGiven reads it
+-- against Mana.mayFillGraveyardMidPayment.
+--
+-- EXHAUSTIVE with no wildcard, ManaAbility.costFillsGraveyard's posture.
+costReadsGraveyard :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
+costReadsGraveyard component = case component of
+  CostComponent.Forage _ -> True
+  CostComponent.MoveCardsFromGraveyard _ -> True
+  CostComponent.ExileMaterials {} -> True
+  CostComponent.ExileTopFromGraveyard _ -> True
+  CostComponent.CollectEvidence _ -> True
+  CostComponent.ExileCardsTotalling exile -> ExileCardsTotalling.zone exile == Zone.Graveyard
+  CostComponent.CollectEvidenceOfTargets -> True
+  -- These draw on no graveyard.
+  CostComponent.SacrificeThis -> False
+  CostComponent.Sacrifice {} -> False
+  CostComponent.DiscardCards {} -> False
+  CostComponent.DiscardThis _ -> False
+  CostComponent.MoveTopOfLibrary _ -> False
+  CostComponent.PutExiledIntoGraveyard _ -> False
+  CostComponent.MoveThisFrom _ -> False
+  CostComponent.MoveCardsFromHand _ -> False
+  CostComponent.ReturnThis -> False
+  CostComponent.ReturnPermanents {} -> False
+  CostComponent.ExilePermanents {} -> False
+  CostComponent.BeholdAndExile _ -> False
+  CostComponent.PutCardFromHandOntoBattlefield _ -> False
+  CostComponent.Unattach _ -> False
+  CostComponent.RevealTopOfLibrary _ -> False
+  CostComponent.RevealSecretChoice -> False
+  CostComponent.RevealThis -> False
+  CostComponent.RevealCardsFromHand _ -> False
+  CostComponent.Behold _ -> False
+  CostComponent.TapThis -> False
+  CostComponent.UntapThis -> False
+  CostComponent.ExertThis -> False
+  CostComponent.TapForTotalPower {} -> False
+  CostComponent.TapPermanents {} -> False
+  CostComponent.PayLife _ -> False
+  CostComponent.PayComputedLife _ -> False
+  CostComponent.PayEnergy _ -> False
+  CostComponent.AddLoyaltyToThis _ -> False
+  CostComponent.RemoveLoyaltyFromThis _ -> False
+  CostComponent.RemoveCountersFromThis _ -> False
+  CostComponent.RemoveCounters {} -> False
+  CostComponent.PutCountersOnThis _ -> False
+  CostComponent.PutCountersOnPayer _ -> False
+  CostComponent.Blight _ -> False
+  CostComponent.FlipCoin -> False
+  CostComponent.ChooseOpponent _ -> False
+  CostComponent.PlayersGainLife _ -> False
+  CostComponent.AddMana _ -> False
+  CostComponent.GainControl _ -> False
+  CostComponent.ChooseQuality _ -> False
+  CostComponent.Waterbend _ -> False
+  CostComponent.WaterbendInstead _ -> False
+  CostComponent.TapInsteadOfMana _ -> False
+  CostComponent.VariableAtLeast _ -> False
+  CostComponent.PayManaCostOf _ -> False
 
 -- The life a PayComputedLife asks of this payer, or Nothing where it is
 -- undefined.

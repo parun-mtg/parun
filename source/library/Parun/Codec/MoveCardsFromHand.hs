@@ -31,7 +31,8 @@ codec keywordCodec = Fields.objectWith printed $ do
 -- one card alone, with no CR 401.4 order to ask; a printing refuting this
 -- needs that order.
 --
--- Refused: a hand to a hand, which moves nothing (CR 400.3).
+-- Refused: a hand to a hand, which moves nothing: a card in a hand is in its
+-- owner's (CR 400.3), the very hand this destination names.
 printed :: MoveCardsFromHand.MoveCardsFromHand keyword -> Either Text.Text (MoveCardsFromHand.MoveCardsFromHand keyword)
 printed move = case (MoveCardsFromHand.destination move, MoveCardsFromHand.count move) of
   (CostDestination.Type.Hand, _) -> Left (Text.pack "MoveCardsFromHand: Hand is not supported")

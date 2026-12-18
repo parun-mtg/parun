@@ -7,6 +7,8 @@
 -- `isManaAbility` folds all three over a whole ABILITY and adds the no-target
 -- and not-a-loyalty-ability clauses. `playerChoice` is CR 608.2d's question
 -- beside them, which the mana supply model asks of a mana ability's effects.
+-- `costFillsGraveyard` asks CR 601.2g's question of one cost component for
+-- Parun.Engine.Mana.mayFillGraveyardMidPayment.
 --
 -- The ability-level half lives here rather than in Parun.Engine.Mana because
 -- Parun.Engine.Projection needs it -- CR 605.1a's classification is half of
@@ -66,6 +68,7 @@ import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.MoveToZone as MoveToZone
+import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.Repeat as Repeat
@@ -318,6 +321,74 @@ costMovesLibraryCard component = case component of
   -- CR 605.1a's clause intact too -- the arm above's answer.
   CostComponent.FlipCoin -> False
   -- CR 702.174a names a player and no card, the arm above's answer.
+  CostComponent.ChooseOpponent _ -> False
+  CostComponent.PlayersGainLife _ -> False
+  CostComponent.AddMana _ -> False
+  CostComponent.GainControl _ -> False
+  CostComponent.ChooseQuality _ -> False
+  CostComponent.Waterbend _ -> False
+  CostComponent.WaterbendInstead _ -> False
+  CostComponent.TapInsteadOfMana _ -> False
+  CostComponent.VariableAtLeast _ -> False
+  CostComponent.PayManaCostOf _ -> False
+
+-- CR 601.2g: could paying this component of a mana ability's cost put a card
+-- into a graveyard before CR 601.2h pays a cost reading one? Asked of the
+-- component alone, so it over-admits: an empty hand, a token, a permanent
+-- another player owns. Parun.Engine.Mana.mayFillGraveyardMidPayment reads it.
+--
+-- EXHAUSTIVE with no wildcard, costMovesLibraryCard's posture.
+costFillsGraveyard :: CostComponent.CostComponent Keyword.Keyword -> Bool
+costFillsGraveyard component = case component of
+  -- CR 701.21a and CR 701.9a put the card into its owner's graveyard.
+  CostComponent.SacrificeThis -> True
+  CostComponent.Sacrifice {} -> True
+  CostComponent.DiscardCards {} -> True
+  CostComponent.DiscardThis _ -> True
+  -- CR 701.61a's Food is sacrificed.
+  CostComponent.Forage _ -> True
+  -- CR 701.17a, where the move is a mill.
+  CostComponent.MoveTopOfLibrary move -> MoveTopOfLibrary.destination move == Zone.Graveyard
+  CostComponent.PutExiledIntoGraveyard _ -> True
+  -- A hand, a library or exile: CostDestination names no graveyard.
+  CostComponent.MoveCardsFromGraveyard _ -> False
+  CostComponent.MoveThisFrom _ -> False
+  CostComponent.MoveCardsFromHand _ -> False
+  CostComponent.ReturnThis -> False
+  CostComponent.ReturnPermanents {} -> False
+  CostComponent.ExilePermanents {} -> False
+  CostComponent.ExileMaterials {} -> False
+  CostComponent.ExileTopFromGraveyard _ -> False
+  CostComponent.CollectEvidence _ -> False
+  CostComponent.ExileCardsTotalling _ -> False
+  CostComponent.CollectEvidenceOfTargets -> False
+  CostComponent.BeholdAndExile _ -> False
+  CostComponent.PutCardFromHandOntoBattlefield _ -> False
+  -- These move no card.
+  CostComponent.Unattach _ -> False
+  CostComponent.RevealTopOfLibrary _ -> False
+  CostComponent.RevealSecretChoice -> False
+  CostComponent.RevealThis -> False
+  CostComponent.RevealCardsFromHand _ -> False
+  CostComponent.Behold _ -> False
+  CostComponent.TapThis -> False
+  CostComponent.UntapThis -> False
+  CostComponent.ExertThis -> False
+  CostComponent.TapForTotalPower {} -> False
+  CostComponent.TapPermanents {} -> False
+  CostComponent.PayLife _ -> False
+  CostComponent.PayComputedLife _ -> False
+  CostComponent.PayEnergy _ -> False
+  CostComponent.AddLoyaltyToThis _ -> False
+  CostComponent.RemoveLoyaltyFromThis _ -> False
+  CostComponent.RemoveCountersFromThis _ -> False
+  CostComponent.RemoveCounters {} -> False
+  CostComponent.PutCountersOnThis _ -> False
+  CostComponent.PutCountersOnPayer _ -> False
+  -- CR 704.3: a creature its counters kill dies only when state-based actions
+  -- are next checked, after the payment.
+  CostComponent.Blight _ -> False
+  CostComponent.FlipCoin -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.PlayersGainLife _ -> False
   CostComponent.AddMana _ -> False
