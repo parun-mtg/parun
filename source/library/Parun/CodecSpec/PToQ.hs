@@ -37,6 +37,7 @@ import qualified Parun.Codec.PermissionCostSpec
 import qualified Parun.Codec.PermissionLimitSpec
 import qualified Parun.Codec.PermissionPoolSpec
 import qualified Parun.Codec.PermissionVerbSpec
+import qualified Parun.Codec.PhaseDirectionSpec
 import qualified Parun.Codec.PhasePatternSpec
 import qualified Parun.Codec.PhaseSelectorSpec
 import qualified Parun.Codec.PhaseSpec
@@ -160,6 +161,7 @@ spec s = do
   Parun.Codec.PermissionPoolSpec.spec s
   Parun.Codec.PermissionVerbSpec.spec s
   Parun.Codec.PhasedOutSpec.spec s
+  Parun.Codec.PhaseDirectionSpec.spec s
   Parun.Codec.PhasePatternSpec.spec s
   Parun.Codec.PhaseSelectorSpec.spec s
   Parun.Codec.PhaseSpec.spec s

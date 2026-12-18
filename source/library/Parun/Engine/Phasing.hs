@@ -32,10 +32,12 @@
 -- permanent and so covers a phased-out one without naming it.
 --
 -- A "can't phase in" is the other effect on that far side, stored
--- (Prohibition.PhaseIn, Teferi, Timeless Voyager) or printed
+-- (Prohibition.Phase In, Teferi, Timeless Voyager) or printed
 -- (RestrictedAction.PhaseIn, read through Affected.MatchingAnywhere, whose
 -- set has no battlefield gate): `held` asks both. CR 702.26b's "except"
--- leaves it standing, as an effect naming the permanent as phased out.
+-- leaves it standing, as an effect naming the permanent as phased out. A
+-- "can't phase out" (Prohibition.Phase Out, Ertai's Familiar) is asked by
+-- `stuck`, on the near side.
 --
 -- The object itself does NOT move zones, which is CR 702.26d: Object.zone stays
 -- Zone.Battlefield, nothing goes through Parun.Engine.Event's zone-change funnel,
@@ -119,6 +121,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
+import qualified Parun.Types.PhaseDirection as PhaseDirection
 import qualified Parun.Types.PhasedOut as PhasedOut
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prohibition as Prohibition
@@ -165,7 +168,9 @@ phasingEvent :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 phasingEvent pid gs =
   let returning = phasingIn pid gs
       leaving = phasingOut pid gs
-      -- Guarded so a step where nothing phases opens no event group.
+      -- Guarded so a step where nothing is due opens no event group. One where
+      -- all that is due can't phase out (`stuck`) opens an empty one, which
+      -- only skips a group number.
       phased
         | null returning && null leaving = gs
         | otherwise = Event.simultaneouslyPure (\g -> recordActs PermanentAction.PhaseIn returning (foldr phaseIn (phaseOutSet pid Nothing Nothing (Set.fromList leaving) g) returning)) gs
@@ -199,7 +204,10 @@ phasingEvent pid gs =
 -- the direct rows of an ending.
 phaseOutSet :: PlayerId.PlayerId -> Maybe ReturnEnding.ReturnEnding -> Maybe TapState.TapState -> Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 phaseOutSet fallback ending phasesIn hosts gs =
-  let leaving = draggedAlong hosts gs
+  let -- CR 101.2: a permanent an effect says can't phase out stays, whichever
+      -- road asked, and so does whatever rides on it (CR 702.26g). A rider that
+      -- can't is left behind by its host, for CR 704.5m/704.5n to settle.
+      leaving = draggedAlong (stuck (draggedAlong Set.empty hosts gs) gs) hosts gs
       -- CR 702.26h: an object that would phase out both ways just phases out
       -- indirectly, which is exactly "its host is leaving too" -- so this is
       -- the rule and not a tie-break invented for it. It is also CR 702.26g for
@@ -259,10 +267,18 @@ phasingOut pid gs =
 -- Equipment and Fortifications rather than "whatever is attached". Anything
 -- else that is somehow attached is illegal by CR 704.5p and stays behind for
 -- Parun.Engine.Sba to detach.
-draggedAlong :: Set.Set ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
-draggedAlong hosts gs =
+--
+-- `staying` is what can't phase out: never a host, never a rider, and what rides
+-- on it stays with it.
+draggedAlong :: Set.Set ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
+draggedAlong staying hosts gs =
   let attachments = Set.filter (isAttachment gs) (GameState.battlefield gs)
-   in closeOver attachments hosts gs
+   in closeOver (Set.difference attachments staying) (Set.difference hosts staying) gs
+
+-- CR 101.2: which of `oids` an effect in force says can't phase out, the one
+-- reader both phase-out roads ask, as `held` is for phasing in.
+stuck :: Set.Set ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
+stuck oids = RestrictedCreatures.prohibited (Prohibition.Phase PhaseDirection.Out) (Set.toList oids)
 
 -- The transitive closure of `hosts` under "is attached to", taking riders only
 -- from `candidates`. Shared by both halves of rule 702.26g -- the phase-out
@@ -333,11 +349,11 @@ phasingIn pid gs =
    in Set.toAscList (closeOver indirect onSchedule gs)
 
 -- CR 101.2 / 702.26c: which of `due` an effect in force says can't phase in --
--- a resolution's stored row (Prohibition.PhaseIn, Teferi, Timeless Voyager's
+-- a resolution's stored row (Prohibition.Phase In, Teferi, Timeless Voyager's
 -- -8) or a printed static (RestrictedAction.PhaseIn, The City on the Edge of
 -- Forever's Human token). The one reader both phase-in roads ask.
 held :: [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
-held due gs = Set.union (RestrictedCreatures.prohibited Prohibition.PhaseIn due gs) (ObjectRestriction.restricted RestrictedAction.PhaseIn due gs)
+held due gs = Set.union (RestrictedCreatures.prohibited (Prohibition.Phase PhaseDirection.In) due gs) (ObjectRestriction.restricted RestrictedAction.PhaseIn due gs)
 
 isIndirect :: PhasedOut.PhasedOut -> Bool
 isIndirect status = case status of

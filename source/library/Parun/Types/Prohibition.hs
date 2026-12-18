@@ -2,6 +2,7 @@
 
 module Parun.Types.Prohibition where
 
+import qualified Parun.Types.PhaseDirection as PhaseDirection
 import qualified Parun.Types.UntapScope as UntapScope
 import qualified Parun.Types.Zone as Zone
 
@@ -18,8 +19,8 @@ data Prohibition
   | -- | It can't enter the battlefield from this zone (CR 101.2, 400.4a) -- Bad
     -- Wolf Bay's "cards can't enter from exile this turn".
     EnterFrom Zone.Zone
-  | -- | It stays phased out through its untap step (CR 702.26a).
-    PhaseIn
+  | -- | It can't phase that way (CR 101.2, 702.26b, 702.26c).
+    Phase PhaseDirection.PhaseDirection
   | -- | It can't be regenerated (CR 701.19c).
     Regenerate
   | -- | It can't become tapped except by being declared as an attacker (CR

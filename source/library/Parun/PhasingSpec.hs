@@ -72,6 +72,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PhaseDirection as PhaseDirection
 import qualified Parun.Types.PhasedOut as PhasedOut
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
@@ -349,7 +350,7 @@ departureSpec s registry = Spec.describe s "Departure" $ do
               ActiveObjectProhibition.controller = S.bob,
               ActiveObjectProhibition.timestamp = Timestamp.MkTimestamp 0,
               ActiveObjectProhibition.expiry = Expiry.Never,
-              ActiveObjectProhibition.what = Prohibition.PhaseIn,
+              ActiveObjectProhibition.what = Prohibition.Phase PhaseDirection.In,
               ActiveObjectProhibition.affected = RestrictedCreatures.Named victim
             }
         gone = rippleAt victim first (rippleAt victim borrow board)

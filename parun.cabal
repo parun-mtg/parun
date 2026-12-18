@@ -1576,6 +1576,8 @@ library
     Parun.Codec.PerTargetSpec
     Parun.Codec.Phase
     Parun.Codec.PhaseAnchor
+    Parun.Codec.PhaseDirection
+    Parun.Codec.PhaseDirectionSpec
     Parun.Codec.PhasedOut
     Parun.Codec.PhasedOutSpec
     Parun.Codec.PhaseGrant
@@ -3576,6 +3578,7 @@ library
     Parun.Types.PerTarget
     Parun.Types.Phase
     Parun.Types.PhaseAnchor
+    Parun.Types.PhaseDirection
     Parun.Types.PhasedOut
     Parun.Types.PhaseGrant
     Parun.Types.PhaseOut
