@@ -1221,7 +1221,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
 
   -- CR 701.19a: regeneration of the source, or of a target.
   Spec.it s "render prints regeneration" $ do
-    let shield matching = Effect.Replace (Replace.MkReplace Duration.UntilEndOfTurn Uses.Once ReplacementOrigin.Other Nothing (ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching DestructionRewrite.Regenerate)))
+    let shield matching = Effect.Replace (Replace.MkReplace Duration.UntilEndOfTurn Uses.Once ReplacementOrigin.Other Nothing (ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching (DestructionRewrite.Regenerate Seq.Empty))))
         regenerate matching slots = withFace (\f -> f {Face.activatedAbilities = [(activated (mana [green]) (shield matching)) {ActivatedAbility.modal = payload [clause [shield matching]] slots}]})
     Spec.assertEq s (Just (Text.pack "{G}: Regenerate Spark.")) (Oracle.render (regenerate Nothing []))
     Spec.assertEq s (Just (Text.pack "{G}: Regenerate target creature.")) (Oracle.render (regenerate (Just (Filter.IsBound target)) [(target, TargetSlot.required Pool.Creatures Nothing)]))

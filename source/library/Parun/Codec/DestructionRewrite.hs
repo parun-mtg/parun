@@ -2,6 +2,8 @@
 
 module Parun.Codec.DestructionRewrite where
 
+import qualified Data.Foldable as Foldable
+import qualified Data.Sequence as Seq
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.CounterKind as CounterKind
 import qualified Parun.Codec.Keyword as Keyword
@@ -18,7 +20,7 @@ codec ::
 codec effectCodec =
   Arm.tagged
     tagOf
-    [ Arm.nullary "Regenerate" DestructionRewrite.Regenerate,
+    [ Arm.optionalPayload "Regenerate" (Common.seq effectCodec) (DestructionRewrite.Regenerate . Foldable.fold) (\x -> case x of DestructionRewrite.Regenerate y -> Just (if Seq.null y then Nothing else Just y); _ -> Nothing),
       Arm.nullary "RemoveShieldCounter" DestructionRewrite.RemoveShieldCounter,
       Arm.nullary "UmbraArmor" DestructionRewrite.UmbraArmor,
       Arm.optionalPayload "Heal" (CounterKind.codec Keyword.codec) DestructionRewrite.Heal (\x -> case x of DestructionRewrite.Heal y -> Just y; _ -> Nothing),
@@ -27,7 +29,7 @@ codec effectCodec =
 
 tagOf :: DestructionRewrite.DestructionRewrite effect -> String
 tagOf x = case x of
-  DestructionRewrite.Regenerate -> "Regenerate"
+  DestructionRewrite.Regenerate {} -> "Regenerate"
   DestructionRewrite.RemoveShieldCounter -> "RemoveShieldCounter"
   DestructionRewrite.UmbraArmor -> "UmbraArmor"
   DestructionRewrite.Heal {} -> "Heal"

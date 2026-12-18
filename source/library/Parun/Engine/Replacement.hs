@@ -754,7 +754,7 @@ resolutionUnit gs controller oid unit = ManaFilter.retype (foldMap (\(r, _, _) -
 --     it has damage marked on it equal to its toughness".
 admits :: Regenerability.Regenerability -> DestructionCause.DestructionCause -> DestructionRewrite.DestructionRewrite effect -> Bool
 admits regenerability cause rewrite = case rewrite of
-  DestructionRewrite.Regenerate -> regenerability == Regenerability.Regenerable
+  DestructionRewrite.Regenerate _ -> regenerability == Regenerability.Regenerable
   DestructionRewrite.RemoveShieldCounter -> cause == DestructionCause.ByEffect
   -- CR 702.89a states neither restriction: "if enchanted permanent would be
   -- destroyed" reaches CR 704.5g's lethal damage and a spell's destroy alike,
@@ -783,7 +783,7 @@ admits regenerability cause rewrite = case rewrite of
 -- itself and the third names its attachment.
 scopes :: GameState.GameState -> DestructionRewrite.DestructionRewrite effect -> ObjectId.ObjectId -> ObjectId.ObjectId -> Bool
 scopes gs rewrite src oid = case rewrite of
-  DestructionRewrite.Regenerate -> src == oid
+  DestructionRewrite.Regenerate _ -> src == oid
   DestructionRewrite.RemoveShieldCounter -> src == oid
   -- CR 702.89a's "enchanted permanent": what the AURA is attached to, read off
   -- Object.attachedTo. A row whose source is attached to a player (CR 303.4b's
@@ -2749,11 +2749,13 @@ readsApplier re = case re of
   ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ optional) -> optional || computedAmount rewrite
   -- CR 701.19a acts on the creature being destroyed and names no player; an
   -- instead-effect, umbra armor's destruction of its Aura among them, runs as
-  -- the row's controller (CR 109.5), GameLossR's answer.
+  -- the row's controller (CR 109.5), GameLossR's answer, and so does a
+  -- regeneration's rider (Debt of Loyalty's "you gain control"), proved by
+  -- debt-of-loyalty-two-casters-shields-ask-which-applies.
   ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ rewrite) -> case rewrite of
     DestructionRewrite.RunEffects _ -> True
     DestructionRewrite.UmbraArmor -> True
-    DestructionRewrite.Regenerate -> False
+    DestructionRewrite.Regenerate rider -> not (Seq.null rider)
     DestructionRewrite.RemoveShieldCounter -> False
     DestructionRewrite.Heal _ -> False
   -- The scaling is the effect's, and it rewrites the count on the object the
@@ -3113,10 +3115,14 @@ readsSource effect = case effect of
   -- different boards and its controller is asked which applies (CR 616.1). The
   -- scenarios hyena-umbra-and-lion-umbra-ask-which-aura-is-destroyed and
   -- two-emergences-ask-which-aura-is-sacrificed prove both.
+  --
+  -- Unprinted: a regeneration rider naming the row's own source would need True
+  -- here; Parun.EffectLintSpec's destructionAsksOffends keeps it out of card
+  -- data. Debt of Loyalty's names its target.
   ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ rewrite) -> case rewrite of
     DestructionRewrite.UmbraArmor -> True
     DestructionRewrite.RunEffects _ -> True
-    DestructionRewrite.Regenerate -> False
+    DestructionRewrite.Regenerate _ -> False
     DestructionRewrite.RemoveShieldCounter -> False
     DestructionRewrite.Heal _ -> False
   ReplacementEffect.CounterR r -> computedScaling (CounterR.scaling r)

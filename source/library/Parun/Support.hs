@@ -1686,7 +1686,7 @@ addRegenShield oid gs =
   let (ts, gs1) = Game.freshTimestamp gs
       active =
         ActiveReplacement.MkActiveReplacement
-          { ActiveReplacement.effect = ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing DestructionRewrite.Regenerate),
+          { ActiveReplacement.effect = ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing (DestructionRewrite.Regenerate Seq.Empty)),
             ActiveReplacement.source = oid,
             -- CR 109.5: the shield's "you" is whoever controls the permanent it
             -- is on. Nothing reads it -- this DestructionR carries no pattern --

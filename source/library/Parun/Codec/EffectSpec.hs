@@ -1132,7 +1132,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               Replace.uses = Uses.Once,
               Replace.origin = ReplacementOrigin.Other,
               Replace.condition = Nothing,
-              Replace.effect = ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing DestructionRewrite.Regenerate)
+              Replace.effect = ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing (DestructionRewrite.Regenerate Seq.Empty))
             }
       )
       " {\"type\":\"Replace\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"uses\":\"Once\",\"origin\":\"Other\",\"effect\":{\"type\":\"DestructionR\",\"value\":{\"rewrite\":{\"type\":\"Regenerate\"}}}}} "

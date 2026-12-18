@@ -2822,7 +2822,7 @@ apply settle batch applied batchPrevented candidate event =
     -- removes the damage and destroys the Aura; a heal removes the damage; and
     -- an instead-effect runs what the card prints.
     (ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ rewrite), ProposedEvent.WouldBeDestroyed oid _ _) -> case rewrite of
-      DestructionRewrite.Regenerate -> do
+      DestructionRewrite.Regenerate rider -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         -- Rule 701.19a's three instructions in the order it prints them: remove
         -- all marked damage, tap it, then remove it from combat. Rule 701.19b's
@@ -2852,6 +2852,14 @@ apply settle batch applied batchPrevented candidate event =
                     }
               )
           )
+        -- CR 614.6 / 603.1: the rider is part of the modified event, not a
+        -- trigger (it has no "when"), so it runs only when this shield is the
+        -- one applied (Debt of Loyalty's rulings of 2008-04-01), queued as
+        -- RunEffects' below and after the tap, so the new controller gets the
+        -- creature tapped. Proved by
+        -- debt-of-loyalty-regenerates-an-opponents-creature-and-takes-it-tapped-for-good
+        -- and debt-of-loyalty-waits-while-another-shield-is-used-then-takes-the-creature.
+        Monad.unless (Seq.null rider) (Entry.queueInstead PendingOrigin.Ordinary applied candidate oid rider)
         pure Nothing
       -- CR 122.1c: "instead remove a shield counter from it". The destruction does
       -- not happen, and NONE of regeneration's own work above does either --

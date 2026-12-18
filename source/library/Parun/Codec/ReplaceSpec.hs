@@ -2,6 +2,7 @@
 
 module Parun.Codec.ReplaceSpec where
 
+import qualified Data.Sequence as Seq
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.Effect as Effect
@@ -37,7 +38,7 @@ spec s = Spec.describe s "Parun.Codec.Replace" $ do
             Replace.uses = Uses.Once,
             Replace.origin = ReplacementOrigin.Other,
             Replace.condition = Nothing,
-            Replace.effect = ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing DestructionRewrite.Regenerate)
+            Replace.effect = ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing (DestructionRewrite.Regenerate Seq.Empty))
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"uses\":\"Once\",\"origin\":\"Other\",\"effect\":{\"type\":\"DestructionR\",\"value\":{\"rewrite\":{\"type\":\"Regenerate\"}}}} "
@@ -52,7 +53,7 @@ spec s = Spec.describe s "Parun.Codec.Replace" $ do
             Replace.uses = Uses.Once,
             Replace.origin = ReplacementOrigin.SelfReplacement,
             Replace.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.Literal 3) Comparison.AtLeast (Quantity.Literal 3))),
-            Replace.effect = ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing DestructionRewrite.Regenerate)
+            Replace.effect = ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing (DestructionRewrite.Regenerate Seq.Empty))
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"uses\":\"Once\",\"origin\":\"SelfReplacement\",\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":3},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":3}}},\"effect\":{\"type\":\"DestructionR\",\"value\":{\"rewrite\":{\"type\":\"Regenerate\"}}}} "

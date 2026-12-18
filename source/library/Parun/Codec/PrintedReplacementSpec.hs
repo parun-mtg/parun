@@ -2,6 +2,7 @@
 
 module Parun.Codec.PrintedReplacementSpec where
 
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -38,7 +39,7 @@ spec s = Spec.describe s "Parun.Codec.PrintedReplacement" $ do
       codec
       ( PrintedReplacement.MkPrintedReplacement
           { PrintedReplacement.condition = Nothing,
-            PrintedReplacement.effect = ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing DestructionRewrite.Regenerate),
+            PrintedReplacement.effect = ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing (DestructionRewrite.Regenerate Seq.Empty)),
             PrintedReplacement.functionsFrom = Set.empty,
             PrintedReplacement.name = Nothing
           }
@@ -60,7 +61,7 @@ spec s = Spec.describe s "Parun.Codec.PrintedReplacement" $ do
                         (Quantity.Literal 1)
                     )
                 ),
-            PrintedReplacement.effect = ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing DestructionRewrite.Regenerate),
+            PrintedReplacement.effect = ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing (DestructionRewrite.Regenerate Seq.Empty)),
             PrintedReplacement.functionsFrom = Set.empty,
             PrintedReplacement.name = Nothing
           }
@@ -76,7 +77,7 @@ spec s = Spec.describe s "Parun.Codec.PrintedReplacement" $ do
       codec
       ( PrintedReplacement.MkPrintedReplacement
           { PrintedReplacement.condition = Nothing,
-            PrintedReplacement.effect = ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing DestructionRewrite.Regenerate),
+            PrintedReplacement.effect = ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing (DestructionRewrite.Regenerate Seq.Empty)),
             PrintedReplacement.functionsFrom = Set.empty,
             PrintedReplacement.name = Just (AbilityName.MkAbilityName (Text.pack "shield"))
           }
@@ -91,7 +92,7 @@ spec s = Spec.describe s "Parun.Codec.PrintedReplacement" $ do
       codec
       ( PrintedReplacement.MkPrintedReplacement
           { PrintedReplacement.condition = Nothing,
-            PrintedReplacement.effect = ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing DestructionRewrite.Regenerate),
+            PrintedReplacement.effect = ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing (DestructionRewrite.Regenerate Seq.Empty)),
             PrintedReplacement.functionsFrom = Set.fromList [Zone.Graveyard, Zone.Stack],
             PrintedReplacement.name = Nothing
           }

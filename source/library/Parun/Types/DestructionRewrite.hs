@@ -14,8 +14,10 @@ import qualified Parun.Types.Keyword as Keyword
 data DestructionRewrite effect
   = -- | CR 701.19a / 701.19b: regeneration, both forms -- the two spell out the
     -- same three instructions, and what parts them is whether the row is a
-    -- resolution's Uses.Once shield or a permanent's static ability.
-    Regenerate
+    -- resolution's Uses.Once shield or a permanent's static ability. The
+    -- effects run as part of the modified event, after it (CR 614.6; Debt of
+    -- Loyalty's "you gain control of that creature if it regenerates this way").
+    Regenerate (Seq.Seq effect)
   | -- | CR 122.1c: "if this permanent would be destroyed as the result of an
     -- effect, instead remove a shield counter from it". Engine-minted from the
     -- counters (Parun.Engine.Projection.shieldOf), never authored -- the card that

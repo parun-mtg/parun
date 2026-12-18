@@ -207,7 +207,7 @@ spec s =
           Common.assertCodec
             s
             codec
-            (ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing DestructionRewrite.Regenerate))
+            (ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing (DestructionRewrite.Regenerate Seq.Empty)))
             " {\"type\":\"DestructionR\",\"value\":{\"rewrite\":{\"type\":\"Regenerate\"}}} "
         -- CR 122.1d -- engine-minted, so this is the only place its wire form is
         -- pinned whole. Bewitching Leechcraft's printed row is in

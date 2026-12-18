@@ -5905,7 +5905,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                                 )
                             )
                         )
-                        (ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing DestructionRewrite.Regenerate))
+                        (ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing (DestructionRewrite.Regenerate Seq.Empty)))
                         Set.empty
                         Nothing
                     ]

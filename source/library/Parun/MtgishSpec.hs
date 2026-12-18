@@ -13,6 +13,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -237,7 +238,7 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
           Effect.Replace r <- activatedEffects (translated drudgeSkeletons)
           Monad.guard (Replace.duration r == Duration.UntilEndOfTurn)
           Monad.guard (Replace.uses r == Uses.Once)
-          ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching DestructionRewrite.Regenerate) <- [Replace.effect r]
+          ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching (DestructionRewrite.Regenerate Seq.Empty)) <- [Replace.effect r]
           pure matching
       )
 
@@ -256,7 +257,7 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
             ( ForEach.ref l,
               do
                 Effect.Replace r <- Foldable.toList (ForEach.body l)
-                ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching DestructionRewrite.Regenerate) <- [Replace.effect r]
+                ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching (DestructionRewrite.Regenerate Seq.Empty)) <- [Replace.effect r]
                 pure matching
             )
       )

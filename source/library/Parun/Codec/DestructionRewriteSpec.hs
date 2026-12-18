@@ -25,8 +25,15 @@ spec s = Spec.describe s "Parun.Codec.DestructionRewrite" $ do
     Common.assertCodec
       s
       (DestructionRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      DestructionRewrite.Regenerate
+      (DestructionRewrite.Regenerate Seq.Empty)
       " {\"type\":\"Regenerate\"} "
+  -- Debt of Loyalty's rider.
+  Spec.it s "Regenerate with a rider" $
+    Common.assertCodec
+      s
+      (DestructionRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
+      (DestructionRewrite.Regenerate (Seq.fromList [Effect.Type.Sacrifice (SacrificeEffect.MkSacrificeEffect (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) Sacrificer.EffectController Nothing Nothing)]))
+      " {\"type\":\"Regenerate\",\"value\":[{\"type\":\"Sacrifice\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"self\"}}}]} "
   -- CR 122.1c's replacement half. Minted from a permanent's shield counters and
   -- never authored on a card, so this codec is the only place its wire form is
   -- pinned.

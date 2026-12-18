@@ -1441,7 +1441,7 @@ effects context n =
         -- rather than re-reading the reference.
         "RegeneratePermanent" -> do
           ref <- Node.argument n >>= permanent context
-          let shield matching = Effect.Replace Replace.MkReplace {Replace.duration = Duration.UntilEndOfTurn, Replace.uses = Uses.Once, Replace.origin = ReplacementOrigin.Other, Replace.condition = Nothing, Replace.effect = ReplacementEffect.DestructionR DestructionR.MkDestructionR {DestructionR.matching = matching, DestructionR.rewrite = DestructionRewrite.Regenerate}}
+          let shield matching = Effect.Replace Replace.MkReplace {Replace.duration = Duration.UntilEndOfTurn, Replace.uses = Uses.Once, Replace.origin = ReplacementOrigin.Other, Replace.condition = Nothing, Replace.effect = ReplacementEffect.DestructionR DestructionR.MkDestructionR {DestructionR.matching = matching, DestructionR.rewrite = DestructionRewrite.Regenerate Seq.Empty}}
               regenerated = SlotName.MkSlotName (Text.pack "regenerated")
           pure $ case ref of
             ObjectRef.InSlot s
