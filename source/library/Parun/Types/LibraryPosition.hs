@@ -8,8 +8,9 @@ module Parun.Types.LibraryPosition where
 -- pool's producer for the end that is not the default.
 --
 -- Its own type rather than a pair of Zone constructors: a Zone is a zone (CR
--- 400.1), and only a library has ends -- a `Zone.LibraryTop` would make every
--- exhaustive case over the zones answer a question about libraries twice.
+-- 400.1), and only the ordered piles have ends -- a `Zone.LibraryTop` would make
+-- every exhaustive case over the zones answer a question about libraries twice.
+-- Parun.Types.TopOfGraveyard's end reads the same two over CR 404.1's graveyard.
 --
 -- Two-valued, and STAYS two-valued: "the object's owner chooses which end"
 -- (Aetherspouts) is Parun.Types.LibraryPlacement's job, so that every consumer of

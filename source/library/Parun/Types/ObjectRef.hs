@@ -91,11 +91,12 @@ data ObjectRef
     -- to and INCLUDING the one whose match completes the payload's count, or
     -- its cap in cards if that comes first (Thought Dissector).
     TopOfLibraryUntil TopOfLibraryUntil.TopOfLibraryUntil
-  | -- | CR 404.1 / Soldevi Digger, Phyrexian Grimoire, Corpse Dance: the cards
-    -- on top of the graveyards the payload's PlayerRef names that match its
-    -- Filter, as many as its Quantity, newest named first -- the LAST members of
-    -- the pile, the opposite end from the library arms above
-    -- (Parun.Engine.Game.insertIntoZone appends a graveyard arrival). No prompt:
+  | -- | CR 404.1 / Soldevi Digger, Phyrexian Grimoire, Corpse Dance, Phyrexian
+    -- Furnace: the cards at one end of the graveyards the payload's PlayerRef
+    -- names that match its Filter, as many as its Quantity, newest named first --
+    -- the top being the LAST members of the pile, the opposite end from the
+    -- library arms above (Parun.Engine.Game.insertIntoZone appends a graveyard
+    -- arrival). No prompt:
     -- CR 404.2 leaves the order out of the players' hands, so a depth names
     -- exactly those cards.
     TopOfGraveyard TopOfGraveyard.TopOfGraveyard
