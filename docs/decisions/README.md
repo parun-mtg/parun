@@ -247,3 +247,4 @@ exist and on an entry the index misses.
 - [Whether spend-as-though reaches a spend-only-on-X restriction](whether-spend-as-though-reaches-a-spend-only-on-x-restriction.md)
 - [Whether convoke pays a spend-only-on-X restriction](whether-convoke-pays-a-spend-only-on-x-restriction.md)
 - [A target chosen at random is drawn past a targeting requirement](a-target-chosen-at-random-is-drawn-past-a-targeting-requirement.md)
+- [Ertai's Meddling returns a spell by copying it](ertais-meddling-returns-a-spell-by-copying-it.md)

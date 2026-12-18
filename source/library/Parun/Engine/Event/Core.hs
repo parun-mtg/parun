@@ -5127,6 +5127,11 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
               arriving = case (Object.source obj, dest) of
                 (Source.OfSpellCopy printingId, Zone.Battlefield) -> becomesToken printingId
                 (Source.OfCardCopy printingId, Zone.Battlefield) | fromZone == Zone.Stack -> becomesToken printingId
+                -- CR 400.7a: a copy effect that changed the permanent SPELL
+                -- keeps applying to the permanent it becomes, so a card put onto
+                -- the stack as a copy (Ertai's Meddling) keeps its stamp.
+                -- data/scenarios/ertais-meddling's face-down case proves it.
+                _ | resolvedOnto -> (Object.newIncarnation obj) {Object.bindings = foldMap (\pc -> Binding.setOwnCopy pc Map.empty) (Binding.copyOf (Object.bindings obj))}
                 _ -> Object.newIncarnation obj
               mkObj entrySeed ts =
                 arriving
