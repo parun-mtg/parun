@@ -94,8 +94,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 613.1d / 700.4: Lurking Jackals becomes a 3/2 Jackal creature when an opponent has 10 or less life, if it is an enchantment",
-  "note": "Bob starts at 11, so the empty-stack pass leaves main for combat with the Jackals still an enchantment; Lightning Bolt then takes him to 8 and the state trigger fires.",
+  "description": "CR 613.1d / 700.4 / 205.1a: Lurking Jackals becomes a 3/2 Jackal creature, no longer an enchantment, when an opponent has 10 or less life, if it is an enchantment",
+  "note": "Bob starts at 11, so the empty-stack pass leaves main for combat with the Jackals still an enchantment; Lightning Bolt then takes him to 8 and the state trigger fires. Per the card's ruling it is then no longer an enchantment.",
   "timeline": [
     {
       "check": {
@@ -173,8 +173,20 @@
         "Types": {
           "object": "$jk",
           "types": [
-            "Creature",
-            "Enchantment"
+            "Creature"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$jk",
+          "subtypes": [
+            "Jackal"
           ]
         }
       },
