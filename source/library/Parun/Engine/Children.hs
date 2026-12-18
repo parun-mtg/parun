@@ -536,6 +536,7 @@ import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.TokenPattern as TokenPattern
 import qualified Parun.Types.TokenPlus as TokenPlus
 import qualified Parun.Types.TokenR as TokenR
+import qualified Parun.Types.TopOfGraveyard as TopOfGraveyard
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 import qualified Parun.Types.TotalCap as TotalCap
@@ -3699,7 +3700,7 @@ objectRefChildren c ref = case ref of
   ObjectRef.Players (PlayersWho.MkPlayersWho players who whose) -> fmap ObjectRef.Players (PlayersWho.MkPlayersWho <$> refPlayer c players <*> traverse (refFilter c) who <*> traverse (refCondition c) whose)
   ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary seat count deck end) -> fmap ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary <$> refPlayer c seat <*> refQuantity c count <*> pure deck <*> pure end)
   ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil seat filter_ weight count cap deck) -> fmap ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil <$> refPlayer c seat <*> refFilter c filter_ <*> refQuantity c weight <*> refQuantity c count <*> traverse (refQuantity c) cap <*> pure deck)
-  ObjectRef.TopOfGraveyard seat -> ObjectRef.TopOfGraveyard <$> refPlayer c seat
+  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard seat count) -> fmap ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard <$> refPlayer c seat <*> refQuantity c count)
   ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser players filter_ count total differentIn) ->
     fmap ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard <$> refChooser c chooser <*> refZones c players <*> refFilter c filter_ <*> howManyChildren (refQuantity c) count <*> traverse (\(TotalCap.MkTotalCap weight most) -> TotalCap.MkTotalCap <$> refQuantity c weight <*> refQuantity c most) total <*> pure differentIn)
   ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand seat filter_ count onePer) -> fmap ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand <$> refPlayer c seat <*> refFilter c filter_ <*> howManyChildren (refQuantity c) count <*> traverse (onePerChildren c) onePer)

@@ -50,6 +50,7 @@ import qualified Parun.Types.Reach as Reach
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.TopOfGraveyard as TopOfGraveyard
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 import qualified Parun.Types.TotalCap as TotalCap
@@ -207,19 +208,18 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
       ObjectRef.codec
       (ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) (Quantity.Literal 1) (Quantity.Literal 1) Nothing Nothing))
       " {\"type\":\"TopOfLibraryUntil\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"filter\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}},\"count\":{\"type\":\"Literal\",\"value\":1}}} "
-  -- The graveyard twin, and the pair that keeps the two ends apart on the wire:
-  -- this one is a bare PlayerRef where TopOfLibrary above is a record, so a card
-  -- cannot write a depth against a pile that has no positions but its top.
+  -- The graveyard twin: TopOfLibrary's player and depth, neither library-only key.
+  -- Phyrexian Grimoire's "the top two cards of your graveyard".
   Spec.it s "TopOfGraveyard" $
     Common.assertCodec
       s
       ObjectRef.codec
-      (ObjectRef.TopOfGraveyard (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "player"))))
-      " {\"type\":\"TopOfGraveyard\",\"value\":{\"type\":\"InSlot\",\"value\":\"player\"}} "
-  Spec.it s "TopOfGraveyard rejects a depth" $
+      (ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "player"))) (Quantity.Literal 2)))
+      " {\"type\":\"TopOfGraveyard\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"player\"},\"count\":{\"type\":\"Literal\",\"value\":2}}} "
+  Spec.it s "TopOfGraveyard rejects a bare player reference with no depth" $
     Spec.assertBool
       s
-      (Either.isLeft (Common.parse (Text.pack " {\"type\":\"TopOfGraveyard\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":{\"type\":\"You\"}},\"count\":{\"type\":\"Literal\",\"value\":1}}} ") >>= Codec.decode ObjectRef.codec))
+      (Either.isLeft (Common.parse (Text.pack " {\"type\":\"TopOfGraveyard\",\"value\":{\"type\":\"InSlot\",\"value\":\"player\"}} ") >>= Codec.decode ObjectRef.codec))
       "expected a decode failure"
   Spec.it s "TopOfLibrary rejects a bare player reference with no depth" $
     Spec.assertBool
@@ -513,7 +513,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
                 Codec.encode ObjectRef.codec (ObjectRef.Players PlayersWho.MkPlayersWho {PlayersWho.players = PlayerRef.Relative PlayerRelation.You, PlayersWho.who = Nothing, PlayersWho.whose = Nothing}),
                 Codec.encode ObjectRef.codec (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 3) Nothing LibraryPosition.Top)),
                 Codec.encode ObjectRef.codec (ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) (Quantity.Literal 1) (Quantity.Literal 1) Nothing Nothing)),
-                Codec.encode ObjectRef.codec (ObjectRef.TopOfGraveyard (PlayerRef.Relative PlayerRelation.You)),
+                Codec.encode ObjectRef.codec (ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 2))),
                 Codec.encode ObjectRef.codec (ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard Chooser.TheController (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer)) (Filter.HasCardType CardType.Creature) HowMany.one Nothing Set.empty)),
                 Codec.encode ObjectRef.codec (ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand (PlayerRef.Relative PlayerRelation.You) (Filter.HasCardType CardType.Creature) HowMany.one Nothing)),
                 Codec.encode ObjectRef.codec (ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong (SlotName.MkSlotName (Text.pack "revealed")) (Filter.HasCardType CardType.Creature) HowMany.one Nothing Nothing Set.empty (PlayerRef.Relative PlayerRelation.You) Nothing False CardSelection.ByChoice False)),
