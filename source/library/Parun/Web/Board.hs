@@ -337,6 +337,8 @@ seatHead naming marks board own s =
               (Element.attr "title" (Text.pack tip) : extra)
               ([Element.el "span" ["k"] [] k] <> (Monad.guard (not (null v)) *> [Element.string v]))
           chip cls = chipWith [] cls . pure . Element.string
+          -- A chip whose key is an icon before its word.
+          iconChip cls glyph word = chipWith [] cls [Icon.icon [] glyph, Element.string (" " <> word)]
           -- A hidden zone's chip, which names its traffic (Card.traffic).
           zoneChip z = chipWith (Card.traffic board pid z) "zone" . zoneLabel z
           counterWord = Text.unpack . Oracle.Cost.playerCounterWord
@@ -379,7 +381,7 @@ seatHead naming marks board own s =
           -- counters (CR 122.1).
           designations =
             ( if SeatView.archenemy s
-                then [Element.el "span" ["count", "archenemy"] [Element.attr "title" (Text.pack "An archenemy, who sets a scheme in motion on each of their turns (CR 904.2a, 904.9)")] [Element.el "span" ["k"] [] [Icon.icon [] Icon.MkArchenemy, Element.string " Archenemy"]]]
+                then [iconChip "archenemy" Icon.MkArchenemy "Archenemy" "" "An archenemy, who sets a scheme in motion on each of their turns (CR 904.2a, 904.9)"]
                 else do
                   Just team <- [SeatView.team s]
                   pure (chip "team" (Text.unpack (Wording.team team)) "" ("On " <> Text.unpack (Wording.team team) <> " (CR 808.1)"))
@@ -388,30 +390,30 @@ seatHead naming marks board own s =
                      (crown, holder) <- Map.toList (PlayerView.crowns board)
                      Monad.guard (holder == pid)
                      pure $ case crown of
-                       Crown.Monarch -> Element.el "span" ["count", "monarch"] [Element.attr "title" (Text.pack "The monarch draws a card at the beginning of their end step (CR 726)")] [Element.el "span" ["k"] [] [Icon.icon [] Icon.MkCrown, Element.string " Monarch"]]
-                       Crown.HeadChef -> chip "head-chef" "Head chef" "" "The head chef creates a Food token at the beginning of their end step (like the monarch, CR 726)"
+                       Crown.Monarch -> iconChip "monarch" Icon.MkCrown "Monarch" "" "The monarch draws a card at the beginning of their end step (CR 726)"
+                       Crown.HeadChef -> iconChip "head-chef" Icon.MkHeadChef "Head chef" "" "The head chef creates a Food token at the beginning of their end step (like the monarch, CR 726)"
                  )
               <> ( do
                      Monad.guard (PlayerView.initiative board == Just pid)
-                     [chip "initiative" "Initiative" "" "Has the initiative: ventures into Undercity on taking it and at their upkeep (CR 727)"]
+                     [iconChip "initiative" Icon.MkInitiative "Initiative" "" "Has the initiative: ventures into Undercity on taking it and at their upkeep (CR 727)"]
                  )
               <> ( do
                      Monad.guard (SeatView.ringTemptations s > 0)
-                     [chip "ring" "The Ring" (show (SeatView.ringTemptations s)) "Times the Ring has tempted this player (CR 701.54)"]
+                     [iconChip "ring" Icon.MkRing "The Ring" (show (SeatView.ringTemptations s)) "Times the Ring has tempted this player (CR 701.54)"]
                  )
               <> ( do
                      Just n <- [SeatView.speed s]
-                     pure (chip "speed" "Speed" (show n) "Speed (CR 702.179)")
+                     pure (iconChip "speed" Icon.MkSpeed "Speed" (show n) "Speed (CR 702.179)")
                  )
               <> fmap (\d -> chip "blessing" (designationName d) "" (designationTip d)) (Set.toList (SeatView.designations s))
               <> ( do
                      Monad.guard (SeatView.completedDungeons s > 0)
-                     [chip "dungeons" "Dungeons" (show (SeatView.completedDungeons s)) "Dungeons completed (CR 309.7)"]
+                     [iconChip "dungeons" Icon.MkDungeon "Dungeons" (show (SeatView.completedDungeons s)) "Dungeons completed (CR 309.7)"]
                  )
               <> fmap (\(kind, n) -> counterChip kind (capitalized (counterWord kind)) (show n) (counterWord kind <> " counters")) (filter (\(_, n) -> n > 0) (Map.toList (SeatView.counters s)))
           -- Poison counters (CR 122.1f) by a droplet, as the monarch by a crown.
           counterChip kind word = case kind of
-            PlayerCounterKind.Poison -> chipWith [] "poison" [Icon.icon [] Icon.MkPoison, Element.string (" " <> word)]
+            PlayerCounterKind.Poison -> iconChip "poison" Icon.MkPoison word
             _ -> chip "player-counter" word
           -- CR 102.1 / 117.1: whose turn it is and who holds priority, each
           -- by its icon, its words said to assistive technology.
