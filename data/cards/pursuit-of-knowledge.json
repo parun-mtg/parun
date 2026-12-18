@@ -94,10 +94,8 @@
                           "value": 1
                         },
                         "ref": {
-                          "type": "EachMatching",
-                          "value": {
-                            "type": "IsSource"
-                          }
+                          "type": "InSlot",
+                          "value": "self"
                         }
                       }
                     }

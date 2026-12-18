@@ -3429,13 +3429,14 @@ apply settle batch applied batchPrevented candidate event =
       -- (Step.spentWith), so Blood Scrivener's own two draws are not offered
       -- to it; data/scenarios/blood-scrivener-* prove it.
       --
-      -- Not implemented: the slot `self` is not bound to the replacing source in
-      -- these effects (#13359).
+      -- The replacing source under Binding.triggerSource, Pursuit of Knowledge's
+      -- "this enchantment"; data/scenarios/pursuit-of-knowledge-* prove it.
       DrawRewrite.RunEffects optional effects -> do
         gs <- State.get
         let causedFrom =
               maybe id (Map.insert Binding.causingSource . Set.singleton . Recipient.ToObject . Cause.source) replaced
                 . Map.insert Binding.triggerPlayer (Set.singleton (Recipient.ToPlayer pid))
+                . Map.insert Binding.triggerSource (Set.singleton (Recipient.ToObject (ReplacementCandidate.source candidate)))
         answer <-
           if optional
             then Game.choose (Prompt.ChooseSubstitute (Decide.deciderFor pid gs) pid (ReplacementCandidate.source candidate))
