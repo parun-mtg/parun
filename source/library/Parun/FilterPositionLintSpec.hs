@@ -4071,6 +4071,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Dragon Breath", 1), -- Firebreathing's wording
         ("Demonspine Whip", 1), -- Firebreathing's wording, on an Equipment's host
         ("Blessing", 1), -- Firebreathing's shape, its pump +1/+1
+        ("Flowstone Blade", 1), -- Firebreathing's shape, its pump +1/-1
         ("Regeneration", 1), -- a loop whose member its shield names
         ("Fortitude", 1), -- Regeneration's wording, its cost a Forest sacrifice
         ("Ring of Xathrid", 1), -- Regeneration's wording, through an Equipment
