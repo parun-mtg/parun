@@ -3065,6 +3065,9 @@ namedTokens =
       -- Goldmeadow Lookout's "a 1/1 white Kithkin Soldier creature token named
       -- Goldmeadow Harrier".
       CardName.MkCardName (Text.pack "Goldmeadow Harrier"),
+      -- Hornet Cannon's "a 1/1 colorless Insect artifact creature token with
+      -- flying and haste named Hornet".
+      CardName.MkCardName (Text.pack "Hornet"),
       -- Llanowar Mentor's "a 1/1 green Elf Druid creature token named Llanowar
       -- Elves".
       CardName.MkCardName (Text.pack "Llanowar Elves"),

@@ -3428,6 +3428,9 @@ apply settle batch applied batchPrevented candidate event =
       -- CR 614.5: the queued effects carry the rows spent on the draw
       -- (Step.spentWith), so Blood Scrivener's own two draws are not offered
       -- to it; data/scenarios/blood-scrivener-* prove it.
+      --
+      -- Not implemented: the slot `self` is not bound to the replacing source in
+      -- these effects (#13359).
       DrawRewrite.RunEffects optional effects -> do
         gs <- State.get
         let causedFrom =
