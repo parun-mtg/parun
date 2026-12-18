@@ -31,6 +31,7 @@ import qualified Parun.Engine.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.ActiveAttackRequirement as ActiveAttackRequirement
 import qualified Parun.Types.AttackRequirement as AttackRequirement
 import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.CandidateScope as CandidateScope
 import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.ObjectId as ObjectId
@@ -212,26 +213,29 @@ gathering candidates targets gs =
                 RequirementArity.EachSubject -> case AttackRequirement.ifAttacking requirement of
                   Nothing -> (announcements, [], creatures, [])
                   -- CR 508.1d's "attacks if some condition is met", the
-                  -- condition being that a creature `trigger` names attacks
-                  -- (War's Toll). One entry per controller of a named
-                  -- creature, triggered only by that controller's own: "all
-                  -- creatures that opponent controls" binds the subject to the
-                  -- trigger's controller, and CR 805.10b's combined attack
-                  -- does not merge the active team's players. Proved by the
-                  -- War's Toll shared-team-turns scenario.
-                  --
-                  -- Unprinted: a conditional whose trigger and subject cross
-                  -- controllers ("if a creature attacks, all creatures attack").
+                  -- condition being that a creature `trigger` names attacks.
+                  -- SameController is one entry per controller of a named
+                  -- creature, triggered only by that controller's own: War's
+                  -- Toll's "all creatures that opponent controls" binds the
+                  -- subject to the trigger's controller, and CR 805.10b's
+                  -- combined attack does not merge the active team's players.
+                  -- Proved by the War's Toll shared-team-turns scenario.
+                  -- EveryCandidate is one entry over the whole combined attack:
+                  -- Magnetic Web's subject names no player, so one teammate's
+                  -- magnetised attacker obliges the other's. Proved by the
+                  -- Magnetic Web shared-team-turns scenario.
                   Just trigger ->
                     let controllerOf creature = Projection.controllerOfGiven grants creature gs
                         triggering = filter (named source (rewrite trigger)) candidates
-                        entry side =
-                          let ofSide = filter ((== side) . controllerOf)
-                           in ( (,) <$> ofSide triggering <*> targets,
-                                ofSide creatures,
-                                filter ((== side) . controllerOf . fst) announcements
-                              )
-                     in ([], [], [], fmap entry (Set.toList (Set.fromList (fmap controllerOf creatures))))
+                        entry keep =
+                          ( (,) <$> filter keep triggering <*> targets,
+                            filter keep creatures,
+                            filter (keep . fst) announcements
+                          )
+                        entries = case AttackRequirement.ifAttackingAmong requirement of
+                          CandidateScope.SameController -> fmap (\side -> entry ((== side) . controllerOf)) (Set.toList (Set.fromList (fmap controllerOf creatures)))
+                          CandidateScope.EveryCandidate -> [entry (const True)]
+                     in ([], [], [], entries)
                 -- ONE group for the whole requirement, where the blocking twin
                 -- mints one per attacker its object axis names: this side's
                 -- object axis narrows WHOM to attack rather than naming a

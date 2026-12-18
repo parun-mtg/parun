@@ -599,7 +599,7 @@ combatRestrictions context attached enchants rs =
 -- condition or a count is not spelled out here.
 attackRequirement :: Target.Context -> Maybe Text.Text -> [TargetSlot.TargetSlot] -> AttackRequirement.AttackRequirement -> [Text.Text]
 attackRequirement context attached enchants r = case r of
-  AttackRequirement.MkAttackRequirement affected'@(Affected.Matching Filter.Type.IsSource) Nothing Nothing Nothing RequirementArity.EachSubject -> do
+  AttackRequirement.MkAttackRequirement affected'@(Affected.Matching Filter.Type.IsSource) Nothing Nothing Nothing _ RequirementArity.EachSubject -> do
     subject <- ruled context attached enchants affected'
     [Prose.sentence (Target.wording subject <> Text.pack " attacks each combat if able")]
   _ -> []

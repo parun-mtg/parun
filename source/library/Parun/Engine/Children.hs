@@ -3836,11 +3836,11 @@ rulePermissionChildren :: (Applicative f) => RuleChildren f -> RulePermission.Ru
 rulePermissionChildren c (RulePermission.MkRulePermission affected while waives against attackers) =
   RulePermission.MkRulePermission <$> ruleAffected c affected <*> traverse (ruleCondition c) while <*> pure waives <*> pure against <*> traverse (ruleFilter c) attackers
 
--- | An attack requirement's children (CR 508.1d). The defender it names and
--- its arity are left as they are.
+-- | An attack requirement's children (CR 508.1d). The defender it names, the
+-- trigger's scope and its arity are left as they are.
 attackRequirementChildren :: (Applicative f) => RuleChildren f -> AttackRequirement.AttackRequirement -> f AttackRequirement.AttackRequirement
-attackRequirementChildren c (AttackRequirement.MkAttackRequirement subject object_ while ifAttacking arity) =
-  AttackRequirement.MkAttackRequirement <$> ruleAffected c subject <*> pure object_ <*> traverse (ruleCondition c) while <*> traverse (ruleAffected c) ifAttacking <*> pure arity
+attackRequirementChildren c (AttackRequirement.MkAttackRequirement subject object_ while ifAttacking among arity) =
+  AttackRequirement.MkAttackRequirement <$> ruleAffected c subject <*> pure object_ <*> traverse (ruleCondition c) while <*> traverse (ruleAffected c) ifAttacking <*> pure among <*> pure arity
 
 -- | A block permission's children.
 blockPermissionChildren :: (Applicative f) => RuleChildren f -> BlockPermission.BlockPermission -> f BlockPermission.BlockPermission

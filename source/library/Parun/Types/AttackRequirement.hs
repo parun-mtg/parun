@@ -3,6 +3,7 @@
 module Parun.Types.AttackRequirement where
 
 import qualified Parun.Types.Affected as Affected
+import qualified Parun.Types.CandidateScope as CandidateScope
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.RequiredDefender as RequiredDefender
 import qualified Parun.Types.RequirementArity as RequirementArity
@@ -66,6 +67,15 @@ data AttackRequirement = MkAttackRequirement
     -- Unprinted: a value beside an `object` or beside RequirementArity.AnySubject,
     -- refused by Parun.Codec.AttackRequirement.
     ifAttacking :: Maybe Affected.Affected,
+    -- | Which of `ifAttacking`'s creatures oblige a subject creature by
+    -- attacking: SameController for War's Toll's "all creatures that opponent
+    -- controls", EveryCandidate for Magnetic Web's unbound "all creatures with
+    -- magnet counters on them". The two differ only in CR 805.10b's combined
+    -- attack.
+    --
+    -- Unprinted: EveryCandidate without `ifAttacking`, refused by
+    -- Parun.Codec.AttackRequirement.
+    ifAttackingAmong :: CandidateScope.CandidateScope,
     -- | CR 508.1d counted: whether the sentence states one requirement per
     -- creature the subject names (Curse of the Nightly Hunt) or ONE over them
     -- all, obeyed by any single one of them (Seeker of Slaanesh's "each
