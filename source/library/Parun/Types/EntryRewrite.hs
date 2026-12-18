@@ -15,11 +15,11 @@ import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.OrTapped as OrTapped
+import qualified Parun.Types.PayToEnter as PayToEnter
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
-import qualified Parun.Types.SacrificeToEnter as SacrificeToEnter
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.WithCounters as WithCounters
 
@@ -38,10 +38,10 @@ import qualified Parun.Types.WithCounters as WithCounters
 -- the ABILITY for Parun.Types.CopyException's GainAbility, which AsCopy carries.
 --
 -- SacrificeAnyNumber, ExileFromGraveyard, OrTapped's life price, PayAnyLife and
--- SacrificeToEnter are the constructors whose choice SPENDS something. Each is paid inside the
+-- PayToEnter are the constructors whose choice SPENDS something. Each is paid inside the
 -- entry loop that made it, so the next member of a batch cannot choose what an
 -- earlier one already spent (CR 614.13a). The first four cannot be left owing
--- what they cannot pay; SacrificeToEnter's fixed count can, so its arm carries
+-- what they cannot pay; PayToEnter's fixed sacrifice can, so its arm carries
 -- CR 614.12b's forward check -- Parun.Engine.Event.Core states it. CR 614.13a is a
 -- separate exclusion and does NOT fall out with it --
 -- Parun.Engine.Replacement.graveyardCandidates writes it.
@@ -119,9 +119,9 @@ data EntryRewrite ability effect
     -- from the projection by Parun.Engine.Keyword.mintedReplacementsFor rather
     -- than written by a card.
     SacrificeAnyNumber SacrificeAnyNumber.SacrificeAnyNumber
-  | -- | CR 614.1a / 614.12 / Heart of Yavimaya: sacrifice a fixed count of
-    -- permanents or be put into its owner's graveyard instead of entering.
-    SacrificeToEnter SacrificeToEnter.SacrificeToEnter
+  | -- | CR 614.1a / 614.12 / Heart of Yavimaya, Mox Diamond: sacrifice permanents
+    -- or discard cards, a fixed count, or be put into its owner's graveyard instead of entering.
+    PayToEnter PayToEnter.PayToEnter
   | -- | CR 614.1c / 614.13 / Living Lore, Sutured Ghoul, Dermotaxi: exile cards
     -- out of a graveyard as this enters, linked to it by CR 614.14.
     ExileFromGraveyard ExileFromGraveyard.ExileFromGraveyard

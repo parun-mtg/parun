@@ -48,8 +48,9 @@
                 "type": "IsSource"
               },
               "rewrite": {
-                "type": "SacrificeToEnter",
+                "type": "PayToEnter",
                 "value": {
+                  "by": "Sacrificing",
                   "count": 2,
                   "filter": {
                     "type": "And",

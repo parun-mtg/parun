@@ -3528,7 +3528,7 @@ playLandAs settle offered asCopy pid oid mName = do
   -- CR 110.2 / 305.1: the permanent enters under the player who PLAYED it, which
   -- is not the card's owner once a permission opens somebody else's hand (Sen
   -- Triplets); see #2169.
-  -- CR 614.1a: a land an EntryRewrite.SacrificeToEnter turns into the graveyard
+  -- CR 614.1a: a land an EntryRewrite.PayToEnter turns into the graveyard
   -- was still played, so it spends the permission as a land that arrived does.
   State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.refusedEntries = Just Set.empty}})
   -- CR 400.11: a stand-in for a card outside the game left no zone, so its
@@ -3545,7 +3545,7 @@ playLandAs settle offered asCopy pid oid mName = do
       then State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = Map.delete Binding.copySource (Object.bindings o)}) oid (GameState.objects g)})
       else State.modify' (\g -> foldr (carryCopyIntoSpell before oid) g moved)
   -- CR 614.3: the row watched this one entry, so one the entry left unapplied
-  -- (a CR 614.6 redirect, SacrificeToEnter's CR 614.1a graveyard) goes with it.
+  -- (a CR 614.6 redirect, PayToEnter's CR 614.1a graveyard) goes with it.
   Monad.forM_ entryRow $ \ts ->
     State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.replacements = filter ((/= ts) . ActiveReplacement.timestamp) (StoredEffects.replacements (GameState.stored g))}})
   refused <- State.gets (maybe False (Set.member oid) . Scratch.refusedEntries . GameState.scratch)

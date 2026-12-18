@@ -304,14 +304,14 @@ placeDiverted oid zone position = do
     Record.recordMintedArrival zone oid
 
 -- CR 614.1a on the two roads that MINT onto the battlefield: an object whose
--- EntryRewrite.SacrificeToEnter went unpaid, or whose ExileFromGraveyard with
+-- EntryRewrite.PayToEnter went unpaid, or whose ExileFromGraveyard with
 -- `orGraveyard` could not exile its count, never entered, so it is removed --
 -- as is one that became an Aura with nothing to enchant, which CR 303.4g's last
 -- sentence says "isn't created".
 -- Not implemented: putting a refused token or conjured card into its owner's
 -- graveyard, which only a "put into a graveyard from anywhere" trigger could
 -- tell apart -- no card in data/cards/ creates or conjures a card carrying
--- either row (grep "SacrificeToEnter" and "orGraveyard", 2026-10-11), and Heart
+-- either row (grep "PayToEnter" and "orGraveyard", 2026-12-18), and Heart
 -- of Yavimaya copied by a token-copy effect would refute that. A minted
 -- Frankenstein's Monster cannot: CR 107.3m makes its X 0, and exiling zero cards
 -- never falls short.

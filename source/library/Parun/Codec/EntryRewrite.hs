@@ -14,11 +14,11 @@ import qualified Parun.Codec.ExileFromGraveyard as ExileFromGraveyard
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.OrTapped as OrTapped
+import qualified Parun.Codec.PayToEnter as PayToEnter
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Codec.SacrificeAnyNumber as SacrificeAnyNumber
-import qualified Parun.Codec.SacrificeToEnter as SacrificeToEnter
 import qualified Parun.Codec.WithCounters as WithCounters
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
@@ -76,7 +76,7 @@ codec abilityCodec effectCodec =
       -- Optional: the absent "value" key is the uncapped "any amount".
       Arm.optionalPayload "PayAnyLife" Quantity.codec EntryRewrite.PayAnyLife (\x -> case x of EntryRewrite.PayAnyLife y -> Just y; _ -> Nothing),
       Arm.payload "SacrificeAnyNumber" SacrificeAnyNumber.codec EntryRewrite.SacrificeAnyNumber (\x -> case x of EntryRewrite.SacrificeAnyNumber y -> Just y; _ -> Nothing),
-      Arm.payload "SacrificeToEnter" SacrificeToEnter.codec EntryRewrite.SacrificeToEnter (\x -> case x of EntryRewrite.SacrificeToEnter y -> Just y; _ -> Nothing),
+      Arm.payload "PayToEnter" PayToEnter.codec EntryRewrite.PayToEnter (\x -> case x of EntryRewrite.PayToEnter y -> Just y; _ -> Nothing),
       Arm.payload "ExileFromGraveyard" ExileFromGraveyard.codec EntryRewrite.ExileFromGraveyard (\x -> case x of EntryRewrite.ExileFromGraveyard y -> Just y; _ -> Nothing),
       Arm.payload "EntersAttachedTo" (Filter.codec Keyword.codec) EntryRewrite.EntersAttachedTo (\x -> case x of EntryRewrite.EntersAttachedTo y -> Just y; _ -> Nothing),
       Arm.payload "RunEffects" (Common.seq effectCodec) EntryRewrite.RunEffects (\x -> case x of EntryRewrite.RunEffects y -> Just y; _ -> Nothing),
@@ -121,7 +121,7 @@ tagOf x = case x of
   EntryRewrite.OrTapped {} -> "OrTapped"
   EntryRewrite.PayAnyLife {} -> "PayAnyLife"
   EntryRewrite.SacrificeAnyNumber {} -> "SacrificeAnyNumber"
-  EntryRewrite.SacrificeToEnter {} -> "SacrificeToEnter"
+  EntryRewrite.PayToEnter {} -> "PayToEnter"
   EntryRewrite.ExileFromGraveyard {} -> "ExileFromGraveyard"
   EntryRewrite.EntersAttachedTo {} -> "EntersAttachedTo"
   EntryRewrite.RunEffects {} -> "RunEffects"

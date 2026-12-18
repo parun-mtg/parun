@@ -186,6 +186,8 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PayOffer as PayOffer
+import qualified Parun.Types.PayToEnter as PayToEnter
+import qualified Parun.Types.PayToEnterBy as PayToEnterBy
 import qualified Parun.Types.PayerAnswer as PayerAnswer
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.PendingEntryEffect as PendingEntryEffect
@@ -220,7 +222,6 @@ import qualified Parun.Types.RevealTiming as RevealTiming
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeCause as SacrificeCause
-import qualified Parun.Types.SacrificeToEnter as SacrificeToEnter
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Snapshots as Snapshots
@@ -1448,9 +1449,9 @@ apply settle batch applied batchPrevented candidate event =
       -- (EntryRewrite.ExileFromGraveyard) does as much as it can (CR 101.3) except
       -- where it carries `orGraveyard`, whose count is an X that CR 107.3m makes 0
       -- for every member of a batch (that arm says why).
-      -- EntryRewrite.SacrificeToEnter's fixed count can be starved, so THIS
+      -- EntryRewrite.PayToEnter's fixed sacrifice can be starved, so THIS
       -- answer is judged against the fixed costs of the members still to come
-      -- (Replacement.jointlyPayable, the SacrificeToEnter arm's check). Judged,
+      -- (Replacement.jointlyPayable, the PayToEnter arm's check). Judged,
       -- not narrowed: the legal answers are a family of subsets no one candidate
       -- list describes, so an illegal answer is asked again, and a repeated one
       -- degrades to the empty set -- always legal, since taking less never
@@ -1474,7 +1475,7 @@ apply settle batch applied batchPrevented candidate event =
             -- exclusion.
             let entering oid2 = oid2 == oid || Set.member oid2 batch
                 offered = filter (not . entering) (Replacement.sacrificeCandidates (Just controller) Map.empty controller (Just oid) criterion gs)
-                -- CR 614.12b: the members still to come, the SacrificeToEnter
+                -- CR 614.12b: the members still to come, the PayToEnter
                 -- arm's reading. An answer is legal when their costs stay
                 -- jointly payable, or were not payable to begin with -- then the
                 -- answer causes nothing.
@@ -1562,21 +1563,22 @@ apply settle batch applied batchPrevented candidate event =
             pure (Just event)
       -- CR 614.1a / 614.12: "if this land would enter, sacrifice a Forest
       -- instead. If you do, put this land onto the battlefield. If you don't, put
-      -- it into its owner's graveyard" (Heart of Yavimaya). Answering Nothing is
-      -- the "if you don't": runEntry's callers unmake the entry.
+      -- it into its owner's graveyard" (Heart of Yavimaya), or "you may discard a
+      -- land card instead" (Mox Diamond). Answering Nothing is the "if you
+      -- don't": runEntry's callers unmake the entry.
       --
-      -- MANDATORY and FIXED, which is what makes it the one entry cost CR
-      -- 614.12b's check has work to do for. Every other spending arm is optional
-      -- or "any number", so paying each inside the loop in turn loses no answer
-      -- the rule allows (the SacrificeAnyNumber arm's argument); this one can be
-      -- starved by an earlier member's choice. So the offer is narrowed to the
-      -- sets that leave every member still to come able to pay its own
-      -- (Replacement.jointlyPayable) -- the members already moved have paid, and
-      -- the ones not yet moved are read off Scratch.enteringPending. Where no
-      -- set does, the rule forbids every answer; it says nothing more, and the
-      -- whole offer stands. A token batch's siblings are materialized together
-      -- and not read: no token-making card in data/cards/ copies a card carrying
-      -- this row (see `unmake`).
+      -- The sacrifice is MANDATORY and FIXED, which is what makes it the one
+      -- entry cost CR 614.12b's check has work to do for. Every other spending
+      -- arm is optional or "any number", so paying each inside the loop in turn
+      -- loses no answer the rule allows (the SacrificeAnyNumber arm's argument);
+      -- this one can be starved by an earlier member's choice. So the offer is
+      -- narrowed to the sets that leave every member still to come able to pay
+      -- its own (Replacement.jointlyPayable) -- the members already moved have
+      -- paid, and the ones not yet moved are read off Scratch.enteringPending.
+      -- Where no set does, the rule forbids every answer; it says nothing more,
+      -- and the whole offer stands. A token batch's siblings are materialized
+      -- together and not read: no token-making card in data/cards/ copies a card
+      -- carrying this row (see `unmake`).
       --
       -- CR 118.3: too few candidates is no payment at all, not a partial one.
       -- CR 614.13a: the object entering and its siblings are not candidates, the
@@ -1585,38 +1587,65 @@ apply settle batch applied batchPrevented candidate event =
       -- Parun.ReplacementSpec's "Fixed entry costs across a batch (CR 614.12b)"
       -- proves the narrowing, over Heart of Yavimaya with Lake of the Dead and
       -- with Lotus Vale.
-      EntryRewrite.SacrificeToEnter (SacrificeToEnter.MkSacrificeToEnter n criterion) -> do
+      EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter n criterion by) -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
         case Projection.controllerOf oid gs of
           -- Unreachable, and defensive for the arms above's reason. Enters rather
           -- than guessing whose permanents "a Forest" means.
           Nothing -> pure (Just event)
-          Just controller -> do
-            let entering oid2 = oid2 == oid || Set.member oid2 batch || Map.member oid2 (Scratch.enteringSubjects (GameState.scratch gs))
-                own = filter (not . entering) (Replacement.sacrificeCandidates (Just controller) Map.empty controller (Just oid) criterion gs)
-                owed = fmap (fmap (filter (not . entering))) (Entry.pendingSacrifices controller gs)
-                sets = Replacement.subsetsOf n own
-                joint = filter (\chosen -> Replacement.jointlyPayable (Set.fromList chosen) owed) sets
-                allowed = if null joint then sets else joint
-            case allowed of
-              [] -> pure Nothing
-              forced : _ -> do
-                let offered = Set.toAscList (Set.fromList (concat allowed))
-                chosen <-
-                  -- Where the rules leave nothing to ask, don't prompt: one
-                  -- allowed set is the whole offer.
-                  if length allowed == 1
-                    then pure forced
-                    else do
-                      answer <- Game.choose (Prompt.ChooseSacrifices (Decide.deciderFor controller gs) controller oid offered n Seq.empty)
-                      -- FILTERED, NOT TRUSTED (#222): an answer outside the
-                      -- allowed sets would starve a later member or overpay.
-                      pure (Maybe.fromMaybe forced (List.find (\set -> Set.fromList set == answer) allowed))
-                -- CR 614.1a / 609.1: the row's own effect (candidateCause), the
-                -- SacrificeAnyNumber arm's reading.
-                Caused.causedBy (Caused.candidateCause candidate) (sacrificeAll settle (fmap ((,) controller) chosen))
-                pure (Just event)
+          Just controller -> case by of
+            PayToEnterBy.Sacrificing -> do
+              let entering oid2 = oid2 == oid || Set.member oid2 batch || Map.member oid2 (Scratch.enteringSubjects (GameState.scratch gs))
+                  own = filter (not . entering) (Replacement.sacrificeCandidates (Just controller) Map.empty controller (Just oid) criterion gs)
+                  owed = fmap (fmap (filter (not . entering))) (Entry.pendingSacrifices controller gs)
+                  sets = Replacement.subsetsOf n own
+                  joint = filter (\chosen -> Replacement.jointlyPayable (Set.fromList chosen) owed) sets
+                  allowed = if null joint then sets else joint
+              case allowed of
+                [] -> pure Nothing
+                forced : _ -> do
+                  let offered = Set.toAscList (Set.fromList (concat allowed))
+                  chosen <-
+                    -- Where the rules leave nothing to ask, don't prompt: one
+                    -- allowed set is the whole offer.
+                    if length allowed == 1
+                      then pure forced
+                      else do
+                        answer <- Game.choose (Prompt.ChooseSacrifices (Decide.deciderFor controller gs) controller oid offered n Seq.empty)
+                        -- FILTERED, NOT TRUSTED (#222): an answer outside the
+                        -- allowed sets would starve a later member or overpay.
+                        pure (Maybe.fromMaybe forced (List.find (\set -> Set.fromList set == answer) allowed))
+                  -- CR 614.1a / 609.1: the row's own effect (candidateCause), the
+                  -- SacrificeAnyNumber arm's reading.
+                  Caused.causedBy (Caused.candidateCause candidate) (sacrificeAll settle (fmap ((,) controller) chosen))
+                  pure (Just event)
+            -- "You may": declining is legal with a land card in hand, so a
+            -- candidate is always asked, and with none nothing is. The hand is
+            -- Replacement.revealableFromHand's, read at CR 614.12a's moment, and
+            -- CoEntering.Unrevealable is CR 614.13a's exclusion of a card entering
+            -- at the same time. Optional, so CR 614.12b's forward check has
+            -- nothing to guard (Replacement.entryCostOf).
+            --
+            -- CR 614.1 / 609.1: a replacement effect is an effect, so the discard
+            -- is DiscardCause.ByEffect, the row's own (candidateCause) -- not
+            -- Library of Leng's excluded cost (CR 118). CR 701.9c: a card
+            -- discarded but moved elsewhere was still discarded, so any arrival
+            -- pays. An answer short of the count is no "if you do".
+            --
+            -- The mox-diamond-* scenarios prove the discard, the decline and the
+            -- empty hand.
+            PayToEnterBy.MayDiscarding -> do
+              let offered = Replacement.revealableFromHand CoEntering.Unrevealable controller oid criterion gs
+              chosen <-
+                if Natural.length offered < n
+                  then pure []
+                  else Game.chooseUpTo (flip Set.member) (Just n) offered (Prompt.ChooseAnyNumber (Decide.deciderFor controller gs) controller oid AnyNumberOf.ToDiscard offered (Just n) Seq.empty)
+              if Natural.length chosen /= n
+                then pure Nothing
+                else do
+                  moved <- Caused.causedBy (Caused.candidateCause candidate) (Monad.mapM (discardReturning settle DiscardCause.ByEffect Nothing controller) chosen)
+                  pure (if any Seq.null moved then Nothing else Just event)
       -- CR 614.1c / 702.38a: amplify N (Feral Throwback), and Arsenal Thresher's
       -- "you may reveal any number of other artifact cards from your hand. This
       -- creature enters with a +1/+1 counter on it for each card revealed this
@@ -1705,7 +1734,7 @@ apply settle batch applied batchPrevented candidate event =
       -- `orGraveyard` is Frankenstein's Monster's "If you can't, put this creature
       -- into its owner's graveyard instead of onto the battlefield": too few
       -- candidates for the Exactly count exiles nothing, and answering Nothing
-      -- unmakes the entry, the SacrificeToEnter arm's "if you don't" (CR 614.1a).
+      -- unmakes the entry, the PayToEnter arm's "if you don't" (CR 614.1a).
       -- That arm's CR 614.12b forward check has nothing to guard here: X is the
       -- only count the one such card prints, and CR 107.3m makes it 0 for every
       -- permanent but the one a resolving spell became, which enters alone.
@@ -4090,7 +4119,7 @@ apply settle batch applied batchPrevented candidate event =
 -- it.
 --
 -- Answers Nothing when the object entered, and otherwise why it did not: CR
--- 614.1a's "instead" from an EntryRewrite.SacrificeToEnter arm that could not be
+-- 614.1a's "instead" from an EntryRewrite.PayToEnter arm that could not be
 -- paid, or the same "instead" after the "if you can't" of an
 -- EntryRewrite.ExileFromGraveyard arm carrying `orGraveyard` -- the two EntryR
 -- arms that answer `Nothing` -- or
@@ -5835,7 +5864,7 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                     State.modify' (withSpells spellsBefore)
                     fallen <- case refusal of
                       Nothing -> pure Seq.empty
-                      -- CR 614.1a: EntryRewrite.SacrificeToEnter's "if you don't, put
+                      -- CR 614.1a: EntryRewrite.PayToEnter's "if you don't, put
                       -- it into its owner's graveyard", and
                       -- EntryRewrite.ExileFromGraveyard's "if you can't", the
                       -- entry unmade as CR 701.27j's is below. A card that was already in the graveyard

@@ -253,6 +253,7 @@ import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PayGate as PayGate
+import qualified Parun.Types.PayToEnter as PayToEnter
 import qualified Parun.Types.PerformerR as PerformerR
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PhaseOut as PhaseOut
@@ -302,7 +303,6 @@ import qualified Parun.Types.RollDie as RollDie
 import qualified Parun.Types.RollExtreme as RollExtreme
 import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
-import qualified Parun.Types.SacrificeToEnter as SacrificeToEnter
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Search as Search
@@ -1915,7 +1915,7 @@ entryRewriteReads rewrite = case rewrite of
   -- per-sacrifice multiplier beside them, which is a Quantity that may name a
   -- slot exactly as the WithCounters arm above is.
   EntryRewrite.SacrificeAnyNumber sacrifice -> ([SacrificeAnyNumber.filter sacrifice], [SacrificeAnyNumber.each sacrifice])
-  EntryRewrite.SacrificeToEnter sacrifice -> ([SacrificeToEnter.filter sacrifice], [])
+  EntryRewrite.PayToEnter payment -> ([PayToEnter.filter payment], [])
   -- The cards the reveal may show, the sacrifice's shape one zone over.
   EntryRewrite.RevealAnyNumber reveal -> ([RevealAnyNumber.filter reveal], [])
   -- The cards the exile may take, and the count beside them, a Quantity read at
@@ -2196,7 +2196,7 @@ entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.EntersWith _ -> []
   EntryRewrite.UnderControlOf _ -> []
   EntryRewrite.SacrificeAnyNumber _ -> []
-  EntryRewrite.SacrificeToEnter _ -> []
+  EntryRewrite.PayToEnter _ -> []
   EntryRewrite.RevealAnyNumber _ -> []
   EntryRewrite.ExileFromGraveyard _ -> []
   EntryRewrite.EntersAttachedTo _ -> []

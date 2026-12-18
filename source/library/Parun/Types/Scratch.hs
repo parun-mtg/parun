@@ -103,7 +103,7 @@ data Scratch = MkScratch
     -- (Parun.Engine.Replacement.holdUse). Empty outside one.
     heldUses :: !(Set.Set FloatingCandidate.FloatingCandidate),
     -- | CR 614.1a: while a land play is moving its card, the pre-move ids whose
-    -- entry an EntryRewrite.SacrificeToEnter turned into the graveyard -- the
+    -- entry an EntryRewrite.PayToEnter turned into the graveyard -- the
     -- land was still played (CR 305.1). Nothing when no play is listening,
     -- which is at every priority window.
     refusedEntries :: !(Maybe (Set.Set ObjectId.ObjectId)),
