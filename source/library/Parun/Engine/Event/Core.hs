@@ -3429,8 +3429,8 @@ apply settle batch applied batchPrevented candidate event =
       -- (Step.spentWith), so Blood Scrivener's own two draws are not offered
       -- to it; data/scenarios/blood-scrivener-* prove it.
       --
-      -- The replacing source under Binding.triggerSource, Pursuit of Knowledge's
-      -- "this enchantment"; data/scenarios/pursuit-of-knowledge-* prove it.
+      -- CR 113.7: the replacing source under Binding.triggerSource, Pursuit of
+      -- Knowledge's "this enchantment"; data/scenarios/pursuit-of-knowledge-* prove it.
       DrawRewrite.RunEffects optional effects -> do
         gs <- State.get
         let causedFrom =
