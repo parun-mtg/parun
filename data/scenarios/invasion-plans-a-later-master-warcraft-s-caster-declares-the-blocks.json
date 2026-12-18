@@ -1,0 +1,35 @@
+{
+  "description": "CR 613.11 Invasion Plans under a later Master Warcraft: the Warcraft's caster, not the attacking player, chooses the blocks",
+  "note": "Invasion Plans is on the battlefield before bob casts Master Warcraft, so the Warcraft's stored effect is the later one and decides both declarations: bob attacks with alice's creatures and blocks with his own. The DeclareBlockers prompt is keyed by its decider, so bob's entry is taken only if bob declares. Its pair, Invasion Plans entering after the Warcraft, has alice declare.",
+  "board": {
+    "active": "alice",
+    "step": "BeginningOfCombat",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Invasion Plans"},
+          {"card": "Grizzly Bears", "label": "bears", "ready": true},
+          {"card": "Hill Giant", "label": "giant", "ready": true}
+        ]
+      },
+      {
+        "name": "bob",
+        "hand": [{"card": "Master Warcraft", "label": "warcraft"}],
+        "battlefield": [
+          {"card": "Plains", "label": "p1"},
+          {"card": "Plains", "label": "p2"},
+          {"card": "Plains", "label": "p3"},
+          {"card": "Plains", "label": "p4"},
+          {"card": "Grizzly Bears", "label": "bbears", "ready": true}
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "BeginningOfCombat", "player": "bob", "do": {"Cast": {"object": "$warcraft", "mana": ["$p1", "$p2", "$p3", "$p4"]}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "bob", "do": {"Attack": ["$bears", "$giant"]}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "do": {"Block": {"$bbears": ["$giant"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "check": {"Blockers": {"attacker": "$giant", "blockers": ["$bbears"]}}}
+  ]
+}

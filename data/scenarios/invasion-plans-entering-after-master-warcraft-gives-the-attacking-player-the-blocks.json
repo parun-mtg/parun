@@ -1,0 +1,42 @@
+{
+  "description": "CR 613.11 Invasion Plans entering after Master Warcraft: the attacking player, not the Warcraft's caster, chooses the blocks",
+  "note": "Bob's Master Warcraft resolves first; alice then casts Invasion Plans with Leyline of Anticipation's flash, so its printed ability has the later timestamp and decides the blocks, while the Warcraft alone still hands bob the attack. The DeclareBlockers prompt is keyed by its decider, so alice's entry is taken only if alice declares. Its pair, a later Warcraft, has bob declare.",
+  "board": {
+    "active": "alice",
+    "step": "BeginningOfCombat",
+    "seats": [
+      {
+        "name": "alice",
+        "hand": [{"card": "Invasion Plans", "label": "plans"}],
+        "battlefield": [
+          {"card": "Leyline of Anticipation"},
+          {"card": "Mountain", "label": "m1"},
+          {"card": "Mountain", "label": "m2"},
+          {"card": "Mountain", "label": "m3"},
+          {"card": "Grizzly Bears", "label": "bears", "ready": true},
+          {"card": "Hill Giant", "label": "giant", "ready": true}
+        ]
+      },
+      {
+        "name": "bob",
+        "hand": [{"card": "Master Warcraft", "label": "warcraft"}],
+        "battlefield": [
+          {"card": "Plains", "label": "p1"},
+          {"card": "Plains", "label": "p2"},
+          {"card": "Plains", "label": "p3"},
+          {"card": "Plains", "label": "p4"},
+          {"card": "Grizzly Bears", "label": "bbears", "ready": true}
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "BeginningOfCombat", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "BeginningOfCombat", "player": "bob", "do": {"Cast": {"object": "$warcraft", "mana": ["$p1", "$p2", "$p3", "$p4"]}}},
+    {"turn": 1, "step": "BeginningOfCombat", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "BeginningOfCombat", "player": "alice", "do": {"Cast": {"object": "$plans", "mana": ["$m1", "$m2", "$m3"]}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "bob", "do": {"Attack": ["$bears", "$giant"]}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "do": {"Block": {"$bbears": ["$giant"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "check": {"Blockers": {"attacker": "$giant", "blockers": ["$bbears"]}}}
+  ]
+}

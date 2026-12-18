@@ -3577,7 +3577,11 @@ tollPayable payer charges gs = case charges of
 --
 -- A row naming a role names its holder, Invasion Plans' attacking player (CR
 -- 506.2). Where shared team turns make several (CR 805.10a), CR 805.10c has the
--- row's controller, or CR 800.4h's next player, choose one.
+-- row's controller, or CR 800.4h's next player, choose one, among those within
+-- the chooser's range (CR 801.5a). The range-of-influence scenario "CR 801.5a /
+-- 805.10c Invasion Plans' controller names only an attacking player within
+-- range" proves the cut. None in range is unreachable: Emperor's two
+-- contiguous teams put an attacking player in every seat's range.
 --
 -- Unprinted: a row naming the defending player. Parun.CardSpec's "CR 509.1a no
 -- card hands a combat declaration to the defending player" keeps it out of
@@ -3586,25 +3590,32 @@ declarationChooser :: CombatDeclaration.CombatDeclaration -> PlayerId.PlayerId -
 declarationChooser declaration pid = do
   gs <- State.get
   case PlayerEffect.declarationRow (Maybe.isJust . PlayerEffect.handedBy declaration) pid gs of
-    Just (source, effect)
-      | Just oid <- RowSource.object source,
-        Just you <- RowSource.controller source,
-        Just chooser <- PlayerEffect.handedBy declaration effect ->
-          let living = Game.stillPlaying gs
-           in case chooser of
-                Nothing ->
-                  if List.elem you living
-                    then pure you
-                    else case Game.ruleChooser gs you of
-                      Nothing -> pure pid
-                      Just next -> Maybe.fromMaybe pid <$> Players.chooseOne next oid Nothing (Players.offer next gs PlayerRelation.AnyPlayer)
-                Just role -> case filter (\x -> List.elem x living) (Turn.roleHolders role gs) of
-                  [] -> pure pid
-                  [one] -> pure one
-                  several -> case if List.elem you living then Just you else Game.ruleChooser gs you of
-                    Nothing -> pure pid
-                    Just asker -> Maybe.fromMaybe pid <$> Players.chooseOne asker oid Nothing several
-    _ -> pure pid
+    Just (source, effect) -> Maybe.fromMaybe pid <$> rowChooser declaration source effect
+    Nothing -> pure pid
+
+-- declarationChooser's choice for one row: the player it hands the
+-- declaration to, Nothing where that leaves the declarer choosing.
+rowChooser :: CombatDeclaration.CombatDeclaration -> RowSource.RowSource -> PlayerEffect.Type.PlayerEffect -> Game.Type.Game (Maybe PlayerId.PlayerId)
+rowChooser declaration source effect = do
+  gs <- State.get
+  case (RowSource.object source, RowSource.controller source, PlayerEffect.handedBy declaration effect) of
+    (Just oid, Just you, Just chooser) ->
+      let living = Game.stillPlaying gs
+          asker = if List.elem you living then Just you else Game.ruleChooser gs you
+       in case chooser of
+            Nothing ->
+              if List.elem you living
+                then pure (Just you)
+                else case asker of
+                  Nothing -> pure Nothing
+                  Just next -> Players.chooseOne next oid Nothing (Players.offer next gs PlayerRelation.AnyPlayer)
+            Just role -> case filter (\x -> List.elem x living) (Turn.roleHolders role gs) of
+              [] -> pure Nothing
+              [one] -> pure (Just one)
+              several -> case asker of
+                Nothing -> pure Nothing
+                Just asking -> Players.chooseOne asking oid Nothing (filter (\x -> Game.inRangeOf asking x gs) several)
+    _ -> pure Nothing
 
 -- The player a declaration was handed to, when it is not the declarer's own.
 handedTo :: PlayerId.PlayerId -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId
@@ -4001,6 +4012,8 @@ declareBlockers perform = do
   start <- State.get
   let attacking = Map.keys (Combat.attackers (TurnRegisters.combat (GameState.turn start)))
   Monad.unless (null attacking) $ do
+    -- Not implemented: a row handing the block on whose controller's range
+    -- reaches a defending teammate but not the primary player (#13363).
     let declarers = ListUtils.nubOrd (fmap (Game.primaryOf start) (Defender.defendingPlayers start))
     -- CR 101.4 / Camouflage: every defending player divides before any pile is
     -- assigned or any blocker declared (pileBlocksFor).
@@ -4065,33 +4078,53 @@ declareBlockers perform = do
 -- declaration's bounds; the blockers are disjoint across players. Answers, for
 -- each such declarer, who then settles its declaration where a choice is left
 -- (CR 509.1c's costs, or a restriction leaving several ways to obey the
--- piles): whoever divided its piles.
+-- piles): whoever divided its piles. A row handing the declarations on
+-- settles its chooser once for the combat (CR 805.10c's one attacking player,
+-- CR 805.10d's one combined block), however many players it decides for: the
+-- Camouflage scenario "CR 805.10c / 805.10d Invasion Plans over Camouflage
+-- asks for the attacking player once" proves it.
 pileBlocksFor :: [PlayerId.PlayerId] -> Game.Type.Game (Map.Map PlayerId.PlayerId PlayerId.PlayerId)
 pileBlocksFor declarers = do
   start <- State.get
   let piled = filter (\pid -> Maybe.isJust (PlayerEffect.declarationRow (== PlayerEffect.Type.BlocksFromPiles) pid start)) declarers
-  divided <- Monad.forM (concatMap (\x -> sideOf x start) piled) $ \p -> do
-    let attacking = attackersOn p start
-    chooser <- pileChooser p
-    piles <- dividePiles chooser p attacking
-    pure (piles, attacking)
+  (divided, settled) <-
+    Monad.foldM
+      ( \(acc, memo) p -> do
+          let attacking = attackersOn p start
+          (chooser, memo') <- pileChooser memo p
+          piles <- dividePiles chooser p attacking
+          pure (acc <> [(piles, attacking)], memo')
+      )
+      ([], Map.empty)
+      (concatMap (\x -> sideOf x start) piled)
   assigned <- Monad.forM divided $ \(piles, attacking) -> do
     order <- Game.drawDistinct Prompt.RandomObject (List.genericLength attacking) attacking
     pure (Map.unionsWith (<>) (fmap (\(pile, attacker) -> Map.fromSet (const (Set.singleton attacker)) pile) (zip piles order)))
   Monad.unless (null piled) $ State.modify' (setPileBlocks (Just (Map.unionsWith (<>) assigned)))
-  Map.fromList <$> traverse (\pid -> (,) pid <$> pileChooser pid) piled
+  fst
+    <$> Monad.foldM
+      ( \(acc, memo) pid -> do
+          (chooser, memo') <- pileChooser memo pid
+          pure (Map.insert pid chooser acc, memo')
+      )
+      (Map.empty, settled)
+      piled
 
 -- CR 613.11 / 509.1a: who divides `p`'s creatures into piles -- `p`, as
 -- Camouflage says, unless a later row hands `p`'s choice of blockers to its
 -- controller (Odric, Master Tactician), applying after the piles' row in
 -- timestamp order (docs/decisions/camouflages-piles-are-block-requirements.md).
-pileChooser :: PlayerId.PlayerId -> Game.Type.Game PlayerId.PlayerId
-pileChooser p = do
+-- `settled` holds each handing row's chooser already asked this combat
+-- (rowChooser), Nothing where it left the declarer choosing.
+pileChooser :: Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> Game.Type.Game (PlayerId.PlayerId, Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId))
+pileChooser settled p = do
   gs <- State.get
   let handing = Maybe.isJust . PlayerEffect.handedBy CombatDeclaration.Blockers
   case PlayerEffect.declarationRow (\effect -> handing effect || effect == PlayerEffect.Type.BlocksFromPiles) p gs of
-    Just (_, effect) | handing effect -> declarationChooser CombatDeclaration.Blockers p
-    _ -> pure p
+    Just (source, effect) | handing effect -> do
+      chosen <- maybe (rowChooser CombatDeclaration.Blockers source effect) pure (Map.lookup source settled)
+      pure (Maybe.fromMaybe p chosen, Map.insert source chosen settled)
+    _ -> pure (p, settled)
 
 -- CR 700.3 / Camouflage: `chooser` divides the creatures `p` controls into one
 -- pile per creature in `attacking`, any of them empty (CR 700.3d), a creature
