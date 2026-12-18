@@ -85,7 +85,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 602.2, 115.2, 401.1: King Crab puts target green creature on top of its owner's library, never a nongreen one",
+  "description": "CR 602.2, 115.2, 121.1: King Crab puts target green creature on top of its owner's library, never a nongreen one",
   "note": "Bob's red Hill Giant is refused as the target; of his two green creatures, the targeted Llanowar Elves goes to the top of his library, so he draws it at turn 2.",
   "timeline": [
     {
