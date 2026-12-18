@@ -389,6 +389,10 @@ counting context c =
                       []
                     )
                   ]
+                    -- Oracle also places it before a keyword qualifier (Radiant, Archangel's "creature on the battlefield with flying").
+                    <> ( Monad.guard (not nowhere && all (Text.isPrefixOf (Text.pack "with ") . Filter.one) (Filter.qualifiers p) && not (any (\x -> elem x [Filter.Type.IsAttacking Nothing, Filter.Type.IsBlocking Nothing]) rest))
+                           *> [(Filter.merge (Filter.MkPhrase [] [] [Filter.MkQualifier (Text.pack "on the battlefield") (Text.pack "on the battlefield")]) p, permanent, [])]
+                       )
             (Zone.Battlefield, PlayerRef.Relative PlayerRelation.AnyPlayer, [controller]) -> do
               (controls', ms) <- controllerOf controller
               [(Filter.merge p (Filter.MkPhrase [] [] [Filter.MkQualifier controls' controls']), permanent, ms)]
