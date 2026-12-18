@@ -31,10 +31,12 @@
         "View": {
           "is": {
             "kind": "DeclareAttackers",
-            "offer": [
-              "$arbiter",
-              "$piker"
-            ]
+            "offer": {
+              "attackers": [
+                "$arbiter",
+                "$piker"
+              ]
+            }
           },
           "of": "Prompt"
         }

@@ -137,6 +137,9 @@
               ],
               "attackers": [
                 "$attacker"
+              ],
+              "required": [
+                "$screen"
               ]
             }
           },

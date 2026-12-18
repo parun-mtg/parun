@@ -41,9 +41,14 @@
         "View": {
           "is": {
             "kind": "DeclareAttackers",
-            "offer": [
-              "$bers"
-            ]
+            "offer": {
+              "attackers": [
+                "$bers"
+              ],
+              "required": [
+                "$bers"
+              ]
+            }
           },
           "of": "Prompt"
         }

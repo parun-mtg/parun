@@ -168,9 +168,11 @@
         "View": {
           "is": {
             "kind": "DeclareAttackers",
-            "offer": [
-              "$b-bears"
-            ]
+            "offer": {
+              "attackers": [
+                "$b-bears"
+              ]
+            }
           },
           "of": "Prompt"
         }

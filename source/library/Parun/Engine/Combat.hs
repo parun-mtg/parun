@@ -1319,6 +1319,25 @@ attackersLeftHome declarable bound proposal
           named = Set.map fst (Map.keysSet (Map.unions (Requirement.pairs required : triggered)))
        in Set.filter (\oid -> Map.notMember oid proposal && Set.member oid declarable) named
 
+-- CR 508.1d before a declaration is made: the creatures a requirement on that
+-- creature alone names (attackersLeftHome's reading) that EVERY declaration
+-- obeying the maximum attacks with, so leaving one home is illegal whatever
+-- else is declared. A creature some maximal declaration leaves home is not
+-- named: which of those to make is the player's choice. The search without it
+-- ignores costs, so it bounds every declaration lacking it.
+-- Parun.WebQuestionSpec's Berserkers of Blood Ridge warning is the proof.
+attackersRequired :: PlayerId.PlayerId -> GameState.GameState -> Set.Set ObjectId.ObjectId
+attackersRequired pid gs =
+  let (candidates, barred) = attackCandidates pid gs
+      alone = aloneAnnouncements candidates gs
+      limits = CombatRestriction.attackLimit gs
+      (required, best) = attackCeilingGiven limits alone barred candidates gs
+      scored declaration = Requirement.met required (Set.fromList (Map.toList declaration))
+      most = scored best
+      named = Set.map fst (Map.keysSet (Map.unions (Requirement.pairs required : fmap snd (Map.elems (Requirement.conditional required)))))
+      without oid = scored (snd (ceilingUnder (\o _ -> o /= oid) required limits alone barred candidates gs))
+   in Set.filter (\oid -> without oid < most) (Set.intersection named (Set.fromList candidates))
+
 -- CR 508.1: is this declaration one the active player may make? All three checks
 -- the rules ask for, in the order they ask them: CR 508.1a's chosen-from set, CR
 -- 508.1c's restrictions, then CR 508.1d's requirements.
@@ -1981,12 +2000,36 @@ blockersLeftOut :: Set.Set ObjectId.ObjectId -> (Requirement.Instances (ObjectId
 blockersLeftOut declarable (required, best) chosen
   | requirementsMet required chosen >= requirementsMet required best = Set.empty
   | otherwise =
-      let alone group = case Set.toList (Set.map fst group) of
-            [blocker] -> Set.singleton blocker
-            _ -> Set.empty
-          named = Set.unions (Set.map fst (Map.keysSet (Requirement.pairs required)) : fmap alone (Map.keys (Requirement.groups required) <> Map.keys (Requirement.exactly required)))
+      let named = blockersNamed required
           blocking blocker = maybe False (not . Set.null) (Map.lookup blocker chosen)
        in Set.filter (\blocker -> not (blocking blocker) && Set.member blocker declarable) named
+
+-- CR 509.1c before a declaration is made: the creatures a requirement on that
+-- creature alone names (blockersLeftOut's reading) that block in EVERY
+-- declaration obeying the maximum, so leaving one out is illegal whatever else
+-- is declared. attackersRequired's twin; the search without it ranges over
+-- taxed blocks too, so it bounds every declaration lacking it.
+-- Parun.WebQuestionSpec's Razorgrass Screen warning is the proof.
+blockersRequired :: PlayerId.PlayerId -> GameState.GameState -> Set.Set ObjectId.ObjectId
+blockersRequired pid gs =
+  let board = Snapshot.whole gs
+      (candidates, attackers, pairwise, (limit, most, alone)) = blockScopeGiven board pid gs
+      able blocker attacker = pairAllowedGiven board pairwise candidates attackers blocker attacker gs
+      arity = blockArityGiven candidates gs
+      (requirements, best) = blockCeilingGiven board pid gs
+      obeyed = requirementsMet requirements best
+      without blocker = requirementsMet requirements (bestBlockDeclaration requirements limit most alone arity (Snapshot.projected board) (\b a -> b /= blocker && able b a) (const True) candidates attackers gs)
+   in Set.filter (\blocker -> without blocker < obeyed) (Set.intersection (blockersNamed requirements) (Set.fromList candidates))
+
+-- The blockers a requirement on that creature alone says block: a `pairs`
+-- instance (Lure), or a group whose pairs share one blocker (Razorgrass
+-- Screen). A group several creatures could obey names none.
+blockersNamed :: Requirement.Instances (ObjectId.ObjectId, ObjectId.ObjectId) -> Set.Set ObjectId.ObjectId
+blockersNamed required =
+  let alone group = case Set.toList (Set.map fst group) of
+        [blocker] -> Set.singleton blocker
+        _ -> Set.empty
+   in Set.unions (Set.map fst (Map.keysSet (Requirement.pairs required)) : fmap alone (Map.keys (Requirement.groups required) <> Map.keys (Requirement.exactly required)))
 
 -- CR 509.1: is this declaration one the defending player may make? Both checks
 -- the rule asks for, in the order it asks them: CR 509.1b's restrictions, then CR

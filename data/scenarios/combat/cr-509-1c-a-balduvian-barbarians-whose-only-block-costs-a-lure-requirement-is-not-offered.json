@@ -91,6 +91,9 @@
               "attackers": [
                 "$drake",
                 "$brute"
+              ],
+              "required": [
+                "$crow"
               ]
             }
           }

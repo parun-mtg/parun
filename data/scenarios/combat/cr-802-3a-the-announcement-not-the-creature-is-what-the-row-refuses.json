@@ -197,10 +197,12 @@
         "View": {
           "is": {
             "kind": "DeclareAttackers",
-            "offer": [
-              "$early",
-              "Goblin Chariot"
-            ]
+            "offer": {
+              "attackers": [
+                "$early",
+                "Goblin Chariot"
+              ]
+            }
           },
           "of": "Prompt"
         }

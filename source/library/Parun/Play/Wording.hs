@@ -934,15 +934,20 @@ undoing naming view why = case why of
   Undoing.IllegalProposal -> Text.pack "Your last spell or ability was reversed: a choice announced for it made it illegal."
   Undoing.UnpaidCost -> Text.pack "Your last action was reversed: its cost was not paid."
   Undoing.IllegalDeclaration out ->
-    let lowered t = maybe t (Text.pack "your " <>) (Text.stripPrefix (Text.pack "Your ") t)
-        verb = case LeftOut.declaration out of
-          CombatDeclaration.Attackers -> " must attack if able."
-          CombatDeclaration.Blockers -> " must block if able."
-        required = case fmap (choosable naming view) (Set.toList (LeftOut.creatures out)) of
-          [] -> Text.empty
-          first : rest -> Text.pack " " <> listing (first : fmap lowered rest) <> Text.pack verb
-     in Text.pack "Your last combat declaration was reversed: it broke a restriction or requirement." <> required
+    Text.pack "Your last combat declaration was reversed: it broke a restriction or requirement." <> foldMap (Text.pack " " <>) (mustJoin naming view (LeftOut.declaration out) (Set.toList (LeftOut.creatures out)))
   Undoing.RepeatedLoop -> Text.pack "Your last action was reversed: it repeated a choice the loop had already made."
+
+-- | That these creatures must attack or block if able (CR 508.1d, 509.1c),
+-- one sentence; Nothing for none.
+mustJoin :: Naming.Naming -> PlayerView.PlayerView -> CombatDeclaration.CombatDeclaration -> [ObjectId.ObjectId] -> Maybe Text.Text
+mustJoin naming view declaration creatures =
+  let lowered t = maybe t (Text.pack "your " <>) (Text.stripPrefix (Text.pack "Your ") t)
+      verb = case declaration of
+        CombatDeclaration.Attackers -> " must attack if able."
+        CombatDeclaration.Blockers -> " must block if able."
+   in case fmap (choosable naming view) creatures of
+        [] -> Nothing
+        first : rest -> Just (listing (first : fmap lowered rest) <> Text.pack verb)
 
 -- | What gaining a designation does to a permanent, as a predicate.
 designation :: Designation.Designation -> Text.Text

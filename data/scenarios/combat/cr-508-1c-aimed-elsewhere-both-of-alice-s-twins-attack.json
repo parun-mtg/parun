@@ -115,10 +115,12 @@
         "View": {
           "is": {
             "kind": "DeclareAttackers",
-            "offer": [
-              "$victim",
-              "$twin"
-            ]
+            "offer": {
+              "attackers": [
+                "$victim",
+                "$twin"
+              ]
+            }
           },
           "of": "Prompt"
         }

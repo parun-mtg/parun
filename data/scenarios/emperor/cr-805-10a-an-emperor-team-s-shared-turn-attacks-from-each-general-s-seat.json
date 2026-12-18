@@ -46,7 +46,7 @@
     "sharedTeamTurns": true
   },
   "timeline": [
-    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "View": { "of": "Prompt", "is": { "kind": "DeclareAttackers", "offer": ["$bears", "$piker"] } } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "View": { "of": "Prompt", "is": { "kind": "DeclareAttackers", "offer": { "attackers": ["$bears", "$piker"] } } } } },
     { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$piker", "$bears"] } },
     { "turn": 1, "step": "DeclareAttackers", "player": "bob", "check": { "Attackers": { "attackers": { "$piker": "$dave", "$bears": "$frank" } } } }
   ]

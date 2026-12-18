@@ -58,9 +58,11 @@
           "of": "Prompt",
           "is": {
             "kind": "DeclareAttackers",
-            "offer": [
-              "$piker"
-            ]
+            "offer": {
+              "attackers": [
+                "$piker"
+              ]
+            }
           }
         }
       }
