@@ -934,7 +934,7 @@ engineMintedDestruction :: DestructionRewrite.DestructionRewrite effect -> Bool
 engineMintedDestruction rewrite = case rewrite of
   DestructionRewrite.RemoveShieldCounter -> True
   DestructionRewrite.UmbraArmor -> True
-  DestructionRewrite.Regenerate -> False
+  DestructionRewrite.Regenerate _ -> False
   DestructionRewrite.Heal _ -> False
   -- Crackling Emergence's own sentence, card data like DamageRewrite.RunEffects.
   DestructionRewrite.RunEffects _ -> False
@@ -951,9 +951,11 @@ destructionAsksOffends replacement =
       quiet effect = case effect of
         Effect.Sacrifice sacrifice -> named (SacrificeEffect.ref sacrifice)
         Effect.ModifyTarget modify -> named (ModifyTarget.ref modify)
+        Effect.GainControl gain -> named (GainControl.ref gain)
         _ -> False
    in case replacement of
         ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ (DestructionRewrite.RunEffects effects)) -> not (all quiet effects)
+        ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ (DestructionRewrite.Regenerate rider)) -> not (all quiet rider)
         _ -> False
 
 -- The non-vacuity half of destructionAsksOffends' lint.
@@ -4249,7 +4251,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (any (engineOnlyOffends . printRedirect) printed)) "while one describing that destination is accepted"
     Spec.assertBool s (not (any (engineOnlyOffends . redirectToController) printed)) "as is one naming the source's controller"
     Spec.assertBool s (engineOnlyOffends (ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing DestructionRewrite.RemoveShieldCounter))) "and so is CR 122.1c's destruction half"
-    Spec.assertBool s (not (engineOnlyOffends (ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing DestructionRewrite.Regenerate)))) "while CR 701.19a's printed regeneration is accepted"
+    Spec.assertBool s (not (engineOnlyOffends (ReplacementEffect.DestructionR (DestructionR.MkDestructionR Nothing (DestructionRewrite.Regenerate Seq.Empty))))) "while CR 701.19a's printed regeneration is accepted"
     -- CR 122.1d's row, which only Projection.stunOf may mint.
     Spec.assertBool s (engineOnlyOffends (ReplacementEffect.UntapR (UntapR.MkUntapR Nothing Nothing UntapRewrite.RemoveStunCounter))) "and so is CR 122.1d's untap replacement"
     Spec.assertBool s (not (engineOnlyOffends (ReplacementEffect.UntapR (UntapR.MkUntapR Nothing Nothing (UntapRewrite.RemoveCounterToUntap CounterKind.PlusOnePlusOne))))) "while Bewitching Leechcraft's printed one is accepted"

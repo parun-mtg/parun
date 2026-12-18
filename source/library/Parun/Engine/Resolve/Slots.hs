@@ -2142,7 +2142,7 @@ replacementRowEffects re = case re of
   -- CR 614.1a's instead-effects (Crackling Emergence).
   ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ rewrite) -> case rewrite of
     DestructionRewrite.RunEffects effects -> Foldable.toList effects
-    DestructionRewrite.Regenerate -> []
+    DestructionRewrite.Regenerate rider -> Foldable.toList rider
     DestructionRewrite.RemoveShieldCounter -> []
     DestructionRewrite.UmbraArmor -> []
     DestructionRewrite.Heal _ -> []

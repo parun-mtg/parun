@@ -2036,6 +2036,7 @@ replacementRewriteEffects replacement = case replacement of
   -- and CR 614.6's riders as part of the modified event.
   ReplacementEffect.ZoneChangeR r -> Foldable.toList (ZoneChangeR.riders r)
   ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ (DestructionRewrite.RunEffects effects)) -> Foldable.toList effects
+  ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ (DestructionRewrite.Regenerate rider)) -> Foldable.toList rider
   ReplacementEffect.DestructionR _ -> []
   ReplacementEffect.TokenR {} -> []
   -- The same linked trigger, on the copy a turning face up makes.

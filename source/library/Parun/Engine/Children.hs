@@ -2852,7 +2852,7 @@ transformRewriteChildren c rewrite = case rewrite of
 -- | What a destruction replacement does (CR 614.1a).
 destructionRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> DestructionRewrite.DestructionRewrite effect -> f (DestructionRewrite.DestructionRewrite effect)
 destructionRewriteChildren c rewrite = case rewrite of
-  DestructionRewrite.Regenerate -> pure rewrite
+  DestructionRewrite.Regenerate rider -> DestructionRewrite.Regenerate <$> traverse (replacementEffect c) rider
   DestructionRewrite.RemoveShieldCounter -> pure rewrite
   DestructionRewrite.UmbraArmor -> pure rewrite
   DestructionRewrite.Heal kind -> DestructionRewrite.Heal <$> traverse (replacementCounterKind c) kind

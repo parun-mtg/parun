@@ -11,6 +11,7 @@ import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Continuous as Continuous
@@ -259,7 +260,7 @@ untapped context r = do
 -- the object a slot holds.
 regenerated :: Target.Context -> Replace.Replace card Continuous.Ability effect -> [Predicate.Predicate]
 regenerated context r = case r of
-  Replace.MkReplace Duration.UntilEndOfTurn Uses.Once ReplacementOrigin.Other Nothing (ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching DestructionRewrite.Regenerate)) -> do
+  Replace.MkReplace Duration.UntilEndOfTurn Uses.Once ReplacementOrigin.Other Nothing (ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching (DestructionRewrite.Regenerate Seq.Empty))) -> do
     ref <- case matching of
       Nothing -> [ObjectRef.InSlot Target.selfSlot]
       Just (Filter.Type.IsBound s) -> [ObjectRef.InSlot s]
@@ -273,7 +274,7 @@ regenerated context r = case r of
 regeneratedEach :: Target.Context -> ForEach.ForEach (Effect.Effect card Continuous.Ability) -> [Predicate.Predicate]
 regeneratedEach context f = case f of
   ForEach.MkForEach r LoopMembers.Every slot body False Nothing Nothing
-    | [Effect.Replace (Replace.MkReplace Duration.UntilEndOfTurn Uses.Once ReplacementOrigin.Other Nothing (ReplacementEffect.DestructionR (DestructionR.MkDestructionR (Just (Filter.Type.IsBound bound)) DestructionRewrite.Regenerate)))] <- Foldable.toList body,
+    | [Effect.Replace (Replace.MkReplace Duration.UntilEndOfTurn Uses.Once ReplacementOrigin.Other Nothing (ReplacementEffect.DestructionR (DestructionR.MkDestructionR (Just (Filter.Type.IsBound bound)) (DestructionRewrite.Regenerate Seq.Empty))))] <- Foldable.toList body,
       bound == slot -> do
         determiner <- [Target.All, Target.Each]
         ref <- Target.object context determiner r

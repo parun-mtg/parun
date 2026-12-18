@@ -2,6 +2,7 @@
 
 module Parun.Codec.DestructionRSpec where
 
+import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
@@ -22,7 +23,7 @@ spec s = Spec.describe s "Parun.Codec.DestructionR" $ do
     Common.assertCodec
       s
       (DestructionR.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (DestructionR.MkDestructionR {DestructionR.matching = Nothing, DestructionR.rewrite = DestructionRewrite.Regenerate})
+      (DestructionR.MkDestructionR {DestructionR.matching = Nothing, DestructionR.rewrite = DestructionRewrite.Regenerate Seq.Empty})
       " {\"rewrite\":{\"type\":\"Regenerate\"}} "
   -- CR 614.1a, Pyramids' "the next time target land would be destroyed".
   Spec.it s "MkDestructionR (a printed subject)" $
