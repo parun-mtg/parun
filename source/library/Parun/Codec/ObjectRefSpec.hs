@@ -214,8 +214,15 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
     Common.assertCodec
       s
       ObjectRef.codec
-      (ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "player"))) (Quantity.Literal 2)))
+      (ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "player"))) (Quantity.Literal 2) (Filter.And [])))
       " {\"type\":\"TopOfGraveyard\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"player\"},\"count\":{\"type\":\"Literal\",\"value\":2}}} "
+  -- Corpse Dance's "the top creature card of your graveyard": the filter key.
+  Spec.it s "TopOfGraveyard with a filter" $
+    Common.assertCodec
+      s
+      ObjectRef.codec
+      (ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) (Filter.HasCardType CardType.Creature)))
+      " {\"type\":\"TopOfGraveyard\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"count\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "TopOfGraveyard rejects a bare player reference with no depth" $
     Spec.assertBool
       s
@@ -513,7 +520,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
                 Codec.encode ObjectRef.codec (ObjectRef.Players PlayersWho.MkPlayersWho {PlayersWho.players = PlayerRef.Relative PlayerRelation.You, PlayersWho.who = Nothing, PlayersWho.whose = Nothing}),
                 Codec.encode ObjectRef.codec (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 3) Nothing LibraryPosition.Top)),
                 Codec.encode ObjectRef.codec (ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) (Quantity.Literal 1) (Quantity.Literal 1) Nothing Nothing)),
-                Codec.encode ObjectRef.codec (ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 2))),
+                Codec.encode ObjectRef.codec (ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 2) (Filter.And []))),
                 Codec.encode ObjectRef.codec (ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard Chooser.TheController (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer)) (Filter.HasCardType CardType.Creature) HowMany.one Nothing Set.empty)),
                 Codec.encode ObjectRef.codec (ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand (PlayerRef.Relative PlayerRelation.You) (Filter.HasCardType CardType.Creature) HowMany.one Nothing)),
                 Codec.encode ObjectRef.codec (ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong (SlotName.MkSlotName (Text.pack "revealed")) (Filter.HasCardType CardType.Creature) HowMany.one Nothing Nothing Set.empty (PlayerRef.Relative PlayerRelation.You) Nothing False CardSelection.ByChoice False)),

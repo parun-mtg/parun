@@ -658,9 +658,9 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   -- objectRefPlayerRefs' half. What a MATCH is is a Filter, whose reads are
   -- joined as a sweep's are.
   ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ filter_ weight count cap _) -> joinSlots (filterSlotsOf filter_ : fmap quantitySlots (weight : count : Maybe.maybeToList cap))
-  -- TopOfLibrary's read over the other ordered pile: the count, the SEAT being
-  -- objectRefPlayerRefs' half.
-  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard _ count) -> quantitySlots count
+  -- TopOfLibrary's read over the other ordered pile: the count and the Filter,
+  -- the SEAT being objectRefPlayerRefs' half.
+  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard _ count filter_) -> joinSlots [filterSlotsOf filter_, quantitySlots count]
   -- Both halves name a slot: WHO CHOOSES through the Chooser, and WHOSE
   -- graveyards through the scope -- reported for EachCardInGraveyard's reason,
   -- since Grasping Tentacles' scope is a read of the slot its own mill targets.
@@ -761,7 +761,7 @@ objectRefQuantities ref = case ref of
   -- match weighs, and the cap in cards.
   ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ _ weight count cap _) -> weight : count : Maybe.maybeToList cap
   -- The library arm's depth over CR 404.1's ordered pile.
-  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard _ count) -> [count]
+  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard _ count _) -> [count]
   -- How many cards each chooser picks out of a graveyard or a hand -- Fall of
   -- the Thran's and Aquatic Subtlety's printed two. A REGRESSION FENCE for the
   -- ChosenCardFromAmong arm below's reason: every count in the pool is a
@@ -818,7 +818,7 @@ objectRefPlayerRefs ref = case ref of
   ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil player _ _ _ _ _) -> [player]
   -- Whose graveyard, the two library walks' own read over CR 400.1's other
   -- per-player zone.
-  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard player _) -> [player]
+  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard player _ _) -> [player]
   ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard _ _ _ _ _ _) -> []
   ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand player _ _ _) -> [player]
   -- The seat that picks out of the group -- Animal Magnetism's opponent, and by
@@ -3677,14 +3677,18 @@ objectRefObjects legal resolving controller source gs ref = case ref of
   -- (CR 608.2f, CR 101.4); a graveyard shallower than the depth is given up whole
   -- (CR 609.3, Phyrexian Grimoire's 2004-10-04 ruling). No prompt: CR 404.2 keeps
   -- a graveyard's order out of the players' hands, so a depth names exactly those
-  -- cards.
-  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard player count) ->
+  -- cards. The depth counts only the cards matching the Filter, each against its
+  -- own projection (CR 608.2h), so Corpse Dance's "top creature card" passes over
+  -- the noncreature cards above it. Proved by
+  -- data/scenarios/corpse-dance-returns-the-top-creature-card-past-a-newer-noncreature.json.
+  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard player count filter_) ->
     let named = playerRefPlayers legal resolving source controller gs player
         viewOf = effectViewOf resolving source legal gs
         context = effectContext gs resolving controller source legal (slotBindings resolving gs)
         depth pid = maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf (context {Filter.recipient = Just pid}) gs resolving source (Quantity.forCandidate pid count))
+        matches oid = Filter.matches context (Projection.viewsOf gs oid) filter_
      in concatMap
-          (\pid -> List.genericTake (depth pid) (Game.topDown Zone.Graveyard pid gs))
+          (\pid -> List.genericTake (depth pid) (filter matches (Game.topDown Zone.Graveyard pid gs)))
           (filter (\x -> elem x named) (Game.apnapOrder gs))
   -- A card somebody CHOOSES is a QUESTION, and this function cannot ask one;
   -- Resolve.Effect.askingObjects does, ChosenPermanents' note above.
