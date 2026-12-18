@@ -1,0 +1,94 @@
+{
+  "faces": [
+    {
+      "characteristicPT": {
+        "power": {
+          "type": "Times",
+          "value": {
+            "factor": {
+              "type": "Literal",
+              "value": 2
+            },
+            "quantity": {
+              "type": "ObjectCounters",
+              "value": {
+                "type": "Age"
+              }
+            }
+          }
+        },
+        "toughness": {
+          "type": "Times",
+          "value": {
+            "factor": {
+              "type": "Literal",
+              "value": 2
+            },
+            "quantity": {
+              "type": "ObjectCounters",
+              "value": {
+                "type": "Age"
+              }
+            }
+          }
+        }
+      },
+      "keywords": [
+        {
+          "type": "CumulativeUpkeep",
+          "value": {
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 2
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Mwonvuli Ooze",
+      "oracleText": "Cumulative upkeep {2} (At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay {2} for each age counter on it.)\nMwonvuli Ooze's power and toughness are each equal to 1 plus twice the number of age counters on it.",
+      "power": {
+        "type": "Plus",
+        "value": {
+          "left": {
+            "type": "Literal",
+            "value": 1
+          },
+          "right": {
+            "type": "Star"
+          }
+        }
+      },
+      "toughness": {
+        "type": "Plus",
+        "value": {
+          "left": {
+            "type": "Literal",
+            "value": 1
+          },
+          "right": {
+            "type": "Star"
+          }
+        }
+      },
+      "typeLine": {
+        "subtypes": [
+          "Ooze"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

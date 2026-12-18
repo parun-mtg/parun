@@ -4147,6 +4147,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Thrull Retainer", 1), -- the same as Carapace
         ("Stamina", 1), -- the same as Carapace
         ("Briar Shield", 1), -- Carapace's sacrifice cost, its pump's ref the host
+        ("Kithkin Armor", 1), -- Carapace's sacrifice cost, its damage prevention's ref the host
         ("Soul Channeling", 1), -- Strands of Undeath's regenerate, paid with life
         ("Keldon Mantle", 3), -- Strands of Undeath's regenerate, Armor of Faith's pump, and the pump's keyword sibling
         ("Crown of Flames", 1), -- Armor of Faith's pump, with +1/+0

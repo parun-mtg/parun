@@ -137,11 +137,14 @@ modifications origin number each context ms =
         KeywordDesignator.OfKeyword k -> granted k
         KeywordDesignator.OfFamily f -> Keyword.Oracle.family f
         _ -> []
-      -- A granted "bands with other" is quoted, as Oracle text prints it
-      -- (Cathedral of Serra).
-      granted k = case k of
-        Keyword.BandsWithOther _ -> fmap (\w -> Text.pack "\"" <> w <> Text.pack "\"") (Target.keyword context k)
-        _ -> Target.keyword context k
+      -- A granted "bands with other" or cumulative upkeep is quoted, as Oracle
+      -- text prints it (Cathedral of Serra, Mana Chains).
+      granted k =
+        let quoted = fmap (\w -> Text.pack "\"" <> w <> Text.pack "\"") (Target.keyword context k)
+         in case k of
+              Keyword.BandsWithOther _ -> quoted
+              Keyword.CumulativeUpkeep _ -> quoted
+              _ -> Target.keyword context k
    in do
         parts <- traverse part (List.groupBy (\a b -> (Maybe.isJust (keywordOf a) && fmap fst (keywordOf a) == fmap fst (keywordOf b)) || (Maybe.isJust (barredOf a) && Maybe.isJust (barredOf b)) || grantedTogether a b) ms)
         case parts of
