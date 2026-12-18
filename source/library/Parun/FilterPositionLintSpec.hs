@@ -4101,6 +4101,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Fiery Mantle", 1), -- Firebreathing's wording
         ("Manacles of Decay", 2), -- Firebreathing's shape with -1/-1, and an activated can't-block prohibition on its host
         ("Shadow Lance", 1), -- Firebreathing's pump, for {1}{B} and +2/+2
+        ("Nature's Kiss", 1), -- Shadow Lance's pump, for {1} and the top card of its controller's graveyard and +1/+1
         ("Adventuring Gear", 1), -- Firebreathing's pump, from a landfall trigger
         ("Skyclave Pick-Axe", 1), -- Adventuring Gear's wording
         ("Leering Emblem", 1), -- Adventuring Gear's pump on an Equipment's host, from a cast trigger
