@@ -505,6 +505,7 @@ manaProduced effect = case effect of
   Effect.MakeForetold _ -> Nothing
   Effect.MakeWarped _ -> Nothing
   Effect.DoesNotUntapNext _ -> Nothing
+  Effect.ReturnDuringNextUntap _ -> Nothing
   Effect.Transform _ -> Nothing
   Effect.Convert _ -> Nothing
   Effect.Flip _ -> Nothing
@@ -725,6 +726,7 @@ playerChoice effect = case effect of
   Effect.MakeForetold _ -> Nothing
   Effect.MakeWarped _ -> Nothing
   Effect.DoesNotUntapNext _ -> Nothing
+  Effect.ReturnDuringNextUntap _ -> Nothing
   Effect.Transform _ -> Nothing
   Effect.Convert _ -> Nothing
   Effect.Flip _ -> Nothing
@@ -937,6 +939,7 @@ slotFromRef effect = case effect of
   Effect.MakeForetold _ -> Nothing
   Effect.MakeWarped _ -> Nothing
   Effect.DoesNotUntapNext _ -> Nothing
+  Effect.ReturnDuringNextUntap _ -> Nothing
   Effect.Transform _ -> Nothing
   Effect.Convert _ -> Nothing
   Effect.Flip _ -> Nothing
@@ -1242,6 +1245,7 @@ movesLibraryCard effect = case effect of
   Effect.MakeForetold _ -> False
   Effect.MakeWarped _ -> False
   Effect.DoesNotUntapNext _ -> False
+  Effect.ReturnDuringNextUntap _ -> False
   Effect.Transform _ -> False
   Effect.Convert _ -> False
   Effect.Flip _ -> False

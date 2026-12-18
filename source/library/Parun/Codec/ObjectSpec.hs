@@ -243,6 +243,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
           Object.goadedBy = Set.singleton (PlayerId.MkPlayerId 22),
           Object.doesNotUntapFor = 2,
           Object.exertedBy = Set.singleton (PlayerId.MkPlayerId 23),
+          Object.returnsDuringUntap = True,
           Object.activatedOnce = Map.singleton ActivatedAbilitySourceSpec.ability 1,
           Object.chosenModes = Map.fromList [(StackedAbility.Activated ActivatedAbilitySourceSpec.ability, Map.singleton (ModeIndex.MkModeIndex 0) 1), (StackedAbility.Triggered TriggeredAbilitySourceSpec.ability, Map.singleton (ModeIndex.MkModeIndex 2) 3)]
         }
@@ -298,7 +299,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
           <> ",\"revealed\":[{\"type\":\"WhileOnStack\",\"value\":32},{\"type\":\"UntilFirstTurn\"}]"
           <> ",\"exposed\":true"
           <> ",\"detainedUntil\":[21],\"goadedBy\":[22]"
-          <> ",\"doesNotUntapFor\":2,\"exertedBy\":[23]"
+          <> ",\"doesNotUntapFor\":2,\"exertedBy\":[23],\"returnsDuringUntap\":true"
           <> ",\"activatedOnce\":[{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}"
           <> ",\"modal\":{\"modes\":[{}]}}]"
           <> ",\"chosenModes\":[{\"key\":{\"type\":\"Activated\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"modal\":{\"modes\":[{}]}}},\"value\":{\"0\":1}}"

@@ -838,6 +838,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.Goad payload -> Counters.goad resolving source controller legal payload
   Effect.Pair payload -> Counters.pair resolving source controller legal chosen payload
   Effect.DoesNotUntapNext payload -> Counters.doesNotUntapNext resolving source controller legal payload
+  Effect.ReturnDuringNextUntap ref -> Counters.returnDuringNextUntap resolving source controller legal ref
   Effect.Transform payload -> Counters.transform resolving source controller legal chosen payload
   Effect.Convert payload -> Counters.convert resolving source controller legal chosen payload
   Effect.Flip payload -> Counters.flipArm resolving source controller legal payload

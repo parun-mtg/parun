@@ -4029,6 +4029,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.Goad {} -> False
         Effect.Pair {} -> False
         Effect.DoesNotUntapNext {} -> False
+        Effect.ReturnDuringNextUntap {} -> False
         -- CR 701.27a/c-f and CR 701.28a/c-f: turnPermanentsOver's own membership
         -- test, so "you may transform" is not offered where nothing named turns over
         -- -- a Clone of a double-faced permanent (CR 701.27d) above all. data/scenarios/transform/

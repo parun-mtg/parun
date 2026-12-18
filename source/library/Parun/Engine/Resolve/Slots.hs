@@ -1006,6 +1006,7 @@ effectPlayerRefs effect = case effect of
   Effect.Goad {} -> []
   Effect.Pair {} -> []
   Effect.DoesNotUntapNext {} -> []
+  Effect.ReturnDuringNextUntap {} -> []
   Effect.Transform {} -> []
   Effect.Convert {} -> []
   Effect.Flip {} -> []
@@ -1551,6 +1552,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.MakeForetold _ -> Map.empty
   Effect.MakeWarped _ -> Map.empty
   Effect.DoesNotUntapNext _ -> Map.empty
+  Effect.ReturnDuringNextUntap _ -> Map.empty
   Effect.Transform _ -> Map.empty
   Effect.Convert _ -> Map.empty
   Effect.Flip _ -> Map.empty
@@ -2497,6 +2499,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.MakeForetold _ -> True
   Effect.MakeWarped _ -> True
   Effect.DoesNotUntapNext _ -> True
+  Effect.ReturnDuringNextUntap _ -> True
   Effect.Transform _ -> True
   Effect.Convert _ -> True
   Effect.Flip _ -> True
@@ -2807,6 +2810,7 @@ hasRead wanted =
         Effect.MakeForetold _ -> False
         Effect.MakeWarped _ -> False
         Effect.DoesNotUntapNext _ -> False
+        Effect.ReturnDuringNextUntap _ -> False
         Effect.Transform _ -> False
         Effect.Convert _ -> False
         Effect.Flip _ -> False
@@ -3145,6 +3149,7 @@ boundSlots effect = case effect of
   Effect.MakeForetold _ -> Set.empty
   Effect.MakeWarped _ -> Set.empty
   Effect.DoesNotUntapNext _ -> Set.empty
+  Effect.ReturnDuringNextUntap _ -> Set.empty
   Effect.Transform _ -> Set.empty
   Effect.Convert _ -> Set.empty
   Effect.Flip _ -> Set.empty
