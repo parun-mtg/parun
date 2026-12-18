@@ -1,0 +1,97 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Dauthi Warlord",
+            "label": "warlord"
+          },
+          {
+            "card": "Dauthi Cutthroat",
+            "label": "cutthroat",
+            "ready": true
+          }
+        ],
+        "manaPool": "BB",
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          },
+          {
+            "card": "Dauthi Jackal",
+            "label": "jackal"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 604.3a, 208.2a: Dauthi Warlord's power is the number of creatures on the battlefield with shadow, any player's and its own",
+  "note": "Warlord, Alice's Dauthi Cutthroat and Bob's Dauthi Jackal have shadow and Bob's Grizzly Bears does not, so it is 3/1; once the Cutthroat destroys the Jackal it is 2/1.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$warlord",
+          "power": 3,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "object": "$cutthroat",
+          "targets": [
+            "$jackal"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Dauthi Jackal",
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$warlord",
+          "power": 2,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
