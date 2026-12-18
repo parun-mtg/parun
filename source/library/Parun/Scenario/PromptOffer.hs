@@ -43,6 +43,7 @@ import qualified Parun.Codec.WordFamily as Codec.WordFamily
 import qualified Parun.Codec.Zone as Codec.Zone
 import qualified Parun.Engine.Action as Engine.Action
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Game as Game
@@ -162,9 +163,12 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseDiscard _ _ from count earlier -> fields [("from", objects namer from), ("count", natural count), ("earlier", Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.setOf Reply.object))) namer earlier)]
   -- CR 404.3: the batch, from the top down as it would land.
   Prompt.ArrangeGraveyardCards _ _ batch -> fields [("from", objects namer batch)]
-  Prompt.DeclareAttackers _ _ attackers -> objects namer attackers
+  -- CR 508.1d / 509.1c: the creatures a requirement of their own names that
+  -- every declaration the rules let stand holds, for a client's warning,
+  -- listed only where there is one.
+  Prompt.DeclareAttackers _ pid attackers -> fields ([("attackers", objects namer attackers)] <> requiredOf namer attackers (Combat.attackersRequired pid gs))
   -- CR 509.1b: each blocker beside the attackers it may block.
-  Prompt.DeclareBlockers _ _ blockers attackers -> fields [("blockers", Reply.encode (Reply.list (Reply.pairOf Reply.object (Reply.list Reply.object))) namer blockers), ("attackers", objects namer attackers)]
+  Prompt.DeclareBlockers _ pid blockers attackers -> fields ([("blockers", Reply.encode (Reply.list (Reply.pairOf Reply.object (Reply.list Reply.object))) namer blockers), ("attackers", objects namer attackers)] <> requiredOf namer (fmap fst blockers) (Combat.blockersRequired pid gs))
   Prompt.DividePiles _ _ creatures count -> fields [("from", objects namer creatures), ("count", natural count)]
   Prompt.ChooseTargets _ _ source slots ->
     fields
@@ -950,6 +954,13 @@ object = Reply.encode Reply.object
 
 objects :: Reply.Namer -> [ObjectId.ObjectId] -> R.Reply
 objects = Reply.encode (Reply.list Reply.object)
+
+-- | The offered creatures among `required`, in the offer's order, as a
+-- "required" field where there is one.
+requiredOf :: Reply.Namer -> [ObjectId.ObjectId] -> Set.Set ObjectId.ObjectId -> [(String, R.Reply)]
+requiredOf namer offered required = case filter (\oid -> Set.member oid required) offered of
+  [] -> []
+  named -> [("required", objects namer named)]
 
 natural :: Natural.Type.Natural -> R.Reply
 natural = R.Number . toInteger

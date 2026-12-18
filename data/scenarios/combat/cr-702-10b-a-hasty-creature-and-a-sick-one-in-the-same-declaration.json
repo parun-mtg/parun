@@ -29,9 +29,11 @@
         "View": {
           "is": {
             "kind": "DeclareAttackers",
-            "offer": [
-              "$chariot"
-            ]
+            "offer": {
+              "attackers": [
+                "$chariot"
+              ]
+            }
           },
           "of": "Prompt"
         }

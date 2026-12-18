@@ -38,6 +38,7 @@ import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CombatDamageOption as CombatDamageOption
+import qualified Parun.Types.CombatDeclaration as CombatDeclaration
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.GameEvent as GameEvent
@@ -851,7 +852,7 @@ proposals request chosen =
    in Map.fromListWith (flip (<>)) $ case Text.unpack (Question.kind question) of
         "DeclareAttackers" -> do
           shown <- Foldable.toList (Request.view request)
-          attackers <- Foldable.toList (Protocol.arrayOf offer)
+          attackers <- Foldable.toList (Protocol.field "attackers" offer >>= Protocol.arrayOf)
           (_, i) <- picks
           Just oid <- [at i attackers >>= Offer.objectOf]
           Just defender <- [soleDefender shown oid]
@@ -904,6 +905,27 @@ blocks request = do
   blockers <- blockOffer offer >>= traverse (\(blocker, blockable) -> (,) <$> Offer.objectOf blocker <*> traverse Offer.objectOf blockable)
   attackers <- Protocol.field "attackers" offer >>= Protocol.arrayOf >>= traverse Offer.objectOf
   pure (blockers, attackers)
+
+-- | CR 508.1d / 509.1c: the creatures the offer says every legal declaration
+-- holds (its "required") that the picks so far leave out, warned of before the
+-- declaration is sent.
+leftOut :: Naming.Naming -> Request.Request -> Set.Set (Natural.Type.Natural, Natural.Type.Natural) -> [Html.Html Event]
+leftOut naming request chosen = do
+  shown <- Foldable.toList (Request.view request)
+  let offer = Question.offer (Request.question request)
+      at :: Natural.Type.Natural -> [a] -> Maybe a
+      at n = Maybe.listToMaybe . List.genericDrop n
+  required <- Foldable.toList (Protocol.field "required" offer >>= Protocol.arrayOf >>= traverse Offer.objectOf)
+  (declaration, picked) <- case Text.unpack (Question.kind (Request.question request)) of
+    "DeclareAttackers" -> do
+      attackers <- Foldable.toList (Protocol.field "attackers" offer >>= Protocol.arrayOf >>= traverse Offer.objectOf)
+      pure (CombatDeclaration.Attackers, Maybe.mapMaybe (\(_, i) -> at i attackers) (Set.toList chosen))
+    "DeclareBlockers" -> do
+      (blockers, _) <- Foldable.toList (blocks request)
+      pure (CombatDeclaration.Blockers, Maybe.mapMaybe (\(g, _) -> fmap fst (at g blockers)) (Set.toList chosen))
+    _ -> []
+  Just warning <- [Wording.mustJoin naming shown declaration (filter (\oid -> notElem oid picked) required)]
+  pure (Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] (Mana.rich warning))
 
 -- | A DeclareBlockers offer's blockers, each beside the attackers it may block.
 blockOffer :: R.Reply -> Maybe [(R.Reply, [R.Reply])]
@@ -1113,7 +1135,7 @@ picker naming request =
             let purpose = if kind == "Bottom" then " to put on the bottom of your library" else " to discard"
             pure $ MkPicker [cards (Text.pack "Choose " <> Wording.count wanted "card" <> Text.pack purpose) (named from) wanted wanted] (Right . R.Array . concat) (const (Text.pack "Done"))
           "DeclareAttackers" -> do
-            attackers <- Protocol.arrayOf offer
+            attackers <- Protocol.field "attackers" offer >>= Protocol.arrayOf
             pure $ MkPicker [uncurry (MkGroup (Text.pack "Choose attackers") (named attackers)) (every attackers) False Nothing] (Right . R.Array . concat) (\n -> Text.pack (if n == 0 then "No attack" else "Attack with " <> show n))
           "DeclareBlockers" -> do
             blockers <- blockOffer offer
@@ -1704,16 +1726,17 @@ form naming request texts picked focused typed =
                                pure (MkAnswer option, named' <> many count)
                           in if length choices > comboPast then combo typed choices else fmap (uncurry button) choices
         "DeclareAttackers"
-          | Just attackers <- Protocol.arrayOf offer,
+          | Just attackers <- Protocol.field "attackers" offer >>= Protocol.arrayOf,
             Just shown <- Request.view request,
             Just chooser <- picker naming request ->
               let count = Set.size picked
-               in [ heading "Declare attackers: choose the creatures to attack with.",
-                    Element.el "div" ["actions"] [] (toggles Nothing 0 (Natural.length attackers) (fmap (Bifunctor.second (Offer.listedName naming shown)) (zip [0 ..] attackers))),
-                    Element.el "div" ["passes"] [] $
-                      [(if count == 0 then id else pendingAs attacking) (primary MkSubmit (send chooser (Int.toNaturalSaturating count)))]
-                        <> (Monad.guard (count < length attackers) *> [pendingAs attacking (shortcut [] "A" (MkAnswer (R.Array attackers)) (Text.pack "Attack with all"))])
-                  ]
+               in [heading "Declare attackers: choose the creatures to attack with."]
+                    <> leftOut naming request picked
+                    <> [ Element.el "div" ["actions"] [] (toggles Nothing 0 (Natural.length attackers) (fmap (Bifunctor.second (Offer.listedName naming shown)) (zip [0 ..] attackers))),
+                         Element.el "div" ["passes"] [] $
+                           [(if count == 0 then id else pendingAs attacking) (primary MkSubmit (send chooser (Int.toNaturalSaturating count)))]
+                             <> (Monad.guard (count < length attackers) *> [pendingAs attacking (shortcut [] "A" (MkAnswer (R.Array attackers)) (Text.pack "Attack with all"))])
+                       ]
         kind
           | amounted request || elem kind ["ChooseRedistribution", "DividePiles"] || (kind == "ChooseWordSwap" && maybe False (all ((<= 12) . length . options) . groups) (picker naming request)),
             Just shown <- Request.view request,
@@ -1818,24 +1841,25 @@ form naming request texts picked focused typed =
         "DeclareBlockers"
           | Just chooser <- picker naming request ->
               heading "Declare blockers: choose a creature of yours, then the attacker it blocks."
-                : concat
-                  ( do
-                      (g, group) <- zip [0 ..] (groups chooser)
-                      pure
-                        ( ( if focused == Just g
-                              then Element.el "h3" ["subhead", "focused"] [Element.attr "aria-current" (Text.pack "true")] (Mana.rich (title group <> Text.pack ": choose the attacker it blocks"))
-                              else Element.el "h3" ["subhead"] [] (Mana.rich (title group))
+                : leftOut naming request picked
+                  <> concat
+                    ( do
+                        (g, group) <- zip [0 ..] (groups chooser)
+                        pure
+                          ( ( if focused == Just g
+                                then Element.el "h3" ["subhead", "focused"] [Element.attr "aria-current" (Text.pack "true")] (Mana.rich (title group <> Text.pack ": choose the attacker it blocks"))
+                                else Element.el "h3" ["subhead"] [] (Mana.rich (title group))
+                            )
+                              : toggles
+                                Nothing
+                                g
+                                (most group)
+                                ( do
+                                    (i, (_, label)) <- zip [0 ..] (options group)
+                                    pure (i, label)
+                                )
                           )
-                            : toggles
-                              Nothing
-                              g
-                              (most group)
-                              ( do
-                                  (i, (_, label)) <- zip [0 ..] (options group)
-                                  pure (i, label)
-                              )
-                        )
-                  )
+                    )
                   <> [(if Set.null picked then id else pendingAs (Text.pack "Blocking\x2026")) (primary MkSubmit (send chooser (Int.toNaturalSaturating (Set.size picked))))]
         _
           | Just chooser <- picker naming request ->

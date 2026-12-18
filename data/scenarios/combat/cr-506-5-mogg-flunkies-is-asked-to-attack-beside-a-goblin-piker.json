@@ -50,10 +50,12 @@
           "of": "Prompt",
           "is": {
             "kind": "DeclareAttackers",
-            "offer": [
-              "$flunkies",
-              "$piker"
-            ]
+            "offer": {
+              "attackers": [
+                "$flunkies",
+                "$piker"
+              ]
+            }
           }
         }
       }

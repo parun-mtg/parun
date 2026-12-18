@@ -115,9 +115,11 @@
         "View": {
           "is": {
             "kind": "DeclareAttackers",
-            "offer": [
-              "$twin"
-            ]
+            "offer": {
+              "attackers": [
+                "$twin"
+              ]
+            }
           },
           "of": "Prompt"
         }

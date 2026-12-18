@@ -1023,7 +1023,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     let (one, g1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
         (two, g2) = S.addPermanent bears S.alice g1
         (three, gs) = S.addPermanent bears S.alice g2
-        request = (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) {Request.question = Question.MkQuestion S.alice (Text.pack "DeclareAttackers") (R.Array (fmap (PromptOffer.object Protocol.namer) [one, two, three])) Nothing Nothing}
+        request = (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) {Request.question = Question.MkQuestion S.alice (Text.pack "DeclareAttackers") (R.Object [(Text.pack "attackers", R.Array (fmap (PromptOffer.object Protocol.namer) [one, two, three]))]) Nothing Nothing}
         page picked = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = picked}
         named = "Your Grizzly Bears 2/2 \x00d7\&3"
         click said picked = Html.search (\node -> Html.spoken node == Text.pack (said <> named)) (page picked) >>= \path -> Html.handler (Text.pack "click") path (page picked)
@@ -1043,7 +1043,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "from three, two, one, then none" (down every >>= down >>= down) (Just Set.empty)
     Spec.assertEqWith s "no plus once every attacker is picked" (click "One more " every) Nothing
     Spec.assertBool s (Text.isInfixOf (Text.pack "aria-keyshortcuts=\"A\" data-pending=\"Attacking\x2026\">Attack with all</button>") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))) "A attacks with all"
-    let alone = request {Request.question = (Request.question request) {Question.offer = R.Array [PromptOffer.object Protocol.namer one]}}
+    let alone = request {Request.question = (Request.question request) {Question.offer = R.Object [(Text.pack "attackers", R.Array [PromptOffer.object Protocol.namer one])]}}
         attackAll = Html.labelled (Text.pack "button") (Text.pack "Attack with all") (Question.Web.view Wording.unnamed alone Question.Web.blank)
     Spec.assertBool s (Maybe.isJust attackAll) "offered for a lone attacker too"
     Spec.assertBool s (Maybe.isNothing (Html.labelled (Text.pack "button") (Text.pack "Attack with all") (Question.Web.view Wording.unnamed alone Question.Web.blank {Question.Web.selected = Set.singleton (0, 0)}))) "but not once every attacker is picked"
@@ -1092,10 +1092,75 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         Spec.assertBool s (Text.isInfixOf reason again) ("the second names the Screen: " <> Text.unpack again)
       _ -> Spec.assertFailure s "the declaration should be asked twice"
 
+  Spec.it s "CR 508.1d an attack declaration leaving home a creature that must attack is warned of before it is sent" $ do
+    berserkers <- S.printingOf s registry "Berserkers of Blood Ridge"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (gs, _, _) = S.combatBoardOf [berserkers, piker] []
+        -- The first ask is kept and answered legally.
+        answer :: Asked.Asked GameState.GameState r -> State.State [Request.Request] r
+        answer asked = case Asked.prompt asked of
+          Prompt.DeclareAttackers _ _ candidates -> do
+            State.modify' (<> Maybe.maybeToList (Protocol.requestFor asked))
+            pure candidates
+          prompt -> pure (S.identityAnswer prompt)
+        requests = snd (State.runState (Engine.runGameAsked answer gs (Engine.Combat.declareAttackers S.manaPerformer S.alice)) [])
+        warning = Text.pack "Your Berserkers of Blood Ridge 4/4 must attack if able."
+    case requests of
+      [request] -> do
+        let said picked = Html.content (Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = picked})
+        Spec.assertBool s (Text.isInfixOf warning (said Set.empty)) ("no attackers picked warns of the Berserkers: " <> Text.unpack (said Set.empty))
+        Spec.assertBool s (Text.isInfixOf warning (said (Set.singleton (0, 1)))) "the Piker alone warns of them too"
+        Spec.assertBool s (not (Text.isInfixOf (Text.pack "must attack") (said (Set.singleton (0, 0))))) "the Berserkers alone warns of nothing"
+      _ -> Spec.assertFailure s "the declaration should be asked once"
+
+  Spec.it s "CR 509.1c a block declaration leaving out a creature that must block is warned of before it is sent" $ do
+    screen <- S.printingOf s registry "Razorgrass Screen"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (board, _, theirs) = S.combatBoardOf [piker] [screen, piker]
+        gs = snd (Engine.runGamePure S.aggressiveAnswer board (Engine.Combat.declareAttackers S.manaPerformer S.alice))
+        -- The first ask is kept and answered with every candidate on the first attacker.
+        answer :: Asked.Asked GameState.GameState r -> State.State [Request.Request] r
+        answer asked = case Asked.prompt asked of
+          Prompt.DeclareBlockers _ _ candidates attackers -> do
+            State.modify' (<> Maybe.maybeToList (Protocol.requestFor asked))
+            pure (Map.fromList (concatMap (\(b, _) -> fmap (\a -> (b, Set.singleton a)) (take 1 attackers)) candidates))
+          prompt -> pure (S.identityAnswer prompt)
+        requests = snd (State.runState (Engine.runGameAsked answer gs (Engine.Combat.declareBlockers S.manaPerformer)) [])
+        warning = Text.pack "Your Razorgrass Screen 2/1 must block if able."
+    case requests of
+      [request] -> do
+        let said picked = Html.content (Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = picked})
+            screenAt = do
+              (g, (blocker, _)) <- zip [0 ..] (foldMap fst (Question.Web.blocks request))
+              Monad.guard (elem blocker (take 1 theirs))
+              pure (g, 0)
+        Spec.assertEqWith s "the Screen is offered" (length screenAt) 1
+        Spec.assertBool s (Text.isInfixOf warning (said Set.empty)) ("no blocks picked warns of the Screen: " <> Text.unpack (said Set.empty))
+        Spec.assertBool s (not (Text.isInfixOf (Text.pack "must block") (said (Set.fromList screenAt)))) "the Screen blocking warns of nothing"
+      _ -> Spec.assertFailure s "the declaration should be asked once"
+
+  Spec.it s "CR 509.1c a creature that must block is not warned of where another can block in its place" $ do
+    screen <- S.printingOf s registry "Razorgrass Screen"
+    arbiter <- S.printingOf s registry "Silent Arbiter"
+    piker <- S.printingOf s registry "Goblin Piker"
+    -- Under the Arbiter one block is the maximum, and either Screen attains it.
+    let (board, _, _) = S.combatBoardOf [piker] [screen, screen, arbiter]
+        gs = snd (Engine.runGamePure S.aggressiveAnswer board (Engine.Combat.declareAttackers S.manaPerformer S.alice))
+        answer :: Asked.Asked GameState.GameState r -> State.State [Request.Request] r
+        answer asked = case Asked.prompt asked of
+          Prompt.DeclareBlockers _ _ candidates attackers -> do
+            State.modify' (<> Maybe.maybeToList (Protocol.requestFor asked))
+            pure (Map.fromList (take 1 (concatMap (\(b, _) -> fmap (\a -> (b, Set.singleton a)) (take 1 attackers)) candidates)))
+          prompt -> pure (S.identityAnswer prompt)
+        requests = snd (State.runState (Engine.runGameAsked answer gs (Engine.Combat.declareBlockers S.manaPerformer)) [])
+    case requests of
+      [request] -> Spec.assertBool s (not (Text.isInfixOf (Text.pack "must block") (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)))) "no blocks picked warns of neither Screen"
+      _ -> Spec.assertFailure s "the declaration should be asked once"
+
   Spec.it s "a tile a tap picks is read by a long press, which leaves it unpicked" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     let (one, gs) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
-        request = (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) {Request.question = Question.MkQuestion S.alice (Text.pack "DeclareAttackers") (R.Array [PromptOffer.object Protocol.namer one]) Nothing Nothing}
+        request = (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) {Request.question = Question.MkQuestion S.alice (Text.pack "DeclareAttackers") (R.Object [(Text.pack "attackers", R.Array [PromptOffer.object Protocol.namer one])]) Nothing Nothing}
         view = Question.Web.view Wording.unnamed request Question.Web.blank
         on name = Html.search isCard view >>= \path -> Html.handler (Text.pack name) path view
     Spec.assertEqWith s "a tap picks it" (on "click") (Just (Question.Web.MkToggle 0 0))
@@ -1580,7 +1645,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "too many of a range" (submitted (fmap (Question.Web.MkToggle 0) [0, 1, 2])) (Question.Web.MkRefused (Text.pack "Pick at most 2."))
 
   Spec.it s "CR 508.1a attackers are any of those offered, none included" $ do
-    let request = asking (Text.pack "DeclareAttackers") (R.Array [R.Text (Text.pack "$1"), R.Text (Text.pack "$2")])
+    let request = asking (Text.pack "DeclareAttackers") (R.Object [(Text.pack "attackers", R.Array [R.Text (Text.pack "$1"), R.Text (Text.pack "$2")])])
     Spec.assertEqWith s "none" (Question.Web.step Wording.unnamed request Set.empty Question.Web.MkSubmit Text.empty) (Question.Web.MkReplied (R.Array []))
     Spec.assertEqWith s "both" (Question.Web.step Wording.unnamed request (picking request [Question.Web.MkToggle 0 1, Question.Web.MkToggle 0 0]) Question.Web.MkSubmit Text.empty) (Question.Web.MkReplied (R.Array [R.Text (Text.pack "$1"), R.Text (Text.pack "$2")]))
 
@@ -1645,7 +1710,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
           Html.MkElement node <- Html.elements (Text.pack "button") (Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = picked})
           Monad.guard (Html.propertyOf (Text.pack "data-object") node == Just (Text.pack (show (ObjectId.unwrap oid))))
           Foldable.toList (Html.propertyOf (Text.pack ("data-proposed-" <> name)) node)
-        attacking board = asked board S.alice "DeclareAttackers" (R.Array [ref one, ref other])
+        attacking board = asked board S.alice "DeclareAttackers" (R.Object [(Text.pack "attackers", R.Array [ref one, ref other])])
         blocking = asked gs S.bob "DeclareBlockers" (R.Object [(Text.pack "blockers", R.Array [R.Array [ref blocker, R.Array [ref one]]]), (Text.pack "attackers", R.Array [ref one])])
         targeting = requestFor gs (Prompt.ChooseTargets (Decider.MkDecider S.alice) S.alice spell (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (1, Set.fromList [Recipient.ToCreature blocker, Recipient.ToPlayer S.bob])))
         number = Text.pack . show . ObjectId.unwrap
