@@ -63,12 +63,12 @@ copySource = SlotName.MkSlotName (Text.pack "copySource")
 ownCopySource :: SlotName.SlotName
 ownCopySource = SlotName.MkSlotName (Text.pack "ownCopySource")
 
--- CR 731.2i / 707.8a: the reserved slot under which an object's own values
--- with it turned over are stored, beside `ownCopySource` above -- a MERGED
--- permanent's merge with each double-faced component turned, or a double-faced
--- token copy's other face -- its CR 731.2h flipped reading nested as PC.flipped
--- as the current one's is. No card's targetSlots may name it: an object's own
--- values are not a target.
+-- CR 731.2i / 707.8a / 707.10g: the reserved slot under which an object's own
+-- values with it turned over are stored, beside `ownCopySource` above -- a
+-- MERGED permanent's merge with each double-faced component turned, or a
+-- double-faced token copy's or spell copy's other face -- its CR 731.2h
+-- flipped reading nested as PC.flipped as the current one's is. No card's
+-- targetSlots may name it: an object's own values are not a target.
 turnedCopySource :: SlotName.SlotName
 turnedCopySource = SlotName.MkSlotName (Text.pack "turnedCopySource")
 
@@ -2198,10 +2198,21 @@ setCopy pc = Map.insert copySource (Binding.empty {Binding.copy = Just pc})
 setOwnCopy :: ProjectedCharacteristics.ProjectedCharacteristics -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setOwnCopy pc = Map.insert ownCopySource (Binding.empty {Binding.copy = Just pc}) . Map.delete copySource
 
--- CR 707.8a / 731.2i: stamp an object's own values with it turned over, under
--- `turnedCopySource`, beside the ones `setOwnCopy` stamps.
-setTurnedCopy :: ProjectedCharacteristics.ProjectedCharacteristics -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
-setTurnedCopy pc = Map.insert turnedCopySource (Binding.empty {Binding.copy = Just pc})
+-- CR 707.8a / 707.10g / 731.2i: stamp an object's own values with it turned
+-- over, under `turnedCopySource`, beside the ones `setOwnCopy` stamps; Nothing
+-- for an object with no other face clears the slot.
+setTurnedCopy :: Maybe ProjectedCharacteristics.ProjectedCharacteristics -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setTurnedCopy turned = Map.alter (const (fmap (\pc -> Binding.empty {Binding.copy = Just pc}) turned)) turnedCopySource
+
+-- The values `setTurnedCopy` stamped.
+turnedCopyOf :: Map.Map SlotName.SlotName Binding.Binding -> Maybe ProjectedCharacteristics.ProjectedCharacteristics
+turnedCopyOf m = Binding.copy =<< Map.lookup turnedCopySource m
+
+-- CR 400.7a / 707.10f / 707.10g: the copy stamps an object `m` describes keeps
+-- as it becomes a new one -- a permanent spell resolving -- `stamp` as its own
+-- values, beside its own turned reading unless a copy effect covers them.
+keptCopy :: Maybe ProjectedCharacteristics.ProjectedCharacteristics -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+keptCopy stamp m = foldMap (\pc -> setTurnedCopy (if Map.member copySource m then Nothing else turnedCopyOf m) (setOwnCopy pc Map.empty)) stamp
 
 -- CR 731.2a with CR 731.2i: readings of one merge, the current one as the
 -- object's own values, the turned-over one beside it, and CR 701.20a's shown
@@ -2219,7 +2230,7 @@ setMergeCopy :: ProjectedCharacteristics.ProjectedCharacteristics -> ProjectedCh
 setMergeCopy pc turnedPc upPc shownPc =
   Map.alter (const (if shownPc == Maybe.fromMaybe pc upPc then Nothing else Just (Binding.empty {Binding.copy = Just shownPc}))) shownMergeSource
     . Map.alter (const (fmap (\up -> Binding.empty {Binding.copy = Just up}) upPc)) upMergeSource
-    . setTurnedCopy turnedPc
+    . setTurnedCopy (Just turnedPc)
     . setOwnCopy pc
 
 -- CR 731.2f: a merged permanent turns face up or down, so every component
@@ -2234,7 +2245,7 @@ unstashMergeCopy m = case Map.lookup upMergeSource m of
   Just up -> Map.insert ownCopySource up (Map.insert turnedCopySource up (Map.delete upMergeSource m))
   Nothing -> m
 
--- CR 731.2i / 707.8a: a merged permanent or a double-faced token copy
+-- CR 731.2i / 707.8a / 707.10g: a merged permanent or a double-faced copy
 -- transforms, so the turned reading of its own values becomes the current one,
 -- its flipped reading with it, since CR 731.2h's flip component stays flipped
 -- (CR 710.4). A SWAP, so turning it back restores the reading it had. It turns

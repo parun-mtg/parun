@@ -1102,7 +1102,7 @@ objectRefPlayerRefPositions :: [(String, ObjectRef.ObjectRef, [PlayerRef.PlayerR
 objectRefPlayerRefPositions =
   [ ("top-of-library", ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (plantedPlayer "tl") (Quantity.Type.Literal 1) Nothing LibraryPosition.Top), [plantedPlayer "tl"]),
     ("top-of-library-until", ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (plantedPlayer "tu") (Filter.Type.And []) (Quantity.Type.Literal 1) (Quantity.Type.Literal 1) Nothing Nothing), [plantedPlayer "tu"]),
-    ("top-of-graveyard", ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard (plantedPlayer "tg") (Quantity.Type.Literal 1) (Filter.Type.And [])), [plantedPlayer "tg"]),
+    ("top-of-graveyard", ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard (plantedPlayer "tg") (Quantity.Type.Literal 1) (Filter.Type.And []) LibraryPosition.Top), [plantedPlayer "tg"]),
     ("chosen-card-in-hand", ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand (plantedPlayer "ch") (Filter.Type.And []) HowMany.one Nothing), [plantedPlayer "ch"]),
     ("random-card-in-hand", ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Hand (plantedPlayer "rh") (Filter.Type.And []) (Quantity.Type.Literal 1)), [plantedPlayer "rh"]),
     ("random-card-in-library", ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Library (plantedPlayer "rl") (Filter.Type.And []) (Quantity.Type.Literal 1)), [plantedPlayer "rl"]),
@@ -4126,7 +4126,7 @@ objectRefFilters ref = case ref of
   -- Phyrexian Grimoire's "the top two cards of your graveyard": TopOfLibrary's
   -- position and depth over the other ordered pile, linted that arm's way, plus
   -- the Filter Corpse Dance's "top creature card" states, TopOfLibraryUntil's way.
-  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard _ _ f) -> unframed [f] <> refFilters ref
+  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard _ _ f _) -> unframed [f] <> refFilters ref
   -- Port of Karfell's "a creature card from your graveyard"; its ZoneScope and
   -- its Chooser name players, so the Filter is linted as for the graveyard
   -- sweep above, and Fall of the Thran's count goes through refFilters beside
@@ -4344,11 +4344,12 @@ domainFilters domain = case domain of
   CopyDomain.InSlot _ -> []
 
 -- CR 601.3's pool as the atom selecting the same cards: none for the whole zone,
--- nor for ExiledByYou, which no Filter atom states.
+-- nor for ExiledByYou or TopCard, which no Filter atom states.
 poolFilters :: PermissionPool.PermissionPool -> [Filter.Type.Filter Keyword.Keyword]
 poolFilters pool = case pool of
   PermissionPool.EveryCard -> []
   PermissionPool.ExiledByYou -> []
+  PermissionPool.TopCard -> []
   PermissionPool.InExiledPile pile -> [Filter.Type.IsExiledWithSource pile]
 
 -- BOTH axes of every Quantity a Condition compares, off Resolve.conditionQuantities

@@ -133,7 +133,8 @@
                             "type": "UntilEndOfYourNextTurn"
                           },
                           "what": {
-                            "type": "PhaseIn"
+                            "type": "Phase",
+                            "value": "In"
                           }
                         }
                       },

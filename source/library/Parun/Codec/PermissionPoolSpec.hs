@@ -29,5 +29,11 @@ spec s = Spec.describe s "Parun.Codec.PermissionPool" $ do
       PermissionPool.codec
       PermissionPool.ExiledByYou
       " {\"type\":\"ExiledByYou\"} "
+  Spec.it s "TopCard" $
+    Common.assertCodec
+      s
+      PermissionPool.codec
+      PermissionPool.TopCard
+      " {\"type\":\"TopCard\"} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s PermissionPool.codec

@@ -5,6 +5,8 @@ module Parun.Codec.PayGate where
 
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Strict as Map
+import qualified Data.Text as Text
 import qualified Parun.Codec.ClauseIndex as ClauseIndex
 import qualified Parun.Codec.Cost as Cost
 import qualified Parun.Codec.CostBasis as CostBasis
@@ -19,6 +21,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.CostChoice as CostChoice
+import qualified Parun.Types.PayBranch as PayBranch.Type
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayerGrouping as PayerGrouping
@@ -39,13 +42,14 @@ import qualified Parun.Types.PayerGrouping as PayerGrouping
 -- `basis` is Flash's alone: CR 118.6 lets a cost be described in terms of
 -- another object's mana cost rather than printed, and every other gate prints
 -- one. `x` is Flameblast Dragon's: an {X} chosen as the ability resolves (CR
--- 107.3f) rather than announced. `marks` is CR 702.30a's mint's alone.
+-- 107.3f) rather than announced. `marks` is the CR 702.30a and CR 702.24a
+-- mints' alone.
 -- `grouping` is Jointly only for a team's one payment (CR 805.2).
 --
 -- `cost` is the gate's first option and `orCosts` the rest, in printed order
 -- (Parun.Types.PayGate.cost), so a one-option gate writes no list.
 codec :: Codec.Codec PayGate.PayGate
-codec = Fields.object $ do
+codec = Fields.objectWith marksAnOffer $ do
   payer <- Fields.required "payer" PlayerRef.codec PayGate.payer
   grouping <- Fields.defaulted "grouping" PayerGrouping.Severally PayerGrouping.codec PayGate.grouping
   cost <- Fields.required "cost" (Cost.codec Keyword.codec) (NonEmpty.head . CostChoice.unwrap . PayGate.cost)
@@ -56,7 +60,7 @@ codec = Fields.object $ do
   perEach <- Fields.defaulted "perEach" Nothing (Common.maybe Quantity.codec) PayGate.perEach
   x <- Fields.defaulted "x" Nothing (Common.maybe Quantity.codec) PayGate.x
   offeredAt <- Fields.defaulted "offeredAt" Nothing (Common.maybe ClauseIndex.codec) PayGate.offeredAt
-  marks <- Fields.defaulted "marks" Nothing (Common.maybe PermanentAction.codec) PayGate.marks
+  marks <- Fields.defaulted "marks" Map.empty (Common.keyedList (Common.keyValue PayBranch.codec PermanentAction.codec)) PayGate.marks
   pure
     PayGate.MkPayGate
       { PayGate.payer = payer,
@@ -70,3 +74,11 @@ codec = Fields.object $ do
         PayGate.offeredAt = offeredAt,
         PayGate.marks = marks
       }
+
+-- Unprinted: an act marked on the outcome where nobody paid, which
+-- Parun.Engine.Resolve.Effect.payOffers would record nothing for.
+marksAnOffer :: PayGate.PayGate -> Either Text.Text PayGate.PayGate
+marksAnOffer gate =
+  if Map.member PayBranch.Type.IfNonePaid (PayGate.marks gate)
+    then Left (Text.pack "PayGate: an act marked on IfNonePaid is unprinted and not supported")
+    else Right gate

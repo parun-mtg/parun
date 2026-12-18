@@ -939,16 +939,23 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                   -- copiable values (CR 707.9b) and survives CR 707.10f's token.
                   -- `own` is Nothing for CreateCopy's reason: a copy put onto the
                   -- stack has no previous copiable values for CR 707.9c to retain.
+                  --
+                  -- CR 707.10g: a copy of a double-faced spell has both faces, so
+                  -- the other face's values are stamped beside the shown one's,
+                  -- for Game.turnedObject to swap in. data/scenarios/ertais-meddling's
+                  -- Delver of Secrets case proves it of an archived original, and
+                  -- double-major-copies-a-delver-of-secrets-spell-as-a-token-that-transforms
+                  -- of a live one.
                   except = Replacement.applyCopyExceptions (Common.thisAbilitySource resolving gs) Nothing exceptions
                   stampCopiable = case kind of
-                    StackObjectKind.Spell | Maybe.isJust (Game.lookupObject original gs) -> Binding.setOwnCopy (except (Event.copiedSnapshot original gs))
+                    StackObjectKind.Spell | Maybe.isJust (Game.lookupObject original gs) -> let copied = Event.liveCopiedToken original gs in Binding.setTurnedCopy (fmap except (TokenCopy.turned copied)) . Binding.setOwnCopy (except (TokenCopy.values copied))
                     -- An ARCHIVED spell's exceptions are re-folded over the snapshot
                     -- Snapshots.stackArchive holds. A REGRESSION FENCE rather than a
                     -- proved line: no effect on a road to the archive carries an exception --
                     -- rule 702.50a's epic writes its own into the archived snapshot
                     -- (Keyword.withoutEpic), and a copy-this-spell keyword trigger
                     -- (Parun.Engine.Keyword.copiesOf) states none.
-                    StackObjectKind.Spell -> maybe id (Binding.setOwnCopy . except) (Game.copyStampOf obj)
+                    StackObjectKind.Spell -> maybe id (\pc -> Binding.setTurnedCopy (fmap except (Binding.turnedCopyOf (Object.bindings obj))) . Binding.setOwnCopy (except pc)) (Game.copyStampOf obj)
                     StackObjectKind.ActivatedAbility -> id
                     StackObjectKind.TriggeredAbility -> id
                   -- CR 201.5's slot, and the one place the two nouns CR 707.10

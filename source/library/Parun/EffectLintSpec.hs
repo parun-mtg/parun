@@ -2793,7 +2793,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             { Face.spell =
                 Mint.oneModeOf Map.empty (Seq.fromList [Mint.mandatory (Seq.singleton destruction), Clause.MkClause Nothing Nothing Nothing optionality gate Seq.empty])
             }
-        payerFace ref = clauseFace (Just (PayGate.MkPayGate ref PayerGrouping.Severally (CostChoice.MkCostChoice (Cost.Type.MkCost Nothing [] :| [])) Nothing PayBranch.IfNotPaid PayObligation.Optional Nothing Nothing Nothing Nothing)) Optionality.Mandatory
+        payerFace ref = clauseFace (Just (PayGate.MkPayGate ref PayerGrouping.Severally (CostChoice.MkCostChoice (Cost.Type.MkCost Nothing [] :| [])) Nothing PayBranch.IfNotPaid PayObligation.Optional Nothing Nothing Nothing mempty)) Optionality.Mandatory
         askerFace ref = clauseFace Nothing (Optionality.Optional ref MayPass.AllSeatsFirst)
         -- CR 111.1's token, whose OWN printed text carries that same predicate:
         -- Face.enchant is a Filter position cardFilters walks, so effectFilters
@@ -5553,7 +5553,7 @@ movesAtMostOne ref = case ref of
   -- depth above gets -- this lint asks what a card may be written as.
   ObjectRef.TopOfLibraryUntil {} -> False
   -- TopOfLibrary's reading over CR 404.1's ordered pile.
-  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard player depth _) -> case depth of
+  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard player depth _ _) -> case depth of
     Quantity.Type.Literal n -> n <= 1 && namesOneSeat player
     _ -> False
   -- The ref's COUNT per CHOOSER: the resolving controller chooses once

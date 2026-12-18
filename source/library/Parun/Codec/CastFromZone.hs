@@ -50,6 +50,9 @@ import qualified Parun.Types.Zone as Zone
 -- refused, and Parun.Codec.CastFromZoneSpec's "rejects casting as an
 -- Adventure" and "rejects an exile rider watching an opponent's graveyard"
 -- prove the refusals.
+--
+-- A top-card pool outside a graveyard is refused too: pileCandidates in
+-- Parun.Engine.Cast narrows a library to its top card for every permission.
 codec :: Codec.Codec CastFromZone.CastFromZone
 codec = Fields.objectWith verbIsPrinted $ do
   from <- Fields.defaulted "from" Nothing (Common.maybe InZone.codec) CastFromZone.from
@@ -76,4 +79,5 @@ verbIsPrinted grant
   | Maybe.isNothing (CastFromZone.from grant) && not (CastFromZone.outsideTheGame grant) = Left (Text.pack "CastFromZone: a permission opening no zone must open outside the game")
   | CastFromZone.asThoughYours grant && fmap InZone.Type.zone (CastFromZone.from grant) /= Just Zone.Graveyard = Left (Text.pack "CastFromZone: \"as though those cards were in your graveyard\" is unprinted outside a graveyard")
   | not (all (\relation -> elem relation [PlayerRelation.Type.You, PlayerRelation.Type.AnyPlayer]) (CastFromZone.exiledInstead grant)) = Left (Text.pack "CastFromZone: an exile rider watching a graveyard other than \"your\" or \"a\" graveyard is unprinted and not supported")
+  | CastFromZone.pool grant == PermissionPool.TopCard && fmap InZone.Type.zone (CastFromZone.from grant) /= Just Zone.Graveyard = Left (Text.pack "CastFromZone: a top-card pool is a graveyard's; a library permission is narrowed to its top card already")
   | otherwise = Right grant

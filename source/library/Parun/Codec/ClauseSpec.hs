@@ -3,6 +3,7 @@
 module Parun.Codec.ClauseSpec where
 
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -138,7 +139,7 @@ spec s = Spec.describe s "Parun.Codec.Clause" $ do
                   PayGate.perEach = Nothing,
                   PayGate.x = Nothing,
                   PayGate.offeredAt = Nothing,
-                  PayGate.marks = Nothing
+                  PayGate.marks = Map.empty
                 }
           )
           (Seq.singleton (Effect.Counter (Counter.MkCounter (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) Nothing Nothing Nothing)))

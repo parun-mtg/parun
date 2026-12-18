@@ -265,6 +265,11 @@ component self named c =
             (CostDestination.Exile, PlayerScope.Related PlayerRelation.AnyPlayer, Just Trait.Owner) | n > 1 -> [Text.pack "Exile " <> moved <> Text.pack " from a single graveyard"]
             (CostDestination.LibraryBottom, PlayerScope.Related PlayerRelation.AnyPlayer, Just Trait.Owner) | n > 1 -> [Text.pack "Put " <> moved <> Text.pack " from a single graveyard on the bottom of their owner's library"]
             _ -> []
+        -- CR 404.2: the top card is the last one to arrive, Alms' "the top card" and
+        -- Necratog's "the top creature card".
+        CostComponent.ExileTopFromGraveyard f -> do
+          top <- singular named card f
+          [Text.pack "Exile the top " <> top <> Text.pack " of your graveyard"]
         CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand (CostAmount.Fixed n) f destination) -> do
           p <- Filter.phrase f named
           moved <- some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] []))

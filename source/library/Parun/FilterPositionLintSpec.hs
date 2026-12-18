@@ -602,6 +602,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.Shares {} -> False
   Filter.Type.HasSubtype {} -> False
   Filter.Type.ProducesColorOf {} -> False
+  Filter.Type.CouldProduceTypeOf {} -> False
   Filter.Type.HasName {} -> False
   Filter.Type.NameWordsAtLeast {} -> False
   Filter.Type.HasNameOriginallyPrintedIn {} -> False
@@ -1324,6 +1325,26 @@ couldBeTargetedByOffends :: CardSpec.Surveyed -> Bool
 couldBeTargetedByOffends card =
   let (framed, unframedCount) = couldBeTargetedByCounts card
    in unframedCount /= 0 || framed + unframedCount /= CardSpec.surveyedAtoms couldBeTargetedByTag card
+
+-- The CR 106.7 could-produce tag, spelled once.
+couldProduceTypeOfTag :: Text.Text
+couldProduceTypeOfTag = Text.pack "CouldProduceTypeOf"
+
+-- How many could-produce atoms this card carries in an effect's ref, and how
+-- many anywhere else. The second number is the offence.
+couldProduceTypeOfCounts :: CardSpec.Surveyed -> (Int, Int)
+couldProduceTypeOfCounts card =
+  let total wanted = sum (fmap (\(_, f) -> filterAtoms couldProduceTypeOfTag f) (filter (\(framing, _) -> (framing == CardSpec.SourceHostFramed) == wanted) (CardSpec.surveyedFilters card)))
+   in (total True, total False)
+
+-- Filter.CouldProduceTypeOf is answered only by
+-- Parun.Engine.Mana.bakeCouldProduce, which bakes an applied effect's object
+-- references; anywhere else it is a silent False. canAttachToSubjectOffends'
+-- two offences.
+couldProduceTypeOfOffends :: CardSpec.Surveyed -> Bool
+couldProduceTypeOfOffends card =
+  let (framed, unframedCount) = couldProduceTypeOfCounts card
+   in unframedCount /= 0 || framed + unframedCount /= CardSpec.surveyedAtoms couldProduceTypeOfTag card
 
 -- The CR 205.2a subject's-host tag, spelled once.
 hostOfSubjectCardTypeTag :: Text.Text
@@ -2880,6 +2901,16 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching (Filter.Type.CouldBeTargetedBy (SlotName.MkSlotName (Text.pack "thatSpell")))) Nothing]}
     Spec.assertBool s (couldBeTargetedByOffends (CardSpec.survey restricted)) "the atom in an affected set offends"
     Spec.assertEqWith s "counted outside the admitted position" (couldBeTargetedByCounts (CardSpec.survey restricted)) (2, 1)
+  Spec.it s "CR 106.7 no card asks CouldProduceTypeOf outside an effect's ref" $ do
+    let offenders = fmap fst (filter (any couldProduceTypeOfOffends . snd) pool)
+    Spec.assertEqWith s "the atom sits only in an effect's ref" (fmap (S.nameOf . Printing.card) offenders) []
+    assertAuthors s registry pool "each author's atom is framed by its effect's ref" couldProduceTypeOfCounts [("Mana Web", 1)]
+    -- The lint's own proof: the same atom in a static restriction's affected set.
+    web <- S.printingOf s registry "Mana Web"
+    let face = S.combinedFace web
+        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching (Filter.Type.CouldProduceTypeOf (SlotName.MkSlotName (Text.pack "thatManaSource")))) Nothing]}
+    Spec.assertBool s (couldProduceTypeOfOffends (CardSpec.survey restricted)) "the atom in an affected set offends"
+    Spec.assertEqWith s "counted outside the admitted position" (couldProduceTypeOfCounts (CardSpec.survey restricted)) (1, 1)
   -- CR 201.4's chosen name is CR 701.3a's atom in nearly the same frame:
   -- answerable only where the resolution's own context is built
   -- (Parun.Engine.Resolve.Slots.effectContext), and a silent False everywhere
@@ -3397,7 +3428,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Lavalanche", 1), -- its damage's object, Bonfire of the Damned's sentence
         ("Searing Blaze", 1), -- its second target slot, Huntmaster of the Fells's shape
         ("Weight of Spires", 1), -- its damage amount's Count filter, relative to the target's controller
-        ("Goblin Welder", 1) -- its graveyard card's target slot, Bioshift's shape over a card's owner (CR 108.4a)
+        ("Goblin Welder", 1), -- its graveyard card's target slot, Bioshift's shape over a card's owner (CR 108.4a)
+        ("Heart of Bogardan", 1) -- its trigger's damage object, Chandra's Fury's sentence
       ]
     -- The REJECTING direction, hand-built for the reason every sibling lint's is:
     -- a card that offends must not be loadable, so no file can carry one. Buried
@@ -4073,6 +4105,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Fiery Mantle", 1), -- Firebreathing's wording
         ("Manacles of Decay", 2), -- Firebreathing's shape with -1/-1, and an activated can't-block prohibition on its host
         ("Shadow Lance", 1), -- Firebreathing's pump, for {1}{B} and +2/+2
+        ("Nature's Kiss", 1), -- Shadow Lance's pump, for {1} and the top card of its controller's graveyard and +1/+1
         ("Adventuring Gear", 1), -- Firebreathing's pump, from a landfall trigger
         ("Skyclave Pick-Axe", 1), -- Adventuring Gear's wording
         ("Leering Emblem", 1), -- Adventuring Gear's pump on an Equipment's host, from a cast trigger
@@ -4150,6 +4183,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Thrull Retainer", 1), -- the same as Carapace
         ("Stamina", 1), -- the same as Carapace
         ("Briar Shield", 1), -- Carapace's sacrifice cost, its pump's ref the host
+        ("Kithkin Armor", 1), -- Carapace's sacrifice cost, its damage prevention's ref the host
         ("Soul Channeling", 1), -- Strands of Undeath's regenerate, paid with life
         ("Keldon Mantle", 3), -- Strands of Undeath's regenerate, Armor of Faith's pump, and the pump's keyword sibling
         ("Crown of Flames", 1), -- Armor of Faith's pump, with +1/+0
@@ -4469,7 +4503,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                                   PayGate.perEach = Nothing,
                                   PayGate.x = Nothing,
                                   PayGate.offeredAt = Nothing,
-                                  PayGate.marks = Nothing
+                                  PayGate.marks = Map.empty
                                 }
                           )
                           (Seq.singleton (Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot slot, SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}))
@@ -4677,7 +4711,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
               PayGate.perEach = Just (Quantity.Type.ObjectCounters kind),
               PayGate.x = Nothing,
               PayGate.offeredAt = Nothing,
-              PayGate.marks = Nothing
+              PayGate.marks = Map.empty
             }
         -- The PAIR, not just the Filter: PR #2739's reader's test says a keyword's
         -- own Filter carries KeywordFramed out through every quoting position, and

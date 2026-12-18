@@ -50,6 +50,7 @@ import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Loyalty as Loyalty
+import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
@@ -126,6 +127,7 @@ import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OptionalDecision as OptionalDecision
+import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayOffer as PayOffer
@@ -602,7 +604,8 @@ applyEffectWith runSubgame resolving source controller legal chosen effect = cau
   -- object to read.
   ability <- State.gets (Slots.resolvingAbilityName resolving)
   acquisition <- State.gets (\g -> Game.readingAcquisition resolving source g source)
-  applyOneEffect runSubgame resolving source controller legal chosen effect
+  baked <- State.gets (\g -> Mana.bakeCouldProduce legal g effect)
+  applyOneEffect runSubgame resolving source controller legal chosen baked
   State.modify' (Common.recordExiledWith ExileLink.MkExileLink {ExileLink.source = source, ExileLink.ability = ability, ExileLink.acquisition = acquisition, ExileLink.chosen = False, ExileLink.controller = Just controller, ExileLink.tokens = Set.empty} before)
   State.modify' (Common.recordCounteredWith source acquisition logged)
   State.modify' (Common.recordExilePile before)
@@ -2419,13 +2422,25 @@ payOffers runSubgame resolving source controller offer legal gate offers = do
       pure (payer, asked)
   let paid = foldr Binding.mergePaid Map.empty (Maybe.mapMaybe snd (Foldable.toList answered))
   State.modify' (Common.foldPaid resolving paid)
-  -- PayGate.marks: the source performs the act once anybody has paid (CR
-  -- 702.30a's echo cost, Shah of Naar Isle), carrying the mana every payer
-  -- spent (Binding.paidMana): CR 702.24a's cumulative upkeep, whose payment
-  -- Balduvian Fallen counts -- and every player who paid, Hibernation's End's
-  -- "whenever you pay".
-  Foldable.for_ (PayGate.marks gate) $ \action ->
-    Monad.when (any (Maybe.isJust . snd) answered) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action source Nothing (Binding.Type.mana =<< Map.lookup Binding.paidMana paid) (fmap fst (filter (Maybe.isJust . snd) (Foldable.toList answered)))))))
+  -- PayGate.marks: the source performs each outcome's act. IfPaid once anybody
+  -- has paid (CR 702.30a's echo cost, Shah of Naar Isle), carrying the mana
+  -- every payer spent (Binding.paidMana): CR 702.24a's cumulative upkeep, whose
+  -- payment Balduvian Fallen counts -- and every player who paid, Hibernation's
+  -- End's "whenever you pay". IfNotPaid for the players who did not pay, before
+  -- the clause's sacrifice, so CR 603.10's board still holds the source: Heart
+  -- of Bogardan's "when a player doesn't pay".
+  --
+  -- Unprinted: an act on IfNonePaid, recorded nowhere; Parun.Codec.PayGate
+  -- rejects it.
+  let payers = fmap fst (filter (Maybe.isJust . snd) (Foldable.toList answered))
+      decliners = fmap fst (filter (Maybe.isNothing . snd) (Foldable.toList answered))
+      selected branch = case branch of
+        PayBranch.IfPaid -> payers
+        PayBranch.IfNotPaid -> decliners
+        PayBranch.IfNonePaid -> []
+      spentOn branch = if branch == PayBranch.IfPaid then Binding.Type.mana =<< Map.lookup Binding.paidMana paid else Nothing
+  Foldable.for_ (Map.toAscList (PayGate.marks gate)) $ \(branch, action) ->
+    Monad.unless (null (selected branch)) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action source Nothing (spentOn branch) (selected branch)))))
   pure (Map.fromList (fmap (Bifunctor.second Maybe.isJust) (Foldable.toList answered)))
 
 -- CR 805.2 / 118.12: a Jointly gate's one offer to `team`, the players it

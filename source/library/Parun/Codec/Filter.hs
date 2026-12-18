@@ -110,6 +110,7 @@ codec keywordCodec =
       Arm.payload "HasColor" Color.codec Filter.HasColor (\x -> case x of Filter.HasColor y -> Just y; _ -> Nothing),
       Arm.payload "HasSubtype" Subtype.codec Filter.HasSubtype (\x -> case x of Filter.HasSubtype y -> Just y; _ -> Nothing),
       Arm.payload "ProducesColorOf" SlotName.codec Filter.ProducesColorOf (\x -> case x of Filter.ProducesColorOf y -> Just y; _ -> Nothing),
+      Arm.payload "CouldProduceTypeOf" SlotName.codec Filter.CouldProduceTypeOf (\x -> case x of Filter.CouldProduceTypeOf y -> Just y; _ -> Nothing),
       Arm.payload "HasName" CardName.codec Filter.HasName (\x -> case x of Filter.HasName y -> Just y; _ -> Nothing),
       Arm.payload "HasNameOriginallyPrintedIn" Expansion.codec Filter.HasNameOriginallyPrintedIn (\x -> case x of Filter.HasNameOriginallyPrintedIn y -> Just y; _ -> Nothing),
       Arm.payload "NameWordsAtLeast" Common.natural Filter.NameWordsAtLeast (\x -> case x of Filter.NameWordsAtLeast y -> Just y; _ -> Nothing),
@@ -404,6 +405,7 @@ tagOf x = case x of
   Filter.HasColor {} -> "HasColor"
   Filter.HasSubtype {} -> "HasSubtype"
   Filter.ProducesColorOf {} -> "ProducesColorOf"
+  Filter.CouldProduceTypeOf {} -> "CouldProduceTypeOf"
   Filter.HasName {} -> "HasName"
   Filter.HasNameOriginallyPrintedIn {} -> "HasNameOriginallyPrintedIn"
   Filter.NameWordsAtLeast {} -> "NameWordsAtLeast"

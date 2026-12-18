@@ -451,7 +451,7 @@ sheetContent sheet kind index = do
 tokenOfLot :: PlayerId.PlayerId -> PrintingId.PrintingId -> TokenLot.TokenLot -> Timestamp.Timestamp -> Object.Object
 tokenOfLot owner printing lot ts =
   (Object.new owner (Source.OfToken printing) Zone.Battlefield ts)
-    { Object.bindings = maybe Map.empty (\copied -> maybe id Binding.setTurnedCopy (TokenCopy.turned copied) (Binding.setOwnCopy (TokenCopy.values copied) Map.empty)) (TokenLot.copy lot),
+    { Object.bindings = maybe Map.empty (\copied -> Binding.setTurnedCopy (TokenCopy.turned copied) (Binding.setOwnCopy (TokenCopy.values copied) Map.empty)) (TokenLot.copy lot),
       Object.face = TokenCopy.face =<< TokenLot.copy lot,
       Object.die = TokenLot.die lot
     }
@@ -2943,9 +2943,10 @@ turnsTo oid gs
 -- Parun.MutateSpec's "CR 731.2i each double-faced component of a merged
 -- permanent turns over on its own" proves it.
 --
--- CR 707.8a for a double-faced token copy: its other face's values, stamped as
--- it was created (Parun.Engine.Event.Copy.copiedToken), become the current ones the
--- same way. data/scenarios'
+-- CR 707.8a / 707.10g for a double-faced token copy or a copy of a double-faced
+-- spell: its other face's values, stamped as it was created
+-- (Parun.Engine.Event.Copy.copiedToken), become the current ones the same way.
+-- data/scenarios'
 -- reflection-of-kiki-jiki-copy-of-enduring-angel-transforms-into-angelic-enforcer
 -- proves it.
 turnedObject :: Object.Object -> GameState.GameState -> Maybe Object.Object

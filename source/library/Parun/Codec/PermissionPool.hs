@@ -13,7 +13,8 @@ codec =
     tagOf
     [ Arm.nullary "EveryCard" PermissionPool.EveryCard,
       Arm.payload "InExiledPile" ExiledPile.codec PermissionPool.InExiledPile (\x -> case x of PermissionPool.InExiledPile y -> Just y; _ -> Nothing),
-      Arm.nullary "ExiledByYou" PermissionPool.ExiledByYou
+      Arm.nullary "ExiledByYou" PermissionPool.ExiledByYou,
+      Arm.nullary "TopCard" PermissionPool.TopCard
     ]
 
 tagOf :: PermissionPool.PermissionPool -> String
@@ -21,3 +22,4 @@ tagOf x = case x of
   PermissionPool.EveryCard -> "EveryCard"
   PermissionPool.InExiledPile {} -> "InExiledPile"
   PermissionPool.ExiledByYou -> "ExiledByYou"
+  PermissionPool.TopCard -> "TopCard"
