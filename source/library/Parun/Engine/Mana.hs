@@ -9,6 +9,7 @@ import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
+import qualified Data.Functor.Identity as Identity
 import Data.List ((\\))
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -1750,6 +1751,23 @@ typesOf = fmap ManaUnit.manaType . unitsOf
 -- mana/cr-118-3-a-lone-sol-ring-pays-2-but-not-3 is the standing proof against.
 manaTypesOf :: ObjectId.ObjectId -> GameState.GameState -> [ManaType.ManaType]
 manaTypesOf = manaTypesVisiting Set.empty
+
+-- CR 106.7: each Filter.CouldProduceTypeOf in an effect's object references,
+-- named outright as the battlefield objects that could produce a type of mana
+-- an object `legal` binds at its slot could produce, read on `gs` as the
+-- instruction is followed (CR 608.2c). Not into a nested effect, which is
+-- baked when it is applied. Mana Web's scenarios prove it.
+bakeCouldProduce :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Effect.Effect card ability -> Effect.Effect card ability
+bakeCouldProduce legal gs =
+  let bake predicate = case predicate of
+        Filter.Type.CouldProduceTypeOf slot ->
+          let bound = Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup slot legal))
+              wanted = Set.fromList (concatMap (\x -> manaTypesOf x gs) bound)
+              could oid = any (\t -> Set.member t wanted) (manaTypesOf oid gs)
+           in Filter.Type.Or (fmap Filter.Type.IsObject (filter could (Set.toList (GameState.battlefield gs))))
+        _ -> Identity.runIdentity (Children.filterChildren (Children.descending (Identity.Identity . bake)) predicate)
+      ref = Identity.runIdentity . Children.objectRefChildren Children.objectRefLeaves {Children.refFilter = Identity.Identity . bake, Children.refNested = Identity.Identity . ref}
+   in Identity.runIdentity . Children.effectChildren Children.effectLeaves {Children.onObjectRef = Identity.Identity . ref}
 
 -- The same question asked while the sources in `visited` are being asked it
 -- (`produced`).

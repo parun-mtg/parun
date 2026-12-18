@@ -2966,6 +2966,9 @@ matches context view predicate = case predicate of
                 pure c
             )
      in maybe False (not . Set.null . Set.intersection produced) (Map.lookup slot (slotColors context))
+  -- Answered by its bake (Parun.Engine.Mana.bakeCouldProduce), which a View
+  -- cannot: CR 106.7 runs each ability on the board.
+  Filter.CouldProduceTypeOf _ -> False
   -- CR 709.4a's own test, said the way that rule says it: membership, so an
   -- object showing several names matches on any one of them. Or, CR 113.6b, a
   -- graveyard card whose rules text counts it as named n for effects of spells
@@ -4243,6 +4246,7 @@ manaValueThresholds predicate = case predicate of
   Filter.Shares _ anchor -> foldMap manaValueThresholds (anchorFilter anchor)
   Filter.HasSubtype _ -> []
   Filter.ProducesColorOf _ -> []
+  Filter.CouldProduceTypeOf _ -> []
   Filter.HasName _ -> []
   Filter.NameWordsAtLeast _ -> []
   Filter.HasNameOriginallyPrintedIn _ -> []
@@ -4433,6 +4437,7 @@ statesAQuality predicate = case predicate of
   Filter.Shares _ _ -> True
   Filter.HasSubtype _ -> True
   Filter.ProducesColorOf _ -> True
+  Filter.CouldProduceTypeOf _ -> True
   -- CR 701.23b's "stated quality" at its sharpest -- a named card is the most
   -- specific description a search can give -- so the searcher may decline to
   -- find one that is there, and CR 701.23d's "must find" does not apply.
@@ -4653,6 +4658,7 @@ readsSourceValues predicate = case predicate of
     Anchor.SpentMana -> False
   Filter.HasSubtype _ -> False
   Filter.ProducesColorOf _ -> False
+  Filter.CouldProduceTypeOf _ -> False
   -- The source's names matter only to a graveyard candidate (matches'
   -- countsAsNamedFor), and a wish's candidates are outside the game.
   Filter.HasName _ -> False
@@ -4810,6 +4816,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.Shares {} -> False
   Filter.HasSubtype {} -> False
   Filter.ProducesColorOf {} -> False
+  Filter.CouldProduceTypeOf {} -> False
   Filter.HasName {} -> False
   Filter.NameWordsAtLeast {} -> False
   Filter.HasNameOriginallyPrintedIn {} -> False

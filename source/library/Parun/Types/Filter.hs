@@ -96,6 +96,9 @@ data Filter keyword
     -- land types rather than the abilities (Dakkon
     -- Blackblade Avatar's "can produce mana of one of the card's colors").
     ProducesColorOf SlotName.SlotName
+  | -- | CR 106.7: the candidate could produce a type of mana the object bound
+    -- at this slot could produce (Mana Web), baked by Parun.Engine.Mana.bakeCouldProduce.
+    CouldProduceTypeOf SlotName.SlotName
   | -- | CR 201.2: the object's names include this LITERAL one. Membership, as CR
     -- 709.4a states the test -- a split card off the stack and a Room with both
     -- doors unlocked each show two names at once. The printed name, never a

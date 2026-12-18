@@ -641,6 +641,7 @@ filterChildren children predicate = case predicate of
   Filter.Shares trait anchor -> fmap (Filter.Shares trait) (anchorChildren children anchor)
   Filter.HasSubtype _ -> pure predicate
   Filter.ProducesColorOf name -> fmap Filter.ProducesColorOf (slot children SlotArity.One name)
+  Filter.CouldProduceTypeOf name -> fmap Filter.CouldProduceTypeOf (slot children SlotArity.One name)
   Filter.HasName _ -> pure predicate
   Filter.HasNameOriginallyPrintedIn _ -> pure predicate
   Filter.NameWordsAtLeast _ -> pure predicate
