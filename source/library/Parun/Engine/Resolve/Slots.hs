@@ -660,7 +660,7 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ filter_ weight count cap _) -> joinSlots (filterSlotsOf filter_ : fmap quantitySlots (weight : count : Maybe.maybeToList cap))
   -- TopOfLibrary's read over the other ordered pile: the count and the Filter,
   -- the SEAT being objectRefPlayerRefs' half.
-  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard _ count filter_) -> joinSlots [filterSlotsOf filter_, quantitySlots count]
+  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard _ count filter_ _) -> joinSlots [filterSlotsOf filter_, quantitySlots count]
   -- Both halves name a slot: WHO CHOOSES through the Chooser, and WHOSE
   -- graveyards through the scope -- reported for EachCardInGraveyard's reason,
   -- since Grasping Tentacles' scope is a read of the slot its own mill targets.
@@ -761,7 +761,7 @@ objectRefQuantities ref = case ref of
   -- match weighs, and the cap in cards.
   ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ _ weight count cap _) -> weight : count : Maybe.maybeToList cap
   -- The library arm's depth over CR 404.1's ordered pile.
-  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard _ count _) -> [count]
+  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard _ count _ _) -> [count]
   -- How many cards each chooser picks out of a graveyard or a hand -- Fall of
   -- the Thran's and Aquatic Subtlety's printed two. A REGRESSION FENCE for the
   -- ChosenCardFromAmong arm below's reason: every count in the pool is a
@@ -818,7 +818,7 @@ objectRefPlayerRefs ref = case ref of
   ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil player _ _ _ _ _) -> [player]
   -- Whose graveyard, the two library walks' own read over CR 400.1's other
   -- per-player zone.
-  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard player _ _) -> [player]
+  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard player _ _ _) -> [player]
   ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard _ _ _ _ _ _) -> []
   ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand player _ _ _) -> [player]
   -- The seat that picks out of the group -- Animal Magnetism's opponent, and by
@@ -3681,14 +3681,20 @@ objectRefObjects legal resolving controller source gs ref = case ref of
   -- own projection (CR 608.2h), so Corpse Dance's "top creature card" passes over
   -- the noncreature cards above it. Proved by
   -- data/scenarios/corpse-dance-returns-the-top-creature-card-past-a-newer-noncreature.json.
-  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard player count filter_) ->
+  -- The Bottom end counts the same way from the oldest arrival (Phyrexian
+  -- Furnace), proved by
+  -- data/scenarios/phyrexian-furnace-exiles-the-bottom-card-not-the-top.json.
+  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard player count filter_ end) ->
     let named = playerRefPlayers legal resolving source controller gs player
         viewOf = effectViewOf resolving source legal gs
         context = effectContext gs resolving controller source legal (slotBindings resolving gs)
         depth pid = maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf (context {Filter.recipient = Just pid}) gs resolving source (Quantity.forCandidate pid count))
         matches oid = Filter.matches context (Projection.viewsOf gs oid) filter_
+        fromEnd pid = case end of
+          LibraryPosition.Top -> List.genericTake (depth pid)
+          LibraryPosition.Bottom -> List.reverse . List.genericTake (depth pid) . List.reverse
      in concatMap
-          (\pid -> List.genericTake (depth pid) (filter matches (Game.topDown Zone.Graveyard pid gs)))
+          (\pid -> fromEnd pid (filter matches (Game.topDown Zone.Graveyard pid gs)))
           (filter (\x -> elem x named) (Game.apnapOrder gs))
   -- A card somebody CHOOSES is a QUESTION, and this function cannot ask one;
   -- Resolve.Effect.askingObjects does, ChosenPermanents' note above.

@@ -5553,7 +5553,7 @@ movesAtMostOne ref = case ref of
   -- depth above gets -- this lint asks what a card may be written as.
   ObjectRef.TopOfLibraryUntil {} -> False
   -- TopOfLibrary's reading over CR 404.1's ordered pile.
-  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard player depth _) -> case depth of
+  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard player depth _ _) -> case depth of
     Quantity.Type.Literal n -> n <= 1 && namesOneSeat player
     _ -> False
   -- The ref's COUNT per CHOOSER: the resolving controller chooses once
