@@ -1373,6 +1373,15 @@ form naming request texts picked focused typed =
       offer = Question.offer question
       -- CR 734.1: takes back the spell or ability being announced.
       cancel withdrawal = button (MkAnswer withdrawal) (Text.pack "Cancel")
+      -- CR 701.23a / 701.20e: options that are cards in a library, or seen
+      -- there only, as tiles cued as the table would cue them, so each the
+      -- seat has seen can be read.
+      unseen options' = do
+        Just shown <- [Request.view request]
+        Just among <- [amongCards shown options']
+        Monad.guard (all (maybe True ((== Zone.Library) . fst) . Wording.located shown) among)
+        Monad.guard (any (Maybe.isJust . Wording.recalled shown) among)
+        pure (looking naming shown among (Board.object (cues naming request picked focused)))
       -- The check mark is drawn only: aria-pressed says it.
       toggle attrs g i label =
         let on = Set.member (g, i) picked
@@ -1557,7 +1566,7 @@ form naming request texts picked focused typed =
                 : ( do
                       Monad.guard (kind == "ChooseOptional")
                       Just (looked, True) <- [latestLook shown]
-                      pure (looking naming shown looked (const Nothing))
+                      pure (looking naming shown looked (answering (const Nothing)))
                   )
                   <> fmap (\(tag, label) -> button (MkAnswer . R.Text $ Text.pack tag) (Text.pack label)) [("Exercises", "Yes"), ("Declines", "No")]
         kind
@@ -1590,13 +1599,14 @@ form naming request texts picked focused typed =
         _
           | Just (title', items) <- ordering naming request ->
               Html.element (Text.pack "h2") [] (Mana.rich title')
-                : ( do
-                      (i, label) <- zip [0 ..] items
-                      pure
-                        ( let place = List.find ((== i) . snd) (Set.toList picked)
-                           in pressable [] [] (pressedIf (Maybe.isJust place)) (MkToggle 0 i) (Mana.rich (foldMap (\(k, _) -> Text.pack (show (k + 1) <> ". ")) place <> label))
-                        )
-                  )
+                : unseen (Maybe.fromMaybe [] (Monad.mplus (Protocol.field "order" offer) (Protocol.field "from" offer) >>= Protocol.arrayOf))
+                  <> ( do
+                         (i, label) <- zip [0 ..] items
+                         pure
+                           ( let place = List.find ((== i) . snd) (Set.toList picked)
+                              in pressable [] [] (pressedIf (Maybe.isJust place)) (MkToggle 0 i) (Mana.rich (foldMap (\(k, _) -> Text.pack (show (k + 1) <> ". ")) place <> label))
+                           )
+                     )
                   <> [ Element.el "div" ["passes"] [] $
                          primary MkSubmit (Text.pack (if Set.null picked then "Keep this order" else "Done")) : (Monad.guard (not (Set.null picked)) *> [button MkClear (Text.pack "Start over")])
                      ]
@@ -1633,10 +1643,11 @@ form naming request texts picked focused typed =
                           [Element.el "span" ["amount-label"] [] (Mana.rich name), Element.el "div" ["segmented"] [] [choice j 0 (Text.pack "Top"), choice j 1 other]]
                   order = Text.pack "Each pile takes the cards in the order you choose them: the first on top is the top card" <> (if other == Text.pack "Bottom" then Text.pack ", the last on the bottom the bottom card" else Text.empty) <> Text.pack ". Any you leave stay on top, below those."
                in Html.element (Text.pack "h2") [] [Html.text title']
-                    : ( do
-                          Monad.guard (length from > 1)
-                          [nudge order]
-                      )
+                    : unseen from
+                      <> ( do
+                             Monad.guard (length from > 1)
+                             [nudge order]
+                         )
                       <> zipWith row [0 ..] from
                       <> [ Element.el "div" ["passes"] [] $
                              primary MkSubmit (Text.pack (if Set.null picked then "Keep all on top" else "Done")) : (Monad.guard (not (Set.null picked)) *> [button MkClear (Text.pack "Start over")])
@@ -1670,14 +1681,16 @@ form naming request texts picked focused typed =
                               naming
                               shown
                               among
-                              ( \x ->
-                                  lookup
-                                    x
-                                    ( do
-                                        option <- options'
-                                        Just oid <- [Offer.objectOf option]
-                                        pure (oid, option)
-                                    )
+                              ( answering
+                                  ( \x ->
+                                      lookup
+                                        x
+                                        ( do
+                                            option <- options'
+                                            Just oid <- [Offer.objectOf option]
+                                            pure (oid, option)
+                                        )
+                                  )
                               )
                           ]
                       )
@@ -1834,7 +1847,8 @@ form naming request texts picked focused typed =
                         (g, group) <- zip [0 ..] (groups chooser)
                         pure
                           ( Html.element (Text.pack "h2") [] (Mana.rich $ title group <> (if Text.any Char.isDigit (title group) then Text.empty else Text.pack (" (choose " <> bounds group <> ")")))
-                              : fmap nudge (Maybe.maybeToList (sorting group))
+                              : unseen (fmap fst (options group))
+                                <> fmap nudge (Maybe.maybeToList (sorting group))
                                 <> (if boxed == Just g then comboToggles else toggles Nothing)
                                   g
                                   (most group)
@@ -2110,10 +2124,9 @@ amongCards shown options' = do
     Just (looked, _) | all (\x -> elem x looked) oids -> looked
     _ -> oids
 
--- | Cards as tiles beside a question: each answering with the reply given
--- for it, the rest opening their sheets.
-looking :: Naming.Naming -> PlayerView.PlayerView -> [ObjectId.ObjectId] -> (ObjectId.ObjectId -> Maybe R.Reply) -> Html.Html Event
-looking naming shown oids answer =
+-- | Cards as tiles beside a question, each cued so.
+looking :: Naming.Naming -> PlayerView.PlayerView -> [ObjectId.ObjectId] -> (ObjectView.ObjectView -> Card.Cue Event) -> Html.Html Event
+looking naming shown oids cue =
   Element.el
     "div"
     ["seen", "among"]
@@ -2121,8 +2134,15 @@ looking naming shown oids answer =
     ( do
         oid <- oids
         Just o <- [Wording.recalled shown oid]
-        pure (Card.tile naming shown ((maybe (reader [] oid) (\reply -> Card.MkCue ["choosable"] (MkAnswer reply) Nothing []) (answer oid)) {Card.peek = Just (MkPeek oid, MkUnpeek, MkRead oid)}) o)
+        pure (Card.tile naming shown (cue o) o)
     )
+
+-- | A tile answering with the reply given for its object, if any, else
+-- opening its sheet; previewing its sheet either way.
+answering :: (ObjectId.ObjectId -> Maybe R.Reply) -> ObjectView.ObjectView -> Card.Cue Event
+answering answer o =
+  let oid = ObjectView.object o
+   in (maybe (reader [] oid) (\reply -> Card.MkCue ["choosable"] (MkAnswer reply) Nothing []) (answer oid)) {Card.peek = Just (MkPeek oid, MkUnpeek, MkRead oid)}
 
 -- | A label naming a player, the seat itself named as its table names it
 -- (Parun.Web.Board's seats): "You (20 life)", not "Player 1 (20 life)".
