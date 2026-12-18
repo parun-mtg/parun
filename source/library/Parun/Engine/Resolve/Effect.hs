@@ -2564,18 +2564,20 @@ jointOffer resolving source controller offer legal committed gate team = do
 -- Unprinted: a loop over numbers whose gate reads the loop's number, which no
 -- offer binds; Parun.EffectLintSpec's "no pay-gated ForEachNumber's gate reads
 -- its number" keeps it out of card data.
-memberOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [Recipient.Recipient]
+memberOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> (Recipient.Recipient -> GameState.GameState -> GameState.GameState) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [Recipient.Recipient]
 memberOffers runSubgame resolving source controller slot legal =
   loopOffers runSubgame resolving source controller PayOffer.ForMember (\member -> Map.insert slot (Set.singleton member) legal)
 
 numberOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Natural.Type.Natural] -> PayGate.PayGate -> Game.Type.Game [Natural.Type.Natural]
 numberOffers runSubgame resolving source controller legal =
-  loopOffers runSubgame resolving source controller PayOffer.ForNumber (const legal)
+  loopOffers runSubgame resolving source controller PayOffer.ForNumber (const legal) (const id)
 
 -- The members whose offers' branch selects anybody, each member's offer made
--- under the map `legalFor` gives it.
-loopOffers :: (Eq member) => Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> (member -> PayOffer.PayOffer) -> (member -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)) -> [member] -> PayGate.PayGate -> Game.Type.Game [member]
-loopOffers runSubgame resolving source controller offerOf legalFor members gate = do
+-- under the map `legalFor` gives it, its cost read off the board `seenBy` shows
+-- that member (Parun.Engine.Resolve.Arms.Zones.forEach's amounts an earlier
+-- loop bound for it).
+loopOffers :: (Eq member) => Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> (member -> PayOffer.PayOffer) -> (member -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)) -> (member -> GameState.GameState -> GameState.GameState) -> [member] -> PayGate.PayGate -> Game.Type.Game [member]
+loopOffers runSubgame resolving source controller offerOf legalFor seenBy members gate = do
   gs <- State.get
   let payersOf member = Common.apnapDecidersOf (PayGate.payer gate) (legalFor member) resolving source controller gs
       order = Game.apnapOrder gs
@@ -2589,7 +2591,7 @@ loopOffers runSubgame resolving source controller offerOf legalFor members gate 
         Monad.guard (p == payer)
         pure taken
       agreeOne acc payer member = do
-        (slots, options) <- State.gets (Common.gateCostOf resolving source controller (legalFor member) gate)
+        (slots, options) <- State.gets (Common.gateCostOf resolving source controller (legalFor member) gate . seenBy member)
         let earlier =
               Seq.fromList
                 (fmap (\(p, _, taken) -> (p, maybe PayerAnswer.Declined (\(_, cost) -> PayerAnswer.Paid cost Set.empty) taken)) (filter (\(_, m, _) -> m == member) (Foldable.toList acc)))
