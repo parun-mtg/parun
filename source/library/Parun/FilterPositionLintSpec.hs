@@ -602,6 +602,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.Shares {} -> False
   Filter.Type.HasSubtype {} -> False
   Filter.Type.ProducesColorOf {} -> False
+  Filter.Type.CouldProduceTypeOf {} -> False
   Filter.Type.HasName {} -> False
   Filter.Type.NameWordsAtLeast {} -> False
   Filter.Type.HasNameOriginallyPrintedIn {} -> False
@@ -1324,6 +1325,26 @@ couldBeTargetedByOffends :: CardSpec.Surveyed -> Bool
 couldBeTargetedByOffends card =
   let (framed, unframedCount) = couldBeTargetedByCounts card
    in unframedCount /= 0 || framed + unframedCount /= CardSpec.surveyedAtoms couldBeTargetedByTag card
+
+-- The CR 106.7 could-produce tag, spelled once.
+couldProduceTypeOfTag :: Text.Text
+couldProduceTypeOfTag = Text.pack "CouldProduceTypeOf"
+
+-- How many could-produce atoms this card carries in an effect's ref, and how
+-- many anywhere else. The second number is the offence.
+couldProduceTypeOfCounts :: CardSpec.Surveyed -> (Int, Int)
+couldProduceTypeOfCounts card =
+  let total wanted = sum (fmap (\(_, f) -> filterAtoms couldProduceTypeOfTag f) (filter (\(framing, _) -> (framing == CardSpec.SourceHostFramed) == wanted) (CardSpec.surveyedFilters card)))
+   in (total True, total False)
+
+-- Filter.CouldProduceTypeOf is answered only by
+-- Parun.Engine.Mana.bakeCouldProduce, which bakes an applied effect's object
+-- references; anywhere else it is a silent False. canAttachToSubjectOffends'
+-- two offences.
+couldProduceTypeOfOffends :: CardSpec.Surveyed -> Bool
+couldProduceTypeOfOffends card =
+  let (framed, unframedCount) = couldProduceTypeOfCounts card
+   in unframedCount /= 0 || framed + unframedCount /= CardSpec.surveyedAtoms couldProduceTypeOfTag card
 
 -- The CR 205.2a subject's-host tag, spelled once.
 hostOfSubjectCardTypeTag :: Text.Text
@@ -2880,6 +2901,16 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching (Filter.Type.CouldBeTargetedBy (SlotName.MkSlotName (Text.pack "thatSpell")))) Nothing]}
     Spec.assertBool s (couldBeTargetedByOffends (CardSpec.survey restricted)) "the atom in an affected set offends"
     Spec.assertEqWith s "counted outside the admitted position" (couldBeTargetedByCounts (CardSpec.survey restricted)) (2, 1)
+  Spec.it s "CR 106.7 no card asks CouldProduceTypeOf outside an effect's ref" $ do
+    let offenders = fmap fst (filter (any couldProduceTypeOfOffends . snd) pool)
+    Spec.assertEqWith s "the atom sits only in an effect's ref" (fmap (S.nameOf . Printing.card) offenders) []
+    assertAuthors s registry pool "each author's atom is framed by its effect's ref" couldProduceTypeOfCounts [("Mana Web", 1)]
+    -- The lint's own proof: the same atom in a static restriction's affected set.
+    web <- S.printingOf s registry "Mana Web"
+    let face = S.combinedFace web
+        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching (Filter.Type.CouldProduceTypeOf (SlotName.MkSlotName (Text.pack "thatManaSource")))) Nothing]}
+    Spec.assertBool s (couldProduceTypeOfOffends (CardSpec.survey restricted)) "the atom in an affected set offends"
+    Spec.assertEqWith s "counted outside the admitted position" (couldProduceTypeOfCounts (CardSpec.survey restricted)) (1, 1)
   -- CR 201.4's chosen name is CR 701.3a's atom in nearly the same frame:
   -- answerable only where the resolution's own context is built
   -- (Parun.Engine.Resolve.Slots.effectContext), and a silent False everywhere

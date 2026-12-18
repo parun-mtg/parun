@@ -5179,6 +5179,8 @@ filterReads f = case f of
   Filter.Type.HasSubtype _ -> Set.singleton Subtypes
   -- CR 305.6's land types; the slot's colours arrive on the Context.
   Filter.Type.ProducesColorOf _ -> Set.fromList [Types, Subtypes]
+  -- CR 106.7 reads every ability of both objects, which no one Aspect names.
+  Filter.Type.CouldProduceTypeOf _ -> everyAspect
   -- Reads no aspect: CR 201.1's names have no Aspect, so CR 613.8a's dependency
   -- cannot turn on the layer-3 writes of them (AddNamesMatching, SetName,
   -- InsertNameWords).
@@ -5603,6 +5605,7 @@ filterReadsPeers f = case f of
     Anchor.SpentMana -> False
   Filter.Type.HasSubtype _ -> False
   Filter.Type.ProducesColorOf _ -> False
+  Filter.Type.CouldProduceTypeOf _ -> True
   Filter.Type.HasName _ -> False
   Filter.Type.NameWordsAtLeast _ -> False
   Filter.Type.HasNameOriginallyPrintedIn _ -> False
