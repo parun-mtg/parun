@@ -91,15 +91,21 @@ spec s = Spec.describe s "Parun.Web.DeckBrowser" $ do
       Spec.assertEqWith s "sets" (DeckBrowser.setsOf dated) [Text.pack "10E", Text.pack "POR"]
       Spec.assertEqWith s "named" (Text.isInfixOf (Text.pack "<option value=\"10E\">Tenth Edition</option>") (page DeckBrowser.MkPrecons)) True
       Spec.assertEqWith s "no set menu on my decks" (Text.isInfixOf (Text.pack "deck-set") (page DeckBrowser.MkSaved)) False
-      Spec.assertEqWith s "formats on my decks" (Text.isInfixOf (Text.pack "<option value=\"pauper\">Legal in Pauper</option>") (page DeckBrowser.MkSaved)) True
+      Spec.assertEqWith s "formats on my decks" (Text.isInfixOf (Text.pack "<option value=\"pauper\">Pauper</option>") (page DeckBrowser.MkSaved)) True
 
     Spec.it s "offers each format a deck shown is legal in" $ do
       let page = Html.toText (DeckBrowser.filtersView id [] dated {DeckBrowser.legalIn = Map.singleton a (Set.singleton (Text.pack "legacy"))})
-      Spec.assertBool s (Text.isInfixOf (Text.pack "<option value=\"legacy\">Legal in Legacy</option>") page) "legacy"
+      Spec.assertBool s (Text.isInfixOf (Text.pack "<option value=\"legacy\">Legacy</option>") page) "legacy"
+
+    Spec.it s "names the format menu Legal in, its options the bare formats" $ do
+      let page = Html.toText (DeckBrowser.filtersView id [] dated)
+      Spec.assertBool s (Text.isInfixOf (Text.pack "for=\"deck-format\"") page) "label for"
+      Spec.assertBool s (Text.isInfixOf (Text.pack ">Legal in</label>") page) "label text"
+      Spec.assertBool s (not (Text.isInfixOf (Text.pack ">Legal in ") (Text.replace (Text.pack ">Legal in</label>") Text.empty page))) "no prefix"
 
     Spec.it s "keeps the format chosen in its menu on a shelf without it" $ do
       let page = Html.toText (DeckBrowser.filtersView id [] (DeckBrowser.update DeckBrowser.MkFormat (Text.pack "modern") dated))
-      Spec.assertBool s (Text.isInfixOf (Text.pack "<option value=\"modern\" selected=\"\">Legal in Modern</option>") page) "chosen"
+      Spec.assertBool s (Text.isInfixOf (Text.pack "<option value=\"modern\" selected=\"\">Modern</option>") page) "chosen"
 
   Spec.describe s "releasesOf" $ do
     Spec.it s "reads a set's name and release date by its code" $ do
