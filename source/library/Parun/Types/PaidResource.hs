@@ -8,4 +8,6 @@ data PaidResource
     Energy
   | -- | CR 119.4: life (Maralen of the Mornsong Avatar).
     Life
+  | -- | CR 107.4b: generic mana, any type paying it (Liege of the Hollows).
+    Mana
   deriving (Bounded, Enum, Eq, Ord, Show)
