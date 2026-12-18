@@ -4148,6 +4148,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Choking Restraints", 1), -- Uneasy Alliance's exile of its host, the Aura sacrificed as the cost
         ("Ghostly Wings", 1), -- an activated ability returning its host to its owner's hand
         ("Phantom Wings", 1), -- Ghostly Wings's return
+        ("Disappear", 1), -- Ghostly Wings's return of its host, with its own Aura
         ("Gilt-Leaf's Embrace", 2), -- two keywords in the entering trigger, as Super Speed's pump
         ("Aquitect's Defenses", 1), -- hexproof in the entering trigger, as Super Speed's first strike
         ("Path to Redemption", 1), -- Spiral into Solitude's wording
