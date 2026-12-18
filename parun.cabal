@@ -1030,6 +1030,8 @@ library
     Parun.Codec.ExilePermanentsSpec
     Parun.Codec.ExilePlayPermission
     Parun.Codec.ExilePlayPermissionSpec
+    Parun.Codec.ExileTopFromGraveyard
+    Parun.Codec.ExileTopFromGraveyardSpec
     Parun.Codec.Expansion
     Parun.Codec.ExpansionSpec
     Parun.Codec.Expended
@@ -3244,6 +3246,7 @@ library
     Parun.Types.ExileMaterials
     Parun.Types.ExilePermanents
     Parun.Types.ExilePlayPermission
+    Parun.Types.ExileTopFromGraveyard
     Parun.Types.Existence
     Parun.Types.Expansion
     Parun.Types.Expended

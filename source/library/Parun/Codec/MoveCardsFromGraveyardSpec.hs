@@ -114,6 +114,20 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
           }
       )
       " {\"count\":{\"type\":\"Fixed\",\"value\":2},\"destination\":\"LibraryBottom\",\"players\":{\"type\":\"AnyPlayer\"},\"sharing\":{\"type\":\"Owner\"},\"whichCards\":{\"type\":\"And\",\"value\":[]}} "
+  -- Harvest Wurm's "return a basic land card from your graveyard to your hand".
+  Spec.it s "Hand" $
+    Common.assertCodec
+      s
+      codec
+      ( MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
+          { MoveCardsFromGraveyard.count = ObjectCount.Exactly (CostAmount.Fixed 1),
+            MoveCardsFromGraveyard.whichCards = Filter.HasCardType CardType.Land,
+            MoveCardsFromGraveyard.destination = CostDestination.Hand,
+            MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You,
+            MoveCardsFromGraveyard.sharing = Nothing
+          }
+      )
+      " {\"count\":{\"type\":\"Fixed\",\"value\":1},\"destination\":\"Hand\",\"whichCards\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
   -- Unprinted: graveyard cards on top of a library, so refused.
   Spec.it s "rejects LibraryTop" $
     Spec.assertBool

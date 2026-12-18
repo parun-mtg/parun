@@ -20,10 +20,10 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope.Type
 
 -- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be (#1464). @destination@ defaults to
--- exile, which every card but Gurzigost, Anurid Scavenger and Jötun Grunt prints, and
--- @players@ to "your graveyard". The keyword codec is a PARAMETER; see
--- Parun.Codec.Filter's header.
+-- array this payload used to be (#1464). @destination@ defaults to exile,
+-- which every card but Gurzigost, Anurid Scavenger, Jötun Grunt and Harvest
+-- Wurm prints, and @players@ to "your graveyard". The keyword codec is a
+-- PARAMETER; see Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (MoveCardsFromGraveyard.MoveCardsFromGraveyard keyword)
 codec keywordCodec = Fields.objectWith printed $ do
   count <- Fields.required "count" ObjectCount.codec MoveCardsFromGraveyard.count

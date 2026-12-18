@@ -127,6 +127,7 @@ import qualified Parun.Codec.ExileMarkSpec
 import qualified Parun.Codec.ExileMaterialsSpec
 import qualified Parun.Codec.ExilePermanentsSpec
 import qualified Parun.Codec.ExilePlayPermissionSpec
+import qualified Parun.Codec.ExileTopFromGraveyardSpec
 import qualified Parun.Codec.ExiledPileSpec
 import qualified Parun.Codec.ExiledToGraveyardSpec
 import qualified Parun.Codec.ExpansionSpec
@@ -261,6 +262,7 @@ spec s = do
   Parun.Codec.ExileMaterialsSpec.spec s
   Parun.Codec.ExilePermanentsSpec.spec s
   Parun.Codec.ExilePlayPermissionSpec.spec s
+  Parun.Codec.ExileTopFromGraveyardSpec.spec s
   Parun.Codec.ExpansionSpec.spec s
   Parun.Codec.ExpirySpec.spec s
   Parun.Codec.ExploitedSpec.spec s

@@ -41,6 +41,7 @@ import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.ExileCardsTotalling as ExileCardsTotalling
 import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.ExilePermanents as ExilePermanents
+import qualified Parun.Types.ExileTopFromGraveyard as ExileTopFromGraveyard
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.GroupQuantifier as GroupQuantifier
@@ -394,8 +395,8 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     Common.assertCodec
       s
       codec
-      (CostComponent.ExileTopFromGraveyard (Filter.HasCardType CardType.Creature))
-      " {\"type\":\"ExileTopFromGraveyard\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
+      (CostComponent.ExileTopFromGraveyard (ExileTopFromGraveyard.MkExileTopFromGraveyard 1 (Filter.HasCardType CardType.Creature)))
+      " {\"type\":\"ExileTopFromGraveyard\",\"value\":{\"count\":1,\"whichCards\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "PutExiledIntoGraveyard" $
     Common.assertCodec
       s

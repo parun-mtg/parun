@@ -316,6 +316,7 @@ import qualified Parun.Types.ExileCardsTotalling as ExileCardsTotalling
 import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
 import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.ExilePermanents as ExilePermanents
+import qualified Parun.Types.ExileTopFromGraveyard as ExileTopFromGraveyard
 import qualified Parun.Types.ExiledToGraveyard as ExiledToGraveyard
 import qualified Parun.Types.ExploitTrigger as ExploitTrigger
 import qualified Parun.Types.Face as Face
@@ -3891,7 +3892,7 @@ costComponentFilters component = case component of
   CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials _ _ f oneEach) -> f : oneEach
   -- CR 406.2 again: Circling Vultures' "the top creature card of your
   -- graveyard".
-  CostComponent.ExileTopFromGraveyard f -> [f]
+  CostComponent.ExileTopFromGraveyard exile -> [ExileTopFromGraveyard.whichCards exile]
   CostComponent.PutExiledIntoGraveyard f -> [f]
   -- CR 701.59a carries no filter: the cards are described by a total mana value.
   CostComponent.CollectEvidence _ -> []

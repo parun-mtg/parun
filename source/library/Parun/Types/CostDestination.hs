@@ -12,4 +12,6 @@ data CostDestination
     LibraryBottom
   | -- | CR 400.3 / Leashling: put them on top of their owner's library.
     LibraryTop
+  | -- | CR 400.3 / Harvest Wurm: put them into their owner's hand.
+    Hand
   deriving (Bounded, Enum, Eq, Ord, Show)

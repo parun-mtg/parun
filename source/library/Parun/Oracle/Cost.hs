@@ -32,6 +32,7 @@ import qualified Parun.Types.CountersFromPermanents as CountersFromPermanents
 import qualified Parun.Types.CountersOnPayer as CountersOnPayer
 import qualified Parun.Types.CountersOnThis as CountersOnThis
 import qualified Parun.Types.DiscardCards as DiscardCards
+import qualified Parun.Types.ExileTopFromGraveyard as ExileTopFromGraveyard
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Hop as Hop
@@ -261,14 +262,22 @@ component self named c =
           case (destination, scope, sharing) of
             (CostDestination.Exile, PlayerScope.Related PlayerRelation.You, Nothing) -> [Text.pack "Exile " <> moved <> Text.pack " from your graveyard"]
             (CostDestination.LibraryBottom, PlayerScope.Related PlayerRelation.You, Nothing) -> [Text.pack "Put " <> moved <> Text.pack " from your graveyard on the bottom of your library"]
+            (CostDestination.Hand, PlayerScope.Related PlayerRelation.You, Nothing) -> [Text.pack "Return " <> moved <> Text.pack " from your graveyard to your hand"]
             -- Night Soil's and Jötun Grunt's "from a single graveyard" (CR 400.3).
             (CostDestination.Exile, PlayerScope.Related PlayerRelation.AnyPlayer, Just Trait.Owner) | n > 1 -> [Text.pack "Exile " <> moved <> Text.pack " from a single graveyard"]
             (CostDestination.LibraryBottom, PlayerScope.Related PlayerRelation.AnyPlayer, Just Trait.Owner) | n > 1 -> [Text.pack "Put " <> moved <> Text.pack " from a single graveyard on the bottom of their owner's library"]
             _ -> []
-        -- CR 404.2: the top card is the last one to arrive, Alms' "the top card" and
-        -- Necratog's "the top creature card".
-        CostComponent.ExileTopFromGraveyard f -> do
-          top <- singular named card f
+        -- CR 404.2: the top card is the last one to arrive, Alms' "the top card",
+        -- Necratog's "the top creature card" and Spinning Darkness's "the top
+        -- three black cards".
+        CostComponent.ExileTopFromGraveyard (ExileTopFromGraveyard.MkExileTopFromGraveyard n f) -> do
+          top <-
+            if n == 1
+              then singular named card f
+              else do
+                p <- Filter.phrase f named
+                many <- Filter.describe Filter.Plural card (Filter.merge p (Filter.MkPhrase [] [card] []))
+                [Prose.cardinal (toInteger n) <> Text.pack " " <> many]
           [Text.pack "Exile the top " <> top <> Text.pack " of your graveyard"]
         CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand (CostAmount.Fixed n) f destination) -> do
           p <- Filter.phrase f named
@@ -277,6 +286,7 @@ component self named c =
             CostDestination.Exile -> [Text.pack "Exile " <> moved <> Text.pack " from your hand"]
             CostDestination.LibraryTop -> [Text.pack "Put " <> moved <> Text.pack " from your hand on top of your library"]
             CostDestination.LibraryBottom -> []
+            CostDestination.Hand -> []
         CostComponent.RemoveCountersFromThis (CountersOnThis.MkCountersOnThis kind (CostAmount.Fixed n) Nothing) -> do
           word <- counterWord named kind
           removed <- counted (word <> Text.pack " ") (toInteger n)
