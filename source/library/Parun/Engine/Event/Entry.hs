@@ -144,8 +144,7 @@ pendingSacrifices chooser gs = do
 -- CR 701.27j / 304.4 / 307.4: is this entered object showing its back face, and is that
 -- face an instant or sorcery? Reads Game.cardOf, the card the EntersTransformed
 -- arm read to write the face: the rule asks about "the card that represents that
--- spell", and for a copy (CR 707.10g) the copied card, whose back face a copy
--- stamp of the front face does not carry.
+-- spell", and for a copy (CR 707.10g) the copied card.
 showsInstantBackFace :: ObjectId.ObjectId -> GameState.GameState -> Bool
 showsInstantBackFace oid gs = Maybe.fromMaybe False $ do
   shown <- Game.lookupObject oid gs >>= Object.face

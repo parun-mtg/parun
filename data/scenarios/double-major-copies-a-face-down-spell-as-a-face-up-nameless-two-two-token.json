@@ -117,7 +117,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 707.2 Double Major's copy of a face-down Abzan Guide is a face-up nameless 2/2 token that cannot be turned face up",
-  "note": "CR 707.2's Clone example over a spell: the copy takes the face-down copiable values but not the status. Ixidor, Reality Sculptor gives face-down creatures +1/+1, so the face-up token (the first Abzan Guide, resolved first) is 2/2 and the face-down card 3/3, and only the card is offered TurnFaceUp.",
+  "note": "CR 707.2's Clone example over a spell: the copy takes the face-down copiable values but not the status. Ixidor, Reality Sculptor gives face-down creatures +1/+1, so the face-up token (the first Abzan Guide, resolved first) is 2/2 and the face-down card 3/3, and only the card is offered TurnFaceUp, its morph cost {2}{W}{B}{G} paid by bob's untapped lands.",
   "timeline": [
     {
       "do": {
@@ -217,6 +217,27 @@
           "object": "Abzan Guide#2",
           "power": 3,
           "toughness": 3
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 3
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "TurnFaceUp Abzan Guide#2",
+            "ActivateManaAbility $p1",
+            "ActivateManaAbility $p2",
+            "ActivateManaAbility $s1",
+            "ActivateManaAbility $s2",
+            "ActivateManaAbility $f1",
+            "ActivateManaAbility $i1"
+          ],
+          "of": "Offered",
+          "player": "bob"
         }
       },
       "player": "bob",
