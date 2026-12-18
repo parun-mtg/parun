@@ -1966,6 +1966,42 @@ boundSiblings :: Set.Set SlotName.SlotName -> TargetSlot.TargetSlot -> Set.Set S
 boundSiblings declared slot =
   Set.intersection declared (foldMap QuantitySlot.allSlots (Maybe.maybeToList (TargetSlot.amount slot) <> Maybe.maybeToList (SlotCount.quantity (TargetSlot.count slot)) <> Maybe.maybeToList (TargetSlot.divided slot)))
 
+-- Every slot a quantity reads: QuantitySlot.allSlots, plus what a nested
+-- Count's filter names (Reap's "black permanents target opponent controls", a
+-- Filter.HeldByBound), which that rename partner does not walk. A count's read
+-- stays out of boundSiblings: the joint check judges which recipients, never
+-- how many, and selectionAdmitted judges the count (siblingCountOffered).
+quantityReads :: Quantity.Type.Quantity -> Set.Set SlotName.SlotName
+quantityReads quantity = Set.union (QuantitySlot.allSlots quantity) (foldMap (BoundSlots.boundSlots . Count.Type.filter) (QuantitySlot.nestedCounts quantity))
+
+-- CR 601.2c: a slot's count as offered before the siblings it reads are
+-- chosen (Reap's "up to X ... where X is the number of black permanents target
+-- opponent controls"): Printed, spanning every value the count takes over the
+-- announcements those siblings could make, so the offer reads no sibling.
+-- Unchanged for a count reading none, and "any number" where those
+-- announcements have no finite size or outnumber subsetBudget. selectionAdmitted
+-- judges the count the chosen siblings give, so an announced number no
+-- sibling choice backs is reversed (CR 601.2e). Proved by
+-- data/scenarios/reap-counts-the-black-permanents-its-target-opponent-controls.json.
+siblingCountOffered :: (Map.Map SlotName.SlotName Binding.Type.Binding -> Quantity.Type.Quantity -> Natural.Type.Natural) -> Natural.Type.Natural -> Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> TargetSlot.TargetSlot -> TargetSlot.TargetSlot
+siblingCountOffered countingUnder x seed slots sets slot =
+  let count = TargetSlot.count slot
+      siblings = Set.intersection (Map.keysSet slots) (foldMap quantityReads (SlotCount.quantity count))
+      optionsOf sibling = do
+        let candidates = Map.findWithDefault Set.empty sibling sets
+        sizes <- Map.lookup sibling slots >>= finiteRange (countingUnder seed) (Just x) (Natural.length candidates) . TargetSlot.count
+        pure (fmap (\subset -> (sibling, Binding.toRecipients subset)) (concatMap (\size -> subsetsOfSize size candidates) sizes))
+      hull ranges = TargetCount.MkTargetCount (minimum (fmap TargetCount.least ranges)) (fmap maximum (traverse TargetCount.most ranges))
+      under assigned = SlotCount.at (countingUnder (Map.union (Map.fromList assigned) seed)) x count
+      -- No sibling announcement at all leaves the slot unfillable however it is
+      -- counted, so the seed's count stands.
+      offered = case fmap sequence (traverse optionsOf (Set.toList siblings)) of
+        Just assignments
+          | (visited, []) <- List.genericSplitAt subsetBudget assignments ->
+              maybe (SlotCount.at (countingUnder seed) x count) hull (NonEmpty.nonEmpty (fmap under visited))
+        _ -> TargetCount.anyNumber
+   in if Set.null siblings then slot else slot {TargetSlot.count = SlotCount.Printed offered}
+
 -- WHICH of the announcement's slots this slot's FILTER or bound reads: the two
 -- reads of a sibling legalSetsGiven's second pass cannot narrow
 -- (jointlyFillableGiven).
@@ -2393,7 +2429,8 @@ askChooser reader controller chooser oid source seed x slots sets mine = do
   gs <- State.get
   let decider = Decide.deciderFor chooser gs
       counting = countingBy reader (Just controller) seed source gs
-      most slot = TargetCount.most . SlotCount.at counting x . TargetSlot.count =<< Map.lookup slot slots
+      counted = fmap (siblingCountOffered (\bindings -> countingBy reader (Just controller) bindings source gs) x seed slots sets) slots
+      most slot = TargetCount.most . SlotCount.at counting x . TargetSlot.count =<< Map.lookup slot counted
       -- CR 801.5a: a chooser names only what lies in their own range as well as
       -- the controller's, which `sets` already holds to.
       offered = Map.mapWithKey (\slot -> piledOffer (most slot) (Just chooser) gs . inChooserRange source chooser gs . chosenBySeat slot) sets
@@ -2406,9 +2443,9 @@ askChooser reader controller chooser oid source seed x slots sets mine = do
             Just bound <- SlotChooser.slot =<< TargetSlot.chooser targetSlot ->
               Set.intersection (admittedGiven reader (wholePools gs) (Just controller) False (Map.insert bound (Binding.toPlayer chooser) seed) (Game.acquisitionFor reader source gs) source targetSlot gs)
         _ -> id
-      ranges = Map.restrictKeys (Map.intersectionWith (announcedRange counting (Just x)) slots (slotCapacities counting (Just x) slots offered gs)) mine
+      ranges = Map.restrictKeys (Map.intersectionWith (announcedRange counting (Just x)) counted (slotCapacities counting (Just x) counted offered gs)) mine
       variable = Map.keysSet (Map.filter (uncurry (/=)) ranges)
-      offers = Map.restrictKeys (Map.intersectionWith (\targetSlot legal -> (SlotCount.at counting x (TargetSlot.count targetSlot), legal)) slots offered) variable
+      offers = Map.restrictKeys (Map.intersectionWith (\targetSlot legal -> (SlotCount.at counting x (TargetSlot.count targetSlot), legal)) counted offered) variable
   announced <-
     if Map.null offers
       then pure Map.empty
@@ -2734,7 +2771,9 @@ selectionLegal kind reader perspective seed source x slots sets chosen gs =
 -- prohibition an announcement answers to.
 selectionAdmitted :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Natural.Type.Natural -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Bool
 selectionAdmitted kind reader perspective seed source x slots sets gs chosen =
-  let counting = countingBy reader perspective seed source gs
+  let -- CR 601.2c: a count reading a sibling's target is the one that target
+      -- gives (siblingCountOffered).
+      counting = countingBy reader perspective (Map.union (fmap Binding.toRecipients chosen) seed) source gs
       caps = slotCapacities counting (Just x) slots sets gs
       slotLegal slot targetSlot =
         let legal = Map.findWithDefault Set.empty slot sets

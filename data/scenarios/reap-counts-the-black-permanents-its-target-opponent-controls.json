@@ -1,0 +1,19 @@
+{
+  "description": "CR 601.2c: Reap takes up to as many cards as the black permanents its target opponent controls",
+  "note": "Bob controls three black permanents and a green one, carol one black one, dave four, alice two of her own. Naming carol, two cards is more than Reap may take, and naming bob, four, so both casts are reversed; naming bob, three return and the fourth card stays.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "manaPool": "GG", "hand": [{"card": "Reap", "label": "reap"}], "graveyard": [{"card": "Hill Giant", "label": "giant"}, {"card": "Grizzly Bears", "label": "bears"}, {"card": "Wind Drake", "label": "drake"}, {"card": "Goblin Piker", "label": "piker"}], "battlefield": [{"card": "Walking Corpse"}, {"card": "Gravedigger"}], "library": [{"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "battlefield": [{"card": "Walking Corpse"}, {"card": "Walking Corpse"}, {"card": "Gravedigger"}, {"card": "Grizzly Bears"}], "library": [{"card": "Island"}, {"card": "Island"}]},
+    {"name": "carol", "battlefield": [{"card": "Walking Corpse"}, {"card": "Grizzly Bears"}], "library": [{"card": "Island"}, {"card": "Island"}]},
+    {"name": "dave", "battlefield": [{"card": "Walking Corpse"}, {"card": "Walking Corpse"}, {"card": "Gravedigger"}, {"card": "Gravedigger"}], "library": [{"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Cast": {"object": "$reap", "targetsBySlot": {"opponent": ["$carol"], "cards": ["$giant", "$bears"]}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Cast": {"object": "$reap", "targetsBySlot": {"opponent": ["$bob"], "cards": ["$giant", "$bears", "$drake", "$piker"]}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$reap", "targetsBySlot": {"opponent": ["$bob"], "cards": ["$giant", "$bears", "$drake"]}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Hand", "card": "Wind Drake", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Hand", "card": "Hill Giant", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Hand", "card": "Grizzly Bears", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Graveyard", "card": "Goblin Piker", "count": 1}}}
+  ]
+}
