@@ -187,7 +187,7 @@ declarationRetrySpec s registry = Spec.describe s "DeclarationRetry" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (gs, mine, _) = S.combatBoardOf [berserkers, piker] []
         ((_, after), (_, seen)) = State.runState (Engine.runGameAsked (notedAt S.alice declineThenAttackAnswer) gs (Combat.declareAttackers S.manaPerformer S.alice)) (0, [])
-    Spec.assertEqWith s "the second ask says the declaration was illegal" seen [Nothing, Just Undoing.IllegalDeclaration]
+    Spec.assertEqWith s "the second ask says the declaration was illegal, naming the Berserkers it left home" seen [Nothing, Just (Undoing.IllegalDeclaration (Set.fromList (take 1 mine)))]
     Spec.assertEqWith s "the second declaration stands" (Set.fromList (S.attackerDeclarationsOf after)) (Set.fromList mine)
     Spec.assertEqWith s "and the note is gone once it is made" (Bookkeeping.undone (GameState.bookkeeping after)) Map.empty
   Spec.it s "CR 734.1 the block declaration asked again after CR 509.1c says why, until it is made" $ do
@@ -197,7 +197,7 @@ declarationRetrySpec s registry = Spec.describe s "DeclarationRetry" $ do
     case mine of
       [attacker] -> do
         let ((_, after), (_, seen)) = State.runState (Engine.runGameAsked (notedAt S.bob declineThenBlockAnswer) gs (Combat.declareBlockers S.manaPerformer)) (0, [])
-        Spec.assertEqWith s "the second ask says the declaration was illegal" seen [Nothing, Just Undoing.IllegalDeclaration]
+        Spec.assertEqWith s "the second ask says the declaration was illegal" seen [Nothing, Just (Undoing.IllegalDeclaration Set.empty)]
         Spec.assertEqWith s "the second declaration stands" (blockersOf attacker after) (Set.fromList theirs)
         Spec.assertEqWith s "and the note is gone once it is made" (Bookkeeping.undone (GameState.bookkeeping after)) Map.empty
       _ -> Spec.assertFailure s "fixture should have one attacker"

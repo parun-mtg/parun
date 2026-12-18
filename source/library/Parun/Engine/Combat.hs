@@ -1299,6 +1299,25 @@ obeysAttackRequirements :: (Requirement.Instances (ObjectId.ObjectId, AttackTarg
 obeysAttackRequirements (required, best) chosen =
   attackRequirementsMet required chosen >= attackRequirementsMet required best
 
+-- CR 508.1d over a declaration it rejects: the creatures among `declarable` it
+-- leaves home that a requirement on that creature alone says attack -- a
+-- `pairs` instance, or a conditional entry's once the declaration triggers it.
+-- A group requirement names no one creature, so names none. What the CR 734.1
+-- note on the rewind names (Undoing.IllegalDeclaration);
+-- Parun.CombatCostSpec's DeclarationRetry cases are the proof.
+attackersLeftHome :: Set.Set ObjectId.ObjectId -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget) -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> Set.Set ObjectId.ObjectId
+attackersLeftHome declarable bound proposal
+  | obeysAttackRequirements bound proposal = Set.empty
+  | otherwise =
+      let required = fst bound
+          declared = Set.fromList (Map.toList proposal)
+          triggered = do
+            (triggers, (_, these)) <- Map.toList (Requirement.conditional required)
+            Monad.guard (not (Set.disjoint triggers declared))
+            pure these
+          named = Set.map fst (Map.keysSet (Map.unions (Requirement.pairs required : triggered)))
+       in Set.filter (\oid -> Map.notMember oid proposal && Set.member oid declarable) named
+
 -- CR 508.1: is this declaration one the active player may make? All three checks
 -- the rules ask for, in the order they ask them: CR 508.1a's chosen-from set, CR
 -- 508.1c's restrictions, then CR 508.1d's requirements.
@@ -2961,7 +2980,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
     -- is the proof.
     -- The chooser asked again is told why (Bookkeeping.undone).
     if not allowed && again
-      then Game.noteUndoing chooser Undoing.IllegalDeclaration >> attemptAttackDeclaration perform pid (Just chooser) False (Set.insert proposal rejected)
+      then Game.noteUndoing chooser (Undoing.IllegalDeclaration (attackersLeftHome declarable bound proposal)) >> attemptAttackDeclaration perform pid (Just chooser) False (Set.insert proposal rejected)
       else do
         -- A declaration already rewound once and offered again degrades to
         -- forcedAttackDeclaration. The whole answer is replaced rather than
@@ -4105,9 +4124,10 @@ attemptBlockDeclaration perform pid asked attacking rejected = do
     --
     -- data/scenarios/combat-cost/cr-509-1c-an-illegal-block-declaration-is-rewound-and-asked-again-not-replaced-by-the-ceiling-s.json
     -- is the proof.
-    -- The chooser asked again is told why (Bookkeeping.undone).
+    -- The chooser asked again is told why (Bookkeeping.undone). Naming the
+    -- blockers a requirement says block is not implemented (#13306).
     if not allowed && again
-      then Game.noteUndoing chooser Undoing.IllegalDeclaration >> attemptBlockDeclaration perform pid (Just chooser) attacking (Set.insert chosen rejected)
+      then Game.noteUndoing chooser (Undoing.IllegalDeclaration Set.empty) >> attemptBlockDeclaration perform pid (Just chooser) attacking (Set.insert chosen rejected)
       else do
         -- A declaration already rewound once and offered again degrades to
         -- forcedBlockDeclaration -- always legal, and equal to "no blocks"

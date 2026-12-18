@@ -475,6 +475,8 @@ view naming request screen =
     foldMap (pure . eyebrow naming) (Request.view request)
       <> turnBegun naming (viewerOf request) screen
       <> fmap (Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] . Mana.rich) (Maybe.maybeToList (Request.problem request))
+      -- CR 734.1: why the seat's last action was reversed, until it next decides.
+      <> foldMap (\shown -> fmap (Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] . Mana.rich . Wording.undoing naming shown) (Maybe.maybeToList (PlayerView.undone shown))) (Request.view request)
       <> ( do
              Monad.guard (seatNamed screen)
              [Element.el "p" ["playing"] [Element.attr "role" (Text.pack "note")] [Html.text (Text.pack "You're playing " <> Wording.player naming (Question.seat (Request.question request)) <> Text.pack ".")]]
