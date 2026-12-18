@@ -1633,11 +1633,11 @@ redirectDamage resolving source controller legal (RedirectDamage.MkRedirectDamag
           Just n | n > 0 -> Just (DamageRewrite.RedirectNext (Integer.toNaturalSaturating n) dest)
           _ -> Nothing
   -- EXACTLY ONE destination (CR 614.9). None means CR 608.2b's target is
-  -- already gone, so no row is installed. The damage source's controller is
-  -- read at the event instead, there being no source yet to read it off.
+  -- already gone, so no row is installed. A controller is read at the event
+  -- instead, there being no damage event yet to read it off.
   let destinations = case destRef of
         RedirectDestination.Fixed ref -> fmap RedirectDestination.Fixed (recipientsOf ref)
-        RedirectDestination.SourceController -> [RedirectDestination.SourceController]
+        RedirectDestination.ControllerOf direction' -> [RedirectDestination.ControllerOf direction']
       install rewrite = State.modify' . flip (List.foldl' (Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind rewrite uses Nothing whatSource describedRecipient))
   case (direction, fmap rewriteTo destinations) of
     -- Mirror Strike's "by target unblocked creature": `from` names CR 120.1's

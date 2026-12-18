@@ -145,12 +145,12 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
             RedirectDamage.from = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))),
             RedirectDamage.whatRecipient = Nothing,
             RedirectDamage.whoRecipient = Just PlayerRelation.You,
-            RedirectDamage.to = RedirectDestination.SourceController,
+            RedirectDamage.to = RedirectDestination.ControllerOf DamageDirection.DealtBy,
             RedirectDamage.chosenSource = Nothing,
             RedirectDamage.uses = Uses.Unlimited,
             RedirectDamage.whatSource = Filter.And [],
             RedirectDamage.direction = DamageDirection.DealtBy
           }
       )
-      " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"kind\":\"Combat\",\"from\":{\"type\":\"InSlot\",\"value\":\"target\"},\"whoRecipient\":\"You\",\"to\":{\"type\":\"SourceController\"},\"direction\":\"DealtBy\"} "
+      " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"kind\":\"Combat\",\"from\":{\"type\":\"InSlot\",\"value\":\"target\"},\"whoRecipient\":\"You\",\"to\":{\"type\":\"ControllerOf\",\"value\":\"DealtBy\"},\"direction\":\"DealtBy\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s RedirectDamage.codec

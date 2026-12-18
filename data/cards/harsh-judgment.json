@@ -83,7 +83,8 @@
               "rewrite": {
                 "type": "Redirect",
                 "value": {
-                  "type": "SourceController"
+                  "type": "ControllerOf",
+                  "value": "DealtBy"
                 }
               }
             }
