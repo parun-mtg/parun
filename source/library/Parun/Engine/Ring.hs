@@ -372,7 +372,7 @@ theRingSacrificesTheBlocker =
               ArmDelayedTrigger.ability = Nothing,
               ArmDelayedTrigger.boon = Nothing
             }
-   in Mint.trigger (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker yourRingBearer (BlockCount.EachCreature (Filter.And [])) Batching.EachOccurrence Nothing)) (Seq.singleton effect)
+   in Mint.trigger (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker yourRingBearer (BlockCount.EachCreature (Filter.And [])) PairwiseFrame.Source Batching.EachOccurrence Nothing)) (Seq.singleton effect)
 
 -- | CR 603.7 / 701.54c: the delayed half of the sentence above -- at end of
 -- combat, the blocking creature is sacrificed.
@@ -500,7 +500,7 @@ theRingCantBeBlockedByGreaterPower =
     CantBeBlockedBy.MkCantBeBlockedBy
       { CantBeBlockedBy.affected = Affected.Matching yourRingBearer,
         CantBeBlockedBy.blockers = Filter.Measures (Measures.MkMeasures Measure.Power Comparison.GreaterThan (Operand.OfSource Measure.Power)),
-        CantBeBlockedBy.frame = PairwiseFrame.Attacker,
+        CantBeBlockedBy.frame = PairwiseFrame.Counterpart,
         CantBeBlockedBy.unless = Nothing,
         -- CR 116.2d names an ability a face's own text grants a permission on, and
         -- rule 701.54c's sentence is the rulebook's rather than a card's, so there

@@ -85,6 +85,7 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Printing as Printing
@@ -907,18 +908,18 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith
       s
       "CR 509.3b's Filter over the attacker blocked takes the swap"
-      (rewrite (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource (BlockCount.EachCreature (Filter.Type.HasSubtype Subtype.Type.Wraith)) Batching.EachOccurrence Nothing)))
-      (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource (BlockCount.EachCreature (Filter.Type.HasSubtype Subtype.Type.Elf)) Batching.EachOccurrence Nothing))
+      (rewrite (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource (BlockCount.EachCreature (Filter.Type.HasSubtype Subtype.Type.Wraith)) PairwiseFrame.Source Batching.EachOccurrence Nothing)))
+      (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource (BlockCount.EachCreature (Filter.Type.HasSubtype Subtype.Type.Elf)) PairwiseFrame.Source Batching.EachOccurrence Nothing))
     Spec.assertEqWith
       s
       "CR 509.3d's, read from the other side, takes it too"
-      (rewrite (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.Type.IsSource (BlockCount.EachCreature (Filter.Type.HasSubtype Subtype.Type.Wraith)) Batching.EachOccurrence Nothing)))
-      (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.Type.IsSource (BlockCount.EachCreature (Filter.Type.HasSubtype Subtype.Type.Elf)) Batching.EachOccurrence Nothing))
+      (rewrite (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.Type.IsSource (BlockCount.EachCreature (Filter.Type.HasSubtype Subtype.Type.Wraith)) PairwiseFrame.Source Batching.EachOccurrence Nothing)))
+      (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.Type.IsSource (BlockCount.EachCreature (Filter.Type.HasSubtype Subtype.Type.Elf)) PairwiseFrame.Source Batching.EachOccurrence Nothing))
     Spec.assertEqWith
       s
       "and CR 509.3a's source-only form holds no word to swap"
-      (rewrite (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource BlockCount.Once Batching.EachOccurrence Nothing)))
-      (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource BlockCount.Once Batching.EachOccurrence Nothing))
+      (rewrite (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing)))
+      (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing))
 
   -- A CREATURE type word in a type line, swapped -- the half CR 612.2 names
   -- second, and the half no pair could reach before Artificial Evolution. Bog

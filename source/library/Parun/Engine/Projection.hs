@@ -1985,21 +1985,25 @@ readsCastBoard pc =
 -- All thunks over one view: a filter naming none of the atoms projects
 -- nothing. pairwiseContext is the CR 509.1b framing.
 withCharacteristicsOf :: ObjectId.ObjectId -> GameState.GameState -> Filter.Context -> Filter.Context
-withCharacteristicsOf object gs context =
-  let view = viewWithLastKnownAnywhere gs object
-   in context
-        { Filter.sourceMeasures = sourceMeasuresOf view,
-          Filter.sourceCounters = Filter.counters <$> view,
-          Filter.sourceColors = foldMap Filter.colors view,
-          Filter.sourceSectors = foldMap (Sector.sectorsIn . Filter.designations) view,
-          Filter.sourceNames = foldMap Filter.names view,
-          Filter.sourceCreatureTypes = foldMap (Set.filter Subtype.isCreatureType . Filter.subtypes) view,
-          Filter.sourceDealtDamage = Count.dealtDamageTo object gs,
-          Filter.sourceDealtDamageEarlier = Count.dealtDamageEarlier object gs,
-          Filter.sourceCrewed = Count.crewedThisTurn object gs,
-          Filter.sourceBefore = Count.departedAs gs object,
-          Filter.sourceBlocked = foldMap Filter.blocked view
-        }
+withCharacteristicsOf object gs = withCharacteristicsFrom (viewWithLastKnownAnywhere gs object) object gs
+
+-- withCharacteristicsOf off a view the caller already holds: a trigger event's
+-- board sample (CR 603.10), Parun.Engine.Event.Binding.counterpartContext.
+withCharacteristicsFrom :: Maybe Filter.View -> ObjectId.ObjectId -> GameState.GameState -> Filter.Context -> Filter.Context
+withCharacteristicsFrom view object gs context =
+  context
+    { Filter.sourceMeasures = sourceMeasuresOf view,
+      Filter.sourceCounters = Filter.counters <$> view,
+      Filter.sourceColors = foldMap Filter.colors view,
+      Filter.sourceSectors = foldMap (Sector.sectorsIn . Filter.designations) view,
+      Filter.sourceNames = foldMap Filter.names view,
+      Filter.sourceCreatureTypes = foldMap (Set.filter Subtype.isCreatureType . Filter.subtypes) view,
+      Filter.sourceDealtDamage = Count.dealtDamageTo object gs,
+      Filter.sourceDealtDamageEarlier = Count.dealtDamageEarlier object gs,
+      Filter.sourceCrewed = Count.crewedThisTurn object gs,
+      Filter.sourceBefore = Count.departedAs gs object,
+      Filter.sourceBlocked = foldMap Filter.blocked view
+    }
 
 -- The source's measures a Filter.Measures OfSource operand reads, off its
 -- view: withCharacteristicsOf's and affectedContext's one reading.

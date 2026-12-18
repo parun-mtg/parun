@@ -29,7 +29,7 @@ spec s = Spec.describe s "Parun.Codec.CantBeBlockedBy" $ do
       ( CantBeBlockedBy.MkCantBeBlockedBy
           { CantBeBlockedBy.affected = Affected.Matching (Filter.HasCardType CardType.Creature),
             CantBeBlockedBy.blockers = Filter.Measures (Measures.MkMeasures Measure.Power Comparison.GreaterThan (Operand.OfSource Measure.Power)),
-            CantBeBlockedBy.frame = PairwiseFrame.Attacker,
+            CantBeBlockedBy.frame = PairwiseFrame.Counterpart,
             CantBeBlockedBy.unless = Nothing,
             CantBeBlockedBy.name = Nothing,
             CantBeBlockedBy.amount = Nothing
@@ -57,7 +57,7 @@ spec s = Spec.describe s "Parun.Codec.CantBeBlockedBy" $ do
       ( CantBeBlockedBy.MkCantBeBlockedBy
           { CantBeBlockedBy.affected = Affected.Matching Filter.IsSource,
             CantBeBlockedBy.blockers = Filter.Measures (Measures.MkMeasures Measure.Power Comparison.LessThan Operand.EnclosingAmount),
-            CantBeBlockedBy.frame = PairwiseFrame.Attacker,
+            CantBeBlockedBy.frame = PairwiseFrame.Counterpart,
             CantBeBlockedBy.unless = Nothing,
             CantBeBlockedBy.name = Nothing,
             CantBeBlockedBy.amount = Just (Quantity.Literal 3)

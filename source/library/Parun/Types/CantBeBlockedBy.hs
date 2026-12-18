@@ -21,7 +21,7 @@ import qualified Parun.Types.Quantity as Quantity
 data CantBeBlockedBy = MkCantBeBlockedBy
   { affected :: Affected.Affected,
     blockers :: Filter.Filter Keyword.Keyword,
-    -- | CR 109.5: the object 'blockers' is read from. Attacker unless written.
+    -- | CR 109.5: the object 'blockers' is read from. Counterpart unless written.
     frame :: PairwiseFrame.PairwiseFrame,
     -- | Nothing is the unconditional restriction. Elided rather than written
     -- null.

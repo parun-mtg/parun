@@ -68,6 +68,7 @@ import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTrigger as LifeTrigger
 import qualified Parun.Types.ManaSpecification as ManaSpecification
+import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
@@ -266,7 +267,7 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
     Common.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker (Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.Opponent)) (BlockCount.AtLeast 2 (Filter.And [])) Batching.EachOccurrence Nothing))
+      (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker (Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.Opponent)) (BlockCount.AtLeast 2 (Filter.And [])) PairwiseFrame.Source Batching.EachOccurrence Nothing))
       " {\"type\":\"Blocks\",\"value\":{\"role\":\"Attacker\",\"creature\":{\"type\":\"IsAttackingPlayer\",\"value\":{\"type\":\"Opponent\"}},\"count\":{\"type\":\"AtLeast\",\"value\":{\"floor\":2}}}} "
   Spec.it s "Leaves" $
     Common.assertCodec

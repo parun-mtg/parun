@@ -1781,7 +1781,7 @@ triggerConditionChildren c condition = case condition of
       <*> triggerFrequency c HistoryRead.Discards frequency
   TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth within exceptTurnBased) -> fmap (\step -> TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth step exceptTurnBased)) (traverse (stepBeginsChildren c) within)
   TriggerCondition.Attacks trigger -> fmap TriggerCondition.Attacks (attackTriggerChildren c trigger)
-  TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role creature count batching while_) ->
+  TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role creature count frame batching while_) ->
     fmap
       TriggerCondition.Blocks
       ( BlockTrigger.MkBlockTrigger role
@@ -1791,6 +1791,7 @@ triggerConditionChildren c condition = case condition of
                   BlockCount.EachCreature others -> fmap BlockCount.EachCreature (triggerFilter c others)
                   BlockCount.AtLeast floor_ others -> fmap (BlockCount.AtLeast floor_) (triggerFilter c others)
               )
+          <*> pure frame
           <*> pure batching
           <*> traverse (triggerState c) while_
       )

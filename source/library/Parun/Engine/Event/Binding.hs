@@ -106,6 +106,7 @@ import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OwnedZone as OwnedZone
+import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
@@ -621,11 +622,11 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- keeps a pairwise branch of CR 603.1b's AnyOf from naming its own blocker.
   -- CR 603.2c: a OneOrMore batch binds nothing: Neyith of the Dire Hunt's
   -- payload names none of the creatures.
-  (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger _ _ _ Batching.OneOrMore _), _) -> Map.empty
+  (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger _ _ _ _ Batching.OneOrMore _), _) -> Map.empty
   -- CR 509.3e's count names the creatures it counted too, Godsend's "those
   -- creatures" (Binding.blockCreatures): the ones on the other side that its
   -- Filter admits, as the event left them.
-  (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker _ count _ _), GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker blocked)) -> case count of
+  (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker _ count _ _ _), GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker blocked)) -> case count of
     BlockCount.Once -> Binding.setBlockingCreature blocker Map.empty
     BlockCount.AtLeast _ others -> Binding.setBlockingCreature blocker (blockCounted (Projection.sourceContext gs (Just you) bearer) board gs others blocked)
     BlockCount.EachCreature _ -> Map.empty
@@ -643,7 +644,7 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- Venom's "the other creature" its host. Read outside CR 603.7c's frame, so a
   -- delayed trigger's slot atom in the Filter would stamp nothing; none in
   -- data/cards, 2026-11-03.
-  (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role creature (BlockCount.EachCreature _) _ _), GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.attacker = attacker, BecameBlocking.blocker = blocker})) -> case role of
+  (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role creature (BlockCount.EachCreature _) _ _ _), GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.attacker = attacker, BecameBlocking.blocker = blocker})) -> case role of
     BlockRole.Blocker
       | admittedAt (Projection.sourceContext gs (Just you) bearer) board gs blocker creature -> Binding.setBlockedCreature attacker Map.empty
     BlockRole.Attacker
@@ -653,7 +654,7 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- "defending player" (afflict) is CR 508.5's, which every writer of the event
   -- stamps -- Combat.declareBlockers, Combat.becomeBlocked (CR 509.1h's effect)
   -- and Combat.putOntoBattlefieldBlocking (CR 509.4).
-  (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker _ BlockCount.Once _ _), GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked attacker defending _)) ->
+  (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker _ BlockCount.Once _ _ _), GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked attacker defending _)) ->
     Binding.setTriggerPlayer defending (Binding.setAttackingCreature attacker Map.empty)
   -- CR 509.3e's "that attacking creature" (Seifer, Balamb Rival), off both of
   -- that form's events: the becoming and an arrival at an attacker blocked
@@ -662,9 +663,9 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- defending player goes unbound, since the arrival does not carry one.
   -- The arrival's blockers are the ones before it and itself, or on the effect
   -- road the producer's whole set after the change.
-  (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker _ (BlockCount.AtLeast _ others) _ _), GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked attacker _ blockers)) ->
+  (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker _ (BlockCount.AtLeast _ others) _ _ _), GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked attacker _ blockers)) ->
     Binding.setAttackingCreature attacker (blockCounted (Projection.sourceContext gs (Just you) bearer) board gs others blockers)
-  (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker _ (BlockCount.AtLeast _ others) _ _), GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.attacker = attacker, BecameBlocking.blocker = blocker, BecameBlocking.producer = producer, BecameBlocking.blockersBefore = before})) ->
+  (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker _ (BlockCount.AtLeast _ others) _ _ _), GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.attacker = attacker, BecameBlocking.blocker = blocker, BecameBlocking.producer = producer, BecameBlocking.blockersBefore = before})) ->
     let after = case producer of
           BlockProducer.ByEffect whole -> whole
           _ -> Set.insert blocker before
@@ -1122,6 +1123,18 @@ admittedAt context board gs oid f = maybe False (\view -> Filter.matches context
 -- read as admittedAt reads them, under Binding.blockCreatures.
 blockCounted :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Set.Set ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding
 blockCounted context board gs others oids = Binding.setBlockCreatures (Seq.fromList (filter (\oid -> admittedAt context board gs oid others) (Set.toAscList oids))) Map.empty
+
+-- CR 509.3b / 509.3d / 109.5: the context a pairwise block trigger's count
+-- Filter is read in (Parun.Types.BlockTrigger's frame). Counterpart frames it by `named`, the
+-- creature the trigger's own Filter admitted, as the event's board sample shows
+-- it (postEventView, CR 603.10 and 509.3f): its controller is "you", its
+-- measures the source's. No Quarter's scenarios in data/scenarios are the proof.
+counterpartContext :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> PairwiseFrame.PairwiseFrame -> ObjectId.ObjectId -> Filter.Context
+counterpartContext context board gs frame named = case frame of
+  PairwiseFrame.Source -> context
+  PairwiseFrame.Counterpart ->
+    let view = postEventView board gs named
+     in Projection.withCharacteristicsFrom view named gs (Filter.contextIn gs (view >>= Filter.controller) (Just named))
 
 -- CR 509.3: the slots eventBindings stamps for a block trigger. The blocker for
 -- CR 509.3a / 509.3e's blocking side (Super-Soldier Serum's "it"), the other
@@ -1895,7 +1908,7 @@ eventBindingSlots cond = case cond of
   -- each guaranteed given a match -- every such event carries both ids, and
   -- matchesTrigger has already read the named creature's Filter. A OneOrMore
   -- batch stamps nothing.
-  TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role _ count batching _) -> case batching of
+  TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role _ count _ batching _) -> case batching of
     Batching.EachOccurrence -> blockSlots role count
     Batching.OneOrMore -> Set.empty
   TriggerCondition.LeavesZone t -> fst (leavesZoneSlots t)

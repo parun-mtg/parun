@@ -65,6 +65,7 @@ import qualified Parun.Types.LifeTrigger as LifeTrigger
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.OwnedZone as OwnedZone
+import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlanarDieFace as PlanarDieFace
@@ -127,7 +128,7 @@ event context creature kinds c =
    in case c of
         -- One description of the creature for both: "blocks or becomes blocked by
         -- a creature" (Inferno Elemental).
-        TriggerCondition.AnyOf [TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource (BlockCount.EachCreature f) Batching.EachOccurrence Nothing), TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.Type.IsSource (BlockCount.EachCreature g) Batching.EachOccurrence Nothing)] | f == g -> do
+        TriggerCondition.AnyOf [TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource (BlockCount.EachCreature f) PairwiseFrame.Source Batching.EachOccurrence Nothing), TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.Type.IsSource (BlockCount.EachCreature g) PairwiseFrame.Source Batching.EachOccurrence Nothing)] | f == g -> do
           (one, that) <- described context f
           itself recurring (Text.pack ("blocks or becomes blocked by " <> one)) [(thatAttacker, that), (thatBlocker, that)] []
         -- CR 701.31d: the plane's own arrival, then a step beginning: "When you
@@ -211,7 +212,7 @@ event context creature kinds c =
           -- Soil Shall Shake).
           opening' <- recurring
           [other (opening' <> " " <> subject <> " " <> verb) [(becameSlot, word), (departedPermanent, word)]]
-        TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker f BlockCount.Once Batching.EachOccurrence Nothing) -> do
+        TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker f BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing) -> do
           (one, that) <- described context f
           -- Free: the attacker is "it" (Somberwald Alpha) or "that creature".
           word <- ["it", that]
@@ -398,12 +399,12 @@ selfEvent context creature c = case c of
     | Filter.Type.And [Filter.Type.IsSource, Filter.Type.HasDesignation Designation.Saddled] <- creature', AttackCompany.AnyCompany <- company, TriggerFrequency.EveryTime <- frequency -> [(recurring, "attacks while saddled", [])]
     | Filter.Type.IsSource <- creature', AttackCompany.Alone AloneAmong.EveryAttacker <- company, TriggerFrequency.EveryTime <- frequency -> [(recurring, "attacks alone", [(attackingCreature, "it")])]
   TriggerCondition.Attacks (AttackTrigger.Unblocked Filter.Type.IsSource) -> [(recurring, "attacks and isn't blocked", [(thatPlayer, "defending player"), (attackingCreature, "it")])]
-  TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource BlockCount.Once Batching.EachOccurrence Nothing) -> [(recurring, "blocks", [])]
-  TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.Type.IsSource BlockCount.Once Batching.EachOccurrence Nothing) -> [(recurring, "becomes blocked", [(thatPlayer, "defending player"), (attackingCreature, "it")])]
-  TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource (BlockCount.EachCreature f) Batching.EachOccurrence Nothing) -> do
+  TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing) -> [(recurring, "blocks", [])]
+  TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.Type.IsSource BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing) -> [(recurring, "becomes blocked", [(thatPlayer, "defending player"), (attackingCreature, "it")])]
+  TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource (BlockCount.EachCreature f) PairwiseFrame.Source Batching.EachOccurrence Nothing) -> do
     (one, that) <- described context f
     [(recurring, "blocks " <> one, [(thatAttacker, that)])]
-  TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.Type.IsSource (BlockCount.EachCreature f) Batching.EachOccurrence Nothing) -> do
+  TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.Type.IsSource (BlockCount.EachCreature f) PairwiseFrame.Source Batching.EachOccurrence Nothing) -> do
     (one, that) <- described context f
     [(recurring, "becomes blocked by " <> one, [(thatBlocker, that)])]
   -- Free: the ability word enrage (CR 207.2c) printed (Ripjaw Raptor) or
