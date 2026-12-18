@@ -82,7 +82,7 @@
     "turn": 1
   },
   "description": "Memory Crystal: buyback costs cost {2} less, an opponent's Crystal included",
-  "note": "Allay with buyback is {4}{W}; Bob's Crystal makes it {2}{W}, so Alice's three Plains pay for it and Allay returns to her hand.",
+  "note": "Allay with buyback is {4}{W}; Bob's Crystal makes it {2}{W}, so Alice's three Plains pay for it exactly, leaving her pool empty, and Allay returns to her hand.",
   "timeline": [
     {
       "do": {
@@ -104,6 +104,18 @@
         "Answer": {
           "prompt": "ChooseBuyback",
           "with": "BuysBack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "ManaPool",
+          "player": "alice"
         }
       },
       "player": "alice",
