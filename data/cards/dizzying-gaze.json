@@ -27,7 +27,19 @@
                           "dealers": {
                             "type": "EachMatching",
                             "value": {
-                              "type": "IsHostOfSource"
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HasAttached",
+                                  "value": {
+                                    "type": "IsSource"
+                                  }
+                                }
+                              ]
                             }
                           },
                           "parts": [
