@@ -27,9 +27,12 @@
                         "value": "target"
                       },
                       {
-                        "type": "CardsInZoneAtLeast",
+                        "type": "CardsInZone",
                         "value": {
-                          "atLeast": 8,
+                          "margin": {
+                            "type": "AtLeast",
+                            "value": 8
+                          },
                           "zone": "Graveyard"
                         }
                       }

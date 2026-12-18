@@ -339,8 +339,8 @@ data Filter keyword
     IsPlayerInRole TurnRole.TurnRole
   | -- | The candidate PLAYER is the controller of the object a slot names --
     -- Spikeshell Harrier's "each OTHER player". Answered by rewriting at
-    -- Parun.Engine.Count.bakePerspective, and vacuously False outside a
-    -- Scope.OverPlayers count's filter.
+    -- Parun.Engine.Count.bakePerspective, and vacuously False outside a filter
+    -- Parun.Engine.Count.playerMatches judges.
     IsControllerOfBound SlotName.SlotName
   | -- | CR 110.2: the candidate PLAYER controls at least the margin's number of
     -- permanents matching the filter, outright (Disorder's "each player who
@@ -351,17 +351,20 @@ data Filter keyword
     -- Parun.Engine.Count.bakePerspective, and vacuously False where no player
     -- filter is baked.
     Controls ControlMargin.ControlMargin (Filter keyword)
-  | -- | CR 400.1: the candidate PLAYER's own zone of this kind holds at least
-    -- this many cards; baked like the two above, and vacuously False if it
+  | -- | CR 400.1: the candidate PLAYER's own zone of this kind holds cards the
+    -- filter admits by the margin (Keeper of the Mind's "at least two more
+    -- cards in hand than you"); baked like Controls, and vacuously False if it
     -- survives to Parun.Engine.Filter.matches.
-    CardsInZoneAtLeast Zone.Zone Natural.Natural
+    CardsInZone Zone.Zone ControlMargin.ControlMargin (Filter keyword)
+  | -- | CR 119.1: the candidate PLAYER's life total compares by the margin (Keeper of the Flame's "more life than you"); baked like Controls.
+    HasLife ControlMargin.ControlMargin
   | -- | CR 108.3 / 108.4 / 608.2h: the candidate PLAYER is the holder of at least
     -- this many of the slot's objects the filter admits, each read as the
-    -- BoundReading says; baked like the three above.
+    -- BoundReading says; baked like Controls.
     HoldsBoundAtLeast Holder.Holder BoundReading.BoundReading Natural.Natural SlotName.SlotName (Filter keyword)
   | -- | CR 106.12: the candidate PLAYER tapped a permanent the nested Filter
     -- admits, as it was then, for mana earlier this turn -- Desolation's "each
-    -- player who tapped a land for mana this turn"; baked like the four above.
+    -- player who tapped a land for mana this turn"; baked like Controls.
     TappedForManaThisTurn (Filter keyword)
   | -- | CR 508.1k: the candidate is an ATTACKING creature, not since removed from
     -- combat (CR 506.4), and with Just, attacking alone among the attackers the

@@ -40,9 +40,12 @@
                     "type": "Members"
                   },
                   "filter": {
-                    "type": "CardsInZoneAtLeast",
+                    "type": "CardsInZone",
                     "value": {
-                      "atLeast": 10,
+                      "margin": {
+                        "type": "AtLeast",
+                        "value": 10
+                      },
                       "zone": "Graveyard"
                     }
                   },

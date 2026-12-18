@@ -1,0 +1,20 @@
+{
+  "description": "CR 602.2b / 110.2: Keeper of the Beasts targets only an opponent who controls more creatures than alice as she activates it, then makes her a 2/2 Beast",
+  "note": "Four seats, so two opponents qualify and the target is asked: alice controls one creature, the Keeper; carol one (equal, refused), bob two, dave three.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Keeper of the Beasts", "label": "keeper", "ready": true}, {"card": "Forest", "label": "f1"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "battlefield": [{"card": "Grizzly Bears"}, {"card": "Savannah Lions"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "dave", "battlefield": [{"card": "Hill Giant"}, {"card": "Grizzly Bears"}, {"card": "Savannah Lions"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "carol", "battlefield": [{"card": "Gray Ogre"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Activate": {"object": "$keeper", "targets": ["$carol"], "mana": ["$f1"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$keeper", "targets": ["$bob"], "mana": ["$f1"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Battlefield", "card": "Beast Token", "count": 1}}}
+  ]
+}

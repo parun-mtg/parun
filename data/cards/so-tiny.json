@@ -108,9 +108,12 @@
                         }
                       },
                       {
-                        "type": "CardsInZoneAtLeast",
+                        "type": "CardsInZone",
                         "value": {
-                          "atLeast": 7,
+                          "margin": {
+                            "type": "AtLeast",
+                            "value": 7
+                          },
                           "zone": "Graveyard"
                         }
                       }

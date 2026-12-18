@@ -952,10 +952,17 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
   -- answer for both candidates rather than only for the unbaked position.
   -- Parun.TriggerSpec's The Master of Lake-town death group and the Bandit's
   -- Talent scenarios prove the BAKED answer.
-  Spec.it s "CardsInZoneAtLeast is False unbaked, for a player and for an object alike" $ do
-    let bin = Filter.Type.CardsInZoneAtLeast Zone.Graveyard 7
+  Spec.it s "CardsInZone is False unbaked, for a player and for an object alike" $ do
+    let bin = Filter.Type.CardsInZone Zone.Graveyard (ControlMargin.AtLeast 7) (Filter.Type.And [])
     Spec.assertBool s (not (Filter.matches self aPlayer bin)) "player"
     Spec.assertBool s (not (Filter.matches self blackCreature bin)) "object"
+
+  -- CR 119.1's life total, Controls' posture: no player view carries one. The
+  -- Keeper of the Flame scenarios prove the BAKED answer.
+  Spec.it s "HasLife is False unbaked, for a player and for an object alike" $ do
+    let richer = Filter.Type.HasLife (ControlMargin.AtLeast 0)
+    Spec.assertBool s (not (Filter.matches self aPlayer richer)) "player"
+    Spec.assertBool s (not (Filter.matches self blackCreature richer)) "object"
 
   -- CR 400.7j's question about a slot's objects, which this module holds no game
   -- state to ask: False unbaked. The Garruk, Veiled Butcher scenarios prove the

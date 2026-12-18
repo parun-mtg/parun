@@ -277,12 +277,24 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.Controls (ControlMargin.MoreThanYou 2) (Filter.HasCardType CardType.Land))
       " {\"type\":\"Controls\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"margin\":{\"type\":\"MoreThanYou\",\"value\":2}}} "
-  Spec.it s "CardsInZoneAtLeast" $
+  Spec.it s "CardsInZone, its filter elided at every card" $
     Common.assertCodec
       s
       codec
-      (Filter.CardsInZoneAtLeast Zone.Hand 2)
-      " {\"type\":\"CardsInZoneAtLeast\",\"value\":{\"atLeast\":2,\"zone\":\"Hand\"}} "
+      (Filter.CardsInZone Zone.Hand (ControlMargin.MoreThanYou 2) (Filter.And []))
+      " {\"type\":\"CardsInZone\",\"value\":{\"margin\":{\"type\":\"MoreThanYou\",\"value\":2},\"zone\":\"Hand\"}} "
+  Spec.it s "CardsInZone with a filter" $
+    Common.assertCodec
+      s
+      codec
+      (Filter.CardsInZone Zone.Graveyard (ControlMargin.FewerThanYou 2) (Filter.HasCardType CardType.Creature))
+      " {\"type\":\"CardsInZone\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"margin\":{\"type\":\"FewerThanYou\",\"value\":2},\"zone\":\"Graveyard\"}} "
+  Spec.it s "HasLife" $
+    Common.assertCodec
+      s
+      codec
+      (Filter.HasLife (ControlMargin.MoreThanYou 1))
+      " {\"type\":\"HasLife\",\"value\":{\"type\":\"MoreThanYou\",\"value\":1}} "
   Spec.it s "HoldsBoundAtLeast" $
     Common.assertCodec
       s

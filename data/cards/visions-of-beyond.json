@@ -28,9 +28,12 @@
                           "type": "Members"
                         },
                         "filter": {
-                          "type": "CardsInZoneAtLeast",
+                          "type": "CardsInZone",
                           "value": {
-                            "atLeast": 20,
+                            "margin": {
+                              "type": "AtLeast",
+                              "value": 20
+                            },
                             "zone": "Graveyard"
                           }
                         },
@@ -77,9 +80,12 @@
                           "type": "Members"
                         },
                         "filter": {
-                          "type": "CardsInZoneAtLeast",
+                          "type": "CardsInZone",
                           "value": {
-                            "atLeast": 20,
+                            "margin": {
+                              "type": "AtLeast",
+                              "value": 20
+                            },
                             "zone": "Graveyard"
                           }
                         },

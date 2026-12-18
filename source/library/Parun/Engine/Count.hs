@@ -107,6 +107,7 @@ import qualified Parun.Types.PastActivation as PastActivation
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermanentWasSacrificed as PermanentWasSacrificed
+import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -492,8 +493,7 @@ departedAs gs oid =
 -- A BOARD-SHAPED atom still baked rather than filled: bakePerspective below
 -- rewrites the atoms that ask about a zone, a binding or a comparison, because
 -- none of them is a characteristic of the candidate. This one is -- "was dealt
--- damage this turn" is asked of the candidate itself -- which is why it rides the view and
--- so answers on the target path too, where nothing bakes.
+-- damage this turn" is asked of the candidate itself -- which is why it rides the view.
 playerView :: GameState.GameState -> PlayerId.PlayerId -> Filter.View
 playerView gs pid =
   (Filter.playerView pid)
@@ -509,8 +509,10 @@ playerView gs pid =
 
 -- CR 109.1: does a player Filter match this player? The Scope.OverPlayers
 -- fold's match, one candidate at a time, for a reference that narrows players
--- rather than counting them (ObjectRef.Players, Disorder), and for
--- Filter.HeldByMatching's holder (Sheltering Prayers).
+-- rather than counting them (ObjectRef.Players, Disorder), for
+-- Filter.HeldByMatching's holder (Sheltering Prayers), and for a target slot's
+-- player candidate (Parun.Engine.Target.admittedOnceGiven, Keeper of the
+-- Beasts).
 playerMatches :: ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId.PlayerId -> Bool
 playerMatches viewOf context gs predicate pid =
   Filter.matches context (playerView gs pid) (bakePerspective viewOf context gs pid predicate)
@@ -530,18 +532,9 @@ bakePerspective :: ViewOf -> Filter.Context -> GameState.GameState -> PlayerId.P
 bakePerspective viewOf context gs candidate predicate =
   let recur = bakePerspective viewOf context gs candidate
    in case predicate of
-        -- At least the margin outright, or at least that many more than "you",
-        -- which is False when no perspective frames the match (CR 109.5) -- the
-        -- vacuous posture every player-referencing atom takes -- or than each
-        -- other player the perspective's range reaches (CR 801.11).
-        Filter.Type.Controls margin inner ->
-          let theirs = controlledMatching viewOf context gs inner candidate
-              yours = fmap (controlledMatching viewOf context gs inner) (Filter.perspective context)
-              others = Prelude.filter (/= candidate) (Players.table (Filter.perspective context) gs)
-           in truth $ case margin of
-                ControlMargin.AtLeast n -> theirs >= toInteger n
-                ControlMargin.MoreThanYou n -> maybe False (\mine -> theirs >= mine + toInteger n) yours
-                ControlMargin.MoreThanEachOther n -> all (\other -> theirs >= controlledMatching viewOf context gs inner other + toInteger n) others
+        -- CR 110.2: the permanents the candidate controls, against the margin
+        -- (marginHolds).
+        Filter.Type.Controls margin inner -> truth (marginHolds context gs margin (controlledMatching viewOf context gs inner) candidate)
         -- CR 108.4 / 608.2h: is this candidate the player who controls the object the
         -- slot names? Baked here for Controls' reason -- projecting a
         -- controller is a question about the board -- and off the same view the fold
@@ -566,12 +559,18 @@ bakePerspective viewOf context gs candidate predicate =
         -- the rule's question rather than approximating it. CR 608.2h fixes the
         -- moment: the answer is determined once, as the effect is applied, which is
         -- when this fold runs.
-        Filter.Type.CardsInZoneAtLeast zone n ->
-          truth (toInteger (length (Game.cardsIn zone candidate gs)) >= toInteger n)
+        --
+        -- Each card is asked of as `viewOf` sees it, the zone's (Keeper of the
+        -- Dead's "creature cards in their graveyard"); a card it cannot
+        -- describe counts for nobody, controlledMatching's posture.
+        Filter.Type.CardsInZone zone margin inner -> truth (marginHolds context gs margin (cardsMatching viewOf context gs zone inner) candidate)
+        -- CR 119.1: a life total, the board's for Controls' reason. Keeper of
+        -- the Flame's scenarios prove it.
+        Filter.Type.HasLife margin -> truth (marginHolds context gs margin (\pid -> maybe 0 Player.life (Map.lookup pid (GameState.players gs))) candidate)
         -- CR 108.3 / 108.4 / 701.9a: how many of the slot's objects does THIS
         -- candidate hold? A card leaves only its owner's hand, so a discard's
         -- arrivals owned by the candidate are the ones the candidate discarded.
-        -- Baked here for CardsInZoneAtLeast's reason, and read and gated by CR
+        -- Baked here for CardsInZone's reason, and read and gated by CR
         -- 400.7j exactly as Scope.OverBound's members are (boundRead,
         -- boundMember). CR 109.4 leaves a card in a hand no controller, so a
         -- controller is read BeforeMove, off CR 608.2h's last known information:
@@ -584,7 +583,7 @@ bakePerspective viewOf context gs candidate predicate =
               bound = boundRead gs reading (Set.toList (Map.findWithDefault Set.empty slot (Filter.slotObjects context)))
            in truth (toInteger (length (Prelude.filter held bound)) >= toInteger n)
         -- CR 303.4b / 301.5a: something the nested Filter admits is attached TO this
-        -- PLAYER candidate. Baked here for CardsInZoneAtLeast's reason -- CR
+        -- PLAYER candidate. Baked here for CardsInZone's reason -- CR
         -- 109.3 keeps attachment off the characteristics, so this is a board
         -- question rather than one `viewOf` can answer -- and swept the same way
         -- Parun.Engine.Projection's attachedViews sweeps for an object: parun stores
@@ -593,7 +592,7 @@ bakePerspective viewOf context gs candidate predicate =
         Filter.Type.HasAttached f ->
           truth (any (\view -> Filter.matches context view f) (Maybe.mapMaybe viewOf (attachersOfPlayer gs candidate)))
         -- CR 106.12: a question about the turn's log rather than about the
-        -- candidate's characteristics, so baked for CardsInZoneAtLeast's
+        -- candidate's characteristics, so baked for CardsInZone's
         -- reason; tappedForManaThisTurn below answers it.
         Filter.Type.TappedForManaThisTurn f -> truth (tappedForManaThisTurn viewOf context gs f candidate)
         -- Descended into through the connectives alone. Every nest describes
@@ -605,6 +604,31 @@ bakePerspective viewOf context gs candidate predicate =
         -- rather than attached, so most of those atoms answer False for a
         -- player whatever the nest says.
         _ -> Identity.runIdentity (Children.filterChildren Children.leaves {Children.connective = Identity.Identity . recur} predicate)
+
+-- CR 109.5 / 801.11: does the candidate's number, `numberOf`, clear the margin
+-- -- outright, against the perspective player's (False when no perspective
+-- frames the match, the vacuous posture every player-referencing atom takes),
+-- or against each other player the perspective's range reaches?
+marginHolds :: Filter.Context -> GameState.GameState -> ControlMargin.ControlMargin -> (PlayerId.PlayerId -> Integer) -> PlayerId.PlayerId -> Bool
+marginHolds context gs margin numberOf candidate =
+  let theirs = numberOf candidate
+      yours = fmap numberOf (Filter.perspective context)
+      others = Prelude.filter (/= candidate) (Players.table (Filter.perspective context) gs)
+   in case margin of
+        ControlMargin.AtLeast n -> theirs >= toInteger n
+        ControlMargin.MoreThanYou n -> maybe False (\mine -> theirs >= mine + toInteger n) yours
+        ControlMargin.FewerThanYou n -> maybe False (\mine -> theirs + toInteger n <= mine) yours
+        ControlMargin.MoreThanEachOther n -> all (\other -> theirs >= numberOf other + toInteger n) others
+
+-- CR 400.1: how many cards in that player's own zone of this kind match the
+-- filter, under the unchanged context (controlledMatching's posture). The
+-- trivial filter asks nothing of a view, so every card counts.
+cardsMatching :: ViewOf -> Filter.Context -> GameState.GameState -> Zone.Zone -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId.PlayerId -> Integer
+cardsMatching viewOf context gs zone inner pid =
+  let matching oid = case inner of
+        Filter.Type.And [] -> True
+        _ -> maybe False (\view -> Filter.matches context view inner) (viewOf oid)
+   in toInteger (length (Prelude.filter matching (Game.cardsIn zone pid gs)))
 
 -- CR 106.12 / 106.12a: did this player tap for mana, earlier this turn, a
 -- permanent the filter admits? Each GameEvent.TappedForMana the player wrote is
