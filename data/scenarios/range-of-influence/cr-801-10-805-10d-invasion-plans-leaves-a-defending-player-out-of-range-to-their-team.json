@@ -1,0 +1,53 @@
+{
+  "description": "CR 801.10 / 805.10d Invasion Plans leaves a defending player out of range to their team",
+  "note": "An Emperor game under shared team turns: alice, bob (emperor) and carol attack dave, erin (emperor) and frank. Carol, range 1, controls Invasion Plans, which reaches dave, the defending team's primary player, but not erin. Carol names bob, of the attacking players within her range, and bob declares dave's bears' block alone; dave declares erin's Hipparion's, offered it but not his bears, and erin pays its toll unasked whether she will, her block not handed on. Handing bob the whole block fails the run at the unscheduled prompt for dave; asking erin to consent fails it at that prompt.",
+  "board": {
+    "seats": [
+      {"name": "alice", "team": 1, "range": 1},
+      {"name": "bob", "team": 1, "range": 2, "emperor": true},
+      {
+        "name": "carol",
+        "team": 1,
+        "range": 1,
+        "battlefield": [
+          {"card": "Invasion Plans"},
+          {"card": "Hill Giant", "label": "giant", "ready": true}
+        ]
+      },
+      {
+        "name": "dave",
+        "team": 2,
+        "range": 1,
+        "battlefield": [{"card": "Grizzly Bears", "label": "dbears", "ready": true}]
+      },
+      {
+        "name": "erin",
+        "team": 2,
+        "range": 2,
+        "emperor": true,
+        "battlefield": [
+          {"card": "Hipparion", "label": "hipparion", "ready": true},
+          {"card": "Plains", "label": "plains-1"},
+          {"card": "Plains", "label": "plains-2"}
+        ]
+      },
+      {"name": "frank", "team": 2, "range": 1}
+    ],
+    "active": "bob",
+    "step": "BeginningOfCombat",
+    "attackOption": "Adjacent",
+    "deployCreatures": true,
+    "sharedTeamTurns": true
+  },
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$giant"]}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "carol", "do": {"Answer": {"prompt": "ChoosePlayer", "with": "bob"}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "do": {"Block": {"$dbears": ["$giant"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "dave", "refuse": {"Block": {"$dbears": ["$giant"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "dave", "do": {"Block": {"$hipparion": ["$giant"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "erin", "do": {"Answer": {"prompt": "ChooseManaSource", "with": "$plains-1"}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "erin", "do": {"Answer": {"prompt": "ChooseExtraManaSource", "with": null}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "check": {"Blockers": {"attacker": "$giant", "blockers": ["$dbears", "$hipparion"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "check": {"Tapped": {"object": "$plains-1", "tapped": true}}}
+  ]
+}

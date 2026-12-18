@@ -1,0 +1,48 @@
+{
+  "description": "CR 801.10 / 805.10b Master Warcraft hands on only the attack of an attacking player within range",
+  "note": "An Emperor game under shared team turns: alice, bob (emperor) and carol attack dave, erin (emperor) and frank. Dave, range 1, casts Master Warcraft, which reaches carol but not alice, the attacking team's primary player. Dave chooses whether carol's Piker attacks, offered it but not alice's; alice declares the rest of the team's one combined attack, offered her Piker but not carol's. Today's single declaration by alice fails the run at the unscheduled prompt for dave.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "team": 1,
+        "range": 1,
+        "battlefield": [{"card": "Goblin Piker", "label": "apiker", "ready": true}]
+      },
+      {"name": "bob", "team": 1, "range": 2, "emperor": true},
+      {
+        "name": "carol",
+        "team": 1,
+        "range": 1,
+        "battlefield": [{"card": "Goblin Piker", "label": "cpiker", "ready": true}]
+      },
+      {
+        "name": "dave",
+        "team": 2,
+        "range": 1,
+        "hand": [{"card": "Master Warcraft", "label": "warcraft"}],
+        "battlefield": [
+          {"card": "Plains", "label": "p1"},
+          {"card": "Plains", "label": "p2"},
+          {"card": "Plains", "label": "p3"},
+          {"card": "Plains", "label": "p4"}
+        ]
+      },
+      {"name": "erin", "team": 2, "range": 2, "emperor": true},
+      {"name": "frank", "team": 2, "range": 1}
+    ],
+    "active": "bob",
+    "step": "BeginningOfCombat",
+    "attackOption": "Adjacent",
+    "deployCreatures": true,
+    "sharedTeamTurns": true
+  },
+  "timeline": [
+    {"turn": 1, "step": "BeginningOfCombat", "player": "dave", "do": {"Cast": {"object": "$warcraft", "mana": ["$p1", "$p2", "$p3", "$p4"]}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "dave", "refuse": {"Attack": ["$apiker"]}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "dave", "do": {"Attack": ["$cpiker"]}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "refuse": {"Attack": ["$cpiker"]}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": []}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "bob", "check": {"Attackers": {"attackers": {"$cpiker": "$dave"}}}}
+  ]
+}

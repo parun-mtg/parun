@@ -1245,7 +1245,7 @@ searchingController pid gs =
 -- (Master Warcraft, Odric, Master Tactician, Invasion Plans) or making the
 -- blockers from piles (Camouflage) -- the latest, CR 613.11's timestamp order
 -- making the last one created the one that applies. Nothing where none does.
--- Parun.Engine.Combat.declarationChooser asks who that leaves choosing.
+-- Parun.Engine.Combat.rowChooser asks who that leaves choosing.
 declarationRow :: (PlayerEffect.PlayerEffect -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Maybe (RowSource.RowSource, PlayerEffect.PlayerEffect)
 declarationRow wanted pid gs = Maybe.listToMaybe (reverse (filter (wanted . snd) (applying pid gs)))
 
