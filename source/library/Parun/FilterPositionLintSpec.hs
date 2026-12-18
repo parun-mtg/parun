@@ -1340,11 +1340,15 @@ couldProduceTypeOfCounts card =
 -- Filter.CouldProduceTypeOf is answered only by
 -- Parun.Engine.Mana.bakeCouldProduce, which bakes an applied effect's object
 -- references; anywhere else it is a silent False. canAttachToSubjectOffends'
--- two offences.
+-- two offences, and a third: an atom the bake's own walk does not reach
+-- (Mana.couldProduceReached), which an effect's ref frames too -- its
+-- quantity's Filter, say.
 couldProduceTypeOfOffends :: CardSpec.Surveyed -> Bool
 couldProduceTypeOfOffends card =
   let (framed, unframedCount) = couldProduceTypeOfCounts card
-   in unframedCount /= 0 || framed + unframedCount /= CardSpec.surveyedAtoms couldProduceTypeOfTag card
+      total = CardSpec.surveyedAtoms couldProduceTypeOfTag card
+      reached = length (concatMap Mana.couldProduceReached (CardSpec.surveyedAuthoredEffects card))
+   in unframedCount /= 0 || framed + unframedCount /= total || reached /= total
 
 -- The CR 205.2a subject's-host tag, spelled once.
 hostOfSubjectCardTypeTag :: Text.Text
@@ -2911,6 +2915,13 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching (Filter.Type.CouldProduceTypeOf (SlotName.MkSlotName (Text.pack "thatManaSource")))) Nothing]}
     Spec.assertBool s (couldProduceTypeOfOffends (CardSpec.survey restricted)) "the atom in an affected set offends"
     Spec.assertEqWith s "counted outside the admitted position" (couldProduceTypeOfCounts (CardSpec.survey restricted)) (1, 1)
+    -- And in a position an effect's ref frames but the bake never enters: the
+    -- quantity of a ref's own count.
+    let counted = Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.CouldProduceTypeOf (SlotName.MkSlotName (Text.pack "thatManaSource"))) Aggregation.Members)
+        revealed = Effect.Reveal (Reveal.MkReveal (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) counted Nothing LibraryPosition.Top)) Nothing Nothing)
+        unreached = face {Face.triggeredAbilities = fmap (\ability -> CardSpec.oneEffectTrigger (TriggeredAbility.condition ability) revealed) (Face.triggeredAbilities face)}
+    Spec.assertEqWith s "framed as an effect's ref" (couldProduceTypeOfCounts (CardSpec.survey unreached)) (1, 0)
+    Spec.assertBool s (couldProduceTypeOfOffends (CardSpec.survey unreached)) "the atom the bake does not reach offends"
   -- CR 201.4's chosen name is CR 701.3a's atom in nearly the same frame:
   -- answerable only where the resolution's own context is built
   -- (Parun.Engine.Resolve.Slots.effectContext), and a silent False everywhere
@@ -3407,6 +3418,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Cloak and Dagger, Entwined", 1), -- its trigger's second target slot, Soul of Shandalar's shape
         ("Legion's End", 1), -- its exile's object, relative to the target's controller
         ("Tectonic Instability", 1), -- its tap's object, relative to the entering land's controller
+        ("Mana Web", 1), -- its tap's object, relative to the tapped land's controller, Tectonic Instability's shape
         ("Declaration in Stone", 1), -- its exile's object, relative to the target's controller
         ("Deputy of Detention", 1), -- its exile's object, relative to the target's controller
         ("Run Away Together", 2), -- both target slots, each relative to the other

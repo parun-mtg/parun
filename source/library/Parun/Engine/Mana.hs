@@ -1759,20 +1759,36 @@ manaTypesOf = manaTypesVisiting Set.empty
 -- baked when it is applied. Mana Web's scenarios prove it.
 bakeCouldProduce :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Effect.Effect card ability -> Effect.Effect card ability
 bakeCouldProduce legal gs =
-  let bake predicate = case predicate of
-        Filter.Type.CouldProduceTypeOf slot ->
-          let bound = Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup slot legal))
-              wanted = Set.fromList (concatMap (\x -> manaTypesOf x gs) bound)
-              could oid = any (\t -> Set.member t wanted) (manaTypesOf oid gs)
-           in Filter.Type.Or (fmap Filter.Type.IsObject (filter could (Set.toList (GameState.battlefield gs))))
-        _ -> Identity.runIdentity (Children.filterChildren (Children.descending (Identity.Identity . bake)) predicate)
-      ref = Identity.runIdentity . Children.objectRefChildren Children.objectRefLeaves {Children.refFilter = Identity.Identity . bake, Children.refNested = Identity.Identity . ref}
-   in Identity.runIdentity . Children.effectChildren Children.effectLeaves {Children.onObjectRef = Identity.Identity . ref}
+  let answer slot =
+        let bound = Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup slot legal))
+            wanted = Set.fromList (concatMap (\x -> manaTypesOf x gs) bound)
+            could oid = any (\t -> Set.member t wanted) (manaTypesOf oid gs)
+         in Filter.Type.Or (fmap Filter.Type.IsObject (filter could (Set.toList (GameState.battlefield gs))))
+   in Identity.runIdentity . couldProduceSites (Identity.Identity . answer)
+
+-- The slot of each Filter.CouldProduceTypeOf bakeCouldProduce reaches in one
+-- effect: Parun.FilterPositionLintSpec fences card data to those positions.
+couldProduceReached :: Effect.Effect card ability -> [SlotName.SlotName]
+couldProduceReached = Const.getConst . couldProduceSites (\slot -> Const.Const [slot])
+
+-- The one walk both read: every CouldProduceTypeOf in an effect's object
+-- references, through connectives, nests and nested references.
+couldProduceSites :: (Applicative f) => (SlotName.SlotName -> f (Filter.Type.Filter Keyword.Keyword)) -> Effect.Effect card ability -> f (Effect.Effect card ability)
+couldProduceSites answer =
+  let site predicate = case predicate of
+        Filter.Type.CouldProduceTypeOf slot -> answer slot
+        _ -> Children.filterChildren (Children.descending site) predicate
+      ref = Children.objectRefChildren Children.objectRefLeaves {Children.refFilter = site, Children.refNested = ref}
+   in Children.effectChildren Children.effectLeaves {Children.onObjectRef = ref}
 
 -- The same question asked while the sources in `visited` are being asked it
--- (`produced`).
+-- (`produced`). An id that has ceased answers from its last known
+-- characteristics (CR 608.2h): Mana Web's land, sacrificed for its own mana or
+-- bounced with the trigger on the stack, whose scenarios prove it.
 manaTypesVisiting :: Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> [ManaType.ManaType]
-manaTypesVisiting visited oid gs = ListUtils.nubOrd (concatMap (typesOf . Mana.MkMana . yieldUnits) (manaOptionsVisiting visited (Replacement.manaRewrites gs Nothing) Map.empty oid gs))
+manaTypesVisiting visited oid gs =
+  let remembered = maybe Map.empty (Map.singleton oid . LastKnown.characteristics) (Game.lastKnownOf oid gs)
+   in ListUtils.nubOrd (concatMap (typesOf . Mana.MkMana . yieldUnits) (manaOptionsVisiting visited (Replacement.manaRewrites gs Nothing) remembered oid gs))
 
 setPool :: PlayerId.PlayerId -> Mana.Mana -> GameState.GameState -> GameState.GameState
 setPool pid pool gs = gs {GameState.manaPool = Map.insert pid pool (GameState.manaPool gs)}
