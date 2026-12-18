@@ -74,12 +74,10 @@
         "graveyard": [],
         "hand": [
           {
-            "card": "Grizzly Bears",
-            "label": "bears"
+            "card": "Grizzly Bears"
           },
           {
-            "card": "Hill Giant",
-            "label": "giant"
+            "card": "Hill Giant"
           },
           {
             "card": "Island"
@@ -127,6 +125,10 @@
         "graveyard": [],
         "hand": [
           {
+            "card": "Hill Giant",
+            "label": "giant"
+          },
+          {
             "card": "Island"
           },
           {
@@ -171,7 +173,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 604.3, 614.12: Entropic Specter's power and toughness are the cards in the hand of the opponent it chose, live, and the player it hits discards a card",
-  "note": "After casting it alice holds one card, bob four and carol two: choosing bob gives 4/4, where alice's hand gives 1/1 and carol's 2/2. By alice's next turn the draws make bob five, carol three and alice two, so 5/5; five damage to bob and his discard leave it 4/4.",
+  "note": "After casting it alice holds one card, bob four and carol three: choosing carol, neither the first opponent in seat order nor the one with the most cards, gives 3/3, where bob's hand gives 4/4 and alice's 1/1. By alice's next turn the draws make bob five, carol four and alice two, so 4/4; four damage to carol and the discard leave it 3/3 while bob's hand stays five.",
   "timeline": [
     {
       "do": {
@@ -200,7 +202,19 @@
       "do": {
         "Answer": {
           "prompt": "ChooseOpponent",
-          "with": "bob"
+          "with": "carol"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Entropic Specter",
+          "power": 3,
+          "toughness": 3
         }
       },
       "player": "alice",
@@ -213,18 +227,6 @@
           "object": "Entropic Specter",
           "power": 4,
           "toughness": 4
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "PowerToughness": {
-          "object": "Entropic Specter",
-          "power": 5,
-          "toughness": 5
         }
       },
       "player": "alice",
@@ -243,7 +245,7 @@
     },
     {
       "do": {
-        "ChooseAttackTarget": "$bob"
+        "ChooseAttackTarget": "$carol"
       },
       "player": "alice",
       "source": "Entropic Specter",
@@ -259,15 +261,15 @@
           ]
         }
       },
-      "player": "bob",
+      "player": "carol",
       "step": "CombatDamage",
       "turn": 4
     },
     {
       "check": {
         "Life": {
-          "life": 15,
-          "player": "bob"
+          "life": 16,
+          "player": "carol"
         }
       },
       "player": "alice",
@@ -279,7 +281,7 @@
         "Count": {
           "card": "Hill Giant",
           "count": 1,
-          "player": "bob",
+          "player": "carol",
           "zone": "Graveyard"
         }
       },
@@ -291,8 +293,8 @@
       "check": {
         "PowerToughness": {
           "object": "Entropic Specter",
-          "power": 4,
-          "toughness": 4
+          "power": 3,
+          "toughness": 3
         }
       },
       "player": "alice",
