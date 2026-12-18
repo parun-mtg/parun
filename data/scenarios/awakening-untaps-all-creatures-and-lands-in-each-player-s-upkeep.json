@@ -173,7 +173,7 @@
         }
       },
       "player": "bob",
-      "step": "Upkeep",
+      "step": "DrawStep",
       "turn": 2
     }
   ]
