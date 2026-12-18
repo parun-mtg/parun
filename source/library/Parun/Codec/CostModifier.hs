@@ -52,10 +52,11 @@ import qualified Parun.Types.TurnOrdinal as TurnOrdinal.Type
 -- one printing (MTGJSON atomic text "costs? less than", 2026-12-12).
 --
 -- Unprinted: a keyword's cost changed other than by a generic reduction of
--- buyback's, or reading a target, an ordinal or a count. MTGJSON atomic text
--- "costs (you pay )?cost", 2026-12-18, finds Memory Crystal; flashback's and
--- dash's (Catalyst Stone, Warbringer) are alternative costs, the whole cost, so
--- Spells under Filter.Paid; Exiled Doomsayer's morph is a SpecialActions.
+-- buyback's with no floor or confinement, or reading a target, an ordinal or a
+-- count. MTGJSON atomic text "costs (you pay )?cost", 2026-12-18, finds Memory
+-- Crystal; flashback's and dash's (Catalyst Stone, Warbringer) are alternative
+-- costs, the whole cost, so Spells under Filter.Paid; Exiled Doomsayer's morph
+-- is a SpecialActions.
 codec :: Codec.Codec CostModifier.CostModifier
 codec =
   let check modifier = case (CostModifier.perEach modifier, CostModifier.countedAgainst modifier) of
@@ -77,12 +78,14 @@ codec =
         CostChange.Type.Reduce reduction
           | family == KeywordFamily.Buyback,
             all isGeneric (ManaCost.unwrap (AppliedReduction.amount reduction)),
+            AppliedReduction.atLeast reduction == 0,
+            Maybe.isNothing (AppliedReduction.reducesOnly reduction),
             Maybe.isNothing (CostModifier.onlyNth modifier),
             Maybe.isNothing (CostModifier.whichTargets modifier),
             Maybe.isNothing (CostModifier.perTarget modifier),
             Maybe.isNothing (CostModifier.perEach modifier) ->
               Right modifier
-        _ -> Left (Text.pack "CostModifier: no card changes a keyword's cost other than by reducing buyback's, counting nothing")
+        _ -> Left (Text.pack "CostModifier: no card changes a keyword's cost other than by a plain generic reduction of buyback's, counting nothing")
       isGeneric symbol = case symbol of
         ManaSymbol.Generic _ -> True
         _ -> False

@@ -136,7 +136,7 @@ spec s = Spec.describe s "Parun.Codec.CostModifier" $ do
           )
           "expected a decode failure only beside an activation, a target criterion or a count"
   -- Memory Crystal's shape accepted, beside each refused variation of it.
-  Spec.it s "refuses a keyword's cost changed other than by a generic reduction of buyback's, or counting anything" $
+  Spec.it s "refuses a keyword's cost changed other than by a plain generic reduction of buyback's, or counting anything" $
     let decodeKeyword family extra change = Codec.decode CostModifier.codec =<< Common.parse (Text.pack ("{\"subject\":{\"type\":\"KeywordCosts\",\"value\":\"" <> family <> "\"},\"matching\":{\"type\":\"And\",\"value\":[]}" <> extra <> ",\"change\":" <> change <> "}"))
         reduce = "{\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":2}]}}"
      in Spec.assertBool
@@ -145,10 +145,12 @@ spec s = Spec.describe s "Parun.Codec.CostModifier" $ do
               && Either.isLeft (decodeKeyword "Kicker" "" reduce)
               && Either.isLeft (decodeKeyword "Buyback" "" "{\"type\":\"Increase\",\"value\":[{\"type\":\"Generic\",\"value\":2}]}")
               && Either.isLeft (decodeKeyword "Buyback" "" "{\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}]}}")
+              && Either.isLeft (decodeKeyword "Buyback" "" "{\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":2}],\"atLeast\":1}}")
+              && Either.isLeft (decodeKeyword "Buyback" "" "{\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":2}],\"reducesOnly\":{\"type\":\"Any\"}}}")
               && Either.isLeft (decodeKeyword "Buyback" ",\"whichTargets\":{\"type\":\"IsSource\"}" reduce)
               && Either.isLeft (decodeKeyword "Buyback" ",\"perEach\":{\"type\":\"Literal\",\"value\":1}" reduce)
           )
-          "expected a decode failure only off a generic reduction of buyback's counting nothing"
+          "expected a decode failure only off a generic reduction of buyback's, unfloored and unconfined, counting nothing"
   Spec.it s "has a schema" $ Common.assertHasSchema s CostModifier.codec
 
 -- An activation reduction limited to the nth each turn, its criteria as given.
