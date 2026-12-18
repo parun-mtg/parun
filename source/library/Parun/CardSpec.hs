@@ -3052,6 +3052,8 @@ namedTokens =
       -- Command the Stage's "a 2/2 colorless Wizard Soldier creature token named
       -- Cadet".
       CardName.MkCardName (Text.pack "Cadet"),
+      -- Tooth and Claw's "a 3/1 red Beast creature token named Carnivore".
+      CardName.MkCardName (Text.pack "Carnivore"),
       -- Cloudseeder's "a 1/1 blue Faerie creature token named Cloud Sprite".
       CardName.MkCardName (Text.pack "Cloud Sprite"),
       -- CR 111.10j's Cursed Role (Spiteful Hexmage).

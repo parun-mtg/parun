@@ -2898,6 +2898,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       hasChosenNameCounts
       [ ("Ancient Vendetta", 1), -- its own search
         ("Desperate Research", 1), -- its move of the revealed cards with the name
+        ("Wood Sage", 1), -- its move of the revealed cards with the name
         ("Dementia Sliver", 1), -- its granted ability's condition
         ("Tunnel Vision", 5), -- its reveal, its two counts and its two moves
         ("Divining Witch", 3), -- its reveal, its move of the named card and its move of the rest
