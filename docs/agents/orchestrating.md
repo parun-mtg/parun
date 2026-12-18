@@ -333,7 +333,7 @@ capability needs a gameplay-level scenario on the real card".
 > unaffected games are unchanged; two such effects at once; control or zone
 > changes mid-effect; multiplayer). Enumerate with jq the pool cards that
 > reach the changed reader and say whether any now reads differently. Also
-> check `CLAUDE.md` item 4's sites for the new constructors and fields, every
+> check `docs/agents/werror-blind-sites.md`'s sites for the new constructors and fields, every
 > arm matching a constructor whose payload gained a field (one reading only
 > the old fields compiles unchanged), every path still going around any
 > funnel the PR claims every path now takes, and whether the tests prove
