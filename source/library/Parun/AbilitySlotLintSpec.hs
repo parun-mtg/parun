@@ -987,6 +987,20 @@ siblingBoundCardOffends :: Face.Face Card.Type.Card -> Bool
 siblingBoundCardOffends face =
   any (any siblingBoundOffends . Modal.modes) (CardSpec.faceModals face <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face))
 
+-- Does this mode count a slot by a sibling whose own count reads a slot, in a
+-- chain or a loop (Target.siblingCountOffered's Unprinted paragraph)?
+chainedSiblingCountOffends :: Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+chainedSiblingCountOffends mode =
+  let slots = Mode.targetSlots mode
+      countReads slot = Set.intersection (Map.keysSet slots) (foldMap QuantitySlot.allSlots (SlotCount.quantity (TargetSlot.count slot)))
+      counted = Map.keysSet (Map.filter (not . Set.null . countReads) slots)
+   in not (all (Set.disjoint counted . countReads) slots)
+
+-- Every modal a face carries, printed or granted, against chainedSiblingCountOffends.
+chainedSiblingCountCardOffends :: Face.Face Card.Type.Card -> Bool
+chainedSiblingCountCardOffends face =
+  any (any chainedSiblingCountOffends . Modal.modes) (CardSpec.faceModals face <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face))
+
 -- Does a spell or activated ability of this face, printed or granted, have a
 -- mode reading a sibling mode's target slot (Target.crossModeReads)? Only a
 -- trigger's placement weeds the selections no announcement completes
@@ -1888,6 +1902,31 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (siblingBoundOffends (verdict (Aggregation.Greatest (Quantity.Type.Literal 1)) [])) "a Greatest bound is rejected"
     Spec.assertBool s (siblingBoundOffends (verdict Aggregation.DistinctNames [])) "a DistinctNames bound is rejected"
     Spec.assertBool s (siblingBoundOffends (verdict Aggregation.Members [Filter.Type.Not (Filter.Type.IsBound gauge)])) "a Members bound whose slot's filter reads the gauge is rejected"
+  -- Target.siblingCountOffered enumerates each sibling a count reads at that
+  -- sibling's count under the seed alone, so a chain or loop of sibling-counted
+  -- slots would be offered too little (CR 601.2c). No card writes one; Reap's
+  -- count reads a sibling counted by no slot.
+  Spec.it s "no card writes a chained sibling count" $ do
+    let offenders = Set.fromList (fmap (S.nameOf . Printing.card . fst) (filter (CardSpec.anySurveyedOrMinted chainedSiblingCountCardOffends . snd) pool))
+    Spec.assertEqWith s "no card writes a chained sibling count" offenders Set.empty
+  -- The lint itself, on a doctored Reap: "up to X target creatures, where X is
+  -- the number of permanents target creature's controller controls", then a third slot
+  -- counted by the second, then two slots counted by each other.
+  Spec.it s "the lint itself catches a chained sibling count" $ do
+    let first = SlotName.MkSlotName (Text.pack "first")
+        second = SlotName.MkSlotName (Text.pack "second")
+        third = SlotName.MkSlotName (Text.pack "third")
+        heldBy name = Quantity.Type.Count (Count.Type.MkCount Scope.Anywhere (Filter.Type.HeldByBound Holder.Controller name) Aggregation.Members)
+        foldedOver name = Quantity.Type.Count (Count.Type.MkCount (Scope.OverBound BoundReading.AsBound name) (Filter.Type.HasCardType CardType.Creature) Aggregation.Members)
+        countedBy q = (TargetSlot.required Pool.Creatures Nothing) {TargetSlot.count = SlotCount.Computed (HowMany.UpTo (Just q))}
+        reap extra = Mode.MkMode (Seq.singleton (Mint.mandatory (Seq.singleton (Effect.Tap (Tap.plain (ObjectRef.InSlot second)))))) (Map.fromList extra)
+    Spec.assertBool s (not (chainedSiblingCountOffends (reap [(first, TargetSlot.required Pool.Creatures Nothing), (second, countedBy (heldBy first))]))) "a count reading an uncounted sibling is accepted"
+    Spec.assertBool s (chainedSiblingCountOffends (reap [(first, TargetSlot.required Pool.Creatures Nothing), (second, countedBy (heldBy first)), (third, countedBy (foldedOver second))])) "a chain is rejected"
+    Spec.assertBool s (chainedSiblingCountOffends (reap [(first, countedBy (heldBy second)), (second, countedBy (heldBy first))])) "a loop is rejected"
+    -- CR 700.2d's rename reaches the same read, so a repeated mode's count
+    -- would read its own occurrence's sibling.
+    Spec.assertEqWith s "allSlots reads a nested count's filter" (QuantitySlot.allSlots (heldBy first)) (Set.singleton first)
+    Spec.assertEqWith s "and renameSlots rewrites it" (QuantitySlot.allSlots (QuantitySlot.renameSlots (const second) (heldBy first))) (Set.singleton second)
   -- castAimable prices a spell's aiming exactly unless an apart slot, or an
   -- exclusion with a slot named between its two, sits beside a slot taking
   -- several targets, or a Differing slot taking several beside another; there
