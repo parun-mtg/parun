@@ -456,6 +456,17 @@ hybridHalf view outer offer = do
       spared half = maybe False (\t -> notElem t owed) (decoded Codec.ManaType.codec half)
   Monad.mplus (List.find spared halves) (Maybe.listToMaybe halves)
 
+-- | CR 605.1b: the type auto chooses for mana a triggered mana ability adds as
+-- auto taps a source (Verdant Haven), given the source question it last
+-- answered: the first offered that payment still owes (owing), else the
+-- first offered.
+owedType :: PlayerView.PlayerView -> R.Reply -> R.Reply -> Maybe R.Reply
+owedType view outer offer = do
+  types <- Protocol.field "options" offer >>= Protocol.arrayOf
+  let owed = foldMap fst (owing view outer)
+      owes t = maybe False (\x -> elem x owed) (decoded Codec.ManaType.codec t)
+  Monad.mplus (List.find owes types) (Maybe.listToMaybe types)
+
 -- | CR 601.2b: the route auto announces for a monocolored hybrid symbol (CR
 -- 107.4e) or a Phyrexian one (CR 107.4f): its one mana, which the engine
 -- offers only where the rest of the cost stays payable

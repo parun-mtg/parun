@@ -229,7 +229,8 @@ passesFor stop request =
 -- | The reply that finishes a payment auto is making, given the source
 -- question auto last answered for the seat: auto's next source, the mana
 -- that source makes (CR 605.3b) of the colors it was tapped for, the most
--- of those and the fewest others, the half of a hybrid symbol
+-- of those and the fewest others, the type of mana a triggered mana ability
+-- adds (Offer.owedType), the half of a hybrid symbol
 -- (Offer.hybridHalf), a monocolored hybrid or Phyrexian symbol's mana route
 -- (Offer.manaRoute), or paying once the cost is covered.
 paying :: Maybe Request.Request -> Request.Request -> Maybe R.Reply
@@ -248,6 +249,10 @@ paying tapped request =
           let counted units = let (towards, others) = List.partition (\x -> Set.member x wanted) units in (length towards, negate (length others))
           (i, _) <- Maybe.listToMaybe (List.sortOn (Ord.Down . counted . snd) (zip [0 :: Integer ..] yields))
           Just (R.Number i)
+        "ChooseManaType" -> do
+          asked <- tapped
+          shown <- Request.view request
+          Offer.owedType shown (Question.offer (Request.question asked)) offer
         "AnnounceHybridHalf" -> do
           shown <- Request.view request
           Offer.hybridHalf shown (fmap (Question.offer . Request.question) tapped) offer

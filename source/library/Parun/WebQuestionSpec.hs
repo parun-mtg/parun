@@ -1402,6 +1402,27 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s castFromPool "the Djinn cast from the pool"
     Spec.assertEqWith s "the filter tapped" (tappedFromPool filterLand) (Just TapState.Tapped)
 
+  Spec.it s "CR 605.1b paying automatically chooses the color of Verdant Haven's extra mana, one the cost still owes" $ do
+    forest <- S.printingOf s registry "Forest"
+    haven <- S.printingOf s registry "Verdant Haven"
+    oracle <- S.printingOf s registry "Coiling Oracle"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    let (land, g0) = S.addPermanent forest S.alice (Setup.emptyGame S.bothPlayers)
+        (aura, g1) = S.addPermanent haven S.alice g0
+        board = S.attachTo aura (Recipient.ToObject land) g1
+        cast printing =
+          let (gs, card) = S.handOne printing board
+              ((_, paid), (_, asked)) = State.runState (Engine.runGameAsked autoHotseat gs (S.cast S.alice card)) (Nothing, [])
+           in (asked, length (TurnRegisters.stack (GameState.turn paid)) == 1 && Maybe.isNothing (Game.lookupObject card paid))
+        -- {G}{U}: the Forest makes {G}, so the extra mana is {U}.
+        (oracleAsked, oracleCast) = cast oracle
+        -- {1}{G}: no color is owed, so any one pays the {1}.
+        (bearsAsked, bearsCast) = cast bears
+    Spec.assertEqWith s "nothing asked for Coiling Oracle" oracleAsked []
+    Spec.assertBool s oracleCast "Coiling Oracle cast"
+    Spec.assertEqWith s "nothing asked for Grizzly Bears" bearsAsked []
+    Spec.assertBool s bearsCast "Grizzly Bears cast"
+
   Spec.it s "CR 601.2b paying automatically announces a monocolored hybrid or Phyrexian symbol's mana route, paying life only where no mana route is left" $ do
     mountain <- S.printingOf s registry "Mountain"
     plains <- S.printingOf s registry "Plains"
