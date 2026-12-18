@@ -64,20 +64,8 @@ to agents as written. What it doesn't say:
   case-sensitive substring of the test's dotted path (`--list` prints what it
   selects without running it); repeat `-p` to run the tests matching any.
 
-- Find performance work with `--profiling-detail=late` (`-fprof-late`), in its
-  own `--builddir`, and a GHC with profiling libraries, which the flake's lack:
-  nixpkgs' `haskell.compiler.native-bignum.ghc9141`, passed by `-w`.
-  `toplevel-functions` blocks inlining and inflates small hot
-  functions, and even `late` overstates some. Time a fix on an optimized,
-  unprofiled build. A fix that is neutral there still ships: clearing a
-  hotspot from the profile reveals the next.
-
-- CI's `build` job uploads each run's per-case timings as the
-  `test-results-<sha>-<attempt>` artifact, and the nightly and release
-  builds' test steps upload `test-results-<OS>-<arch>-<sha>-<attempt>`, one
-  per platform: list a run's with `gh api
-  repos/parun-mtg/parun/actions/runs/<id>/artifacts`, and `jq '.cases |
-  sort_by(-.nanoseconds) | .[:20]' test-results.json` lists the 20 slowest.
+- Performance work (profiling builds, CI's per-case timing artifacts):
+  `docs/agents/performance.md`.
 
 - Derive against `origin/main`, not the working checkout: `git fetch`, then
   `git show origin/main:<path>` or a worktree cut from it. Grep for
@@ -160,40 +148,10 @@ to agents as written. What it doesn't say:
   subgames, Commander, the Ring, dungeons), `area:client` (the web
   client and its hotseat, and `parun play`'s line protocol and bot seats).
 
-- Verify Oracle text with `curl -s
-  'https://api.scryfall.com/cards/named?fuzzy=<name>'` (WebFetch gets 403s).
-  `/cards/search` needs a `User-Agent` header for regex queries and
-  rate-limits a loop into empty bodies; for bulk querying use MTGJSON's
-  `AllPrintings.json` in `_scratch/`. A dump is dated: sound for FINDING a
-  card, unsound for ruling one out. In it there is no space after the colon
-  (`"name":"Foo"`), and `rulings` sorts before `text`, so a hit near a name is
-  usually ruling boilerplate.
-
-- `_scratch/` (gitignored; a missing input is a fetch,
-  `docs/agents/orchestrating.md`'s "Session setup", and missing prior art a
-  skipped step, not a blocker) holds
-  prior art --- `phase`, `mtgish`, `argentum-engine`; see
-  `docs/agents/set-by-set.md`, "Prior art". Consult it AFTER deriving the rule
-  from `data/comprehensive-rules.txt`; the CR wins every disagreement.
-
-- A card whose whole text is keywords is ingested, never hand-written: `jq -f
-  script/ingest/candidates.jq` over MTGJSON's `AtomicCards.json`, then `parun
-  ingest` on the result. That run also stamps every pool card's faces'
-  `oracleText` and names on stderr each card disagreeing with MTGJSON; re-run
-  it after adding cards by hand. `script/ingest/printings.jq` over
-  `AllPrintings.json` likewise regenerates `data/printings.json`, which a deck
-  list's `(SET) NUMBER` suffix reads; its header has the command.
-
-- A card the DSL already expresses is translated before it is hand-written:
-  `parun translate _scratch/mtgish/data/mtgish.lines.json CANDIDATES (NAME |
-  @FILE | --set CODE)...`, CANDIDATES being the `candidates.jq` output. It
-  writes only cards that render back to their Oracle text, naming every other
-  on stderr with the node it stopped at; `--out DIR` writes the pool's own
-  cards too, for comparison. An accepted ability marked `new` owes a
-  scenario; a shared one does too unless a test of the card it names
-  exercises it. Rendering back proves the words, not the binding: read an
-  accepted filter's `And`/`Or` where a type list takes a trailing qualifier
-  ("artifact, enchantment, or creature with flying" qualifies the last only).
+- Card data tools --- Scryfall for Oracle text, MTGJSON dumps, `_scratch/`
+  prior art (consulted AFTER the CR, which wins every disagreement), `parun
+  ingest` for keyword-only cards, `parun translate` before hand-writing:
+  `docs/agents/card-data-tools.md`. Read it before adding a card.
 
 - `Filter.HasCardType` matches in every zone, but "a creature" with no zone,
   "card" or "spell" means a permanent (CR 109.2). Where nothing else confines
@@ -262,22 +220,9 @@ to agents as written. What it doesn't say:
   all, since that is also the non-closing wording and can hide a blocker. Prose
   saying what the relationship is about is nice to have, on top of the link and
   never in place of it. A closed blocker keeps its link, and a blocker with no
-  issue gets one filed first:
-
-  ```
-  gh api -X POST repos/parun-mtg/parun/issues/<N>/dependencies/blocked_by \
-    -F issue_id="$(gh api repos/parun-mtg/parun/issues/<BLOCKER> --jq .id)"
-  gh api -X POST repos/parun-mtg/parun/issues/<PARENT>/sub_issues \
-    -F sub_issue_id="$(gh api repos/parun-mtg/parun/issues/<CHILD> --jq .id)"
-  gh api graphql -f query='mutation($a: ID!, $b: ID!) {
-    addRelatesTo(input: {issueId: $a, relatedIssueId: $b}) { clientMutationId }
-  }' -f a="$(gh api repos/parun-mtg/parun/issues/<N> --jq .node_id)" \
-    -f b="$(gh api repos/parun-mtg/parun/issues/<OTHER> --jq .node_id)"
-  ```
-
-  When a capability lands, read its dependents (`gh api
-  repos/parun-mtg/parun/issues/N/dependencies/blocking`) and name in the PR body
-  the issues it unblocked.
+  issue gets one filed first; `docs/agents/issue-links.md` has the commands.
+  When a capability lands, read its dependents and name in the PR body the
+  issues it unblocked.
 
 - A spec or plan is optional; commit one in the same PR when the unit
   warrants it. Following one, work its tasks in order, and never edit the
@@ -304,78 +249,10 @@ to agents as written. What it doesn't say:
 
 4.  Find the sites `-Werror` won't. Grep the sibling constructor, read every
     hit, and record in the PR which you read and why each is right as it
-    stands.
-
-    A `{}` or `_` pattern absorbs a new constructor or field silently:
-    `Parun.Engine.Event.Binding`'s `eventBindings` fallthrough, the arms of
-    `Parun.Engine.Event.Match`'s `matchesTriggerGiven` (a new `GameEvent` stops
-    the build only in `anyTriggerReads`; grep the arms a sibling event reaches),
-    `Parun.ZoneTriggerSpec`'s hand-kept `everyTriggerCondition` and
-    `representativeEvents`, the position-tagging collectors
-    (`Parun.CardSpec`'s `cardFilters` family, `Parun.EffectLintSpec`'s
-    `effectObjectRefs`).
-    An `Arm.tagged` codec forces only the new constructor's tag; a tag with no
-    arm encodes as `{}`, so it still owes a round-trip case. An `Arm.enum`
-    codec needs neither.
-
-    A TYPE THAT GAINS an ObjectId, a slot name or a Filter where it held none:
-    `Parun.Engine.Children` passes it whole (`pure x`), and
-    `Parun.Engine.Interchangeable.Mentions` discards the fields of a type
-    Children has no traversal for by name; both compile on. Give the type a
-    traversal there and turn each discard into a visit.
-
-    A CONSTRUCTOR GREP allows for the module ALIAS: `Keyword.Flying` is
-    `Keyword.Type.Flying` in some modules (`Parun.Engine.Filter`'s
-    `rewriteKeyword`).
-
-    A NEW FIELD: grep every construction site by hand; positional
-    construction in the test suite absorbs it in argument order. `Object` is
-    the exception: its neutral value goes in `Object.new` once, and
-    `Object.newIncarnation` resets it on every zone change unless carried
-    across there.
-
-    A NEW `GameState` FIELD's group decides whether it survives a restart
-    and a subgame (`Parun.Engine.Setup`): `match` crosses whole,
-    `bookkeeping` through `inheritedBookkeeping`, and `scratch`, `history`
-    and every other group reset in `blankGame`. A top-level field resets
-    too unless `restartGame` or `subgameStateFrom` names it; only a board
-    field the rebuild carries belongs there.
-
-    A NEW RELATION keyed by `ObjectId` (a `GameState` map, an `Object`
-    field naming another object) gets a `Parun.Types.ObjectLink`
-    constructor, built in `Parun.Engine.PlayerView.objectLinks`, or a line
-    in tracker #10180 saying why no seat sees it.
-
-    A RECORD UPDATE keeps the old value of a field you added, so a descent
-    that rebuilds a record drops it: grep `{ SomeRecord.field = ` and say in
-    the PR which you checked. A walk built on a `Parun.Engine.Children`
-    traversal is forced by its positional match instead. A write an
-    instruction makes whether or not it happened --- a
-    prune, a cache, a stamp, a zero tally --- goes in `GameState.bookkeeping`
-    or `GameState.snapshots`, which
-    `Parun.Engine.Resolve.Common.happenedBetween` (CR 603.12) skips whole;
-    anywhere else it arms an ignored instruction's "when you do".
-
-    A NEW READ OF A PERMANENT'S CARD goes through the projection
-    (`Parun.Engine.Projection.View`) or the copiable record it stamps
-    (`Game.copyStampOf`), never `Game.cardOf` or `Game.faceOf`, which answer
-    the PRINTED card and misread a copy or a merged permanent
-    (`Source.OfMerge`). Put a Clone of the producer in the test. A bare
-    `Binding.copyOf` misses a conjured duplicate's values (`Object.duplicate`).
-
-    A new field or disjunct on `Parun.Types.ProjectedCharacteristics` or
-    `Parun.Engine.Filter`'s `View` is filled in EVERY builder:
-    `Parun.Engine.Projection.View`'s `viewOfCard`, `viewOfCharacteristics`
-    and `copiableCharacteristics`, and `Parun.Engine.Count`'s
-    `viewOfSnapshot`. A `View` field read by id off the turn's log or a
-    LastKnown field is `Count.lastKnownView`'s too.
-
-    A DELETED TEST's orphaned helpers compile clean (spec modules have no
-    export list): grep every top-level helper the deleted block called.
-
-    WIDENING AN EXISTING FUNCTION'S RESULT has no tripwire, and a mutation
-    proves only that your test sees your line: grep the callers, and say in
-    the PR which paths you drove and which you did not.
+    stands. `docs/agents/werror-blind-sites.md` lists the silent absorbers
+    (`{}`/`_` patterns, traversals, new fields, `GameState` groups, relations,
+    record updates, card reads, `View` builders, orphaned helpers, widened
+    results): read it for every change adding a constructor, field or read.
 
 5.  Every CR 701 keyword action and CR 702 keyword ability has its own issue
     (`gh issue list --label area:keywords --label gap`; there is no census),
