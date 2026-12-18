@@ -151,7 +151,7 @@
                         "type": "ArmDelayedTrigger",
                         "value": {
                           "duration": {
-                            "type": "UntilEndOfTurn"
+                            "type": "UntilUsed"
                           },
                           "name": "add mana"
                         }
@@ -270,7 +270,7 @@
                         "type": "ArmDelayedTrigger",
                         "value": {
                           "duration": {
-                            "type": "UntilEndOfTurn"
+                            "type": "UntilUsed"
                           },
                           "name": "add mana"
                         }

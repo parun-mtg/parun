@@ -914,7 +914,7 @@ effectPlayerRefs effect = case effect of
   Effect.AddMana (ManaAddition.MkManaAddition ref production _ _ _ _ _ _) -> ref : productionPlayerRefs production
   Effect.Firebend (ManaAddition.MkManaAddition ref production _ _ _ _ _ _) -> ref : productionPlayerRefs production
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities ref _) -> [ref]
-  Effect.MoveMana (MoveMana.MkMoveMana from to) -> from : Maybe.maybeToList to
+  Effect.MoveMana (MoveMana.MkMoveMana from to _) -> from : Maybe.maybeToList to
   Effect.Search (Search.MkSearch searcher owner _ _ _ _ _ _ _ _ under _ _ _ _ _ _ _ _ _ _) -> searcher : owner : foldMap entryControllerRefs under
   Effect.ExileAllGraveyards -> []
   Effect.RestartGame {} -> []
@@ -2987,7 +2987,7 @@ boundSlots effect = case effect of
   Effect.AddMana _ -> Set.empty
   Effect.Firebend _ -> Set.empty
   Effect.ActivateManaAbilities _ -> Set.empty
-  Effect.MoveMana _ -> Set.empty
+  Effect.MoveMana move -> foldMap Set.singleton (MoveMana.tally move)
   -- CR 400.7: the incarnations the destination minted, and the players whose
   -- library it read.
   Effect.Search search -> foldMap Set.singleton (Search.slot search) <> foldMap Set.singleton (Search.handSlot search) <> foldMap Set.singleton (Search.librarySlot search)

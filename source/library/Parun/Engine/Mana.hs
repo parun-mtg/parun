@@ -1841,13 +1841,18 @@ movedMana answers losers gainers gs =
 -- this is emptyManaPools' charge, of what the move took, read on the state the
 -- move happens in. A self-targeted Drain Power still charges: the mana is lost
 -- before it is added back.
-moveMana :: Settle.Settle -> [PlayerId.PlayerId] -> [PlayerId.PlayerId] -> Game.Type.Game ()
+--
+-- Answers how much mana the losers lost between them, a unit a CR 614.1a
+-- replacement keeps in the pool not counting (Pygmy Hippo's "the amount of
+-- mana that player lost this way").
+moveMana :: Settle.Settle -> [PlayerId.PlayerId] -> [PlayerId.PlayerId] -> Game.Type.Game Natural.Type.Natural
 moveMana settle losers gainers = do
   gs <- State.get
   answers <- chooseLossReplacements (fmap (\pid -> (pid, unitsOf (Game.poolOf pid gs))) losers)
   let lostBy pid = Natural.length (snd (partitionLoss (replacedLoss answers pid gs) (unitsOf (Game.poolOf pid gs))))
   State.modify' (movedMana answers losers gainers)
   chargeForLostMana settle gs (Map.fromList (fmap (\pid -> (pid, lostBy pid)) losers))
+  pure (sum (fmap lostBy losers))
 
 -- | CR 616.1: the type each open choice among loss replacements settled on,
 -- keyed by the player and the types on offer. A key absent is no choice made,
