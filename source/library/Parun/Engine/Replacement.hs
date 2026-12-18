@@ -4458,7 +4458,11 @@ redirectDestination gs candidate de destination = do
     RedirectDestination.ControllerOf DamageDirection.DealtBy -> Recipient.ToPlayer <$> sourceController gs de
     -- CR 614.9 / 611.3a: the damaged permanent's controller as the damage would
     -- be dealt, so a creature that changed control redirects to its new
-    -- controller; a player recipient has none, so the effect does nothing.
+    -- controller.
+    --
+    -- Unprinted: a player recipient, who has no controller, so there is no
+    -- destination and the effect does nothing. Parun.EffectLintSpec's
+    -- controllerOfDealtToOffends keeps card data off it.
     RedirectDestination.ControllerOf DamageDirection.DealtTo -> do
       oid <- Recipient.objectOf (DamageEvent.target de)
       Recipient.ToPlayer <$> Projection.controllerOf oid gs
