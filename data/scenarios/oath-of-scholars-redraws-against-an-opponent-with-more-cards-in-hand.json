@@ -1,0 +1,20 @@
+{
+  "description": "CR 109.5 / 603.3d: at bob's upkeep, alice's Oath of Scholars targets bob's opponent with more cards in hand than him, and bob may discard his hand and draw three",
+  "note": "Three seats. alice's three cards beat bob's one and carol's one does not, so alice is the target with no choice to make. Judged from alice instead, no opponent holds more than her three and the trigger would be removed. bob discards his Mountain and draws the three Forests on top.",
+  "board": {
+    "active": "bob",
+    "step": "Untap",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Oath of Scholars", "label": "oath"}], "hand": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "hand": [{"card": "Mountain"}], "library": [{"card": "Forest"}, {"card": "Forest"}, {"card": "Forest"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "carol", "hand": [{"card": "Swamp"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "Upkeep", "player": "bob", "check": {"View": {"of": "Stack", "is": ["trigger of $oath"]}}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "source": "$oath", "do": {"ChooseOptional": "Exercises"}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "check": {"View": {"of": "Zone", "player": "bob", "zone": "Hand", "is": ["Forest", "Forest#2", "Forest#3"]}}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "check": {"Count": {"player": "bob", "zone": "Graveyard", "card": "Mountain", "count": 1}}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "check": {"View": {"of": "Zone", "player": "alice", "zone": "Hand", "is": ["Island", "Island#2", "Island#3"]}}}
+  ]
+}

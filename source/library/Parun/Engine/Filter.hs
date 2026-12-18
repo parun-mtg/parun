@@ -1105,7 +1105,7 @@ spentTagColors spent =
 -- a player is not an object (CR 109.1) and has none of those. The player's own
 -- identity is the only thing THIS VIEW can answer, which is exactly what
 -- IsPlayer asks. The other player-shaped atoms are answered elsewhere on
--- purpose: Controls, IsControllerOfBound, CardsInZone, HasLife,
+-- purpose: Controls, IsControllerOfBound, CardsInZone, HasLife, FromBoundPerspective,
 -- HoldsBoundAtLeast and TappedForManaThisTurn each ask about the board, a zone
 -- or the turn's log, which a function taking nothing but a PlayerId cannot see,
 -- so Parun.Engine.Count.bakePerspective bakes them against the game state
@@ -3387,6 +3387,8 @@ matches context view predicate = case predicate of
   -- CR 119.1: False wherever it is reached, likewise: no View carries a life
   -- total, and bakePerspective answers it for a player.
   Filter.HasLife _ -> False
+  -- False wherever it is reached, likewise: bakePerspective reframes it.
+  Filter.FromBoundPerspective {} -> False
   -- False wherever it is reached, for the atom above's reason: this module holds
   -- no game state to ask CR 400.7j's question of the slot's objects with.
   Filter.HoldsBoundAtLeast {} -> False
@@ -4287,6 +4289,7 @@ manaValueThresholds predicate = case predicate of
   -- nest can hold a threshold, Controls' descent.
   Filter.CardsInZone _ _ f -> manaValueThresholds f
   Filter.HasLife _ -> []
+  Filter.FromBoundPerspective _ f -> manaValueThresholds f
   Filter.HoldsBoundAtLeast _ _ _ _ f -> manaValueThresholds f
   Filter.TappedForManaThisTurn f -> manaValueThresholds f
   Filter.IsAttacking _ -> []
@@ -4493,6 +4496,7 @@ statesAQuality predicate = case predicate of
   Filter.IsControllerOfBound _ -> True
   Filter.CardsInZone {} -> True
   Filter.HasLife _ -> True
+  Filter.FromBoundPerspective {} -> True
   Filter.HoldsBoundAtLeast {} -> True
   Filter.TappedForManaThisTurn _ -> True
   Filter.IsAttacking _ -> True
@@ -4697,6 +4701,7 @@ readsSourceValues predicate = case predicate of
   Filter.IsControllerOfBound _ -> False
   Filter.CardsInZone _ _ f -> readsSourceValues f
   Filter.HasLife _ -> False
+  Filter.FromBoundPerspective _ f -> readsSourceValues f
   Filter.HoldsBoundAtLeast _ _ _ _ f -> readsSourceValues f
   Filter.TappedForManaThisTurn f -> readsSourceValues f
   Filter.IsAttacking _ -> False
@@ -4847,6 +4852,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.IsControllerOfBound {} -> False
   Filter.CardsInZone {} -> False
   Filter.HasLife {} -> False
+  Filter.FromBoundPerspective {} -> False
   Filter.HoldsBoundAtLeast {} -> False
   Filter.TappedForManaThisTurn {} -> False
   Filter.IsAttacking {} -> False

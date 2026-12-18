@@ -964,6 +964,13 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     Spec.assertBool s (not (Filter.matches self aPlayer richer)) "player"
     Spec.assertBool s (not (Filter.matches self blackCreature richer)) "object"
 
+  -- CR 109.5 reframed, Controls' posture: the nest may hold a board atom. The
+  -- Oath of Mages scenarios prove the BAKED answer.
+  Spec.it s "FromBoundPerspective is False unbaked, for a player and for an object alike" $ do
+    let anyone = Filter.Type.FromBoundPerspective (SlotName.MkSlotName (Text.pack "thatPlayer")) (Filter.Type.And [])
+    Spec.assertBool s (not (Filter.matches self aPlayer anyone)) "player"
+    Spec.assertBool s (not (Filter.matches self blackCreature anyone)) "object"
+
   -- CR 400.7j's question about a slot's objects, which this module holds no game
   -- state to ask: False unbaked. The Garruk, Veiled Butcher scenarios prove the
   -- BAKED answer.
