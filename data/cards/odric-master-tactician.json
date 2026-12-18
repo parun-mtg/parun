@@ -73,7 +73,9 @@
                           },
                           "effect": {
                             "type": "YouChoose",
-                            "value": "Blockers"
+                            "value": {
+                              "declaration": "Blockers"
+                            }
                           },
                           "players": {
                             "type": "Scoped",

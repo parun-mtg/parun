@@ -1390,7 +1390,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.BearersTrigger _ -> False
   PlayerEffect.ControlledWhileSearching -> False
   PlayerEffect.BlocksFromPiles -> False
-  PlayerEffect.YouChoose _ -> False
+  PlayerEffect.YouChoose _ _ -> False
   PlayerEffect.ExilesFoundWhileSearching -> False
   PlayerEffect.CantAttackWithCreatures -> False
   PlayerEffect.CostToAttack _ -> False
@@ -1487,7 +1487,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.BearersTrigger _ -> False
   PlayerEffect.ControlledWhileSearching -> False
   PlayerEffect.BlocksFromPiles -> False
-  PlayerEffect.YouChoose _ -> False
+  PlayerEffect.YouChoose _ _ -> False
   PlayerEffect.ExilesFoundWhileSearching -> False
   PlayerEffect.CantAttackWithCreatures -> False
   PlayerEffect.CostToAttack _ -> False

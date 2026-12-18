@@ -1,0 +1,38 @@
+{
+  "description": "CR 506.2 / 509.1a / 509.1c Invasion Plans: the attacking player, not its defending controller, declares the blocks, and every untapped creature must block",
+  "note": "Three seats so the attacking player, the enchantment's controller and a bystander differ. Bob controls Invasion Plans; alice attacks him with Hill Giant and Grizzly Bears. The DeclareBlockers prompt is keyed by its decider, so the entries are taken only if alice declares bob's blocks. Her declaration leaving bob's untapped Bears home is refused (CR 509.1c); his tapped Giant Spider can't block. She puts both of his untapped creatures on her Bears, which bob would not.",
+  "board": {
+    "active": "alice",
+    "step": "DeclareAttackers",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Hill Giant", "label": "giant", "ready": true},
+          {"card": "Grizzly Bears", "label": "bears", "ready": true}
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {"card": "Invasion Plans"},
+          {"card": "Craw Wurm", "label": "wurm", "ready": true},
+          {"card": "Grizzly Bears", "label": "bbears", "ready": true},
+          {"card": "Giant Spider", "label": "spider", "tapped": true}
+        ]
+      },
+      {
+        "name": "carol"
+      }
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$giant", "$bears"]}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "source": "$giant", "do": {"ChooseAttackTarget": "$bob"}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "source": "$bears", "do": {"ChooseAttackTarget": "$bob"}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "refuse": {"Block": {"$wurm": ["$bears"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "do": {"Block": {"$wurm": ["$bears"], "$bbears": ["$bears"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "check": {"Blockers": {"attacker": "$bears", "blockers": ["$wurm", "$bbears"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "check": {"Blockers": {"attacker": "$giant", "blockers": null}}}
+  ]
+}

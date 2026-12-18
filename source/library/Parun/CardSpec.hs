@@ -2461,6 +2461,20 @@ cardCastLimitCountedOutOfTurn card =
    in any (maybe False (/= CastsCounted.EachTurn) . counted) printed
         || any (\(duration, effect) -> maybe False (\c -> baked c || (c == CastsCounted.FromNow && duration /= Duration.UntilEndOfTurn)) (counted effect)) resolved
 
+-- Does a face hand a combat declaration to the defending player
+-- (Parun.Types.PlayerEffect.YouChoose)?
+cardHandsDeclarationToDefender :: Face.Face Card.Type.Card -> Bool
+cardHandsDeclarationToDefender card =
+  let rows =
+        fmap PlayerStaticAbility.effect (Face.playerAbilities card <> grantedPlayerAbilities card)
+          <> do
+            Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ effect) <- cardAuthoredEffects card
+            pure effect
+      toDefender effect = case effect of
+        PlayerEffect.YouChoose (Just TurnRole.Defending) _ -> True
+        _ -> False
+   in any toDefender rows
+
 -- The CR 106.6 restrictions a face's CR 602.2 grants to tap another player's
 -- permanents for mana carry (Piracy), Nothing for an unrestricted grant.
 cardTapForManaRestrictions :: Face.Face Card.Type.Card -> [Maybe ManaRestriction.ManaRestriction]
@@ -4893,7 +4907,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.BearersTrigger e -> [BearersTrigger.bearers e]
   PlayerEffect.ControlledWhileSearching -> []
   PlayerEffect.BlocksFromPiles -> []
-  PlayerEffect.YouChoose _ -> []
+  PlayerEffect.YouChoose _ _ -> []
   PlayerEffect.ExilesFoundWhileSearching -> []
   PlayerEffect.CantAttackWithCreatures -> []
   -- CR 508.1h: the taxed creatures, a counted share's and an "as long as"'s
@@ -8229,6 +8243,20 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         doctorFeat duration counted = featFace {Face.spell = (Face.spell featFace) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = fmap (reshaped duration counted) (Clause.effects clause)}) (Mode.clauses mode)}) (Modal.modes (Face.spell featFace))}}
     Spec.assertBool s (cardCastLimitCountedOutOfTurn (doctorFeat Duration.UntilEndOfTurn (CastsCounted.Since EventGroup.first))) "a limit card data bakes itself is rejected"
     Spec.assertBool s (cardCastLimitCountedOutOfTurn (doctorFeat Duration.Indefinite CastsCounted.FromNow)) "a limit counted from now past this turn is rejected"
+  -- Unprinted: a combat declaration handed to the defending player
+  -- (Parun.Engine.Combat.declarationChooser).
+  Spec.it s "CR 509.1a no card hands a combat declaration to the defending player" $ do
+    Spec.assertEqWith s "no declaration handed to the defending player" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardHandsDeclarationToDefender . snd) pool)) []
+  -- And the rejecting direction, against Invasion Plans misauthored on purpose.
+  Spec.it s "the lint itself catches a declaration handed to the defending player" $ do
+    plans <- S.printingOf s registry "Invasion Plans"
+    let face = S.combinedFace plans
+        toDefender effect = case effect of
+          PlayerEffect.YouChoose _ declaration -> PlayerEffect.YouChoose (Just TurnRole.Defending) declaration
+          other -> other
+        doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = toDefender (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
+    Spec.assertBool s (not (cardHandsDeclarationToDefender face)) "Invasion Plans' attacking player is accepted"
+    Spec.assertBool s (cardHandsDeclarationToDefender doctored) "a declaration handed to the defending player is rejected"
   -- Unprinted: a second CR 602.2 grant to tap another player's permanents for
   -- mana whose CR 106.6 restriction differs (Parun.Engine.Mana's routeAccess):
   -- the corpus half.

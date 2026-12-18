@@ -1,0 +1,51 @@
+{
+  "faces": [
+    {
+      "blockRequirements": [
+        {
+          "subject": {
+            "type": "Matching",
+            "value": {
+              "type": "HasCardType",
+              "value": "Creature"
+            }
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Invasion Plans",
+      "oracleText": "All creatures block each combat if able.\nThe attacking player chooses how each creature blocks each combat.",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "YouChoose",
+            "value": {
+              "chooser": "Active",
+              "declaration": "Blockers"
+            }
+          },
+          "scope": {
+            "type": "AnyPlayer"
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}

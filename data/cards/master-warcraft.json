@@ -58,7 +58,9 @@
                       },
                       "effect": {
                         "type": "YouChoose",
-                        "value": "Attackers"
+                        "value": {
+                          "declaration": "Attackers"
+                        }
                       },
                       "players": {
                         "type": "Scoped",
@@ -76,7 +78,9 @@
                       },
                       "effect": {
                         "type": "YouChoose",
-                        "value": "Blockers"
+                        "value": {
+                          "declaration": "Blockers"
+                        }
                       },
                       "players": {
                         "type": "Scoped",

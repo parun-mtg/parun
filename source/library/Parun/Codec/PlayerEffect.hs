@@ -42,6 +42,7 @@ import qualified Parun.Codec.StateBasedAction as StateBasedAction
 import qualified Parun.Codec.StatedFlip as StatedFlip
 import qualified Parun.Codec.TapForMana as TapForMana
 import qualified Parun.Codec.TargetRestriction as TargetRestriction
+import qualified Parun.Codec.TurnRole as TurnRole
 import qualified Parun.Codec.TurnScope as TurnScope
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
@@ -80,6 +81,12 @@ codec =
           (,)
             <$> Fields.required "matching" filterCodec fst
             <*> Fields.defaulted "onlyFirst" Nothing (Common.maybe TurnScope.codec) snd
+      -- The chooser absent is CR 109.5's "you" of the row (Master Warcraft).
+      handedDeclaration =
+        Fields.object $
+          (,)
+            <$> Fields.defaulted "chooser" Nothing (Common.maybe TurnRole.codec) fst
+            <*> Fields.required "declaration" CombatDeclaration.codec snd
       -- The filter absent is every spell, the counted absent every cast this
       -- turn (Rule of Law).
       castLimit =
@@ -161,7 +168,7 @@ codec =
           Arm.payload "BearersTrigger" BearersTrigger.codec PlayerEffect.BearersTrigger (\x -> case x of PlayerEffect.BearersTrigger y -> Just y; _ -> Nothing),
           Arm.nullary "ControlledWhileSearching" PlayerEffect.ControlledWhileSearching,
           Arm.nullary "BlocksFromPiles" PlayerEffect.BlocksFromPiles,
-          Arm.payload "YouChoose" CombatDeclaration.codec PlayerEffect.YouChoose (\x -> case x of PlayerEffect.YouChoose y -> Just y; _ -> Nothing),
+          Arm.payload "YouChoose" handedDeclaration (uncurry PlayerEffect.YouChoose) (\x -> case x of PlayerEffect.YouChoose y z -> Just (y, z); _ -> Nothing),
           Arm.nullary "ExilesFoundWhileSearching" PlayerEffect.ExilesFoundWhileSearching,
           Arm.nullary "CantAttackWithCreatures" PlayerEffect.CantAttackWithCreatures,
           Arm.payload "CostToAttack" AttackCost.codec PlayerEffect.CostToAttack (\x -> case x of PlayerEffect.CostToAttack y -> Just y; _ -> Nothing),
