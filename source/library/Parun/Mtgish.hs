@@ -578,7 +578,7 @@ combatRestriction :: Affected.Affected -> Node.Node -> Translated CombatRestrict
 combatRestriction affected n =
   let unless = AffectedUnless.MkAffectedUnless {AffectedUnless.affected = affected, AffectedUnless.unless = Nothing, AffectedUnless.name = Nothing, AffectedUnless.amount = Nothing}
       blockers f = conjoined (filter (/= Filter.HasCardType CardType.Creature) (conjuncts f))
-      unblockable f = CombatRestriction.CantBeBlockedBy CantBeBlockedBy.MkCantBeBlockedBy {CantBeBlockedBy.affected = affected, CantBeBlockedBy.blockers = f, CantBeBlockedBy.frame = PairwiseFrame.Attacker, CantBeBlockedBy.unless = Nothing, CantBeBlockedBy.name = Nothing, CantBeBlockedBy.amount = Nothing}
+      unblockable f = CombatRestriction.CantBeBlockedBy CantBeBlockedBy.MkCantBeBlockedBy {CantBeBlockedBy.affected = affected, CantBeBlockedBy.blockers = f, CantBeBlockedBy.frame = PairwiseFrame.Counterpart, CantBeBlockedBy.unless = Nothing, CantBeBlockedBy.name = Nothing, CantBeBlockedBy.amount = Nothing}
    in case (Node.tag n, Node.args n) of
         ("CantAttack", Nothing) -> Right (CombatRestriction.CantAttack unless)
         ("CantBlock", Nothing) -> Right (CombatRestriction.CantBlock unless)
@@ -841,7 +841,7 @@ trigger n =
         Monad.unless (relation == PlayerRelation.You) (Node.untranslated n)
         Right (TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger relation face), outermost)
       -- CR 509.3's one condition, from its three fields.
-      blocks role creature count = TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role creature count Batching.EachOccurrence Nothing)
+      blocks role creature count = TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role creature count PairwiseFrame.Source Batching.EachOccurrence Nothing)
       -- The source's own event, which calls the source "that creature" too.
       itself condition = do
         who <- Node.argument n
@@ -1345,7 +1345,7 @@ effects context n =
         barred <- traverse (maybe (Node.untranslated n) pure . unblockable) rs
         pure (fmap (\blockers -> Effect.ForbidBeingBlocked ForbidBeingBlocked.MkForbidBeingBlocked {ForbidBeingBlocked.duration = duration, ForbidBeingBlocked.affected = Filter.IsBound bound, ForbidBeingBlocked.blockers = blockers}) barred)
       unblockable r = case r of
-        CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy _ blockers PairwiseFrame.Attacker Nothing Nothing Nothing) -> Just blockers
+        CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy _ blockers PairwiseFrame.Counterpart Nothing Nothing Nothing) -> Just blockers
         _ -> Nothing
       modify ref changes until' = do
         duration <- Node.node until' >>= expiration

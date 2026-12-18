@@ -1282,7 +1282,7 @@ cantBeBlockedBy reaching defending blockers attackers gs =
               -- attacker (Affected.Matching Filter.IsSource), so the chosen
               -- player comes off the same object the power does.
               context attacker = case frame of
-                PairwiseFrame.Attacker ->
+                PairwiseFrame.Counterpart ->
                   (Projection.pairwiseContext gs attacker)
                     { Filter.carrierChosenPlayer = Game.chosenPlayerOf attacker gs,
                       Filter.carrierStickers = Game.stickersOn attacker gs

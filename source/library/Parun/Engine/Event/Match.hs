@@ -460,8 +460,11 @@ answersEffectCrossing blocker before after = Set.lookupMin (Set.difference after
 -- player would receive priority, and CR 614.16 can double one token-making
 -- effect into several arrivals at once.
 blocks :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> BlockTrigger.BlockTrigger -> GameEvent.GameEvent -> Bool
-blocks context board gs (BlockTrigger.MkBlockTrigger role creature count _ _) event =
+blocks context board gs (BlockTrigger.MkBlockTrigger role creature count frame _ _) event =
   let admits = Event.Binding.admittedAt context board gs
+      -- CR 509.3b / 509.3d: the count's Filter, read in the frame of `named`,
+      -- the end `creature` admitted (BlockTrigger.frame).
+      admitsOther named = Event.Binding.admittedAt (Event.Binding.counterpartContext context board gs frame named) board gs
       tally others = Natural.length . Set.filter (\x -> admits x others)
    in case (role, count, event) of
         -- CR 509.3a: the GROUPED event, which is that rule's "generally ...
@@ -485,7 +488,7 @@ blocks context board gs (BlockTrigger.MkBlockTrigger role creature count _ _) ev
         (BlockRole.Blocker, BlockCount.EachCreature others, GameEvent.BecameBlocking b) ->
           BecameBlocking.producer b /= BlockProducer.PutOntoBattlefield
             && admits (BecameBlocking.blocker b) creature
-            && admits (BecameBlocking.attacker b) others
+            && admitsOther (BecameBlocking.blocker b) (BecameBlocking.attacker b) others
         -- CR 509.3c: Combat records one event each time an attacker goes from
         -- unblocked to blocked, so matching it once is that rule's "generally
         -- only once each combat": an attacker unblocked and blocked again (False
@@ -500,7 +503,7 @@ blocks context board gs (BlockTrigger.MkBlockTrigger role creature count _ _) ev
         -- data/scenarios/combat-cost/cr-509-3d-a-creature-put-onto-the-battlefield-blocking-it-triggers-flanking.json
         -- is the proof.
         (BlockRole.Attacker, BlockCount.EachCreature others, GameEvent.BecameBlocking b) ->
-          admits (BecameBlocking.attacker b) creature && admits (BecameBlocking.blocker b) others
+          admits (BecameBlocking.attacker b) creature && admitsOther (BecameBlocking.attacker b) (BecameBlocking.blocker b) others
         -- CR 509.3e from the attacking side: the BECOMING, which the whole
         -- declaration fires once. `>=` and never `==` is the rule's last
         -- sentence.

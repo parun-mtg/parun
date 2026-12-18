@@ -415,7 +415,7 @@ expansionOf keyword = case keyword of
               CantBeBlockedBy.MkCantBeBlockedBy
                 { CantBeBlockedBy.affected = Affected.Matching Filter.IsSource,
                   CantBeBlockedBy.blockers = Protection.quality protection,
-                  CantBeBlockedBy.frame = PairwiseFrame.Attacker,
+                  CantBeBlockedBy.frame = PairwiseFrame.Counterpart,
                   CantBeBlockedBy.unless = Nothing,
                   CantBeBlockedBy.name = Nothing,
                   CantBeBlockedBy.amount = Nothing
@@ -6649,7 +6649,7 @@ rampage n =
               (ObjectRef.EachMatching Filter.IsSource)
               Nothing
           )
-   in Mint.trigger (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.IsSource BlockCount.Once Batching.EachOccurrence Nothing)) (Seq.singleton effect)
+   in Mint.trigger (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.IsSource BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing)) (Seq.singleton effect)
 
 -- CR 702.25a. CR 509.3d is the event -- "becomes blocked by a creature", once for
 -- each creature that blocks -- and NOT CR 509.3c's "becomes blocked", which fires
@@ -6671,6 +6671,7 @@ flanking =
           { BlockTrigger.role = BlockRole.Attacker,
             BlockTrigger.creature = Filter.IsSource,
             BlockTrigger.count = BlockCount.EachCreature (Filter.And [Filter.HasCardType CardType.Creature, Filter.Not (Filter.HasKeyword Keyword.Flanking)]),
+            BlockTrigger.frame = PairwiseFrame.Source,
             BlockTrigger.batching = Batching.EachOccurrence,
             BlockTrigger.while = Nothing
           }
@@ -6737,11 +6738,11 @@ bushido n = [bushidoBlocks n, bushidoBecomesBlocked n]
 
 -- CR 509.3a's half of rule 702.45a.
 bushidoBlocks :: KeywordCount.KeywordCount Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-bushidoBlocks = bushidoHalf (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.IsSource BlockCount.Once Batching.EachOccurrence Nothing))
+bushidoBlocks = bushidoHalf (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.IsSource BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing))
 
 -- CR 509.3c's half of rule 702.45a.
 bushidoBecomesBlocked :: KeywordCount.KeywordCount Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-bushidoBecomesBlocked = bushidoHalf (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.IsSource BlockCount.Once Batching.EachOccurrence Nothing))
+bushidoBecomesBlocked = bushidoHalf (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.IsSource BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing))
 
 -- The +N/+N the two halves share.
 bushidoHalf :: TriggerCondition.TriggerCondition -> KeywordCount.KeywordCount Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
@@ -6823,7 +6824,7 @@ afflict n =
               LifeLossCause.ByEffect
               Nothing
           )
-   in Mint.trigger (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.IsSource BlockCount.Once Batching.EachOccurrence Nothing)) (Seq.singleton effect)
+   in Mint.trigger (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.IsSource BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing)) (Seq.singleton effect)
 
 -- CR 702.134a, the first minted ability that TARGETS. A REAL choice, since with
 -- two smaller attackers the rules leave which one open.

@@ -8,6 +8,7 @@ import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 
 -- | CR 509.3: "whenever [a creature] blocks" (BlockRole.Blocker) or "becomes
 -- blocked" (BlockRole.Attacker), the Filter naming that creature
@@ -21,6 +22,10 @@ data BlockTrigger = MkBlockTrigger
   { role :: BlockRole.BlockRole,
     creature :: Filter.Filter Keyword.Keyword,
     count :: BlockCount.BlockCount,
+    -- | CR 509.3b / 509.3d / 109.5: the object an EachCreature count's Filter
+    -- is read from: Source, or Counterpart, the creature `creature` admits (No
+    -- Quarter's "lesser power").
+    frame :: PairwiseFrame.PairwiseFrame,
     batching :: Batching.Batching,
     while :: Maybe Condition.Condition
   }
