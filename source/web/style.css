@@ -2766,8 +2766,6 @@ details.commander-damage > summary::-webkit-details-marker {
   order: 2;
 }
 
-.opponents.several .seat .battlefield > .row.phased,
-.teammates.several .seat .battlefield > .row.phased,
 .opponents.several .seat .battlefield > .row.command,
 .teammates.several .seat .battlefield > .row.command {
   order: 3;
@@ -3037,9 +3035,7 @@ details.pile[open] {
     margin 0.25s var(--settle);
 }
 
-/* Phased out (CR 702.26b) and the command zone (CR 408): rows apart from
-   the permanents, each labelled. */
-.row.phased,
+/* The command zone (CR 408): a row apart from the permanents, labelled. */
 .row.command {
   position: relative;
   align-items: center;
@@ -3070,7 +3066,9 @@ details.pile[open] {
   background: var(--surface);
 }
 
-.row.phased .card {
+/* Phased out (CR 702.26b): a pile by the seat's counts (Parun.Web.Board's
+   phasedOut). */
+details.pile.phased .card {
   filter: grayscale(0.6);
 }
 

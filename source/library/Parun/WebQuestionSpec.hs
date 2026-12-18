@@ -129,6 +129,7 @@ import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PermissionPool as PermissionPool
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PhasedOut as PhasedOut
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -857,6 +858,30 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         chips = fmap (\summary -> (Html.spoken summary, glyphs summary)) (Html.elements (Text.pack "summary") page)
     Spec.assertEqWith s "the graveyard's chip" (filter (Text.isPrefixOf (Text.pack "Graveyard") . fst) chips) [(Text.pack "Graveyard1", [Text.pack "#ui-graveyard"])]
     Spec.assertEqWith s "the ante's chip" (filter (Text.isPrefixOf (Text.pack "Ante") . fst) chips) [(Text.pack "Ante1", [Text.pack "#ui-ante"])]
+
+  Spec.it s "CR 702.26b / 702.26g phased-out permanents are a chip by the seat's counts, opening to each with its attachment after it" $ do
+    piker <- S.printingOf s registry "Goblin Piker"
+    unholyStrength <- S.printingOf s registry "Unholy Strength"
+    let (host, g1) = S.addPermanent piker S.alice (inMain (Setup.emptyGame S.bothPlayers))
+        (other, g2) = S.addPermanent piker S.alice g1
+        (aura, g3) = S.addPermanent unholyStrength S.alice g2
+        g4 = S.attach aura host g3
+        gs =
+          g4
+            { GameState.battlefield = foldr Set.delete (GameState.battlefield g4) [host, aura, other],
+              GameState.phasedOut = Map.fromList [(other, PhasedOut.Directly S.alice), (host, PhasedOut.Directly S.alice), (aura, PhasedOut.Indirectly S.alice)]
+            }
+        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
+        page = Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor S.alice gs)
+        chips = fmap (\summary -> (Html.spoken summary, glyphs summary)) (Html.elements (Text.pack "summary") page)
+        token = Text.pack . show . ObjectId.unwrap
+        objectsIn html = do
+          Html.MkElement node <- Html.elements (Text.pack "button") html
+          Maybe.maybeToList (Html.propertyOf (Text.pack "data-object") node)
+        piles = filter (Text.isInfixOf (Text.pack "Phased out") . Html.spoken) (Html.elements (Text.pack "details") page)
+    Spec.assertEqWith s "the chip" (filter (Text.isPrefixOf (Text.pack "Phased out") . fst) chips) [(Text.pack "Phased out3", [Text.pack "#ui-phased-out"])]
+    Spec.assertEqWith s "opening to each, the Aura after its host" (fmap objectsIn piles) [fmap token [host, aura, other]]
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "row phased") (Html.toText page))) "no row of tiles"
 
   Spec.it s "CR 509.1h a blocked attacker has its own tile, so the block's arrow finds it, while alike unblocked attackers share one" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
