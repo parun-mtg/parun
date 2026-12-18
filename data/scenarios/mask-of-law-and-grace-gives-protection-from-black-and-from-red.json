@@ -89,7 +89,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.16 / 303.4e: Mask of Law and Grace gives the enchanted creature protection from black and from red",
+  "description": "CR 702.16 / 303.4: Mask of Law and Grace gives the enchanted creature protection from black and from red",
   "note": "Both protections are checked on the enchanted creature as a separate keyword each.",
   "timeline": [
     {

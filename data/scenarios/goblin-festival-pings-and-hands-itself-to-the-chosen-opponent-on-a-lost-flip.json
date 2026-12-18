@@ -129,7 +129,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 705.1 / 701.12 / 108.4: Goblin Festival deals 1 damage, flips a coin, and on a loss the controller chooses an opponent who gains control",
+  "description": "CR 705.1: Goblin Festival deals 1 damage, flips a coin, and on a loss the controller chooses an opponent who gains control",
   "note": "Three seats so the chosen opponent (carol) differs from the damaged one (bob).",
   "timeline": [
     {

@@ -107,7 +107,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 700.4 / 400.3: Junk Diver's death trigger returns another target artifact card from its controller's graveyard to hand",
+  "description": "CR 700.4: Junk Diver's death trigger returns another target artifact card from its controller's graveyard to hand",
   "note": "Junk Diver is itself an artifact card in the graveyard when the trigger goes on the stack, so the target must be another one: the Bonesplitter.",
   "timeline": [
     {

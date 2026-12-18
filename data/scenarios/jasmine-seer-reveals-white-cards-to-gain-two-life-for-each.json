@@ -110,7 +110,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.20 / 119.1: Jasmine Seer reveals any number of white cards and its controller gains 2 life for each",
+  "description": "CR 701.20 / 119.3: Jasmine Seer reveals any number of white cards and its controller gains 2 life for each",
   "note": "Two of three hand cards are white, so alice gains 4 (20 to 24).",
   "timeline": [
     {
