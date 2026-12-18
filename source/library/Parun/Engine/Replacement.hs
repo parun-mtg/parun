@@ -3252,16 +3252,38 @@ interchangeable gs candidates =
             then Just (ReplacementCandidate.source c)
             else Nothing,
           -- CR 608.2h: two rows equal but for the choices they baked (two
-          -- Avacyn, Guardian Angel shields) match different sources. Not the
-          -- installing resolution: two Skeleton Scavengers shields each fire
-          -- their own "regenerates this way" (CR 603.7), the same ability, so
-          -- either order leaves the same board.
+          -- Avacyn, Guardian Angel shields) match different sources. The
+          -- installing resolution counts only through what it armed to watch
+          -- its shield (`watchingShield`).
           fmap (\choices -> choices {SourceChoices.resolution = Nothing}) (ReplacementCandidate.choices c),
+          watchingShield gs c,
           fmap (\rider -> (PreventionRider.effects rider, Map.delete Binding.triggerSource (PreventionRider.targets rider), PreventionRider.controller rider)) (ReplacementCandidate.rider c)
         )
    in case candidates of
         [] -> True
         first : rest -> all (\c -> distinguishing c == distinguishing first) rest || oneSentenceOfChoices candidates
+
+-- CR 603.7 / 616.1: the delayed "when it regenerates this way" abilities
+-- (with their sources and CR 603.7e controllers) the resolution that installed
+-- this row armed, which only this row's application fires. Two Skeleton
+-- Scavengers shields one player activated compare equal, so either order
+-- leaves the same board; Matopi Golem's own shield beside a Resuscitate-granted
+-- one does not, nor do two whose triggers different players control (CR
+-- 603.3b). Proved by
+-- matopi-golem-regenerated-by-a-granted-shield-gets-no-counter and
+-- skeleton-scavengers-asks-which-shield-when-two-players-activated-it.
+watchingShield :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> [(TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), ObjectId.ObjectId, PlayerId.PlayerId)]
+watchingShield gs c = case ReplacementCandidate.choices c >>= SourceChoices.resolution of
+  Nothing -> []
+  Just resolution ->
+    let watches entry =
+          SourceChoices.resolution (DelayedTrigger.choices entry) == Just resolution
+            && TriggeredAbility.condition (DelayedTrigger.ability entry) == TriggerCondition.SelfRegenerates
+     in List.sort
+          ( fmap
+              (\entry -> (DelayedTrigger.ability entry, DelayedTrigger.source entry, DelayedTrigger.controller entry))
+              (filter watches (Foldable.toList (StoredEffects.delayedTriggers (GameState.stored gs))))
+          )
 
 -- Does which of two rows alike in `effect` applied show through this one's source?
 -- Two Mending Hands leave no trace of it, so they are not a choice.
