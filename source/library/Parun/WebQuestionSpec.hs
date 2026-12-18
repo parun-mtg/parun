@@ -56,6 +56,7 @@ import qualified Parun.Interpreter as Interpreter
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.ManaSourceSpec as ManaSourceSpec
+import qualified Parun.Play.Offer as Offer
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
@@ -1061,6 +1062,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "the first by name finds its card" (Question.Web.step Wording.unnamed search (picking search [Question.Web.MkToggle 0 0]) Question.Web.MkSubmit Text.empty) (Question.Web.MkReplied (R.Array [R.Text (Text.pack ("$" <> show (ObjectId.unwrap (card 1))))]))
     Spec.assertEqWith s "a hand by name" (labels discard) (fmap Text.pack ["Air Elemental", "Mountain", "Shock"])
     Spec.assertBool s (says discard "Sorted by name.") "a hand says so"
+    Spec.assertEqWith s "a hand, which the table shows, and cards never seen as no tiles" (fmap (\request -> Html.search (Text.isPrefixOf (Text.pack "<div class=\"seen among\">") . Html.toText) (Question.Web.view Wording.unnamed request Question.Web.blank)) [discard, search]) [Nothing, Nothing]
     Spec.assertEqWith s "cards looked at as looked at" (labels among) (fmap Text.pack ["Shock", "Mountain"])
     Spec.assertBool s (says among "In the order you looked at them." && not (says among "Sorted by name.")) "a look says so"
 
@@ -1746,6 +1748,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
           Html.handler (Text.pack "click") (row <> within) (page picked)
         pressed picked card label = Text.isInfixOf (Text.pack ("aria-pressed=\"true\">" <> label <> "</button>")) (foldMap Html.toText (Html.search (\html -> case html of Html.MkElement node -> Html.propertyOf (Text.pack "aria-label") node == Just (Text.pack card); _ -> False) (page picked) >>= (\x -> Html.at x (page picked))))
     Spec.assertBool s (Text.isInfixOf (Text.pack "Scry 2: put each card on the top or the bottom of your library.") (Html.toText (page Set.empty))) "the heading"
+    Spec.assertEqWith s "CR 701.20e each card a tile, read by tapping" (fmap (Html.handler (Text.pack "click") Seq.empty) (amongTiles (page Set.empty))) (fmap (Just . Question.Web.MkRead) [one, two])
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "tap") (Text.toLower (Html.content (Html.element (Text.pack "div") [] (Question.Web.form Wording.unnamed request Map.empty Set.empty Nothing Text.empty)))))) "no tap"
     Spec.assertEqWith s "top" (side Set.empty "Mountain" "Top") (Just (Question.Web.MkToggle 0 1))
     Spec.assertEqWith s "bottom" (side Set.empty "Grizzly Bears" "Bottom") (Just (Question.Web.MkToggle 1 0))
@@ -1772,6 +1775,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         tap picked label = let view = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = picked} in Html.labelled (Text.pack "button") (Text.pack label) view >>= \path -> Html.handler (Text.pack "click") path view
         reading = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.reading = Just (Card.MkReading one [] True)}
     Spec.assertEqWith s "listed by name" (tap Set.empty "Mountain") (Just (Question.Web.MkToggle 0 1))
+    Spec.assertEqWith s "each a tile, read by tapping" (fmap (Html.handler (Text.pack "click") Seq.empty) (amongTiles (Question.Web.view Wording.unnamed request Question.Web.blank))) (fmap (Just . Question.Web.MkRead) [one, two])
     Spec.assertEqWith s "placed, then Done" (tap (Set.singleton (0, 1)) "Done") (Just Question.Web.MkSubmit)
     Spec.assertEqWith s "linked" (fmap (Map.lookup (Text.pack "Grizzly Bears") . Log.linkable) (Request.view request)) (Just (Just one))
     Spec.assertBool s (maybe False (Text.isInfixOf (Text.pack "Grizzly Bears") . Html.toText) (Html.search (Text.isPrefixOf (Text.pack "<section class=\"sheet") . Html.toText) reading >>= \path -> Html.at path reading)) "read"
@@ -2100,6 +2104,25 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     Spec.assertEqWith s "none answers whether" (length (choosable (tiles optional))) 0
     Spec.assertEqWith s "the five, asked which" (length (tiles among)) 5
     Spec.assertEqWith s "the creatures answer which" (length (choosable (tiles among))) 2
+
+  Spec.it s "CR 701.23a Nature's Lore's search shows the library as tiles, each read, those it may find picked by tapping" $ do
+    stop <- replayed dataRoot s registry "resolve/cr-110-5b-whole-card-nature-s-lore-puts-the-forest-it-finds-onto-the-battlefield-untapped" 1
+    request <- maybe (Spec.assertFailure s "no question") pure $ case stop of
+      Stop.MkBefore _ _ a -> Protocol.requestFor a
+      _ -> Nothing
+    let view = Question.Web.view Wording.unnamed request Question.Web.blank
+        tiles = amongTiles view
+        on event = fmap (Html.handler (Text.pack event) Seq.empty) tiles
+        from = foldMap (Maybe.mapMaybe Offer.objectOf) (Protocol.field "from" (Question.offer (Request.question request)) >>= Protocol.arrayOf)
+        peeked = do
+          Just (Question.Web.MkPeek oid) <- on "peek"
+          pure oid
+        named = fmap (\x -> Request.view request >>= \v -> Wording.recalled v x >>= fmap PromptOffer.snapshotName . ObjectView.characteristics) peeked
+    Spec.assertEqWith s "a search" (Question.kind (Request.question request)) (Text.pack "Search")
+    Spec.assertEqWith s "the library searched, each previewed" named (fmap (Just . Text.pack) ["Goblin Piker", "Dryad Arbor", "Forest"])
+    Spec.assertEqWith s "the finds" (drop 1 peeked) from
+    Spec.assertEqWith s "the finds picked by a tap, the Goblin Piker read" (on "click") (fmap Just (fmap Question.Web.MkRead (take 1 peeked) <> [Question.Web.MkToggle 0 0, Question.Web.MkToggle 0 1]))
+    Spec.assertEqWith s "the opponent's view shows neither" (Maybe.mapMaybe (Wording.recalled (PlayerView.viewFor S.bob (Stop.state stop))) from) []
 
   Spec.it s "CR 500.8 an added beginning phase is lit as extra, the phase before it passed" $ do
     -- Entry 11 is answered in the upkeep Sphinx of the Second Sun adds after
