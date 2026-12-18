@@ -1120,7 +1120,7 @@ healArm resolving source controller legal ref =
               foldr (Map.adjust heal) (GameState.objects gs) (Slots.objectRefObjects legal resolving controller source gs ref)
           }
 
-forEach :: Settle.Settle -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [Recipient.Recipient]) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEach.ForEach (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+forEach :: Settle.Settle -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> (Recipient.Recipient -> GameState.GameState -> GameState.GameState) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [Recipient.Recipient]) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEach.ForEach (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 forEach settle applyEffectWith loopOffers runSubgame resolving source controller legal chosen (ForEach.MkForEach ref membership slot body individually gate startingWith) = do
   -- CR 608.2f: WHICH members, swept ONCE from the pre-loop board and then fixed,
   -- so the body can neither shorten the batch nor add to it. Recipients rather
@@ -1179,25 +1179,11 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
           || not (Set.null (foldMap Slots.boundSlots bodyList))
           || not (Set.disjoint memberSlots (Map.keysSet (Slots.sequenceSlots Set.empty bodyList)))
   ordered <- Common.forEachOrder resolving startSeat (\_ -> if orderObservable then Just controller else Nothing) picked
-  -- CR 118.12a per member: every offer is made before the first body runs.
-  members <- maybe (pure ordered) (loopOffers runSubgame resolving source controller slot legal ordered) gate
-  -- CR 101.4b: the body's picks are recorded for its later prompts
-  -- (Damage.choosePermanents). An outer loop's record is the one a nested
-  -- loop adds to, and only the loop that opened a record closes it.
-  opened <- State.gets (Maybe.isNothing . Scratch.loopPicks . GameState.scratch)
-  Monad.when opened (State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.loopPicks = Just Seq.empty}}))
   let -- The slots the BODY defines, computed off the instruction rather than the
       -- board: a body effect binds into the resolving object's live bindings and
       -- the next body effect must see it. Restricted to those names so a target
       -- slot cannot return under the instance name CR 700.2d renamed it from.
       bodyDefined = foldMap Slots.boundSlots body
-      -- The member is bound HERE, in the map handed down, never onto the
-      -- resolving object, which scopes it to this iteration. OUTERMOST, so the
-      -- loop's own name wins; `m` beats `defined`, since `m` is the CR 608.2b
-      -- re-validated map and shadowing it would skip a re-validation. A
-      -- delayed ability armed in the body captures it from that map
-      -- (Effect.ArmDelayedTrigger's arm).
-      withMember member defined m = Map.insert slot (Set.singleton member) (Map.union m defined)
       bindingsOf gs = maybe Map.empty Object.bindings (Game.lookupObject resolving gs)
       -- What an EARLIER loop of this resolution bound for this member
       -- (Binding.perMember), back in scope while this loop considers it: "that
@@ -1205,6 +1191,36 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
       -- each opponent's own iteration lost. Never a name this body defines.
       earlier = Map.filter (Maybe.isJust . Binding.Type.perMember) (Map.withoutKeys (bindingsOf gs0) bodyDefined)
       inherited member = Map.mapMaybe (\binding -> fmap (\n -> binding {Binding.Type.amount = Just n}) (Map.lookup member =<< Binding.Type.perMember binding)) earlier
+      -- An amount is read back off `source` ahead of the resolving object
+      -- (Common.bindAmountSlot), so a member's amounts are put there as well
+      -- for its step, and the inherited ones taken back off as the loop ends.
+      onSource f gs =
+        if source == resolving
+          then gs
+          else gs {GameState.objects = Map.adjust (\o -> o {Object.bindings = f (Object.bindings o)}) source (GameState.objects gs)}
+      -- A gate's references read the member's earlier amounts as its body does
+      -- (`inherited`): Liege of the Hollows' "pay any amount of mana" is {X} at
+      -- the X that player named. The scenario
+      -- liege-of-the-hollows-gives-each-player-a-squirrel-per-mana-they-paid
+      -- proves it.
+      seenBy member =
+        let mine = inherited member
+         in onSource (Map.union (amountsOf mine)) . Common.overHolderBindings resolving (Map.union mine)
+      amountsOf = Map.mapMaybe (fmap Binding.toAmount . Binding.Type.amount)
+  -- CR 118.12a per member: every offer is made before the first body runs.
+  members <- maybe (pure ordered) (loopOffers runSubgame resolving source controller slot legal seenBy ordered) gate
+  -- CR 101.4b: the body's picks are recorded for its later prompts
+  -- (Damage.choosePermanents). An outer loop's record is the one a nested
+  -- loop adds to, and only the loop that opened a record closes it.
+  opened <- State.gets (Maybe.isNothing . Scratch.loopPicks . GameState.scratch)
+  Monad.when opened (State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.loopPicks = Just Seq.empty}}))
+  let -- The member is bound HERE, in the map handed down, never onto the
+      -- resolving object, which scopes it to this iteration. OUTERMOST, so the
+      -- loop's own name wins; `m` beats `defined`, since `m` is the CR 608.2b
+      -- re-validated map and shadowing it would skip a re-validation. A
+      -- delayed ability armed in the body captures it from that map
+      -- (Effect.ArmDelayedTrigger's arm).
+      withMember member defined m = Map.insert slot (Set.singleton member) (Map.union m defined)
       scoped = Set.insert Binding.chosenForOthers (Set.union bodyDefined (Map.keysSet earlier))
       -- CR 608.2e: one action's choices are all made before it is processed,
       -- so a member's choice can be told what the loop has bound so far for
@@ -1264,13 +1280,6 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
                 resolving
                 (GameState.objects gs)
           }
-      -- An amount is read back off `source` ahead of the resolving object
-      -- (Common.bindAmountSlot), so a member's amounts are put there as well
-      -- for its step, and the inherited ones taken back off as the loop ends.
-      onSource f gs =
-        if source == resolving
-          then gs
-          else gs {GameState.objects = Map.adjust (\o -> o {Object.bindings = f (Object.bindings o)}) source (GameState.objects gs)}
       sourceBefore = Map.restrictKeys (maybe Map.empty Object.bindings (Game.lookupObject source gs0)) (Map.keysSet earlier)
       -- CR 608.2c: one instruction for one member, through the SAME step a
       -- clause's own instructions run through. CR 603.12's "happened" is a
@@ -1280,7 +1289,7 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
       -- reflexive is that opponent's own tap, not the previous opponent's.
       step member (made, asked) effect = do
         let mine = Map.unions [Map.findWithDefault Map.empty member made, inherited member, forOthers member made]
-        State.modify' (onSource (Map.union (Map.mapMaybe (fmap Binding.toAmount . Binding.Type.amount) mine)) . rescope mine)
+        State.modify' (onSource (Map.union (amountsOf mine)) . rescope mine)
         answer <-
           Common.applyClauseStep
             resolving
