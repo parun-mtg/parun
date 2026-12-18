@@ -1,0 +1,48 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Heartwood Dryad",
+      "oracleText": "This creature can block creatures with shadow as though it had shadow.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "rulePermissions": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "IsSource"
+            }
+          },
+          "waives": "ShadowEvasion"
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 1
+      },
+      "typeLine": {
+        "subtypes": [
+          "Dryad"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
