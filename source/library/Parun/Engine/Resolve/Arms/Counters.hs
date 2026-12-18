@@ -1927,7 +1927,9 @@ payAny settle payMana resolving source controller legal (PayAny.MkPayAny resourc
                   PaidResource.Mana -> Common.mostManaPayable legal payer source gs
                 ask = case resource of
                   PaidResource.Energy -> Prompt.ChoosePaidEnergy (Decide.deciderFor payer gs) payer resolving have
-                  _ -> Prompt.ChooseNumber (Decide.deciderFor payer gs) payer resolving 0 NumberFloor.Least (Just have)
+                  PaidResource.Life -> number
+                  PaidResource.Mana -> number
+                number = Prompt.ChooseNumber (Decide.deciderFor payer gs) payer resolving 0 NumberFloor.Least (Just have)
             chosen <-
               if have == 0
                 then pure 0
