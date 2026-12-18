@@ -1058,8 +1058,18 @@ modified context m more = do
           (single, singleDefined) <- Continuous.modifications Continuous.Created Filter.Singular distributed context (ModifyTarget.modification m : more)
           pure (Text.pack "choose " <> Target.wording who <> Text.pack ". each of those " <> kinds <> Text.pack " " <> single <> singleDefined)
         _ -> []
+  -- Free: several targets an earlier instruction named are changed one by
+  -- one, "Untap two target creatures. Each of them gets +1/+1 until end of
+  -- turn." (Hope and Glory).
+  let eachOfThem = case ModifyTarget.ref m of
+        ref@(ObjectRef.InSlot _)
+          | elem ref (Target.earlier context),
+            Target.number who == Filter.Plural -> do
+              (single, singleDefined) <- Continuous.modifications Continuous.Created Filter.Singular distributed context (ModifyTarget.modification m : more)
+              pure (Text.pack "each of them " <> single <> singleDefined)
+        _ -> []
   case lasting of
-    Nothing -> Predicate.MkPredicate (Just who) (change <> defined) [] [] Nothing False : fmap (\text -> Predicate.MkPredicate Nothing text [] (Target.mentions who) Nothing False) chosenFirst
+    Nothing -> Predicate.MkPredicate (Just who) (change <> defined) [] [] Nothing False : fmap (\text -> Predicate.MkPredicate Nothing text [] (Target.mentions who) Nothing False) (chosenFirst <> eachOfThem)
     -- Free: the duration ends the sentence (Giant Growth) or opens it
     -- (Aspirant's Ascent), and a "for each" stands before it (Naya
     -- Charger) or after it (Ral's Staticaster).
@@ -1067,7 +1077,7 @@ modified context m more = do
       [ Predicate.MkPredicate (Just who) (change <> Text.pack " " <> period <> defined) [] [] Nothing False,
         Predicate.MkPredicate Nothing (period <> Text.pack ", " <> Target.wording who <> Text.pack " " <> change <> defined) [] (Target.mentions who) Nothing False
       ]
-        <> fmap (\text -> Predicate.MkPredicate Nothing (text <> Text.pack " " <> period) [] (Target.mentions who) Nothing False) chosenFirst
+        <> fmap (\text -> Predicate.MkPredicate Nothing (text <> Text.pack " " <> period) [] (Target.mentions who) Nothing False) (chosenFirst <> eachOfThem)
         <> (Monad.guard (Text.isPrefixOf (Text.pack " for each ") defined) *> [Predicate.MkPredicate (Just who) (change <> defined <> Text.pack " " <> period) [] [] Nothing False])
         -- Vines of Vastwood, Veilstone Amulet: hexproof spelled out ends "this turn" (CR 702.11b).
         <> (Monad.guard (Text.isPrefixOf (Text.pack "can't be the target") change) *> [Predicate.MkPredicate (Just who) (change <> Text.pack " this turn" <> defined) [] [] Nothing False])
