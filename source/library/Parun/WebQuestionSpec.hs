@@ -872,6 +872,25 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (has (fought Map.empty) ">\x00d7\&2<") "the unblocked attackers share one tile"
     Spec.assertBool s (not (has (fought Map.empty) ("data-object=\"" <> token second <> "\""))) "the second has none"
 
+  Spec.it s "CR 303.4 alike permanents with alike attachments share one tile, unless an attachment is picked among" $ do
+    forest <- S.printingOf s registry "Forest"
+    haven <- S.printingOf s registry "Verdant Haven"
+    let (first, g1) = S.addPermanent forest S.alice (Setup.emptyGame S.bothPlayers)
+        (second, g2) = S.addPermanent forest S.alice g1
+        (one, g3) = S.addPermanent haven S.alice g2
+        (other, g4) = S.addPermanent haven S.alice g3
+        enchanted = S.attach other second (S.attach one first g4)
+        -- Both Havens choosable, so their tiles still look alike.
+        marks picked = Board.MkMarks (\o -> Card.MkCue (Monad.guard (elem (ObjectView.object o) picked) *> ["choosable"]) (ObjectView.object o) Nothing []) (const Nothing)
+        page picked gs = Html.toText (Board.view Wording.unnamed (marks picked) Map.empty (PlayerView.viewFor S.alice gs))
+        has picked gs fragment = Text.isInfixOf (Text.pack fragment) (page picked gs)
+        token = show . ObjectId.unwrap
+    Spec.assertBool s (has [] enchanted ">\x00d7\&2<") "the enchanted Forests share one tile"
+    Spec.assertBool s (not (has [] enchanted ("data-object=\"" <> token second <> "\""))) "the second Forest has none"
+    Spec.assertBool s (not (has [] enchanted ("data-object=\"" <> token other <> "\""))) "nor its Verdant Haven"
+    Spec.assertBool s (has [one, other] enchanted ("data-object=\"" <> token other <> "\"")) "Verdant Havens picked among keep their Forests apart"
+    Spec.assertBool s (has [] (S.attach other first enchanted) ("data-object=\"" <> token second <> "\"")) "a bare Forest stands apart from an enchanted one"
+
   Spec.it s "CR 702.29a a keyword's ability is offered and stacked by its keyword, Irrigated Farmland's \"Cycling {2}\"" $ do
     farmland <- S.printingOf s registry "Irrigated Farmland"
     mountain <- S.printingOf s registry "Mountain"

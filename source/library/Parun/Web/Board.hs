@@ -278,16 +278,18 @@ seatArea naming marks board own s =
       ridersOf o = Map.findWithDefault [] (ObjectView.object o) riders
       tileOf o = Card.tile naming board (object marks o) o
       -- Permanents the seat cannot tell apart on the table (the same tile
-      -- but for the object it names, nothing attached) share one tile with
-      -- their count; tapping it acts on the first. A tile the seat picks
-      -- among stands alone, since which one it picks can matter in ways the
-      -- tile does not draw (another blocker's pairing); so does one an
-      -- arrow ends at, since page.js finds that end by its object alone.
+      -- but for the object it names, their attachments alike one for one)
+      -- share one tile with their count; tapping it acts on the first. A
+      -- tile the seat picks among stands alone, host or attachment, since
+      -- which one it picks can matter in ways the tile does not draw
+      -- (another blocker's pairing); so does one an arrow ends at, since
+      -- page.js finds that end by its object alone.
       picking o = any (\m -> elem m ["choosable", "chosen", "focused"]) (Card.marks (object marks o))
       ends = Card.pointedAt board (object marks)
       apart o = picking o || Set.member (ObjectView.object o) ends
       looks = Html.toText . Html.without Card.identifying . tileOf
-      alike a b = not (apart a || apart b) && null (ridersOf a) && null (ridersOf b) && looks a == looks b
+      seen o = (looks o, List.sort (fmap looks (ridersOf o)))
+      alike a b = not (any apart (a : b : ridersOf a <> ridersOf b)) && seen a == seen b
       group objects = case objects of
         [] -> []
         o : alikeRest ->
