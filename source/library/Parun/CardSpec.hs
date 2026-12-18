@@ -1759,7 +1759,7 @@ ruleAbilitiesCounts = Const.getConst . Children.ruleAbilitiesChildren ruleCounts
 -- read nothing binds is rejected (an effect naming CR 400.7e's `became` under a
 -- condition that never binds it would silently no-op), and so is a declared
 -- target slot no effect reads (a card announcing a target it ignores), unless
--- an asCast restriction gates its announcement (modeOffends below).
+-- it only gates the announcement (modeOffends below).
 --
 -- `abilityBound` is the only part that differs between the carriers: the slots
 -- that carrier binds whichever mode is chosen. It is subtracted from the READ
@@ -1831,15 +1831,16 @@ modalSlotsOffend armed abilityBound modal =
       -- A slot carrying an asCast restriction is read by its own announcement
       -- (CR 601.2c / 602.2b), so no effect need read it: Keeper of the Beasts'
       -- "choose target opponent who controls more creatures than you" exists
-      -- only to gate the activation. So is one whose filter is judged from a
-      -- bound player (CR 603.3d / 608.2b): Oath of Lieges' "that player chooses
-      -- target player who controls more lands than they do" only gates the
-      -- trigger.
+      -- only to gate the activation. So is one its chooser announces judged
+      -- from that chooser (CR 115.1 / 603.3d): Oath of Lieges' "that player
+      -- chooses target player who controls more lands than they do" only gates
+      -- the trigger. The shape cannot tell such a gate from a read dropped off
+      -- Oath of Mages, whose slot is the same; Mages' scenarios are that fence.
       modeOffends mode =
         let own = Map.keysSet (Mode.targetSlots mode)
             gates slot =
-              Maybe.isJust (TargetSlot.asCast slot) || case TargetSlot.filter slot of
-                Just (Filter.Type.FromBoundPerspective _ _) -> True
+              Maybe.isJust (TargetSlot.asCast slot) || case (TargetSlot.filter slot, fmap SlotChooser.player (TargetSlot.chooser slot)) of
+                (Just (Filter.Type.FromBoundPerspective judge _), Just (PlayerRef.InSlot chooser)) -> judge == chooser
                 _ -> False
             gated = Map.keysSet (Map.filter gates (Mode.targetSlots mode))
             read_ = Set.union (unboundReads mode) (Set.intersection sharedReads own)

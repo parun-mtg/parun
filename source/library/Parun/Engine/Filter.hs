@@ -4120,6 +4120,9 @@ bakeRelations related predicate = case predicate of
   -- CR 303.4b: the enchanted player is the source's, not the perspective's, so
   -- it is read where the stored class is matched.
   Filter.HeldBy _ _ -> predicate
+  -- CR 109.5 reframed: the nest's "you" is the slot's player, not the one
+  -- `related` reads from.
+  Filter.FromBoundPerspective _ _ -> predicate
   _ -> Identity.runIdentity (Children.filterChildren (Children.descending (Identity.Identity . bakeRelations related)) predicate)
 
 -- CR 608.2h: every HasChosenColor named outright as the colours `chosen`
