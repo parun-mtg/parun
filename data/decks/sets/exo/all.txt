@@ -1,0 +1,143 @@
+1 Aether Tide
+1 Allay
+1 Anarchist
+1 Angelic Blessing
+1 Avenging Druid
+1 Bequeathal
+1 Carnophage
+1 Cartographer
+1 Cat Burglar
+1 Cataclysm
+1 Charging Paladin
+1 Cinder Crawler
+1 City of Traitors
+1 Coat of Arms
+1 Convalescence
+1 Crashing Boars
+1 Culling the Weak
+1 Cunning
+1 Curiosity
+1 Cursed Flesh
+1 Dauthi Cutthroat
+1 Dauthi Jackal
+1 Dauthi Warlord
+1 Death's Duet
+1 Dizzying Gaze
+1 Dominating Licid
+1 Elven Palisade
+1 Elvish Berserker
+1 Entropic Specter
+1 Ephemeron
+1 Equilibrium
+1 Erratic Portal
+1 Ertai, Wizard Adept
+1 Exalted Dragon
+1 Fade Away
+1 Fighting Chance
+1 Flowstone Flood
+1 Forbid
+1 Fugue
+1 Furnace Brood
+1 Grollub
+1 Hatred
+1 High Ground
+1 Jackalope Herd
+1 Keeper of the Beasts
+1 Keeper of the Dead
+1 Keeper of the Flame
+1 Keeper of the Light
+1 Keeper of the Mind
+1 Killer Whale
+1 Kor Chant
+1 Limited Resources
+1 Mage il-Vec
+1 Mana Breach
+1 Manabond
+1 Maniacal Rage
+1 Medicine Bag
+1 Memory Crystal
+1 Merfolk Looter
+1 Mind Maggots
+1 Mind Over Matter
+1 Mindless Automaton
+1 Mirozel
+1 Mirri, Cat Warrior
+1 Mogg Assassin
+1 Monstrous Hound
+1 Nausea
+1 Necrologia
+1 Null Brooch
+1 Oath of Druids
+1 Oath of Ghouls
+1 Oath of Lieges
+1 Oath of Mages
+1 Oath of Scholars
+1 Ogre Shaman
+1 Onslaught
+1 Paladin en-Vec
+1 Pandemonium
+1 Paroxysm
+1 Peace of Mind
+1 Pegasus Stampede
+1 Penance
+1 Pit Spawn
+1 Plaguebearer
+1 Plated Rootwalla
+1 Predatory Hunger
+1 Price of Progress
+1 Pygmy Troll
+1 Rabid Wolverines
+1 Raging Goblin
+1 Ravenous Baboons
+1 Reaping the Rewards
+1 Reckless Ogre
+1 Reclaim
+1 Reconnaissance
+1 Recurring Nightmare
+1 Resuscitate
+1 Robe of Mirrors
+1 Rootwater Alligator
+1 Rootwater Mystic
+1 Sabertooth Wyvern
+1 Scalding Salamander
+1 Scare Tactics
+1 School of Piranha
+1 Scrivener
+1 Seismic Assault
+1 Shackles
+1 Shattering Pulse
+1 Shield Mate
+1 Skyshaper
+1 Skyshroud Elite
+1 Skyshroud War Beast
+1 Slaughter
+1 Soltari Visionary
+1 Song of Serenity
+1 Sonic Burst
+1 Soul Warden
+1 Spellbook
+1 Spellshock
+1 Sphere of Resistance
+1 Spike Cannibal
+1 Spike Hatcher
+1 Spike Rogue
+1 Spike Weaver
+1 Standing Troops
+1 Survival of the Fittest
+1 Thalakos Drifters
+1 Thalakos Scout
+1 Theft of Dreams
+1 Thopter Squadron
+1 Thrull Surgeon
+1 Transmogrifying Licid
+1 Treasure Hunter
+1 Treasure Trove
+1 Vampire Hounds
+1 Volrath's Dungeon
+1 Wall of Nets
+1 Wayward Soul
+1 Welkin Hawk
+1 Whiptongue Frog
+1 Wood Elves
+1 Workhorse
+1 Zealots en-Dal
