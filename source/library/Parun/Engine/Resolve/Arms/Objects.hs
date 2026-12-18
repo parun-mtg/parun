@@ -126,6 +126,7 @@ import qualified Parun.Types.ExileHaunting as ExileHaunting
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Exploited as Exploited
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.ForbidAttack as ForbidAttack
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
@@ -1024,6 +1025,14 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                         -- CR 123.1: stickers are not copiable. A regression
                         -- fence: no unit-1 board copies a stickered spell.
                         Object.stickers = Seq.empty,
+                        -- CR 707.2: face-down status is not copied, though the
+                        -- values it gives are, so a copy of a face-down spell is
+                        -- a face-up nameless 2/2 that cannot be turned face up
+                        -- (CR 707.2's Clone example; Ertai's Meddling's ruling).
+                        -- data/scenarios/double-major-copies-a-face-down-spell-as-a-face-up-nameless-two-two-token
+                        -- and data/scenarios/ertais-meddling's face-down case
+                        -- prove it.
+                        Object.facing = Facing.FaceUp,
                         -- CR 400.7d's record of what PAID, which CR 707.10 does not
                         -- carry across: the copy is neither cast nor activated, and
                         -- the rule's objects-used-to-pay sentence stops at objects --
@@ -1089,8 +1098,11 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
               -- copy, read off the pre-effect `gs` with the objects: one card,
               -- taken by the first copy the effect itself makes, never by a copy
               -- a replacement added. Putting a card onto the stack as a copy of a
-              -- spell is copying it (CR 707.10's first sentence), so the events
-              -- below are a copy's and Twinning Staff adds a cardless one. A
+              -- spell is copying it (docs/decisions/ertais-meddling-returns-a-spell-by-copying-it.md),
+              -- so the events below are a copy's and Twinning Staff adds a
+              -- cardless one, which
+              -- data/scenarios/ertais-meddling/twinning-staff-adds-a-cardless-copy-to-ertais-meddlings-returned-spell
+              -- proves. A
               -- carrier naming no card makes no copy: there is nothing to put
               -- onto the stack.
               let carried = foldMap (take 1 . Slots.objectRefObjects legal resolving controller source gs) carrierRef
