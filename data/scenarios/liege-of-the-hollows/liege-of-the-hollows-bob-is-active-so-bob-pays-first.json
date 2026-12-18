@@ -1,0 +1,35 @@
+{
+  "description": "CR 101.4 / 608.2f Liege of the Hollows on bob's turn: bob names and pays first, then carol, then alice",
+  "note": "Twin of each-player-pays-in-turn-order-before-the-next-names-an-amount, differing only in the active player: alice Murders her own Liege on bob's turn, and turn order now starts at bob. bob names 3 and pays it, carol names 0 and is asked nothing more, then alice names 2 and pays it; the prompt order asserts it.",
+  "board": {
+    "active": "bob",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "manaPool": "BBB", "hand": [{"card": "Murder", "label": "murder"}], "battlefield": [{"card": "Liege of the Hollows", "label": "liege"}, {"card": "Forest", "label": "f1"}, {"card": "Forest", "label": "f2"}, {"card": "Forest", "label": "f3"}]},
+      {"name": "bob", "battlefield": [{"card": "Island", "label": "i1"}, {"card": "Island", "label": "i2"}, {"card": "Island", "label": "i3"}, {"card": "Island", "label": "i4"}]},
+      {"name": "carol", "battlefield": [{"card": "Swamp", "label": "s1"}, {"card": "Swamp", "label": "s2"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$murder", "mana": [null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Answer": {"prompt": "ChooseNumber", "with": 3}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Answer": {"prompt": "ChooseManaSource", "with": "$i1"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Answer": {"prompt": "ChooseManaSource", "with": "$i2"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Answer": {"prompt": "ChooseManaSource", "with": "$i3"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Answer": {"prompt": "ChooseExtraManaSource", "with": null}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "carol", "do": {"Answer": {"prompt": "ChooseNumber", "with": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseNumber", "with": 2}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseManaSource", "with": "$f1"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseManaSource", "with": "$f2"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseExtraManaSource", "with": null}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "check": {"Count": {"card": "Squirrel Token", "count": 2, "player": "alice", "zone": "Battlefield"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "check": {"Count": {"card": "Squirrel Token", "count": 3, "player": "bob", "zone": "Battlefield"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "check": {"Count": {"card": "Squirrel Token", "count": 0, "player": "carol", "zone": "Battlefield"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "check": {"Tapped": {"object": "$f3", "tapped": false}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "check": {"Tapped": {"object": "$i4", "tapped": false}}}
+  ]
+}

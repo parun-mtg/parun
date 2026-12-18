@@ -85,9 +85,9 @@ data ForEach effect = MkForEach
     -- | CR 118.12a's "unless [a player] pays", offered once PER MEMBER, the body
     -- running for a member only where the gate's branch selects someone --
     -- Cleansing's "for each land, destroy that land unless any player pays 1
-    -- life". The gate's references read the member through `slot`, and what an
-    -- earlier loop bound for that member (`body`'s perMember): Liege of the
-    -- Hollows' {X} is the X each player named. Every offer for every member
+    -- life". The gate's references read the member through `slot`; what an
+    -- earlier loop bound for that member is not in scope (Unprinted, see
+    -- Parun.Engine.Resolve.Effect.loopOffers). Every offer for every member
     -- is made before the first body runs, in CR 101.4's APNAP
     -- order over the payers (each payer's offers in member order), since the
     -- offers are the choices and the body the action (CR 608.2e). Nothing is the

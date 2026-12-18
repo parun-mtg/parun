@@ -54,16 +54,18 @@
                         "value": {
                           "body": [
                             {
-                              "type": "ChooseNumber",
+                              "type": "PayAny",
                               "value": {
-                                "chooser": {
+                                "payer": {
                                   "type": "InSlot",
                                   "value": "player"
                                 },
+                                "resource": "Mana",
                                 "slot": "paid"
                               }
                             }
                           ],
+                          "individually": true,
                           "ref": {
                             "type": "Players",
                             "value": {
@@ -120,24 +122,6 @@
                               }
                             }
                           ],
-                          "payGate": {
-                            "branch": "IfPaid",
-                            "cost": {
-                              "mana": [
-                                {
-                                  "type": "Variable"
-                                }
-                              ]
-                            },
-                            "payer": {
-                              "type": "InSlot",
-                              "value": "player"
-                            },
-                            "x": {
-                              "type": "InSlot",
-                              "value": "paid"
-                            }
-                          },
                           "ref": {
                             "type": "Players",
                             "value": {

@@ -252,6 +252,8 @@ import qualified Parun.Types.OnePer as OnePer
 import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OrElse as OrElse
+import qualified Parun.Types.PaidResource as PaidResource
+import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
@@ -3604,6 +3606,31 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       s
       "Delaying Shield's ForEachNumber is refused exactly when doctored with a cost per its number"
       (fmap (\doctor -> fmap (offends . Effect.ForEachNumber . doctor) shield) [id, perNumber])
+      [[False], [True]]
+  -- Unprinted: a pay-gated ForEach whose gate reads what an earlier loop bound
+  -- for its member (Parun.Engine.Resolve.Effect.loopOffers puts no such amount
+  -- in scope). Cleansing keeps the sweep from being vacuous and, doctored behind
+  -- a loop paying an amount per player, is the rejecting side.
+  Spec.it s "no pay-gated ForEach's gate reads an earlier loop's per-member amount" $ do
+    let loopsOf = Maybe.mapMaybe (\effect -> case effect of Effect.ForEach loop -> Just loop; _ -> Nothing)
+        perMember effects = foldMap (foldMap Resolve.boundSlots . ForEach.body) (loopsOf effects)
+        -- The gate's own member is in scope (Tariff's nested loop binds it,
+        -- and its enclosing loop's body is that nested loop).
+        offendsIn effects = any (\loop -> any (\gate -> not (Set.disjoint (Map.keysSet (Map.delete (ForEach.slot loop) (Resolve.payGateSlots gate))) (perMember effects))) (ForEach.payGate loop)) (loopsOf effects)
+        gated = any (Maybe.isJust . ForEach.payGate) . loopsOf
+        offenders = fmap fst (filter (any (offendsIn . CardSpec.surveyedResolutionEffects) . snd) pool)
+    Spec.assertBool s (any (any (gated . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a pay-gated ForEach"
+    Spec.assertEqWith s "no pay-gated ForEach's gate reads an earlier loop's per-member amount" (fmap (S.nameOf . Printing.card) offenders) []
+    cleansing <- loopsOf . concatMap CardSpec.cardAuthoredEffects . Card.Type.faces . Printing.card <$> S.printingOf s registry "Cleansing"
+    let paid = SlotName.MkSlotName (Text.pack "paid")
+        payingFirst loop =
+          [ Effect.ForEach loop {ForEach.payGate = Nothing, ForEach.body = Seq.singleton (Effect.PayAny (PayAny.MkPayAny PaidResource.Mana paid False (PlayerRef.Relative PlayerRelation.You)))},
+            Effect.ForEach loop {ForEach.payGate = fmap (\gate -> gate {PayGate.perEach = Just (Quantity.Type.InSlot paid)}) (ForEach.payGate loop)}
+          ]
+    Spec.assertEqWith
+      s
+      "Cleansing's ForEach is refused exactly when doctored to read an amount an earlier loop paid"
+      (fmap (\doctor -> fmap (offendsIn . doctor) cleansing) [pure . Effect.ForEach, payingFirst])
       [[False], [True]]
   -- Unprinted: a pay-gated Repeat whose chooser is not its payer.
   -- Parun.Engine.Resolve.Arms.Zones.repeatArm lets the gate's payer answer, the

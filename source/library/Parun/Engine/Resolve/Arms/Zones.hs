@@ -1120,7 +1120,7 @@ healArm resolving source controller legal ref =
               foldr (Map.adjust heal) (GameState.objects gs) (Slots.objectRefObjects legal resolving controller source gs ref)
           }
 
-forEach :: Settle.Settle -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> (Recipient.Recipient -> GameState.GameState -> GameState.GameState) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [Recipient.Recipient]) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEach.ForEach (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+forEach :: Settle.Settle -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [Recipient.Recipient]) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEach.ForEach (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 forEach settle applyEffectWith loopOffers runSubgame resolving source controller legal chosen (ForEach.MkForEach ref membership slot body individually gate startingWith) = do
   -- CR 608.2f: WHICH members, swept ONCE from the pre-loop board and then fixed,
   -- so the body can neither shorten the batch nor add to it. Recipients rather
@@ -1198,17 +1198,9 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
         if source == resolving
           then gs
           else gs {GameState.objects = Map.adjust (\o -> o {Object.bindings = f (Object.bindings o)}) source (GameState.objects gs)}
-      -- A gate's references read the member's earlier amounts as its body does
-      -- (`inherited`): Liege of the Hollows' "pay any amount of mana" is {X} at
-      -- the X that player named. The scenario
-      -- liege-of-the-hollows-gives-each-player-a-squirrel-per-mana-they-paid
-      -- proves it.
-      seenBy member =
-        let mine = inherited member
-         in onSource (Map.union (amountsOf mine)) . Common.overHolderBindings resolving (Map.union mine)
       amountsOf = Map.mapMaybe (fmap Binding.toAmount . Binding.Type.amount)
   -- CR 118.12a per member: every offer is made before the first body runs.
-  members <- maybe (pure ordered) (loopOffers runSubgame resolving source controller slot legal seenBy ordered) gate
+  members <- maybe (pure ordered) (loopOffers runSubgame resolving source controller slot legal ordered) gate
   -- CR 101.4b: the body's picks are recorded for its later prompts
   -- (Damage.choosePermanents). An outer loop's record is the one a nested
   -- loop adds to, and only the loop that opened a record closes it.

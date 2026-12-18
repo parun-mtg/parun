@@ -1,0 +1,23 @@
+{
+  "description": "CR 118.3 Liege of the Hollows: carol, with no mana, is not asked how much to pay",
+  "note": "alice Murders her own Liege; alice and bob name 0, and carol, who controls no land, can pay only 0: one outcome, so no prompt, which an unscripted prompt failing the run asserts. Twin of a-swamp-is-asked-and-naming-zero-asks-nothing-more, differing only in carol's Swamp.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "manaPool": "BBB", "hand": [{"card": "Murder", "label": "murder"}], "battlefield": [{"card": "Liege of the Hollows", "label": "liege"}, {"card": "Forest", "label": "f1"}, {"card": "Forest", "label": "f2"}, {"card": "Forest", "label": "f3"}]},
+      {"name": "bob", "battlefield": [{"card": "Island", "label": "i1"}, {"card": "Island", "label": "i2"}, {"card": "Island", "label": "i3"}, {"card": "Island", "label": "i4"}]},
+      {"name": "carol", "battlefield": []}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$murder", "mana": [null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseNumber", "with": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Answer": {"prompt": "ChooseNumber", "with": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"card": "Squirrel Token", "count": 0, "player": "alice", "zone": "Battlefield"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"card": "Squirrel Token", "count": 0, "player": "bob", "zone": "Battlefield"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"card": "Squirrel Token", "count": 0, "player": "carol", "zone": "Battlefield"}}}
+  ]
+}
