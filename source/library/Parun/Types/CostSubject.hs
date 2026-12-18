@@ -5,6 +5,7 @@ module Parun.Types.CostSubject where
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.CostedSpecialAction as CostedSpecialAction
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 
 -- | Which payments a Parun.Types.CostModifier reaches. The constructor and not
 -- the Filter decides it, since nothing in a Filter can say "and it is a spell":
@@ -16,4 +17,7 @@ data CostSubject
     Activations (ActivationCriteria.ActivationCriteria Keyword.Keyword)
   | -- | CR 116.2: paying the cost of this special action.
     SpecialActions CostedSpecialAction.CostedSpecialAction
+  | -- | CR 601.2f: the cost this keyword of a spell being cast offers (Memory
+    -- Crystal's buyback costs).
+    KeywordCosts KeywordFamily.KeywordFamily
   deriving (Eq, Ord, Show)
