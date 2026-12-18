@@ -4658,11 +4658,17 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       --
       -- Carried as the additional Cost itself rather than as a flag, entwine's
       -- reason: the candidate costs below and the CR 702.27a stamp read one value.
-      let buybackAffordable extra =
+      --
+      -- CR 601.2f: a change to buyback costs (Memory Crystal) applies to this
+      -- cost alone, before it joins the total, so it reaches neither the spell's
+      -- own mana cost nor a buyback cost paid in something else (Demonic
+      -- Collusion's discard), as the Crystal's rulings say.
+      let buybackOffer = fmap (\extra -> extra {Cost.Type.mana = fmap (CostAdjustments.Engine.applyAdjustments (PlayerEffect.keywordCostAdjustments KeywordFamily.Buyback pid sid gs)) (Cost.Type.mana extra)}) (Keyword.buybackCost keywords)
+          buybackAffordable extra =
             any (\(castFor, (reduced, narrowing, candidate)) -> payableOn (pricedUnder castFor) (Just chosenModes) reduced spending narrowing pid sid (Cost.plus (withOptionalPayments paid candidate) extra)) keyedCandidates
       --
       -- A withdrawal (CR 734.1) asks nothing further and rewinds the cast below.
-      buybackAnswer <- traverse (\extra -> (,) extra <$> Game.choose (Prompt.ChooseBuyback decider pid sid extra)) (Monad.mfilter (\extra -> not kickerWithdrawn && buybackAffordable extra) (Keyword.buybackCost keywords))
+      buybackAnswer <- traverse (\extra -> (,) extra <$> Game.choose (Prompt.ChooseBuyback decider pid sid extra)) (Monad.mfilter (\extra -> not kickerWithdrawn && buybackAffordable extra) buybackOffer)
       let boughtBack = case buybackAnswer of
             Just (extra, BuybackDecision.BuysBack) -> Just extra
             _ -> Nothing

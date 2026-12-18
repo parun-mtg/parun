@@ -114,6 +114,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HexproofExemption as HexproofExemption
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordRiderGrant as KeywordRiderGrant
 import qualified Parun.Types.LandAllowance as LandAllowance
 import qualified Parun.Types.LimitedAct as LimitedAct
@@ -2225,6 +2226,26 @@ specialActionCostAdjustments action pid oid gs =
         (\_ _ -> 0)
         (perEachCount pid oid gs)
 
+-- CR 601.2f: the adjustments that apply to the cost `family`'s keyword offers
+-- `pid` casting `oid` -- `modifierAdjustments` over the rows whose subject is
+-- CostSubject.KeywordCosts of that family and whose criterion matches the
+-- spell (Memory Crystal's buyback costs). Parun.Codec.CostModifier refuses a
+-- target, an ordinal and a count, so none is asked.
+keywordCostAdjustments :: KeywordFamily.KeywordFamily -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
+keywordCostAdjustments family pid oid gs =
+  let reaches source modifier =
+        CostModifier.subject modifier == CostSubject.KeywordCosts family
+          && matchesObjectFrom source (CostModifier.matching modifier) oid gs
+   in modifierAdjustments
+        ( do
+            (source, PlayerEffect.ModifyCost modifier) <- applying pid gs
+            Monad.guard (reaches source modifier)
+            pure (source, modifier)
+        )
+        (\_ _ -> False)
+        (\_ _ -> 0)
+        (perEachCount pid oid gs)
+
 -- CR 601.2f, once for every subject (CR 602.2b): the adjustments the given
 -- modifiers make, every one of them already known to reach the payment. `aims`
 -- answers `whichTargets` -- SOME announced target matches, once however many do
@@ -2293,6 +2314,9 @@ spellCostRows pid oid gs =
         -- activationCostAdjustmentsGiven below (#90).
         CostSubject.Activations _ -> False
         CostSubject.SpecialActions _ -> False
+        -- Memory Crystal's, which reaches the keyword's cost alone
+        -- (keywordCostAdjustments).
+        CostSubject.KeywordCosts _ -> False
    in do
         (source, PlayerEffect.ModifyCost modifier) <- applying pid gs
         Monad.guard (reaches source modifier)
@@ -2475,6 +2499,7 @@ targetQuestions pid gs r =
                 CostSubject.Activations _ -> maybe False (\oid -> matchesObjectFor (targetPerspective pid source gs) source wanted oid gs) (Recipient.objectOf r)
                 -- Refused a target criterion (Parun.Codec.CostModifier).
                 CostSubject.SpecialActions _ -> False
+                CostSubject.KeywordCosts _ -> False
               weighed perTarget = if matches (PerTarget.matching perTarget) then toInteger (perTargetTimes pid source gs perTarget (Recipient.objectOf r)) else -1
            in fmap (toInteger . fromEnum . matches) (Maybe.maybeToList (CostModifier.whichTargets modifier)) <> fmap weighed (Maybe.maybeToList (CostModifier.perTarget modifier))
         _ -> []
@@ -2641,6 +2666,7 @@ activationCostAdjustmentsGiven effects pid targets stamp named kind loyalty srcI
         -- ability untaxed (#90).
         CostSubject.Spells -> False
         CostSubject.SpecialActions _ -> False
+        CostSubject.KeywordCosts _ -> False
       gathered =
         modifierAdjustments
           ( do

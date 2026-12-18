@@ -17,11 +17,15 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
+import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.CostAddition as CostAddition
 import qualified Parun.Types.CostChange as CostChange.Type
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostSubject as CostSubject.Type
 import qualified Parun.Types.CountedAgainst as CountedAgainst.Type
+import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal.Type
 
 -- | A bare object keyed by the record's field names. The four Maybe criteria
@@ -46,6 +50,12 @@ import qualified Parun.Types.TurnOrdinal as TurnOrdinal.Type
 -- and a floor other than on a spell, or beside a target criterion, an ordinal,
 -- a target count or a `perEach` -- Trinisphere, a floor on every spell, is the
 -- one printing (MTGJSON atomic text "costs? less than", 2026-12-12).
+--
+-- Unprinted: a keyword's cost changed other than by a generic reduction of
+-- buyback's, or reading a target, an ordinal or a count. MTGJSON atomic text
+-- "costs (you pay )?cost", 2026-12-18, finds Memory Crystal; flashback's and
+-- dash's (Catalyst Stone, Warbringer) are alternative costs, the whole cost, so
+-- Spells under Filter.Paid; Exiled Doomsayer's morph is a SpecialActions.
 codec :: Codec.Codec CostModifier.CostModifier
 codec =
   let check modifier = case (CostModifier.perEach modifier, CostModifier.countedAgainst modifier) of
@@ -53,6 +63,7 @@ codec =
         _ -> onlyNthCheck modifier
       onlyNthCheck modifier = case (CostModifier.subject modifier, CostModifier.onlyNth modifier) of
         (CostSubject.Type.SpecialActions _, _) -> specialActionCheck modifier
+        (CostSubject.Type.KeywordCosts family, _) -> keywordCostCheck family modifier
         (_, Nothing) -> additionCheck modifier
         (CostSubject.Type.Spells, Just _) -> additionCheck modifier
         (CostSubject.Type.Activations criteria, Just nth)
@@ -62,6 +73,19 @@ codec =
       specialActionCheck modifier
         | Maybe.isJust (CostModifier.onlyNth modifier) || Maybe.isJust (CostModifier.whichTargets modifier) || Maybe.isJust (CostModifier.perTarget modifier) = Left (Text.pack "CostModifier: a special action has no targets and no ordinal")
         | otherwise = additionCheck modifier
+      keywordCostCheck family modifier = case CostModifier.change modifier of
+        CostChange.Type.Reduce reduction
+          | family == KeywordFamily.Buyback,
+            all isGeneric (ManaCost.unwrap (AppliedReduction.amount reduction)),
+            Maybe.isNothing (CostModifier.onlyNth modifier),
+            Maybe.isNothing (CostModifier.whichTargets modifier),
+            Maybe.isNothing (CostModifier.perTarget modifier),
+            Maybe.isNothing (CostModifier.perEach modifier) ->
+              Right modifier
+        _ -> Left (Text.pack "CostModifier: no card changes a keyword's cost other than by reducing buyback's, counting nothing")
+      isGeneric symbol = case symbol of
+        ManaSymbol.Generic _ -> True
+        _ -> False
       additionCheck modifier = case (CostModifier.subject modifier, CostModifier.change modifier) of
         (CostSubject.Type.Activations _, CostChange.Type.Add _)
           | Maybe.isJust (CostModifier.whichTargets modifier) || Maybe.isJust (CostModifier.perTarget modifier) -> Left (Text.pack "CostModifier: an addition to an activation cannot read its targets")
