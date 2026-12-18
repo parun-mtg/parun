@@ -153,44 +153,44 @@
                 "type": "Colored",
                 "value": "Black"
               },
-              "restriction": null,
+              "tags": [],
               "retention": "Ordinary",
+              "restriction": null,
               "rider": null,
-              "sourceChoices": null,
-              "tags": []
+              "sourceChoices": null
             },
             {
               "manaType": {
                 "type": "Colored",
                 "value": "Black"
               },
-              "restriction": null,
+              "tags": [],
               "retention": "Ordinary",
+              "restriction": null,
               "rider": null,
-              "sourceChoices": null,
-              "tags": []
+              "sourceChoices": null
             },
             {
               "manaType": {
                 "type": "Colored",
                 "value": "Black"
               },
-              "restriction": null,
+              "tags": [],
               "retention": "Ordinary",
+              "restriction": null,
               "rider": null,
-              "sourceChoices": null,
-              "tags": []
+              "sourceChoices": null
             },
             {
               "manaType": {
                 "type": "Colored",
                 "value": "Black"
               },
-              "restriction": null,
+              "tags": [],
               "retention": "Ordinary",
+              "restriction": null,
               "rider": null,
-              "sourceChoices": null,
-              "tags": []
+              "sourceChoices": null
             }
           ],
           "of": "ManaPool",

@@ -92,7 +92,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.57a / 613.2c: Dominating Licid becomes an Aura attached to the target creature, and its controller controls that creature",
+  "description": "CR 613.1b / 303.4: Dominating Licid becomes an Aura attached to the target creature, and its controller controls that creature",
   "note": "Alice pays 1UU and taps the Licid; Bob's Hill Giant changes controllers while the Licid is no longer a creature. Bob keeps his Grizzly Bears.",
   "timeline": [
     {

@@ -75,8 +75,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.7 / 514.1: Cunning's creature gets +3/+3; attacking arms a sacrifice at the next cleanup step",
-  "note": "The Aura survives through combat and the turn's end step and is gone by Bob's turn; the Bears keeps no bonus.",
+  "description": "CR 603.7 / 514.3: Cunning's creature gets +3/+3; attacking arms a sacrifice at the next cleanup step",
+  "note": "The Aura survives through combat and the end step (nothing is on the stack there) and is gone by Bob's turn; the Bears keeps no bonus.",
   "timeline": [
     {
       "check": {
@@ -122,6 +122,30 @@
       },
       "player": "alice",
       "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Cunning",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
       "turn": 1
     },
     {
