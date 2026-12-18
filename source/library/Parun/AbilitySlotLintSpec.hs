@@ -2155,7 +2155,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                             PayGate.perEach = Just quantity,
                             PayGate.x = Nothing,
                             PayGate.offeredAt = Nothing,
-                            PayGate.marks = Nothing
+                            PayGate.marks = Map.empty
                           }
                     )
                     (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal 1) Nothing Nothing)))

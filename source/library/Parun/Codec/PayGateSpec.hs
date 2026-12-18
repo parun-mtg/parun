@@ -4,6 +4,7 @@ module Parun.Codec.PayGateSpec where
 
 import qualified Data.Either as Either
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PayGate as PayGate
@@ -43,7 +44,7 @@ manaLeak =
       PayGate.perEach = Nothing,
       PayGate.x = Nothing,
       PayGate.offeredAt = Nothing,
-      PayGate.marks = Nothing
+      PayGate.marks = Map.empty
     }
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -120,13 +121,19 @@ spec s = Spec.describe s "Parun.Codec.PayGate" $ do
       PayGate.codec
       manaLeak {PayGate.branch = PayBranch.IfPaid, PayGate.offeredAt = Just (ClauseIndex.MkClauseIndex 0)}
       " {\"payer\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"spell\"}},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"branch\":\"IfPaid\",\"offeredAt\":0} "
-  -- CR 702.30a's mint: the act the source performs when the offer is paid.
-  Spec.it s "MkPayGate, an offer whose payment the source performs an act by" $
+  -- CR 702.24a's mint: the act the source performs on each outcome.
+  Spec.it s "MkPayGate, an offer whose outcomes the source performs acts by" $
     Common.assertCodec
       s
       PayGate.codec
-      manaLeak {PayGate.marks = Just PermanentAction.PayEcho}
-      " {\"payer\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"spell\"}},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"branch\":\"IfNotPaid\",\"marks\":\"PayEcho\"} "
+      manaLeak {PayGate.marks = Map.fromList [(PayBranch.IfPaid, PermanentAction.PayCumulativeUpkeep), (PayBranch.IfNotPaid, PermanentAction.DeclineCumulativeUpkeep)]}
+      " {\"payer\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"spell\"}},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"branch\":\"IfNotPaid\",\"marks\":[{\"key\":\"IfPaid\",\"value\":\"PayCumulativeUpkeep\"},{\"key\":\"IfNotPaid\",\"value\":\"DeclineCumulativeUpkeep\"}]} "
+  -- Unprinted: an act on the outcome where nobody paid.
+  Spec.it s "an act marked on IfNonePaid is a decode error" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode PayGate.codec (Codec.encode PayGate.codec manaLeak {PayGate.marks = Map.singleton PayBranch.IfNonePaid PermanentAction.PayEcho})))
+      "expected a decode failure"
   -- CR 805.2: one offer to a team, My Forces Are Innumerable's.
   Spec.it s "MkPayGate, one payment by the players named together" $
     Common.assertCodec

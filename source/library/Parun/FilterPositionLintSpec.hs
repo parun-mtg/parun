@@ -3397,7 +3397,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Lavalanche", 1), -- its damage's object, Bonfire of the Damned's sentence
         ("Searing Blaze", 1), -- its second target slot, Huntmaster of the Fells's shape
         ("Weight of Spires", 1), -- its damage amount's Count filter, relative to the target's controller
-        ("Goblin Welder", 1) -- its graveyard card's target slot, Bioshift's shape over a card's owner (CR 108.4a)
+        ("Goblin Welder", 1), -- its graveyard card's target slot, Bioshift's shape over a card's owner (CR 108.4a)
+        ("Heart of Bogardan", 1) -- its trigger's damage object, Chandra's Fury's sentence
       ]
     -- The REJECTING direction, hand-built for the reason every sibling lint's is:
     -- a card that offends must not be loadable, so no file can carry one. Buried
@@ -4466,7 +4467,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                                   PayGate.perEach = Nothing,
                                   PayGate.x = Nothing,
                                   PayGate.offeredAt = Nothing,
-                                  PayGate.marks = Nothing
+                                  PayGate.marks = Map.empty
                                 }
                           )
                           (Seq.singleton (Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot slot, SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}))
@@ -4674,7 +4675,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
               PayGate.perEach = Just (Quantity.Type.ObjectCounters kind),
               PayGate.x = Nothing,
               PayGate.offeredAt = Nothing,
-              PayGate.marks = Nothing
+              PayGate.marks = Map.empty
             }
         -- The PAIR, not just the Filter: PR #2739's reader's test says a keyword's
         -- own Filter carries KeywordFramed out through every quoting position, and

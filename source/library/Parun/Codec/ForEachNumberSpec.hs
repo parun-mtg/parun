@@ -3,6 +3,7 @@
 module Parun.Codec.ForEachNumberSpec where
 
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -65,7 +66,7 @@ spec s = Spec.describe s "Parun.Codec.ForEachNumber" $ do
                     PayGate.perEach = Nothing,
                     PayGate.x = Nothing,
                     PayGate.offeredAt = Nothing,
-                    PayGate.marks = Nothing
+                    PayGate.marks = Map.empty
                   }
           }
       )

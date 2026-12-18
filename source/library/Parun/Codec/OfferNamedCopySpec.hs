@@ -3,6 +3,7 @@
 module Parun.Codec.OfferNamedCopySpec where
 
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CastOffer as CastOffer
@@ -41,7 +42,7 @@ payThree =
       PayGate.perEach = Nothing,
       PayGate.x = Nothing,
       PayGate.offeredAt = Nothing,
-      PayGate.marks = Nothing
+      PayGate.marks = Map.empty
     }
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()

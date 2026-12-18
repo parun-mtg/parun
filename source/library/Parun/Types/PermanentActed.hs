@@ -14,7 +14,8 @@ import qualified Parun.Types.PermanentAction as PermanentAction
 -- which the `spent` parameter carries: CR 702.24a's cumulative upkeep payment
 -- on the event (Balduvian Fallen's "spent this way"), nothing elsewhere -- and
 -- who paid for the act, which the `payer` parameter carries: every player who
--- paid on the event, a Parun.Types.PlayerRelation the payer must hold on the
+-- paid on the event (every player who did not, for CR 702.24a's declined
+-- cumulative upkeep), a Parun.Types.PlayerRelation the payer must hold on the
 -- trigger (Hibernation's End's "whenever you pay"; none asks nothing), nothing
 -- on the effect.
 data PermanentActed revealed spent payer permanent = MkPermanentActed

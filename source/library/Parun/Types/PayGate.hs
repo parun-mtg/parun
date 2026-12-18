@@ -2,6 +2,7 @@
 
 module Parun.Types.PayGate where
 
+import qualified Data.Map.Strict as Map
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CostBasis as CostBasis
 import qualified Parun.Types.CostChoice as CostChoice
@@ -178,13 +179,16 @@ data PayGate = MkPayGate
     -- never reached its own gate, because its CR 701.46a "if" or its CR 603.5
     -- "may" said no.
     offeredAt :: Maybe ClauseIndex.ClauseIndex,
-    -- | The act CR 113.7a's source performs when anybody pays this offer,
-    -- recorded as Parun.Types.GameEvent's PermanentActed with the mana every
-    -- payer spent and every player who paid -- CR 702.30a's echo cost being
-    -- paid, which Shah of Naar Isle watches, and CR 702.24a's cumulative upkeep,
-    -- which Balduvian Fallen counts and Hibernation's End's "you pay" asks the
-    -- payer of. Nothing is the case every printed gate writes. Recorded once, by the clause that makes the
-    -- offer, and not read on a loop's per-member offer (Parun.Types.ForEach).
-    marks :: Maybe PermanentAction.PermanentAction
+    -- | The act CR 113.7a's source performs on each outcome of this offer,
+    -- recorded as Parun.Types.GameEvent's PermanentActed with the players that
+    -- outcome selects (Parun.Types.PayBranch): IfPaid once anybody pays, with
+    -- the mana every payer spent -- CR 702.30a's echo cost being paid, which
+    -- Shah of Naar Isle watches, and CR 702.24a's cumulative upkeep, which
+    -- Balduvian Fallen counts and Hibernation's End's "you pay" asks the payer
+    -- of; IfNotPaid for the players who did not pay, Heart of Bogardan's "when
+    -- a player doesn't pay". Empty is the case every printed gate writes.
+    -- Recorded once, by the clause that makes the offer, and not read on a
+    -- loop's per-member offer (Parun.Types.ForEach).
+    marks :: Map.Map PayBranch.PayBranch PermanentAction.PermanentAction
   }
   deriving (Eq, Ord, Show)
