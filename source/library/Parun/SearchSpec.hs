@@ -292,6 +292,18 @@ spec s registry =
             _ -> Nothing
           Spec.assertEqWith s "the declarer and the creatures asked again" (declaresAgain (State.runStateT Engine.resumeTurnBasedAction gs)) (Just (Right offered))
 
+        Spec.it s "CR 805.10b / 805.10d a searched declaration answers the part its declarer decides, not a part handed to another player" $ do
+          let (mine, handed, attacker) = (ObjectId.MkObjectId 1, ObjectId.MkObjectId 2, ObjectId.MkObjectId 3)
+              blocked = Map.singleton mine (Set.singleton attacker)
+              fits :: Search.Pick -> Prompt.Prompt r -> Bool
+              fits (Search.MkPick pick) prompt = case pick prompt of
+                Search.Fits _ -> True
+                _ -> False
+          Spec.assertBool s (not (fits (Search.blocking S.dave blocked) (Prompt.DeclareBlockers (Decider.MkDecider S.bob) S.dave [(handed, [attacker])] [attacker]))) "the part bob decides waits"
+          Spec.assertBool s (fits (Search.blocking S.dave blocked) (Prompt.DeclareBlockers (Decider.MkDecider S.dave) S.dave [(mine, [attacker])] [attacker])) "dave's own part fits"
+          Spec.assertBool s (not (fits (Search.attacking S.dave [mine]) (Prompt.DeclareAttackers (Decider.MkDecider S.bob) S.dave [handed]))) "the attack part bob decides waits"
+          Spec.assertBool s (fits (Search.attacking S.dave [mine]) (Prompt.DeclareAttackers (Decider.MkDecider S.dave) S.dave [mine])) "dave's own attack part fits"
+
         Spec.it s "the search bot attacks an opponent at 1 life who has nothing untapped" $ do
           (_, asked) <- openAttack s registry
           declared <- traverse (searched s asked) [1 .. 4]
