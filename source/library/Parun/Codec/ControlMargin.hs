@@ -14,7 +14,8 @@ codec =
     tagOf
     [ Arm.payload "AtLeast" Common.natural ControlMargin.AtLeast (\x -> case x of ControlMargin.AtLeast y -> Just y; _ -> Nothing),
       Arm.payload "MoreThanYou" Common.natural ControlMargin.MoreThanYou (\x -> case x of ControlMargin.MoreThanYou y -> Just y; _ -> Nothing),
-      Arm.payload "MoreThanEachOther" Common.natural ControlMargin.MoreThanEachOther (\x -> case x of ControlMargin.MoreThanEachOther y -> Just y; _ -> Nothing)
+      Arm.payload "MoreThanEachOther" Common.natural ControlMargin.MoreThanEachOther (\x -> case x of ControlMargin.MoreThanEachOther y -> Just y; _ -> Nothing),
+      Arm.payload "FewerThanYou" Common.natural ControlMargin.FewerThanYou (\x -> case x of ControlMargin.FewerThanYou y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: ControlMargin.ControlMargin -> String
@@ -22,3 +23,4 @@ tagOf x = case x of
   ControlMargin.AtLeast {} -> "AtLeast"
   ControlMargin.MoreThanYou {} -> "MoreThanYou"
   ControlMargin.MoreThanEachOther {} -> "MoreThanEachOther"
+  ControlMargin.FewerThanYou {} -> "FewerThanYou"

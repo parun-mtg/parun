@@ -1,0 +1,22 @@
+{
+  "description": "CR 602.2b / 400.1: Keeper of the Dead targets only an opponent with at least two fewer creature cards in their graveyard than alice as she activates it, then destroys a nonblack creature that player controls",
+  "note": "Three seats: alice's graveyard holds three creature cards; carol's two (one fewer, refused); bob's one creature card and three lands, four cards in all, so only a creature-card count admits him. bob's Bog Imp is black and carol's Gray Ogre is not his: both are refused beside him.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Keeper of the Dead", "label": "keeper", "ready": true}, {"card": "Swamp", "label": "s1"}], "graveyard": [{"card": "Hill Giant"}, {"card": "Hill Giant"}, {"card": "Hill Giant"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "battlefield": [{"card": "Grizzly Bears", "label": "bears"}, {"card": "Bog Imp", "label": "imp"}], "graveyard": [{"card": "Hill Giant"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "carol", "battlefield": [{"card": "Gray Ogre", "label": "ogre"}], "graveyard": [{"card": "Hill Giant"}, {"card": "Hill Giant"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Activate": {"object": "$keeper", "targetsBySlot": {"player": ["$carol"], "creature": ["$ogre"]}, "mana": ["$s1"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Activate": {"object": "$keeper", "targetsBySlot": {"player": ["$bob"], "creature": ["$ogre"]}, "mana": ["$s1"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Activate": {"object": "$keeper", "targetsBySlot": {"player": ["$bob"], "creature": ["$imp"]}, "mana": ["$s1"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$keeper", "targetsBySlot": {"player": ["$bob"], "creature": ["$bears"]}, "mana": ["$s1"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Graveyard", "card": "Grizzly Bears", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Battlefield", "card": "Bog Imp", "count": 1}}}
+  ]
+}

@@ -5261,8 +5261,11 @@ filterReads f = case f of
   -- permanent's controller plus whatever its nest reads of each.
   Filter.Type.Controls _ g -> Set.insert Controller (filterReads g)
   -- Reads a ZONE's size, which is no object's characteristic (CR 109.3) and no
-  -- Modification writes; every zone change happens between projections.
-  Filter.Type.CardsInZoneAtLeast _ _ -> Set.empty
+  -- Modification writes; every zone change happens between projections. Plus
+  -- whatever the nest reads of each card, over-declared for Controls' reason.
+  Filter.Type.CardsInZone _ _ g -> filterReads g
+  -- A life total, which no Modification writes (CR 119.1).
+  Filter.Type.HasLife _ -> Set.empty
   -- Over-declared for Controls' reason: each bound object's holder plus whatever
   -- the nest reads of it.
   Filter.Type.HoldsBoundAtLeast holder _ _ _ g -> holderReads holder <> filterReads g
@@ -5654,7 +5657,9 @@ filterReadsPeers f = case f of
   Filter.Type.IsPlayer _ -> False
   Filter.Type.IsPlayerInRole _ -> False
   Filter.Type.IsControllerOfBound _ -> False
-  Filter.Type.CardsInZoneAtLeast _ _ -> False
+  -- DESCENT for Controls' reason.
+  Filter.Type.CardsInZone _ _ g -> filterReadsPeers g
+  Filter.Type.HasLife _ -> False
   -- DESCENT for Controls' reason.
   Filter.Type.HoldsBoundAtLeast _ _ _ _ g -> filterReadsPeers g
   Filter.Type.IsAttacking _ -> False

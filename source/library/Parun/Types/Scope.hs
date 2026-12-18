@@ -47,9 +47,9 @@ data Scope keyword
     -- 120.1, 119.3).
     -- Filter.Controls (Oreskos Explorer's "players who control more
     -- lands than you"), Filter.IsControllerOfBound (Spikeshell Harrier's "each
-    -- other player"), Filter.CardsInZoneAtLeast (The Master of
-    -- Lake-town's "each graveyard with seven or more cards in it") and
-    -- Filter.HoldsBoundAtLeast (Garruk, Veiled Butcher's "each opponent who
+    -- other player"), Filter.CardsInZone (The Master of
+    -- Lake-town's "each graveyard with seven or more cards in it"),
+    -- Filter.HasLife and Filter.HoldsBoundAtLeast (Garruk, Veiled Butcher's "each opponent who
     -- didn't discard two nonland cards this way") are instead
     -- BAKED against the board at Parun.Engine.Count.bakePerspective, each asking
     -- something no view of a player could carry.

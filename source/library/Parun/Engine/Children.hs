@@ -698,7 +698,8 @@ filterChildren children predicate = case predicate of
   -- through Parun.Engine.Filter.soleInSlot.
   Filter.IsControllerOfBound name -> fmap Filter.IsControllerOfBound (slot children SlotArity.One name)
   Filter.Controls margin f -> fmap (Filter.Controls margin) (nest children f)
-  Filter.CardsInZoneAtLeast _ _ -> pure predicate
+  Filter.CardsInZone zone margin f -> fmap (Filter.CardsInZone zone margin) (nest children f)
+  Filter.HasLife _ -> pure predicate
   Filter.HoldsBoundAtLeast holder reading n name f -> liftA2 (Filter.HoldsBoundAtLeast holder reading n) (slot children SlotArity.Many name) (nest children f)
   Filter.TappedForManaThisTurn f -> fmap Filter.TappedForManaThisTurn (nest children f)
   Filter.IsAttacking _ -> pure predicate

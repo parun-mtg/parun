@@ -697,6 +697,7 @@ target context s = case Map.lookup s (slots context) of
       Maybe.isNothing (TargetSlot.perPlayer slot),
       Maybe.isNothing (TargetSlot.amount slot),
       Maybe.isNothing (TargetSlot.total slot),
+      Maybe.isNothing (TargetSlot.asCast slot),
       Maybe.isNothing (TargetSlot.divided slot) -> do
         (one, many) <- heads context slot
         (text, n) <- counted (TargetSlot.count slot) one many
@@ -717,6 +718,7 @@ among context s = case Map.lookup s (slots context) of
       Maybe.isNothing (TargetSlot.together slot),
       Maybe.isNothing (TargetSlot.amount slot),
       Maybe.isNothing (TargetSlot.total slot),
+      Maybe.isNothing (TargetSlot.asCast slot),
       TargetSlot.selection slot == CardSelection.ByChoice,
       Just total <- TargetSlot.divided slot -> do
         (_, many) <- heads context slot

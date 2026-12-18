@@ -1758,7 +1758,8 @@ ruleAbilitiesCounts = Const.getConst . Children.ruleAbilitiesChildren ruleCounts
 -- what the carrier binds on its own, is exactly what that mode DECLARES. So a
 -- read nothing binds is rejected (an effect naming CR 400.7e's `became` under a
 -- condition that never binds it would silently no-op), and so is a declared
--- target slot no effect reads (a card announcing a target it ignores).
+-- target slot no effect reads (a card announcing a target it ignores), unless
+-- an asCast restriction gates its announcement (modeOffends below).
 --
 -- `abilityBound` is the only part that differs between the carriers: the slots
 -- that carrier binds whichever mode is chosen. It is subtracted from the READ
@@ -1827,9 +1828,15 @@ modalSlotsOffend armed abilityBound modal =
       -- they read is read, and they may read no other.
       sharedReads = unboundReads (Modal.sharedMode modal)
       declared = foldMap (Map.keysSet . Mode.targetSlots) (Modal.modes modal)
+      -- A slot carrying an asCast restriction is read by its own announcement
+      -- (CR 601.2c / 602.2b), so no effect need read it: Keeper of the Beasts'
+      -- "choose target opponent who controls more creatures than you" exists
+      -- only to gate the activation.
       modeOffends mode =
         let own = Map.keysSet (Mode.targetSlots mode)
-         in Set.union (unboundReads mode) (Set.intersection sharedReads own) /= own
+            gated = Map.keysSet (Map.filter (Maybe.isJust . TargetSlot.asCast) (Mode.targetSlots mode))
+            read_ = Set.union (unboundReads mode) (Set.intersection sharedReads own)
+         in not (Set.isSubsetOf read_ own) || not (Set.isSubsetOf (Set.difference own gated) read_)
    in any modeOffends (Modal.modes modal) || not (Set.isSubsetOf sharedReads declared)
 
 -- The slots a delayed ability this mode arms reads of the objects the arming

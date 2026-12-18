@@ -138,9 +138,10 @@ data TargetSlot = MkTargetSlot
     -- whole answer (Parun.Engine.Target.totalRefused) -- Fire Lord Sozin's
     -- "with total mana value X or less". Nothing caps no total.
     total :: Maybe TotalCap.TotalCap,
-    -- | CR 601.2c: what a target must also be when first chosen as the spell is
-    -- cast (Parun.Engine.Target.announcedSlots), never read on resolution, on a
-    -- changed target or by an attachment (Enthralling Hold's ruling).
+    -- | CR 601.2c / 602.2b: what a target must also be when first chosen as the
+    -- spell is cast or the ability activated (Parun.Engine.Target.announcedSlots),
+    -- never read on resolution, on a changed target or by an attachment
+    -- (Enthralling Hold's ruling; Keeper of the Flame's).
     asCast :: Maybe (Filter.Filter Keyword.Keyword),
     -- | CR 601.2c: whether the chooser names this slot's targets or randomness
     -- does among the legal ones (Furnace Layer's "select target player at

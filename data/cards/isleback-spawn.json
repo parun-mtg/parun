@@ -53,9 +53,12 @@
                   "filter": {
                     "type": "Not",
                     "value": {
-                      "type": "CardsInZoneAtLeast",
+                      "type": "CardsInZone",
                       "value": {
-                        "atLeast": 21,
+                        "margin": {
+                          "type": "AtLeast",
+                          "value": 21
+                        },
                         "zone": "Library"
                       }
                     }

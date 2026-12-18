@@ -16,5 +16,7 @@ spec s = Spec.describe s "Parun.Codec.ControlMargin" $ do
     Common.assertCodec s ControlMargin.codec (ControlMargin.MoreThanYou 2) " {\"type\":\"MoreThanYou\",\"value\":2} "
   Spec.it s "MoreThanEachOther" $
     Common.assertCodec s ControlMargin.codec (ControlMargin.MoreThanEachOther 1) " {\"type\":\"MoreThanEachOther\",\"value\":1} "
+  Spec.it s "FewerThanYou" $
+    Common.assertCodec s ControlMargin.codec (ControlMargin.FewerThanYou 2) " {\"type\":\"FewerThanYou\",\"value\":2} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s ControlMargin.codec

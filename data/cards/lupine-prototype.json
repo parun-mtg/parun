@@ -24,9 +24,12 @@
                     "filter": {
                       "type": "Not",
                       "value": {
-                        "type": "CardsInZoneAtLeast",
+                        "type": "CardsInZone",
                         "value": {
-                          "atLeast": 1,
+                          "margin": {
+                            "type": "AtLeast",
+                            "value": 1
+                          },
                           "zone": "Hand"
                         }
                       }
@@ -70,9 +73,12 @@
                     "filter": {
                       "type": "Not",
                       "value": {
-                        "type": "CardsInZoneAtLeast",
+                        "type": "CardsInZone",
                         "value": {
-                          "atLeast": 1,
+                          "margin": {
+                            "type": "AtLeast",
+                            "value": 1
+                          },
                           "zone": "Hand"
                         }
                       }

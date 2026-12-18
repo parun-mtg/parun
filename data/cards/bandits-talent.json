@@ -273,9 +273,12 @@
                                       "filter": {
                                         "type": "Not",
                                         "value": {
-                                          "type": "CardsInZoneAtLeast",
+                                          "type": "CardsInZone",
                                           "value": {
-                                            "atLeast": 2,
+                                            "margin": {
+                                              "type": "AtLeast",
+                                              "value": 2
+                                            },
                                             "zone": "Hand"
                                           }
                                         }

@@ -645,7 +645,8 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.IsPlayer {} -> False
   Filter.Type.IsPlayerInRole {} -> False
   Filter.Type.IsControllerOfBound {} -> False
-  Filter.Type.CardsInZoneAtLeast {} -> False
+  Filter.Type.CardsInZone {} -> False
+  Filter.Type.HasLife {} -> False
   Filter.Type.HoldsBoundAtLeast {} -> False
   Filter.Type.TappedForManaThisTurn {} -> False
   Filter.Type.IsAttacking {} -> False
@@ -3377,6 +3378,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Trial of Agony", 1), -- its second target slot, Sorrow's Path's shape
         ("Incriminate", 1), -- its second target slot, Trial of Agony's shape
         ("Barrin's Spite", 1), -- its second target slot, Incriminate's shape
+        ("Keeper of the Dead", 1), -- its second target slot, Barrin's Spite's shape
         ("Fear, Fire, Foes!", 1), -- its damage's object, relative to the target's controller
         ("Legions to Ashes", 1), -- its exile's object, relative to the target's controller
         ("The Fall of Kroog", 1), -- its land target slot, Cloak and Dagger, Entwined's shape

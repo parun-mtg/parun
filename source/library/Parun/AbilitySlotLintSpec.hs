@@ -2179,6 +2179,12 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (null abilities)) "the pool has activated abilities"
     Spec.assertBool s (any (readsAnySlot . snd) abilities) "and one of them reads a slot"
     Spec.assertEqWith s "no dangling activated-ability slot" (fmap fst (filter (offends . snd) abilities)) []
+    -- A slot gated by asCast is read by its own announcement (CR 602.2b); the
+    -- same slot stripped of it is a target the ability ignores.
+    let unGated modal = modal {Modal.modes = fmap (\mode -> mode {Mode.targetSlots = fmap (\slot -> slot {TargetSlot.asCast = Nothing}) (Mode.targetSlots mode)}) (Modal.modes modal)}
+        keepers = fmap (snd . snd) (filter ((== CardName.MkCardName (Text.pack "Keeper of the Mind")) . fst) abilities)
+    Spec.assertBool s (not (null keepers)) "Keeper of the Mind is in the pool"
+    Spec.assertBool s (all (\ability -> activatedAbilityOffendsGiven (const Set.empty) ability {ActivatedAbility.modal = unGated (ActivatedAbility.modal ability)}) keepers) "its slot stripped of asCast is an ignored target"
   -- Unprinted: see granterUnreachedOffends.
   Spec.it s "no granted ability names its granter in a target filter or a quoted ability" $ do
     Spec.assertEqWith s "no granter named where the bake cannot reach" (fmap (S.nameOf . Printing.card . fst) (filter (CardSpec.anySurveyedOrMinted granterUnreachedOffends . snd) pool)) []

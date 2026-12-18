@@ -392,6 +392,17 @@ admittedOnceGiven reader pools perspective unannounced bindings acquisition sour
         recipient <- Set.toAscList (basePoolGiven pools context (Binding.targetsOf bindings) pool gs)
         Just view <- [viewOf recipient]
         pure (recipient, view)
+      -- CR 109.5 / 115.1: a PLAYER candidate is judged through
+      -- Count.playerMatches, which bakes the board-shaped player atoms
+      -- (Controls, CardsInZone, HasLife, ...) against that candidate first --
+      -- Keeper of the Beasts' "target opponent who controls more creatures
+      -- than you". Every other candidate goes through the arms below.
+      isPlayerCandidate (recipient, _) = Maybe.isJust (Recipient.playerOf recipient)
+      (players, objects) = List.partition isPlayerCandidate offered
+      objectView oid = Just (Projection.viewOfObjectGiven pcs grants oid gs)
+      admitsPlayer f (recipient, _) = any (Count.playerMatches objectView context gs f) (Recipient.playerOf recipient)
+      -- Back to the offer's ascending order, which the partition broke.
+      inOfferOrder kept = let keep = Set.fromList (fmap fst kept) in filter (\(recipient, _) -> Set.member recipient keep) offered
    in fmap fst $ case narrowing of
         Nothing -> offered
         -- CR 601.2c / 608.2b: an OfEachOtherCandidate operand compares against
@@ -403,8 +414,8 @@ admittedOnceGiven reader pools perspective unannounced bindings acquisition sour
         Just f
           | Filter.comparesCandidates f ->
               let reach = perspective >>= \you -> Plane.rangePerspective source you gs
-               in Filter.amongCandidates context snd f (filter (\(recipient, _) -> all (\you -> inRangeGiven grants you recipient gs) reach) offered)
-          | otherwise -> Filter.amongCandidates context snd f offered
+               in inOfferOrder (filter (admitsPlayer f) players <> Filter.amongCandidates context snd f (filter (\(recipient, _) -> all (\you -> inRangeGiven grants you recipient gs) reach) objects))
+          | otherwise -> inOfferOrder (filter (admitsPlayer f) players <> Filter.amongCandidates context snd f objects)
 
 -- THE Filter.Context a target SLOT's own filter is matched against. Extracted
 -- from admittedGiven so that CR 608.2h's departed host (lastKnownAdmits below)

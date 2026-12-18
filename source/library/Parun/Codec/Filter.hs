@@ -137,10 +137,8 @@ codec keywordCodec =
       Arm.payload "IsPlayerInRole" TurnRole.codec Filter.IsPlayerInRole (\x -> case x of Filter.IsPlayerInRole y -> Just y; _ -> Nothing),
       Arm.payload "IsControllerOfBound" SlotName.codec Filter.IsControllerOfBound (\x -> case x of Filter.IsControllerOfBound y -> Just y; _ -> Nothing),
       Arm.payload "Controls" (controls keywordCodec) (uncurry Filter.Controls) (\x -> case x of Filter.Controls n y -> Just (n, y); _ -> Nothing),
-      -- Natural rather than Common.integer above, so a negative literal is
-      -- rejected at decode instead of decoding into a vacuously true filter: a
-      -- zone holds no negative number of cards.
-      Arm.payload "CardsInZoneAtLeast" cardsInZone (uncurry Filter.CardsInZoneAtLeast) (\x -> case x of Filter.CardsInZoneAtLeast z n -> Just (z, n); _ -> Nothing),
+      Arm.payload "CardsInZone" (cardsInZone keywordCodec) (\(z, m, f) -> Filter.CardsInZone z m f) (\x -> case x of Filter.CardsInZone z m f -> Just (z, m, f); _ -> Nothing),
+      Arm.payload "HasLife" ControlMargin.codec Filter.HasLife (\x -> case x of Filter.HasLife y -> Just y; _ -> Nothing),
       Arm.payload "HoldsBoundAtLeast" (holdsBound keywordCodec) (\(h, r, n, y, f) -> Filter.HoldsBoundAtLeast h r n y f) (\x -> case x of Filter.HoldsBoundAtLeast h r n y f -> Just (h, r, n, y, f); _ -> Nothing),
       Arm.payload "TappedForManaThisTurn" (codec keywordCodec) Filter.TappedForManaThisTurn (\x -> case x of Filter.TappedForManaThisTurn y -> Just y; _ -> Nothing),
       Arm.nullary "IsSource" Filter.IsSource,
@@ -309,13 +307,14 @@ holdsBound keywordCodec =
       <*> Fields.required "slot" SlotName.codec (\(_, _, _, y, _) -> y)
       <*> Fields.required "filter" (codec keywordCodec) (\(_, _, _, _, f) -> f)
 
--- | The zone, and how many cards at least.
-cardsInZone :: Codec.Codec (ZoneType.Zone, Natural.Natural)
-cardsInZone =
+-- | The zone, the margin, and the filter its cards match; every card when unsaid.
+cardsInZone :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (ZoneType.Zone, ControlMargin.ControlMargin, Filter.Filter keyword)
+cardsInZone keywordCodec =
   Fields.object $
-    (,)
-      <$> Fields.required "zone" Zone.codec fst
-      <*> Fields.required "atLeast" Common.natural snd
+    (,,)
+      <$> Fields.required "zone" Zone.codec (\(z, _, _) -> z)
+      <*> Fields.required "margin" ControlMargin.codec (\(_, m, _) -> m)
+      <*> Fields.defaulted "filter" (Filter.And []) (codec keywordCodec) (\(_, _, f) -> f)
 
 -- | The counters' kind, and how their count compares; at least one when unsaid.
 hasCounters :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (Comparison.Comparison, Operand.Operand, CounterKind.CounterKind keyword)
@@ -420,7 +419,8 @@ tagOf x = case x of
   Filter.IsPlayerInRole {} -> "IsPlayerInRole"
   Filter.IsControllerOfBound {} -> "IsControllerOfBound"
   Filter.Controls {} -> "Controls"
-  Filter.CardsInZoneAtLeast {} -> "CardsInZoneAtLeast"
+  Filter.CardsInZone {} -> "CardsInZone"
+  Filter.HasLife {} -> "HasLife"
   Filter.HoldsBoundAtLeast {} -> "HoldsBoundAtLeast"
   Filter.TappedForManaThisTurn {} -> "TappedForManaThisTurn"
   Filter.IsSource {} -> "IsSource"

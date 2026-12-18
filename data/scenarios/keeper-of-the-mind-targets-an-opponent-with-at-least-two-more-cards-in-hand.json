@@ -1,0 +1,20 @@
+{
+  "description": "CR 602.2b / 400.1: Keeper of the Mind targets only an opponent with at least two more cards in hand than alice as she activates it, then draws her a card",
+  "note": "Four seats, so two opponents qualify and the target is asked: alice holds one card, carol two (one more, refused), bob three (two more), dave four. alice draws her library's Plains.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Keeper of the Mind", "label": "keeper", "ready": true}, {"card": "Island", "label": "i1"}], "hand": [{"card": "Island"}], "library": [{"card": "Plains"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "hand": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "dave", "hand": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "carol", "hand": [{"card": "Island"}, {"card": "Island"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Activate": {"object": "$keeper", "targets": ["$carol"], "mana": ["$i1"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$keeper", "targets": ["$bob"], "mana": ["$i1"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Hand", "card": "Plains", "count": 1}}}
+  ]
+}

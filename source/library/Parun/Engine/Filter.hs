@@ -1105,7 +1105,7 @@ spentTagColors spent =
 -- a player is not an object (CR 109.1) and has none of those. The player's own
 -- identity is the only thing THIS VIEW can answer, which is exactly what
 -- IsPlayer asks. The other player-shaped atoms are answered elsewhere on
--- purpose: Controls, IsControllerOfBound, CardsInZoneAtLeast,
+-- purpose: Controls, IsControllerOfBound, CardsInZone, HasLife,
 -- HoldsBoundAtLeast and TappedForManaThisTurn each ask about the board, a zone
 -- or the turn's log, which a function taking nothing but a PlayerId cannot see,
 -- so Parun.Engine.Count.bakePerspective bakes them against the game state
@@ -3368,21 +3368,25 @@ matches context view predicate = case predicate of
   -- for Controls' reason below: Parun.Engine.Count.bakePerspective
   -- answers it against the board, and this module holds none. An atom that
   -- survives to here is one in a position nothing bakes -- any filter but a
-  -- Scope.OverPlayers count's.
+  -- Scope.OverPlayers count's, a target slot's player candidate's, or another
+  -- Count.playerMatches caller's.
   Filter.IsControllerOfBound _ -> False
   -- CR 110.2's board comparison, and False WHEREVER IT IS REACHED:
   -- Parun.Engine.Count.bakePerspective replaces the
   -- atom with a trivially true or trivially false predicate before the candidate
   -- is matched, because answering it means counting permanents and this module
   -- holds no game state. An atom that survives to here is one in a position
-  -- nothing bakes -- any filter but a Scope.OverPlayers count's.
+  -- nothing bakes -- any filter but a Count.playerMatches caller's.
   Filter.Controls _ _ -> False
   -- CR 400.1's per-player graveyard, and False WHEREVER IT IS REACHED, for the
   -- two atoms above's reason plus one of its own: this module holds no game
   -- state to size a zone with, and CR 109.3 counts no zone among an OBJECT's
   -- characteristics, so a candidate that is not a player has nothing to answer
   -- with either. Parun.Engine.Count.bakePerspective answers it for a player.
-  Filter.CardsInZoneAtLeast _ _ -> False
+  Filter.CardsInZone {} -> False
+  -- CR 119.1: False wherever it is reached, likewise: no View carries a life
+  -- total, and bakePerspective answers it for a player.
+  Filter.HasLife _ -> False
   -- False wherever it is reached, for the atom above's reason: this module holds
   -- no game state to ask CR 400.7j's question of the slot's objects with.
   Filter.HoldsBoundAtLeast {} -> False
@@ -4279,9 +4283,10 @@ manaValueThresholds predicate = case predicate of
   Filter.IsPlayer _ -> []
   Filter.IsPlayerInRole _ -> []
   Filter.IsControllerOfBound _ -> []
-  -- No threshold: the literal bounds a COUNT OF CARDS in a zone, not a mana
-  -- value, so CR 601.3a's sample has nothing to learn from it.
-  Filter.CardsInZoneAtLeast _ _ -> []
+  -- The margin bounds a COUNT OF CARDS in a zone, not a mana value; only the
+  -- nest can hold a threshold, Controls' descent.
+  Filter.CardsInZone _ _ f -> manaValueThresholds f
+  Filter.HasLife _ -> []
   Filter.HoldsBoundAtLeast _ _ _ _ f -> manaValueThresholds f
   Filter.TappedForManaThisTurn f -> manaValueThresholds f
   Filter.IsAttacking _ -> []
@@ -4486,7 +4491,8 @@ statesAQuality predicate = case predicate of
   Filter.IsPlayer _ -> True
   Filter.IsPlayerInRole _ -> True
   Filter.IsControllerOfBound _ -> True
-  Filter.CardsInZoneAtLeast _ _ -> True
+  Filter.CardsInZone {} -> True
+  Filter.HasLife _ -> True
   Filter.HoldsBoundAtLeast {} -> True
   Filter.TappedForManaThisTurn _ -> True
   Filter.IsAttacking _ -> True
@@ -4689,7 +4695,8 @@ readsSourceValues predicate = case predicate of
   Filter.IsPlayer _ -> False
   Filter.IsPlayerInRole _ -> False
   Filter.IsControllerOfBound _ -> False
-  Filter.CardsInZoneAtLeast _ _ -> False
+  Filter.CardsInZone _ _ f -> readsSourceValues f
+  Filter.HasLife _ -> False
   Filter.HoldsBoundAtLeast _ _ _ _ f -> readsSourceValues f
   Filter.TappedForManaThisTurn f -> readsSourceValues f
   Filter.IsAttacking _ -> False
@@ -4838,7 +4845,8 @@ talliesWhatHappened predicate = case predicate of
   Filter.IsPlayer {} -> False
   Filter.IsPlayerInRole {} -> False
   Filter.IsControllerOfBound {} -> False
-  Filter.CardsInZoneAtLeast {} -> False
+  Filter.CardsInZone {} -> False
+  Filter.HasLife {} -> False
   Filter.HoldsBoundAtLeast {} -> False
   Filter.TappedForManaThisTurn {} -> False
   Filter.IsAttacking {} -> False
