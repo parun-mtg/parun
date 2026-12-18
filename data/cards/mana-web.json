@@ -58,10 +58,11 @@
                                   "value": "Land"
                                 },
                                 {
-                                  "type": "HeldByBound",
+                                  "type": "ControllerRelatesToBound",
                                   "value": {
-                                    "holder": "Controller",
-                                    "slot": "thatPlayer"
+                                    "hop": "Itself",
+                                    "relation": "You",
+                                    "slot": "thatManaSource"
                                   }
                                 },
                                 {
