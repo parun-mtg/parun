@@ -8248,7 +8248,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (cardCastLimitCountedOutOfTurn (doctorFeat Duration.UntilEndOfTurn (CastsCounted.Since EventGroup.first))) "a limit card data bakes itself is rejected"
     Spec.assertBool s (cardCastLimitCountedOutOfTurn (doctorFeat Duration.Indefinite CastsCounted.FromNow)) "a limit counted from now past this turn is rejected"
   -- Unprinted: a combat declaration handed to the defending player
-  -- (Parun.Engine.Combat.declarationChooser).
+  -- (Parun.Engine.Combat.rowChooser).
   Spec.it s "CR 509.1a no card hands a combat declaration to the defending player" $ do
     Spec.assertEqWith s "no declaration handed to the defending player" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardHandsDeclarationToDefender . snd) pool)) []
   -- And the rejecting direction, against Invasion Plans misauthored on purpose.

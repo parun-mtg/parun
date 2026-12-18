@@ -2935,11 +2935,11 @@ couldAttack pid gs =
 -- No creature in a legal declaration means no prompt: declining is then the
 -- only legal answer (couldAttack).
 --
--- `asked` is who chooses, settled by declarationChooser at the first attempt and
+-- `asked` is who chooses which part, settled by declarationParts at the first attempt and
 -- carried through the retries so a rewind does not ask it again. `forced` is the
 -- degradation below standing in for a declaration: forcedAttackDeclaration's,
 -- unprompted.
-attemptAttackDeclaration :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> Bool -> Set.Set (Map.Map ObjectId.ObjectId AttackTarget.AttackTarget) -> Game.Type.Game ()
+attemptAttackDeclaration :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> Maybe [(PlayerId.PlayerId, [PlayerId.PlayerId])] -> Bool -> Set.Set (Map.Map ObjectId.ObjectId AttackTarget.AttackTarget) -> Game.Type.Game ()
 attemptAttackDeclaration perform pid asked forced rejected = do
   gs <- State.get
   -- CR 805.10b: the active team has one combined attack, so the candidates are
@@ -2973,16 +2973,26 @@ attemptAttackDeclaration perform pid asked forced rejected = do
     -- (Master Warcraft); CR 508.1b's announcements below stay `pid`'s, the
     -- 2008-04-01 ruling's "the active player chooses who or what it's going to
     -- attack".
-    chooser <- maybe (declarationChooser CombatDeclaration.Attackers pid) pure asked
+    parts <- maybe (declarationParts CombatDeclaration.Attackers Map.empty pid (fmap attackerOf offerable)) pure asked
+    let choosers = fmap fst parts
     announced <-
       if forced
         then pure (forcedAttackDeclaration bound candidates)
         else do
           now <- State.get
-          chosen <- Game.choose (Prompt.DeclareAttackers (Decide.deciderFor chooser now) pid offerable)
+          -- CR 805.10b's one combined attack, each chooser offered and kept to
+          -- their own part's creatures.
+          chosen <-
+            concat
+              <$> Monad.forM
+                parts
+                ( \(chooser, members) ->
+                    let own = filter (\oid -> List.elem (attackerOf oid) members) offerable
+                     in filter (\oid -> List.elem oid own) <$> Game.choose (Prompt.DeclareAttackers (Decide.deciderFor chooser now) pid own)
+                )
           -- CR 734.1: why the last declaration was reversed is news only
           -- until the next is made.
-          Game.clearUndoing chooser
+          Monad.forM_ choosers Game.clearUndoing
           -- Filtered, not trusted: an interpreter cannot attack with a creature
           -- that is not legally an attacker.
           let isCandidate oid = List.elem oid offerable
@@ -3042,7 +3052,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
     -- is the proof.
     -- The chooser asked again is told why (Bookkeeping.undone).
     if not allowed && again
-      then Game.noteUndoing chooser (Undoing.IllegalDeclaration (LeftOut.MkLeftOut {LeftOut.declaration = CombatDeclaration.Attackers, LeftOut.creatures = attackersLeftHome declarable bound proposal})) >> attemptAttackDeclaration perform pid (Just chooser) False (Set.insert proposal rejected)
+      then Monad.forM_ choosers (\chooser -> Game.noteUndoing chooser (Undoing.IllegalDeclaration (LeftOut.MkLeftOut {LeftOut.declaration = CombatDeclaration.Attackers, LeftOut.creatures = attackersLeftHome declarable bound proposal}))) >> attemptAttackDeclaration perform pid (Just parts) False (Set.insert proposal rejected)
       else do
         -- A declaration already rewound once and offered again degrades to
         -- forcedAttackDeclaration. The whole answer is replaced rather than
@@ -3277,7 +3287,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
         -- creatures are chosen, and CR 508.1d's excuse from paying is exercised
         -- one step earlier, by NOT DECLARING the creature. A payer who did not
         -- choose is asked (payTolls).
-        paid <- payTolls perform (handedTo chooser pid) before (exerted <> enlisted) owed
+        paid <- payTolls perform (partChooser parts pid) before (exerted <> enlisted) owed
         if not paid
           then do
             -- CR 508.1's preamble: the declaration is illegal and CR 734.1
@@ -3300,8 +3310,8 @@ attemptAttackDeclaration perform pid asked forced rejected = do
             --
             -- The chooser asked again is told why (Bookkeeping.undone).
             Monad.unless forced $ do
-              Monad.when again (Game.noteUndoing chooser Undoing.UnpaidCost)
-              attemptAttackDeclaration perform pid (Just chooser) (not again) (if again then Set.insert proposal rejected else rejected)
+              Monad.when again (Monad.forM_ choosers (\chooser -> Game.noteUndoing chooser Undoing.UnpaidCost))
+              attemptAttackDeclaration perform pid (Just parts) (not again) (if again then Set.insert proposal rejected else rejected)
           else
             -- CR 508.1k: each chosen creature STILL CONTROLLED by its attacking
             -- player becomes an attacking creature. After the payment, which is
@@ -3505,8 +3515,9 @@ stillChosen who oid gs = Set.member oid (GameState.battlefield gs) && Projection
 -- shared team's declaration can split (CR 805.10b / 805.10d). A player owing
 -- nothing is not asked.
 --
--- `handed` is the player another's declaration was handed to (Master
--- Warcraft, Odric, Master Tactician). Each payer other than them is first asked
+-- `handed` names, for each payer, the player another's declaration of their
+-- creatures was handed to (Master Warcraft, Odric, Master Tactician, Invasion
+-- Plans). Each payer other than them is first asked
 -- whether they pay each charge, and a refusal reverses the declaration like an
 -- unpayable toll: the Odric ruling "its controller can choose to pay that cost
 -- or not", the chooser then proposing again. Asked before anyone pays, so a
@@ -3517,7 +3528,7 @@ stillChosen who oid gs = Set.member oid (GameState.battlefield gs) && Projection
 -- payer's window answers for their own only, so an earlier payer's toll
 -- sacrificing theirs (CR 508.1j, any order) refuses no later one. A block's is
 -- empty, CR 509.1 having no optional costs.
-payTolls :: ManaAbilityPerformer.ManaAbilityPerformer -> Maybe PlayerId.PlayerId -> GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectId)] -> [(PlayerId.PlayerId, [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Keyword)])] -> Game.Type.Game Bool
+payTolls :: ManaAbilityPerformer.ManaAbilityPerformer -> (PlayerId.PlayerId -> Maybe PlayerId.PlayerId) -> GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectId)] -> [(PlayerId.PlayerId, [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Keyword)])] -> Game.Type.Game Bool
 payTolls perform handed before held charged =
   let consents asks = case asks of
         [] -> pure True
@@ -3548,8 +3559,8 @@ payTolls perform handed before held charged =
         agreed <-
           consents
             ( do
-                Just chooser <- [handed]
                 (payer, charges) <- charged
+                Just chooser <- [handed payer]
                 Monad.guard (payer /= chooser)
                 Monad.guard (affords payer charges)
                 charge <- charges
@@ -3565,15 +3576,15 @@ tollPayable payer charges gs = case charges of
   [] -> True
   (source, first) : rest -> Cost.canPayToll payer source (List.foldl' Cost.plus first (fmap snd rest)) gs
 
--- CR 508.1a / 509.1a: who makes `pid`'s declaration -- the player the row
--- handing it over names (PlayerEffect.declarationRow), else `pid`.
+-- CR 508.1a / 509.1a: the player one row handing a declaration on names,
+-- Nothing where that leaves the declarer choosing.
 --
 -- A row naming its controller, CR 109.5's "you", whose controller has left the
 -- game is CR 800.4g's object requiring a departed player to choose, and that
 -- rule's reassigner is the object's controller, the same departed player. So CR
 -- 800.4h hands THAT choice -- who makes the declaration -- to the next player in
 -- turn order, who names any player still in the game. Nobody left to ask
--- leaves `pid` choosing.
+-- leaves the declarer choosing.
 --
 -- A row naming a role names its holder, Invasion Plans' attacking player (CR
 -- 506.2). Where shared team turns make several (CR 805.10a), CR 805.10c has the
@@ -3586,15 +3597,6 @@ tollPayable payer charges gs = case charges of
 -- Unprinted: a row naming the defending player. Parun.CardSpec's "CR 509.1a no
 -- card hands a combat declaration to the defending player" keeps it out of
 -- card data.
-declarationChooser :: CombatDeclaration.CombatDeclaration -> PlayerId.PlayerId -> Game.Type.Game PlayerId.PlayerId
-declarationChooser declaration pid = do
-  gs <- State.get
-  case PlayerEffect.declarationRow (Maybe.isJust . PlayerEffect.handedBy declaration) pid gs of
-    Just (source, effect) -> Maybe.fromMaybe pid <$> rowChooser declaration source effect
-    Nothing -> pure pid
-
--- declarationChooser's choice for one row: the player it hands the
--- declaration to, Nothing where that leaves the declarer choosing.
 rowChooser :: CombatDeclaration.CombatDeclaration -> RowSource.RowSource -> PlayerEffect.Type.PlayerEffect -> Game.Type.Game (Maybe PlayerId.PlayerId)
 rowChooser declaration source effect = do
   gs <- State.get
@@ -3617,9 +3619,12 @@ rowChooser declaration source effect = do
                 Just asking -> Players.chooseOne asking oid Nothing (filter (\x -> Game.inRangeOf asking x gs) several)
     _ -> pure Nothing
 
--- The player a declaration was handed to, when it is not the declarer's own.
-handedTo :: PlayerId.PlayerId -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId
-handedTo chooser pid = if chooser == pid then Nothing else Just chooser
+-- The player the declaration of `payer`'s creatures was handed to, when it is
+-- not `pid`'s own: the chooser of `payer`'s part (declarationParts).
+partChooser :: [(PlayerId.PlayerId, [PlayerId.PlayerId])] -> PlayerId.PlayerId -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId
+partChooser parts pid payer = case List.find (List.elem payer . snd) parts of
+  Just (chooser, _) | chooser /= pid -> Just chooser
+  _ -> Nothing
 
 -- CR 508.4: a creature put onto the battlefield attacking has its controller
 -- choose what it is attacking as it enters. Resolve calls this for each permanent
@@ -4012,12 +4017,10 @@ declareBlockers perform = do
   start <- State.get
   let attacking = Map.keys (Combat.attackers (TurnRegisters.combat (GameState.turn start)))
   Monad.unless (null attacking) $ do
-    -- Not implemented: a row handing the block on whose controller's range
-    -- reaches a defending teammate but not the primary player (#13363).
     let declarers = ListUtils.nubOrd (fmap (Game.primaryOf start) (Defender.defendingPlayers start))
     -- CR 101.4 / Camouflage: every defending player divides before any pile is
     -- assigned or any blocker declared (pileBlocksFor).
-    asked <- pileBlocksFor declarers
+    settled <- pileBlocksFor declarers
     Monad.forM_ declarers $ \pid ->
       -- CR 802.4a: those creatures can block only creatures attacking that
       -- player, a planeswalker that player controls, or a battle that player
@@ -4034,7 +4037,7 @@ declareBlockers perform = do
       -- an attacker on them.
       case concatMap (\x -> attackersOn x start) (sideOf pid start) of
         [] -> pure ()
-        theirs -> attemptBlockDeclaration perform pid (Map.lookup pid asked) theirs Set.empty
+        theirs -> attemptBlockDeclaration perform pid (Left settled) theirs Set.empty
     State.modify' (setPileBlocks Nothing)
     -- CR 509.1h's other half, performed once CR 509.1g has assigned the blockers:
     -- every attacking creature the declaration named no blockers for became an
@@ -4075,15 +4078,14 @@ declareBlockers perform = do
 -- choice, so every player divides, in APNAP order, before any pile is assigned
 -- or blocker declared (CR 802.4). Combat.pileBlocks records every assignment
 -- for blockScopeGiven and blockCeilingGiven, which turn it into each
--- declaration's bounds; the blockers are disjoint across players. Answers, for
--- each such declarer, who then settles its declaration where a choice is left
--- (CR 509.1c's costs, or a restriction leaving several ways to obey the
--- piles): whoever divided its piles. A row handing the declarations on
--- settles its chooser once for the combat (CR 805.10c's one attacking player,
--- CR 805.10d's one combined block), however many players it decides for: the
--- Camouflage scenario "CR 805.10c / 805.10d Invasion Plans over Camouflage
--- asks for the attacking player once" proves it.
-pileBlocksFor :: [PlayerId.PlayerId] -> Game.Type.Game (Map.Map PlayerId.PlayerId PlayerId.PlayerId)
+-- declaration's bounds; the blockers are disjoint across players. Answers each
+-- handing row's chooser asked while dividing (pileChooser), for declarationParts to
+-- reuse: a row handing the declarations on settles its chooser once for the
+-- combat (CR 805.10c's one attacking player, CR 805.10d's one combined block),
+-- however many players it decides for. The Camouflage scenario "CR 805.10c /
+-- 805.10d Invasion Plans over Camouflage asks for the attacking player once"
+-- proves it.
+pileBlocksFor :: [PlayerId.PlayerId] -> Game.Type.Game (Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId))
 pileBlocksFor declarers = do
   start <- State.get
   let piled = filter (\pid -> Maybe.isJust (PlayerEffect.declarationRow (== PlayerEffect.Type.BlocksFromPiles) pid start)) declarers
@@ -4101,14 +4103,7 @@ pileBlocksFor declarers = do
     order <- Game.drawDistinct Prompt.RandomObject (List.genericLength attacking) attacking
     pure (Map.unionsWith (<>) (fmap (\(pile, attacker) -> Map.fromSet (const (Set.singleton attacker)) pile) (zip piles order)))
   Monad.unless (null piled) $ State.modify' (setPileBlocks (Just (Map.unionsWith (<>) assigned)))
-  fst
-    <$> Monad.foldM
-      ( \(acc, memo) pid -> do
-          (chooser, memo') <- pileChooser memo pid
-          pure (Map.insert pid chooser acc, memo')
-      )
-      (Map.empty, settled)
-      piled
+  pure settled
 
 -- CR 613.11 / 509.1a: who divides `p`'s creatures into piles -- `p`, as
 -- Camouflage says, unless a later row hands `p`'s choice of blockers to its
@@ -4117,14 +4112,49 @@ pileBlocksFor declarers = do
 -- `settled` holds each handing row's chooser already asked this combat
 -- (rowChooser), Nothing where it left the declarer choosing.
 pileChooser :: Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> Game.Type.Game (PlayerId.PlayerId, Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId))
-pileChooser settled p = do
+pileChooser settled p = Bifunctor.first (Maybe.fromMaybe p) <$> handedChooser CombatDeclaration.Blockers settled p
+
+-- CR 508.1a / 509.1a: the player the latest row handing `p`'s declaration on
+-- names (PlayerEffect.declarationRow, rowChooser), asked through `settled`. For
+-- blockers, a later piles row overrides it (pileChooser). Nothing leaves the
+-- choice where it was.
+handedChooser :: CombatDeclaration.CombatDeclaration -> Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> Game.Type.Game (Maybe PlayerId.PlayerId, Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId))
+handedChooser declaration settled p = do
   gs <- State.get
-  let handing = Maybe.isJust . PlayerEffect.handedBy CombatDeclaration.Blockers
-  case PlayerEffect.declarationRow (\effect -> handing effect || effect == PlayerEffect.Type.BlocksFromPiles) p gs of
+  let handing = Maybe.isJust . PlayerEffect.handedBy declaration
+      piles effect = declaration == CombatDeclaration.Blockers && effect == PlayerEffect.Type.BlocksFromPiles
+  case PlayerEffect.declarationRow (\effect -> handing effect || piles effect) p gs of
     Just (source, effect) | handing effect -> do
-      chosen <- maybe (rowChooser CombatDeclaration.Blockers source effect) pure (Map.lookup source settled)
-      pure (Maybe.fromMaybe p chosen, Map.insert source chosen settled)
-    _ -> pure (p, settled)
+      chosen <- maybe (rowChooser declaration source effect) pure (Map.lookup source settled)
+      pure (chosen, Map.insert source chosen settled)
+    _ -> pure (Nothing, settled)
+
+-- CR 508.1a / 509.1a / 613.11 / 801.10 / 805.10b / 805.10d: who chooses which
+-- part of `pid`'s declaration, as (chooser, the players whose creatures they
+-- declare for), grouped in sideOf's order. A handing row applies to a player
+-- within its controller's range alone (PlayerEffect.declarationRow), and CR
+-- 801.2d puts that player's creatures in range with them, so a team's one
+-- combined attack or block is cut by controller: each player's creatures go to
+-- their own row's chooser, asked once per combat through `settled`
+-- (pileChooser), and the rest stay with `pid`, the team's declarer. Only
+-- players in `members` are asked for, so a teammate with nothing to declare
+-- prompts no row's chooser. The range-of-influence scenarios "CR 801.10 /
+-- 805.10d Invasion Plans hands on only the blocks of a defending player within
+-- range" and "CR 801.10 / 805.10b Master Warcraft hands on only the attack of an
+-- attacking player within range" prove the cut.
+declarationParts :: CombatDeclaration.CombatDeclaration -> Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> [PlayerId.PlayerId] -> Game.Type.Game [(PlayerId.PlayerId, [PlayerId.PlayerId])]
+declarationParts declaration settled pid members = do
+  gs <- State.get
+  choosers <-
+    fst
+      <$> Monad.foldM
+        ( \(acc, memo) p -> do
+            (chosen, memo') <- handedChooser declaration memo p
+            pure (acc <> [(p, Maybe.fromMaybe pid chosen)], memo')
+        )
+        ([], settled)
+        (filter (\p -> List.elem p members) (sideOf pid gs))
+  pure (fmap (\c -> (c, fmap fst (filter ((== c) . snd) choosers))) (ListUtils.nubOrd (fmap snd choosers)))
 
 -- CR 700.3 / Camouflage: `chooser` divides the creatures `p` controls into one
 -- pile per creature in `attacking`, any of them empty (CR 700.3d), a creature
@@ -4199,8 +4229,9 @@ recordDeclaredBlockers oids g =
 -- recursion exactly as it does for attackers: a repeat degrades to
 -- forcedBlockDeclaration rather than being rewound a second time.
 --
--- `asked` is who chooses, attemptAttackDeclaration's.
-attemptBlockDeclaration :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> Set.Set (Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)) -> Game.Type.Game ()
+-- `asked` is who chooses which part (declarationParts), once settled; before that,
+-- the handing rows' choosers already asked this combat.
+attemptBlockDeclaration :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> Either (Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId)) [(PlayerId.PlayerId, [PlayerId.PlayerId])] -> [ObjectId.ObjectId] -> Set.Set (Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)) -> Game.Type.Game ()
 attemptBlockDeclaration perform pid asked attacking rejected = do
   gs <- State.get
   -- Only creatures some legal declaration contains: with none, declining is
@@ -4212,17 +4243,34 @@ attemptBlockDeclaration perform pid asked attacking rejected = do
   Monad.unless (null candidates) $ do
     -- CR 613.11: an effect can hand CR 509.1a's choice to another player
     -- (Odric, Master Tactician), legality and payment staying `pid`'s.
-    chooser <- maybe (declarationChooser CombatDeclaration.Blockers pid) pure asked
+    parts <- either (\settled -> declarationParts CombatDeclaration.Blockers settled pid (fmap (blockerOf . fst) candidates)) pure asked
+    let choosers = fmap fst parts
+        -- The candidates each part's chooser declares for.
+        partOf members = filter (\(oid, _) -> List.elem (blockerOf oid) members) candidates
+        -- CR 805.10d's one combined block, each chooser's answer kept to its
+        -- own part's creatures. The filter is a regression fence: a scenario
+        -- never sends a block its prompt did not offer.
+        declare now = case parts of
+          [(chooser, _)] -> Game.choose (Prompt.DeclareBlockers (Decide.deciderFor chooser now) pid candidates attacking)
+          _ ->
+            Map.unions
+              <$> Monad.forM
+                parts
+                ( \(chooser, members) -> do
+                    let own = partOf members
+                    answer <- Game.choose (Prompt.DeclareBlockers (Decide.deciderFor chooser now) pid own attacking)
+                    pure (Map.restrictKeys answer (Set.fromList (fmap fst own)))
+                )
     now <- State.get
     -- CR 509.1 / Camouflage: where every block the piles ask for can be made
     -- together at no cost, that declaration is the only legal one, so nobody
     -- is asked.
     chosen <- case pileDeclaration pid now of
       Just full | legalBlockDeclaration pid full now && all (null . snd) (blockTolls pid full now) -> pure full
-      _ -> Game.choose (Prompt.DeclareBlockers (Decide.deciderFor chooser now) pid candidates attacking)
+      _ -> declare now
     -- CR 734.1: why the last declaration was reversed is news only until the
     -- next is made.
-    Game.clearUndoing chooser
+    Monad.forM_ choosers Game.clearUndoing
     -- CR 509.1b: an illegal declaration is illegal AS A WHOLE. NOT filtered
     -- down to its legal entries, which is unsound rather than merely inelegant
     -- -- under menace, dropping one blocker from a pair leaves an illegal
@@ -4240,7 +4288,7 @@ attemptBlockDeclaration perform pid asked attacking rejected = do
     -- is the proof.
     -- The chooser asked again is told why (Bookkeeping.undone).
     if not allowed && again
-      then Game.noteUndoing chooser (Undoing.IllegalDeclaration (LeftOut.MkLeftOut {LeftOut.declaration = CombatDeclaration.Blockers, LeftOut.creatures = blockersLeftOut (Set.fromList (fmap fst candidates)) (blockCeiling pid gs1) chosen})) >> attemptBlockDeclaration perform pid (Just chooser) attacking (Set.insert chosen rejected)
+      then Monad.forM_ choosers (\chooser -> Game.noteUndoing chooser (Undoing.IllegalDeclaration (LeftOut.MkLeftOut {LeftOut.declaration = CombatDeclaration.Blockers, LeftOut.creatures = blockersLeftOut (Set.fromList (fmap fst candidates)) (blockCeiling pid gs1) chosen}))) >> attemptBlockDeclaration perform pid (Right parts) attacking (Set.insert chosen rejected)
       else do
         -- A declaration already rewound once and offered again degrades to
         -- forcedBlockDeclaration -- always legal, and equal to "no blocks"
@@ -4281,7 +4329,7 @@ attemptBlockDeclaration perform pid asked attacking rejected = do
         -- blocking only after CR 509.1f's payment. Combat.declaredBlockers above
         -- is the one thing written earlier, and CR 509.1a rather than CR 509.1g is
         -- why it may be.
-        paid <- payTolls perform (handedTo chooser pid) before [] owed
+        paid <- payTolls perform (partChooser parts pid) before [] owed
         -- CR 509.1's preamble: a declaration the defending player cannot pay for
         -- is illegal and CR 734.1 reverses it, which Cost.payToll has done back
         -- to `before`, less what CR 734.1 keeps. The blocks themselves are recorded below, so the only
@@ -4296,8 +4344,8 @@ attemptBlockDeclaration perform pid asked attacking rejected = do
         if not paid && again
           then do
             -- The chooser asked again is told why (Bookkeeping.undone).
-            Game.noteUndoing chooser Undoing.UnpaidCost
-            attemptBlockDeclaration perform pid (Just chooser) attacking (Set.insert chosen rejected)
+            Monad.forM_ choosers (\chooser -> Game.noteUndoing chooser Undoing.UnpaidCost)
+            attemptBlockDeclaration perform pid (Right parts) attacking (Set.insert chosen rejected)
           else do
             -- CR 702.22h: widened to the attackers' bands after the declaration
             -- is judged, CR 509.1b-c asking only about the block declared.
