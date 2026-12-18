@@ -3308,6 +3308,13 @@ castPermissionsFrom pid origin oid gs =
         -- prove both directions.
         PermissionPool.ExiledByYou ->
           (ExileLink.controller =<< Map.lookup oid (GameState.exiledWith gs)) == Just (permissionHolder pid (RowSource.object source) gs)
+        -- CR 404.1: the graveyard's top card on THIS board, so the card under
+        -- one just cast becomes castable once that spell leaves the pile.
+        -- data/scenarios/bosium-strip-casts-only-the-top-graveyard-instant-or-sorcery-and-exiles-it.json
+        -- proves it.
+        PermissionPool.TopCard -> case origin of
+          CastOrigin.FromZone zone -> maybe False (\obj -> Game.topOf zone (Object.owner obj) gs == Just oid) (Game.lookupObject oid gs)
+          CastOrigin.OutsideTheGame -> False
    in fmap (Bifunctor.first RowSource.object) (filter allows (Maybe.mapMaybe grantOf (applying pid gs)))
 
 -- CR 601.3: has this permission a use left? Unlimited always; a

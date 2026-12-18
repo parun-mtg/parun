@@ -445,4 +445,11 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
       s
       (Either.isLeft (Codec.decode CastFromZone.codec =<< Common.parse (Text.pack "{\"from\":{\"zone\":\"Exile\",\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"matching\":{\"type\":\"And\",\"value\":[]},\"asThoughYours\":true}")))
       "expected a decode failure"
+  -- Parun.Engine.Cast.pileCandidates narrows a library to its top card for
+  -- every permission, so a top-card pool is a graveyard's alone.
+  Spec.it s "rejects a top-card pool outside a graveyard" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode CastFromZone.codec =<< Common.parse (Text.pack "{\"from\":{\"zone\":\"Library\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"And\",\"value\":[]},\"pool\":{\"type\":\"TopCard\"}}")))
+      "expected a decode failure"
   Spec.it s "has a schema" $ Common.assertHasSchema s CastFromZone.codec
