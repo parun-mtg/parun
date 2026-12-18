@@ -677,8 +677,9 @@ truth b = if b then Filter.Type.And [] else Filter.Type.Not (Filter.Type.And [])
 -- layers counts as the layers leave it, and an object the caller's projection
 -- cannot describe counts for nobody.
 --
--- The inner filter is matched under the UNCHANGED context, so what it says about
--- CR 109.5's "you" or about the source is still said about the real ones. The
+-- The inner filter is matched under the caller's context, so what it says about
+-- CR 109.5's "you" is said about that context's perspective: the real one, or
+-- inside a FromBoundPerspective nest the slot's player. The
 -- candidate's own board is expressed by the controller test here rather than by a
 -- HeldBy Controller conjunct, which could only ever name a relation.
 controlledMatching :: ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId.PlayerId -> Integer

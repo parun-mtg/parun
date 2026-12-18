@@ -971,6 +971,19 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     Spec.assertBool s (not (Filter.matches self aPlayer anyone)) "player"
     Spec.assertBool s (not (Filter.matches self blackCreature anyone)) "object"
 
+  -- CR 109.5 reframed: a stored class's HeldBy relations are baked from the
+  -- resolving controller, but a nest's "you" is its slot's player, so the walk
+  -- leaves the nest standing and bakes beside it.
+  Spec.it s "bakeRelations bakes beside a FromBoundPerspective nest and not inside it" $ do
+    let yours = Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+        nest = Filter.Type.FromBoundPerspective (SlotName.MkSlotName (Text.pack "thatPlayer")) yours
+        related = const [PlayerId.MkPlayerId 0]
+    Spec.assertEqWith
+      s
+      "the nest stands, its sibling is baked"
+      (Filter.bakeRelations related (Filter.Type.And [nest, yours]))
+      (Filter.Type.And [nest, Filter.Type.Or [Filter.Type.HeldByPlayer Holder.Controller (PlayerId.MkPlayerId 0)]])
+
   -- CR 400.7j's question about a slot's objects, which this module holds no game
   -- state to ask: False unbaked. The Garruk, Veiled Butcher scenarios prove the
   -- BAKED answer.

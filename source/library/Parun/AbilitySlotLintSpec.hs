@@ -1765,6 +1765,18 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (any triggeredAbilityOffends triggers)) "the real card's exclusions are accepted"
     Spec.assertBool s (any (triggeredAbilityOffends . doctored creatorDraws) triggers) "an effect reading the sibling's slot is rejected"
     Spec.assertBool s (any (triggeredAbilityOffends . doctored sameAsCreator) triggers) "and so is a filter reading it other than as an exclusion"
+  -- The gate exemption itself (CardSpec.modalSlotsOffend's modeOffends), on a
+  -- doctored Oath of Lieges whose unread target its controller announces: a
+  -- slot judged from a bound player gates only when that player announces it.
+  Spec.it s "the lint itself catches an unread slot judged from a player who does not announce it" $ do
+    lieges <- S.printingOf s registry "Oath of Lieges"
+    let doctored ability =
+          let modal = TriggeredAbility.modal ability
+              unchosen slot = slot {TargetSlot.chooser = Nothing}
+           in ability {TriggeredAbility.modal = modal {Modal.modes = fmap (\mode -> mode {Mode.targetSlots = fmap unchosen (Mode.targetSlots mode)}) (Modal.modes modal)}}
+        triggers = Face.triggeredAbilities (S.combinedFace lieges)
+    Spec.assertBool s (not (any triggeredAbilityOffends triggers)) "the real card's gate is accepted"
+    Spec.assertBool s (any (triggeredAbilityOffends . doctored) triggers) "the controller's announcement of it is rejected"
   -- CR 700.2a: a modal spell or activated ability whose modes exclude each
   -- other's targets would be offered with selections no announcement
   -- completes, Target.announceableSelections running for triggers alone.
