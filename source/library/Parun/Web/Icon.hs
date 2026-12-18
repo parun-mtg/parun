@@ -57,6 +57,8 @@ data Icon
     MkActive
   | -- | Holding priority (CR 117.1): an hourglass.
     MkPriority
+  | -- | Phased out (CR 702.26b): a card's dashed outline.
+    MkPhasedOut
   deriving (Bounded, Enum, Eq, Ord, Show)
 
 -- | The id of an icon's @<symbol>@ in the sprite.
@@ -84,6 +86,7 @@ iconId i = Text.pack . ("ui-" <>) $ case i of
   MkPoison -> "poison"
   MkActive -> "active"
   MkPriority -> "priority"
+  MkPhasedOut -> "phased-out"
 
 -- | A zone's icon, where it has one.
 zoneIcon :: Zone.Zone -> Maybe Icon

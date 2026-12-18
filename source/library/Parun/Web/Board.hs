@@ -38,6 +38,7 @@ import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Web.Art as Art
+import qualified Parun.Web.Attribute as Attribute
 import qualified Parun.Web.Card as Card
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
@@ -252,10 +253,7 @@ seatArea :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> Bool -> SeatV
 seatArea naming marks board own s =
   let pid = SeatView.player s
       permanents = filter ((== Just pid) . ObjectView.controller) (PlayerView.battlefield board)
-      -- CR 702.26b: phased out, beside the permanents of the seat it phased
-      -- out under; and the seat's own in the command zone (CR 408.1).
-      controllerOr o = Maybe.fromMaybe (ObjectView.owner o) (ObjectView.controller o)
-      phased = filter ((== pid) . controllerOr) (PlayerView.phasedOut board)
+      -- The seat's own in the command zone (CR 408.1).
       commanded = filter ((== pid) . controllerOr) (PlayerView.command board)
       onBattlefield = Map.fromList (fmap (\o -> (ObjectView.object o, o)) (PlayerView.battlefield board))
       -- An attachment rides with the permanent it is attached to, when that
@@ -311,9 +309,9 @@ seatArea naming marks board own s =
       -- line where they fit (style.css).
       back = Monad.guard (not (null others && null lands)) *> [Element.el "div" ["back"] [] (row "others" others <> row "lands" lands)]
       labelled cls glyph title objects = Monad.guard (not (null objects)) *> [Element.el "div" ["row", cls] [Element.attr "aria-label" (Text.pack title)] (Element.el "span" ["row-label"] [] (foldMap (pure . Icon.icon []) glyph <> [Element.string title]) : fmap tileOf objects)]
-      extra = labelled "phased" Nothing "Phased out" phased <> labelled "command" (Icon.zoneIcon Zone.Command) "Command zone" commanded
+      extra = labelled "command" (Icon.zoneIcon Zone.Command) "Command zone" commanded
       field = Element.el "div" ["battlefield"] [] (if own then front <> back <> extra else extra <> back <> front)
-      empty = Monad.guard (null permanents && null phased && null commanded) *> [Element.el "p" ["empty"] [] [Element.string "No permanents"]]
+      empty = Monad.guard (null permanents && null commanded) *> [Element.el "p" ["empty"] [] [Element.string "No permanents"]]
    in Element.el
         "section"
         ["seat", if own then "you" else if teammate board s then "teammate" else "opponent"]
@@ -338,7 +336,9 @@ seatHead naming marks board own s =
               ([Element.el "span" ["k"] [] k] <> (Monad.guard (not (null v)) *> [Element.string v]))
           chip cls = chipWith [] cls . pure . Element.string
           -- A hidden zone's chip, which names its traffic (Card.traffic).
-          zoneChip z = chipWith (Card.traffic board pid z) "zone" . zoneLabel z
+          zoneChip z = chipWith (Card.traffic board pid z) "zone" . iconLabel (Icon.zoneIcon z)
+          -- A public zone's pile, newest first.
+          zonePile z title = pile naming marks board [] (Card.traffic board pid z) (Icon.zoneIcon z) title . reverse
           counterWord = Text.unpack . Oracle.Cost.playerCounterWord
           -- CR 903.10a: the combat damage each commander has dealt the seat, in
           -- one quiet chip by the most any one has dealt, opening to each by its
@@ -435,9 +435,10 @@ seatHead naming marks board own s =
                       <> [ zoneChip Zone.Hand "Hand" (show (SeatView.handSize s)) "Cards in hand",
                            zoneChip Zone.Library "Library" (show (SeatView.librarySize s)) "Cards in library"
                          ]
-                      <> pile naming marks board pid Zone.Graveyard "Graveyard" (SeatView.graveyard s)
-                      <> pile naming marks board pid Zone.Exile "Exile" (SeatView.exile s)
-                      <> pile naming marks board pid Zone.Ante "Ante" (SeatView.ante s)
+                      <> zonePile Zone.Graveyard "Graveyard" (SeatView.graveyard s)
+                      <> zonePile Zone.Exile "Exile" (SeatView.exile s)
+                      <> zonePile Zone.Ante "Ante" (SeatView.ante s)
+                      <> pile naming marks board ["phased"] [] (Just Icon.MkPhasedOut) "Phased out" (phasedOut board pid)
                       <> designations
                   )
               ]
@@ -467,27 +468,53 @@ capitalized word = case word of
   c : rest -> Char.toUpper c : rest
   [] -> []
 
--- | A zone's name on its chip: its icon where it has one (Icon.zoneIcon),
--- the name then said to assistive technology alone, else the name.
-zoneLabel :: Zone.Zone -> String -> [Html.Html msg]
-zoneLabel z title = case Icon.zoneIcon z of
-  Just glyph -> [Icon.icon [] glyph, Element.el "span" ["sr-only"] [] [Element.string title]]
+-- | A chip's name: its icon where it has one, the name then said to
+-- assistive technology alone, else the name.
+iconLabel :: Maybe Icon.Icon -> String -> [Html.Html msg]
+iconLabel glyph title = case glyph of
+  Just i -> [Icon.icon [] i, Element.el "span" ["sr-only"] [] [Element.string title]]
   Nothing -> [Element.string title]
 
--- | A public pile, a chip by its name and count opening to its cards, its
--- summary naming its traffic (Card.traffic); nothing while it is empty.
-pile :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> PlayerId.PlayerId -> Zone.Zone -> String -> [ObjectView.ObjectView] -> [Html.Html msg]
-pile naming marks board pid z title objects = case objects of
+-- | A public pile, a chip by its name and count opening to its cards in
+-- the order given, its summary carrying the attributes given (a zone's
+-- traffic, Card.traffic); nothing while it is empty.
+pile :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> [String] -> [Attribute.Attribute msg] -> Maybe Icon.Icon -> String -> [ObjectView.ObjectView] -> [Html.Html msg]
+pile naming marks board classes summaryAttributes glyph title objects = case objects of
   [] -> []
   _ ->
     [ Element.el
         "details"
-        ["count", "zone", "pile"]
+        (["count", "zone", "pile"] <> classes)
         []
-        [ Element.el "summary" [] (Element.attr "title" (Text.pack title) : Card.traffic board pid z) [Element.el "span" ["k"] [] (zoneLabel z title), Element.string (show (length objects))],
-          Element.keyed "div" ["pile-cards"] [] (fmap (\o -> (key o, Card.tile naming board (object marks o) o)) (reverse objects))
+        [ Element.el "summary" [] (Element.attr "title" (Text.pack title) : summaryAttributes) [Element.el "span" ["k"] [] (iconLabel glyph title), Element.string (show (length objects))],
+          Element.keyed "div" ["pile-cards"] [] (fmap (\o -> (key o, Card.tile naming board (object marks o) o)) objects)
         ]
     ]
+
+controllerOr :: ObjectView.ObjectView -> PlayerId.PlayerId
+controllerOr o = Maybe.fromMaybe (ObjectView.owner o) (ObjectView.controller o)
+
+-- | The seat's phased-out permanents (CR 702.26b), by the seat each phased
+-- out under; an attachment that phased out with its host (CR 702.26g) rides
+-- just after it, as one on the battlefield rides with its host.
+phasedOut :: PlayerView.PlayerView -> PlayerId.PlayerId -> [ObjectView.ObjectView]
+phasedOut board pid =
+  let everyPhased = PlayerView.phasedOut board
+      ids = Set.fromList (fmap ObjectView.object everyPhased)
+      hostOf o = do
+        oid <- attachedObject =<< ObjectView.attachedTo o
+        Monad.guard (Set.member oid ids)
+        pure oid
+      riders =
+        Map.fromListWith
+          (flip (<>))
+          ( do
+              o <- everyPhased
+              Just h <- [hostOf o]
+              pure (h, [o])
+          )
+      standing = filter (\o -> controllerOr o == pid && Maybe.isNothing (hostOf o)) everyPhased
+   in concatMap (\o -> o : Map.findWithDefault [] (ObjectView.object o) riders) standing
 
 -- | The seat's hand, apart from the table so it is always in reach.
 hand :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> [Html.Html msg]
