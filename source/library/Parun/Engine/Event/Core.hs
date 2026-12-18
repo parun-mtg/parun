@@ -5099,6 +5099,10 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
               -- names, so a copy carrying a CR 707.9b exception is what tells them
               -- apart: Parun.CopySpec's "CR 707.9b Double Major's copy isn't
               -- legendary, so CR 704.5j leaves both" reads one through the stamp.
+              -- A double-faced spell's copy keeps both faces (CR 707.10g), so
+              -- the token transforms:
+              -- data/scenarios/double-major-copies-a-delver-of-secrets-spell-as-a-token-that-transforms
+              -- proves it.
               --
               -- A cast copy of a CARD resolves the same way (CR 608.3f's "copy of
               -- a permanent spell"; Garth One-Eye's rulings, 2021-06-18), so its
@@ -5108,7 +5112,7 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
               becomesToken printingId =
                 -- CR 111.6: a token is no card.
                 (Game.setSource (Source.OfToken printingId) (Object.newIncarnation obj))
-                  { Object.bindings = foldMap (\pc -> Binding.setOwnCopy pc Map.empty) (Game.copyStampOf obj)
+                  { Object.bindings = Binding.keptCopy (Game.copyStampOf obj) (Object.bindings obj)
                   }
               -- CR 400.7d and CR 107.3m: "the spell that became that permanent
               -- AS IT RESOLVED". Only a permanent spell's own resolution
@@ -5129,9 +5133,10 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                 (Source.OfCardCopy printingId, Zone.Battlefield) | fromZone == Zone.Stack -> becomesToken printingId
                 -- CR 400.7a: a copy effect that changed the permanent SPELL
                 -- keeps applying to the permanent it becomes, so a card put onto
-                -- the stack as a copy (Ertai's Meddling) keeps its stamp.
-                -- data/scenarios/ertais-meddling's face-down case proves it.
-                _ | resolvedOnto -> (Object.newIncarnation obj) {Object.bindings = foldMap (\pc -> Binding.setOwnCopy pc Map.empty) (Binding.copyOf (Object.bindings obj))}
+                -- the stack as a copy (Ertai's Meddling) keeps its stamp, both
+                -- faces of it (CR 707.10g). data/scenarios/ertais-meddling's
+                -- face-down and Delver of Secrets cases prove it.
+                _ | resolvedOnto -> (Object.newIncarnation obj) {Object.bindings = Binding.keptCopy (Binding.copyOf (Object.bindings obj)) (Object.bindings obj)}
                 _ -> Object.newIncarnation obj
               mkObj entrySeed ts =
                 arriving
@@ -5553,7 +5558,8 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                               -- reason `lastKnown` takes one: CR 613.1a's layer is read
                               -- off `obj`, which is about to cease, and CR 707.2 asks the
                               -- copy for those values rather than for a fresh reading of a
-                              -- card.
+                              -- card, and a double-faced spell's other face's beside them
+                              -- (CR 707.10g; Copy.liveCopiedToken).
                               --
                               -- insertWith keeping the OLDER entry, because an arming
                               -- effect files its own reading first and rule 702.50a's
@@ -5561,7 +5567,7 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                               -- not this unmodified object.
                               Snapshots.stackArchive =
                                 if fromZone == Zone.Stack
-                                  then Map.insertWith (\_ old -> old) oid (obj {Object.bindings = Binding.setCopy (Copy.copiedSnapshot oid gs) (Object.bindings obj)}) (Snapshots.stackArchive (GameState.snapshots g1))
+                                  then Map.insertWith (\_ old -> old) oid (obj {Object.bindings = Binding.setTurnedCopy (TokenCopy.turned (Copy.liveCopiedToken oid gs)) (Binding.setCopy (Copy.copiedSnapshot oid gs) (Object.bindings obj))}) (Snapshots.stackArchive (GameState.snapshots g1))
                                   else Snapshots.stackArchive (GameState.snapshots g1)
                             }
                       }

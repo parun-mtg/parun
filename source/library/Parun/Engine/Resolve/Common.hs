@@ -1685,7 +1685,7 @@ castableCopy caster original = do
                   { Object.owner = caster,
                     Object.zone = zone,
                     Object.timestamp = ts,
-                    Object.bindings = maybe Map.empty (\pc -> Binding.setOwnCopy pc Map.empty) (Game.copyStampOf obj)
+                    Object.bindings = Binding.keptCopy (Game.copyStampOf obj) (Object.bindings obj)
                   }
               Nothing -> Object.new caster (Source.OfCardCopy printingId) zone ts
         State.put (Game.insertIntoZone zone LibraryPosition.Top caster copyId gs2 {GameState.objects = Map.insert copyId copy (GameState.objects gs2)})
