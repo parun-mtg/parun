@@ -3311,7 +3311,9 @@ castPermissionsFrom pid origin oid gs =
         -- CR 404.1: the graveyard's top card on THIS board, so the card under
         -- one just cast becomes castable once that spell leaves the pile.
         -- data/scenarios/bosium-strip-casts-only-the-top-graveyard-instant-or-sorcery-and-exiles-it.json
-        -- proves it.
+        -- proves it. A card CR 609.4a opens in another player's graveyard
+        -- is on top where it tops its owner's pile, per
+        -- docs/decisions/whose-top-card-bosium-strip-reads-in-a-graveyard-shamans-trance-opens.md.
         PermissionPool.TopCard -> case origin of
           CastOrigin.FromZone zone -> maybe False (\obj -> Game.topOf zone (Object.owner obj) gs == Just oid) (Game.lookupObject oid gs)
           CastOrigin.OutsideTheGame -> False
