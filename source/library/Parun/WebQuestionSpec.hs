@@ -443,18 +443,25 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack ">Zoe</span>") (Html.toText (Question.Web.view named request Question.Web.blank {Question.Web.seatNamed = True}))) "the seat chip"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "Player ") page)) "no seat by its number"
 
-  Spec.it s "CR 726.1 / 732.1 / 306.5c the table shows the game's designations, player counters (poison by its icon), and a walker's loyalty counters" $ do
+  Spec.it s "CR 726.1 / 732.1 / 306.5c the table shows the game's designations and player counters, by their icons where they have one, and a walker's loyalty counters" $ do
     liliana <- S.printingOf s registry "Liliana of the Veil"
     let (walker, gs0) = S.addPermanent liliana S.alice (Setup.emptyGame S.bothPlayers)
         gs =
           gs0
-            { GameState.crowns = Map.singleton Crown.Monarch S.bob,
+            { GameState.crowns = Map.fromList [(Crown.Monarch, S.bob), (Crown.HeadChef, S.alice)],
+              GameState.initiative = Just S.alice,
               GameState.daytime = Just Daytime.Night,
               GameState.objects = Map.adjust (\o -> o {Object.counters = Map.singleton CounterKind.Loyalty 5}) walker (GameState.objects gs0),
-              GameState.players = Map.adjust (\p -> p {Player.counters = Map.singleton PlayerCounterKind.Poison 3}) S.bob (Map.adjust (\p -> p {Player.counters = Map.singleton PlayerCounterKind.Energy 3}) S.alice (GameState.players gs0))
+              GameState.players = Map.adjust (\p -> p {Player.counters = Map.singleton PlayerCounterKind.Poison 3}) S.bob (Map.adjust (\p -> p {Player.counters = Map.singleton PlayerCounterKind.Energy 3, Player.ringTemptations = 2, Player.speed = Just 1, Player.completedDungeons = 1}) S.alice (GameState.players gs0))
             }
         page = Html.toText (Question.Web.view Wording.unnamed (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) Question.Web.blank)
-    Spec.assertBool s (Text.isInfixOf (Text.pack "class=\"count monarch\"") page) "the monarch"
+    let byIcon cls glyph word = Text.isInfixOf (Text.pack ("<span class=\"count " <> cls <> "\"")) page && Text.isInfixOf (Text.pack ("<span class=\"k\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#ui-" <> glyph <> "\"></use></svg> " <> word <> "</span>")) page
+    Spec.assertBool s (byIcon "monarch" "crown" "Monarch") "the monarch, by its crown"
+    Spec.assertBool s (byIcon "head-chef" "head-chef" "Head chef") "the head chef, by its hat"
+    Spec.assertBool s (byIcon "initiative" "initiative" "Initiative") "the initiative, by its torch"
+    Spec.assertBool s (byIcon "ring" "ring" "The Ring") "the Ring, by a ring"
+    Spec.assertBool s (byIcon "speed" "speed" "Speed") "speed, by its gauge"
+    Spec.assertBool s (byIcon "dungeons" "dungeon" "Dungeons") "dungeons, by a door"
     Spec.assertBool s (Text.isInfixOf (Text.pack "class=\"daytime night\"") page) "night"
     Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"k\">Energy</span>3") page) "energy"
     Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"k\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#ui-poison\"></use></svg> Poison</span>3</span>") page) "poison, by its droplet"
