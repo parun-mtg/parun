@@ -1,0 +1,143 @@
+1 Academy Rector
+1 Aether Sting
+1 Ancient Silverback
+1 Apprentice Necromancer
+1 Archery Training
+1 Attrition
+1 Aura Thief
+1 Blizzard Elemental
+1 Bloodshot Cyclops
+1 Body Snatcher
+1 Braidwood Cup
+1 Braidwood Sextant
+1 Brass Secretary
+1 Brine Seer
+1 Bubbling Beebles
+1 Bubbling Muck
+1 Caltrops
+1 Capashen Knight
+1 Capashen Standard
+1 Capashen Templar
+1 Carnival of Souls
+1 Chime of Night
+1 Cinder Seer
+1 Colos Yearling
+1 Compost
+1 Covetous Dragon
+1 Disappear
+1 Disease Carriers
+1 Donate
+1 Dying Wail
+1 Elvish Lookout
+1 Elvish Piper
+1 Emperor Crocodile
+1 Encroach
+1 Eradicate
+1 Extruder
+1 False Prophet
+1 Fatigue
+1 Fend Off
+1 Festering Wound
+1 Field Surgeon
+1 Flame Jet
+1 Fledgling Osprey
+1 Flicker
+1 Fodder Cannon
+1 Gamekeeper
+1 Goblin Berserker
+1 Goblin Festival
+1 Goblin Gardener
+1 Goblin Marshal
+1 Goblin Masons
+1 Goliath Beetle
+1 Heart Warden
+1 Hulking Ogre
+1 Hunting Moa
+1 Illuminated Wings
+1 Impatience
+1 Incendiary
+1 Iridescent Drake
+1 Ivy Seer
+1 Jasmine Seer
+1 Junk Diver
+1 Keldon Champion
+1 Keldon Vandals
+1 Kingfisher
+1 Landslide
+1 Lurking Jackals
+1 Magnify
+1 Mantis Engine
+1 Mark of Fury
+1 Marker Beetles
+1 Mask of Law and Grace
+1 Master Healer
+1 Masticore
+1 Mental Discipline
+1 Metalworker
+1 Metathran Elite
+1 Metathran Soldier
+1 Momentum
+1 Multani's Decree
+1 Nightshade Seer
+1 Opalescence
+1 Opposition
+1 Pattern of Rebirth
+1 Phyrexian Monitor
+1 Phyrexian Negator
+1 Plague Dogs
+1 Plated Spider
+1 Plow Under
+1 Powder Keg
+1 Private Research
+1 Quash
+1 Rapid Decay
+1 Ravenous Rats
+1 Rayne, Academy Chancellor
+1 Reckless Abandon
+1 Reliquary Monk
+1 Repercussion
+1 Replenish
+1 Rescue
+1 Rofellos's Gift
+1 Rofellos, Llanowar Emissary
+1 Sanctimony
+1 Scent of Brine
+1 Scent of Cinder
+1 Scent of Ivy
+1 Scent of Jasmine
+1 Scent of Nightshade
+1 Scour
+1 Scrying Glass
+1 Serra Advocate
+1 Sigil of Sleep
+1 Skittering Horror
+1 Slinking Skirge
+1 Solidarity
+1 Soul Feast
+1 Sowing Salt
+1 Splinter
+1 Squirming Mass
+1 Storage Matrix
+1 Taunting Elf
+1 Telepathic Spies
+1 Temporal Adept
+1 Tethered Griffin
+1 Thieving Magpie
+1 Thorn Elemental
+1 Thran Dynamo
+1 Thran Foundry
+1 Thran Golem
+1 Tormented Angel
+1 Treachery
+1 Trumpet Blast
+1 Twisted Experiment
+1 Urza's Incubator
+1 Voice of Duty
+1 Voice of Reason
+1 Wake of Destruction
+1 Wall of Glare
+1 Wild Colos
+1 Yavimaya Elder
+1 Yavimaya Enchantress
+1 Yavimaya Hollow
+1 Yawgmoth's Bargain
