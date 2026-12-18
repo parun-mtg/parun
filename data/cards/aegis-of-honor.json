@@ -24,7 +24,8 @@
                             "type": "UntilEndOfTurn"
                           },
                           "to": {
-                            "type": "SourceController"
+                            "type": "ControllerOf",
+                            "value": "DealtBy"
                           },
                           "uses": "Once",
                           "whatSource": {
