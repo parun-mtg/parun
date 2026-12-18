@@ -1,6 +1,6 @@
 {
-  "description": "Power Leak: the enchanted enchantment's controller pays any amount of mana and takes 2 damage less that amount",
-  "note": "alice's Aura on bob's Crusade, so the choice and the payment are bob's. He pays 1, then 2; then names 1 and declines, then names more than he can pay, which is no offer. Neither of the last two prevents anything.",
+  "description": "CR 118.3 Power Leak: the enchanted enchantment's controller pays any amount of mana and takes 2 damage less that amount",
+  "note": "alice's Aura on bob's Crusade, so the choice and the payment are bob's. He pays 1, then 2; then names 0, preventing nothing. Then he names 5: he is offered 0 to 3, what his Islands pay, so the runner flags 5 unoffered and the engine takes it as 3, which prevents all 2 rather than finding an unpayable {5} and preventing none.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -11,18 +11,24 @@
   },
   "timeline": [
     {"turn": 2, "step": "Upkeep", "player": "bob", "do": {"Answer": {"prompt": "ChooseNumber", "with": 1}}, "source": "$leak"},
-    {"turn": 2, "step": "Upkeep", "player": "bob", "do": {"ChooseToPay": {"decision": "Pays", "mana": ["$i1", null]}}, "source": "$leak"},
+    {"turn": 2, "step": "Upkeep", "player": "bob", "do": {"Answer": {"prompt": "ChooseManaSource", "with": "$i1"}}, "source": "$leak"},
+    {"turn": 2, "step": "Upkeep", "player": "bob", "do": {"Answer": {"prompt": "ChooseExtraManaSource", "with": null}}, "source": "$leak"},
     {"turn": 2, "step": "PrecombatMain", "player": "bob", "check": {"Tapped": {"object": "$i1", "tapped": true}}},
     {"turn": 2, "step": "PrecombatMain", "player": "bob", "check": {"Tapped": {"object": "$i2", "tapped": false}}},
     {"turn": 2, "step": "PrecombatMain", "player": "bob", "check": {"Life": {"player": "bob", "life": 19}}},
     {"turn": 4, "step": "Upkeep", "player": "bob", "do": {"Answer": {"prompt": "ChooseNumber", "with": 2}}, "source": "$leak"},
-    {"turn": 4, "step": "Upkeep", "player": "bob", "do": {"ChooseToPay": {"decision": "Pays", "mana": ["$i1", "$i2", null]}}, "source": "$leak"},
+    {"turn": 4, "step": "Upkeep", "player": "bob", "do": {"Answer": {"prompt": "ChooseManaSource", "with": "$i1"}}, "source": "$leak"},
+    {"turn": 4, "step": "Upkeep", "player": "bob", "do": {"Answer": {"prompt": "ChooseManaSource", "with": "$i2"}}, "source": "$leak"},
+    {"turn": 4, "step": "Upkeep", "player": "bob", "do": {"Answer": {"prompt": "ChooseExtraManaSource", "with": null}}, "source": "$leak"},
     {"turn": 4, "step": "PrecombatMain", "player": "bob", "check": {"Life": {"player": "bob", "life": 19}}},
-    {"turn": 6, "step": "Upkeep", "player": "bob", "do": {"Answer": {"prompt": "ChooseNumber", "with": 1}}, "source": "$leak"},
-    {"turn": 6, "step": "Upkeep", "player": "bob", "do": {"ChooseToPay": {"decision": "Declines"}}, "source": "$leak"},
+    {"turn": 6, "step": "Upkeep", "player": "bob", "do": {"Answer": {"prompt": "ChooseNumber", "with": 0}}, "source": "$leak"},
     {"turn": 6, "step": "PrecombatMain", "player": "bob", "check": {"Life": {"player": "bob", "life": 17}}},
-    {"turn": 8, "step": "Upkeep", "player": "bob", "do": {"Answer": {"prompt": "ChooseNumber", "with": 4}}, "source": "$leak"},
-    {"turn": 8, "step": "PrecombatMain", "player": "bob", "check": {"Life": {"player": "bob", "life": 15}}},
+    {"turn": 8, "step": "Upkeep", "player": "bob", "do": {"Answer": {"prompt": "ChooseNumber", "unoffered": true, "with": 5}}, "source": "$leak"},
+    {"turn": 8, "step": "Upkeep", "player": "bob", "do": {"Answer": {"prompt": "ChooseManaSource", "with": "$i1"}}, "source": "$leak"},
+    {"turn": 8, "step": "Upkeep", "player": "bob", "do": {"Answer": {"prompt": "ChooseManaSource", "with": "$i2"}}, "source": "$leak"},
+    {"turn": 8, "step": "Upkeep", "player": "bob", "do": {"Answer": {"prompt": "ChooseManaSource", "with": "$i3"}}, "source": "$leak"},
+    {"turn": 8, "step": "PrecombatMain", "player": "bob", "check": {"Tapped": {"object": "$i3", "tapped": true}}},
+    {"turn": 8, "step": "PrecombatMain", "player": "bob", "check": {"Life": {"player": "bob", "life": 17}}},
     {"turn": 8, "step": "PrecombatMain", "player": "bob", "check": {"Life": {"player": "alice", "life": 20}}}
   ]
 }
