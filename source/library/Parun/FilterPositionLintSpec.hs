@@ -4048,6 +4048,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Paroxysm", 2), -- Narcolepsy's upkeep trigger on its host, a destroy and a pump
         ("Curse of Chains", 1), -- a tap on each upkeep, Narcolepsy's without its condition
         ("Captivating Glance", 2), -- the ObjectRef of each control change in its end-step trigger
+        ("Coils of the Medusa", 1), -- the host in an IsBlocking nest of its sacrifice ability, read off its last-known host
         ("Apathy", 1), -- Narcolepsy's upkeep trigger on its host: an untap
         ("Betrothed of Fire", 1), -- the ObjectRef of its host's pump
         ("Biting Tether", 1), -- a counter put on each upkeep, Narcolepsy's shape

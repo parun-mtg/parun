@@ -1,0 +1,201 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "hand": [
+          {
+            "card": "Ancestral Knowledge",
+            "label": "ak"
+          }
+        ],
+        "library": [
+          {
+            "card": "Birds of Paradise",
+            "label": "t0"
+          },
+          {
+            "card": "Mountain",
+            "label": "t1"
+          },
+          {
+            "card": "Plains",
+            "label": "t2"
+          },
+          {
+            "card": "Swamp",
+            "label": "t3"
+          },
+          {
+            "card": "Forest",
+            "label": "t4"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "t5"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "t6"
+          },
+          {
+            "card": "Gray Ogre",
+            "label": "t7"
+          },
+          {
+            "card": "Wind Drake",
+            "label": "t8"
+          },
+          {
+            "card": "Craw Wurm",
+            "label": "t9"
+          },
+          {
+            "card": "Serra Angel",
+            "label": "t10"
+          }
+        ],
+        "manaPool": "UC",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain",
+    "turn": 1
+  },
+  "description": "CR 401.4 whole card: Ancestral Knowledge looks at the top ten cards, exiles any number and puts the rest back in the order chosen",
+  "note": "Two of the ten are exiled; the other eight come back reversed, above the eleventh card, which was never looked at.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$ak"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardsFromAmong",
+          "with": [
+            "$t1",
+            "$t4"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ArrangeLibraryCards",
+          "with": [
+            7,
+            6,
+            5,
+            4,
+            3,
+            2,
+            1,
+            0
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Mountain",
+          "count": 1,
+          "player": "alice",
+          "zone": "Exile"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Forest",
+          "count": 1,
+          "player": "alice",
+          "zone": "Exile"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Birds of Paradise",
+          "count": 0,
+          "player": "alice",
+          "zone": "Exile"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Craw Wurm",
+            "Wind Drake",
+            "Gray Ogre",
+            "Grizzly Bears",
+            "Hill Giant",
+            "Swamp",
+            "Plains",
+            "Birds of Paradise",
+            "$t10"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ancestral Knowledge",
+            "label": "ak"
+          }
+        ],
+        "library": [
+          {
+            "card": "Mountain",
+            "label": "a"
+          },
+          {
+            "card": "Plains",
+            "label": "b"
+          },
+          {
+            "card": "Swamp",
+            "label": "c"
+          },
+          {
+            "card": "Forest",
+            "label": "d"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "e"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "Untap",
+    "turn": 1
+  },
+  "description": "CR 603.6c / 701.24a whole card: Ancestral Knowledge's leaves trigger shuffles its controller's library",
+  "note": "With nothing to pay the cumulative upkeep, it is sacrificed, and it leaving the battlefield shuffles alice's library into the order the answer names.",
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "$e",
+            "$c",
+            "$a",
+            "$d",
+            "$b"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "$e",
+            "$c",
+            "$a",
+            "$d",
+            "$b"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}
