@@ -113,6 +113,7 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Regenerated as Regenerated
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RollReading as RollReading
@@ -189,6 +190,12 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
       ( "{\"type\":\"DamagePrevented\",\"value\":{\"by\":{\"type\":\"OfFloating\",\"value\":{\"source\":4,\"timestamp\":6}},"
           <> "\"amounts\":[{\"key\":9,\"value\":[{\"key\":{\"type\":\"ToPlayer\",\"value\":1},\"value\":3}]}]}}"
       )
+  Spec.it s "Regenerated" $
+    Common.assertCodec
+      s
+      GameEvent.codec
+      (GameEvent.Regenerated (Regenerated.MkRegenerated (ObjectId.MkObjectId 9) (Just (ObjectId.MkObjectId 12))))
+      "{\"type\":\"Regenerated\",\"value\":{\"permanent\":9,\"resolution\":12}}"
   Spec.it s "StepBegan" $
     Common.assertCodec
       s

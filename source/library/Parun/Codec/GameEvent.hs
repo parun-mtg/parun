@@ -68,6 +68,7 @@ import qualified Parun.Codec.PlanarDieRolled as PlanarDieRolled
 import qualified Parun.Codec.PlayerActed as PlayerActed
 import qualified Parun.Codec.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.Codec.PlayerId as PlayerId
+import qualified Parun.Codec.Regenerated as Regenerated
 import qualified Parun.Codec.Revealed as Revealed
 import qualified Parun.Codec.Saddling as Saddling
 import qualified Parun.Codec.SecretChoice as SecretChoice
@@ -102,6 +103,7 @@ codec =
       Arm.payload "CardArrived" ZoneChange.codec GameEvent.CardArrived (\x -> case x of GameEvent.CardArrived y -> Just y; _ -> Nothing),
       Arm.payload "DamageDealt" DamageEvent.codec GameEvent.DamageDealt (\x -> case x of GameEvent.DamageDealt y -> Just y; _ -> Nothing),
       Arm.payload "DamagePrevented" DamagePrevented.codec GameEvent.DamagePrevented (\x -> case x of GameEvent.DamagePrevented y -> Just y; _ -> Nothing),
+      Arm.payload "Regenerated" Regenerated.codec GameEvent.Regenerated (\x -> case x of GameEvent.Regenerated y -> Just y; _ -> Nothing),
       Arm.payload "StepBegan" StepBegan.codec GameEvent.StepBegan (\x -> case x of GameEvent.StepBegan y -> Just y; _ -> Nothing),
       Arm.payload "SpellCast" SpellWasCast.codec GameEvent.SpellCast (\x -> case x of GameEvent.SpellCast y -> Just y; _ -> Nothing),
       Arm.payload "SpellCopied" SpellWasCopied.codec GameEvent.SpellCopied (\x -> case x of GameEvent.SpellCopied y -> Just y; _ -> Nothing),
@@ -197,6 +199,7 @@ tagOf x = case x of
   GameEvent.CardArrived {} -> "CardArrived"
   GameEvent.DamageDealt {} -> "DamageDealt"
   GameEvent.DamagePrevented {} -> "DamagePrevented"
+  GameEvent.Regenerated {} -> "Regenerated"
   GameEvent.StepBegan {} -> "StepBegan"
   GameEvent.SpellCast {} -> "SpellCast"
   GameEvent.SpellCopied {} -> "SpellCopied"

@@ -220,6 +220,7 @@ import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
+import qualified Parun.Types.Regenerated as Regenerated
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RevealTiming as RevealTiming
 import qualified Parun.Types.Revealed as Revealed
@@ -1645,6 +1646,8 @@ representativeEvents cond =
         -- condition's own Filter is the trivial one in everyTriggerCondition
         -- below, so the damage's source may be any id.
         TriggerCondition.SelfPreventsDamage _ -> one (GameEvent.DamagePrevented (DamagePrevented.MkDamagePrevented preventedByBearer (Map.singleton arrived (Map.singleton (Recipient.ToCreature departed) 2))))
+        -- CR 701.19a's record; the condition binds nothing off it.
+        TriggerCondition.SelfRegenerates -> one (GameEvent.Regenerated (Regenerated.MkRegenerated departed Nothing))
         -- CR 119.3's own event in the condition's direction, and the only one it
         -- admits: the payload is a player and an amount, and the amount is the
         -- floor. A batch admits the same event: the two differ in
@@ -2122,6 +2125,7 @@ everyTriggerCondition =
     TriggerCondition.Countered (CounteringTrigger.MkCounteringTrigger CounteredKind.Ability PlayerRelation.AnyPlayer PlayerRelation.AnyPlayer),
     TriggerCondition.DamageToPlayerPrevented PlayerRelation.You,
     TriggerCondition.SelfPreventsDamage (Filter.Type.And []),
+    TriggerCondition.SelfRegenerates,
     TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger LifeDirection.Gained PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing),
     TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger LifeDirection.Gained PlayerRelation.AnyPlayer (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.OneOrMore TriggerFrequency.EveryTime Nothing Nothing),
     TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger LifeDirection.Lost PlayerRelation.Opponent (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing),

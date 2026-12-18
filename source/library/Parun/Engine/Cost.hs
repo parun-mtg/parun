@@ -2322,8 +2322,11 @@ withManaCostsOf pid srcId gs cost =
         ManaCostSource.OfObject Hop.Host -> Game.hostOf srcId gs
         ManaCostSource.OfMovedCard -> moved
         ManaCostSource.Amount _ -> Nothing
+        ManaCostSource.PerCounterOnThis _ -> Nothing
       manaOf moved source = case source of
         ManaCostSource.Amount amount -> amountMana amount
+        -- CR 601.2f: the count is read now, as the total cost is determined.
+        ManaCostSource.PerCounterOnThis kind -> amountMana (CostAmount.Fixed (Projection.counterCount kind srcId gs))
         _ -> fmap (Mana.substituteX 0) (objectOf moved source >>= \oid -> Filter.manaCost (Projection.viewOfObject oid gs))
    in do
         (components, moved) <- choices

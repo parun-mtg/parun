@@ -223,6 +223,8 @@ controllerTurnScoped cond = case cond of
   TriggerCondition.DamageToPlayerPrevented _ -> False
   -- Damage can be prevented on anybody's turn, the arm above's reason.
   TriggerCondition.SelfPreventsDamage _ -> False
+  -- A permanent can be destroyed on anybody's turn.
+  TriggerCondition.SelfRegenerates -> False
   -- StepBegins' TurnScope reading: CR 702.179d's "during YOUR turn" is
   -- @Relative You@, and no other scope is the controller's turn as such.
   TriggerCondition.LifeChanges lifeTrigger -> Turn.isControllersTurn (LifeTrigger.scope lifeTrigger)

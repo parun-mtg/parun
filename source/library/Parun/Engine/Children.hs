@@ -348,6 +348,7 @@ import qualified Parun.Types.MadnessCost as MadnessCost
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCostOf as ManaCostOf
+import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaCount as ManaCount
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaProduction as ManaProduction
@@ -1832,6 +1833,7 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.Countered (CounteringTrigger.MkCounteringTrigger {}) -> pure condition
   TriggerCondition.DamageToPlayerPrevented _ -> pure condition
   TriggerCondition.SelfPreventsDamage filter_ -> fmap TriggerCondition.SelfPreventsDamage (triggerFilter c filter_)
+  TriggerCondition.SelfRegenerates -> pure condition
   TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction who turn batching frequency exactly whichCause) ->
     fmap
       TriggerCondition.LifeChanges
@@ -2341,7 +2343,12 @@ costComponentChildren c component = case component of
   CostComponent.WaterbendInstead _ -> pure component
   CostComponent.TapInsteadOfMana criterion -> CostComponent.TapInsteadOfMana <$> costFilter c criterion
   CostComponent.VariableAtLeast _ -> pure component
-  CostComponent.PayManaCostOf _ -> pure component
+  CostComponent.PayManaCostOf source ->
+    CostComponent.PayManaCostOf <$> case source of
+      ManaCostSource.PerCounterOnThis kind -> ManaCostSource.PerCounterOnThis <$> costCounterKind c kind
+      ManaCostSource.OfObject _ -> pure source
+      ManaCostSource.OfMovedCard -> pure source
+      ManaCostSource.Amount _ -> pure source
 
 -- | An amount a cost component names: only an announced one holds a slot.
 costAmountChildren :: (Applicative f) => CostChildren keyword f -> CostAmount.CostAmount -> f CostAmount.CostAmount

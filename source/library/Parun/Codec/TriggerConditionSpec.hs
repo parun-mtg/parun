@@ -376,6 +376,12 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
       TriggerCondition.codec
       (TriggerCondition.SelfPreventsDamage (Filter.Or [Filter.HasColor Color.Black, Filter.HasColor Color.Red]))
       " {\"type\":\"SelfPreventsDamage\",\"value\":{\"type\":\"Or\",\"value\":[{\"type\":\"HasColor\",\"value\":\"Black\"},{\"type\":\"HasColor\",\"value\":\"Red\"}]}} "
+  Spec.it s "SelfRegenerates" $
+    Common.assertCodec
+      s
+      TriggerCondition.codec
+      TriggerCondition.SelfRegenerates
+      " {\"type\":\"SelfRegenerates\"} "
   -- CR 119.9's life-gain trigger, every defaulted key elided.
   Spec.it s "LifeChanges round-trips a bare gain" $
     Common.assertCodec

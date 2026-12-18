@@ -63,6 +63,7 @@ import qualified Parun.Types.PlanarDieRolled as PlanarDieRolled
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Regenerated as Regenerated
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.Saddling as Saddling
 import qualified Parun.Types.SecretChoice as SecretChoice
@@ -112,6 +113,10 @@ data GameEvent
     -- happen. Carries the applying instance's CR 614.5 identity, which is what a
     -- card saying "prevented this way" compares against.
     DamagePrevented DamagePrevented.DamagePrevented
+  | -- | CR 701.19a / 701.19b: a regeneration replaced a permanent's
+    -- destruction, carrying the resolution that created the shield, which
+    -- "regenerates this way" compares.
+    Regenerated Regenerated.Regenerated
   | -- | CR 603.2b: a phase or step began, on whose turn (the active player). What
     -- both an "at the beginning of each end step" step trigger and a CR 603.7
     -- delayed ability match against.

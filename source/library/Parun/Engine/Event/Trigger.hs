@@ -161,6 +161,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Regenerated as Regenerated
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
@@ -646,6 +647,7 @@ movedOf event = case event of
   GameEvent.CardArrived zc -> Just zc
   GameEvent.DamageDealt _ -> Nothing
   GameEvent.DamagePrevented {} -> Nothing
+  GameEvent.Regenerated {} -> Nothing
   GameEvent.StepBegan {} -> Nothing
   GameEvent.SpellCast {} -> Nothing
   GameEvent.SpellCopied _ -> Nothing
@@ -823,6 +825,7 @@ participants event =
         GameEvent.CardArrived zc -> one (moved zc)
         GameEvent.DamageDealt d -> ([DamageEvent.source d], []) <> recipient (DamageEvent.target d)
         GameEvent.DamagePrevented p -> (Map.keys (DamagePrevented.amounts p), []) <> foldMap (foldMap recipient . Map.keys) (DamagePrevented.amounts p)
+        GameEvent.Regenerated r -> one (Regenerated.permanent r)
         GameEvent.StepBegan b -> player (StepBegan.player b)
         GameEvent.SpellCast c -> ([SpellWasCast.spell c], [SpellWasCast.player c])
         GameEvent.SpellCopied c -> ([SpellWasCopied.copy c], [SpellWasCopied.player c])
@@ -1109,6 +1112,8 @@ looksBack condition = case condition of
   TriggerCondition.Countered _ -> False
   TriggerCondition.DamageToPlayerPrevented _ -> False
   TriggerCondition.SelfPreventsDamage _ -> False
+  -- CR 603.10a's list names no regeneration.
+  TriggerCondition.SelfRegenerates -> False
   -- CR 603.10a's list names no life change.
   TriggerCondition.LifeChanges _ -> False
   -- CR 603.10a's list names no counter placement or removal, so the normal
@@ -1353,6 +1358,8 @@ batchScoped condition = case condition of
   -- is spent before this is asked; the DamageToPlayerPrevented arm above's
   -- reasoning, one identity over.
   TriggerCondition.SelfPreventsDamage _ -> False
+  -- One record per application, which is one regeneration.
+  TriggerCondition.SelfRegenerates -> False
   -- "Whenever one or more players gain life" (and CR 702.179d's "one or more
   -- opponents lose life") names the whole CR 608.2f batch as its trigger event,
   -- so "each player gains 4 life" is one occurrence; "a player" is CR 603.2c's
@@ -1742,6 +1749,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.Moved {} -> Map.empty
         GameEvent.DamageDealt _ -> Map.empty
         GameEvent.DamagePrevented {} -> Map.empty
+        GameEvent.Regenerated {} -> Map.empty
         GameEvent.StepBegan {} -> Map.empty
         GameEvent.SpellCast {} -> Map.empty
         GameEvent.SpellCopied _ -> Map.empty
@@ -2060,6 +2068,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.Moved {} -> Map.empty
         GameEvent.DamageDealt _ -> Map.empty
         GameEvent.DamagePrevented {} -> Map.empty
+        GameEvent.Regenerated {} -> Map.empty
         GameEvent.StepBegan {} -> Map.empty
         GameEvent.SpellCast {} -> Map.empty
         GameEvent.SpellCopied _ -> Map.empty
@@ -2309,6 +2318,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.Moved {} -> Map.empty
         GameEvent.DamageDealt _ -> Map.empty
         GameEvent.DamagePrevented {} -> Map.empty
+        GameEvent.Regenerated {} -> Map.empty
         GameEvent.StepBegan {} -> Map.empty
         GameEvent.BecameMonarch _ -> Map.empty
         GameEvent.TookInitiative _ -> Map.empty
@@ -2444,6 +2454,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.Moved {} -> Map.empty
         GameEvent.DamageDealt _ -> Map.empty
         GameEvent.DamagePrevented {} -> Map.empty
+        GameEvent.Regenerated {} -> Map.empty
         GameEvent.StepBegan {} -> Map.empty
         GameEvent.SpellCast {} -> Map.empty
         GameEvent.SpellCopied _ -> Map.empty
@@ -3334,6 +3345,8 @@ zonesTriggeredFrom cond =
         -- CR 113.6's default: the Vindicator's prevention ability functions on the
         -- battlefield, so the trigger paired with it watches from there too.
         TriggerCondition.SelfPreventsDamage _ -> battlefield
+        -- CR 113.6's default, the arm above's reason.
+        TriggerCondition.SelfRegenerates -> battlefield
         -- CR 113.6's default once more: Ajani's Pridemate has to be on the battlefield
         -- to receive the counter its own ability puts on it, and Exquisite Blood
         -- functions only where the permanent is.
@@ -3548,6 +3561,7 @@ stateTriggersOn given gs =
               TriggerCondition.Countered _ -> []
               TriggerCondition.DamageToPlayerPrevented _ -> []
               TriggerCondition.SelfPreventsDamage _ -> []
+              TriggerCondition.SelfRegenerates -> []
               TriggerCondition.LifeChanges _ -> []
               -- CR 715.2d's watcher is an EVENT trigger too, and the event is
               -- another ability triggering or finishing its resolution: nothing
@@ -4385,6 +4399,7 @@ resnapshot gs without event =
         GameEvent.AbilityPutOntoStack {} -> Just event
         GameEvent.DamageDealt {} -> Just event
         GameEvent.DamagePrevented {} -> Just event
+        GameEvent.Regenerated {} -> Just event
         GameEvent.StepBegan {} -> Just event
         GameEvent.BecameMonarch {} -> Just event
         GameEvent.TookInitiative {} -> Just event
