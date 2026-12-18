@@ -12,6 +12,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AttackRequirement as AttackRequirement
+import qualified Parun.Types.CandidateScope as CandidateScope
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -38,7 +39,7 @@ spec s = Spec.describe s "Parun.Codec.AttackRequirement" $ do
     Common.assertCodec
       s
       AttackRequirement.codec
-      (AttackRequirement.MkAttackRequirement (Affected.AttachedPlayerControls (Filter.HasCardType CardType.Creature)) Nothing Nothing Nothing RequirementArity.EachSubject)
+      (AttackRequirement.MkAttackRequirement (Affected.AttachedPlayerControls (Filter.HasCardType CardType.Creature)) Nothing Nothing Nothing CandidateScope.SameController RequirementArity.EachSubject)
       " {\"subject\":{\"type\":\"AttachedPlayerControls\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- Otarian Juggernaut's shape: CR 508.1d's second reading, "or that it attacks
   -- if some condition is met", written as an "as long as" clause (CR 611.3a)
@@ -66,6 +67,7 @@ spec s = Spec.describe s "Parun.Codec.AttackRequirement" $ do
               )
           )
           Nothing
+          CandidateScope.SameController
           RequirementArity.EachSubject
       )
       " {\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"while\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Count\",\"value\":{\"aggregation\":{\"type\":\"Members\"},\"filter\":{\"type\":\"And\",\"value\":[]},\"scope\":{\"type\":\"InZone\",\"value\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}}}},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":7}}}} "
@@ -80,6 +82,7 @@ spec s = Spec.describe s "Parun.Codec.AttackRequirement" $ do
           (Just RequiredDefender.ControllerOfAttached)
           Nothing
           Nothing
+          CandidateScope.SameController
           RequirementArity.EachSubject
       )
       " {\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"object\":{\"type\":\"ControllerOfAttached\"}} "
@@ -94,6 +97,7 @@ spec s = Spec.describe s "Parun.Codec.AttackRequirement" $ do
           Nothing
           Nothing
           Nothing
+          CandidateScope.SameController
           RequirementArity.AnySubject
       )
       " {\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"Opponent\"}}]}},\"arity\":\"AnySubject\"} "
@@ -108,9 +112,30 @@ spec s = Spec.describe s "Parun.Codec.AttackRequirement" $ do
           Nothing
           Nothing
           (Just opponentsCreatures)
+          CandidateScope.SameController
           RequirementArity.EachSubject
       )
       " {\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"Opponent\"}}]}},\"ifAttacking\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"Opponent\"}}]}}} "
+  -- Magnetic Web's shape: the same, with any named creature's attack obliging
+  -- every subject creature, whoever controls it (CR 805.10b).
+  Spec.it s "a requirement conditioned on any controller's attack" $
+    Common.assertCodec
+      s
+      AttackRequirement.codec
+      ( AttackRequirement.MkAttackRequirement
+          opponentsCreatures
+          Nothing
+          Nothing
+          (Just opponentsCreatures)
+          CandidateScope.EveryCandidate
+          RequirementArity.EachSubject
+      )
+      " {\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"Opponent\"}}]}},\"ifAttacking\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"Opponent\"}}]}},\"ifAttackingAmong\":\"EveryCandidate\"} "
+  Spec.it s "rejects ifAttackingAmong without ifAttacking" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode AttackRequirement.codec =<< Common.parse (Text.pack "{\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"ifAttackingAmong\":\"EveryCandidate\"}")))
+      "expected a decode failure"
   Spec.it s "rejects ifAttacking beside an object" $
     Spec.assertBool
       s

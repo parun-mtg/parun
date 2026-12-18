@@ -5,6 +5,7 @@ module Parun.Codec.AttackRequirement where
 
 import qualified Data.Text as Text
 import qualified Parun.Codec.Affected as Affected
+import qualified Parun.Codec.CandidateScope as CandidateScope
 import qualified Parun.Codec.Condition as Condition
 import qualified Parun.Codec.RequiredDefender as RequiredDefender
 import qualified Parun.Codec.RequirementArity as RequirementArity
@@ -12,6 +13,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.AttackRequirement as AttackRequirement
+import qualified Parun.Types.CandidateScope as CandidateScopeType
 import qualified Parun.Types.RequirementArity as RequirementArity
 
 -- | "object", "while" and "arity" are all ordinary defaulted fields, omitted
@@ -27,7 +29,8 @@ import qualified Parun.Types.RequirementArity as RequirementArity
 -- The wire format is unchanged by the conversion to a bundle; what it adds is
 -- the schema.
 --
--- Unprinted: "ifAttacking" beside an "object" or beside AnySubject. It is
+-- Unprinted: "ifAttacking" beside an "object" or beside AnySubject, and an
+-- "ifAttackingAmong" of EveryCandidate without "ifAttacking". Each is
 -- refused, and Parun.Codec.AttackRequirementSpec's "rejects" cases prove it.
 codec :: Codec.Codec AttackRequirement.AttackRequirement
 codec = Fields.objectWith conditionalIsPrinted $ do
@@ -35,6 +38,7 @@ codec = Fields.objectWith conditionalIsPrinted $ do
   object <- Fields.defaulted "object" Nothing (Common.maybe RequiredDefender.codec) AttackRequirement.object
   while <- Fields.defaulted "while" Nothing (Common.maybe Condition.codec) AttackRequirement.while
   ifAttacking <- Fields.defaulted "ifAttacking" Nothing (Common.maybe Affected.codec) AttackRequirement.ifAttacking
+  ifAttackingAmong <- Fields.defaulted "ifAttackingAmong" CandidateScopeType.SameController CandidateScope.codec AttackRequirement.ifAttackingAmong
   arity <- Fields.defaulted "arity" RequirementArity.EachSubject RequirementArity.codec AttackRequirement.arity
   pure
     AttackRequirement.MkAttackRequirement
@@ -42,11 +46,14 @@ codec = Fields.objectWith conditionalIsPrinted $ do
         AttackRequirement.object = object,
         AttackRequirement.while = while,
         AttackRequirement.ifAttacking = ifAttacking,
+        AttackRequirement.ifAttackingAmong = ifAttackingAmong,
         AttackRequirement.arity = arity
       }
 
 conditionalIsPrinted :: AttackRequirement.AttackRequirement -> Either Text.Text AttackRequirement.AttackRequirement
 conditionalIsPrinted requirement = case (AttackRequirement.ifAttacking requirement, AttackRequirement.object requirement, AttackRequirement.arity requirement) of
-  (Nothing, _, _) -> Right requirement
+  (Nothing, _, _) -> case AttackRequirement.ifAttackingAmong requirement of
+    CandidateScopeType.SameController -> Right requirement
+    CandidateScopeType.EveryCandidate -> Left (Text.pack "AttackRequirement: ifAttackingAmong without ifAttacking is unprinted and not supported")
   (Just _, Nothing, RequirementArity.EachSubject) -> Right requirement
   _ -> Left (Text.pack "AttackRequirement: ifAttacking beside an object or AnySubject is unprinted and not supported")
